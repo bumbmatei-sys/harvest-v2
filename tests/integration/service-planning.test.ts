@@ -1,16 +1,19 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { newsletterFormSignups, users, volunteerAssignments } from "../../src/db/schema";
 import { partTimes } from "../../src/lib/service-order";
+import { serviceTeam } from "../../src/lib/service-team";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { createService, deleteService, shareService, getService, listServices, saveService, saveServiceOrder } from "../../src/server/services";
 import { changeVolunteerRoster, getVolunteerRoster } from "../../src/server/volunteer-roster";
 import { changeMemberAccess } from "../../src/server/access";
 import { putMember } from "../../src/server/workspaces";
-import { changeOwnServing, serviceForVolunteer, servingMine } from "../../src/server/serving";
+import { changeOwnServing, inviteToServe, respondToServing, serviceForVolunteer, servingMine } from "../../src/server/serving";
 import { exportMyData } from "../../src/server/your-data";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
 vi.mock("server-only", () => ({}));
+vi.stubEnv("BETTER_AUTH_SECRET", "service-planning-test-secret-not-real");
 
 // 0339 (U03-15): services, their order and saved orders, planned by owners and admins only; they outlive their maker's account.
 let f: Awaited<ReturnType<typeof testDatabase>>, people: Awaited<ReturnType<typeof seedPeople>>, role: string;
@@ -128,14 +131,14 @@ it("shows the team only what was shared, asks again when the time moves, and not
   expect(seen.parts.map((item) => [item.title, item.note, item.mine])).toEqual([["Shared", "", true], ["Also", "For the team", true]]);
   // Only the others are listed: here the one without an account, counted and never named. Their own shift is theirs to answer.
   expect(seen.teams).toEqual([{ team: "Readers", mine: true, names: [], count: 1 }]);
-  expect(seen.shifts).toEqual([{ slotId: slot.id, confirmed: false, timeChanged: false, newDate: false, declineRequested: false }]);
+  expect(seen.shifts).toEqual([{ slotId: slot.id, startsAt: expect.any(String), confirmed: false, timeChanged: false, newDate: false, declineRequested: false }]);
   expect(JSON.stringify(seen)).not.toContain("Quiet Person");
   expect((await getService(f.db, people.owner, people.tenant, id)).members).toEqual([people.member]);
   for (const other of [people.viewer, people.outsider]) await expect(serviceForVolunteer(f.db, other, people.tenant, id)).rejects.toMatchObject({ status: 404 });
 
   const shift = async () => (await servingMine(f.db, people.member)).ministries.flatMap((item) => item.shifts).find((item) => item.slotId === slot.id)!;
   expect([(await shift()).serviceId, (await shift()).confirmed]).toEqual([id, false]);
-  await changeOwnServing(f.db, people.member, { action: "confirm", ministryId: people.tenant, slotId: slot.id });
+  await changeOwnServing(f.db, people.member, { action: "confirm", ministryId: people.tenant, slotId: slot.id, startsAt: (await shift()).startsAt });
   expect((await shift()).confirmed).toBe(true);
   // Shared once, so a new time is a draft until it is shared again: the shift and the person hear nothing yet.
   const told = async () => Number((await f.admin.query("select count(*) from crm_notifications where recipient_user_id=$1 and volunteer_slot_id=$2", [people.member, slot.id])).rows[0].count);
@@ -157,10 +160,10 @@ it("shows the team only what was shared, asks again when the time moves, and not
   await saveService(f.db, people.owner, people.tenant, id, { ...fields, version: 4, startsAt: "2027-04-03T11:00:00.000Z", parts: [] });
   await shareService(f.db, people.owner, people.tenant, id, { version: 5 });
   expect([(await shift()).confirmed, (await shift()).timeChanged, (await shift()).newDate, await told()]).toEqual([false, false, true, before + 1]);
-  await changeOwnServing(f.db, people.member, { action: "confirm", ministryId: people.tenant, slotId: slot.id });
+  await changeOwnServing(f.db, people.member, { action: "confirm", ministryId: people.tenant, slotId: slot.id, startsAt: (await shift()).startsAt });
   await changeOwnServing(f.db, people.member, { action: "decline", ministryId: people.tenant, slotId: slot.id });
   expect([(await shift()).confirmed, (await shift()).declineRequested]).toEqual([false, true]);
-  await expect(changeOwnServing(f.db, people.outsider, { action: "confirm", ministryId: people.tenant, slotId: slot.id })).rejects.toMatchObject({ status: 404 });
+  await expect(changeOwnServing(f.db, people.outsider, { action: "confirm", ministryId: people.tenant, slotId: slot.id, startsAt: start })).rejects.toMatchObject({ status: 404 });
   // Taken off the team: nothing of the service is theirs any more.
   const { rows: [assignment] } = await f.admin.query("select id from volunteer_assignments where slot_id=$1 and user_id=$2", [slot.id, people.member]);
   await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "remove", slotId: slot.id, assignmentId: assignment.id });
@@ -187,4 +190,93 @@ it("opens planning to a collaborator who manages Volunteers, and to nobody who o
   await grant("view");
   for (const refused of [() => listServices(f.db, planner, people.tenant), () => getService(f.db, planner, people.tenant, id), () => deleteService(f.db, planner, people.tenant, id),
     () => createService(f.db, planner, people.tenant, { title: "No", startsAt: start, from: null }), () => shareService(f.db, planner, people.tenant, id, { version: 3 })]) await expect(refused()).rejects.toMatchObject({ status: 403 });
+});
+
+// The separate review of 24 Dec 2026: one service on 4 April 2027 with one team and one person on it.
+const roster = (raw: unknown) => changeVolunteerRoster(f.db, people.owner, people.tenant, raw) as Promise<{ id: string }>;
+async function planned(name: string) {
+  const { id } = await createService(f.db, people.owner, people.tenant, { title: name, startsAt: "2027-04-04T09:00:00.000Z", from: null });
+  const team = (await roster({ action: "role", name: `${name} team` })).id;
+  await roster({ action: "volunteer", roleId: team, userId: people.member, startDate: "2026-12-01" });
+  const slot = (await roster({ action: "slot", roleId: team, serviceId: id, title: name, startsAt: "2027-04-04T09:00:00.000Z", endsAt: "2027-04-04T10:00:00.000Z", needed: 3 })).id;
+  await roster({ action: "assign", slotId: slot, userId: people.member });
+  return { id, team, slot };
+}
+const saveOn = (id: string, version: number, title: string, startsAt: string) => saveService(f.db, people.owner, people.tenant, id, { version, title, startsAt, arriveMinutes: 45, parts: [] });
+const share = (id: string, version: number) => shareService(f.db, people.owner, people.tenant, id, { version });
+const slotRow = async (id: string) => (await f.admin.query("select title, service_date::text as day, needed from volunteer_slots where id=$1", [id])).rows[0];
+const ownShift = async (slot: string, who = people.member) => (await servingMine(f.db, who)).ministries.flatMap((item) => item.shifts).find((item) => item.slotId === slot);
+/** What the service page reads. */
+async function page(id: string) {
+  const data = await getService(f.db, people.owner, people.tenant, id);
+  return serviceTeam(await getVolunteerRoster(f.db, people.owner, people.tenant, { serviceId: id }) as never, id, data.day, people.owner, data.members);
+}
+
+it("still shows a shared service's team while a new date a week away is a draft", async () => {
+  const { id, team, slot } = await planned("Week away");
+  await share(id, 1);
+  await saveOn(id, 1, "Week away", "2027-04-11T09:00:00.000Z");
+  const seen = await page(id);
+  expect(seen.slots.map((item) => item.id)).toEqual([slot]);
+  expect(seen.reach.notice).toHaveLength(1);
+  // The same team is on it once, whoever adds it again.
+  expect((await roster({ action: "slot", roleId: team, serviceId: id, title: "Week away", startsAt: "2027-04-11T08:15:00.000Z", endsAt: "2027-04-11T10:00:00.000Z", needed: 1 })).id).toBe(slot);
+});
+
+it("gives a service's shift the service's own name and day, whatever an older screen sends", async () => {
+  const { id, team, slot } = await planned("Old screen");
+  await saveOn(id, 1, "New name", "2027-04-10T09:00:00.000Z");
+  // Before the first Share: a screen still on 4 April adds a second team.
+  const second = (await roster({ action: "role", name: "Old screen second" })).id, old = { title: "Old screen", startsAt: "2027-04-04T08:15:00.000Z", endsAt: "2027-04-04T10:00:00.000Z" };
+  const added = await roster({ action: "slot", roleId: second, serviceId: id, ...old, needed: 1 });
+  expect(await slotRow(added.id)).toEqual({ title: "New name", day: "2027-04-10", needed: 1 });
+  // An edit from an older Volunteers page changes the number of places and nothing else.
+  await share(id, 2);
+  await roster({ action: "slot", id: slot, roleId: team, ...old, needed: 4 });
+  expect(await slotRow(slot)).toEqual({ title: "New name", day: "2027-04-10", needed: 4 });
+});
+
+it("takes nobody through an invitation to a service that was deleted", async () => {
+  const { id } = await createService(f.db, people.owner, people.tenant, { title: "Gone", startsAt: "2027-04-04T09:00:00.000Z", from: null });
+  const team = (await roster({ action: "role", name: "Gone team" })).id;
+  const slot = (await roster({ action: "slot", roleId: team, serviceId: id, title: "Gone", startsAt: "2027-04-04T09:00:00.000Z", endsAt: "2027-04-04T10:00:00.000Z", needed: 3 })).id;
+  await f.db.insert(users).values({ id: "svcp-guest", name: "Guest", email: "svcp-guest@example.test", emailVerified: true });
+  await inviteToServe(f.db, people.owner, people.tenant, { roleId: team, email: "svcp-guest@example.test", slotIds: [slot] }, async () => undefined);
+  const [invitation] = (await servingMine(f.db, "svcp-guest")).invitations;
+  expect(invitation!.shifts.map((item) => item.slotId)).toEqual([slot]);
+  await deleteService(f.db, people.owner, people.tenant, id);
+  expect((await servingMine(f.db, "svcp-guest")).invitations[0]!.shifts).toEqual([]);
+  expect(await respondToServing(f.db, "svcp-guest", { id: invitation!.id, action: "accept", adult: true })).toMatchObject({ slotIds: [] });
+  expect(await ownShift(slot, "svcp-guest")).toBeUndefined();
+  await expect(inviteToServe(f.db, people.owner, people.tenant, { roleId: team, email: "svcp-other@example.test", slotIds: [slot] }, async () => undefined)).rejects.toMatchObject({ status: 400 });
+});
+
+it("asks someone who said they can't again on another day, and keeps that answer on the same day", async () => {
+  const { id, slot } = await planned("Asked again");
+  await share(id, 1);
+  await changeOwnServing(f.db, people.member, { action: "decline", ministryId: people.tenant, slotId: slot });
+  await saveOn(id, 1, "Asked again", "2027-04-04T12:00:00.000Z"); await share(id, 2);
+  expect(await ownShift(slot)).toMatchObject({ declineRequested: true, newDate: false });
+  await saveOn(id, 2, "Asked again", "2027-04-10T09:00:00.000Z"); await share(id, 3);
+  expect(await ownShift(slot)).toMatchObject({ declineRequested: false, confirmed: false, newDate: true });
+  expect((await page(id)).slots[0]!.people.map((person) => person.state)).toEqual(["asked"]);
+});
+
+it("refuses a yes to a day that has moved since the person saw it", async () => {
+  const { id, slot } = await planned("Moved");
+  await share(id, 1);
+  const seen = (await ownShift(slot))!.startsAt, yes = (startsAt: string) => changeOwnServing(f.db, people.member, { action: "confirm", ministryId: people.tenant, slotId: slot, startsAt });
+  await saveOn(id, 1, "Moved", "2027-04-10T09:00:00.000Z"); await share(id, 2);
+  await expect(yes(seen)).rejects.toMatchObject({ status: 409 });
+  expect((await ownShift(slot))!.confirmed).toBe(false);
+  // Someone who is not on it learns nothing about when it is.
+  await expect(changeOwnServing(f.db, people.outsider, { action: "confirm", ministryId: people.tenant, slotId: slot, startsAt: seen })).rejects.toMatchObject({ status: 404 });
+  await yes((await ownShift(slot))!.startsAt);
+  expect((await ownShift(slot))!.confirmed).toBe(true);
+});
+
+it("reads both tables with the columns they have", async () => {
+  const { drizzle } = await import("drizzle-orm/node-postgres");
+  await expect(drizzle(f.admin).select().from(newsletterFormSignups)).resolves.toBeInstanceOf(Array);
+  expect((await drizzle(f.admin).select().from(volunteerAssignments))[0]).toHaveProperty("answerOutdatedAt");
 });

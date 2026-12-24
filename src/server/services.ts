@@ -63,7 +63,10 @@ export function getService(db: Database, user: string, tenant: string, id: strin
       .innerJoin(volunteerSlots, and(eq(volunteerSlots.tenantId, volunteerAssignments.tenantId), eq(volunteerSlots.id, volunteerAssignments.slotId)))
       .innerJoin(workspaceMembers, and(eq(workspaceMembers.tenantId, volunteerAssignments.tenantId), eq(workspaceMembers.userId, volunteerAssignments.userId)))
       .where(and(eq(volunteerSlots.tenantId, tenantId), eq(volunteerSlots.serviceId, record.id)))).map((row) => row.userId);
-    return { service: record, roles, members };
+    const [workspace] = await tx.select({ zone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
+    // The service's date where the ministry is: who is on a team that day can be asked.
+    const day = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short", timeZone: workspace!.zone }).format(new Date(record.startsAt));
+    return { service: record, roles, members, day };
   });
 }
 

@@ -132,6 +132,8 @@ function InvitationCard({ invitation, busy, change, answered }: { invitation: In
 function MinistryServing({ ministry, heading, busy, change, reload }: { ministry: Ministry; heading: boolean; busy: boolean; change: Change; reload: () => void }) {
   const t = useTranslations("ServingInvites"), format = useFormatter(), when = useShiftTime();
   const [leaving, setLeaving] = useState<Ministry["teams"][number] | null>(null), [date, setDate] = useState("");
+  // A shift that has started takes no "I'll be there" any more.
+  const [opened] = useState(() => Date.now());
   const today = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short" }).format(new Date());
   const ministryId = ministry.ministryId;
   return <section aria-label={ministry.ministryName} className="space-y-4" data-serving-ministry={ministry.ministryName}>
@@ -154,7 +156,7 @@ function MinistryServing({ ministry, heading, busy, change, reload }: { ministry
         </ItemActions>
       </Item>
       {shift.serviceId && <div className="flex flex-wrap gap-2 px-4 pb-3">
-        {!shift.confirmed && <Button size="sm" className="max-lg:min-h-11" disabled={busy} onClick={() => void change("PUT", { action: "confirm", ministryId, slotId: shift.slotId }, t("saved"))}>{t("beThere")}</Button>}
+        {!shift.confirmed && Date.parse(shift.startsAt) > opened && <Button size="sm" className="max-lg:min-h-11" disabled={busy} onClick={() => void change("PUT", { action: "confirm", ministryId, slotId: shift.slotId, startsAt: shift.startsAt }, t("saved"))}>{t("beThere")}</Button>}
         <ServiceOrder ministryId={ministryId} serviceId={shift.serviceId} onAnswered={reload} />
       </div>}
     </li>)}</ul></Card>}

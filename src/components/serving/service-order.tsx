@@ -35,7 +35,7 @@ export function ServiceOrder({ ministryId, serviceId, onAnswered }: { ministryId
   async function answer(action: "confirm" | "decline" | "withdraw") {
     setBusy(true); setError("");
     for (const shift of shifts) {
-      const result = await request("/api/account/serving/invitations", { method: "PUT", body: { action, ministryId, slotId: shift.slotId } });
+      const result = await request("/api/account/serving/invitations", { method: "PUT", body: { action, ministryId, slotId: shift.slotId, ...(action === "confirm" ? { startsAt: shift.startsAt } : {}) } });
       if (!result.ok) { setError(result.error); break; }
     }
     await load();
@@ -58,7 +58,7 @@ export function ServiceOrder({ ministryId, serviceId, onAnswered }: { ministryId
           <span className="w-16 shrink-0 pt-2 text-sm font-semibold whitespace-nowrap tabular-nums text-muted-foreground">{clock(starts[index]!)}</span>
           <AppTile app={partLook[part.kind]} className="size-9" />
           <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium break-words">{part.title}</span>
-            <span className="block text-xs text-muted-foreground">{[part.who, part.songKey ? t("inKey", { key: part.songKey }) : "", t("minutes", { count: part.minutes })].filter(Boolean).join(", ")}</span>
+            <span className="block text-xs text-muted-foreground">{[part.mine ? t("yourPart") : "", part.who, part.songKey ? t("inKey", { key: part.songKey }) : "", t("minutes", { count: part.minutes })].filter(Boolean).join(", ")}</span>
             {part.note && <span className="mt-1 block text-sm break-words whitespace-pre-wrap">{part.note}</span>}</span>
         </li>)}</ol>}
         {data.teams.length > 0 && <div className="flex flex-col gap-2"><h3 className="text-sm font-semibold">{t("whoServes")}</h3>

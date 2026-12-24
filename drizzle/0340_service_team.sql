@@ -42,10 +42,15 @@ DECLARE previous text := current_setting('app.tenant_id', true); held boolean;
 BEGIN
   held := EXISTS (SELECT FROM public.volunteer_roster_grants g WHERE g.backend = pg_backend_pid() AND g.transaction = pg_current_xact_id_if_assigned()::text);
   IF NOT held THEN PERFORM public.serving_enter(NEW.tenant_id, false); END IF;
-  -- A yes for Sunday is not a yes for Saturday; a new time on the same day keeps the answer.
+  -- A yes for Sunday is not a yes for Saturday, and neither is a no; a new time on the same day keeps the answer.
   IF NEW.service_date IS DISTINCT FROM OLD.service_date THEN
-    UPDATE public.volunteer_assignments SET confirmed_at = NULL, answer_outdated_at = clock_timestamp()
-      WHERE tenant_id = NEW.tenant_id AND slot_id = NEW.id AND (confirmed_at IS NOT NULL OR answer_outdated_at IS NOT NULL);
+    UPDATE public.volunteer_assignments a SET confirmed_at = NULL, answer_outdated_at = clock_timestamp()
+      WHERE a.tenant_id = NEW.tenant_id AND a.slot_id = NEW.id AND (a.confirmed_at IS NOT NULL OR a.answer_outdated_at IS NOT NULL
+        OR (NEW.service_id IS NOT NULL AND EXISTS (SELECT 1 FROM public.volunteer_requests q WHERE q.tenant_id = a.tenant_id AND q.slot_id = a.slot_id AND q.user_id = a.user_id
+          AND q.kind = 'decline' AND q.state = 'pending')));
+    IF NEW.service_id IS NOT NULL THEN
+      UPDATE public.volunteer_requests SET state = 'cancelled' WHERE tenant_id = NEW.tenant_id AND slot_id = NEW.id AND kind = 'decline' AND state = 'pending';
+    END IF;
   ELSE
     UPDATE public.volunteer_assignments SET answer_outdated_at = clock_timestamp() WHERE tenant_id = NEW.tenant_id AND slot_id = NEW.id AND confirmed_at IS NOT NULL;
   END IF;
@@ -158,7 +163,7 @@ BEGIN
         'timeZone', (SELECT w.time_zone FROM public.workspaces w WHERE w.tenant_id = p_tenant),
         'parts', (SELECT coalesce(jsonb_agg(jsonb_build_object('kind', p.kind, 'title', p.title, 'minutes', p.minutes, 'who', p.who, 'songKey', p.song_key, 'note', p.note,
             'mine', coalesce(p.role_id = ANY(mine), false)) ORDER BY p.position), '[]') FROM public.service_shared_parts p WHERE p.tenant_id = p_tenant AND p.service_id = p_service),
-        'shifts', (SELECT coalesce(jsonb_agg(jsonb_build_object('slotId', s.id, 'confirmed', a.confirmed_at IS NOT NULL,
+        'shifts', (SELECT coalesce(jsonb_agg(jsonb_build_object('slotId', s.id, 'startsAt', s.starts_at, 'confirmed', a.confirmed_at IS NOT NULL,
             'timeChanged', a.confirmed_at IS NOT NULL AND a.answer_outdated_at IS NOT NULL, 'newDate', a.confirmed_at IS NULL AND a.answer_outdated_at IS NOT NULL,
             'declineRequested', EXISTS (SELECT 1 FROM public.volunteer_requests q WHERE q.tenant_id = p_tenant AND q.slot_id = s.id AND q.user_id = me.id AND q.state = 'pending')) ORDER BY s.id), '[]')
           FROM public.volunteer_assignments a JOIN public.volunteer_slots s ON s.tenant_id = a.tenant_id AND s.id = a.slot_id
@@ -195,4 +200,32 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
   SELECT EXISTS (SELECT FROM public.volunteer_roles r
     WHERE r.tenant_id = p_slot.tenant_id AND r.id = p_slot.role_id AND NOT r.archived)
     AND (p_slot.service_id IS NULL OR NOT public.service_gone(p_slot.tenant_id, p_slot.service_id))
-$$;
+$$;--> statement-breakpoint
+-- An invitation made before a service was deleted still names its shifts: they are neither shown nor taken when the person accepts the team.
+DO $$
+DECLARE definition text; patched text;
+BEGIN
+  definition := pg_catalog.pg_get_functiondef('public.serving_mine()'::regprocedure);
+  patched := pg_catalog.replace(definition, $a$s.role_id = n.role_id AND s.starts_at > now() AND EXISTS ($a$, $b$s.role_id = n.role_id AND s.starts_at > now() AND public.volunteer_slot_active(s) AND EXISTS ($b$);
+  IF definition = patched THEN RAISE EXCEPTION 'service planning: unexpected serving_mine'; END IF;
+  EXECUTE patched;
+  definition := pg_catalog.pg_get_functiondef('public.serving_respond(uuid,text,boolean)'::regprocedure);
+  patched := pg_catalog.replace(definition, $a$AND s.starts_at > clock_timestamp() ORDER BY s.starts_at, s.id LOOP$a$, $b$AND s.starts_at > clock_timestamp() AND public.volunteer_slot_active(s) ORDER BY s.starts_at, s.id LOOP$b$);
+  IF definition = patched THEN RAISE EXCEPTION 'service planning: unexpected serving_respond'; END IF;
+  EXECUTE patched;
+END $$;--> statement-breakpoint
+-- "I'll be there" carries the start the person saw: a phone still showing Sunday never says yes to Saturday. Only their own shift says that it moved.
+CREATE FUNCTION public.serving_confirm(p_tenant uuid, p_slot uuid, p_seen timestamptz) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); previous text := current_setting('app.tenant_id', true); starts timestamptz;
+BEGIN
+  IF actor IS NULL OR p_tenant IS NULL THEN RETURN '{"outcome":"missing"}'; END IF;
+  PERFORM public.serving_enter(p_tenant, true);
+  SELECT s.starts_at INTO starts FROM public.volunteer_assignments a JOIN public.volunteer_slots s ON s.tenant_id = a.tenant_id AND s.id = a.slot_id
+    WHERE a.tenant_id = p_tenant AND a.slot_id = p_slot AND a.user_id = actor;
+  PERFORM public.serving_exit(previous);
+  IF starts IS NOT NULL AND starts IS DISTINCT FROM p_seen THEN RETURN '{"outcome":"moved"}'; END IF;
+  RETURN public.serving_change(p_tenant, 'confirm', p_slot, NULL);
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.serving_confirm(uuid, uuid, timestamptz) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.serving_confirm(uuid, uuid, timestamptz) TO harvest_app;

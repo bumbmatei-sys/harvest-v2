@@ -68,9 +68,9 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
   }
   async function confirm(shift: Shift) {
     setBusy(true); setError("");
-    const result = await request("/api/account/serving/invitations", { method: "PUT", body: { action: "confirm", ministryId: shift.ministryId, slotId: shift.slotId } });
+    const result = await request("/api/account/serving/invitations", { method: "PUT", body: { action: "confirm", ministryId: shift.ministryId, slotId: shift.slotId, startsAt: shift.startsAt } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) { setError(result.error); router.refresh(); return; }
     setPicked({ ...shift, confirmed: true, timeChanged: false, newDate: false }); router.refresh();
   }
   const tile = phoneAppPresentation("serving");

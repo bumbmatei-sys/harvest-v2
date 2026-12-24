@@ -130,13 +130,15 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     if (!editing) return draft.parts;
     const part = tidy(editing.part);
     if (!part.title) return draft.parts;
-    return editing.fresh ? [...draft.parts, part] : draft.parts.map((other) => other.key === part.key ? part : other);
+    // A newer version read meanwhile may no longer hold this part: what was typed stays, at the end, rather than going without a word.
+    return editing.fresh || position < 0 ? [...draft.parts, part] : draft.parts.map((other) => other.key === part.key ? part : other);
   }
   /** Only the drawer's own button keeps what was typed; closing it any other way discards (it asks first when there is something to lose). */
   function keep() { set({ parts: kept() }); setEditing(null); }
   function shift(by: 1 | -1) { set({ parts: arrayMove(kept(), position, position + by) }); setEditing(null); }
   function remove(part: Part) {
-    const at = draft.parts.findIndex((other) => other.key === part.key), removed = draft.parts[at]!;
+    const at = draft.parts.findIndex((other) => other.key === part.key), removed = draft.parts[at];
+    if (!removed) { setEditing(null); return; }
     set({ parts: draft.parts.filter((other) => other.key !== part.key) });
     setEditing(null);
     // Undo puts this one part back into the list as it is by then.
@@ -163,7 +165,7 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     const sent = version.current;
     const result = await request<{ notified: number; others: string[] }>(`${endpoint}/share`, { method: "POST", body: { version: sent } });
     setSharing(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) { if (result.status === 409) setConflict(true); setError(result.error); return; }
     setSharedVersion(sent);
     setTold([t("notified", { count: result.data.notified }), result.data.others.length ? t("seesUnderServing", { names: result.data.others.join(", "), count: result.data.others.length }) : ""].filter(Boolean).join(" "));
   }
@@ -262,7 +264,7 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
           <Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>
           {!editing.fresh && <div className="grid grid-cols-3 gap-2 lg:mb-2" data-service-part-actions="">
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => shift(-1)}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
-            <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position === draft.parts.length - 1} onClick={() => shift(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
+            <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position < 0 || position === draft.parts.length - 1} onClick={() => shift(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2 text-destructive" onClick={() => remove(editing.part)}><Trash2 aria-hidden="true" />{t("removePart")}</Button>
           </div>}
           {/* Only the main button stays in view; everything else scrolls above it. */}

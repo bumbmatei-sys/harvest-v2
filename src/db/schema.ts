@@ -4046,8 +4046,6 @@ export const newsletterFormSignups = pgTable("newsletter_form_signups", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
-  /** Their answer was about an earlier day or time (0340). */
-  answerOutdatedAt: timestamp("answer_outdated_at", { withTimezone: true }),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   unique("newsletter_form_signup_token").on(t.tokenHash),
@@ -5542,6 +5540,8 @@ export const volunteerAssignments = pgTable("volunteer_assignments", {
   volunteerId: uuid("volunteer_id"),
   // 0339: the person said "I'll be there".
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  /** Their answer was about an earlier day or time (0340). */
+  answerOutdatedAt: timestamp("answer_outdated_at", { withTimezone: true }),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   unique("volunteer_assignment_slot_user").on(t.tenantId, t.slotId, t.userId),
