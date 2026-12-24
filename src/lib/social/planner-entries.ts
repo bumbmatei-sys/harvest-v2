@@ -11,7 +11,7 @@ export type PlannerEntry = {
   mediaFileId: string | null;
   /** Waiting for the person looking: what Approve and Decline act on. */
   approval: ApprovalView | null;
-} & ({ kind: "post"; items: PlannerItem[] } | { kind: "article"; articleId: string } | { kind: "copy"; postId: string; copy: ExternalPlannerDelivery });
+} & ({ kind: "post"; items: PlannerItem[] } | { kind: "article"; articleId: string; together: ExternalPlannerDelivery[] } | { kind: "copy"; postId: string; copy: ExternalPlannerDelivery });
 
 /** Deliveries of one draft at one time read as one card, so two networks are not two posts. A failed one keeps its own card. */
 export function plannerEntries(items: readonly PlannerItem[], articles: readonly PlannerArticle[], copies: readonly ExternalPlannerDelivery[], approvals: readonly ApprovalView[]): PlannerEntry[] {
@@ -30,7 +30,7 @@ export function plannerEntries(items: readonly PlannerItem[], articles: readonly
   const written: PlannerEntry[] = articles.map((article) => {
     const together = copies.filter((copy) => copy.postId === article.id && sameMoment(copy.at, article.at) && copy.status !== "failed");
     for (const copy of together) withArticle.add(copy.id);
-    return { kind: "article", id: `article:${article.id}`, articleId: article.id, at: toIso(article.at), text: article.title, status: article.status === "published" ? "published" : "scheduled",
+    return { kind: "article", id: `article:${article.id}`, articleId: article.id, together, at: toIso(article.at), text: article.title, status: article.status === "published" ? "published" : "scheduled",
       platforms: [...new Set(together.map((copy) => copy.platform))], mediaFileId: null, approval: null };
   });
   const apart: PlannerEntry[] = copies.filter((copy) => !withArticle.has(copy.id)).map((copy) => ({ kind: "copy", id: `blogcopy:${copy.id}`, postId: copy.postId, copy, at: toIso(copy.at), text: copy.title,
