@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
+import { asReader } from "./helpers/newsletter-reader";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter campaigns: list with templates, the one-screen editor (add, move and drag parts, edit in place, brand kit), the reader view, test send and the Send drawer.
@@ -36,13 +37,6 @@ const part = (page: Page, type: string) => canvas(page).locator(`li[data-block-t
 async function options(page: Page, type: string, name: string) {
   await part(page, type).click({ position: { x: 4, y: 4 } });
   await page.getByRole("button", { name: `${name}: all options` }).click();
-}
-/** Opens the reader view, checks it, and closes it again. */
-async function asReader(page: Page, check: () => Promise<void>) {
-  await page.getByRole("button", { name: "More options", exact: true }).click();
-  await page.getByRole("menuitem", { name: "See it as Ana" }).click();
-  await check();
-  await page.keyboard.press("Escape");
 }
 
 test("campaigns: templates, block editor, brand kit, preview, test send and the Send step", async ({ page }) => {
@@ -108,7 +102,12 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   expect((await order(page)).indexOf("columns")).toBeLessThan((await order(page)).indexOf("quote"));
   await part(page, "quote").click({ position: { x: 4, y: 4 } });
   await page.getByRole("button", { name: "Drag Quote or scripture" }).focus();
-  await page.keyboard.press("Space"); await page.waitForTimeout(250); await page.keyboard.press("ArrowUp"); await page.waitForTimeout(250); await page.keyboard.press("Space");
+  // One arrow is enough, also when the place above has to be scrolled in; what is said to a screen reader follows it.
+  const above = (await part(page, "columns").getAttribute("data-block"))!, said = page.locator('[id^="DndLiveRegion"]');
+  await page.keyboard.press("Space"); await page.waitForTimeout(250);
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => (await said.allTextContents()).join(" "), { timeout: 10_000 }).toContain(`over droppable area ${above}`);
+  await page.keyboard.press("Space");
   await expect.poll(async () => (await order(page)).indexOf("quote") < (await order(page)).indexOf("columns")).toBe(true);
 
   // Edit: the subject in its drawer, the hero heading where it stands (the reader view follows), a secure link, and a text part.
