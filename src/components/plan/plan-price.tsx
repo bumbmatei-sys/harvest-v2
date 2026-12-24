@@ -28,7 +28,7 @@ export function usePlanPrice(interval: BillingInterval) {
 export function IntervalSwitch({ value, onChange, className }: { value: BillingInterval; onChange: (value: BillingInterval) => void; className?: string }) {
   const t = useTranslations("Plans");
   return <ToggleGroup.Root type="single" value={value} onValueChange={(next) => { if (next === "month" || next === "year") onChange(next); }} aria-label={t("interval.label")}
-    className={cn("flex w-full rounded-full bg-muted p-1", className)} data-interval-switch="">
+    className={cn("flex w-full rounded-full bg-segment-track p-1", className)} data-interval-switch="">
     {(["month", "year"] as const).map((id) => <ToggleGroup.Item key={id} value={id}
       className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-soft dark:data-[state=on]:bg-foreground/15">
       {t(`interval.${id}`)}{id === "year" && <span className="text-xs font-bold text-primary">{t("interval.off", { percent: yearlyDiscountPercent() })}</span>}

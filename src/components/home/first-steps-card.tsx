@@ -24,15 +24,16 @@ export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps, goals
   async function hide() {
     setHidden(true);
     const result = await request(saveUrl, { method: "PUT", body: { hidden: true } });
-    if (!result.ok) { setHidden(false); notify.error(result.error); }
+    // The page behind may show what the card was standing in for.
+    if (result.ok) router.refresh(); else { setHidden(false); notify.error(result.error); }
   }
   async function choose(goal: string) {
     const result = await request(saveUrl, { method: "PUT", body: { goal } });
     if (result.ok) router.refresh(); else notify.error(result.error);
   }
-  return <div className="space-y-3 max-lg:mb-1.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0" data-first-steps="">
-    <Card className="gap-0 overflow-hidden p-0 shadow-soft" data-next-step="">
-      <div className="h-[132px]"><CalmCover seed={seed} variant={variant} /></div>
+  return <div className="space-y-3 max-lg:mb-1.5 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-4 lg:space-y-0" data-first-steps="">
+    <Card className="gap-0 overflow-hidden p-0 shadow-soft lg:flex lg:flex-col" data-next-step="">
+      <div className="relative h-[132px] lg:h-auto lg:min-h-[132px] lg:flex-1"><CalmCover seed={seed} variant={variant} className="absolute inset-0" /></div>
       <CardContent className="flex items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0"><p className="text-[17px] font-semibold tracking-tight">{next.title}</p><p className="text-sm text-muted-foreground">{t("next")}</p></div>
         <Button asChild data-round="" className="h-11 shrink-0 rounded-full px-6 text-[15px] font-semibold"><Link href={next.href} prefetch={false} data-first-step-start="">{t("start")}</Link></Button>

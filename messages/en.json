@@ -927,7 +927,7 @@
   "Plans": {
     "meters": {
       "seats": "admin seats",
-      "contacts": "contacts",
+      "contacts": "people",
       "activeProjects": "active projects",
       "tasks": "tasks",
       "communities": "communities",
@@ -987,7 +987,7 @@
     },
     "dialog": {
       "title": "Limit reached",
-      "description": "Your ministry's plan allows {limit} {meter}.",
+      "description": "Your ministry’s plan allows {limit} {meter}.",
       "seePlans": "See plans",
       "notNow": "Not now",
       "askOwner": "Ask a ministry owner to review the plan."
@@ -1127,8 +1127,8 @@
     "webhookEndpointLimitReached": "This ministry already has the maximum of 10 webhook endpoints. Remove one to add another.",
     "assistantConversationUnavailable": "This conversation is not available.",
     "assistantLimitReached": "You have reached the assistant limit for now. Try again later.",
-    "planLimitReached": "Your ministry's plan allows {limit} {meter}. Remove one, or upgrade to add more.",
-    "planFeatureUnavailable": "{feature} is not included in your ministry's plan.",
+    "planLimitReached": "Your ministry’s plan allows {limit} {meter}. Remove one, or upgrade to add more.",
+    "planFeatureUnavailable": "{feature} is not included in your ministry’s plan.",
     "assistantRunBusy": "Another answer in this conversation is still being written. Try again when it finishes.",
     "assistantToolUnavailable": "This assistant action is not available.",
     "assistantSearchTooBroad": "Too many records match. Use a more specific search.",
@@ -17074,8 +17074,8 @@
     "harvestAccount": "Personal account",
     "personalApp": "Personal app",
     "plan": "{plan} plan",
-    "contacts": "{used} of {limit} contacts",
-    "contactsUnlimited": "{used} contacts",
+    "contacts": "{used} of {limit} people",
+    "contactsUnlimited": "{used} people",
     "planLoading": "Loading your plan"
   },
   "CommunityPhone": {
