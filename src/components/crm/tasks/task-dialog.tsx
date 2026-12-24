@@ -79,6 +79,9 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
     if (!task) return;
     // The day and the time are two fields over one due moment; a day with no time is 09:00, as on a new task.
     const day = String(form.get("date") ?? ""), time = String(form.get("time") ?? "");
+    // Said here, in words: a time alone would be dropped, and a repeating task needs the day it repeats from.
+    if (!day && repeat && repeat !== "none") { setError(t("repeatNeedsDay")); return; }
+    if (!day && time) { setError(t("timeNeedsDay")); return; }
     const body = {
       title: String(form.get("title") ?? "").trim(), body: String(form.get("body") ?? ""), priority: String(form.get("priority") ?? "none"),
       dueAt: day ? `${day}T${time || "09:00"}` : "", assigneeUserId: String(form.get("assignee") ?? ""),

@@ -2086,6 +2086,8 @@
     "cancel": "Cancel",
     "saving": "Saving…",
     "saveTask": "Save task",
+    "timeNeedsDay": "Choose a day for that time, or clear the time.",
+    "repeatNeedsDay": "A repeating task needs a due date.",
     "createTask": "Create task",
     "reload": "Reload",
     "completeTask": "Mark {task} as done",

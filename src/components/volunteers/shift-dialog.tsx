@@ -52,8 +52,8 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
   </div>;
 
   if (!open) return null;
-  return <><QuickSheet formId="shift" title={slot ? t("form.editTitle") : t("form.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} submitDisabled={!roleId} error="" onClose={() => close(false)} onSubmit={() => void save()}>
-    <div className="flex flex-col gap-[15px]" data-shift-dialog="">
+  return <><QuickSheet formId="shift" title={slot ? t("form.editTitle") : t("form.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} submitDisabled={!roleId} error="" onClose={() => close(false)} onSubmit={() => void save()} marker={{ "data-shift-dialog": "" }}>
+    <div className="flex flex-col gap-[15px]">
       <QuickField id="shift-title" label={t("form.title")}><Input id="shift-title" maxLength={120} required disabled={ofService} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />{error(issue("title"))}</QuickField>
       <QuickField id="shift-role" label={t("form.role")}>{ofService
         ? <Input id="shift-role" disabled value={options.find((role) => role.id === roleId)?.name ?? ""} />

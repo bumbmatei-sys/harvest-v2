@@ -59,7 +59,8 @@ const NONE = "none";
  * record a confirmed gift and correct a gift. Each submit carries one retry key per open sheet, so a double click or a retried request is the same record.
  * `trigger` opens the sheet itself; `open` and `onOpenChange` let a row menu open it.
  */
-function FormDialog({ trigger, open: controlled, onOpenChange, title, description, submitLabel, busyLabel, onSubmit, children, attest }: {
+function FormDialog({ trigger, open: controlled, onOpenChange, title, description, submitLabel, busyLabel, onSubmit, children, attest, footnote }: {
+  /** A consequence that stays on the form, under its fields. */ footnote?: string;
   trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; title: string; /** A consequence the person has to know before saving. */ description?: string; submitLabel: string; busyLabel: string; attest?: string;
   onSubmit: (form: FormData, key: string) => Promise<string | null>; children: React.ReactNode;
 }) {
@@ -80,6 +81,7 @@ function FormDialog({ trigger, open: controlled, onOpenChange, title, descriptio
       submitDisabled={attest !== undefined && !agreed} onClose={() => { setError(""); setOpen(false); }} onSubmit={(form) => void submit(form)}>
       <FieldGroup>
         {children}
+        {footnote && <p className="text-xs text-muted-foreground">{footnote}</p>}
         {attest && (
           <Field orientation="horizontal" className="min-h-11">
             <Checkbox
@@ -284,7 +286,7 @@ export function FundraisingFormDialog({ endpoint, trigger, open, onOpenChange, r
 /** A pledge recorded by staff. An intention only; it never counts as raised. */
 export function PledgeDialog({ endpoint, trigger, currency, onSaved }: Common & { currency: string; onSaved: () => void }) {
   const t = useTranslations("Fundraising"), request = useRequest();
-  return <FormDialog trigger={trigger} title={t("recordPledgeTitle")} submitLabel={t("recordPledge")} busyLabel={t("saving")}
+  return <FormDialog trigger={trigger} title={t("recordPledgeTitle")} footnote={t("recordPledgeDescription")} submitLabel={t("recordPledge")} busyLabel={t("saving")}
     onSubmit={async (form, key) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return t("invalidAmount");

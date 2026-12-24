@@ -25,7 +25,8 @@ export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12
 /* The offsets undo the sheet's own bottom padding (24px and the safe area on a phone, 20px from 1024px), so nothing shows under the docked footer. */
 const quickFooterClass = "sticky z-10 -mx-3 flex flex-col gap-[15px] bg-[var(--hv-sheet)] px-3 pt-2 bottom-[calc(-24px-env(safe-area-inset-bottom))] -mb-[calc(32px+env(safe-area-inset-bottom))] pb-[calc(24px+env(safe-area-inset-bottom))] lg:-mx-4 lg:-bottom-5 lg:-mb-7 lg:px-4 lg:pb-5";
 
-export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled, noValidate = false }: {
+export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled, noValidate = false, marker }: {
+  /** `data-*` markers for the whole window (title, fields and button). */ marker?: Record<`data-${string}`, string>;
   /** For a form that checks its own fields and says what is wrong. */ noValidate?: boolean;
   /** On a phone the drawer is as tall as its form (up to 80% of the screen), also while a picker is open over it. */ fit?: boolean;
   /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
@@ -59,7 +60,7 @@ export function QuickSheet({ fit = false, context, secondary, title, submitLabel
         </div>
       </form>;
   return <PhoneSheet open onOpenChange={change}>
-    <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className={fit ? "max-h-[80dvh] overflow-y-auto" : "max-h-[92dvh]"} data-quick-create={formId}>
+    <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className={fit ? "max-h-[80dvh] overflow-y-auto" : "max-h-[92dvh]"} data-quick-create={formId} {...marker}>
       {body}
     </PhoneSheetContent>
   </PhoneSheet>;

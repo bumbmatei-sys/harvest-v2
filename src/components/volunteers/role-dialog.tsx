@@ -33,8 +33,8 @@ export function RoleDialog({ open, onOpenChange, role, context }: { open: boolea
   }
 
   if (!open) return null;
-  return <QuickSheet formId="team" title={role ? t("roleForm.editTitle") : t("roleForm.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} error="" onClose={() => close(false)} onSubmit={() => void save()}>
-    <div className="flex flex-col gap-[15px]" data-role-dialog="">
+  return <QuickSheet formId="team" title={role ? t("roleForm.editTitle") : t("roleForm.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} error="" onClose={() => close(false)} onSubmit={() => void save()} marker={{ "data-role-dialog": "" }}>
+    <div className="flex flex-col gap-[15px]">
       <QuickField id="role-name" label={t("roleForm.name")}><Input id="role-name" maxLength={120} value={draft.name} aria-invalid={invalid || undefined} onChange={(event) => { setInvalid(false); setDraft({ ...draft, name: event.target.value }); }} />
         {invalid && <FieldError>{t("roleForm.nameIssue")}</FieldError>}</QuickField>
       <QuickField id="role-department" label={t("roleForm.department")}><NativeSelect id="role-department" className="w-full" value={draft.department} onChange={(event) => setDraft({ ...draft, department: event.target.value })}>
