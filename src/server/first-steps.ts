@@ -21,7 +21,7 @@ const manages = (role: string) => role === "owner" || role === "admin";
 export function firstSteps(db: Database, userId: string, workspace: string, features?: readonly NavFeature[]): Promise<FirstSteps | null> {
   return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
     if (!manages(role)) return null;
-    const [row] = await tx.select({ goal: ministryFirstSteps.goal, hiddenAt: ministryFirstSteps.hiddenAt, next: ministryFirstSteps.nextSteps, audience: workspaces.audience })
+    const [row] = await tx.select({ goal: ministryFirstSteps.goal, hiddenAt: ministryFirstSteps.hiddenAt, next: ministryFirstSteps.nextSteps, seen: ministryFirstSteps.stepsDone, audience: workspaces.audience })
       .from(ministryFirstSteps).innerJoin(workspaces, eq(workspaces.tenantId, ministryFirstSteps.tenantId)).where(eq(ministryFirstSteps.tenantId, tenantId));
     if (!row || row.hiddenAt) return null;
     const exists = (table: string, more = "") => sql.raw(`exists (select 1 from ${table} where tenant_id = '${tenantId}'${more})`);
@@ -47,6 +47,10 @@ export function firstSteps(db: Database, userId: string, workspace: string, feat
       ${exists("crm_form_responses")} as "replies",
       (select count(*) from community_posts where tenant_id = ${tenantId} and removed_at is null) > 1 as "secondPost"`)).rows;
     const open = (id: StepId) => { const { permission, feature } = stepNeeds[id]; return can(role, permission) && (!feature || !features || features.includes(feature)); };
+    // Once done, always done: what is seen done is kept, so a record deleted later never unticks a step or brings a finished card back.
+    const kept = new Set(row.seen ?? []), fresh = Object.keys(done!).filter((id) => done![id as StepId] && !kept.has(id));
+    for (const id of kept) done![id as StepId] = true;
+    if (fresh.length) await tx.update(ministryFirstSteps).set({ stepsDone: [...kept, ...fresh] }).where(eq(ministryFirstSteps.tenantId, tenantId));
     const card = (list: FirstSteps["list"], ids: StepId[]): FirstSteps | null => {
       const steps = ids.map((id) => ({ id, done: Boolean(done?.[id]), href: `/workspaces/${tenantId}/${stepPaths[id]}` }));
       return steps.every((step) => step.done) ? null : { goal: row.goal, list, steps };
@@ -75,11 +79,11 @@ export async function changeFirstSteps(db: Database, userId: string, workspace: 
   });
 }
 
-/** Whether Settings offers to bring the card back. Owners and admins only, as the card itself. */
-export function firstStepsHidden(db: Database, userId: string, workspace: string) {
+/** What Settings offers: the goal (also when the card is finished or hidden) and bringing a hidden card back. Owners and admins only, as the card itself. */
+export function firstStepsSettings(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
     if (!manages(role)) throw new AccessError(403, message("Errors.thisViewIsNotAvailable"));
-    const [row] = await tx.select({ hiddenAt: ministryFirstSteps.hiddenAt }).from(ministryFirstSteps).where(eq(ministryFirstSteps.tenantId, tenantId));
-    return Boolean(row?.hiddenAt);
+    const [row] = await tx.select({ hiddenAt: ministryFirstSteps.hiddenAt, goal: ministryFirstSteps.goal }).from(ministryFirstSteps).where(eq(ministryFirstSteps.tenantId, tenantId));
+    return { hidden: Boolean(row?.hiddenAt), offered: Boolean(row), goal: row?.goal ?? null, goals: goalIds };
   });
 }

@@ -4,7 +4,7 @@ import { testDatabase } from "../database";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { clearResume, getResume, saveResume } from "../../src/server/onboarding-resume";
-import { firstSteps, firstStepsHidden, changeFirstSteps } from "../../src/server/first-steps";
+import { firstSteps, changeFirstSteps, firstStepsSettings } from "../../src/server/first-steps";
 import { getPlanWish, setPlanWish } from "../../src/server/plan-wishes";
 import { saveOnboarding, skipOnboarding } from "../../src/server/account-profile";
 import { personalFirstSteps, personalFirstStepsHidden, setPersonalFirstStepsHidden, startPersonalNextSteps } from "../../src/server/personal-first-steps";
@@ -106,8 +106,8 @@ it("shows first steps to the ministry's owner and admins only, and hides them fo
   await changeFirstSteps(f.db, "ana", tenant, { goal: before });
   await changeFirstSteps(f.db, "ben", tenant, { hidden: true });
   expect(await firstSteps(f.db, "ana", tenant)).toBeNull();
-  expect(await firstStepsHidden(f.db, "ana", tenant)).toBe(true);
-  await expect(firstStepsHidden(f.db, "cat", tenant)).rejects.toMatchObject({ status: 403 });
+  expect(await firstStepsSettings(f.db, "ana", tenant)).toMatchObject({ hidden: true, offered: true });
+  await expect(firstStepsSettings(f.db, "cat", tenant)).rejects.toMatchObject({ status: 403 });
   await changeFirstSteps(f.db, "ana", tenant, { hidden: false });
   expect(await firstSteps(f.db, "ana", tenant)).not.toBeNull();
 });
@@ -159,6 +159,20 @@ it("ticks each step from the ministry's own records, as an admin who belongs to 
   const next = (await firstSteps(f.db, "ben", tenant))!;
   expect([next.list, ...next.steps.map((step) => step.id)]).toEqual(["next", "followUp", "page", "form"]);
   expect((await firstSteps(f.db, "ben", tenant))!.steps.map((step) => step.id)).toEqual(["followUp", "page", "form"]);
+  // A form's answer is deleted after 90 days: what was seen done stays done, so a finished list never comes back.
+  await f.admin.query("set session_replication_role = replica");
+  await f.admin.query("insert into crm_form_responses(tenant_id,id,form_id,version_id,contact_id,labels,answers,consent_block_id,request_hash,created_contact,expires_at) values ($1,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'{}','{\"c\":\"yes\"}','c',repeat('a',64),false,now() + interval '90 days')", [tenant]);
+  await f.admin.query("set session_replication_role = origin");
+  await changeFirstSteps(f.db, "ben", tenant, { goal: "connect" });
+  const replies = async () => (await f.admin.query("select steps_done ? 'replies' as kept, steps_done ? 'event' as event from ministry_first_steps where tenant_id = $1", [tenant])).rows[0];
+  await firstSteps(f.db, "ben", tenant);
+  expect(await replies()).toEqual({ kept: true, event: true });
+  await f.admin.query("delete from crm_form_responses where tenant_id = $1", [tenant]);
+  await f.admin.query("delete from events where tenant_id = $1", [tenant]).catch(() => undefined);
+  await firstSteps(f.db, "ben", tenant);
+  expect(await replies()).toEqual({ kept: true, event: true });
+  await changeFirstSteps(f.db, "ben", tenant, { goal: "events" });
+  expect((await firstSteps(f.db, "ben", tenant))!.list).toBe("next");
   // Another goal reads its own first list again; going back shows the same second list.
   await changeFirstSteps(f.db, "ben", tenant, { goal: "giving" });
   expect((await firstSteps(f.db, "ben", tenant))!.list).toBe("first");
@@ -214,6 +228,9 @@ it("gives the personal First steps to accounts that begin with the first run, ne
   await startPersonalNextSteps(f.db, "new-person", ["event"]);
   expect((await personalFirstSteps(f.db, "new-person"))!.next).toEqual(["verse", "note"]);
   await f.admin.query("insert into personal_notes(user_id, title, body) values ('new-person', 'A note', 'Text')");
+  expect((await personalFirstSteps(f.db, "new-person"))!.done.note).toBe(true);
+  // A note removed later does not untick its step.
+  await f.admin.query("delete from personal_notes where user_id = 'new-person'");
   expect((await personalFirstSteps(f.db, "new-person"))!.done.note).toBe(true);
   await setPersonalFirstStepsHidden(f.db, "new-person", { hidden: true });
   expect(await personalFirstSteps(f.db, "new-person")).toBeNull();

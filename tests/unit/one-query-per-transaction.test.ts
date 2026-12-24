@@ -18,6 +18,8 @@ function outerUses(node: ts.Node): number {
 }
 
 function together(file: string, text: string) {
+  // Only a file that names Promise.all can hold one: parsing every other file made this check outrun its time limit.
+  if (!text.includes("Promise.all")) return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true), found: string[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node) && node.expression.getText() === "Promise.all" && node.arguments[0]) {

@@ -2094,6 +2094,13 @@
       "when": 1798138378503,
       "tag": "0352_next_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1798140314834,
+      "tag": "0353_steps_done",
+      "breakpoints": true
     }
   ]
 }

@@ -495,6 +495,13 @@ test("answers left halfway are finished on another device; the new ministry show
     await second.page.reload();
     await expect(second.page.locator("[data-first-steps]")).toHaveCount(0);
     await second.page.goto(`/workspaces/${tenant}/home?settings=ministry/general`);
+    // The goal can be changed here too, so a card that has finished or is hidden never traps it.
+    const goalField = second.page.getByLabel("Change goal");
+    await expect(goalField).toHaveValue("events");
+    const chosen = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
+    await goalField.selectOption("connect");
+    expect((await chosen).ok()).toBe(true);
+    await second.page.screenshot({ path: `${shots}/first-steps-settings.png` });
     const show = second.page.getByRole("button", { name: "Show First steps" });
     const shown = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
     await show.click();
