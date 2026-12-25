@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
 import { useRequest } from "@/hooks/use-request";
-import { formatCents, parseCents } from "@/lib/fundraising";
+import { parseCents, shortCents } from "@/lib/fundraising";
 import { cn } from "@/lib/utils";
 import { line, MoneyScreen, rowClass } from "./giving-people-parts";
 
@@ -32,14 +32,15 @@ type Tab = "open" | "late" | "done";
 const left = (pledge: PledgeItem) => { const rest = BigInt(pledge.amountCents) - BigInt(pledge.giftedCents); return rest > 0n ? rest : 0n; };
 const isDone = (pledge: PledgeItem) => pledge.status === "cancelled" || left(pledge) === 0n;
 
-export function PledgesScreen({ tenantId, pledges, fundraisers, canRecord }: { tenantId: string; pledges: PledgeItem[]; fundraisers: { id: string; title: string }[]; canRecord: boolean }) {
+export function PledgesScreen({ tenantId, pledges, fundraisers, canRecord, canCreate, currencies }: { tenantId: string; pledges: PledgeItem[]; fundraisers: { id: string; title: string }[]; canRecord: boolean; canCreate: boolean; /** The ministry's own first. */ currencies: string[] }) {
   const t = useTranslations("GivingPeople.pledges"), common = useTranslations("ComponentsAppShell"), locale = useLocale();
   const [tab, setTab] = useState<Tab>("open"), [openId, setOpenId] = useState<string | null>(null), [adding, setAdding] = useState(false);
-  const money = (cents: bigint | string, currency: string) => formatCents(String(cents), currency, locale);
+  const money = (cents: bigint | string, currency: string) => shortCents(String(cents), currency, locale);
   const late = pledges.filter((pledge) => !isDone(pledge) && pledge.lateDays > 0);
   const shown = pledges.filter((pledge) => tab === "done" ? isDone(pledge) : tab === "late" ? !isDone(pledge) && pledge.lateDays > 0 : !isDone(pledge));
-  // One card for each currency; cancelled pledges are not owed.
-  const totals = [...new Set(pledges.map((pledge) => pledge.currency))].sort().flatMap((currency) => {
+  const rank = (currency: string) => { const found = currencies.indexOf(currency); return found < 0 ? currencies.length : found; };
+  // One card for each currency, the ministry's own first; cancelled pledges are not owed.
+  const totals = [...new Set(pledges.map((pledge) => pledge.currency))].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y)).flatMap((currency) => {
     const live = pledges.filter((pledge) => pledge.currency === currency && pledge.status !== "cancelled");
     if (!live.length) return [];
     const promised = live.reduce((sum, pledge) => sum + BigInt(pledge.amountCents), 0n), open = live.reduce((sum, pledge) => sum + left(pledge), 0n);
@@ -51,7 +52,10 @@ export function PledgesScreen({ tenantId, pledges, fundraisers, canRecord }: { t
   return <MoneyScreen title={t("title")} back={`/workspaces/${tenantId}/giving/fundraising`} backLabel={t("back")} data-pledges=""
     phoneAction={add ? <PhoneRoundButton label={t("new")} onClick={() => setAdding(true)} data-pledge-new=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton> : undefined}
     action={add ? <Button type="button" className="min-h-11" onClick={() => setAdding(true)} data-pledge-new=""><Plus aria-hidden="true" />{t("new")}</Button> : undefined}>
-    {pledges.length === 0 ? <EmptyState icon={Handshake} illustration="emptyGiving" title={t("empty")} /> : <>
+    {pledges.length === 0 ? <EmptyState icon={Handshake} illustration="emptyGiving" title={t("empty")} action={add
+      ? <Button type="button" className="min-h-11" onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("new")}</Button>
+      // A pledge belongs to a fundraiser: without one, the way forward is to make one.
+      : canCreate && !fundraisers.length ? <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/giving/fundraising?create=fundraiser`}><Plus aria-hidden="true" />{t("newFundraiser")}</Link></Button> : undefined} /> : <>
       {totals.map((total) => <Card key={total.currency} className="gap-2 p-4" data-pledge-total={total.currency}>
         <span className="text-sm text-muted-foreground">{t("stillOpen")}</span>
         <span className="text-3xl font-bold tabular-nums">{money(total.open, total.currency)}</span>

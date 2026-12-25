@@ -1,4 +1,4 @@
-/** Harvest-owned composition, no kit code of its own: the header, DataTable columns and phone rows follow the ledger screen (tables16 layout and list-block7 rows, approved 2026-12-05), the detail is the shared LedgerEntrySheet (list-block4 rows) and the forms are form-layout8's dialogs (approved 2026-11-27). Notes: docs/ui-sources.md. */
+/** Harvest-owned composition, no kit code of its own: the header and phone rows follow the ledger screen (tables16 layout and list-block7 rows, approved 2026-12-05), the detail is the shared LedgerEntrySheet (list-block4 rows) and the forms are form-layout8's dialogs (approved 2026-11-27). Notes: docs/ui-sources.md. */
 "use client";
 import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
@@ -11,16 +11,16 @@ import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
-import { Download, Eye, FileText, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowUpDown, Download, Eye, FileText, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2, User, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
-import { formatCents } from "@/lib/fundraising";
+import { shortCents } from "@/lib/fundraising";
 import { dayDate, ledgerQuery, signedCents, type LedgerEntry, type LedgerPage } from "@/lib/ministry-ledger";
-import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
+import { InitialsCircle } from "@/components/initials-circle";
+import { line, rowClass } from "./giving-people-parts";
 import { EmptyState } from "@/components/empty-state";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { StatusBadge } from "@/components/status-badge";
 import { CorrectGiftDialog } from "@/components/fundraising/giving-dialogs";
 import { QuickGift } from "@/components/quick-create/quick-gift";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -29,7 +29,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
@@ -37,16 +37,16 @@ import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
 
 type State = "recorded" | "reversed";
-type GiftTotals = { thisMonth: { currency: string; cents: string }[]; thisYear: { currency: string; cents: string }[]; everyMonth: { currency: string; cents: string }[]; monthStart: string };
+type GiftTotals = { thisMonth: { currency: string; cents: string }[]; thisYear: { currency: string; cents: string }[]; everyMonth: { currency: string; cents: string }[]; monthStart: string; currency: string };
 
 /**
  * Giving > Gifts: every gift and gift correction (the ledger's income rows, newest first, 50 at a time), with Record gift for a general gift (no
  * fundraising page). A general gift that still counts has Receipt, Correct and Refund; a fundraising campaign's gift has Receipt and a link to its
- * campaign, where it is corrected. Corrections are read-only. Desktop: the CRM list header over the shared DataTable; phone: PhoneListHead with
+ * campaign, where it is corrected. Corrections are read-only. Computer: totals, then search and chips over one card of rows (missing screens `money`); phone: PhoneListHead with
  * the search and the round add button, the count, then the rows by day; a row opens the entry full screen.
  */
-export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals }: {
-  tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; fundraising: { id: string; title: string }[]; /** Above the list on a computer. */ totals: GiftTotals;
+export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals, canSeeGivers }: {
+  canSeeGivers: boolean; tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; fundraising: { id: string; title: string }[]; /** Above the list on a computer. */ totals: GiftTotals;
 }) {
   const t = useTranslations("ManualGiving"), l = useTranslations("Ledger");
   const format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter();
@@ -116,11 +116,6 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals 
     if (entry.kind !== "gift") return { tone: "neutral" as const, label: l("kinds.reversal") };
     return states.get(entry.id) === "reversed" ? { tone: "warning" as const, label: t("states.reversed") } : { tone: "success" as const, label: t("states.recorded") };
   };
-  const amount = (entry: LedgerEntry) => {
-    const signed = signedCents(entry), incoming = BigInt(signed) > 0n, reversed = states.get(entry.id) === "reversed";
-    return <span className={cn("tabular-nums", incoming && !reversed && "text-success", reversed && "text-muted-foreground line-through")}>
-      {incoming ? l("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : formatCents(signed, entry.currency, locale)}</span>;
-  };
   // The same actions as menu items (row menu, phone detail) and as buttons (desktop detail footer).
   const menuItems = (entry: LedgerEntry) => entry.kind !== "gift" ? null : <>
     <DropdownMenuItem asChild className="max-lg:min-h-11"><Link href={receiptHref(entry)}><FileText aria-hidden="true" />{t("receiptAction")}</Link></DropdownMenuItem>
@@ -139,41 +134,29 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals 
     <Button asChild><Link href={receiptHref(entry)}><FileText aria-hidden="true" />{t("receiptAction")}</Link></Button>
   </>;
 
-  const columns: DataTableColumn[] = [
-    { id: "gift", header: t("columns.gift"), card: "title", className: "w-full max-w-0" },
-    { id: "destination", header: t("columns.destination"), showFrom: "@md" },
-    { id: "status", header: t("columns.status"), showFrom: "@lg" },
-    { id: "date", header: t("columns.date") },
-    { id: "method", header: t("columns.method"), showFrom: "@lg" },
-    { id: "amount", header: t("columns.amount"), align: "end" },
-    { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions" },
-  ];
-  const tableRows: DataTableRow[] = shown.map((entry) => {
-    const badge = stateBadge(entry);
-    return {
-      id: entry.id, label: title(entry),
-      cells: {
-        gift: <div className="flex min-w-0 flex-col">
-          <button type="button" className="truncate text-start font-medium underline-offset-4 hover:underline" onClick={() => setOpen(entry)}>{title(entry)}</button>
-          <span className="text-muted-foreground truncate text-xs @md:hidden">{destination(entry)}</span>
-        </div>,
-        destination: <span className="text-muted-foreground">{destination(entry)}</span>,
-        status: <StatusBadge tone={badge.tone} label={badge.label} dot />,
-        date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}</span>,
-        method: <span className="text-muted-foreground">{entry.method}</span>,
-        amount: <div className="text-right font-medium">{amount(entry)}</div>,
-        actions: <div className="flex justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("actionsFor", { name: `${title(entry)} ${format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setOpen(entry)}><Eye aria-hidden="true" />{t("view")}</DropdownMenuItem>
-              {menuItems(entry)}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>,
-      },
-    };
-  });
+  // The computer's rows (missing screens `money`): the giver, the fund under the name, the date in words, the method, the amount, then •••.
+  const thisYear = new Date().getUTCFullYear();
+  const inWords = (value: Date) => format.dateTime(printableDay(value), { month: "long", day: "numeric", ...(value.getFullYear() === thisYear ? {} : { year: "numeric" as const }) });
+  const rows = <Card className="@container gap-0 overflow-hidden p-0"><ul aria-label={t("listLabel")}>{shown.map((entry) => {
+    const voided = states.get(entry.id) === "reversed", name = title(entry), when = dayDate(entry.date);
+    return <li key={entry.id} className={cn(line, "flex items-center")}>
+      <button type="button" className={cn(rowClass, "flex-1 hover:bg-accent/40")} onClick={() => setOpen(entry)}>
+        <InitialsCircle name={name}>{entry.kind !== "gift" ? <Undo2 aria-hidden="true" className="size-4" /> : entry.donorName === null ? <User aria-hidden="true" className="size-4" /> : undefined}</InitialsCircle>
+        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{name}</span><span className="block truncate text-sm text-muted-foreground">{destination(entry)}</span></span>
+        <span className="hidden w-36 shrink-0 text-sm text-muted-foreground @xl:block">{inWords(when)}</span>
+        <span className="hidden w-32 shrink-0 truncate text-sm text-muted-foreground @2xl:block">{entry.method}</span>
+        <span className="w-24 shrink-0 text-end"><span className={cn("block text-[15px] font-semibold tabular-nums", voided && "text-muted-foreground")}>{shortCents(signedCents(entry), entry.currency, locale)}</span>
+          {voided && <span className="block text-xs text-muted-foreground">{t("voided")}</span>}</span>
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="me-2 size-11 shrink-0" aria-label={t("actionsFor", { name: `${name} ${format.dateTime(printableDay(when), { dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setOpen(entry)}><Eye aria-hidden="true" />{t("view")}</DropdownMenuItem>
+          {menuItems(entry)}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>;
+  })}</ul></Card>;
 
   // Files for the books: the list as it is searched now, and one row per donor for a year.
   const year = new Date().getUTCFullYear();
@@ -182,12 +165,12 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals 
   const exports = [{ id: "gifts", label: t("export.gifts"), href: `${giving}/gifts/export${asShown ? `?${asShown}` : ""}` },
     ...[year, year - 1, year - 2].map((value) => ({ id: `year-${value}`, label: t("export.year", { year: String(value) }), href: `${giving}/donor-year-export?year=${value}` }))];
   const exportMenu = <DropdownMenu>
-    <DropdownMenuTrigger asChild><Button variant="outline" className="min-h-11 lg:min-h-9" data-gifts-export=""><Download aria-hidden="true" />{t("export.action")}</Button></DropdownMenuTrigger>
+    <DropdownMenuTrigger asChild><Button variant="outline" size="icon" data-round="" className="size-11 rounded-full bg-card" aria-label={t("export.action")} data-gifts-export=""><Download aria-hidden="true" /></Button></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56">
       {exports.map((item) => <DropdownMenuItem key={item.id} asChild><a href={item.href} download><Download aria-hidden="true" />{item.label}</a></DropdownMenuItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
-  const addButton = <Button className="min-h-11 lg:min-h-9" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("recordGift")}</Button>;
+  const addButton = <Button data-round="" className="min-h-11 rounded-full px-5" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("recordGift")}</Button>;
   const phoneList = usePhoneList();
   const empty = query.trim()
     ? <EmptyState illustration="emptySearch" title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={() => setQuery("")}>{t("resetSearch")}</Button>} />
@@ -203,7 +186,9 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals 
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
-        <div className="hidden lg:contents">{exportMenu}{addButton}</div>
+        <div className="hidden lg:contents">
+          {canSeeGivers && <Button asChild variant="ghost" data-round="" className="min-h-11 rounded-full" data-gifts-givers=""><Link href={`/workspaces/${tenantId}/giving/donors`} prefetch={false}><Users aria-hidden="true" />{t("givers")}</Link></Button>}
+          {exportMenu}{addButton}</div>
         <PhoneMoreSheet title={t("title")} className="[[data-unified-phone]_&]:lg:hidden" actions={exports.map((item) => ({ ...item, icon: Download }))} />
         {/* With the earlier phone menus there is no ••• sheet: the same files from a round button. */}
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("export.action")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Download aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
@@ -232,18 +217,28 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals 
       {/* What came in, a line for each currency: they are never added together. */}
       <div className="grid gap-3 sm:grid-cols-3" data-gift-totals="">{([["thisMonth", totals.thisMonth], ["thisYear", totals.thisYear], ["everyMonth", totals.everyMonth]] as const).map(([key, amounts]) => <Card key={key} className="gap-1 p-4">
         <span className="text-sm text-muted-foreground">{t(`totals.${key}`)}</span>
-        {amounts.length ? amounts.map((item) => <span key={item.currency} className="text-2xl font-bold tabular-nums">{formatCents(item.cents, item.currency, locale)}</span>) : <span className="text-2xl font-bold">{t("totals.none")}</span>}
+        {(amounts.length ? amounts : [{ currency: totals.currency, cents: "0" }]).map((item) => <span key={item.currency} className="text-2xl font-bold tabular-nums">{shortCents(item.cents, item.currency, locale)}</span>)}
       </Card>)}</div>
-      <div data-tool-views=""><ChipRow label={t("showList")} labelHidden className="mx-0 px-0" chips={[
-        { id: "all", label: t("chipAll"), active: !recent && !month, onSelect: () => { setRecent(false); setMonth(false); } },
-        { id: "month", label: t("chipMonth"), active: month, onSelect: () => setMonth((value) => !value) },
-        { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent((value) => !value) },
-        { id: "recurring", label: t("chipRecurring"), active: false, href: `/workspaces/${tenantId}/giving/recurring` },
-      ]} /></div>
-      <DataTable label={t("listLabel")} columns={columns} rows={tableRows} state={state} error={failed} loadingLabel={t("loading")}
-        toolbar={{ search: <InputGroup className="w-full max-lg:min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="max-lg:min-h-11" /></InputGroup> }}
-        empty={!phoneList && empty} pagination={loadMore ?? undefined} />
+      <div className="flex flex-wrap items-center gap-2" data-tool-views="">
+        <InputGroup className="w-full max-lg:min-h-11 sm:w-64 lg:min-h-11 lg:rounded-full lg:bg-card"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="max-lg:min-h-11" /></InputGroup>
+        <ChipRow label={t("showList")} labelHidden className="mx-0 min-w-0 px-0" chips={[
+          { id: "all", label: t("chipAll"), active: !month, onSelect: () => setMonth(false) },
+          { id: "month", label: t("chipMonth"), active: month, onSelect: () => setMonth(true) },
+          { id: "recurring", label: t("chipRecurring"), active: false, href: `/workspaces/${tenantId}/giving/recurring` },
+        ]} />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" data-round="" className="ms-auto size-11 rounded-full" aria-label={t("sort")}><ArrowUpDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuRadioGroup value={recent ? "added" : "date"} onValueChange={(value) => setRecent(value === "added")}>
+              <DropdownMenuRadioItem value="date">{t("sortDate")}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="added">{t("sortAdded")}</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {state === "error" ? failed : state === "loading" ? <div className="flex justify-center py-8"><Spinner label={t("loading")} /></div>
+        : shown.length ? <div className="space-y-3">{rows}{loadMore}</div> : !phoneList && empty}
     </div>
 
     <LedgerEntrySheet entry={open} title={title} campaignName={campaignName} onClose={() => setOpen(null)}

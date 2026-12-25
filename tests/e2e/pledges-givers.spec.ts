@@ -40,6 +40,11 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
     expect(response.ok(), `${path} ${await response.text()}`).toBe(true);
     return response.json();
   };
+  // Nothing yet: each empty screen shows the way forward.
+  await page.goto(`/workspaces/${tenant}/giving/pledges`);
+  await expect(page.locator("[data-pledges]").getByRole("link", { name: "New fundraiser" })).toBeVisible();
+  await page.goto(`/workspaces/${tenant}/giving/donors`);
+  await expect(page.locator("[data-givers]").getByRole("button", { name: "Record gift" })).toBeVisible();
   const people: Record<string, string> = {};
   for (const name of ["Ruth Cole", "James Turner", "Lena Koch", "Esther Nkem"]) people[name] = (await post("/contacts", { name, email: `${name.split(" ")[0]!.toLowerCase()}@example.test` })).id as string;
   const roof = (await post("/fundraising", { title: "New roof", goalCents: "2000000", currency: "USD" }, { "idempotency-key": randomUUID() })).id as string;
@@ -59,9 +64,9 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const pledges = page.locator("[data-pledges]");
   // One total for each currency.
-  await expect(pledges.locator('[data-pledge-total="USD"]')).toContainText("$1,500.00");
-  await expect(pledges.locator('[data-pledge-total="EUR"]')).toContainText("€250.00");
-  await expect(pledges.locator('[data-pledge="Ruth Cole"]')).toContainText("$300.00 left");
+  await expect(pledges.locator('[data-pledge-total="USD"]')).toContainText("$1,500");
+  await expect(pledges.locator('[data-pledge-total="EUR"]')).toContainText("€250");
+  await expect(pledges.locator('[data-pledge="Ruth Cole"]')).toContainText("$300 left");
   await expect(pledges.getByRole("button", { name: "Late, 1" })).toBeVisible();
   await look(page, "pledges", "[data-pledges]");
   await pledges.locator('[data-pledge="James Turner"]').click();
@@ -86,8 +91,8 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const givers = page.locator("[data-givers]");
   await expect(givers.locator('[data-giver="Esther Nkem"]')).toHaveCount(1);
-  await expect(givers.locator('[data-giver="Esther Nkem"]')).toContainText("$80.00");
-  await expect(givers.locator('[data-giver="Esther Nkem"]')).toContainText("€50.00");
+  await expect(givers.locator('[data-giver="Esther Nkem"]')).toContainText("$80");
+  await expect(givers.locator('[data-giver="Esther Nkem"]')).toContainText("€50");
   await expect(givers.locator('[data-giver="Ruth Cole"]')).toContainText("Every month");
   await look(page, "givers", "[data-givers]");
   await givers.getByRole("button", { name: "Recurring" }).click();
@@ -100,13 +105,20 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
   await page.goto(`/workspaces/${tenant}/giving/gifts`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const totals = page.locator("[data-gift-totals]");
-  await expect(totals).toContainText("$280.00");
-  await expect(totals).toContainText("€50.00");
-  await expect(totals).toContainText("$150.00");
+  await expect(totals).toContainText("$280");
+  await expect(totals).toContainText("€50");
+  await expect(totals).toContainText("$150");
   await expect(page.getByText("Bank transfer").filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "This month" }).filter({ visible: true }).click();
   await expect(page.getByText("Bank transfer").filter({ visible: true }).first()).toBeVisible();
   await look(page, "gifts", "[data-gifts-screen]", [[1440, 900]]);
+  // On a computer: Gifts leads to Givers, Fundraising to Pledges.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator("[data-gifts-givers]").click();
+  await expect(page.locator("[data-givers]")).toBeVisible();
+  await page.goto(`/workspaces/${tenant}/giving/fundraising`);
+  await page.locator("[data-fundraising-pledges]").click();
+  await expect(page.locator("[data-pledges]")).toBeVisible();
 
   // A member sees neither screen.
   const context = await browser.newContext({ baseURL: origin, viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });

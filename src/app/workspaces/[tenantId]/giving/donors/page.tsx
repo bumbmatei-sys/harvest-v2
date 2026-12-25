@@ -41,8 +41,8 @@ export default async function GiversPage({ params }: { params: Promise<{ tenantI
   const givers: GiverItem[] = [...people].map(([key, rows]) => {
     const gifts = rows.reduce((sum, row) => sum + row.gifts, 0), lastOn = rows.map((row) => row.lastOn).sort().at(-1)!;
     const recurring = rows.some((row) => row.recurring), first = rows.every((row) => row.firstOn >= `${year}-01-01`);
-    return { key, contactId: rows[0]!.contactId, name: rows[0]!.name, amounts: rows.map(({ currency, cents }) => ({ currency, cents })), recurring, first,
+    return { key, contactId: rows[0]!.contactId, name: rows[0]!.name, amounts: [...rows].sort((x, y) => list.currencies.indexOf(x.currency) - list.currencies.indexOf(y.currency)).map(({ currency, cents }) => ({ currency, cents })), recurring, first,
       about: recurring ? t(rows.some((row) => row.monthly) ? "everyMonth" : "recurring") : first && gifts === 1 ? t("firstGift", { date: day(lastOn) }) : t("gifts", { count: gifts, date: day(lastOn) }) };
   });
-  return <GiversScreen tenantId={tenantId} year={year} givers={givers} />;
+  return <GiversScreen tenantId={tenantId} year={year} givers={givers} canRecord={can(workspace.role, "giving:record")} />;
 }

@@ -14740,7 +14740,8 @@
     "characterCount": "{count}/{max}",
     "moreActions": "More actions",
     "phoneAll": "All",
-    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
+    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
+    "pledges": "Pledges"
   },
   "Volunteers": {
     "title": "Volunteers",
@@ -16945,8 +16946,7 @@
     "totals": {
       "thisMonth": "This month",
       "thisYear": "This year",
-      "everyMonth": "Every month",
-      "none": "None"
+      "everyMonth": "Every month"
     },
     "chipRecent": "Recent",
     "phoneSearch": "Search giving…",
@@ -16970,7 +16970,6 @@
     "loadMore": "Load more",
     "moreActions": "More actions",
     "columns": {
-      "method": "Method",
       "gift": "Gift",
       "destination": "Project or fund",
       "date": "Date",
@@ -17223,7 +17222,12 @@
       "recordGift": "Record gift",
       "withDate": " · {date}"
     },
-    "receiptAction": "Receipt"
+    "receiptAction": "Receipt",
+    "voided": "Voided",
+    "sort": "Sort",
+    "sortDate": "By gift date",
+    "sortAdded": "Last added",
+    "givers": "Givers"
   },
   "CommunityLive": {
     "back": "Back",
@@ -20299,7 +20303,8 @@
       "amount": "Amount",
       "by": "Expected by",
       "checkAmount": "Check the amount.",
-      "add": "Add"
+      "add": "Add",
+      "newFundraiser": "New fundraiser"
     },
     "givers": {
       "title": "Givers",
@@ -20314,7 +20319,8 @@
       "noName": "No name",
       "everyMonth": "Every month",
       "firstGift": "First gift on {date}",
-      "gifts": "{count, plural, one {# gift} other {# gifts}}, last on {date}"
+      "gifts": "{count, plural, one {# gift} other {# gifts}}, last on {date}",
+      "recordGift": "Record gift"
     }
   },
   "Privacy": {

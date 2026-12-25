@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Database } from "../db/client";
+import type { Database, Transaction } from "../db/client";
 import { auditLogs } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { zonedIsoDate } from "../lib/time-zone";
@@ -14,6 +14,12 @@ export type MinistryPledge = { id: string; fundraisingId: string; fundraising: s
 export type Giver = { key: string; contactId: string | null; name: string | null; currency: string; cents: string; gifts: number; lastOn: string; firstOn: string; recurring: boolean; monthly: boolean };
 
 const dead = sql`exists (select 1 from public.giving_ledger_entries r where (r.tenant_id, r.correction_of) = (g.tenant_id, g.id) and r.kind = 'reversal')`;
+
+/** The currencies the ministry's gifts are recorded in, its own first: the one with the most gifts. There is no currency setting yet. */
+async function currencyOrder(tx: Transaction, tenantId: string) {
+  return (await tx.execute<{ currency: string }>(sql`select currency from public.giving_ledger_entries where tenant_id = ${tenantId}
+    group by currency order by count(*) desc, currency`)).rows.map((row) => row.currency);
+}
 
 /** Every pledge of the ministry with what has been given towards it. Owners, admins and whoever may read givers; audited. */
 export function listMinistryPledges(db: Database, userId: string, workspace: string) {
@@ -31,7 +37,7 @@ export function listMinistryPledges(db: Database, userId: string, workspace: str
       order by p.expected_on nulls last, p.created_at, p.id`);
     const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId));
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "giving.donors.read", metadata: { view: "pledges" } });
-    return { pledges: rows, today };
+    return { pledges: rows, today, currencies: await currencyOrder(tx, tenantId) };
   });
 }
 
@@ -66,7 +72,7 @@ export function listGivers(db: Database, userId: string, workspace: string, year
       where v.gifts > 0
       order by v.cents desc, v.key`);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "giving.donors.read", metadata: { view: "givers" } });
-    return { givers: rows, year };
+    return { givers: rows, year, currencies: await currencyOrder(tx, tenantId) };
   });
 }
 
@@ -74,10 +80,13 @@ export function listGivers(db: Database, userId: string, workspace: string, year
 export function giftTotals(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
     const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId)), month = `${today.slice(0, 7)}-01`, year = `${today.slice(0, 4)}-01-01`;
-    const since = async (from: string) => (await tx.execute<Money>(sql`select currency, sum(amount_cents)::text as cents from public.giving_ledger_entries
-      where tenant_id = ${tenantId} and gift_date >= ${from}::date and gift_date <= ${today}::date group by currency order by currency`)).rows;
-    const monthly = (await tx.execute<Money>(sql`select currency, sum(amount_cents)::text as cents from public.giving_recurrences
-      where tenant_id = ${tenantId} and frequency = 'monthly' and starts_on <= ${today}::date and (ends_on is null or ends_on >= ${today}::date) group by currency order by currency`)).rows;
-    return { thisMonth: await since(month), thisYear: await since(year), everyMonth: monthly, monthStart: month };
+    const order = await currencyOrder(tx, tenantId), at = (item: Money) => { const found = order.indexOf(item.currency); return found < 0 ? order.length : found; };
+    const own = (rows: Money[]) => rows.sort((x, y) => at(x) - at(y) || x.currency.localeCompare(y.currency));
+    const since = async (from: string) => own((await tx.execute<Money>(sql`select currency, sum(amount_cents)::text as cents from public.giving_ledger_entries
+      where tenant_id = ${tenantId} and gift_date >= ${from}::date and gift_date <= ${today}::date group by currency order by currency`)).rows);
+    const monthly = own((await tx.execute<Money>(sql`select currency, sum(amount_cents)::text as cents from public.giving_recurrences
+      where tenant_id = ${tenantId} and frequency = 'monthly' and starts_on <= ${today}::date and (ends_on is null or ends_on >= ${today}::date) group by currency order by currency`)).rows);
+    // The currency an empty total is written in.
+    return { thisMonth: await since(month), thisYear: await since(year), everyMonth: monthly, monthStart: month, currency: order[0] ?? "USD" };
   });
 }

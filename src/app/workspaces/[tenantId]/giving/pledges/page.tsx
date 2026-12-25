@@ -33,6 +33,6 @@ export default async function PledgesPage({ params }: { params: Promise<{ tenant
   const pledges: PledgeItem[] = list.pledges.map(({ expectedOn, ...pledge }) => ({ ...pledge,
     due: expectedOn ? format.dateTime(printableDay(expectedOn), { month: "long", day: "numeric" }) : null,
     lateDays: expectedOn && expectedOn < list.today ? Math.round((Date.parse(list.today) - Date.parse(expectedOn)) / 86_400_000) : 0 }));
-  return <PledgesScreen tenantId={tenantId} pledges={pledges} canRecord={can(workspace.role, "giving:record")}
+  return <PledgesScreen tenantId={tenantId} pledges={pledges} canRecord={can(workspace.role, "giving:record")} canCreate={can(workspace.role, "fundraising:manage")} currencies={list.currencies}
     fundraisers={fundraisers.filter((row) => row.status === "draft" || row.status === "published").map((row) => ({ id: row.id, title: row.title }))} />;
 }

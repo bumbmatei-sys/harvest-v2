@@ -30,6 +30,6 @@ export default async function GiftsPage({ params }: { params: Promise<{ tenantId
   const totals = await giftTotals(db, user, tenantId);
   const campaigns = can(workspace.role, "campaigns:read") ? (await listCampaigns(db, user, tenantId).catch(denied))?.campaigns ?? [] : [];
   const fundraising = can(workspace.role, "fundraising:read") ? await listFundraising(db, user, tenantId).catch(denied) ?? [] : [];
-  return <GiftsScreen totals={totals} tenantId={tenantId} initial={initial} campaigns={campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name }))}
+  return <GiftsScreen canSeeGivers={can(workspace.role, "giving:read_donors")} totals={totals} tenantId={tenantId} initial={initial} campaigns={campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name }))}
     fundraising={fundraising.map((row) => ({ id: row.id, title: row.title }))} />;
 }
