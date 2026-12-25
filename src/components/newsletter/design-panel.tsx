@@ -47,7 +47,7 @@ export function DesignPanel({ brand, onChange, onSave, saving, onDone }: { brand
     <div className="space-y-2"><span id={`${uid}-letters`} className="text-sm font-semibold">{t("font")}</span>
       <ToggleGroup type="single" aria-labelledby={`${uid}-letters`} value={letters.find(([, font]) => font === brand.font)?.[0] ?? ""} spacing={2} className="grid w-full grid-cols-3"
         onValueChange={(next) => { const found = letters.find(([name]) => name === next); if (found) onChange({ font: found[1] as FontId }); }}>
-        {letters.map(([name, font]) => <ToggleGroupItem key={name} value={name} data-form-plain="" className="h-auto! w-full flex-col gap-0.5 rounded-2xl! border-2 border-transparent bg-muted py-3 data-[state=on]:border-[var(--hv-blue)] data-[state=on]:bg-muted">
+        {letters.map(([name, font]) => <ToggleGroupItem key={name} value={name} data-form-plain="" className="before:hidden h-auto! w-full flex-col gap-0.5 rounded-2xl! border-2 border-transparent bg-muted py-3 data-[state=on]:border-[var(--hv-blue)] data-[state=on]:bg-muted">
           <span aria-hidden="true" className="text-[32px] leading-none font-bold" style={{ fontFamily: fontStacks[font] }}>{sample}</span><span className="text-[15px] font-medium">{t(`letters.${name}`)}</span></ToggleGroupItem>)}
       </ToggleGroup></div>
     <Segments label={t("buttonRadius")} value={corners.find(([, radius]) => radius === brand.buttonRadius)?.[0] ?? ""} options={corners.map(([name]) => [name, t(`corners.${name}`)] as const)}
@@ -67,7 +67,6 @@ export function DesignPanel({ brand, onChange, onSave, saving, onDone }: { brand
     </Collapsible>
     <Label htmlFor={`${uid}-keep`} className="flex min-h-11 items-center justify-between gap-3">{t("everyNew")}
       <Switch id={`${uid}-keep`} checked={kept} disabled={saving} onCheckedChange={(on) => { setKept(on); if (on) onSave(); }} /></Label>
-    {/* The main button, as the screen's own Next is drawn. */}
-    <div data-density="comfortable"><Button type="button" className="min-h-12 w-full rounded-full" onClick={onDone} data-design-done="">{t("done")}</Button></div>
+    <button type="button" className="min-h-12 w-full rounded-full bg-[var(--hv-blue)] text-[15px] font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={onDone} data-design-done="">{t("done")}</button>
   </div>;
 }

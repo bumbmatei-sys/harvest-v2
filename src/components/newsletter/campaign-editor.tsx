@@ -341,7 +341,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
       {part && <PhoneSheetContent fit title={types(part.type)} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer="part">
         <div className={cn("flex flex-col gap-3 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
           <BlockSettings block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} />
-          <div data-density="comfortable"><Button type="button" className="min-h-12 w-full rounded-full" onClick={closePanel} data-part-done="">{r("partDone")}</Button></div>
+          <button type="button" className="min-h-12 w-full shrink-0 rounded-full bg-[var(--hv-blue)] text-[15px] font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={closePanel} data-part-done="">{r("partDone")}</button>
         </div></PhoneSheetContent>}
     </PhoneSheet>
 
