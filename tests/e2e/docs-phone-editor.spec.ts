@@ -267,7 +267,7 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await expect(page.locator("[data-phone-back]")).toBeVisible();
     await check(page, "13-blog-editor", scheme);
     await page.locator("[data-blog-phone-menu]").click();
-    await expect(page.getByRole("menuitem", { name: "Publish", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Settings and SEO" })).toBeVisible();
     await check(page, "14-blog-menu", scheme);
     await page.keyboard.press("Escape");
     await page.locator("[data-blog-body] .ProseMirror").click();

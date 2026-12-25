@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CalendarClock, CalendarX, ChevronRight, ExternalLink, Globe, Link2, Mail, Megaphone, Undo2, type LucideIcon } from "lucide-react";
+import { CalendarX, ChevronRight, Clock, ExternalLink, Globe, Mail, Share, Undo2, type LucideIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +55,7 @@ export type PublishDrawerProps = {
 export function PublishDrawer(props: PublishDrawerProps) {
   const t = useTranslations("Blog");
   const [busy, setBusy] = useState(false), [footer, setFooter] = useState<{ label: string; disabled: boolean; run: () => void } | null>(null);
-  return <ResponsivePanel open={props.open} onOpenChange={props.onOpenChange} title={t("publish")} name="data-publish-drawer" busy={busy}
+  return <ResponsivePanel open={props.open} onOpenChange={props.onOpenChange} title={t("publish")} name="data-publish-drawer" busy={busy} plainFooter
     footer={footer && <div className="px-1 pb-1"><Button type="button" className="h-12 w-full rounded-full text-base" disabled={busy || footer.disabled} onClick={footer.run} data-publish-main="" data-accent-action="">{footer.label}</Button></div>}>
     {props.open && <Body {...props} busy={busy} setBusy={setBusy} setFooter={setFooter} />}
   </ResponsivePanel>;
@@ -70,7 +70,7 @@ function Body({ tenantId, post, timeZone, handle, dirty, missing, blocked, save,
   const [when, setWhen] = useState<"now" | "later">(post.status === "scheduled" ? "later" : "now"), [picking, setPicking] = useState(false);
   const [slot, setSlot] = useState(() => post.publishAt ? scheduleInputValue(post.publishAt, timeZone) : defaultSlot(timeZone));
   const [onBlog, setOnBlog] = useState(post.harvestPage);
-  const [extras, setExtras] = useState<Record<Extra, boolean>>({ social: !published, newsletter: false });
+  const [extras, setExtras] = useState<Record<Extra, boolean>>({ social: post.status === "draft", newsletter: false });
   const [choices, setChoices] = useState<Record<string, Partial<Choice>>>({});
   const [data, setData] = useState<ExternalBlogOptions | null | "off">(null), [made, setMade] = useState<Made | null>(null), [round, setRound] = useState(0);
   const [asking, setAsking] = useState(false), [unpublish, setUnpublish] = useState(false);
@@ -102,7 +102,10 @@ function Body({ tenantId, post, timeZone, handle, dirty, missing, blocked, save,
   const change = (id: string, patch: Partial<Choice>) => setChoices((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
   const destinations = data && data !== "off" ? data.destinations : [];
   // Judged on what the drawer shows, before it saves: a copy is only updated when the drawer said so.
-  const changedCopy = (delivery: ExternalDeliveryView) => dirty || outdated(delivery, post.version);
+  // A copy that goes out "at the same time" follows the article: moving the article's time, or publishing now, moves it too.
+  const moved = (delivery: ExternalDeliveryView) => !published && delivery.mode === "same_time"
+    && (when === "now" || Date.parse(zonedSchedule(slot, timeZone)?.at ?? "") !== Date.parse(String(delivery.requestedAt ?? "")));
+  const changedCopy = (delivery: ExternalDeliveryView) => dirty || outdated(delivery, post.version) || moved(delivery);
   const pushOf = (destination: Destination): "push" | "update" | null => {
     const delivery = destination.delivery;
     if (!readyFor(destination) || !choice(destination).on || delivery?.status === "queued" || delivery?.reason === "outcome_unknown") return null;
@@ -189,34 +192,36 @@ function Body({ tenantId, post, timeZone, handle, dirty, missing, blocked, save,
   }, [label, loading, published, blocked, setFooter]);
 
   const platforms = data && data !== "off" ? data.connect.platforms : [], unread = data && data !== "off" ? data.connect.unread : [];
+  // WordPress and Wix always have their row; where connecting is not offered it says so.
+  const offered = [...new Set([...(["wordpress", "wix"] as const), ...platforms])].filter((platform) => !destinations.some((item) => item.platform === platform) && !unread.some((item) => item.platform === platform));
   /** Leaving for the website's sign-in page: the article is saved first. */
-  async function start(platform: (typeof platforms)[number]) {
-    if (await save(false)) await connect.start(platform, window.location.pathname);
+  async function start(platform: (typeof offered)[number]) {
+    if (await save(false)) await connect.start(platform as (typeof platforms)[number], window.location.pathname);
   }
   const whenText = published && post.publishedAt ? t("publishedOn", { date: formatScheduled(post.publishedAt, timeZone) })
     : when === "now" ? p("now") : zonedSchedule(slot, timeZone) ? t("scheduleFor", { date: formatScheduled(zonedSchedule(slot, timeZone)!.at, timeZone) }) : t("scheduleAt");
 
-  return <div className="space-y-0 px-1" aria-busy={loading || undefined}>
+  // One list to the eye, however many groups hold it: a thin line between rows, as drawn.
+  return <div className="px-1 [&_li[data-row]]:border-b [&>ul:last-of-type>li:last-child]:border-b-0" aria-busy={loading || undefined}>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {!published && missing.length > 0 && <Alert role="status"><AlertDescription>{missing.join(" ")}</AlertDescription></Alert>}
     <Rows>
-      <Row icon={CalendarClock} tone="violet" title={p("when")} detail={<span data-blog-state="">{whenText}</span>}
+      <Row icon={Clock} tone="violet" title={p("when")} detail={<span data-blog-state="">{whenText}</span>}
         onSelect={published ? undefined : () => setPicking((value) => !value)} expanded={published ? undefined : picking}>
-        {picking && !published && <div className="grid gap-2 pt-2">
+        {picking && !published && <div className="grid gap-2 pt-2 [&_[data-slot=native-select-wrapper]]:w-full">
           <NativeSelect aria-label={p("when")} value={when} onChange={(event) => setWhen(event.target.value as "now" | "later")} className="min-h-11 w-full">
             <NativeSelectOption value="now">{p("now")}</NativeSelectOption><NativeSelectOption value="later">{p("later")}</NativeSelectOption>
           </NativeSelect>
-          {when === "later" && <div className="flex flex-wrap gap-2">
-            <DatePicker required value={slot.slice(0, 10)} min={scheduleInputValue(new Date(), timeZone).slice(0, 10)} onChange={(day) => setSlot(`${day}T${slot.slice(11)}`)} className="min-h-11 min-w-0 flex-1" />
-            <Input type="time" aria-label={p("time")} value={slot.slice(11)} onChange={(event) => setSlot(`${slot.slice(0, 10)}T${event.target.value}`)} className="min-h-11 w-32" />
-            <p className="basis-full text-xs text-muted-foreground">{t("timeZone", { zone: `${timeZone} (${utcOffsetLabel(timeZone, new Date())})` })}</p>
-          </div>}
+          {when === "later" && <>
+            <Moment value={slot} onChange={setSlot} timeZone={timeZone} timeLabel={p("time")} />
+            <p className="text-xs text-muted-foreground">{t("timeZone", { zone: `${timeZone} (${utcOffsetLabel(timeZone, new Date())})` })}</p>
+          </>}
         </div>}
       </Row>
       <Row icon={Globe} tone="blue" title={p("onBlog")} end={<Switch checked={onBlog} disabled={busy} onCheckedChange={setOnBlog} aria-label={p("onBlog")} className={tap} />} />
     </Rows>
 
-    {data !== "off" && data !== null && <Rows data-blog-external="">
+    {data !== null && <Rows data-blog-external="">
       {destinations.map((destination) => {
         const delivery = destination.delivery, picked = choice(destination), ready = readyFor(destination), name = destination.title;
         const queued = delivery?.status === "queued", unknown = delivery?.reason === "outcome_unknown", sent = Boolean(delivery?.remote);
@@ -225,19 +230,19 @@ function Body({ tenantId, post, timeZone, handle, dirty, missing, blocked, save,
         return <Row key={destination.id} data-blog-destination={destination.platform} data-status={delivery?.status ?? "none"} logo={destination.platform}
           title={platformLabels[destination.platform]} detail={<>
             <span className="block">{name}</span>
-            {!ready ? <span className="block text-destructive">{e("reconnect")}</span> : delivery && <span className="block">{e(`status.${delivery.status}`)}</span>}
+            {!ready ? <span className="block text-destructive">{e("reconnect")}</span> : delivery && <span className={cn("block", delivery.status === "failed" && "text-destructive")}>{e(`status.${delivery.status}`)}</span>}
             {changed && switchable && <span className="block">{p(picked.on ? "willUpdate" : "leftAsIs")}</span>}
           </>}
           end={switchable ? <Switch checked={picked.on} disabled={busy} onCheckedChange={(on) => change(destination.id, { on })} aria-label={e("on", { blog: name })} className={tap} />
             : unknown && ready ? <Button type="button" variant="link" className="min-h-11" disabled={busy || queued} onClick={() => void check(destination)}>{e("check")}<span className="sr-only"> {e("on", { blog: name })}</span></Button> : null}>
           {delivery?.remoteUrl && <Button asChild variant="link" className="h-auto min-h-11 justify-start px-0">
             <a href={delivery.remoteUrl} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{e("open")}<span className="sr-only"> {e("on", { blog: name })}</span></a></Button>}
-          {switchable && picked.on && <div className="flex flex-wrap gap-2 pt-2">
+          {switchable && picked.on && <div className="grid gap-2 pt-2 [&_[data-slot=native-select-wrapper]]:w-full">
             <NativeSelect aria-label={`${e("timing")} ${e("on", { blog: name })}`} value={picked.mode} disabled={busy} onChange={(event) => change(destination.id, { mode: event.target.value as Mode })} className="min-h-11 w-full">
               {(["same_time", "draft", "own_time"] as const).map((value) => <NativeSelectOption key={value} value={value}
                 disabled={value !== "draft" && !destination.capabilities.nativeSchedule && (value === "own_time" || goesAt === "scheduled")}>{e(`modes.${value}`)}</NativeSelectOption>)}
             </NativeSelect>
-            {picked.mode === "own_time" && <Input type="datetime-local" aria-label={`${e("at")} ${e("on", { blog: name })}`} value={picked.slot} disabled={busy} onChange={(event) => change(destination.id, { slot: event.target.value })} className="min-h-11 w-full" />}
+            {picked.mode === "own_time" && <Moment value={picked.slot} disabled={busy} onChange={(value) => change(destination.id, { slot: value })} timeZone={timeZone} timeLabel={`${p("time")} ${e("on", { blog: name })}`} />}
           </div>}
           {switchable && picked.on && destination.warnings.length > 0 && <ul className="m-0 list-none space-y-1 p-0 pt-2 text-xs text-muted-foreground" aria-label={e("warnings", { blog: name })} data-blog-warnings="">
             {destination.warnings.map((warning) => <li key={warning}>{e(`warning.${warning}`)}</li>)}
@@ -247,28 +252,28 @@ function Body({ tenantId, post, timeZone, handle, dirty, missing, blocked, save,
       {unread.map((connection) => <Row key={connection.connectionId} data-blog-connect={connection.platform} logo={connection.platform} title={platformLabels[connection.platform]} detail={e("noBlog")}
         end={<Button type="button" variant="link" className="min-h-11" disabled={busy || connect.working} onClick={() => void connect.readBlogs(connection.connectionId).then(reload)}>
           {e("again")}<span className="sr-only"> {platformLabels[connection.platform]}</span></Button>} />)}
-      {platforms.map((platform) => <Row key={platform} data-blog-connect={platform} logo={platform} title={platformLabels[platform]} detail={e("notConnected")}
-        end={<span className="flex flex-wrap justify-end">
+      {offered.map((platform) => <Row key={platform} data-blog-connect={platform} logo={platform} title={platformLabels[platform]} detail={e("notConnected")}
+        end={!platforms.some((value) => value === platform) ? <span className="text-sm text-muted-foreground">{p("comingSoon")}</span> : <span className="flex flex-wrap justify-end">
           {/* A refused or closed sign-in never confirms: starting over is always there too. */}
           {connect.pending === platform && <Button type="button" variant="link" className="min-h-11" disabled={busy || connect.working} onClick={() => void connect.finish()}>
             {e("finish")}<span className="sr-only"> {platformLabels[platform]}</span></Button>}
           <Button type="button" variant="link" className="min-h-11" disabled={busy || connect.working} onClick={() => void start(platform)}>
             {e(connect.pending === platform ? "startAgain" : "connectOne")}<span className="sr-only"> {platformLabels[platform]}</span></Button>
         </span>} />)}
-      {destinations.length + platforms.length + unread.length === 0 && <Row icon={Link2} tone="slate" title={p("connectWebsite")} detail={p("connectUnavailable")} />}
     </Rows>}
 
     {made && made.targets.some((target) => target === "social" || target === "newsletter") && <Rows>
       {(["social", "newsletter"] as const).filter((target) => made.targets.includes(target)).map((target) => {
         const draft = made.drafts.find((item) => item.target === target);
-        return <Row key={target} data-publish-extra={target} icon={target === "social" ? Megaphone : Mail} tone={target === "social" ? "orange" : "green"} title={p(target)}
+        return <Row key={target} data-publish-extra={target} icon={target === "social" ? Share : Mail} tone={target === "social" ? "orange" : "green"} title={p(target)}
           detail={draft ? p("draftMade") : target === "social" ? p("socialNote") : undefined}
           end={draft ? <Button asChild variant="link" className="min-h-11"><Link href={draft.href} prefetch={false}>{p("open")}<span className="sr-only"> {p(target)}</span></Link></Button>
             : <Switch checked={extras[target]} disabled={busy} onCheckedChange={(on) => setExtras((current) => ({ ...current, [target]: on }))} aria-label={p(target)} className={tap} />} />;
       })}
     </Rows>}
 
-    <ArticleByline tenantId={tenantId} postId={post.id} />
+    {/* The writer's own choice, laid out like the rows above: words first, switch at the end. */}
+    <div className="px-2 empty:hidden [&_label]:min-h-14 [&_label]:w-full [&_label]:flex-row-reverse [&_label]:justify-between [&_label]:text-sm [&_label]:font-medium"><ArticleByline tenantId={tenantId} postId={post.id} /></div>
     {post.status !== "draft" && <Rows>
       {published && post.harvestPage && <Row icon={ExternalLink} tone="slate" title={t("openArticle")} href={blogPath(handle, post.slug)} />}
       {post.status === "scheduled" && <Row icon={CalendarX} danger title={t("unschedule")} onSelect={() => void takeBack("unschedule")} />}
@@ -280,6 +285,14 @@ function Body({ tenantId, post, timeZone, handle, dirty, missing, blocked, save,
     {/* U07-03: asked before a story made from another record goes out; "not yet" leaves it a draft. */}
     <NamesQuestion open={asking} onOpenChange={setAsking} confirm={names(when === "later" ? "schedule" : "publish")} notYet={names("keep")}
       onConfirm={async () => { setAsking(false); await run(true); }} />
+  </div>;
+}
+
+/** A date and a time on two lines, from "yyyy-mm-ddThh:mm" and back. */
+function Moment({ value, onChange, timeZone, timeLabel, disabled }: { value: string; onChange: (value: string) => void; timeZone: string; timeLabel: string; disabled?: boolean }) {
+  return <div className="grid gap-2">
+    <DatePicker required disabled={disabled} value={value.slice(0, 10)} min={scheduleInputValue(new Date(), timeZone).slice(0, 10)} onChange={(day) => onChange(`${day}T${value.slice(11)}`)} className="min-h-11 w-full" />
+    <Input type="time" aria-label={timeLabel} disabled={disabled} value={value.slice(11)} onChange={(event) => onChange(`${value.slice(0, 10)}T${event.target.value}`)} className="min-h-11 w-full" />
   </div>;
 }
 
@@ -303,8 +316,8 @@ function Row({ icon: Icon, tone, logo, title, detail, end, children, onSelect, e
     {end && <ItemActions className="shrink-0">{end}</ItemActions>}
     {(onSelect || href) && !danger && <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />}
   </>;
-  const item = "min-h-16 w-full flex-nowrap gap-3 rounded-xl border-0 px-2 py-2";
-  return <li {...rest}>
+  const item = "min-h-16 w-full flex-nowrap gap-3 rounded-none border-0 px-2 py-2";
+  return <li data-row="" {...rest}>
     {href ? <Item size="sm" asChild className={item}><Link href={href} target="_blank" rel="noopener">{inner}</Link></Item>
       : onSelect ? <Item size="sm" asChild className={cn(item, "hover:bg-muted/60")}><button type="button" onClick={onSelect} aria-expanded={expanded}>{inner}</button></Item>
         : <Item size="sm" className={item}>{inner}</Item>}

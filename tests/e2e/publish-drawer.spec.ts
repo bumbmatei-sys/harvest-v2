@@ -1,5 +1,6 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
+import { Client } from "pg";
 import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { openPublishDrawer } from "./helpers/publish-drawer";
@@ -17,7 +18,11 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const sch
     await mkdir(shots, { recursive: true });
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme });
-    await signIn(page);
+    const email = await signIn(page);
+    // A writer with a name is offered the choice to be named on the article.
+    const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+    await admin.connect();
+    try { await admin.query("update users set name = 'Ruth Okafor' where email = $1", [email]); } finally { await admin.end(); }
     const headers = { origin };
     const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
     const api = `/api/workspaces/${tenant}/blog`;
@@ -34,6 +39,15 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const sch
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} overflow`).toBe(true);
       await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, animations: "disabled" });
     };
+    // On a phone publishing starts with "Next" under the text; the "..." menu has no second way in.
+    if (width === 390) {
+      await expect(page.locator("[data-blog-next]")).toBeVisible({ timeout: 180_000 });
+      await expect(page.locator("[data-blog-body] .docs-prose")).toBeVisible({ timeout: 180_000 });
+      await check("editor");
+      await page.locator("[data-blog-phone-menu]").click();
+      await expect(page.getByRole("menuitem", { name: "Publish", exact: true })).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
     let drawer = await openPublishDrawer(page);
     const main = drawer.locator("[data-publish-main]");
     await expect(main).toHaveText("Publish now");
@@ -41,7 +55,10 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const sch
     await expect(drawer.getByRole("switch", { name: "On your blog" })).toBeChecked();
     await expect(drawer.getByRole("switch", { name: "Make a social post too" })).toBeChecked();
     await expect(drawer.getByRole("switch", { name: "Add to a newsletter" })).not.toBeChecked();
+    await expect(drawer.getByText("Coming soon")).toHaveCount(2);
     await check("publish");
+    await drawer.locator("[data-blog-byline-choice]").scrollIntoViewIfNeeded();
+    await check("publish-name");
     await drawer.getByRole("button", { name: /^When/ }).click();
     await drawer.getByLabel("When", { exact: true }).selectOption("later");
     await expect(main).toHaveText("Schedule");

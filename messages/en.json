@@ -15664,6 +15664,7 @@
     "saving": "Saving…",
     "saved": "Saved.",
     "publishNow": "Publish now",
+    "next": "Next",
     "publish": "Publish",
     "publishing": "Publishing…",
     "published": "Published.",
@@ -15738,8 +15739,7 @@
       },
       "willUpdate": "Changes will be sent",
       "leftAsIs": "Left as it is",
-      "connectWebsite": "Connect a website",
-      "connectUnavailable": "Not available yet"
+      "comingSoon": "Coming soon"
     },
     "external": {
       "timing": "Timing",

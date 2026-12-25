@@ -87,7 +87,8 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     // ---- Empty state: no connected blog links to the account connections ----------------------------------------------
     await page.goto(editor);
     await openPublish();
-    await expect(section.getByText("Connect a website")).toBeVisible();
+    // WordPress and Wix always have their row; with nothing to connect here it says so.
+    for (const platform of ["wordpress", "wix"]) await expect(section.locator(`[data-blog-connect="${platform}"]`)).toContainText("Coming soon");
     await audit(page, "publish-empty", openPublish);
 
     // ---- Connect WordPress or Wix from the article ----------------------------------------------------------------------
@@ -181,9 +182,13 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     // ---- Modes: same time, draft and own time go to the queue together with the drawer's main button --------------------
     await row("shopify").getByLabel(/Timing/).selectOption("draft");
     await row("wix").getByLabel(/Timing/).selectOption("own_time");
-    const own = row("wix").getByLabel(/Date and time on/);
-    await expect(own).toBeVisible();
-    await own.fill(`${at.toISOString().slice(0, 10)}T18:30`);
+    // Its own time: the shared date field and a time, on the article's day.
+    await row("wix").locator("[data-date-field]").click();
+    await expect(page.getByRole("grid", { name: /\d{4}$/ })).toBeVisible();
+    const day = page.locator(`[data-day="${at.toISOString().slice(0, 10)}"]`).last();
+    if (!(await day.isVisible())) await page.getByRole("button", { name: /next month/i }).click();
+    await day.click();
+    await row("wix").getByLabel(/Time on/).fill("18:30");
     await saveChanges();
     for (const platform of Object.keys(blogs) as (keyof typeof blogs)[]) await expect(row(platform)).toHaveAttribute("data-status", "queued");
     const deliveries = (await admin.query("select destination_id, mode, requested_at from blog_external_deliveries where tenant_id=$1", [tenant])).rows;
@@ -294,6 +299,30 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     await plannerReady();
     await wixChip().click();
     await expect(page).toHaveURL(new RegExp(`${editor}$`), { timeout: 180_000 });
+
+    // ---- Moving the article's time moves the copy that goes out with it (WordPress, "Same time") -------------------------
+    const current = async () => (await (await page.request.get(`${blogApi}/posts/${created.id}`)).json() as { post: { version: number; publishAt: string | null; publishedAt: string | null } }).post;
+    const wordpress = async () => (await admin.query("select requested_at from blog_external_deliveries where destination_id=$1", [destinations.wordpress])).rows[0].requested_at as Date;
+    await outcome("wordpress", "scheduled_on_blog", null, null, (await current()).version);
+    await page.reload();
+    await openPublish();
+    await expect(row("wordpress")).not.toContainText("Changes will be sent");
+    await page.locator("[data-publish-drawer]").getByRole("button", { name: /^When/ }).click();
+    await page.locator("[data-publish-drawer]").getByLabel("Time", { exact: true }).fill("17:45");
+    await expect(row("wordpress")).toContainText("Changes will be sent");
+    await saveChanges();
+    await expect(row("wordpress")).toHaveAttribute("data-status", "queued");
+    expect((await wordpress()).toISOString()).toBe(new Date((await current()).publishAt!).toISOString());
+    // The same when the article goes out now instead.
+    await outcome("wordpress", "scheduled_on_blog", null, null, (await current()).version);
+    await page.reload();
+    await openPublish();
+    await page.locator("[data-publish-drawer]").getByRole("button", { name: /^When/ }).click();
+    await page.locator("[data-publish-drawer]").getByLabel("When", { exact: true }).selectOption("now");
+    await expect(row("wordpress")).toContainText("Changes will be sent");
+    await main.click();
+    await expect(page.locator("[data-publish-drawer]")).toHaveCount(0);
+    expect((await wordpress()).toISOString()).toBe(new Date((await current()).publishedAt!).toISOString());
     expect(errors).toEqual([]);
   } finally {
     await admin.end();
