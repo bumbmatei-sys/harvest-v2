@@ -95,13 +95,13 @@ export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onCha
   // Phones: a bottom sheet with the Eden 02 slot rows; 1024px and up: the dialog as before.
   if (phone) return <Sheet open={open} onOpenChange={close}>
     <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-[25px] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]" data-testid="phone-schedule-sheet">
-      <SheetHeader className="px-0"><SheetTitle className="text-[17px]">{editing === "new" ? t("new") : t("title")}</SheetTitle><SheetDescription className="sr-only">{t("title")}</SheetDescription></SheetHeader>
+      <SheetHeader className="px-10 text-center"><SheetTitle className="text-[17px]">{editing === "new" ? t("new") : t("title")}</SheetTitle><SheetDescription className="sr-only">{t("title")}</SheetDescription></SheetHeader>
       <div className="space-y-4">{content}</div>
     </SheetContent>
   </Sheet>;
   return <Dialog open={open} onOpenChange={close}>
     <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
-      <DialogHeader><DialogTitle>{t("title")}</DialogTitle><DialogDescription className="sr-only">{t("title")}</DialogDescription></DialogHeader>
+      <DialogHeader className="px-8 sm:text-center"><DialogTitle>{t("title")}</DialogTitle><DialogDescription className="sr-only">{t("title")}</DialogDescription></DialogHeader>
       {content}
     </DialogContent>
   </Dialog>;

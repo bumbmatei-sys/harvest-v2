@@ -40,6 +40,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <EventBadges event={event} now={now} />
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-muted-foreground">{t("when")}</dt><dd className="font-medium">{formatLongDay(event.startsAt, event.timeZone, locale)}</dd><dd>{formatTimeRange(event, locale, await clockLocale(session.user.id))}</dd></div>
+          {event.location && <div><dt className="text-muted-foreground">{t("where")}</dt><dd className="font-medium break-words" data-event-place="">{event.location}</dd></div>}
           {event.capacity !== null && <div><dt className="text-muted-foreground">{t("seats")}</dt><dd className="font-medium">{t("seatsTotal", { count: event.capacity })}</dd></div>}
         </dl>
         {ended && <EventReplay slug={ctx.slug} eventId={event.id} title={event.title} initial={replay} canEdit={ctx.canModerate} />}

@@ -9,7 +9,7 @@ import { useSoonRows } from "@/components/settings/soon-rows";
  * Help, as in the Settings reference, with the parts that work today: Frequently asked questions (the free app's answers, the shared accordion) and Getting started
  * (rows that open the Settings screens a new person needs). Contact support, Report a problem, Terms and About wait for a decided support address and approved documents.
  */
-export function HelpScreens({ screen, ministry, onOpen }: { screen: string | null; ministry: boolean; onOpen: (key: string) => void }) {
+export function HelpScreens({ screen, ministry, supportEmail, onOpen }: { screen: string | null; ministry: boolean; supportEmail?: string | null; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.help"), list = useTranslations("SettingsDialog.screens"), root = useTranslations("SettingsDialog"), soon = useSoonRows();
   if (screen === "faq") return <div className="max-w-xl" data-settings-screen="help/faq"><HelpFaq settings /></div>;
   if (screen === "start") return <div className="max-w-xl" data-settings-screen="help/start">
@@ -25,8 +25,8 @@ export function HelpScreens({ screen, ministry, onOpen }: { screen: string | nul
       { id: "faq", kind: "open", icon: CircleHelp, label: list("help/faq"), onSelect: () => onOpen("help/faq") },
       { id: "start", kind: "open", icon: BookOpen, label: list("help/start"), onSelect: () => onOpen("help/start") },
       { id: "resources", kind: "link", icon: Gift, label: t("resources"), href: "/resources/start" },
-      // The help address comes from the deploy settings once they carry it; until then these rows keep their place.
-      ...soon(Mail, ["contactSupport"]),
+      // The help address comes from the deploy settings; where they carry none, the row keeps its place.
+      ...(supportEmail ? [{ id: "contactSupport", kind: "link" as const, icon: Mail, label: root("soonRows.contactSupport"), value: supportEmail, href: `mailto:${supportEmail}` }] : soon(Mail, ["contactSupport"])),
       ...soon(MessageSquareWarning, ["reportProblem"]),
     ] }, { id: "information", label: t("information"), rows: [
       { id: "legal", kind: "open", icon: FileText, label: t("legal"), value: root("comingSoon"), onSelect: () => onOpen("help/soon/legal") },

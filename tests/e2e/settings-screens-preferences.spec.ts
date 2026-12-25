@@ -86,7 +86,11 @@ test("the reference's other rows: IDs that copy, and the church's discovery grou
   await go(page, tenant, "account");
   await rowOf(page, "account-id").getByRole("button", { name: "Copy Account ID" }).click();
   expect(await copied()).toMatch(/^[\w-]{8,}$/);
-  await go(page, tenant, "ministry/public"); await soon(page, ["churchDirectory"]);
+  // Listing in the church directory works, so its row opens the church profile instead of saying Coming soon.
+  await go(page, tenant, "ministry/public");
+  await rowOf(page, "churchDirectory").click();
+  await expect(page).toHaveURL(/settings=ministry(%2F|\/)church/);
+  await go(page, tenant, "ministry/public");
   await rowOf(page, "locations").click();
   await expect(page).toHaveURL(/settings=ministry(%2F|\/)locations/);
 });

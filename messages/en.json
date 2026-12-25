@@ -2898,8 +2898,6 @@
     "owner": "Owner",
     "mission": "Goal or mission",
     "notSet": "Not set",
-    "dashboardTitle": "Your project starts here",
-    "dashboardDescription": "This dashboard is ready for project planning. Setup and tools will arrive in later releases.",
     "draftNote": "This project is a private, unpublished draft.",
     "you": "You",
     "workspaceMember": "A ministry member",
@@ -3215,7 +3213,7 @@
     "phoneUnavailable": "Email is supported in this test slice. Phone contact needs a separate reviewed consent contract.",
     "adminNotice": "Test forms accept synthetic details only. Real visitor response collection remains disabled.",
     "retryHelp": "Your submitted details are kept for a safe retry. Keep this recovery code if the outcome is uncertain. If the form changed or expired, reload to start a new request.",
-    "connectionBody": "Choose an optional next step with the choices in the test form, or continue with free resources. Each choice is separate.",
+    "connectionBody": "Choose an optional next step in the form, or continue with free resources. Each choice is separate.",
     "rightsInvalid": "Check the private recovery code and selected action.",
     "draftVersion": "{name} (draft)"
   },
@@ -5594,6 +5592,7 @@
     "seatsLeft": "{count, plural, one {# seat left} other {# seats left}}",
     "seatsTotal": "{count, plural, one {# seat} other {# seats}}",
     "when": "When",
+    "where": "Where",
     "seats": "Seats",
     "about": "About",
     "yourResponse": "Your response",
@@ -10002,7 +10001,6 @@
     "shareExport": "Share / Export",
     "shareWithAdmins": "Share with other admins",
     "shareOnWeb": "Share on the web",
-    "shareToLivestream": "Share to Livestream",
     "scheduleAsBlog": "Schedule as blog",
     "exportWord": "Export as Word (.docx)",
     "comingSoon": "Coming soon",
@@ -13956,7 +13954,10 @@
     "retry": "Try again",
     "signedInAs": "Signed in as {email}",
     "placed": "You are the {role} of {department}.",
-    "open": "Open the project draft"
+    "open": "Open the project draft",
+    "home": "Go to Home",
+    "switchAccount": "Use another account",
+    "signOutFailed": "Could not sign out. Check your connection and try again."
   },
   "MinistryInvitation": {
     "metaTitle": "Ministry invitation",
@@ -19466,6 +19467,19 @@
     "fewFollowers": "A few followers",
     "deleteFewFollowers": "A few people follow this plan and will lose their progress.",
     "stillTyping": "Not sent: your latest changes weren’t saved yet. Try again."
+  },
+  "PlatformHome": {
+    "title": "Staff pages",
+    "skip": "Skip to content",
+    "role": "Harvest staff",
+    "pages": {
+      "discover": "Discover review",
+      "communities": "Community takedowns",
+      "giving": "Ways to give",
+      "reading-plans": "Reading plans",
+      "churches": "Church listings",
+      "directory": "Directory reports"
+    }
   },
   "ReadingPlanStaff": {
     "title": "Reading plan review",

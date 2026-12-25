@@ -132,7 +132,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "saved" && <PersonalLinksPanel kind="saved" />}
           {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} receiptsHref={receiptsHref(shell)} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "help" && !soon && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "help" && !soon && <HelpScreens screen={screen} supportEmail={shell.settings.supportEmail} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
     </DialogContent>

@@ -61,7 +61,9 @@ type Moved = { id: string; version: number; state: CatalogState };
  * sends it with the expected version (a stale version is "changed elsewhere, reload"), and Publish saves first. Creating the draft opens the editor for it.
  * Owners and admins edit; everyone else reads. Free only: there is no price, checkout or coupon. The server decides everything; this only guides.
  */
-export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "" }: {
+export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "", fromCommunity }: {
+  /** Opened from a community's Classroom and Products step: Back returns there. */
+  fromCommunity?: string;
   /** The course was published at some time: learners may have progress in it. */ everPublished?: boolean;
   tenantId: string; kind: CatalogKind; initial: CatalogItem | null; communities: Shelf[]; files: CatalogFile[]; host: string; writable: boolean;
   /** The Sales page step (landing, reviews and the ready images for the photo); owners and admins of a saved item. */
@@ -146,8 +148,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     return true;
   } });
   const found = problems(kind, titled(form)), checklist = useMemo(() => publishChecklist(kind, form, files), [kind, form, files]);
-  const listLabel = shared(kind === "course" ? "coursesTitle" : "productsTitle");
-  const listHref = `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, endpoint = `/api/workspaces/${tenantId}/catalog`;
+  const origin = communities.find((row) => row.id === fromCommunity);
+  const listLabel = origin?.name ?? shared(kind === "course" ? "coursesTitle" : "productsTitle");
+  const listHref = origin ? `/workspaces/${tenantId}/communities/${origin.id}/edit?step=products` : `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, endpoint = `/api/workspaces/${tenantId}/catalog`;
   const set = <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => { setNotice(""); setForm((current) => ({ ...current, [key]: value })); };
   const label = (id: EditorStepId) => (id === "content" ? t(kind === "course" ? "steps.lessons" : "steps.files") : t(`steps.${id}`));
   const title = form.title.trim() || t(kind === "course" ? "newCourse" : "newDownload");
@@ -164,7 +167,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     if (!target) {
       const created = await request<Saved>(endpoint, { method: "POST", body: draftPayload(kind, now) });
       if (!created.ok) { fail(created); if (created.details?.reason === "address_unavailable") setStep("details"); return null; }
-      setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}`);
+      setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}${origin ? `?community=${origin.id}` : ""}`);
       return null;
     }
     if (sameForm(now, savedRef.current)) return { ...target, version: version.current };

@@ -62,7 +62,7 @@ export function CommunityShelfEditor({ tenantId, communityId, initial, writable 
     const byId = new Map(items.map((item) => [item.id, item]));
     const linked = shelf.order.flatMap((id) => byId.get(id) ?? []), others = items.filter((item) => item.kind === kind && !item.linked);
     const top = shelf.featured ? 1 : 0;
-    const create = writable ? <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/products/new/${kind}`}><Plus aria-hidden="true" />{t(course ? "newCourse" : "newProduct")}</Link></Button> : undefined;
+    const create = writable ? <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/products/new/${kind}?community=${communityId}`}><Plus aria-hidden="true" />{t(course ? "newCourse" : "newProduct")}</Link></Button> : undefined;
     const row = (item: ShelfOption, index: number | null) => {
       const featured = shelf.featured === item.id;
       return <li key={item.id} className={cn(rowLine, "flex-wrap")}>
