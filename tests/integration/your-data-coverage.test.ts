@@ -348,6 +348,8 @@ ORDER BY 1
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
     "ministry_first_steps",
+  // One month of the staff totals report (0374): counts already suppressed; no person or ministry.
+  "platform_first_week_months",
   // The deletion record for restores (0305, policy pack section 4a). Its id columns have no foreign key and hold account ids for some kinds; it
   // is used only to do a deletion again after a restore, never for reports, support or export, and leaves the database once exported.
   "restore_journal",
