@@ -8,11 +8,11 @@ import { formatTime } from "@/lib/event-view";
 import type { BioEventCard } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 
-/** The month over the day, in the event's own time zone. */
+/** The month over the day, in the event's own time zone: light blue with blue text, as drawn. */
 export function EventDay({ event, className }: { event: BioEventCard; className?: string }) {
   const locale = useLocale(), at = new Date(event.startsAt);
   const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...options, timeZone: event.timeZone }).format(at);
-  return <span className={cn("grid h-14 w-13 shrink-0 place-content-center rounded-2xl bg-selected text-center text-xs leading-tight font-bold uppercase", className)}>
+  return <span className={cn("grid h-14 w-13 shrink-0 place-content-center rounded-2xl bg-[var(--initials-blue-bg)] text-[var(--initials-blue)] text-center text-xs leading-tight font-bold uppercase", className)}>
     {part({ month: "short" })}<span className="text-xl">{part({ day: "numeric" })}</span></span>;
 }
 
@@ -46,7 +46,7 @@ export function BioEvents({ title, handle, events, seeAll, preview = false, onOp
     <a {...link(first)} className={cn("block rounded-xl", wholeLink)} data-bio-event="feature">
       <Card className={cn("relative gap-0 overflow-hidden border-0 py-0", beside && "@2xl:flex-row")}>
         <CardPicture picture={first.cover ? `${page}/events/${first.slug}/cover` : null} seed={first.slug} className={cn("aspect-[15/8]", beside && "@2xl:aspect-auto @2xl:min-h-48 @2xl:w-1/2 @2xl:shrink-0")} />
-        <EventDay event={first} className="absolute start-3 top-3 bg-card shadow-soft" />
+        <EventDay event={first} className="absolute start-3 top-3 bg-card text-foreground shadow-soft" />
         <div className={cn("min-w-0 px-4 py-3", beside && "@2xl:self-center")}>
           <Title className="text-[17px] leading-snug font-bold break-words">{first.title}</Title>
           <p className="mt-1 text-[13px] text-muted-foreground" suppressHydrationWarning>{line(first)}</p>
