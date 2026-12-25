@@ -228,7 +228,7 @@
     "donations": "Donations",
     "fundraising": "Fundraising",
     "pledges": "Pledges",
-    "donors": "Donors",
+    "donors": "Givers",
     "funds": "Funds",
     "givingPage": "Giving page",
     "ads": "Ads",
@@ -504,8 +504,8 @@
     "navPipelines": "Pipelines",
     "navYourListings": "Your listings",
     "services": "Services",
-    "privacyRequests": "Privacy requests",
-    "newsletters": "Newsletters"
+    "newsletters": "Newsletters",
+    "privacyRequests": "Privacy requests"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -2972,11 +2972,11 @@
       "newsletter": "Link newsletter sign-ups."
     },
     "status": {
-      "granted": "Opted in",
+      "granted": "Said yes",
       "withdrawn": "Withdrawn",
-      "none": "No opt-in"
+      "none": "Nothing recorded"
     },
-    "grantedOn": "Opted in {date} · {source}",
+    "grantedOn": "Said yes {date} · {source}",
     "withdrawnOn": "Withdrawn {date} · {source}",
     "unknownSource": "source not recorded",
     "recordOptIn": "Record permission",
@@ -2985,7 +2985,7 @@
     "recordWithdrawalFor": "Record no for {purpose}",
     "logActivity": "Log activity",
     "logActivityTitle": "Log activity for this person",
-    "logActivityDescription": "Link a message from a connected channel, a form or another touchpoint. It is saved only if the person opted in to the purpose you choose.",
+    "logActivityDescription": "Link a message from a connected channel, a form or another touchpoint. It is saved only if the person said yes to the purpose you choose.",
     "source": "Source",
     "kind": "What happened",
     "purpose": "Purpose",
@@ -3006,7 +3006,7 @@
       "visit": "Visit",
       "other": "Other"
     },
-    "purposeFieldHelp": "The opt-in this activity relies on.",
+    "purposeFieldHelp": "The permission this activity relies on.",
     "whenHelp": "{zone} time.",
     "chooseAValidTime": "Choose a time that exists in {zone}.",
     "summary": "Summary",
@@ -3018,10 +3018,11 @@
     "save": "Link activity",
     "saving": "Saving…",
     "notStored": {
-      "consent_missing": "Nothing was saved: this person has no {purpose} opt-in. Record their opt-in first.",
-      "consent_withdrawn": "Nothing was saved: this person withdrew their {purpose} opt-in.",
+      "consent_missing": "Nothing was saved: there is no yes from this person for {purpose}. Record their permission first.",
+      "consent_withdrawn": "Nothing was saved: this person said no to {purpose}.",
       "no_match": "Nothing was saved: no person matches these details."
-    }
+    },
+    "stillOff": "Still off: they said no{channel, select, email { by email} sms { by text message} social { by social message} other {}} on {date} · {source}"
   },
   "ConnectLinks": {
     "pageTitle": "QR codes and short links",
@@ -3667,13 +3668,13 @@
       "samplePhone": "+1 555 0100"
     },
     "permission": {
-      "granted": "Opted in",
+      "granted": "Said yes",
       "withdrawn": "Withdrawn",
-      "none": "No opt-in",
+      "none": "Nothing recorded",
       "labelGranted": "Example purpose, granted",
       "labelWithdrawn": "Example purpose, withdrawn",
       "labelNone": "Example purpose, nothing recorded",
-      "meta": "Opted in 1 Jan 2026 · example source",
+      "meta": "Said yes 1 Jan 2026 · example source",
       "action": "Record withdrawal",
       "actionLabel": "Record withdrawal for the example purpose",
       "help": "One line of help text.",
@@ -14895,7 +14896,8 @@
     "characterCount": "{count}/{max}",
     "moreActions": "More actions",
     "phoneAll": "All",
-    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
+    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
+    "pledges": "Pledges"
   },
   "Volunteers": {
     "title": "Volunteers",
@@ -17129,6 +17131,13 @@
     "anonymous": "Anonymous",
     "showList": "Show",
     "chipAll": "All",
+    "chipMonth": "This month",
+    "chipRecurring": "Recurring",
+    "totals": {
+      "thisMonth": "This month",
+      "thisYear": "This year",
+      "everyMonth": "Every month"
+    },
     "chipRecent": "Recent",
     "phoneSearch": "Search giving…",
     "export": {
@@ -17157,8 +17166,7 @@
       "amount": "Amount",
       "status": "Status",
       "actions": "Actions",
-      "donor": "Donor",
-      "method": "Method"
+      "donor": "Donor"
     },
     "general": "General",
     "fundraisingGift": "Fundraising campaign",
@@ -17404,7 +17412,12 @@
       "recordGift": "Record gift",
       "withDate": " · {date}"
     },
-    "receiptAction": "Receipt"
+    "receiptAction": "Receipt",
+    "voided": "Voided",
+    "sort": "Sort",
+    "sortDate": "By gift date",
+    "sortAdded": "Last added",
+    "givers": "Givers"
   },
   "CommunityLive": {
     "back": "Back",
@@ -20451,6 +20464,62 @@
     "archivedTitle": "{name} is archived",
     "open": "Open community",
     "memberNotice": "This community is archived. You can read it, but nobody can post."
+  },
+  "GivingPeople": {
+    "pledges": {
+      "title": "Pledges",
+      "back": "Fundraising",
+      "new": "New pledge",
+      "empty": "No pledges yet",
+      "stillOpen": "Still open",
+      "received": "{received} of {promised} received",
+      "show": "Show",
+      "open": "Open",
+      "late": "Late",
+      "lateCount": "Late, {count}",
+      "done": "Done",
+      "none": "Nothing here",
+      "noName": "No name",
+      "lineDue": "{fundraising}, by {date}",
+      "lineLate": "{fundraising}, {days, plural, one {# day} other {# days}} late",
+      "left": "{amount} left",
+      "paid": "Given",
+      "cancelled": "Cancelled",
+      "pledged": "Pledged",
+      "given": "Given",
+      "openFundraising": "Open fundraiser",
+      "openPerson": "Open person",
+      "accept": "Accept pledge",
+      "cancel": "Cancel pledge",
+      "fundraising": "Fundraiser",
+      "person": "Person",
+      "choosePerson": "Choose a person",
+      "searchPeople": "Search people",
+      "noneFound": "Nobody found",
+      "orName": "Or type a name",
+      "amount": "Amount",
+      "by": "Expected by",
+      "checkAmount": "Check the amount.",
+      "add": "Add",
+      "newFundraiser": "New fundraiser",
+      "clearPerson": "Clear person"
+    },
+    "givers": {
+      "title": "Givers",
+      "back": "Gifts",
+      "empty": "No givers this year",
+      "search": "Search givers",
+      "show": "Show",
+      "all": "All",
+      "recurring": "Recurring",
+      "first": "First gift",
+      "noMatch": "No givers match",
+      "noName": "No name",
+      "everyMonth": "Every month",
+      "firstGift": "First gift on {date}",
+      "gifts": "{count, plural, one {# gift} other {# gifts}}, last on {date}",
+      "recordGift": "Record gift"
+    }
   },
   "Privacy": {
     "title": "Privacy requests",

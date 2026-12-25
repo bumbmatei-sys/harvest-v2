@@ -12,6 +12,7 @@ import { parseCsv } from "../../src/lib/csv";
 import { changeMemberAccess } from "../../src/server/access";
 import { createCampaign } from "../../src/server/campaigns";
 import { correctGift, createFundraising, recordGift, recordPledge } from "../../src/server/fundraising";
+import { giftTotals, listGivers } from "../../src/server/giving-people";
 import { changeMinistryExpense, createMinistryExpense, exportMinistryLedger, listMinistryLedger } from "../../src/server/ministry-ledger";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace, putMember, updateWorkspaceTimeZone } from "../../src/server/workspaces";
@@ -369,4 +370,58 @@ it("names the giver on a gift row only for a reader of donors", async () => {
   const rows = (await listMinistryLedger(db, owner, ministry, {})).entries;
   expect(rows.find((row) => row.kind === "gift")).toMatchObject({ donorName: "Synthetic Giver" });
   expect(rows.find((row) => row.kind === "expense")).not.toHaveProperty("donorName");
+});
+
+it("lists this year's givers: the first gift over every currency, and no minus from correcting last year's gift", async () => {
+  const db = fixture.db;
+  const ministry = (await createLegacyWorkspace(db, owner, "Givers across years")).tenantId;
+  const fund = async (currency: string) => (await createFundraising(db, owner, ministry, { title: `${currency} fund`, goalCents: "1000", currency }, randomUUID())).id;
+  const eur = await fund("EUR"), usd = await fund("USD");
+  const year = new Date().getUTCFullYear(), today = new Date().toISOString().slice(0, 10);
+  const give = (fundraising: string, amountCents: string, giftDate: string, supporterName: string) =>
+    recordGift(db, owner, ministry, fundraising, { amountCents, giftDate, supporterName, confirmed: true }, randomUUID());
+  // Gave in EUR before, and only in USD now: not a first gift.
+  await give(eur, "700", `${year - 1}-06-15`, "Earlier Giver");
+  await give(usd, "300", today, "Earlier Giver");
+  // Last year's gift refunded this year, next to a gift of this year.
+  const old = await give(usd, "9000", `${year - 1}-06-15`, "Refunded Giver");
+  await correctGift(db, owner, ministry, usd, old.id, { reason: "refunded", confirmed: true }, randomUUID());
+  await give(usd, "5000", today, "Refunded Giver");
+  // Typed for this year, really last year: only the other gift of this year is left.
+  const early = await give(usd, "50000", today, "Moved Back");
+  await correctGift(db, owner, ministry, usd, early.id, { reason: "other", replacementCents: "50000", replacementDate: `${year - 1}-03-10`, confirmed: true }, randomUUID());
+  await give(usd, "1000", today, "Moved Back");
+  // Typed for last year, really this year.
+  const late = await give(usd, "10000", `${year - 1}-03-10`, "Moved Forward");
+  await correctGift(db, owner, ministry, usd, late.id, { reason: "other", replacementCents: "10000", replacementDate: today, confirmed: true }, randomUUID());
+
+  const list = await listGivers(db, owner, ministry);
+  expect(list.year).toBe(year);
+  expect(list.givers.map(({ name, currency, cents, firstOn }) => ({ name, currency, cents, firstOn }))).toEqual([
+    { name: "Moved Forward", currency: "USD", cents: "10000", firstOn: today },
+    { name: "Refunded Giver", currency: "USD", cents: "5000", firstOn: today },
+    { name: "Moved Back", currency: "USD", cents: "1000", firstOn: `${year - 1}-03-10` },
+    { name: "Earlier Giver", currency: "USD", cents: "300", firstOn: `${year - 1}-06-15` },
+  ]);
+  await expect(listGivers(db, member, ministry)).rejects.toThrow();
+});
+
+it("takes the givers' year from the ministry's clock and its currency from a fundraiser when nothing is given yet", async () => {
+  const db = fixture.db;
+  const ministry = (await createLegacyWorkspace(db, owner, "Givers at New Year")).tenantId;
+  await updateWorkspaceTimeZone(db, owner, ministry, { timeZone: "Pacific/Auckland" });
+  const fund = (await createFundraising(db, owner, ministry, { title: "EUR only", goalCents: "1000", currency: "EUR" }, randomUUID())).id;
+  expect((await giftTotals(db, owner, ministry)).currency).toBe("EUR");
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    // Noon on 31 December in UTC is already 1 January in Auckland.
+    vi.setSystemTime(new Date("2026-12-31T12:00:00Z"));
+    await recordGift(db, owner, ministry, fund, { amountCents: "400", giftDate: "2027-01-01", supporterName: "New Year Giver", confirmed: true }, randomUUID());
+    const list = await listGivers(db, owner, ministry);
+    expect(list.year).toBe(2027);
+    expect(list.givers.map((giver) => giver.name)).toEqual(["New Year Giver"]);
+    expect((await giftTotals(db, owner, ministry)).thisYear).toEqual([{ currency: "EUR", cents: "400" }]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
