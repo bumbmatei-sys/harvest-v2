@@ -6,6 +6,7 @@ import { crmFormManifest, resolveCrmForm, submitCrmForm, type CrmFormCharge } fr
 import { crmFormVisitorKey } from "./crm-form-visitor";
 import { errorResponse, verifyOrigin } from "./http";
 import { readBoundedJson } from "./request-json";
+import { intakeClosed } from "./plan-intake";
 import { newsletterFormCountsClicks } from "./newsletter-clicks";
 import { signupTexts } from "../lib/newsletter-signup";
 import { workerSettings } from "./worker-settings";
@@ -47,6 +48,8 @@ async function handleCrmForm(request: Request, context: CrmFormContext, submit: 
     if ("limited" in form) {
       return Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "60" } });
     }
+    // Free plan (0419): said before anyone types, and to an answer sent afterwards, which is not kept.
+    if (await intakeClosed(db, "form", slug)) return Response.json({ error: "closed" }, { status: 404 });
     if (!submit) {
       const manifest = { ...crmFormManifest(form, slug, key), ministry: await crmFormMinistry(db, slug) };
       if (!manifest.newsletter) return Response.json(manifest);

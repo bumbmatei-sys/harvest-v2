@@ -358,6 +358,25 @@ it("shows the answers to whoever may manage forms, and writes them to a file tha
   await expect(getCrmFormAnswer(fixture.db, people.admin, people.tenant, another.id, id)).rejects.toMatchObject({ status: 404 });
 });
 
+it("says a form is closed before anyone types, and keeps nothing sent afterwards (Free plan, 0419)", async () => {
+  const form = await draft();
+  await publish(form.id, "closed-for-now", form.revision);
+  const request = await body("closed-for-now");
+  // The ministry's extra 30 days are over and it has no room.
+  await fixture.admin.query("insert into ministry_intake_grace(tenant_id,free_limit,started_at,ends_at,ended_at) values($1,0,now()-interval '31 days',now()-interval '1 day',now()-interval '1 day')", [people.tenant]);
+  const responses = async () => (await fixture.admin.query("select count(*)::int n from crm_form_responses")).rows[0].n as number;
+  const before = await responses();
+  vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", "enforced");
+  try {
+    const shown = await get("closed-for-now");
+    expect([shown.status, await shown.json()]).toEqual([404, { error: "closed" }]);
+    const sent = await post("closed-for-now", JSON.stringify(request));
+    expect([sent.status, await sent.json()]).toEqual([404, { error: "closed" }]);
+    expect(await responses()).toBe(before);
+  } finally { vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", ""); await fixture.admin.query("delete from ministry_intake_grace"); }
+  expect((await get("closed-for-now")).status).toBe(200);
+});
+
 it("rejects malformed, oversized, cross-origin and spam requests, then applies a persistent quota", async () => {
   const form = await draft(definition => { definition.settings.spamCheck = true; });
   await publish(form.id, "spam-form", form.revision);

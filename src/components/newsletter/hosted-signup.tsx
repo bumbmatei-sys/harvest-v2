@@ -23,11 +23,12 @@ type Manifest = {
  * newsletter section: the title and description beside the form box (stacked on phones); the embed drops the section's outer spacing.
  */
 export function HostedSignup({ slug, embed = false, endpoint = `/api/f/${encodeURIComponent(slug)}` }: { slug: string; embed?: boolean; /** A public ministry page signs up under its own address. */ endpoint?: string }) {
-  const t = useTranslations("NewsletterForms.hosted");
-  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
+  const t = useTranslations("NewsletterForms.hosted"), closed = useTranslations("HostedForm");
+  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy" | "paused">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
   const load = useCallback(async () => {
     const response = await fetch(endpoint, { headers: { Accept: "application/json" } });
     if (response.status === 429) return "busy" as const;
+    if (!response.ok && (await response.json().catch(() => null) as { error?: string } | null)?.error === "closed") return "paused" as const;
     const data = response.ok ? await response.json() as Manifest : null;
     return data?.newsletter ? data : null;
   }, [endpoint]);
@@ -35,7 +36,7 @@ export function HostedSignup({ slug, embed = false, endpoint = `/api/f/${encodeU
     let live = true;
     load().then((result) => {
       if (!live) return;
-      if (result === "busy") setState("busy");
+      if (result === "busy" || result === "paused") setState(result);
       else if (!result) setState("unavailable");
       else { setManifest(result); setState("ready"); }
     }).catch(() => { if (live) setState("unavailable"); });
@@ -45,14 +46,14 @@ export function HostedSignup({ slug, embed = false, endpoint = `/api/f/${encodeU
   const send = useFormSender<Manifest>(slug, useCallback(async () => await load() ?? "unavailable" as const, [load]), setManifest, endpoint);
   const submit = useCallback(async (answers: FormAnswers) => {
     if (!manifest) return;
-    await send(manifest, answers);
+    try { await send(manifest, answers); } catch (error) { if (error instanceof Error && error.message === "paused") { setState("paused"); return; } throw error; }
     const target = manifest.settings.redirectUrl;
     if (target) window.location.assign(target);
   }, [manifest, send]);
 
   const plain = cn("mx-auto w-full max-w-2xl", !embed && "px-4 py-8 sm:py-12");
   if (state === "loading") return <p role="status" className={cn(plain, "text-sm text-muted-foreground")}>{t("loading")}</p>;
-  if (state !== "ready" || !manifest) return <div role="status" className={cn(plain, "space-y-2")} data-signup-unavailable><h1 className="text-2xl font-semibold tracking-tight">{state === "busy" ? t("busyTitle") : t("unavailableTitle")}</h1></div>;
+  if (state !== "ready" || !manifest) return <div role="status" className={cn(plain, "space-y-2")} data-signup-unavailable><h1 className="text-2xl font-semibold tracking-tight">{state === "busy" ? t("busyTitle") : state === "paused" ? closed("pausedTitle") : t("unavailableTitle")}</h1></div>;
   const definition: FormDefinition = {
     kind: "crm-form-v1", revision: 1, updatedAt: "", title: manifest.title, description: manifest.description, cover: manifest.cover, logoUrl: manifest.logoUrl, destination: null,
     endTitle: manifest.endTitle, endBody: manifest.endBody, blocks: manifest.blocks.map((block) => ({ ...block, mapTo: null })),

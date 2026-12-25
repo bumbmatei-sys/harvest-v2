@@ -39,11 +39,11 @@ BEGIN
   FOREACH t IN ARRAY ARRAY['ministry_intake_grace','ministry_intake_notices'] LOOP
     EXECUTE format($p$CREATE POLICY plan_intake_definer ON public.%I TO %I USING (current_setting('app.plan_definer', true) = 'on') WITH CHECK (current_setting('app.plan_definer', true) = 'on')$p$, t, current_user);
   END LOOP;
-  FOREACH t IN ARRAY ARRAY['contacts','ministry_plans','workspace_members'] LOOP
+  FOREACH t IN ARRAY ARRAY['contacts','ministry_plans','workspace_members','community_memberships'] LOOP
     EXECUTE format($p$CREATE POLICY plan_intake_read ON public.%I FOR SELECT TO %I USING (current_setting('app.plan_definer', true) = 'on' AND tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)$p$, t, current_user);
   END LOOP;
   -- Which ministry a public address belongs to, and nothing else of it.
-  FOREACH t IN ARRAY ARRAY['crm_form_addresses','bio_pages','campaign_response_links','newsletter_signup_forms'] LOOP
+  FOREACH t IN ARRAY ARRAY['crm_form_addresses','bio_pages','campaign_response_links','newsletter_signup_forms','communities'] LOOP
     EXECUTE format($p$CREATE POLICY plan_intake_lookup ON public.%I FOR SELECT TO %I USING (current_setting('app.plan_lookup', true) = 'on')$p$, t, current_user);
   END LOOP;
 END $$;--> statement-breakpoint
@@ -114,6 +114,8 @@ BEGIN
   ELSIF p_surface = 'qr' THEN SELECT l.tenant_id INTO target FROM public.campaign_response_links l WHERE l.public_code = p_key;
   ELSIF p_surface = 'code' THEN SELECT l.tenant_id INTO target FROM public.campaign_response_links l WHERE l.short_code = p_key;
   ELSIF p_surface = 'signup' THEN SELECT s.tenant_id INTO target FROM public.newsletter_signup_forms s WHERE s.id::text = p_key;
+  -- A signed-in ministry's own question, about itself only (an ad lead being turned into a person).
+  ELSIF p_surface = 'ministry' AND p_key = previous_tenant THEN target := nullif(p_key, '')::uuid;
   END IF;
   PERFORM set_config('app.plan_lookup', '', true);
   IF target IS NULL THEN RETURN false; END IF;
@@ -129,6 +131,27 @@ BEGIN
   PERFORM set_config('app.plan_definer', previous_definer, true);
   RETURN closed;
 END $$;--> statement-breakpoint
+-- Whether one more person cannot join this community: its Free ministry has as many community members as its limit allows. Asked by the server on a
+-- person's own join, only while its plan switch is on; the lock is the one every capacity check of this meter takes, so two joins cannot take one place.
+CREATE FUNCTION public.ministry_community_full(p_slug text, p_limit integer) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE target uuid; answer boolean; actor text := nullif(current_setting('app.user_id', true), '');
+  previous_tenant text := coalesce(current_setting('app.tenant_id', true), ''); previous_definer text := coalesce(current_setting('app.plan_definer', true), '');
+BEGIN
+  PERFORM set_config('app.plan_lookup', 'on', true);
+  SELECT c.tenant_id INTO target FROM public.communities c WHERE c.slug = p_slug;
+  PERFORM set_config('app.plan_lookup', '', true);
+  IF target IS NULL OR actor IS NULL THEN RETURN false; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('ministry_plan_meter'), hashtext(target::text || ':communityMembers'));
+  PERFORM set_config('app.plan_definer', 'on', true);
+  PERFORM set_config('app.tenant_id', target::text, true);
+  SELECT NOT EXISTS (SELECT FROM public.ministry_plans p WHERE p.tenant_id = target AND (p.plan <> 'free' OR p.staff_override = 'all_features'))
+    AND NOT EXISTS (SELECT FROM public.community_memberships m WHERE m.tenant_id = target AND m.user_id = actor AND m.status = 'active')
+    AND (SELECT count(DISTINCT m.user_id) FROM public.community_memberships m WHERE m.tenant_id = target AND m.status = 'active') >= p_limit INTO answer;
+  PERFORM set_config('app.tenant_id', previous_tenant, true);
+  PERFORM set_config('app.plan_definer', previous_definer, true);
+  RETURN answer;
+END $$;--> statement-breakpoint
 -- The owner's own visit brings their ministry's notices up to date.
 CREATE FUNCTION public.ministry_intake_tick() RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -139,8 +162,8 @@ BEGIN
   PERFORM public.ministry_intake_settle(target);
   PERFORM set_config('app.plan_definer', previous_definer, true);
 END $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION public.ministry_intake_notify(uuid,text,timestamptz), public.ministry_intake_settle(uuid), public.ministry_intake_contacts(), public.ministry_intake_closed(text,text), public.ministry_intake_tick() FROM PUBLIC, harvest_app;
-GRANT EXECUTE ON FUNCTION public.ministry_intake_closed(text,text), public.ministry_intake_tick() TO harvest_app;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.ministry_intake_notify(uuid,text,timestamptz), public.ministry_intake_settle(uuid), public.ministry_intake_contacts(), public.ministry_intake_closed(text,text), public.ministry_community_full(text,integer), public.ministry_intake_tick() FROM PUBLIC, harvest_app;
+GRANT EXECUTE ON FUNCTION public.ministry_intake_closed(text,text), public.ministry_community_full(text,integer), public.ministry_intake_tick() TO harvest_app;--> statement-breakpoint
 SELECT public.account_guard_table('public.ministry_intake_notices', 'recipient_user_id');--> statement-breakpoint
 DO $$ DECLARE definition text; patched text;
 BEGIN

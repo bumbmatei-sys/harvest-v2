@@ -60,14 +60,15 @@ definer flags, so a scope change cannot leave it set.
 Each capacity check takes a per-ministry, per-meter transaction advisory lock (`ministry_plan_meter`) and counts the canonical records after the lock.
 Two creates in one ministry therefore cannot both take the last slot, and the lock ends with the transaction that took it.
 
+## Public ways in (30 days or 100 extra people)
+
+See `docs/decisions/free-plan-public-intake.md`. The counting is the database's (migration 0419); the server sets `app.plan_intake` only when
+enforcement is on, so with it off no period ever starts and nothing closes. A new public way in must call `markPublicIntake` in the transaction that may
+add a person and `intakeClosed` before it shows or takes a form (`src/server/plan-intake.ts`).
+
 ## Not enforced yet (TODO)
 
-- **Public intake** (newsletter sign-up, the hosted CRM form submission, campaign response claims, church referrals) creates contacts inside SQL definers.
-  It is not refused yet. The outreach grace question in PR #589 (section 6, "Outreach grace") decides how an active intake behaves at 100 contacts. Do not
-  add a grace path without that decision, and never claim a response was stored when it was not.
-- **Community self-join** (`community_enter`) activates a membership inside a SQL definer. Not refused yet.
-- **Ownership transfer** changes the owner seat inside a SQL definer. Not refused yet.
-- **Ads lead conversion** creates a contact inside a SQL definer. Not refused yet.
+- **Church referrals** create the person inside a SQL definer. Accepting one is a staff action and is not refused yet.
 - **Website builder and custom domain** have no create path in the application yet; their gate exists in the catalog and `requireFeature`.
 - **AI assistant level** is not gated: the AI trial and credit budget wait for cost measurement (PR #589, section 3).
 - **Tasks**: a repeating task's completion needs room for its next occurrence; a full ministry refuses that completion.

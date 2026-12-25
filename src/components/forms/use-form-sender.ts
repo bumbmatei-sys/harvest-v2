@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { createFormSender, type Sendable } from "@/lib/form-sender";
 import type { FormAnswers } from "@/lib/crm-forms";
 
-export function useFormSender<M extends Sendable & { newsletter?: { wordingVersion: string } }>(slug: string, load: () => Promise<M | "busy" | "unavailable">, onRenewed: (manifest: M) => void, endpoint = `/api/f/${encodeURIComponent(slug)}`) {
+export function useFormSender<M extends Sendable & { newsletter?: { wordingVersion: string } }>(slug: string, load: () => Promise<M | "busy" | "unavailable" | "paused">, onRenewed: (manifest: M) => void, endpoint = `/api/f/${encodeURIComponent(slug)}`) {
   const sender = useRef<{ of: string; send: (answers: unknown) => Promise<void> } | null>(null);
   return (manifest: M, answers: FormAnswers) => {
     // One sender for the page's life at this address; it holds the proof from then on.

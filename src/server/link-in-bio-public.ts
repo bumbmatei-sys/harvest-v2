@@ -1,3 +1,4 @@
+import { intakeClosed } from "./plan-intake";
 import { getDb } from "../db/client";
 import { handleProblem } from "../lib/link-in-bio";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
@@ -53,6 +54,7 @@ export async function respondToBioProof(_request: Request, context: Context) {
     if (handleProblem(handle)) return unavailable();
     const view = await lookupPublicBio(getDb(), handle);
     if (!view?.tabs.some((t) => t.blocks.some((block) => block.type === "message"))) return unavailable();
+    if (await intakeClosed(getDb(), "bio", handle)) return json({ error: "closed" }, 409);
     return json({ proof: issueBioProof(handle, key) });
   } catch (error) { return errorResponse(error); }
 }
@@ -71,6 +73,7 @@ export async function respondToBioMessage(request: Request, context: Context) {
     if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return json({ error: "json_required" }, 415);
     if (Number(request.headers.get("content-length")) > bodyLimit) throw new BodyTooLarge();
     const input = await readBoundedJson(request, bodyLimit, () => new BodyTooLarge());
+    if (await intakeClosed(getDb(), "bio", handle)) return json({ error: "closed" }, 409);
     switch (await submitBioMessage(getDb(), handle, input, key, visitor)) {
       case "ok": return json({ accepted: true });
       case "not_found": return unavailable();

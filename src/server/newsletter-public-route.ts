@@ -1,5 +1,6 @@
 import { getDb } from "../db/client";
 import { newsletterSuppressionHealth } from "./newsletter-campaigns/suppression-keys";
+import { intakeClosed } from "./plan-intake";
 import { newsletterPublicEnabled } from "./newsletter";
 import { confirmNewsletterSignup, newsletterSignupNotice, startNewsletterSignup, unsubscribeNewsletter } from "./newsletter-public";
 
@@ -51,6 +52,9 @@ export async function newsletterPublicPost(request: Request, kind: "signup" | "c
         await unsubscribeNewsletter(getDb(), "list", new URL(request.url).searchParams.get("token"));
     } else if (contentType === "application/json" && body) {
       const value: unknown = JSON.parse(body);
+      // A closed way in says so: nothing is kept, so it must not answer "accepted".
+      const form = kind === "signup" && value && typeof value === "object" && "formId" in value ? String(value.formId) : null;
+      if (form && await intakeClosed(getDb(), "signup", form)) return Response.json({ error: "closed" }, { status: 409, headers });
       if (kind === "signup") await startNewsletterSignup(getDb(), value);
       else if (kind === "confirm") await confirmNewsletterSignup(getDb(), value);
       else if (value && typeof value === "object" && "scope" in value && "token" in value &&

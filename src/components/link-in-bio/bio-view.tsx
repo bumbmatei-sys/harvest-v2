@@ -91,7 +91,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       case "event": return <FeatureCard seed={item.id} level={2} title={<>{item.title}<span className="sr-only"> {t("openLink")}</span></>} note={<><span className="sr-only">{t("eventLabel")} </span>{item.when}</>}
         link={{ href: item.url, target: "_blank", rel: "nofollow noopener noreferrer ugc", ...inert, onClick: open(item.id) }} />;
       case "newsletter": return preview ? <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{t("newsletterPlaceholder")}</div> : <HostedSignup slug={item.slug} endpoint={app ? `/@${encodeURIComponent(handle)}/signup/${encodeURIComponent(item.slug)}` : undefined} />;
-      case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} />;
+      case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} paused={item.paused} />;
       case "community": return <BioCommunity name={item.name} tagline={item.tagline} slug={item.slug} picture={item.picture} join={item.join} preview={preview} onOpen={open(item.id)} />;
       case "giving": return <div data-form-look="" data-accent-action="" data-bio-giving=""><WaysToGive methods={item.methods} look={item.look} title={item.title} ministryName={view.ministryName} inert={preview} /></div>;
       case "catalog": return <BioCatalog title={item.title} items={item.items} seeAll={item.seeAll} handle={handle} preview={preview} onOpen={open(item.id)} />;

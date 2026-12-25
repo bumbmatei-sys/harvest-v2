@@ -13,7 +13,7 @@ export const proofRenewAfter = 9 * 60_000;
 export const proofSettle = 1_100;
 
 export function createFormSender<M extends Sendable>({ first, load, post, onRenewed, now = Date.now, wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms)) }: {
-  first: M; load: () => Promise<M | "busy" | "unavailable">; post: (manifest: M, answers: unknown) => Promise<{ ok: boolean; status: number }>;
+  first: M; load: () => Promise<M | "busy" | "unavailable" | "paused">; post: (manifest: M, answers: unknown) => Promise<{ ok: boolean; status: number }>;
   /** The page shows what the renewal brought (a changed question or consent text). */ onRenewed: (manifest: M) => void;
   now?: () => number; wait?: (ms: number) => Promise<void>;
 }) {

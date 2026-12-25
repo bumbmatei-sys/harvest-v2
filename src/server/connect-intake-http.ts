@@ -1,6 +1,7 @@
 import { getDb } from "../db/client";
 import { message } from "../i18n/messages";
 import { verifyOrigin, errorResponse } from "./http";
+import { intakeClosed } from "./plan-intake";
 import { requireSyntheticIntake, submitIntake, applyIntakeRights } from "./connect-intake";
 export const intakeHeaders = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
 export async function intakeBody(request: Request) {
@@ -22,6 +23,7 @@ export async function handleIntake(request: Request, source?: { kind: string; co
       const result = await applyIntakeRights(getDb(),body);
       return result.limited ? Response.json({error:message("Intake.limited")},{status:429,headers:{...intakeHeaders,"Retry-After":"60"}}) : Response.json(result,{headers:intakeHeaders});
     }
+    if((source.kind==="qr"||source.kind==="code")&&await intakeClosed(getDb(),source.kind,source.code))return Response.json({error:"closed"},{status:409,headers:intakeHeaders});
     const result=await submitIntake(getDb(),source.kind,source.code,body);
     if(result.limited)return Response.json({error:message("Intake.limited")},{status:429,headers:{...intakeHeaders,"Retry-After":"60"}});
     return Response.json(result,{status:result.replayed?200:201,headers:intakeHeaders});

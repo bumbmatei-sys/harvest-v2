@@ -6,6 +6,7 @@ import { auditLogs, newsletterLists, newsletterSignupForms, newsletterSubscriber
 import { message } from "../i18n/messages";
 import { installCrmLookupKeys, installOpenedIdentifiers, installSealedIdentifiers } from "./crm-identifiers";
 import { installNewsletterSuppressionKeys } from "./newsletter-campaigns/suppression-keys";
+import { markPublicIntake } from "./plan-intake";
 import { requireNewsletterEnabled } from "./newsletter";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -85,12 +86,14 @@ export async function confirmNewsletterSignup(db: Database, raw: unknown) {
   if (!input.success || !newsletterKey()) return;
   // A confirmed address may become a new CRM identifier; it is stored only as the envelope sealed here.
   await db.transaction(async tx => {
+    await markPublicIntake(tx);
     await installNewsletterSuppressionKeys(tx);
     await installSealedIdentifiers(tx, { email: input.data.email });
     await tx.execute(sql`select public.newsletter_signup_confirm(${input.data.email},${input.data.token})`);
   });
   // A link from a hosted sign-up form is checked by its own function (the same grant rules, several lists); an unknown token does nothing in either.
   await db.transaction(async tx => {
+    await markPublicIntake(tx);
     await installNewsletterSuppressionKeys(tx);
     await installSealedIdentifiers(tx, { email: input.data.email });
     await tx.execute(sql`select public.newsletter_form_signup_confirm(${input.data.email},${input.data.token})`);

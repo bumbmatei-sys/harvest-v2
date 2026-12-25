@@ -1306,7 +1306,8 @@
     "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
     "ministryClosing": "This ministry is closing.",
     "communityArchived": "This community is archived.",
-    "inviteAgainLater": "This invitation cannot be sent again yet."
+    "inviteAgainLater": "This invitation cannot be sent again yet.",
+    "communityFull": "This community is full right now"
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -16458,7 +16459,8 @@
       "ownership": "Ministry ownership",
       "social": "Social post",
       "referral": "Church referral",
-      "roster": "Serving"
+      "roster": "Serving",
+      "plan": "Free plan"
     },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
@@ -16490,7 +16492,10 @@
       "live_reminder": "Starting soon",
       "event_cancelled": "Cancelled",
       "event_seat_free": "A seat is free",
-      "task_made": "Made automatically"
+      "task_made": "Made automatically",
+      "intake_started": "Full at 100 people. Public forms stay open until {date}",
+      "intake_ending": "Public forms close on {date}",
+      "intake_ended": "Public forms closed on {date}"
     },
     "kindSettings": {
       "alwaysOn": "Always on",
@@ -20149,7 +20154,8 @@
     "kindChurch": "Church",
     "kindMinistry": "Ministry",
     "kindMissionary": "Missionary",
-    "kindIn": "{kind} in {city}"
+    "kindIn": "{kind} in {city}",
+    "pausedTitle": "This form is closed for now"
   },
   "Waiting": {
     "title": "Waiting",
