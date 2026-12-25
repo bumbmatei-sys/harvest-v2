@@ -91,3 +91,15 @@ BEGIN
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.workspace_invitation_preview(text), public.workspace_invitation_decline(text), public.docs_public_ministry(text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.workspace_invitation_preview(text), public.workspace_invitation_decline(text), public.docs_public_ministry(text) TO harvest_app;
+--> statement-breakpoint
+-- The two flags of the public pages are cleared by every scope reset, like the other definer flags.
+DO $$ DECLARE fn text; def text; anchor constant text := quote_literal('app.access_target') || ',';
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    def := pg_get_functiondef(fn::regprocedure);
+    IF length(def) - length(replace(def, anchor, '')) <> length(anchor) OR position('app.public_page' IN def) > 0 THEN
+      RAISE EXCEPTION 'public pages: unexpected body of %', fn;
+    END IF;
+    EXECUTE replace(def, anchor, anchor || quote_literal('app.public_page') || ',' || quote_literal('app.docs_public_hash') || ',');
+  END LOOP;
+END $$;

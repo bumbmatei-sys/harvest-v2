@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 983 |
+| Explicit API methods | 987 |
 | Role matrix | 869 |
-| Not covered by ministry roles | 114 |
+| Not covered by ministry roles | 118 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -132,6 +132,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/inquiries` | GET | GET |
 | `/api/account/inquiries/[inquiryId]` | POST, DELETE | POST, DELETE |
 | `/api/account/learning` | GET | GET |
+| `/api/account/legal` | POST | — |
 | `/api/account/minister-profile` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/account/ministers` | GET | GET |
 | `/api/account/ministers/[ministerId]` | GET | GET |
@@ -576,6 +577,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/events/[eventId]` | GET, PUT, PATCH | GET, PUT, PATCH |
 | `/api/workspaces/[tenantId]/events/[eventId]/calendar` | GET | GET |
 | `/api/workspaces/[tenantId]/events/[eventId]/check-ins` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/events/[eventId]/check-ins/going` | POST | — |
 | `/api/workspaces/[tenantId]/events/[eventId]/communities/[communityId]` | PUT, DELETE | PUT, DELETE |
 | `/api/workspaces/[tenantId]/events/[eventId]/cover` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/events/[eventId]/cover/uploads` | POST | POST |
@@ -809,6 +811,7 @@ These methods follow the authorization contract listed in the table. The invento
 | Route | Methods | Reason |
 | --- | --- | --- |
 | `/api/account/email` | POST, PUT | The signed-in person's own address; fresh sign-in, a code to the new address. [Integration cases](../../tests/integration/account-email.test.ts) |
+| `/api/account/legal` | POST | The signed-in person's own agreement to the legal texts, written only for oneself and off with its switch. [Integration cases](../../tests/integration/legal-acceptance.test.ts) |
 | `/api/account/ministry-address` | GET | The signed-in person asks whether a public address is free for a ministry they are about to create; a yes or no, never who has it; rate limited; no ministry role applies. |
 | `/api/account/photo` | PUT, DELETE | The signed-in person's own photo only. [Integration cases](../../tests/integration/account-photo.test.ts) |
 | `/api/account/photo/[userId]` | GET | Served to the person and to people who share a ministry or community. [Integration cases](../../tests/integration/account-photo.test.ts) |
@@ -912,6 +915,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/events` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/start` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/usage` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+| `/api/workspaces/[tenantId]/events/[eventId]/check-ins/going` | POST | "Mark as going" at the door: the same people who may check in, only inside the check-in window, off with check-ins. [Integration cases](../../tests/integration/event-checkins.test.ts) |
 | `/api/workspaces/[tenantId]/leave` | POST | Own membership only; the last owner is refused. [Integration cases](../../tests/integration/member-remove-leave.test.ts) |
 | `/api/workspaces/[tenantId]/members/[userId]` | DELETE | Owner or admin removal with owner and admin guards. [Integration cases](../../tests/integration/member-remove-leave.test.ts) |
 
