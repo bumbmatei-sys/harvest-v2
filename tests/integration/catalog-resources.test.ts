@@ -172,6 +172,8 @@ it("says in the public ministry directory that an item has a price, and never th
   expect(directory.items).toMatchObject([{ id: productId, paid: true, priceLabel: "", price: null }]);
   const page = await getPublicCatalogItem(f.db, directory.items[0].slug);
   expect(page).toMatchObject({ paid: true, priceLabel: "", price: null });
-  // Ids are left out first: a random one can hold the same four digits as a price.
-  expect(JSON.stringify([directory, page]).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "")).not.toMatch(/1900|2900|\$19|\$29/);
+  // Ids are random and can hold these digits by chance, so they are left out of the search.
+  const shown = JSON.stringify([directory, page]).replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "");
+  expect(shown).toContain("Public product");
+  expect(shown).not.toMatch(/1900|2900|\$19|\$29/);
 });
