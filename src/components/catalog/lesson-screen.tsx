@@ -62,7 +62,7 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
   // A link that cannot be used stays in its field, to be corrected.
   const entering = linking || badVideo, askingLink = entering || !video;
 
-  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-lesson-screen="">
+  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-tablet-screen="editor" data-lesson-screen="">
     <BuilderHeader title={header} savedNote={savedNote} onBack={onBack} onPreview={() => setSheet("preview")}
       menu={!disabled ? <>
         {/* While the writing bar is up it covers the dock, so Save moves up here. */}

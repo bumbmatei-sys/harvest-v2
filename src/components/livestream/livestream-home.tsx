@@ -61,7 +61,7 @@ export function LivestreamHome({ tenantId, communities, events }: { tenantId: st
 
   const room = (event: MinistryLiveEvent) => communities.some((item) => item.slug === event.communitySlug && item.controlRoom);
   const add = <PhoneRoundButton label={t("new")} onClick={start} data-live-new=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>;
-  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-live-home="">
+  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list" data-live-home="">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={add} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>

@@ -22,7 +22,7 @@ export function PlanAdminList({ base, plans }: { base: string; plans: { id: stri
   const needle = query.trim().toLowerCase(), shown = plans.filter((plan) => !needle || plan.title.toLowerCase().includes(needle));
   // With no plan yet there is nothing to search or count: the phone draws Back, the title and More in one header row, as Ads and Waiting do.
   const none = plans.length === 0;
-  return <PhoneListHead data-density="comfortable" className="mx-auto w-full max-w-3xl min-w-0 space-y-4" {...(none ? { "data-phone-fullscreen": "", "data-builder-screen": "", "data-phone-list-head": undefined } : {})}>
+  return <PhoneListHead data-density="comfortable" className="mx-auto w-full max-w-3xl min-w-0 space-y-4" {...(none ? { "data-phone-fullscreen": "", "data-builder-screen": "", "data-tablet-screen": "list", "data-phone-list-head": undefined } : {})}>
     {none && <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`${base.split("/").slice(0, 3).join("/")}/home`} menu={<PhoneMoreSheet title={t("title")} />} /></div>}
     <div {...phoneListFlat} className={cn("flex items-center justify-between gap-3", none && "max-lg:hidden")}>
       <div {...phoneListFlat} className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>

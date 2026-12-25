@@ -76,8 +76,8 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
   const openAdd = () => { setError(""); setPlatform(postable.find((value) => !taken.has(value)) ?? "instagram"); setAddOpen(true); };
   // On a phone the shared full-screen header (as on Waiting); wider, the page's own title.
   const header = embedded ? null : <><div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} /></div><h1 className="text-page-title font-semibold tracking-tight max-lg:hidden">{t("title")}</h1></>;
-  const screen = embedded ? {} : { "data-phone-fullscreen": "", "data-builder-screen": "" };
-  if (data.state === "loading") return <div {...screen} className="max-w-xl space-y-4" aria-busy="true">{header}<Skeleton className="h-40 w-full" /></div>;
+  const screen = embedded ? {} : { "data-phone-fullscreen": "", "data-builder-screen": "", "data-tablet-screen": "list" };
+  if (data.state === "loading") return <div {...screen} className="max-w-xl space-y-4 max-lg:mx-auto max-lg:w-full" aria-busy="true">{header}<Skeleton className="h-40 w-full" /></div>;
   if (data.state === "unavailable") return <div {...screen} className="space-y-4">{header}<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("notAvailableBody")} solid /></div>;
   if (data.state === "error") return <div {...screen} className="space-y-4">{header}<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert></div>;
   const rows: SettingsListRow[] = [
@@ -88,7 +88,7 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
       valueNode: needsAttention(connection) ? <span className="text-sm font-medium text-destructive">{t("needsAttention")}</span> : undefined,
       chevron: true, onSelect: () => { setError(""); setOpenId(connection.id); } })),
   ];
-  return <div {...screen} className="min-w-0 max-w-xl space-y-4">
+  return <div {...screen} className="min-w-0 max-w-xl space-y-4 max-lg:mx-auto max-lg:w-full">
     {header}
     {error && !open && !addOpen && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {shown.length === 0 ? <EmptyState illustration="emptyConnect" icon={ShieldAlert} title={t("empty")} description={testConnect ? undefined : t("emptyNoConnect")} solid
