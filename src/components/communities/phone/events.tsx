@@ -14,10 +14,11 @@ import { EmptyState } from "@/components/empty-state";
 import type { Chip } from "@/components/discover/discover-chips";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { StatusBadge } from "@/components/status-badge";
 import type { EventState } from "@/lib/event-view";
 
 export type PhoneEvent = { id: string; title: string; description: string; month: string; day: string; date: string; time: string; location: string | null; going: number | null; capacity: number | null;
-  /** The list line: "Sunday · 11:00". */ when: string;
+  /** The list line: "Sunday · 11:00". */ when: string; /** The word for a cancelled event, shown as a red chip in the person's own list. */ cancelled?: string;
   rsvp: EventState | null; rsvpVersion: number; full: boolean; canClaimSeat: boolean; open: boolean;
   /** The free app lists events of several communities: each row then names its own ministry and community (otherwise the screen's). */ tenantId?: string; slug?: string; /** The event's page when it is not under a community (a public registration). */ href?: string; /** Answered through the public page, not the community RSVP. */ publicRsvp?: { handle: string; slug: string } };
 
@@ -82,7 +83,7 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
     {!bare && <div className="cp-between"><div><h1 className="cp-h1">{t("title")}</h1><p className="cp-sub">{t("subtitle")}</p></div>{menu}</div>}
     {!bare && <div className="cp-scroll" role="group" aria-label={t("filter")}>{(["upcoming", "going"] as const).map((key) =>
       <button key={key} type="button" className={cn("cp-btn cp-chip", filter === key && "cp-active")} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === "going" ? t("goingChip", { count: going.length }) : t("upcoming")}</button>)}</div>}
-    {bare ? <PersonalRowList rows={shown.map((event) => ({ id: event.id, title: event.title, subtitle: event.when, keywords: event.location ?? "", onOpen: () => setOpen(event.id) }))}
+    {bare ? <PersonalRowList rows={shown.map((event) => ({ id: event.id, title: event.title, subtitle: event.when, badge: event.cancelled ? <StatusBadge tone="danger" label={event.cancelled} /> : undefined, keywords: event.location ?? "", onOpen: () => setOpen(event.id) }))}
       app="events" title={listTitle ?? t("title")} chips={chips} more={[{ id: "calendar", label: t("myCalendar"), icon: CalendarDays, href: "/account/calendar" }]} placeholder={t("searchPlaceholder")} searchLabel={t("search")} empty={<EmptyState illustration="emptyEvents" title={emptyText ?? t("none")} action={emptyAction} />} noMatch={<EmptyState icon={CalendarDays} size="compact" title={t("noMatch")} />} /> : <>
     {shown.map((event) => <div key={event.id} className="cp-card cp-pad" data-phone-event="">
       <button type="button" className="cp-btn cp-row cp-left" onClick={() => setOpen(event.id)} aria-label={t("open", { title: event.title })}>

@@ -14,7 +14,7 @@ import { withTenant } from "./tenancy";
 
 export const linkKinds = ["course", "file", "doc", "article", "form", "person"] as const;
 export type CampaignLinkKind = typeof linkKinds[number];
-export type CampaignLinkRow = { id: string; kind: CampaignLinkKind; targetId: string; label: string };
+export type CampaignLinkRow = { id: string; kind: CampaignLinkKind; targetId: string; label: string; /** A person marked as a partner of the project. */ partner?: true };
 export type CampaignLinkTarget = { id: string; label: string };
 
 type Source = {
@@ -41,7 +41,8 @@ const sources: Record<CampaignLinkKind, Source> = {
   person: { table: contacts, label: contacts.name, column: "contactId", allowed: (access) => can(access, "contacts:read"), live: () => isNull(contacts.erasedAt) },
 };
 
-const changeInput = z.strictObject({ kind: z.enum(linkKinds), targetId: z.uuid(), linked: z.boolean() });
+const changeInput = z.strictObject({ kind: z.enum(linkKinds), targetId: z.uuid(), linked: z.boolean(), partner: z.boolean().optional() })
+  .refine((value) => value.partner === undefined || (value.kind === "person" && value.linked), { path: ["partner"] });
 const searchInput = z.strictObject({ kind: z.enum(linkKinds), q: z.string().trim().max(80).default("") });
 const missing = () => new AccessError(404, message("Campaigns.notFound"));
 const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -65,12 +66,17 @@ async function linksOf(tx: Transaction, tenantId: string, access: string, campai
     .orderBy(asc(campaignLinks.createdAt), asc(campaignLinks.id)).limit(500);
   const links: CampaignLinkRow[] = [];
   for (const kind of linkKinds) {
-    const own = rows.flatMap((row) => { const targetId = row[sources[kind].column]; return targetId ? [{ id: row.id, targetId }] : []; });
+    const own = rows.flatMap((row) => { const targetId = row[sources[kind].column]; return targetId ? [{ id: row.id, targetId, partner: row.partner }] : []; });
     const names = await visible(tx, tenantId, access, kind, own.map((row) => row.targetId));
     // A link whose target the person may not see is left out whole, so not even its existence or count shows.
-    for (const row of own) if (names.has(row.targetId)) links.push({ id: row.id, kind, targetId: row.targetId, label: names.get(row.targetId)! });
+    for (const row of own) if (names.has(row.targetId)) links.push({ id: row.id, kind, targetId: row.targetId, label: names.get(row.targetId)!, ...(row.partner ? { partner: true as const } : {}) });
   }
   return { links, kinds: linkKinds.filter((kind) => sources[kind].allowed(access)) };
+}
+
+/** The project's linked files this person may see, inside the caller's authorized transaction. */
+export async function projectFilesOf(tx: Transaction, tenantId: string, access: string, campaignId: string) {
+  return (await linksOf(tx, tenantId, access, campaignId)).links.filter((link) => link.kind === "file").map((link) => ({ id: link.targetId, name: link.label }));
 }
 
 export function listCampaignLinks(db: Database, userId: string, workspace: string, campaign: string) {
@@ -98,16 +104,18 @@ export function campaignLinkCandidates(db: Database, userId: string, workspace: 
 
 /** Adds an existing record to the project or removes the link. The record itself is never changed or deleted. Audited when something changed. */
 export function changeCampaignLink(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
-  const id = uuidInput.parse(campaign), { kind, targetId, linked } = changeInput.parse(raw), source = sources[kind];
+  const id = uuidInput.parse(campaign), { kind, targetId, linked, partner } = changeInput.parse(raw), source = sources[kind];
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, _role, access) => {
     if (!source.allowed(access)) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
     await checkCampaign(tx, tenantId, id);
     // Linking and unlinking both need the record to be one this person may see: a hidden record cannot be probed by its id.
     if (!(await visible(tx, tenantId, access, kind, [targetId])).has(targetId)) throw missing();
+    // Marking or unmarking a partner replaces the link: links are only ever added and removed.
+    if (partner !== undefined) await tx.delete(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks.campaignId, id), eq(campaignLinks[source.column], targetId)));
     const changed = linked
-      ? await tx.insert(campaignLinks).values({ tenantId, campaignId: id, [source.column]: targetId, createdBy: userId }).onConflictDoNothing().returning({ id: campaignLinks.id })
+      ? await tx.insert(campaignLinks).values({ tenantId, campaignId: id, [source.column]: targetId, createdBy: userId, ...(partner ? { partner } : {}) }).onConflictDoNothing().returning({ id: campaignLinks.id })
       : await tx.delete(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks.campaignId, id), eq(campaignLinks[source.column], targetId))).returning({ id: campaignLinks.id });
-    if (changed.length) await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: linked ? "campaign.link.add" : "campaign.link.remove", targetId: id, metadata: { kind, targetId } });
+    if (changed.length) await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: linked ? "campaign.link.add" : "campaign.link.remove", targetId: id, metadata: { kind, targetId, ...(partner === undefined ? {} : { partner: String(partner) }) } });
     return { ...await linksOf(tx, tenantId, access, id), manage: true };
   });
 }

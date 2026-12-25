@@ -14,12 +14,15 @@ const sources = (directory: string): string[] => readdirSync(directory, { withFi
 function outerUses(node: ts.Node): number {
   if ((ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && node.parameters.some((parameter) => parameter.name.getText() === "tx")) return 0;
   const own = ts.isIdentifier(node) && node.text === "tx" ? 1 : 0;
-  return own + node.getChildren().reduce((sum, child) => sum + outerUses(child), 0);
+  let inner = 0;
+  // The syntax tree's own children: `getChildren()` also builds every comma and bracket, which costs far more.
+  ts.forEachChild(node, (child) => { inner += outerUses(child); });
+  return own + inner;
 }
 
 function together(file: string, text: string) {
-  // Only a `Promise.all` call can be found, so a file without one is not parsed.
-  if (!text.includes("Promise.all")) return [];
+  // Only a `Promise.all` call that uses `tx` can be found, so a file without both is not parsed.
+  if (!text.includes("Promise.all") || !/\btx\b/.test(text)) return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true), found: string[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node) && node.expression.getText() === "Promise.all" && node.arguments[0]) {
@@ -42,5 +45,4 @@ it("finds two queries started together on one transaction", () => {
 
 it("nothing in the app does that", () => {
   expect(sources("src").flatMap((file) => together(file, readFileSync(file, "utf8")))).toEqual([]);
-  // It reads and parses the whole source tree, which takes longer than the usual limit on a busy runner.
-}, 60_000);
+});

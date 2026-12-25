@@ -93,7 +93,8 @@ export function NotesDesktop({ rows: given, folders, openId, phoneEditor = false
         title={t("deleteFolderTitle")} description={t("deleteFolderDescription")} confirmLabel={t("deleteFolder")} cancelLabel={t("editor.cancel")}
         onConfirm={async () => { if (!(await write({ action: "deleteFolder", id: open.id }))) return t("folderFailed"); setFolder(null); }} />}
       {rows === null ? <div aria-busy="true" className="space-y-2"><Skeleton className="h-14 w-full" /><Skeleton className="h-14 w-full" /></div>
-        : shown.length === 0 ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">{t(!rows.length ? "empty" : open && !query.trim() && filter === "all" ? "emptyFolder" : "noMatch")}</p>
+        : !rows.length ? null /* The pane on the right says there are none yet; the list does not say it twice. */
+        : shown.length === 0 ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">{t(open && !query.trim() && filter === "all" ? "emptyFolder" : "noMatch")}</p>
         : <ul aria-label={t("title")} className="min-h-0 flex-1 divide-y overflow-y-auto">{shown.map((row) => <li key={`${row.kind}:${row.id}`}>
           <Link href={row.href} prefetch={false} aria-current={row.id === current ? "page" : undefined} data-note-row={row.kind}
             className="flex min-h-14 items-center gap-2 rounded-md px-2 py-2 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 aria-[current=page]:bg-foreground/10">

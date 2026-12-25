@@ -89,13 +89,14 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   // With the unified menu these are tabs of Manage's Finance section.
   for (const name of ["Gifts", "Recurring gifts", "Import statement", "Receipts"]) await expect(unifiedNavOn ? await tabItem(page, name) : sidebar.getByRole("link", { name, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Record gift" }).first().click();
-  const record = page.getByRole("dialog", { name: "Record a gift" });
-  await record.getByRole("combobox", { name: "Currency" }).click();
-  await page.getByRole("option", { name: "USD", exact: true }).click();
-  await record.getByLabel("Amount").fill("50");
-  await choosePerson(page, "Record a gift", "Ana Popescu");
-  await record.getByLabel(/^Fund/).fill("Building fund");
-  await record.getByLabel(/^Method/).fill("Bank transfer");
+  const record = page.getByRole("dialog", { name: "Record gift" });
+  await record.getByLabel("Currency").selectOption("USD");
+  await record.getByLabel(/^Amount/).fill("50");
+  await choosePerson(page, "Record gift", "Ana Popescu");
+  // With projects to choose from, a fund is typed by name under More details.
+  await record.getByRole("button", { name: "More details" }).click();
+  await record.getByLabel("Fund", { exact: true }).fill("Building fund");
+  await record.getByLabel("Method").selectOption("transfer");
   await record.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
   await page.screenshot({ path: `${dir}/gifts-1440-record-light.png` });
   await record.getByRole("button", { name: "Record gift" }).click();
@@ -223,7 +224,7 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await expect(phone.locator("[data-donor-giving]")).toBeVisible();
   await audit(phone, "person-giving-390", true);
   await phone.goto(`/workspaces/${tenant}/giving/gifts?create=gift`);
-  await expect(phone.getByRole("dialog", { name: "Record a gift" })).toBeVisible();
+  await expect(phone.getByRole("dialog", { name: "Record gift" })).toBeVisible();
   await phone.screenshot({ path: `${dir}/gifts-390-record-light.png` });
   await phone.context().close();
   expect(errors).toEqual([]);
@@ -272,8 +273,8 @@ test("recurring gifts: add, not recorded yet, settle by recording, the bell; sta
   // Record the oldest due gift (the form opens prefilled): that due date is settled.
   const first = expectedRows.first(), dueOn = await first.getAttribute("data-expected-row");
   await first.getByRole("button", { name: /^Record gift for Ana Popescu/ }).click();
-  const record = page.getByRole("dialog", { name: "Record a gift" });
-  await expect(record.getByLabel("Amount")).toHaveValue("20.00");
+  const record = page.getByRole("dialog", { name: "Record gift" });
+  await expect(record.getByLabel(/^Amount/)).toHaveValue("20.00");
   await expect(record.locator("[data-gift-person]")).toHaveText("Ana Popescu");
   await record.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
   await record.getByRole("button", { name: "Record gift" }).click();

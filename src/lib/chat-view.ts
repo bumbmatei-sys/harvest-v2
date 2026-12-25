@@ -43,7 +43,7 @@ export type ChatMessage = {
 };
 
 export type ChatPage = { events: ChatMessage[]; cursor: string | null; hasMore: boolean };
-export type ChatAccess = { role: string; moderate: boolean; restore: boolean; muted: boolean };
+export type ChatAccess = { role: string; moderate: boolean; restore: boolean; muted: boolean; /** The community is archived: everyone reads, nobody writes. */ archived?: boolean };
 export type ChatHeld = { id: string; channel_id: string; excerpt: string; held_at: string; held_reason: string; author_id: string | null };
 
 export function mergeChatMessages(previous: ChatMessage[], events: ChatMessage[]) {

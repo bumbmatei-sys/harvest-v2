@@ -190,6 +190,13 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     prepare: (_, records) => ({ ...campaign(records), body: { item: "confirm_venues", done: true } }),
   },
   {
+    path: campaignPath, method: "PATCH", ...manage, tables: [campaigns],
+    prepare: async (fixture, records) => ({
+      ...campaign(records), params: { campaignId: await newCampaign(fixture) },
+      body: { name: "Renamed", description: null, place: "Riverside Park", startDate: "2027-05-04", endDate: "2027-05-10", timeZone: "America/New_York" },
+    }),
+  },
+  {
     path: campaignPath + "/status", method: "POST", ...manage, tables: [campaigns],
     prepare: async (fixture, records) => ({
       ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { status: "active" },

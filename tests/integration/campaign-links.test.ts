@@ -106,6 +106,12 @@ it("moves a person's link to the survivor when two records are merged", async ()
   expect(await seen("cl-owner")).toContain("person:Synthetic survivor");
   const moved = (await f.admin.query("select contact_id from campaign_links where campaign_id=$1 and contact_id in ($2,$3)", [campaign, source.id, target.id])).rows;
   expect(moved).toEqual([{ contact_id: target.id }]);
+  // Both already linked: the survivor's link takes over the merged one's partner mark.
+  const partner = await add("Synthetic partner duplicate"), kept = await add("Synthetic partner survivor");
+  await link("cl-owner", "person", kept.id);
+  await changeCampaignLink(f.db, "cl-owner", tenant, campaign, { kind: "person", targetId: partner.id, linked: true, partner: true });
+  await mergeContacts(f.db, "cl-owner", tenant, kept.id, { sourceId: partner.id, sourceVersion: partner.version, targetVersion: kept.version });
+  expect((await f.admin.query("select contact_id, partner from campaign_links where campaign_id=$1 and contact_id in ($2,$3)", [campaign, partner.id, kept.id])).rows).toEqual([{ contact_id: kept.id, partner: true }]);
 });
 
 it("reads the links from the person's side, and offers adding only to who may link", async () => {
@@ -158,4 +164,15 @@ it("puts the links a person made in their download, and keeps them without a nam
   const { rows: [deleted] } = await withUser(f.db, "cl-leaver", (tx) => tx.execute<{ v: { outcome: string } }>(sql`select public.account_delete('DELETE') as v`));
   expect(deleted.v.outcome).toBe("deleted");
   expect((await f.admin.query("select created_by from campaign_links where contact_id=$1", [person])).rows).toEqual([{ created_by: null }]);
+});
+
+it("marks a linked person as a partner and back, only for a person and only by who may link (U07-05)", async () => {
+  const fresh = await one("insert into campaigns (tenant_id, owner_user_id, type, name, idempotency_key, fingerprint) values ($1,'cl-owner','conference','Partner project',$2,repeat('a',64)) returning id", [tenant, randomUUID()]);
+  const contact = await one("insert into contacts (tenant_id, name) values ($1,'Synthetic partner') returning id", [tenant]);
+  await link("cl-owner", "person", contact, true, fresh);
+  const mark = (user: string, partner: boolean, kind = "person", targetId = contact) => changeCampaignLink(f.db, user, tenant, fresh, { kind, targetId, linked: true, partner });
+  expect((await mark("cl-owner", true)).links.find((row) => row.targetId === contact)).toMatchObject({ partner: true });
+  expect(await status(mark("cl-viewer", false))).toBe(403);
+  expect((await mark("cl-owner", false)).links.find((row) => row.targetId === contact)).not.toHaveProperty("partner");
+  await expect(Promise.resolve().then(() => mark("cl-owner", true, "file", file))).rejects.toThrow();
 });

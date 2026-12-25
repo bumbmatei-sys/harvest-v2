@@ -80,7 +80,7 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
       </InputGroup>
-      {rows.length === 0 ? <EmptyState illustration="coverPrayerRequest" title={t("empty")} action={<EarlyTap><Button type="button" size="responsive" onClick={openNew}>{t("addPrayer")}</Button></EarlyTap>} /> : <>
+      {rows.length === 0 ? <EmptyState illustration="emptyPrayer" title={t("empty")} action={<EarlyTap><Button type="button" size="responsive" onClick={openNew}>{t("addPrayer")}</Button></EarlyTap>} /> : <>
         <section aria-label={t("todayTitle")} className="rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px] shadow-soft" data-prayer-today>
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-[17px] font-semibold">{t("todayTitle")}</h2>

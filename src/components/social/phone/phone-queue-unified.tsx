@@ -259,6 +259,7 @@ export function PhoneQueueUnified({
         </div>
       ) : shownRows.length === 0 ? (
         <EmptyState
+          illustration={searchActive ? undefined : "emptyEvents"}
           icon={searchActive ? Search : CalendarClock}
           size="compact"
           title={searchActive ? u("noMatch") : t("emptyTitle")}

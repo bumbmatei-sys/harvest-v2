@@ -12,6 +12,7 @@ import { SocialLinkRows } from "@/components/settings/social-link-rows";
 import { FieldError } from "@/components/ui/field";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { PublishProfileRow } from "@/components/settings/publish-row";
+import { ShowFirstSteps } from "@/components/home/show-first-steps";
 import { SettingsList } from "@/components/settings/settings-list";
 import { OrgTile } from "@/components/settings/org-tile";
 import { MinistryPagePreview } from "@/components/ministry-page/ministry-page-preview";
@@ -170,6 +171,7 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
     <p className="st-note">{t("general.note")}</p>
     <SettingsList groups={[{ id: "regional", rows: soon(Globe, ["currency", "defaultLanguage", "dateFormat", "weekStart"]) }, { id: "defaults", label: t("general.defaults"), rows: soon(Palette, ["landingPage", "suggestions"]) }]} />
     <PeopleFeatureSwitches ministry={ministry} />
+    <ShowFirstSteps url={`/api/workspaces/${ministry.tenantId}/first-steps`} />
     <SavedStatus state={zoneSave.state} />
   </div>;
 }

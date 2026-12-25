@@ -1,8 +1,9 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { catalogItems, users, workspaceAuthors, workspaceMembers, workspaces } from "../db/schema";
+import { blogPosts, catalogItems, users, workspaceAuthors, workspaceMembers, workspaces } from "../db/schema";
 import { message } from "../i18n/messages";
+import { blogEnabled } from "./blog-mode";
 import { freeCatalogEnabled } from "./free-catalog-mode";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
@@ -89,21 +90,51 @@ export async function publicAuthorWithItems(db: Database, slug: string, user?: s
 }
 
 // (a) A person's own yes, wherever they gave it, needs only being signed in as them: a lost role never takes away the way to say no.
-export type MyAuthorChoice = { tenantId: string; ministry: string };
+// Courses and products are one yes, the ministry's articles another; each is taken back on its own.
+export type MyAuthorChoice = { tenantId: string; ministry: string; kind: "catalog" | "articles" };
+const choicesOpen = () => freeCatalogEnabled() || blogEnabled();
 export async function listMyAuthorChoices(db: Database, user: string): Promise<MyAuthorChoice[]> {
-  if (!freeCatalogEnabled()) return [];
-  const rows = await withUser(db, user, (tx) => tx.select({ tenantId: workspaceAuthors.tenantId }).from(workspaceAuthors).where(and(eq(workspaceAuthors.userId, user), eq(workspaceAuthors.shown, true))));
+  if (!choicesOpen()) return [];
+  const rows = await withUser(db, user, (tx) => tx.select({ tenantId: workspaceAuthors.tenantId, shown: workspaceAuthors.shown, articles: workspaceAuthors.articles }).from(workspaceAuthors)
+    .where(and(eq(workspaceAuthors.userId, user), or(eq(workspaceAuthors.shown, true), eq(workspaceAuthors.articles, true)))));
   const found = await Promise.all(rows.map((row) => withTenant(db, user, row.tenantId, "workspace:read", async (tx, scope) => {
     const [workspace] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, scope));
-    return { tenantId: scope, ministry: workspace?.name ?? "" };
-  })));
-  return found.sort((a, b) => a.ministry.localeCompare(b.ministry));
+    const kinds = [...(row.shown ? ["catalog" as const] : []), ...(row.articles ? ["articles" as const] : [])];
+    return kinds.map((kind) => ({ tenantId: scope, ministry: workspace?.name ?? "", kind }));
+  }, { allowClosing: true })));
+  return found.flat().sort((a, b) => a.ministry.localeCompare(b.ministry) || a.kind.localeCompare(b.kind));
 }
-const stopInput = z.object({ tenantId: z.uuid() }).strict();
+const stopInput = z.object({ tenantId: z.uuid(), kind: z.enum(["catalog", "articles"]).default("catalog") }).strict();
 export async function stopShowingMe(db: Database, user: string, raw: unknown): Promise<MyAuthorChoice[]> {
-  if (!freeCatalogEnabled()) throw notFound();
-  const { tenantId } = stopInput.parse(raw);
-  await withTenant(db, user, tenantId, "workspace:read", (tx, scope) => tx.update(workspaceAuthors).set({ shown: false, updatedAt: new Date() })
-    .where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))));
+  if (!choicesOpen()) throw notFound();
+  const { tenantId, kind } = stopInput.parse(raw);
+  await withTenant(db, user, tenantId, "workspace:read", (tx, scope) => tx.update(workspaceAuthors).set({ ...(kind === "articles" ? { articles: false } : { shown: false }), updatedAt: new Date() })
+    .where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))), { allowClosing: true });
   return listMyAuthorChoices(db, user);
+}
+
+/** The article's publish step: offered to its writer alone, while their role can be shown and they have a name. */
+export type ArticleByline = { mine: boolean; shown: boolean };
+export async function articleByline(db: Database, user: string, tenant: string, post: string, raw?: unknown): Promise<ArticleByline> {
+  if (!blogEnabled() || !z.uuid().safeParse(tenant).success || !z.uuid().safeParse(post).success) throw notFound();
+  const input = raw === undefined ? undefined : z.object({ shown: z.boolean() }).strict().parse(raw);
+  const run = withTenant(db, user, tenant, "blog:manage", async (tx, scope) => {
+    const [found] = await tx.select({ writer: blogPosts.createdBy }).from(blogPosts).where(and(eq(blogPosts.tenantId, scope), eq(blogPosts.id, post)));
+    if (!found) throw notFound();
+    const [me] = await tx.select({ name: users.name, role: workspaceMembers.roleId }).from(users)
+      .innerJoin(workspaceMembers, and(eq(workspaceMembers.userId, users.id), eq(workspaceMembers.tenantId, scope))).where(eq(users.id, user));
+    const mine = found.writer === user && authorRoles.includes(me?.role ?? "") && Boolean(me?.name.trim());
+    if (input) {
+      // Saying no needs no role (the account page does it too); saying yes is the writer's alone.
+      if (input.shown && !mine) throw notFound();
+      const updated = await tx.update(workspaceAuthors).set({ articles: input.shown, updatedAt: new Date() }).where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user)))
+        .returning({ userId: workspaceAuthors.userId });
+      // A first answer makes the row; it says nothing about courses and products.
+      if (!updated.length && input.shown) await tx.execute(sql`insert into workspace_authors (tenant_id, user_id, shown, articles) values (${scope}, ${user}, false, true) on conflict (tenant_id, user_id) do nothing`);
+    }
+    const [row] = await tx.select({ articles: workspaceAuthors.articles }).from(workspaceAuthors).where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user)));
+    return { mine, shown: row?.articles ?? false };
+  });
+  // Like the rest of the blog, someone who may not manage it gets the neutral 404.
+  return run.catch((error: unknown) => { throw error instanceof AccessError && error.status === 403 ? notFound() : error; });
 }

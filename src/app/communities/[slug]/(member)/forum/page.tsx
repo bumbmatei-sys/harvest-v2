@@ -1,4 +1,5 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/page.tsx; code written for Harvest, no kit code copied. Centred feed of post cards (max-w-2xl) on a sunken page surface; categories as chips above the feed and the composer card at the top in place of the kit left column; the stories row and right-hand suggestions are not used. */
+import { forumAuthorName } from "@/components/forum/post-card";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { communityPostLink } from "@/lib/site-address";
 import { notFound } from "next/navigation";
@@ -18,6 +19,8 @@ import { serverNow } from "@/server/event-page";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { orPublicPage } from "@/server/community-member-page";
 import { PostComposer } from "@/components/forum/post-composer";
+import { parseDiscussionQuery } from "@/lib/linked-drafts";
+import { discussionSeed } from "@/server/linked-drafts";
 import { PostCard } from "@/components/forum/post-card";
 import { CategoryPills } from "@/components/forum/category-pills";
 import { ForumPhoneFilters } from "@/components/forum/forum-phone-filters";
@@ -29,7 +32,7 @@ import { PostCard as PhonePostCard } from "@/components/communities/phone/post-c
 import { Empty, Ic } from "@/components/communities/phone/ui";
 import { cn } from "@/lib/utils";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ category?: string; sort?: string; page?: string; new?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ category?: string; sort?: string; page?: string; new?: string; from?: string }> };
 
 // C10: the forum. Categories column, New / Best this week, post cards (Eden design, Studio Admin style).
 export default async function ForumPage({ params, searchParams }: Props) {
@@ -45,6 +48,9 @@ export default async function ForumPage({ params, searchParams }: Props) {
   const saved = new Set(await savedPostIds(getDb(), session.user.id));
   // C15a: "Introduce yourself" opens the composer on the introductions category.
   const composeIn = context.canCreatePost ? context.categories.find((c) => c.id === query.new && (context.canModerate || !c.hostsOnly))?.id : undefined;
+  // U07-03: "Community discussion" on a record opens the composer filled in with its words, for someone who may read that record.
+  const from = context.canCreatePost ? parseDiscussionQuery(query.from) : null;
+  const seed = from ? await discussionSeed(getDb(), session.user.id, context.tenantId, from) : null;
   const href = (next: { category?: string; sort?: string; page?: number }) => { const q = new URLSearchParams(); const c = "category" in next ? next.category : category, s = next.sort ?? sort;
     if (c) q.set("category", c); if (s === "best") q.set("sort", "best"); if (next.page && next.page > 1) q.set("page", String(next.page)); return q.size ? `${base}?${q}` : base; };
   const categoryName = (id: string) => context.categories.find((c) => c.id === id);
@@ -58,14 +64,14 @@ export default async function ForumPage({ params, searchParams }: Props) {
   // Phones (founder mockup): title with the Write button, category chips, post cards, Newer and Older. Writing keeps the existing composer window.
   const phone = <div className="cp cp-main lg:hidden" data-forum-phone="">
     <div className="cp-between"><div><h1 className="cp-h1">{tp("title")}</h1><p className="cp-sub">{tp("subtitle")}</p></div>
-      {canPost && <PostComposer key={composeIn ?? "write"} phoneWrite openOn="phone" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category} canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
+      {canPost && <PostComposer key={composeIn ?? "write"} phoneWrite openOn="phone" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category} canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn || seed)} seed={seed ?? undefined} people={people} />}
     </div>
     <WarningAlerts slug={context.slug} warnings={warnings} />
     <nav aria-label={t("categories")} className="cp-scroll">{chips.map((c) => <Link key={c.id ?? "all"} href={href({ category: c.id })} prefetch={false} aria-current={category === c.id ? "page" : undefined} className={cn("cp-btn cp-chip", category === c.id && "cp-active")}>{c.id ? c.name : tp("all")}</Link>)}</nav>
     {context.mutedUntil && <Alert className="mb-4"><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, takesPlace(context.mutedUntil, zone ?? "UTC", zone) as DateTimeFormatOptions) })}</AlertDescription></Alert>}
     {posts.length === 0 ? <Empty icon="forum" title={tp("emptyTitle")} desc={tp("emptyBody")} />
       : posts.map((post) => <PhonePostCard key={post.id} slug={context.slug} menu={menuFor(post)}
-        post={{ id: post.id, title: post.title, excerpt: post.excerpt, authorId: post.authorId, authorName: post.authorName ?? t("unnamed"), pinned: post.pinned, likes: post.likes, liked: post.liked, likesOff: post.likesOff, comments: post.comments,
+        post={{ id: post.id, title: post.title, excerpt: post.excerpt, authorId: post.authorId, authorName: forumAuthorName(t, post.authorId, post.authorName), pinned: post.pinned, likes: post.likes, liked: post.liked, likesOff: post.likesOff, comments: post.comments,
           when: format.relativeTime(post.createdAt, now), category: categoryName(post.categoryId)?.name ?? "" }} />)}
     {(page > 1 || hasMore) && <nav aria-label={tp("pages")} className="cp-between" style={{ marginTop: 6 }}>
       {page > 1 ? <Link href={href({ page: page - 1 })} prefetch={false} className="cp-btn cp-secondary"><Ic name="back" />{tp("newer")}</Link> : <span />}
@@ -89,7 +95,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
           chips={(["new", "best"] as const).map((s) => ({ id: s, label: t(`sorts.${s}`), active: sort === s, href: href({ sort: s }) }))} />
       </div>
       {canPost && <PostComposer key={composeIn ?? "new"} openOn="desktop" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category}
-        canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
+        canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn || seed)} seed={seed ?? undefined} people={people} />}
       {context.mutedUntil && <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, takesPlace(context.mutedUntil, zone ?? "UTC", zone) as DateTimeFormatOptions) })}</AlertDescription></Alert>}
       {posts.length === 0 ? <EmptyState illustration="emptyCommunity" title={t("empty")} />
         : <ul className="space-y-4">{posts.map((post, index) => <li key={post.id}>

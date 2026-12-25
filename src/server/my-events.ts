@@ -12,11 +12,11 @@ import { withUser } from "./tenancy";
 type Row = {
   tenantId: string; eventId: string; title: string; description: string; startsAt: string; endsAt: string; updatedAt: string; version: number;
   timeZone: string; status: "published" | "cancelled"; location: string | null; rsvp: "going" | "maybe" | "waitlisted"; reminderMinutes: number | null;
-  hostName: string | null; communitySlug: string | null; publicPath: string | null;
+  hostName: string | null; communitySlug: string | null; publicPath: string | null; cancelMessage: string | null;
 };
 export type MyEvent = Row & {
   calendarPath: string;
-  /** The check-in pass, only for a community registration that is going to an event not yet over. */
+  /** The check-in pass, only for a registration that is going to an event not yet over. */
   passPath: string | null;
   /** When the person asked to be reminded. Nothing is sent; screens may show it. */
   remindAt: string | null;
@@ -55,7 +55,7 @@ export async function listMyEvents(db: Database, userId: string, now = Date.now(
     return {
       ...row, replay,
       calendarPath: `/api/account/events/${row.tenantId}/${row.eventId}/calendar`,
-      passPath: checkins && published && !ended && row.communitySlug && row.rsvp === "going" ? `/api/workspaces/${row.tenantId}/events/${row.eventId}/pass` : null,
+      passPath: checkins && published && !ended && row.rsvp === "going" ? `/api/workspaces/${row.tenantId}/events/${row.eventId}/pass` : null,
       remindAt: published && !ended && row.reminderMinutes ? new Date(Date.parse(row.startsAt) - row.reminderMinutes * 60_000).toISOString() : null,
     };
   }));
@@ -71,4 +71,19 @@ export async function myEventCalendarFile(db: Database, userId: string, tenantId
     "Content-Disposition": `attachment; filename="event-${row.eventId}.ics"`,
     "Cache-Control": "private, no-store",
   } });
+}
+
+export type MyEventLink = { url: string | null; opensAt: string } | null;
+/** The person's own join link: null unless they are Going to an online event they may still enter; `url` stays empty until the link opens. */
+export async function myEventLink(db: Database, userId: string, tenantId: string, eventId: string): Promise<MyEventLink> {
+  const ids = z.tuple([z.uuid(), z.uuid()]).safeParse([tenantId, eventId]);
+  if (!eventsEnabled() || !ids.success) return null;
+  const result = await withUser(db, userId, async (tx) => (await tx.execute<{ result: { outcome: "ok" | "none"; url: string | null; opensAt: string } }>(
+    sql`select public.event_my_link(${ids.data[0]}::uuid, ${ids.data[1]}::uuid) as result`)).rows[0].result);
+  return result.outcome === "ok" ? { url: result.url, opensAt: new Date(result.opensAt).toISOString() } : null;
+}
+
+/** One of the person's own registrations, for its page. Undefined while Events are off. */
+export async function myRegistration(db: Database, userId: string, tenantId: string, eventId: string, now = Date.now()) {
+  return (await listMyEvents(db, userId, now))?.find((row) => row.tenantId === tenantId && row.eventId === eventId) ?? null;
 }

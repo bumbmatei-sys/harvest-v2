@@ -123,8 +123,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
     {tab === "availability" && <AvailabilityView context={context} month={range.from} />}
 
     {manage && <ShiftDialog key={editing?.id ?? "new"} open={creating === "shift" || editing !== null} onOpenChange={(open) => { if (!open) { setCreating(null); setEditing(null); } }}
-      slot={editing} roles={activeRoles} day={day >= range.from && day <= range.to ? day : range.from} timeZone={timeZone} act={act}
-      onNewTeam={() => { setEditing(null); setCreating("role"); }} />}
+      slot={editing} roles={activeRoles} day={day >= range.from && day <= range.to ? day : range.from} timeZone={timeZone} act={act} />}
     {manage && <RoleDialog open={creating === "role"} onOpenChange={(open) => { if (!open) setCreating(null); }} role={null} context={context} />}
   </PhoneListHead>;
 }

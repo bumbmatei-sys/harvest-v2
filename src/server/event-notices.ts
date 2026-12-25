@@ -20,7 +20,7 @@ export async function eventFeed(db: Database, userId: string): Promise<(FeedItem
   const mine = await listMyEvents(db, userId) ?? [];
   return [...reminders, ...rows.flatMap((row) => {
     const event = mine.find((item) => item.tenantId === row.tenantId && item.eventId === row.eventId);
-    return event ? [{ source: "event" as const, id: row.id, kind: "event_changed", subject: event.title, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: "/account/events", tenantId: row.tenantId }] : [];
+    return event ? [{ source: "event" as const, id: row.id, kind: `event_${row.kind}`, subject: event.title, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: `/account/events/${row.tenantId}/${row.eventId}`, tenantId: row.tenantId }] : [];
   })];
 }
 

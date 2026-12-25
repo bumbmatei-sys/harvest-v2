@@ -87,9 +87,9 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
     {view.status === "unavailable" && <EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("unavailable")} solid />}
     {view.status === "error" && <Alert variant="destructive" role="alert" data-testid="list-error"><AlertDescription className="flex flex-wrap items-center gap-2">{t("list.failed")}<Button type="button" variant="outline" size="responsive" onClick={onRetry}><RotateCw aria-hidden="true" />{t("retry")}</Button></AlertDescription></Alert>}
     {view.status === "ready" && view.items.length === 0 && !view.nextCursor && <div data-testid="list-empty">
-      {mode === "drafts" ? <EmptyState icon={FileText} title={t("list.emptyDrafts")} solid />
+      {mode === "drafts" ? <EmptyState illustration="emptyFiles" icon={FileText} title={t("list.emptyDrafts")} solid />
         : searching ? <EmptyState icon={Search} title={t("list.noMatch")} solid action={<Button type="button" variant="outline" size="responsive" onClick={clear}>{t("list.clear")}</Button>} />
-          : <EmptyState icon={InboxIcon} title={t("list.empty")} solid />}</div>}
+          : <EmptyState illustration="emptyMessages" icon={InboxIcon} title={t("list.empty")} solid />}</div>}
     {view.status === "ready" && (view.items.length > 0 || view.nextCursor) && <>
       {view.partial && <div className="pb-4"><Alert role="status" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("list.partial")}</AlertDescription></Alert></div>}
       <div className={cn("-mx-4 -mt-2", !view.nextCursor && "pb-16")} data-testid="list">

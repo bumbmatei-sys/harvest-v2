@@ -185,8 +185,8 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
       await expect(m2.page.getByText("Full", { exact: true })).toBeVisible();
       await expect(m2.page.getByRole("button", { name: "Going", exact: true })).toHaveCount(0);
       await audit(m2.page, "event-full");
-      await m2.page.getByRole("button", { name: "Join waitlist" }).click();
-      await expect(m2.page.getByText("You are on the waitlist.")).toBeVisible();
+      await m2.page.getByRole("button", { name: "Join waiting list" }).click();
+      await expect(m2.page.getByText("You are on the waiting list.")).toBeVisible();
       await expect(m2.page.getByRole("button", { name: "Claim seat" })).toHaveCount(0);
       await audit(m2.page, "event-waitlist");
 
@@ -204,11 +204,15 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
       await expect(m1.page.getByRole("button", { name: "Join online" })).toHaveCount(0);
       await expect(m1.page.content()).resolves.not.toContain("meet.example.test");
       await m1.page.goto(`/communities/${slug}/events/${soon}`);
+      // No answer, no join button: the link is for people who are going.
+      await expect(m1.page.getByRole("button", { name: "Join online" })).toHaveCount(0);
+      await m1.page.getByRole("button", { name: "Going", exact: true }).click();
       await m1.page.getByRole("button", { name: "Join online" }).click();
       await expect(m1.page.getByText("The join link is not available right now.")).toBeVisible();
       await expect(m1.page.content()).resolves.not.toContain("meet.example.test");
       await m1.page.goto(`/communities/${slug}/events/${live}`);
       await expect(m1.page.getByText("Happening now")).toBeVisible();
+      await m1.page.getByRole("button", { name: "Going", exact: true }).click();
       await m1.page.getByRole("button", { name: "Join online" }).click();
       await expect(m1.page.getByRole("link", { name: "Open meeting" })).toHaveAttribute("href", "https://meet.example.test/youth");
     });

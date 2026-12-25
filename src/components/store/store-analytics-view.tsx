@@ -35,6 +35,6 @@ export function StoreAnalyticsView({ tenantId, report }: { tenantId: string; rep
       ? <StoreTopItems title={t("top")} description={t("topRange")} items={summary.top.map((item) => ({ id: item.id, title: item.title, kind: item.kind, kindLabel: t(`kinds.${item.kind}`),
         value: item.count === null ? t("hidden") : format.number(item.count),
         href: `/workspaces/${tenantId}/${item.kind === "community" ? `communities/${item.id}/edit` : `products/${item.id}`}` }))} />
-      : <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2} size="compact" />}
+      : <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2} size="compact" className="lg:border-0" />}
   </div>;
 }

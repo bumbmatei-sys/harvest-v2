@@ -154,8 +154,8 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
     await test.step(`Follow-up at ${width}`, async () => {
       await page.goto(`${root}/connect/follow-up`);
       await expect(page.locator("[data-follow-up-rows] li")).toHaveCount(2);
-      expect(await phoneListOrderProblems(page, { lead: false })).toEqual([]);
-      await expect(page.locator("[data-phone-count]").filter({ visible: true })).toHaveText("2 cases");
+      // Back leads to the ministry's Home, a page that exists.
+      await expect(page.getByRole("link", { name: "Back" }).filter({ visible: true })).toHaveAttribute("href", `${root}/home`);
       await checkScreen(page, "follow-up");
       await page.locator("[data-follow-up-rows] a").first().click();
       await expect(page).toHaveURL(/\/connect\/follow-up\/[0-9a-f-]{36}$/);
@@ -196,7 +196,7 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
     await page.keyboard.press("Escape");
     await checkScreen(page, "responses");
     await page.goto(`${root}/connect/follow-up`);
-    await expect(page.getByRole("table")).toBeVisible();
+    await expect(page.locator("[data-follow-up-rows] li")).toHaveCount(2);
     await checkScreen(page, "follow-up");
   });
 

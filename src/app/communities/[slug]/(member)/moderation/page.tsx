@@ -3,9 +3,12 @@ import { getDb } from "@/db/client";
 import { heldItems, moderationAppeals, moderationHistory, moderationMembers, moderationQueue } from "@/server/community-moderation";
 import { chatModeration, communityChatEnabled } from "@/server/community-chat";
 import { communitiesEnabled } from "@/server/communities-mode";
+import { dmReports } from "@/server/community-dm";
 import { AccessError } from "@/server/permissions";
 import { pageSession } from "@/server/page-session";
 import { ModerationPanel } from "@/components/communities/moderation-panel";
+import type { DmReport } from "@/components/communities/dm-report-sheet";
+import { communityRank } from "@/lib/moderation";
 
 // C12a: hosts only. Everyone else gets the neutral not-found answer from the services.
 export default async function ModerationPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -19,5 +22,7 @@ export default async function ModerationPage({ params }: { params: Promise<{ slu
       if (error instanceof AccessError && error.status === 404) return null;
       throw error;
     }) : null]);
-  return <ModerationPanel slug={context.slug} me={me} role={context.role} queue={queue.filter(item => item.targetType !== "message" || communityChatEnabled() && context.chatEnabled)} chatHeld={chatHeld?.items} held={held.items} members={members.members} history={history.entries} appeals={appeals.items} />;
+  // Only owners and admins may read a reported private message, so only they are shown the reports.
+  const dms = communityChatEnabled() && context.chatEnabled && communityRank(context.role) >= 2 ? await dmReports(db, me, slug) : null;
+  return <ModerationPanel slug={context.slug} me={me} role={context.role} queue={queue.filter(item => item.targetType !== "message" || communityChatEnabled() && context.chatEnabled)} chatHeld={chatHeld?.items} held={held.items} members={members.members} history={history.entries} appeals={appeals.items} dmReports={dms?.outcome === "ok" ? dms.items as DmReport[] : []} />;
 }

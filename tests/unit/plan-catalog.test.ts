@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { GB, MB, exceedsLimit, meterIds, meterState, planAllowsFeature, planCatalog, planLimit } from "../../src/lib/plan-catalog";
+import { socialUploadLimits } from "../../src/lib/social/upload-limits";
+import { GB, MB, exceedsLimit, meterIds, meterState, planAllowsFeature, planCatalog, monthlyShare, planExtras, planIds, planLimit, recommendedPlan, yearlyDiscountPercent } from "../../src/lib/plan-catalog";
 import { planEnforcementEnabled } from "../../src/server/plans";
 
 // The limits are docs/prd/freemium-pricing-business-model.md section 3 (PR #589), copied as written so a change to the catalog shows here.
@@ -21,9 +23,9 @@ describe("plan catalog (PR #589 section 3)", () => {
       activeForms: [1, 10, "unlimited", "unlimited"],
       qrCodes: [1, 10, "unlimited", "unlimited"],
       activeFundraisers: [1, 5, "unlimited", "unlimited"],
-      storageBytes: [500 * MB, 10 * GB, 50 * GB, 150 * GB],
+      storageBytes: [500 * MB, 10 * GB, 25 * GB, 50 * GB],
       socialAccounts: [0, 1, 3, 6],
-      newsletterSends: [0, 5_000, 20_000, 50_000],
+      newsletterSends: [0, 5_000, 10_000, 11_000],
       automations: [0, 5, 25, 100],
     } as const;
     for (const meter of meterIds) {
@@ -44,6 +46,76 @@ describe("plan catalog (PR #589 section 3)", () => {
     for (const plan of ["free", "starter", "pro", "organization"] as const) {
       features.forEach((feature, index) => expect(planAllowsFeature(plan, feature), `${plan} ${feature}`).toBe(matrix[plan][index]));
     }
+  });
+});
+
+describe("public prices and names", () => {
+  it("has the agreed monthly and yearly prices in whole cents", () => {
+    expect(planIds.map((id) => [planCatalog[id].price.monthlyCents, planCatalog[id].price.yearlyCents])).toEqual([[0, 0], [1900, 20400], [4900, 52800], [9900, 106800]]);
+  });
+
+  it("makes a year twelve whole-dollar months and at least 10% below twelve monthly payments", () => {
+    for (const id of planIds) {
+      const { monthlyCents, yearlyCents } = planCatalog[id].price;
+      expect(yearlyCents % 1200, id).toBe(0);
+      expect(yearlyCents * 10, id).toBeLessThanOrEqual(monthlyCents * 12 * 9);
+    }
+  });
+
+  it("lists the extras' prices and never promises more than a year saves", () => {
+    expect(planExtras.map((extra) => [extra.id, extra.cents])).toEqual([["admin", 300], ["connection", 800], ["storage", 200], ["newsletter", 400]]);
+    expect(yearlyDiscountPercent()).toBe(10);
+    expect(monthlyShare("pro", "year")).toBe(4400);
+    expect(monthlyShare("pro", "month")).toBe(4900);
+  });
+
+  it("opens only Free, recommends Pro and keeps the stored ids", () => {
+    expect(planIds).toEqual(["free", "starter", "pro", "organization"]);
+    expect(planIds.map((id) => planCatalog[id].state)).toEqual(["open", "coming_soon", "coming_soon", "coming_soon"]);
+    expect(planIds.map((id) => planCatalog[id].label)).toEqual(["Free", "Starter", "Pro", "Max"]);
+    expect(recommendedPlan).toBe("pro");
+  });
+
+  it("ships to the browser and a public copy: no imports and no cost figures", () => {
+    const source = readFileSync("src/lib/plan-catalog.ts", "utf8");
+    expect(source).not.toMatch(/^\s*(import|export .* from)\b|require\(|process\.env/m);
+    expect(source).not.toMatch(/\b(margin|ceiling|providerPrice|costCents)\b\s*:/i);
+  });
+});
+
+// Settings, onboarding and messages take every figure and plan name from the catalog, so a changed number cannot be left behind in a sentence.
+describe("plan figures on the screens", () => {
+  const messages = JSON.parse(readFileSync("messages/en.json", "utf8")) as Record<string, unknown>;
+  const strings = (value: unknown, path: string): [string, string][] => typeof value === "string" ? [[path, value]]
+    : Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => strings(child, `${path}.${key}`));
+  const planStrings = [...strings(messages.Plans, "Plans"), ...strings((messages.Onboarding as Record<string, unknown>).plan, "Onboarding.plan")];
+
+  it("types no limit or price into a plan message", () => {
+    expect(planStrings.filter(([, text]) => /\d/.test(text))).toEqual([]);
+  });
+
+  it("names the plans as the catalog does, and never Professional or Organization", () => {
+    expect((messages.Plans as { names: Record<string, string> }).names).toEqual(Object.fromEntries(planIds.map((id) => [id, planCatalog[id].label])));
+    expect(planStrings.filter(([, text]) => /\bProfessional\b|\bOrganization\b/.test(text))).toEqual([]);
+  });
+
+  it("types no limit or price into the screens that list plans", () => {
+    for (const file of ["src/components/plan/plan-panel.tsx", "src/components/plan/plan-price.tsx", "src/components/plan/plan-lines.ts", "src/components/onboarding/plan-step.tsx"]) {
+      // Sizes of the unit (1e6, 1e9) are the only large numbers allowed.
+      const literals = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").match(/(?<![\w.-])\d[\d_]{2,}(?![\w.])/g)?.filter((value) => !["100", "200", "260", "1200", "600"].includes(value)) ?? [];
+      expect(literals, file).toEqual([]);
+    }
+  });
+});
+
+describe("social upload ceiling", () => {
+  it("is the largest plan's storage, in the app and in the database trigger", () => {
+    const largest = Math.max(...planIds.map((id) => Number(planLimit(id, "storageBytes"))));
+    expect(socialUploadLimits.ministryBytes).toBe(largest);
+    // The last migration that creates the trigger is the one the database runs.
+    const created = readdirSync("drizzle").filter((name) => name.endsWith(".sql")).sort()
+      .flatMap((name) => [...readFileSync(`drizzle/${name}`, "utf8").matchAll(/EXECUTE FUNCTION public\.guard_social_upload_limits\('(\d+)','(\d+)'\)/g)]).at(-1)!;
+    expect([Number(created[1]), Number(created[2])]).toEqual([socialUploadLimits.unfinished, socialUploadLimits.ministryBytes]);
   });
 });
 

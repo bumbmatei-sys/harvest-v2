@@ -29,6 +29,8 @@ it("returns 404 from every Communities route in production unless activated", as
   const applications = await import("../../src/app/api/workspaces/[tenantId]/communities/[communityId]/applications/route");
   const application = await import("../../src/app/api/workspaces/[tenantId]/communities/[communityId]/applications/[applicationId]/route");
   const mine = await import("../../src/app/api/account/community-applications/[applicationId]/route");
+  const archive = await import("../../src/app/api/workspaces/[tenantId]/communities/[communityId]/archive/route");
+  const myInvite = await import("../../src/app/api/account/community-invites/[inviteId]/route");
   const forum = "../../src/app/api/communities/[slug]";
   const posts = await import(`${forum}/posts/route`), postOne = await import(`${forum}/posts/[postId]/route`), comments = await import(`${forum}/posts/[postId]/comments/route`);
   const comment = await import(`${forum}/comments/[commentId]/route`), likes = await import(`${forum}/likes/route`), moderation = await import(`${forum}/moderation/route`);
@@ -43,7 +45,7 @@ it("returns 404 from every Communities route in production unless activated", as
   const bellPrefs = await import(`${forum}/notifications/preferences/route`), welcome = await import(`${forum}/notifications/welcome/dismiss/route`);
   const calls = [list.GET(request("GET"), context), list.POST(request("POST"), context), one.GET(request("GET"), context), one.PATCH(request("PATCH"), context), publish.POST(request("POST"), context),
     join.POST(request("POST"), context), discover.GET(request("GET")), invites.GET(request("GET"), context), invites.POST(request("POST"), context), invite.DELETE(request("DELETE"), context),
-    applications.GET(request("GET"), context), application.PATCH(request("PATCH"), context), mine.PATCH(request("PATCH"), context),
+    applications.GET(request("GET"), context), application.PATCH(request("PATCH"), context), mine.PATCH(request("PATCH"), context), myInvite.DELETE(request("DELETE"), context), archive.POST(request("POST"), context),
     posts.POST(request("POST"), context), postOne.PATCH(request("PATCH"), context), postOne.DELETE(request("DELETE"), context), comments.POST(request("POST"), context),
     comment.PATCH(request("PATCH"), context), comment.DELETE(request("DELETE"), context), likes.POST(request("POST"), context), moderation.POST(request("POST"), context),
     files.POST(request("POST"), context), file.GET(request("GET"), context), confirm.POST(request("POST"), context),

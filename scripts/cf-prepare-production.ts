@@ -54,6 +54,9 @@ export function productionConfig(production: Settings, staging: Settings) {
   if (providerSetting !== undefined && typeof providerSetting !== "string") throw new Error("Invalid production setting CF08_PRODUCTION_EMAIL_PROVIDER");
   let provider: ReturnType<typeof readEmailProvider>;
   try { provider = readEmailProvider(providerSetting); } catch { throw new Error("Invalid production setting CF08_PRODUCTION_EMAIL_PROVIDER"); }
+  // "Report" on public pages. Named in cloudflare/production.json and off until those pages are activated.
+  const reports = production.CF08_PRODUCTION_PUBLIC_REPORTS ?? "disabled";
+  if (reports !== "enabled" && reports !== "disabled") throw new Error("Invalid production setting CF08_PRODUCTION_PUBLIC_REPORTS");
   // Marketing site, old addresses that redirect here, and a shared sign-in cookie domain: all optional. None may be a
   // placeholder, test or staging host, and a shared cookie domain must not also cover the staging app.
   const stagingHost = typeof staging.CF07_STAGING_ORIGIN === "string" ? URL.parse(staging.CF07_STAGING_ORIGIN)?.hostname : undefined;
@@ -75,7 +78,7 @@ export function productionConfig(production: Settings, staging: Settings) {
       HARVEST_ENV: "production", BETTER_AUTH_URL: origin, HARVEST_PRODUCTION_ORIGIN: origin,
       ...siteVars,
       APP_DATABASE_NAME: read(production, "CF08_PRODUCTION_DATABASE", /^[a-zA-Z0-9_-]+$/), EMAIL_FROM: from,
-      EMAIL_PROVIDER: provider, NEXT_TELEMETRY_DISABLED: "1",
+      EMAIL_PROVIDER: provider, NEXT_TELEMETRY_DISABLED: "1", HARVEST_PUBLIC_REPORTS: reports,
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
     r2_buckets: [{ binding: "FILES", bucket_name: bucket }],

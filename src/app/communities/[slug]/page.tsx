@@ -52,7 +52,7 @@ export default async function CommunityPage({ params, searchParams }: Props) {
   const qr = !invited && typeof rawQr === "string" && landingJoinCode.safeParse(rawQr).success ? rawQr : undefined;
   const back = `/communities/${community.slug}${invited ? `?invite=${invited}` : qr ? `?qr=${qr}` : ""}`;
   return <PublicFrame personal notice={false}>
-    <CommunityPageView data={{ name: community.name, tagline: community.tagline, description: community.description, rulesList: community.rulesList, hostName: community.hostName, picture }}
+    <CommunityPageView className="mx-auto max-w-xl" data={{ slug: community.slug, joining: community.allowApply ? "apply" : community.allowOpen ? "open" : "invite", name: community.name, tagline: community.tagline, description: community.description, rulesList: community.rulesList, hostName: community.hostName, picture }}
       join={member ? <Button asChild className="min-h-11"><Link href={`/communities/${community.slug}/home`} prefetch={false}>{t("open")}</Link></Button> : canJoin ? <JoinDialog slug={community.slug} name={community.name} rules={community.rulesList} rulesVersion={community.rulesVersion}
         questions={community.joinQuestions} questionsVersion={community.questionsVersion} apply={community.allowApply} invite={invited} qr={qr}
         signedIn={Boolean(session)} signInHref={`/sign-in?personal=1&next=${encodeURIComponent(back)}`} />

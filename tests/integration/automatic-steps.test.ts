@@ -9,7 +9,7 @@ import { automationSteps, crmNotifications } from "../../src/db/schema";
 import { taskQuery } from "../../src/lib/crm-tasks";
 
 vi.mock("server-only", () => ({}));
-const words: AutomaticWords = { followUpTask: "Follow up with a new person", reportTitle: (name) => `Report: ${name}`, reportOutline: "What happened\n\nNext steps" };
+const words: AutomaticWords = { followUpTask: "Follow up with a new person", reportTitle: (name) => `Report: ${name}`, reportHeadings: ["What happened", "Next steps"] };
 let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
 const db = () => ctx.f.db;
 const run = (user = "d-owner") => runAutomaticSteps(db(), user, ctx.tenantA, words);
@@ -89,6 +89,8 @@ describe("automatic steps (U07)", () => {
     await run();
     const rows = (await ctx.f.admin.query("select d.title, d.visibility, l.campaign_id from docs d join campaign_links l on l.doc_id=d.id where d.tenant_id=$1", [ctx.tenantA])).rows;
     expect(rows).toEqual([{ title: `Report: ${project.name}`, visibility: "private", campaign_id: project.id }]);
+    const [{ content }] = (await ctx.f.admin.query("select p.content from doc_pages p join docs d on d.id=p.doc_id where d.tenant_id=$1", [ctx.tenantA])).rows;
+    expect(content.content.filter((node: { type: string }) => node.type === "heading").map((node: { content: { text: string }[] }) => node.content[0].text)).toEqual(["What happened", "Next steps"]);
     expect((await state()).runs.find((made) => made.step === "project_report")).toMatchObject({ about: project.name });
   });
 

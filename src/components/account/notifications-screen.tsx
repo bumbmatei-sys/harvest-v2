@@ -17,7 +17,8 @@ import { Button } from "@/components/ui/button";
  * the community notices as one card of rows. Only community notices exist today, so the prototype's Learning and Events chips are left out. Mark all
  * read uses each community's own read route, as the community bell does.
  */
-export function NotificationsScreen({ initial, initialEvents = [], reminders = [] }: { initial: readonly PersonalNotice[]; /** Changes to events the person is registered for. */ initialEvents?: readonly FeedItem[]; /** Reading plans whose reminder is due today; they clear when the day is read. */ reminders?: readonly { planId: string; title: string }[] }) {
+export function NotificationsScreen({ initial, initialEvents = [], reminders = [], waiting = false }: {
+  /** Something above this list still waits for an answer: it never says all is read while it does. */ waiting?: boolean; initial: readonly PersonalNotice[]; /** Changes to events the person is registered for. */ initialEvents?: readonly FeedItem[]; /** Reading plans whose reminder is due today; they clear when the day is read. */ reminders?: readonly { planId: string; title: string }[] }) {
   const t = useTranslations("AccountScreens.notifications"), shared = useTranslations("Notifications");
   const [items, setItems] = useState(initial), [filter, setFilter] = useState<"all" | "unread">("all");
   const [busy, setBusy] = useState(false), [error, setError] = useState(false);
@@ -54,6 +55,8 @@ export function NotificationsScreen({ initial, initialEvents = [], reminders = [
     setError(done.size < slugs.length); setBusy(false);
   }
 
+  // Nothing but the questions above: no filters, count or "all read" under them.
+  if (waiting && items.length + events.length + reminders.length === 0) return null;
   return <div className="space-y-3" data-notifications-screen="">
     <ChipRow label={t("filters")} labelHidden chips={[
       { id: "all", label: t("all"), active: filter === "all", onSelect: () => setFilter("all") },
@@ -73,6 +76,6 @@ export function NotificationsScreen({ initial, initialEvents = [], reminders = [
     </li>)}</ul>}
     {shown.length + shownEvents.length > 0
       ? <div data-personal-notifications=""><NotificationDays rows={[...rowsOf(shown, markOne), ...eventRowsOf(shownEvents, markEvent)].toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))} /></div>
-      : reminders.length > 0 ? null : <EmptyState icon={Bell} illustration="emptyList" size="compact" headingLevel={2} title={filter === "unread" ? t("noUnread") : shared("empty")} />}
+      : reminders.length > 0 || waiting ? null : <EmptyState icon={Bell} illustration="emptyNotifications" headingLevel={2} title={filter === "unread" ? t("noUnread") : shared("empty")} />}
   </div>;
 }

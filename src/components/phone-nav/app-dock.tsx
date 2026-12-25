@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import { GlassSelection } from "@/components/ui/glass-selection";
 import { GlassRim } from "@/components/ui/glass-rim";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
+import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootClass, dockRowClass, dockSelectionClass, dockTabClass } from "./dock-look";
+import { useDockMotion } from "./dock-motion";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
 import type { PhoneApp, PhoneTone } from "@/lib/phone-apps";
 
@@ -55,6 +57,8 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   // Back (browser or Android) closes the grid before it leaves the page.
   useBackLayer({ open: expanded, onOpenChange: (next) => { if (!next) setSession(null); } });
   // The open grid is modal: the page behind it is inert, focus moves into it, Escape closes it from anywhere and focus returns to the tools button.
+  const panel = useRef<HTMLDivElement>(null), row = useRef<HTMLElement>(null);
+  useDockMotion("app", panel, row);
   const root = useRef<HTMLDivElement>(null), tools = useRef<HTMLButtonElement>(null), edit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!expanded) return;
@@ -72,10 +76,10 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const pin = (id: string) => onPinnedChange(pinned.includes(id) ? pinned.filter((value) => value !== id) : [...pinned, id]);
   return <>
     {expanded && <div data-app-shade="" aria-hidden="true" onClick={toggle} className="fixed inset-0 z-30 bg-[var(--hv-shade)] backdrop-blur-[3px] lg:hidden" />}
-    <div aria-hidden="true" data-phone-dock-fade="" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[100px] bg-[linear-gradient(transparent,color-mix(in_srgb,var(--hv-fade)_94%,transparent)_75%)] lg:hidden" />
+    <div aria-hidden="true" data-phone-dock-fade="" className={cn("fixed inset-x-0 bottom-0 z-30 lg:hidden", dockFadeClass)} />
     <div ref={root} data-phone-dock="" data-app-dock={mode} data-unified-dock=""
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-end gap-2.5 pb-[calc(15px+env(safe-area-inset-bottom))] pl-[calc(15px+env(safe-area-inset-left))] pr-[calc(15px+env(safe-area-inset-right))] lg:hidden">
-      <div data-app-dock-panel="" data-phone-tabs-slot="" data-expanded={expanded ? "" : undefined} className={cn("pointer-events-auto relative min-w-0 flex-1 overflow-hidden border border-[var(--hv-dock-line)] shadow-[var(--hv-dock-shadow)] backdrop-blur-[24px]",
+      className={dockRootClass}>
+      <div ref={panel} data-app-dock-panel="" data-phone-tabs-slot="" data-expanded={expanded ? "" : undefined} className={cn(dockPanelClass,
         expanded ? "rounded-t-[24px] rounded-b-[31px] bg-[var(--hv-dock-open)]" : "rounded-[31px] bg-[var(--hv-dock)]")}>
         <GlassRim />
         {expanded && <>
@@ -84,7 +88,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
           <ul data-app-grid="" aria-label={title} className="grid max-h-[58dvh] grid-cols-4 gap-x-0.5 gap-y-4 overflow-y-auto px-1 pt-1 pb-[13px]">
-            {apps.map((app) => {
+            {apps.filter((app) => !app.offGrid).map((app) => {
               const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
               const slot = <span className={cn("relative grid h-[48px] w-[50px] place-items-center rounded-[14px] bg-[var(--hv-slot)]", (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]")}>
                 <AppTile app={app} className="size-7 rounded-lg" />
@@ -103,19 +107,18 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             })}
           </ul>
         </>}
-        <nav aria-label={t("phoneMenu")} data-phone-tabs="" className="relative flex h-[58px] items-center gap-0.5 px-1.5 py-[5px]">
-          <GlassSelection items="[data-dock-chosen]" className="bg-[image:var(--hv-dock-active)] shadow-[var(--hv-dock-glow)]" />
+        <nav ref={row} aria-label={t("phoneMenu")} data-phone-tabs="" className={dockRowClass}>
+          <GlassSelection items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
           {fixed.map((app) => {
-            const Icon = app.icon, cls = cn("relative flex h-full min-w-0 flex-1 items-center justify-center rounded-[25px] text-xs text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45",
-              app.active && !expanded && "bg-[image:var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]");
-            const body = <><Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{app.unread && <span data-unread-dot="" aria-hidden="true" className="absolute top-[5px] right-[17%] size-[7px] rounded-full border border-[var(--hv-dock-open)] bg-[var(--hv-dot)]" />}</>;
+            const Icon = app.icon, cls = dockTabClass(app.active && !expanded);
+            const body = <><Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{app.unread && <span data-unread-dot="" aria-hidden="true" className={dockDotClass} />}</>;
             return app.href === null
               ? <button key={app.id} type="button" disabled aria-label={t("phoneAppsComingSoon", { app: name(app) })} className={cls}>{body}</button>
               : <Link key={app.id} href={app.href} prefetch={false} aria-label={name(app)} aria-current={app.active ? "page" : undefined} data-phone-tab={app.id} data-dock-chosen={app.active && !expanded ? "" : undefined} className={cls}>{body}</Link>;
           })}
           <EarlyTap><button ref={tools} type="button" aria-label={t("phoneAppsOpen")} aria-expanded={expanded} data-app-tools="" data-dock-chosen={current?.active || expanded ? "" : undefined} onClick={toggle}
             className={cn("relative flex h-full min-w-0 flex-1 items-center justify-center gap-[3px] rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              (current?.active || expanded) && "bg-[image:var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]")}>
+              (current?.active || expanded) && dockChosenClass)}>
             <CurrentIcon aria-hidden="true" className="size-[22px] stroke-[1.75]" />{expanded ? <ArrowUpIcon className="size-[13px]" /> : <ArrowDownIcon className="size-[13px]" />}
           </button></EarlyTap>
         </nav>
