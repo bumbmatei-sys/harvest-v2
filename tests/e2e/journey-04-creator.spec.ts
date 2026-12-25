@@ -52,7 +52,7 @@ for (const width of [390, 1440]) {
       // Unlinked from the community, the course and the learner's access stay.
       await send(page, "delete", `${api}/communities/${community.id}/catalog/${course.id}`);
       expect((await learner.request.get(`/api/catalog/${slug}/content`)).status()).toBe(200);
-      expect((await send(page, "get", `${api}/catalog/${course.id}`)).state ?? "published").toBe("published");
+      expect((await send(page, "get", `${api}/catalog/${course.id}`)).state).toBe("published");
       // Withdrawn from publication, the lessons close.
       await send(page, "put", `${api}/catalog/${course.id}/state`, { version: published.version, state: "draft" });
       expect((await learner.request.get(`/api/catalog/${slug}/content`)).status()).toBe(404);
