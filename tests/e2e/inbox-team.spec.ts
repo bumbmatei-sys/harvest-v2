@@ -38,8 +38,14 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
     };
 
     // A note: written, shown under the messages, changed.
+    await menu.click();
+    await expect(page.getByRole("menuitem", { name: "Saved reply" })).toBeVisible();
+    await check("menu");
+    await page.keyboard.press("Escape");
     await pick("Note for your team");
     const note = page.locator("[data-note-panel]");
+    await expect(note).toBeVisible();
+    await check("note-window");
     await note.getByLabel("Only your team sees this.").fill("I know Maria from the food bank.");
     await note.getByRole("button", { name: "Save note" }).click();
     await expect(note).toHaveCount(0);
@@ -57,15 +63,33 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
     await labels.getByLabel("Label name").fill("Visitor");
     await labels.getByRole("button", { name: "Add", exact: true }).click();
     await expect(labels.getByRole("checkbox")).toBeChecked();
+    for (const name of ["Families", "Prayer"]) {
+      await labels.getByRole("button", { name: "New label" }).click();
+      await labels.getByLabel("Label name").fill(name);
+      await labels.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(labels.getByRole("checkbox", { name })).toBeChecked();
+    }
     await check("labels");
     await labels.getByRole("button", { name: "Done" }).click();
     await expect(page.getByTestId("thread-labels")).toContainText("Visitor");
     await check("note");
 
+    // A teammate changes the conversation meanwhile: unticking a label still takes, on what is there now.
+    const item = new URL(page.url()).searchParams.get("item")!, api = `/api/workspaces/${tenant}/social/inbox/items/${item}`;
+    const read = async () => (await (await page.request.get(`${api}/conversation`)).json()).item as { version: number; labelIds: string[] };
+    const before = await read();
+    expect((await page.request.patch(api, { headers: { origin }, data: { version: before.version, change: { action: "star", value: true } } })).ok()).toBe(true);
+    await pick("Labels");
+    await labels.getByRole("checkbox", { name: "Prayer" }).click();
+    await expect.poll(async () => (await read()).labelIds.length).toBe(2);
+    await expect(labels.getByRole("checkbox", { name: "Prayer" })).not.toBeChecked();
+    await labels.getByRole("button", { name: "Done" }).click();
+
     // A saved reply: written, then used; it fills the box and sends nothing.
     await pick("Saved reply");
     const saved = page.locator("[data-saved-replies]");
     await saved.getByRole("button", { name: "New saved reply" }).click();
+    await check("saved-form");
     await saved.getByLabel("Name").fill("Sunday times");
     await saved.getByLabel("Reply", { exact: true }).fill("Hi {{name}}, we start at ten on Sunday.");
     await saved.getByRole("button", { name: "Save reply" }).click();

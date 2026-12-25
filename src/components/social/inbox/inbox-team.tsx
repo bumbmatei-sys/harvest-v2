@@ -23,14 +23,17 @@ import { cn } from "@/lib/utils";
 const dots = ["bg-[var(--hv-tile-blue)]", "bg-[var(--hv-tile-green)]", "bg-[var(--hv-tile-orange)]", "bg-[var(--hv-tile-violet)]", "bg-[var(--hv-tile-rose)]", "bg-[var(--hv-tile-teal)]"];
 const dotOf = (labels: readonly InboxLabel[], id: string) => dots[Math.max(0, labels.findIndex((label) => label.id === id)) % dots.length];
 const drawerButton = "h-12 w-full rounded-full text-base";
+/** The drawing's list: one soft grey card, a thin line between rows, and the "new" row in blue. */
+const card = "m-0 list-none divide-y overflow-hidden rounded-[18px] bg-muted p-0";
+const newRow = "flex min-h-14 w-full items-center gap-3 px-4 text-[15px] font-semibold text-[var(--hv-accent-text)] focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 focus-visible:outline-none";
 
 /** The labels on this conversation, above its messages. */
 export function LabelChips({ labels, chosen, onOpen }: { labels: readonly InboxLabel[]; chosen: readonly string[]; onOpen: () => void }) {
   const t = useTranslations("SocialInbox.team"), mine = labels.filter((label) => chosen.includes(label.id));
   if (!mine.length) return null;
   return <ul className="mb-3 flex flex-wrap gap-2 p-0" aria-label={t("labels")} data-testid="thread-labels">
-    {mine.map((label) => <li key={label.id} className="list-none"><button type="button" onClick={onOpen} className="relative inline-flex min-h-7 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium after:absolute after:-inset-2 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
-      <span aria-hidden="true" className={cn("size-2 rounded-full", dotOf(labels, label.id))} />{label.name}</button></li>)}
+    {mine.map((label, index) => <li key={label.id} className="list-none"><button type="button" onClick={onOpen} className={cn("relative inline-flex min-h-7 items-center rounded-full px-3 text-xs font-medium after:absolute after:-inset-2 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+      index === 0 ? "bg-primary/10 text-[var(--hv-accent-text)]" : "bg-muted text-muted-foreground")}>{label.name}</button></li>)}
   </ul>;
 }
 
@@ -46,18 +49,18 @@ export function LabelsPanel({ open, onOpenChange, labels, chosen, api, busy, onT
     catch (cause) { setError(cause instanceof SocialApiError && cause.conflict ? t("labelTaken") : t("failed")); }
     finally { setSaving(false); }
   }
-  return <ResponsivePanel open={open} onOpenChange={(next) => { if (!next) { setAdding(false); setError(""); } onOpenChange(next); }} title={t("labels")} name="data-labels-panel" busy={saving}
+  return <ResponsivePanel open={open} onOpenChange={(next) => { if (!next) { setAdding(false); setError(""); } onOpenChange(next); }} title={t("labels")} name="data-labels-panel" busy={saving} plainFooter
     footer={<div className="px-1 pb-1"><Button type="button" className={drawerButton} onClick={() => onOpenChange(false)}>{t("done")}</Button></div>}>
-    <ul className="m-0 list-none p-0">
-      {labels.map((label) => <li key={label.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 px-2">
-        <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-full", dotOf(labels, label.id))} /><span className="min-w-0 flex-1 truncate text-[15px]">{label.name}</span>
+    <ul className={card}>
+      {labels.map((label) => <li key={label.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 px-4">
+        <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-full", dotOf(labels, label.id))} /><span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{label.name}</span>
         <Checkbox checked={chosen.includes(label.id)} disabled={busy} onCheckedChange={(value) => onToggle(label.id, value === true)} />
       </label></li>)}
-      <li>{adding ? <form className="space-y-2 px-2 py-2" onSubmit={(event) => { event.preventDefault(); if (name.trim()) void create(); }}>
+      <li>{adding ? <form className="space-y-2 px-4 py-3" onSubmit={(event) => { event.preventDefault(); if (name.trim()) void create(); }}>
         <Field><FieldLabel htmlFor="inbox-label-name">{t("labelName")}</FieldLabel><Input id="inbox-label-name" autoFocus value={name} maxLength={80} className="min-h-11" onChange={(event) => setName(event.target.value)} /></Field>
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
         <Button type="submit" variant="secondary" className="min-h-11" disabled={saving || !name.trim()}>{t("add")}</Button></form>
-        : <button type="button" className="flex min-h-14 w-full items-center gap-3 px-2 text-[15px] font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" onClick={() => setAdding(true)}>
+        : <button type="button" className={newRow} onClick={() => setAdding(true)}>
           <Plus aria-hidden="true" className="size-4" />{t("newLabel")}</button>}</li>
     </ul>
   </ResponsivePanel>;
@@ -81,8 +84,8 @@ export function TeamNotes({ notes, me, people, onEdit }: { notes: readonly Inbox
   return <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0" aria-label={t("notes")} data-testid="team-notes">
     {[...notes].reverse().map((note) => {
       const mine = note.authorId === me, author = mine ? t("you") : people.find((person) => person.id === note.authorId)?.name ?? t("teammate");
-      const body = <><span className="block text-xs font-medium text-muted-foreground">{t("noteFrom", { name: author })}</span><span className="mt-1 block whitespace-pre-wrap break-words text-sm">{note.note}</span></>;
-      const box = "block w-full rounded-xl border border-dashed bg-muted px-3 py-2.5 text-start";
+      const body = <><span className="block text-[13px]">{t("noteFrom", { name: author })}</span><span className="mt-1 block whitespace-pre-wrap break-words text-sm">{note.note}</span></>;
+      const box = "block w-full rounded-[18px] bg-warning-tint px-4 py-3 text-start text-warning";
       return <li key={note.id} data-testid="team-note">{mine ? <button type="button" className={cn(box, "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none")} onClick={() => onEdit(note)}>{body}</button> : <div className={box}>{body}</div>}</li>;
     })}
   </ul>;
@@ -134,7 +137,14 @@ export function SavedRepliesPanel({ api, onClose, onUse }: { api: InboxApi; onCl
   async function change(body: Parameters<InboxApi["saveReply"]>[0]) {
     setSaving(true); setError("");
     try { await api.saveReply(body); setEditing(null); setRound((value) => value + 1); }
-    catch (cause) { setError(cause instanceof SocialApiError && cause.status === 422 || cause instanceof SocialApiError && cause.status === 400 ? t("replyInvalid") : t("failed")); }
+    catch (cause) {
+      // A teammate changed it meanwhile: take their version so that saving again works, keeping what was typed here.
+      if (cause instanceof SocialApiError && cause.conflict && editing && editing !== "new") {
+        const fresh = await api.savedReplies().then((result) => result.replies, () => null);
+        if (fresh) { setReplies(fresh); setEditing(fresh.find((reply) => reply.id === editing.id) ?? null); }
+        setError(t("replyChanged"));
+      } else setError(cause instanceof SocialApiError && (cause.status === 422 || cause.status === 400) ? t("replyInvalid") : t("failed"));
+    }
     finally { setSaving(false); }
   }
   const footer = editing ? <div className="space-y-1 px-1 pb-1">
@@ -154,15 +164,15 @@ export function SavedRepliesPanel({ api, onClose, onUse }: { api: InboxApi; onCl
     </div> : <>
       {failed && <p className="px-2 text-sm text-destructive" role="alert">{t("failed")}</p>}
       {replies === null && !failed && <div className="space-y-2 px-2" role="status" aria-label={t("loading")}><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>}
-      <ul className="m-0 list-none p-0">
-        {replies?.map((reply) => <li key={reply.id} className="flex items-center gap-1" data-testid="saved-reply">
-          <button type="button" className="min-h-14 min-w-0 flex-1 rounded-lg px-2 py-2 text-start focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" onClick={() => choose(reply)}>
-            <span className="block truncate text-[15px] font-medium">{reply.name}</span><span className="block truncate text-xs text-muted-foreground">{reply.template}</span></button>
+      {replies && <ul className={card}>
+        {replies.map((reply) => <li key={reply.id} className="flex items-center gap-1 pe-2" data-testid="saved-reply">
+          <button type="button" className="min-h-14 min-w-0 flex-1 px-4 py-2 text-start focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" onClick={() => choose(reply)}>
+            <span className="block truncate text-[15px] font-semibold">{reply.name}</span><span className="block truncate text-xs text-muted-foreground">{reply.template}</span></button>
           <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label={t("editNamed", { name: reply.name })} onClick={() => edit(reply)}><Pencil aria-hidden="true" /></Button>
         </li>)}
-        {replies && <li><button type="button" className="flex min-h-14 w-full items-center gap-3 px-2 text-[15px] font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" onClick={() => edit("new")}>
-          <Plus aria-hidden="true" className="size-4" />{t("newReply")}</button></li>}
-      </ul>
+        <li><button type="button" className={newRow} onClick={() => edit("new")}>
+          <Plus aria-hidden="true" className="size-4" />{t("newReply")}</button></li>
+      </ul>}
     </>}
   </ResponsivePanel>;
 }

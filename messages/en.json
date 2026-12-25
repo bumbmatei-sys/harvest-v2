@@ -6855,6 +6855,7 @@
       "replyText": "Reply",
       "replyHint": "Write '{{name}}' where you want to fill something in.",
       "replyInvalid": "Check the words in double braces.",
+      "replyChanged": "Someone else changed this reply. Save again to keep yours.",
       "saveReply": "Save reply",
       "removeReply": "Remove",
       "useReply": "Use reply",

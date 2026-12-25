@@ -73,7 +73,7 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
   const reason = eligibility && !eligibility.allowed ? reasons(replyReasonKey(eligibility.reason)) : null;
   const until = eligibility?.allowed && eligibility.expiresAt ? moment(new Date(eligibility.expiresAt), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
 
-  if (compact) return <form className="border-t bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="composer" data-eligible={allowed ? "yes" : "no"} onSubmit={(event) => { event.preventDefault(); void send(); }}>
+  if (compact) return <form className="px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="composer" data-eligible={allowed ? "yes" : "no"} onSubmit={(event) => { event.preventDefault(); void send(); }}>
     {target && <div className="mb-1.5 flex items-center justify-between gap-2 rounded-md bg-muted pl-3 text-xs" data-testid="reply-target">
       <span>{t(`target.${target.mode}`)}</span>
       <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("clearTarget")} onClick={onClearTarget}><X aria-hidden="true" /></Button></div>}
@@ -81,7 +81,7 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
       {lead}
       <label htmlFor="inbox-reply" className="sr-only">{t("label")}</label>
       <Textarea id="inbox-reply" value={text} onChange={(event) => { setText(event.target.value); if (problem) setProblem(null); }} maxLength={10000} rows={1}
-        className="field-sizing-content max-h-32 min-h-11 resize-none rounded-[22px] px-4 py-2.5 text-[13px] leading-[1.5] md:text-[13px]"
+        className="field-sizing-content max-h-32 min-h-11 resize-none rounded-[22px] border-0 bg-card px-4 py-2.5 text-[13px] leading-[1.5] shadow-soft md:text-[13px] dark:bg-card"
         disabled={!allowed || checking} placeholder={allowed ? t("placeholder") : reason ?? t("checking")} aria-describedby="reply-status reply-rule" />
       <button type="submit" disabled={!canSend} aria-disabled={!canSend} aria-label={t("send")} aria-describedby="reply-status"
         className="group inline-flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed">
