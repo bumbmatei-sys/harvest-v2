@@ -12397,7 +12397,10 @@
         "visible": "Visible",
         "learner": "Learner",
         "lookInside": "Look inside",
-        "lookInsideFailed": "The pages could not be made. Try again."
+        "lookInsideFailed": "The pages could not be made. Try again.",
+        "lookInsidePage": "Page {page}",
+        "lookInsideShow": "{count, plural, one {Show this page} other {Show these # pages}}",
+        "lookInsideShort": "This file needs at least 3 pages."
       },
       "imagesTitle": "Images",
       "statusTitle": "Status",

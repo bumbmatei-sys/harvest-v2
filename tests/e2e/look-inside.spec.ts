@@ -52,7 +52,7 @@ test("an owner lets visitors look inside a product, and takes it back", async ({
     return await response.json() as T;
   };
   const tenant = (await send<{ tenantId: string }>("post", "/api/workspaces", { name: "Harbour Light Church", audience: "church" })).tenantId;
-  const api = `/api/workspaces/${tenant}`, slug = `family-guide-${Date.now().toString(36)}`, bytes = pdf(5);
+  const api = `/api/workspaces/${tenant}`, slug = `family-guide-${Date.now().toString(36)}`, bytes = pdf(9);
   const upload = await (await page.request.post(`${api}/files`, { headers, data: { name: "family-guide.pdf", mime: "application/pdf", size: bytes.length,
     checksum: createHash("sha256").update(bytes).digest("hex"), visibility: "private" } })).json();
   expect((await page.request.put(upload.upload.url, { headers: upload.upload.headers, data: bytes })).ok()).toBe(true);
@@ -71,7 +71,14 @@ test("an owner lets visitors look inside a product, and takes it back", async ({
   const toggle = page.locator("[data-look-inside-switch]").getByRole("switch");
   await expect(toggle).not.toBeChecked();
   await toggle.click();
-  await expect(toggle).toBeChecked({ timeout: 90_000 });
+  // The owner sees the pages first; nothing is stored or shown until they say so.
+  const preview = page.locator("[data-look-inside-preview]");
+  await expect(preview.locator("img")).toHaveCount(3, { timeout: 90_000 });
+  await preview.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${shots}/owner-preview-1440.png` });
+  await preview.getByRole("button", { name: "Show these 3 pages" }).click();
+  await expect(preview).toHaveCount(0, { timeout: 90_000 });
+  await expect(toggle).toBeChecked();
   await page.getByRole("button", { name: "Save sales page" }).click();
   await expect.poll(async () => (await (await page.request.get(`${api}/catalog/${product.id}/landing`)).json()).landing.sampleFileIds.length, { timeout: 60_000 }).toBe(3);
 

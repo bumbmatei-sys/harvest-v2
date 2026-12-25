@@ -197,7 +197,6 @@ it("removes the person's reviews when they delete their account", async () => {
   await deleteMyAccount(f.db, admin, new Date(), { confirm: "DELETE" }, { async deleteObject() {} }, new Date());
   expect((await f.admin.query("select hidden_by, hidden_at is not null h from catalog_reviews where user_id = $1", [l2])).rows).toEqual([{ hidden_by: null, h: true }]);
 });
-void updateCatalogItem;
 
 it("accepts only private ready regular images and clears the reference on file deletion", async () => {
   const ids = { regular: randomUUID(), social: randomUUID(), pending: randomUUID(), public: randomUUID() };
@@ -249,24 +248,54 @@ it("offers one next course of the same ministry, only when learners may see it, 
   expect(await nextCourseAfter(f.db, "pray-daily")).toBeNull();
 });
 
-it("shows visitors only the \"Look inside\" pictures a published product names, in their order, and keeps them when a save leaves them out", async () => {
-  const pdf = randomUUID(), one = randomUUID(), two = randomUUID(), theirs = randomUUID();
-  for (const [id, owns, mime, name] of [[pdf, tenant, "application/pdf", "guide.pdf"], [one, tenant, "image/jpeg", "one.jpg"], [two, tenant, "image/jpeg", "two.jpg"], [theirs, foreign, "image/jpeg", "theirs.jpg"]]) {
+it("shows visitors only the \"Look inside\" pictures the server accepted, and deletes them when switched off, replaced or archived", async () => {
+  const pdf = (pages: number) => { const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Count ${pages} /Kids [${Array.from({ length: pages }, (_, i) => `${3 + i} 0 R`).join(" ")}] >>`,
+    ...Array.from({ length: pages }, () => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>")];
+    let out = "%PDF-1.4\n"; const at = objects.map((o, i) => { const offset = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return offset; }); const xref = out.length;
+    return new TextEncoder().encode(`${out}xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`); };
+  const file = async (name: string, mime: string, size = 8, owns = tenant) => {
+    const id = randomUUID();
     await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status,visibility)
-      values ($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,$5,$4,8,repeat('a',64),'ready','private')`, [id, owns, owns === tenant ? owner : other, mime, name]);
-  }
-  const product = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "evening-guide", title: "Evening guide", visibility: "listed", fileIds: [pdf] });
-  await setCatalogState(f.db, owner, tenant, product.id, { version: product.version, state: "published" });
-  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
-  // The product's own file, another ministry's picture and a course are all refused.
-  for (const bad of [[pdf], [theirs]]) await expect(saveLanding(f.db, owner, tenant, product.id, landing(0, { sampleFileIds: bad }))).rejects.toMatchObject({ status: 400 });
-  const { version } = (await getLanding(f.db, owner, tenant, courseId)).landing;
-  await expect(saveLanding(f.db, owner, tenant, courseId, landing(version, { sampleFileIds: [one] }))).rejects.toMatchObject({ status: 400 });
-  await saveLanding(f.db, owner, tenant, product.id, landing(0, { sampleFileIds: [two, one] }));
-  expect((await landingSample(f.db, "evening-guide")).map((page) => page.name)).toEqual(["two.jpg", "one.jpg"]);
-  await saveLanding(f.db, owner, tenant, product.id, landing(1));
+      values ($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,$4,$5,$6,repeat('a',64),'ready','private')`, [id, owns, owns === tenant ? owner : other, name, mime, size]);
+    return id;
+  };
+  const guide = await file("guide.pdf", "application/pdf"), short = await file("short.pdf", "application/pdf");
+  const pictures = async () => [await file("look-inside-1.jpg", "image/jpeg"), await file("look-inside-2.jpg", "image/jpeg")];
+  let bytes = pdf(6);
+  const open = async () => new Response(bytes as BodyInit).body;
+  const save = (id: string, version: number, ids?: string[]) => saveLanding(f.db, owner, tenant, id, landing(version, ids ? { sampleFileIds: ids } : {}), Date.now(), open);
+  const left = async (ids: string[]) => (await f.admin.query("select id from files where id = any($1)", [ids])).rows.length;
+
+  const product = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "evening-guide", title: "Evening guide", visibility: "listed", fileIds: [guide] });
+  const published = await setCatalogState(f.db, owner, tenant, product.id, { version: product.version, state: "published" });
+  const [one, two] = await pictures(), third = await file("look-inside-3.jpg", "image/jpeg"), big = await file("look-inside-1.jpg", "image/jpeg", 700_000);
+  const theirs = await file("look-inside-1.jpg", "image/jpeg", 8, foreign);
+  // Six pages allow two pictures; the file itself, a picture too large and another ministry's are refused.
+  for (const bad of [[one, two, third], [guide], [big], [theirs]]) await expect(save(product.id, 0, bad)).rejects.toMatchObject({ status: 400 });
+  bytes = pdf(2);
+  await expect(save(product.id, 0, [one])).rejects.toMatchObject({ status: 400, details: { reason: "sample" } });
+  bytes = pdf(6);
+  await save(product.id, 0, [two, one]);
+  expect((await landingSample(f.db, "evening-guide")).map((page) => page.name)).toEqual(["look-inside-2.jpg", "look-inside-1.jpg"]);
+  await save(product.id, 1);
   expect((await getLanding(f.db, owner, tenant, product.id)).landing.sampleFileIds).toEqual([two, one]);
-  await saveLanding(f.db, owner, tenant, product.id, landing(2, { sampleFileIds: [] }));
+  await save(product.id, 2, []);
   expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  expect(await left([one, two])).toBe(0);
+
+  // A replaced file switches it off and deletes the pictures.
+  const again = await pictures();
+  await save(product.id, 3, again);
+  await updateCatalogItem(f.db, owner, tenant, product.id, { version: published.version, live: true,
+    draft: { kind: "download", slug: "evening-guide", title: "Evening guide", visibility: "listed", fileIds: [short] } });
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  expect(await left(again)).toBe(0);
+  expect((await getLanding(f.db, owner, tenant, product.id)).landing.sampleFileIds).toEqual([]);
+
+  // So does archiving the product.
+  const last = await pictures();
+  await save(product.id, 4, last);
+  await setCatalogState(f.db, owner, tenant, product.id, { version: published.version + 1, state: "archived" });
+  expect(await left(last)).toBe(0);
   expect(await landingSample(f.db, "draft-course")).toEqual([]);
 });

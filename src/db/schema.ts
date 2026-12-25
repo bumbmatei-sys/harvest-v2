@@ -3562,6 +3562,8 @@ export const catalogLandings = pgTable("catalog_landings", {
   aboutPhotoId: uuid("about_photo_id"),
   // 0391: "Look inside": pictures of the first pages of the product's PDF, chosen by the owner; only these reach visitors.
   sampleFileIds: uuid("sample_file_ids").array().notNull().default(sql`ARRAY[]::uuid[]`),
+  // The product file they were made from; once it is no longer the product's, they are not shown.
+  sampleSourceId: uuid("sample_source_id"),
   faq: jsonb("faq").$type<{ question: string; answer: string }[]>().notNull().default(sql`'[]'::jsonb`),
   ctaQuote: text("cta_quote").notNull().default(""),
   ctaLabel: text("cta_label").notNull().default(""),
