@@ -4,7 +4,7 @@ import { getDb } from "@/db/client";
 import { AccessState } from "@/components/access-state";
 import { LivestreamSetup, type SetupEvent } from "@/components/livestream/livestream-setup";
 import { uuidInput } from "@/lib/contact-input";
-import { communityLiveEnabled, listLiveEvents, readLiveNotes } from "@/server/community-live";
+import { communityLiveEnabled, listLiveEvents, liveCommunityIsPublic, readLiveNotes } from "@/server/community-live";
 import { liveDonationLink } from "@/server/community-live-donation";
 import { listMinistryLive } from "@/server/community-live-ministry";
 import { livePrayerCollectionEnabled } from "@/server/community-live-prayer";
@@ -37,5 +37,5 @@ export default async function LivestreamSetupPage({ params, searchParams }: Prop
     }
   }
   return <LivestreamSetup key={event?.id ?? "new"} tenantId={tenantId} community={community} event={event} giveUrl={giveUrl} notes={notes}
-    notesOn={docsEnabled()} prayerOn={livePrayerCollectionEnabled()} controlRoom={community.controlRoom} />;
+    notesOn={docsEnabled()} prayerOn={livePrayerCollectionEnabled()} controlRoom={community.controlRoom} publicCommunity={await liveCommunityIsPublic(db, community.slug)} />;
 }

@@ -286,7 +286,7 @@ export async function publicBlogIndex(db: Database, handle: string, page = 1): P
   if (!raw) return null;
   const pages = Math.max(1, Math.ceil(raw.total / blogLimits.pageSize));
   if (page > pages) return null;
-  return { handle: raw.handle, title: raw.title, intro: raw.intro, page, pages, total: raw.total, posts: raw.posts.map(card) };
+  return { handle: raw.handle, title: raw.title, intro: raw.intro, page, pages, total: raw.total, posts: await withWriters(db, raw.handle, raw.posts.map(card)) };
 }
 
 /** One published article with up to three more. Null when it is not published (draft, scheduled, unknown: the same answer). */
@@ -326,7 +326,14 @@ export async function publicBioArticles(db: Database, bioHandle: string, slugs: 
   const chosen = slugs?.filter((s) => blogSlugProblem(s) === null) ?? null;
   if (chosen && chosen.length === 0) return null;
   const raw = await definer<{ handle: string; total: number; posts: RawCard[] }>(db, sql`select public.bio_public_articles(${bioHandle}, ${chosen ? sql`array[${sql.join(chosen.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
-  return raw ? { handle: raw.handle, total: raw.total, posts: raw.posts.map(card) } : null;
+  return raw ? { handle: raw.handle, total: raw.total, posts: await withWriters(db, raw.handle, raw.posts.map(card)) } : null;
+}
+
+/** Each card with its writer's name, only where that person said yes for articles (the database decides; 0361's rule). */
+async function withWriters<T extends { slug: string }>(db: Database, handle: string, posts: T[]): Promise<(T & { writer?: string })[]> {
+  if (!posts.length) return posts;
+  const names = await definer<Record<string, string>>(db, sql`select public.blog_public_writers(${handle}, array[${sql.join(posts.map((post) => sql`${post.slug}`), sql`, `)}]::text[]) as v`);
+  return posts.map((post) => names?.[post.slug] ? { ...post, writer: names[post.slug] } : post);
 }
 
 /** The published page of the ministry behind a blog address, for the article list's "back". Null when it has none. */
@@ -344,7 +351,8 @@ export async function latestBlogPosts(db: Database, tenantId: string, options: {
   const limit = Math.min(blogLimits.latest, Math.max(1, Math.trunc(options.limit ?? 3)));
   const slugs = (options.slugs ?? []).filter((s) => blogSlugProblem(s) === null).slice(0, blogLimits.latest);
   const raw = await definer<(RawCard & { handle: string })[]>(db, sql`select public.blog_public_latest(${tenantId}::uuid, ${limit}, ${slugs.length ? sql`array[${sql.join(slugs.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
-  return (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, readingMinutes: c.readingMinutes, path: `/blog/${r.handle}/${c.slug}` }; });
+  const posts = (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, readingMinutes: c.readingMinutes, path: `/blog/${r.handle}/${c.slug}` }; });
+  return posts.length ? withWriters(db, posts[0].handle, posts) : posts;
 }
 
 /** A new article's address from its title, made unique within the ministry (for the editor's first save). */

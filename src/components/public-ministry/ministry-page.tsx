@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- images are short signed redirects from the server */
+import { useAppBase } from "@/components/public-ministry/app-base";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Heart, MapPin, Share2, Sprout } from "lucide-react";
@@ -63,7 +64,7 @@ function EventRow({ event, onOpen }: { event: PublicEvent; onOpen: () => void })
 }
 
 export function MinistryPage({ model, followOpen = false }: { model: PublicMinistryModel; /** Whether following is switched on here. */ followOpen?: boolean }) {
-  const t = useTranslations("PublicMinistry"), locale = useLocale();
+  const t = useTranslations("PublicMinistry"), locale = useLocale(), app = useAppBase();
   const [tab, setTab] = useState<Tab>("overview");
   const [filter, setFilter] = useState<EventFilter>("all");
   const [open, setOpen] = useState<PublicEvent | null>(null);
@@ -83,7 +84,7 @@ export function MinistryPage({ model, followOpen = false }: { model: PublicMinis
           <h1 className="font-bold mt-2.5 mb-1 text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px]">{model.name}</h1>
           <small className="block text-xs text-muted-foreground">{t("handle", { handle: model.handle })}</small>
           {model.tagline && <p className="my-2.5 text-muted-foreground">{model.tagline}</p>}
-          {followOpen && <FollowButton handle={model.handle} signInHref={model.signedIn ? undefined : `/sign-in?next=${encodeURIComponent(`/@${encodeURIComponent(model.handle)}/ministry`)}`} />}
+          {followOpen && <FollowButton handle={model.handle} signInHref={model.signedIn ? undefined : `${app}/sign-in?next=${encodeURIComponent(`/@${encodeURIComponent(model.handle)}/ministry`)}`} />}
           {model.location && <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-2 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><MapPin className="size-4" aria-hidden="true" />{model.location}</span></div>}
         </div>
       </div>
@@ -136,13 +137,13 @@ function OtherDates({ event, model }: { event: PublicEvent; model: PublicMinistr
 }
 
 export function EventBody({ event, model, ended = false }: { event: PublicEvent; model: PublicMinistryModel; ended?: boolean }) {
-  const t = useTranslations("PublicMinistry");
+  const t = useTranslations("PublicMinistry"), app = useAppBase();
   const path = `/@${encodeURIComponent(model.handle)}/events/${encodeURIComponent(event.slug)}`;
   return <>
     {event.description && <p className="whitespace-pre-line text-muted-foreground">{event.description}</p>}
     {event.repeats && <p className="text-muted-foreground">{t("repeats", { frequency: event.repeats })}</p>}
     {event.going !== null && <small className="block text-xs text-muted-foreground">{t("goingOf", { going: event.going ?? 0, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</small>}
-    {ended ? <p className="text-muted-foreground">{t("eventEnded")}</p> : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`}
+    {ended ? <p className="text-muted-foreground">{t("eventEnded")}</p> : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`${app}/sign-in?next=${encodeURIComponent(path)}`}
       repeats={(event.dates?.filter((date) => !date.cancelled).length ?? 0) > 1} />}
     <OtherDates event={event} model={model} />
   </>;

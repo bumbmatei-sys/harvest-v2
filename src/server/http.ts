@@ -5,7 +5,7 @@ import { e2eDenialDetails } from "./e2e-diagnostics";
 import { message } from "../i18n/messages";
 import "server-only";
 import { getAuth } from "./auth-instance";
-import { appOrigin } from "../lib/site-address";
+import { appOrigin, siteAddresses, visitorOrigin } from "../lib/site-address";
 import { AccessError } from "./permissions";
 import { ZodError } from "zod";
 export async function verifiedSessionUser(request: Request) {
@@ -18,6 +18,12 @@ export async function verifiedUser(request: Request) {
 }
 export function verifyOrigin(request: Request) {
   if (request.headers.get("origin") !== appOrigin()) {
+    throw new AccessError(403, message("Errors.requestOriginDenied"));
+  }
+}
+/** For a public page's own visitor actions (message, report, click, sign-up) and nothing else: the write comes from the address it was sent to, app or website. */
+export function verifyVisitorOrigin(request: Request) {
+  if (request.headers.get("origin") !== visitorOrigin(request, siteAddresses())) {
     throw new AccessError(403, message("Errors.requestOriginDenied"));
   }
 }
