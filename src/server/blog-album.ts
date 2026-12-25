@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
@@ -13,6 +14,10 @@ import { withTenant } from "./tenancy";
 
 const uuid = z.uuid();
 const unavailable = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
+/** Names one state of the list, so that a save made from an older one is refused. */
+const revision = (photos: { fileId: string; caption: string }[]) => createHash("sha256").update(JSON.stringify(photos.map((photo) => [photo.fileId, photo.caption]))).digest("hex").slice(0, 32);
+const staleList = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { reason: "stale" });
+const namesQuestion = () => new AccessError(409, message("Errors.blogNamesQuestion"), { reason: "names_question" });
 /** Like the rest of the blog, someone who may not manage it gets the neutral 404. */
 const neutral = (error: unknown): never => { throw error instanceof AccessError && error.status === 403 ? unavailable() : error; };
 const badPicture = () => new AccessError(400, message("Errors.blogPictureUnavailable"), { reason: "picture" });
@@ -36,7 +41,7 @@ export async function readAlbum(db: Database, user: string, workspace: string, p
       .innerJoin(files, and(eq(files.tenantId, blogAlbumPhotos.tenantId), eq(files.id, blogAlbumPhotos.fileId)))
       .where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.postId, id), eq(blogAlbumPhotos.chosen, true))).orderBy(asc(blogAlbumPhotos.position), asc(blogAlbumPhotos.fileId));
     const [project] = post.campaignId ? await tx.select({ id: campaigns.id, name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, post.campaignId))) : [];
-    return { photos, project: project ?? null };
+    return { rev: revision(photos), photos, project: project ?? null };
   }).catch(neutral);
 }
 
@@ -54,7 +59,7 @@ export async function saveAlbum(db: Database, user: string, workspace: string, p
     const held = new Set((await tx.select({ fileId: blogAlbumPhotos.fileId }).from(blogAlbumPhotos).where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.postId, id)))).map((row) => row.fileId));
     const fresh = wanted.filter((fileId) => !held.has(fileId));
     if (!fresh.length) return [];
-    if (post.status !== "draft" && !input.namesChecked) throw new AccessError(409, message("Errors.blogNamesQuestion"), { reason: "names_question" });
+    if (post.status !== "draft" && !input.namesChecked) throw namesQuestion();
     const rows = await tx.select({ key: files.key, name: files.name, mime: files.mime, size: files.size, status: files.status, social: files.socialUpload }).from(files)
       .where(and(eq(files.tenantId, tenantId), inArray(files.id, fresh)));
     if (rows.length !== fresh.length || rows.some((file) => file.status !== "ready" || file.social || !pictureMimes.includes(file.mime) || file.size > albumLimits.bytes)) throw badPicture();
@@ -62,8 +67,13 @@ export async function saveAlbum(db: Database, user: string, workspace: string, p
   }).catch(neutral);
   for (const file of added) { if (hasHiddenData(await read(file))) throw badPicture(); }
   await withTenant(db, user, ministry, "blog:manage", async (tx, tenantId) => {
-    const [post] = await tx.select({ id: blogPosts.id }).from(blogPosts).where(and(eq(blogPosts.tenantId, tenantId), eq(blogPosts.id, id))).for("update");
+    const [post] = await tx.select({ status: blogPosts.status }).from(blogPosts).where(and(eq(blogPosts.tenantId, tenantId), eq(blogPosts.id, id))).for("update");
     if (!post) throw unavailable();
+    const stored = await tx.select({ fileId: blogAlbumPhotos.fileId, caption: blogAlbumPhotos.caption }).from(blogAlbumPhotos)
+      .where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.postId, id), eq(blogAlbumPhotos.chosen, true))).orderBy(asc(blogAlbumPhotos.position), asc(blogAlbumPhotos.fileId));
+    if (revision(stored) !== input.rev) throw staleList();
+    // Asked again here: the article can have been published while the photos were being read.
+    if (added.length && post.status !== "draft" && !input.namesChecked) throw namesQuestion();
     const held = new Set((await tx.select({ fileId: blogAlbumPhotos.fileId }).from(blogAlbumPhotos).where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.postId, id)))).map((row) => row.fileId));
     const gone = [...held].filter((fileId) => !wanted.includes(fileId));
     if (gone.length) await tx.delete(blogAlbumPhotos).where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.postId, id), inArray(blogAlbumPhotos.fileId, gone)));

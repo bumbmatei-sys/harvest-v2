@@ -164,7 +164,10 @@ test("a ministry puts articles on its page and a visitor reads them", async ({ p
     return canvas.toDataURL("image/png");
   })).split(",")[1], "base64") });
   await expect(screen.locator("[data-album-tile]")).toHaveCount(1, { timeout: 90_000 });
-  const file = { id: ((await (await page.request.get(`${api}/blog/posts/${report}/album`)).json()) as { photos: { fileId: string }[] }).photos[0].fileId };
+  // The tile shows before the save returns; wait for the stored photo.
+  const kept = async () => ((await (await page.request.get(`${api}/blog/posts/${report}/album`)).json()) as { photos: { fileId: string }[] }).photos;
+  await expect.poll(async () => (await kept()).length, { timeout: 90_000 }).toBe(1);
+  const file = { id: (await kept())[0].fileId };
   const draft = (await (await page.request.get(`${api}/blog/posts/${report}`)).json()) as { post: { version: number; campaignId?: string } };
   const titled = await ok<{ version: number }>("put", `${api}/blog/posts/${report}`, { version: draft.post.version, title: "Our week in the valley", slug: `valley-${handle}`, coverFileId: file.id,
     body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "We arrived on Monday." }] }, { type: "blogAlbum" }] } });

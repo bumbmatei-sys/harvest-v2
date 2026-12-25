@@ -1,9 +1,9 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- signed redirects from the server, not optimisable */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronLeft, GripVertical, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,9 +38,7 @@ export function AlbumPanel({ tenantId, state, coverId, onCover, narrow = false }
   const photos = state.album?.photos ?? [];
   const selected = photos.find((photo) => photo.fileId === chosen) ?? photos[0];
   function dragEnd({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
-    const from = photos.findIndex((photo) => photo.fileId === active.id), to = photos.findIndex((photo) => photo.fileId === over.id);
-    if (from >= 0 && to >= 0) void state.save(arrayMove(photos, from, to));
+    if (over && active.id !== over.id) state.move(String(active.id), String(over.id));
   }
   return <div className="space-y-3" data-album-panel>
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
@@ -53,10 +51,10 @@ export function AlbumPanel({ tenantId, state, coverId, onCover, narrow = false }
     {narrow && photos.length > 1 && <p className="text-xs text-muted-foreground">{t("dragHint")}</p>}
     {selected && <>
       <Caption key={selected.fileId} value={selected.caption} label={t("caption", { position: photos.indexOf(selected) + 1 })} placeholder={t("captionPlaceholder")}
-        onSave={(caption) => void state.save(photos.map((photo) => photo.fileId === selected.fileId ? { ...photo, caption } : photo))} />
+        onSave={(caption) => state.caption(selected.fileId, caption)} />
       <Label className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-card px-4 font-medium shadow-soft">{t("useAsCover")}
         <Switch checked={selected.fileId === coverId} onCheckedChange={(on) => onCover(on ? selected.fileId : null)} /></Label>
-      <Button type="button" variant="ghost" className="min-h-11 w-full text-destructive" disabled={Boolean(state.busy)} onClick={() => void state.save(photos.filter((photo) => photo.fileId !== selected.fileId))}>
+      <Button type="button" variant="ghost" className="min-h-11 w-full text-destructive" disabled={Boolean(state.busy)} onClick={() => void state.remove(selected.fileId)}>
         <Trash2 aria-hidden="true" />{t("remove")}</Button>
     </>}
     {narrow && <AlbumFileInput state={state} inputRef={input} />}
@@ -84,11 +82,21 @@ function Tile({ tenantId, photo, position, selected, cover, onSelect }: { tenant
   </li>;
 }
 
-/** The caption is saved when the person leaves the field. */
-function Caption({ value, label, placeholder, onSave }: { value: string; label: string; placeholder: string; onSave: (caption: string) => void }) {
+/** The caption is saved shortly after typing stops, on leaving the field, and when the screen closes with it still open. */
+function Caption({ value, label, placeholder, onSave }: { value: string; label: string; placeholder: string; onSave: (caption: string) => Promise<boolean> }) {
   const [text, setText] = useState(value);
-  return <Textarea rows={2} value={text} maxLength={albumLimits.caption} aria-label={label} placeholder={placeholder} className="rounded-2xl" onChange={(event) => setText(event.target.value)}
-    onBlur={() => { if (text.trim() !== value) onSave(text.trim()); }} />;
+  const sent = useRef(value), latest = useRef({ text, onSave });
+  useEffect(() => { latest.current = { text, onSave }; });
+  const flush = useRef(() => {
+    const next = latest.current.text.trim(), before = sent.current;
+    if (next === before) return;
+    sent.current = next;
+    // A save that did not go through is tried again at the next chance.
+    void latest.current.onSave(next).then((ok) => { if (!ok && sent.current === next) sent.current = before; });
+  });
+  useEffect(() => { const timer = setTimeout(flush.current, 800); return () => clearTimeout(timer); }, [text]);
+  useEffect(() => { const last = flush.current; return () => last(); }, []);
+  return <Textarea rows={2} value={text} maxLength={albumLimits.caption} aria-label={label} placeholder={placeholder} className="rounded-2xl" onChange={(event) => setText(event.target.value)} onBlur={() => flush.current()} />;
 }
 
 /** The album's own screen on a phone: back, the count, "+", the grid and "Done". */

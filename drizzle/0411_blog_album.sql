@@ -23,6 +23,8 @@ CREATE INDEX "blog_posts_campaign_idx" ON "blog_posts" USING btree ("tenant_id",
 ALTER TABLE "blog_posts" ADD COLUMN "kind" text DEFAULT 'article' NOT NULL;--> statement-breakpoint
 ALTER TABLE "blog_posts" ADD CONSTRAINT "blog_posts_kind" CHECK ("blog_posts"."kind" in ('article', 'report'));--> statement-breakpoint
 GRANT UPDATE (kind) ON public.blog_posts TO harvest_app;--> statement-breakpoint
+ALTER TABLE "blog_posts" ADD COLUMN "show_project" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+GRANT UPDATE (show_project) ON public.blog_posts TO harvest_app;--> statement-breakpoint
 -- A mission report: an article with an album. Staff who manage the website keep the album; a visitor reads only the chosen photos of a published article,
 -- through blog_public_album and blog_public_image, which never name who added one.
 -- When a project is deleted the database clears the article's link to it. That one change, and nothing else, passes the article guard without a new version.
@@ -98,7 +100,7 @@ BEGIN
     IF FOUND THEN
       SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', a.file_id, 'caption', a.caption) ORDER BY a.position, a.file_id), '[]'::jsonb) INTO photos
         FROM public.blog_album_photos a WHERE a.tenant_id = blog.tenant_id AND a.post_id = post.id;
-      IF post.campaign_id IS NOT NULL THEN
+      IF post.campaign_id IS NOT NULL AND post.show_project THEN
         PERFORM pg_catalog.set_config('app.blog_report', blog.tenant_id::text, true);
         SELECT c.name INTO project FROM public.campaigns c WHERE c.tenant_id = blog.tenant_id AND c.id = post.campaign_id;
         PERFORM pg_catalog.set_config('app.blog_report', '', true);

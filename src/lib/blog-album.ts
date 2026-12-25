@@ -7,7 +7,9 @@ export const albumInput = z.object({
     .refine((list) => new Set(list.map((photo) => photo.fileId)).size === list.length),
   /** Answers "Did everyone named or shown agree?": needed to add photos to an article that is already published. */
   namesChecked: z.boolean().optional(),
+  /** The `rev` of the list this one was made from: a save over a list that changed meanwhile is refused. */
+  rev: z.string().max(64),
 }).strict();
 export type AlbumPhoto = { fileId: string; caption: string; name: string };
-export type Album = { photos: AlbumPhoto[]; project: { id: string; name: string } | null };
+export type Album = { rev: string; photos: AlbumPhoto[]; project: { id: string; name: string } | null };
 export type PublicAlbum = { photos: { id: string; caption: string }[]; project: string | null };

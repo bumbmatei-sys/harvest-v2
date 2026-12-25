@@ -25,8 +25,11 @@ async function report(title: string, campaignId?: string) {
   const draft = await createBlogPost(f.db, p.owner, p.tenant, undefined, campaignId);
   return saveBlogPost(f.db, p.owner, p.tenant, draft.id, { version: draft.version, title, slug: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"), body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `${title} text.` }] }] } });
 }
-const album = (post: string, ids: string[], user = p.owner, extra: object = {}, read = clean) =>
-  saveAlbum(f.db, user, p.tenant, post, { photos: ids.map((fileId, index) => ({ fileId, caption: `Photo ${index + 1}` })), ...extra }, read);
+// Saves over the list as it is now; a manager who may not read it sends an empty `rev` and is turned away first.
+const album = async (post: string, ids: string[], user = p.owner, extra: object = {}, read = clean) => {
+  const rev = await readAlbum(f.db, p.owner, p.tenant, post).then((list) => list.rev);
+  return saveAlbum(f.db, user, p.tenant, post, { rev, photos: ids.map((fileId, index) => ({ fileId, caption: `Photo ${index + 1}` })), ...extra }, read);
+};
 
 beforeAll(async () => {
   spy = noNetwork();
@@ -67,8 +70,11 @@ it("shows only the chosen photos of a published report, never who added them, an
   await expect(changeBlogPostState(f.db, p.owner, p.tenant, post.id, { action: "publish", version: post.version })).rejects.toMatchObject({ status: 409, details: { reason: "names_question" } });
   const live = await changeBlogPostState(f.db, p.owner, p.tenant, post.id, { action: "publish", version: post.version, namesChecked: true });
   const shown = await publicBlogAlbum(f.db, handle, post.slug);
-  expect(shown).toEqual({ project: "Water wells trip", photos: [{ id: photos[0], caption: "Photo 1" }, { id: photos[2], caption: "Photo 3" }] });
+  // The project's name is not public because of the link alone.
+  expect(shown).toEqual({ project: null, photos: [{ id: photos[0], caption: "Photo 1" }, { id: photos[2], caption: "Photo 3" }] });
   expect(JSON.stringify(shown)).not.toContain(p.owner);
+  const named = await saveBlogPost(f.db, p.owner, p.tenant, post.id, { version: live.version, title: live.title, slug: live.slug, showProject: true });
+  expect((await publicBlogAlbum(f.db, handle, post.slug))!.project).toBe("Water wells trip");
   expect(await publicBlogImage(f.db, handle, photos[0])).not.toBeNull();
   expect(await publicBlogImage(f.db, handle, photos[1])).toBeNull();
   expect((await publicBlogIndex(f.db, handle))!.posts.find((card) => card.slug === post.slug)).toMatchObject({ photos: 2 });
@@ -76,9 +82,23 @@ it("shows only the chosen photos of a published report, never who added them, an
   const extra = await file(p.tenant, p.owner);
   await expect(album(post.id, [...photos, extra])).rejects.toMatchObject({ status: 409 });
   expect((await album(post.id, [...photos, extra], p.owner, { namesChecked: true })).photos).toHaveLength(4);
-  await changeBlogPostState(f.db, p.owner, p.tenant, post.id, { action: "unpublish", version: live.version });
+  await changeBlogPostState(f.db, p.owner, p.tenant, post.id, { action: "unpublish", version: named.version });
   expect(await publicBlogAlbum(f.db, handle, post.slug)).toBeNull();
   expect(await publicBlogImage(f.db, handle, photos[0])).toBeNull();
+});
+
+it("refuses a save made from an older list, and asks again when the article was published while the photos were read", async () => {
+  const post = await report("Two tabs");
+  const old = (await album(post.id, [photos[0]])).rev;
+  await album(post.id, [photos[0], photos[1]]);
+  await expect(saveAlbum(f.db, p.owner, p.tenant, post.id, { rev: old, photos: [{ fileId: photos[0], caption: "Late" }] }, clean)).rejects.toMatchObject({ status: 409, details: { reason: "stale" } });
+  expect((await readAlbum(f.db, p.owner, p.tenant, post.id)).photos.map((photo) => [photo.fileId, photo.caption])).toEqual([[photos[0], "Photo 1"], [photos[1], "Photo 2"]]);
+  const publishing: ReadStored = async (stored) => {
+    await changeBlogPostState(f.db, p.owner, p.tenant, post.id, { action: "publish", version: post.version, namesChecked: true });
+    return clean(stored);
+  };
+  await expect(album(post.id, [photos[0], photos[1], photos[2]], p.owner, {}, publishing)).rejects.toMatchObject({ status: 409, details: { reason: "names_question" } });
+  expect((await readAlbum(f.db, p.owner, p.tenant, post.id)).photos).toHaveLength(2);
 });
 
 it("leaves the article when its project goes and the photos when their adder's account does", async () => {

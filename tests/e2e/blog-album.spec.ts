@@ -88,6 +88,22 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   await expect.poll(first).toBe("trip-2.jpg");
   await look(page, "editor-desktop");
 
+  // A caption written while another photo is still uploading stays.
+  const stored = () => page.request.get(`/api/workspaces/${tenant}/blog/posts/${article}/album`).then(async (r) => ((await r.json()) as { photos: { fileId: string; caption: string }[] }).photos);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/api/workspaces/${tenant}/files`, async (route) => { if (route.request().method() === "POST") await held; await route.continue(); });
+  await page.locator("[data-album-side] [data-album-input]").setInputFiles(await pictures(page, 1));
+  await side.getByRole("textbox", { name: "Caption for photo 1" }).fill("Written while uploading");
+  await expect.poll(async () => (await stored())[0]?.caption).toBe("Written while uploading");
+  release();
+  await expect.poll(async () => (await stored()).length, { timeout: 90_000 }).toBe(9);
+  expect((await stored())[0].caption).toBe("Written while uploading");
+  await page.unroute(`**/api/workspaces/${tenant}/files`);
+  await side.getByRole("button", { name: "Photo 9", exact: true }).click({ position: { x: 60, y: 60 } });
+  await side.getByRole("button", { name: "Remove photo" }).click();
+  await expect.poll(async () => (await stored()).length).toBe(8);
+
   // The writer may turn the report back into an article, and into a report again.
   const kind = async () => ((await (await page.request.get(`/api/workspaces/${tenant}/blog/posts/${article}`)).json()) as { post: { kind: string } }).post.kind;
   expect(await kind()).toBe("report");
@@ -104,18 +120,34 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   const screen = page.locator("[data-album-screen]");
   await expect(screen.locator("[data-album-tile]")).toHaveCount(8);
   await expect(screen.getByText("8 photos")).toBeVisible();
+  // The screen closed by the keyboard with a caption just typed: it is kept.
+  await screen.getByRole("textbox", { name: "Caption for photo 1" }).fill("Typed, then closed");
+  await page.keyboard.press("Escape");
+  await expect(screen).toBeHidden();
+  await expect.poll(async () => (await stored())[0].caption).toBe("Typed, then closed");
+  await page.locator("[data-album-block]").click();
   await look(page, "album-phone");
   await screen.getByRole("button", { name: "Done" }).click();
   await expect(screen).toBeHidden();
 
-  // Before publishing, the question.
+  // Before publishing, the question. The project is named to readers only when the writer switches it on.
   await page.setViewportSize({ width: 1440, height: 900 });
+  const showProject = page.locator("[data-blog-show-project]").getByRole("switch");
+  await expect(showProject).not.toBeChecked();
+  await showProject.click();
   const drawer = await openPublishDrawer(page);
   await drawer.locator("[data-publish-main]").click();
   await expect(page.getByRole("alertdialog")).toContainText("This report has names and 8 photos.");
   await look(page, "question-desktop");
   await page.getByRole("button", { name: "Yes, publish" }).click();
   await expect(page.getByText("Published.").first()).toBeVisible();
+
+  // A new photo on the published report is asked about; "not yet" leaves the list as it was.
+  await page.locator("[data-album-side] [data-album-input]").setInputFiles(await pictures(page, 1));
+  await expect(page.getByRole("alertdialog")).toBeVisible({ timeout: 90_000 });
+  await page.getByRole("alertdialog").getByRole("button", { name: "Not yet, go back" }).click();
+  await expect(side.locator("[data-album-tile]")).toHaveCount(8);
+  expect((await stored()).length).toBe(8);
 
   // A visitor reads it.
   const { post } = (await (await page.request.get(`/api/workspaces/${tenant}/blog/posts/${article}`)).json()) as { post: { slug: string } };

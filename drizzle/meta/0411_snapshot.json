@@ -7180,6 +7180,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "show_project": {
+          "name": "show_project",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
