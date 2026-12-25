@@ -13,3 +13,14 @@ The journeys of `docs/prd/end-to-end-ministry-workflows.md` section 13. Success 
 | WF-06 believer | `journey-06-believer` (public pages without an account, location refused, look without following, join, private note, leave); `churches-360`; `personal-notes` | location refused `journey-06-believer`; church-only and hidden profiles `minister-directory`; leaving keeps own things `member-remove-leave`; private notes in the person's own download only `personal-activity` | |
 | WF-07 minister and church | `journey-07-minister` (churches-only profile, verified church invites, accept and decline, no role, hidden profile gone); `minister-invitation`; `u06-journey` | church-only visibility `minister-directory`; verified church only, block, decline `inquiries`; wrong recipient and no automatic role `journey-07-minister`, `inquiries`; expiry after 30 days `inquiries`; revoked listing `minister-directory` | |
 | WF-08 templates and automatic steps | `journey-08-automation` (same request once, step on and off); `campaign-wizard`; `u07-automatic-steps` | plan cap `plan-entitlements`; repeated application `campaign-wizard`; off by default, role, once per record, stop all `automatic-steps` | the configurable automation builder, provider status and out-of-order events: not built |
+
+## Recovery around the handoffs (U07-07)
+
+`tests/e2e/u07-recovery.spec.ts`, at 390 and 1440, with no service worker so a save meant to be lost cannot get past the test.
+
+| Case | What is checked |
+|---|---|
+| The connection drops while assigning a follow-up | said to be not saved; pressed again it saves once. When only the answer is lost, the second press is refused as out of date and it still counted once |
+| The connection drops while answering a serving invitation | said to be not saved; the shift is taken once, whether the request or only the answer was lost |
+| An admin becomes a viewer with a case open, then presses Assign | refused, nothing changed, the case is gone from their queue and Waiting |
+| An invitation to serve is withdrawn while open, then Accept is pressed | refused, nobody is added, gone from Waiting |
