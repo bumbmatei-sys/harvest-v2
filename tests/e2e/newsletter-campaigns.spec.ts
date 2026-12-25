@@ -54,7 +54,7 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   // List: empty, with the eight templates (plus blank) rendered from the blocks.
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
   await expect(page.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
-  await expect(page.getByText("No campaigns yet")).toBeVisible();
+  await expect(page.getByText("No campaigns yet").filter({ visible: true })).toBeVisible();
   // The newsletter lives only under Public > Newsletter: its "Campaigns" link is the active item, and the Operations Campaigns entry (/campaigns) is neither highlighted nor repeated in the Newsletter group.
   if (unifiedNavOn) {
     // Unified menu: the newsletter's Campaigns is a tab of Publish's Content section (current, one of them); the Projects section (/campaigns) is not current.
@@ -199,4 +199,14 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await page.goto(editorUrl);
   await expect(row(page, "mail")).toContainText("Grace news this week");
   expect(errors).toEqual([]);
+});
+
+test("an empty list on a phone is right in the server's page, before anything runs", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false }), page = await context.newPage();
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
+  await expect(page.locator("[data-newsletter-empty]").getByRole("button", { name: "New campaign" })).toBeVisible();
+  await context.close();
 });

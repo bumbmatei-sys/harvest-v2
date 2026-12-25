@@ -1,0 +1,178 @@
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { sql } from "drizzle-orm";
+import { testDatabase } from "../database";
+import { withTenant, withUser } from "../../src/server/tenancy";
+import { createWorkspace } from "../../src/server/workspaces";
+import { clearResume, getResume, saveResume } from "../../src/server/onboarding-resume";
+import { firstSteps, firstStepsHidden, changeFirstSteps } from "../../src/server/first-steps";
+import { getPlanWish, setPlanWish } from "../../src/server/plan-wishes";
+import { saveOnboarding, skipOnboarding } from "../../src/server/account-profile";
+import { personalFirstSteps, personalFirstStepsHidden, setPersonalFirstStepsHidden } from "../../src/server/personal-first-steps";
+import { deleteMyAccount } from "../../src/server/account-deletion";
+import { resumeSteps, wishIntervals, wishPlans } from "../../src/lib/onboarding-store";
+import { planIds } from "../../src/lib/plan-catalog";
+import { goalIds } from "../../src/lib/first-run";
+import { audiences } from "../../src/lib/audience";
+
+vi.mock("server-only", () => ({}));
+// The three onboarding tables: the unfinished answers (own row), "Tell me when it opens" (the owner's) and "First steps" (owners and admins).
+let f: Awaited<ReturnType<typeof testDatabase>>;
+beforeAll(async () => {
+  f = await testDatabase({ migrationOwner: true });
+  for (const id of ["ana", "ben", "cat", "dan", "eve"]) await f.admin.query("insert into users(id,name,email,email_verified) values ($1,$1,$2,true)", [id, `${id}@example.invalid`]);
+}, 120_000);
+afterAll(async () => { await f?.close(); });
+
+const answers = { audience: "church", goal: "giving", ministryName: "Grace Church", step: "plan" } as const;
+const count = async (table: string) => Number((await f.admin.query(`select count(*) as n from ${table}`)).rows[0].n);
+const exported = async (user: string) => (await withUser(f.db, user, (tx) => tx.execute<{ v: { data: Record<string, unknown[]> } }>(sql`select public.account_export() as v`))).rows[0].v.data;
+
+it("the database lists exactly what the code lists", async () => {
+  const checks = Object.fromEntries((await f.admin.query("select conname, pg_get_constraintdef(oid) as d from pg_constraint where conname ~ '^(onboarding_resume|plan_wishes|ministry_first_steps)_' and contype = 'c'")).rows.map((row) => [row.conname, row.d as string]));
+  const listed = (name: string) => [...checks[name]!.matchAll(/'([a-z_]+)'::text/g)].map((match) => match[1]);
+  expect(listed("onboarding_resume_step")).toEqual([...resumeSteps]);
+  expect(listed("onboarding_resume_goal")).toEqual([...goalIds]);
+  expect(listed("onboarding_resume_audience")).toEqual([...audiences]);
+  expect(listed("ministry_first_steps_goal")).toEqual([...goalIds]);
+  expect(listed("plan_wishes_plan")).toEqual([...wishPlans]);
+  expect(wishPlans).toEqual(planIds.filter((id) => id !== "free"));
+  for (const name of ["onboarding_resume_wish_plan"]) expect(listed(name)).toEqual([...wishPlans]);
+  for (const name of ["onboarding_resume_wish_interval", "plan_wishes_interval"]) expect(listed(name)).toEqual([...wishIntervals]);
+});
+
+it("keeps one person's answers to themselves, refuses bad input and forgets them after 90 days", async () => {
+  await saveResume(f.db, "ana", answers);
+  await saveResume(f.db, "ana", { ...answers, step: "name" });
+  expect(await getResume(f.db, "ana")).toEqual({ ...answers, step: "name", wishPlan: null, wishInterval: null });
+  // The wish stays with the person until the ministry exists, on any device.
+  await saveResume(f.db, "ana", { ...answers, wishPlan: "starter", wishInterval: "year" });
+  expect(await getResume(f.db, "ana")).toMatchObject({ wishPlan: "starter", wishInterval: "year" });
+  expect(await getResume(f.db, "ben")).toBeNull();
+  expect((await withUser(f.db, "ben", (tx) => tx.execute(sql`select 1 from onboarding_resume`))).rows).toEqual([]);
+  expect(() => saveResume(f.db, "ana", { ...answers, ministryName: "a\nb" })).toThrow();
+  expect(() => saveResume(f.db, "ana", { ...answers, step: "welcome" })).toThrow();
+  await f.admin.query("update onboarding_resume set updated_at = now() - interval '91 days' where user_id = 'ana'");
+  expect(await getResume(f.db, "ana")).toBeNull();
+  expect(await count("onboarding_resume")).toBe(0);
+  await saveResume(f.db, "ana", answers);
+  await clearResume(f.db, "ana");
+  expect(await getResume(f.db, "ana")).toBeNull();
+});
+
+it("two 'create' requests of one first run make one ministry, with its first steps and its wish", async () => {
+  await saveResume(f.db, "ana", answers);
+  const create = () => createWorkspace(f.db, "ana", "Grace Church", "church", "UTC", { goal: "giving", setup: true, wish: "pro", wishInterval: "year" });
+  const [first, second] = await Promise.all([create(), create()]);
+  expect(second.tenantId).toBe(first.tenantId);
+  expect(await count("workspaces")).toBe(1);
+  expect((await f.admin.query("select plan, billing_interval, created_by from plan_wishes")).rows).toEqual([{ plan: "pro", billing_interval: "year", created_by: "ana" }]);
+  expect(await getResume(f.db, "ana")).toBeNull();
+  // A save that was still on its way does not put the answers back.
+  await saveResume(f.db, "ana", answers);
+  expect(await count("onboarding_resume")).toBe(0);
+  // Another name is never answered with the ministry that exists, and nothing else gets a second one.
+  await expect(createWorkspace(f.db, "ana", "Other Church", "church", "UTC", { goal: null, setup: true })).rejects.toMatchObject({ status: expect.any(Number) });
+  await expect(createWorkspace(f.db, "ana", "Grace Church", "church", "UTC", { goal: null })).rejects.toThrow();
+});
+
+it("shows first steps to the ministry's owner and admins only, and hides them for all of them", async () => {
+  const tenant = (await f.admin.query("select tenant_id from workspaces where name = 'Grace Church'")).rows[0].tenant_id as string;
+  for (const [id, role] of [["ben", "admin"], ["cat", "member"], ["dan", "collaborator"]]) await f.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values ($1,$2,$3)", [tenant, id, role]);
+  await f.admin.query("insert into workspace_member_access(tenant_id,user_id,area,level,granted_by) values ($1,'dan','settings','manage','ana')", [tenant]);
+  const rows = (user: string, table: string) => withTenant(f.db, user, tenant, "workspace:read", async (tx) => (await tx.execute(sql.raw(`select 1 from ${table}`))).rows.length);
+  expect((await firstSteps(f.db, "ana", tenant))?.steps.length).toBeGreaterThan(0);
+  expect(await firstSteps(f.db, "ben", tenant)).not.toBeNull();
+  for (const user of ["cat", "dan"]) {
+    expect(await firstSteps(f.db, user, tenant)).toBeNull();
+    expect(await rows(user, "ministry_first_steps")).toBe(0);
+    await expect(changeFirstSteps(f.db, user, tenant, { hidden: true })).rejects.toMatchObject({ status: 403 });
+    await expect(changeFirstSteps(f.db, user, tenant, { goal: "events" })).rejects.toMatchObject({ status: 403 });
+  }
+  await expect(firstSteps(f.db, "eve", tenant)).rejects.toThrow();
+  // The wish is the owner's.
+  expect(await rows("ana", "plan_wishes")).toBe(1);
+  expect(await rows("ben", "plan_wishes")).toBe(0);
+  // Either may change the goal; the list follows it. Only the known goals are accepted, one change at a time.
+  const before = (await firstSteps(f.db, "ana", tenant))!.goal!;
+  await changeFirstSteps(f.db, "ben", tenant, { goal: "events" });
+  expect((await firstSteps(f.db, "ana", tenant))?.steps.map((step) => step.id)).toEqual(["event", "people", "share", "team"]);
+  await expect(changeFirstSteps(f.db, "ana", tenant, { goal: "other" })).rejects.toThrow();
+  await expect(changeFirstSteps(f.db, "ana", tenant, { goal: "events", hidden: true })).rejects.toThrow();
+  await changeFirstSteps(f.db, "ana", tenant, { goal: before });
+  await changeFirstSteps(f.db, "ben", tenant, { hidden: true });
+  expect(await firstSteps(f.db, "ana", tenant)).toBeNull();
+  expect(await firstStepsHidden(f.db, "ana", tenant)).toBe(true);
+  await expect(firstStepsHidden(f.db, "cat", tenant)).rejects.toMatchObject({ status: 403 });
+  await changeFirstSteps(f.db, "ana", tenant, { hidden: false });
+  expect(await firstSteps(f.db, "ana", tenant)).not.toBeNull();
+});
+
+it("ticks each step from the ministry's own records, as an admin who belongs to no community sees them", async () => {
+  const tenant = (await f.admin.query("select tenant_id from workspaces where name = 'Grace Church'")).rows[0].tenant_id as string;
+  const done = async () => Object.fromEntries((await firstSteps(f.db, "ben", tenant))!.steps.map((step) => [step.id, step.done]));
+  const goals = [...goalIds, null];
+  const seen: Record<string, boolean> = {};
+  for (const goal of goals) {
+    await f.admin.query("update ministry_first_steps set goal = $2 where tenant_id = $1", [tenant, goal]);
+    Object.assign(seen, await done());
+  }
+  // Every step of every goal can be asked without a refusal, and starts open except the team (two were added above).
+  expect(Object.entries(seen).filter(([, value]) => value).map(([id]) => id)).toEqual(["team"]);
+  await f.admin.query("update ministry_first_steps set goal = 'events' where tenant_id = $1", [tenant]);
+  await f.admin.query("insert into events(tenant_id,id,title,time_zone,starts_at,ends_at) values ($1,gen_random_uuid(),'Picnic','UTC',now() + interval '200 days',now() + interval '201 days')", [tenant]);
+  expect((await done()).event).toBe(true);
+  expect((await done()).share).toBe(false);
+  await f.admin.query("update events set status = 'published', published_at = now() where tenant_id = $1", [tenant]);
+  expect((await done()).share).toBe(true);
+});
+
+it("lets only the owner say 'Tell me when it opens' for an existing ministry, and take it back", async () => {
+  const tenant = (await f.admin.query("select tenant_id from workspaces where name = 'Grace Church'")).rows[0].tenant_id as string;
+  for (const user of ["ben", "cat", "eve"]) {
+    await expect(setPlanWish(f.db, user, tenant, { plan: "starter", interval: "month" })).rejects.toThrow();
+    await expect(getPlanWish(f.db, user, tenant)).rejects.toThrow();
+  }
+  await expect(setPlanWish(f.db, "ana", tenant, { plan: "free" })).rejects.toThrow();
+  await setPlanWish(f.db, "ana", tenant, { plan: "organization", interval: "month" });
+  expect(await getPlanWish(f.db, "ana", tenant)).toEqual({ plan: "organization" });
+  expect((await f.admin.query("select plan, billing_interval from plan_wishes")).rows).toEqual([{ plan: "organization", billing_interval: "month" }]);
+  await setPlanWish(f.db, "ana", tenant, { plan: null });
+  expect(await count("plan_wishes")).toBe(0);
+  await setPlanWish(f.db, "ana", tenant, { plan: "pro", interval: "year" });
+});
+
+it("gives the personal First steps to accounts that begin with the first run, never to older ones, and ticks them from real records", async () => {
+  for (const id of ["new-person", "skipper", "older"]) await f.admin.query("insert into users(id,name,email,email_verified) values ($1,$1,$2,true)", [id, `${id}@example.invalid`]);
+  // An account from before has its profile finished already: saving it again never brings the card.
+  await f.admin.query("insert into user_profiles(user_id, onboarding_completed_at) values ('older', now())");
+  await saveOnboarding(f.db, "older", { name: "Older", cityRegion: null });
+  expect(await personalFirstSteps(f.db, "older")).toBeNull();
+  await setPersonalFirstStepsHidden(f.db, "older", { hidden: false });
+  expect(await personalFirstSteps(f.db, "older")).toBeNull();
+  await skipOnboarding(f.db, "skipper");
+  expect(await personalFirstSteps(f.db, "skipper")).not.toBeNull();
+  await saveOnboarding(f.db, "new-person", { name: "New Person", cityRegion: "Lisbon" });
+  expect(await personalFirstSteps(f.db, "new-person")).toEqual({ city: "Lisbon", done: { plan: false, church: false, community: false } });
+  const tenant = (await f.admin.query("select tenant_id from workspaces where name = 'Grace Church'")).rows[0].tenant_id as string;
+  await f.admin.query("insert into church_follows(user_id, tenant_id) values ('new-person', $1)", [tenant]);
+  expect((await personalFirstSteps(f.db, "new-person"))!.done).toEqual({ plan: false, church: true, community: false });
+  await setPersonalFirstStepsHidden(f.db, "new-person", { hidden: true });
+  expect(await personalFirstSteps(f.db, "new-person")).toBeNull();
+  expect(await personalFirstStepsHidden(f.db, "new-person")).toBe(true);
+  // A later profile save does not undo the hiding.
+  await saveOnboarding(f.db, "new-person", { name: "New Person", cityRegion: null });
+  expect(await personalFirstStepsHidden(f.db, "new-person")).toBe(true);
+});
+
+it("'Download my data' has them; deleting the account removes the answers and detaches the wish", async () => {
+  await saveResume(f.db, "eve", answers);
+  expect((await exported("eve")).unfinishedSetup).toMatchObject([{ goal: "giving", ministryName: "Grace Church" }]);
+  expect((await exported("ana")).planWishes).toMatchObject([{ plan: "pro" }]);
+  expect((await exported("ana")).unfinishedSetup).toEqual([]);
+  await deleteMyAccount(f.db, "eve", new Date(), { confirm: "DELETE" }, null);
+  expect(await count("onboarding_resume")).toBe(0);
+  const tenant = (await f.admin.query("select tenant_id from workspaces where name = 'Grace Church'")).rows[0].tenant_id as string;
+  await f.admin.query("update workspace_members set role_id = 'owner' where tenant_id = $1 and user_id = 'ben'", [tenant]);
+  await deleteMyAccount(f.db, "ana", new Date(), { confirm: "DELETE" }, null);
+  expect((await f.admin.query("select plan, created_by from plan_wishes")).rows).toEqual([{ plan: "pro", created_by: null }]);
+});

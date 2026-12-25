@@ -3,7 +3,7 @@ export const contentSources = ["post", "email", "article"] as const;
 export type ContentSource = (typeof contentSources)[number];
 export const contentStatuses = ["all", "drafts", "scheduled", "published"] as const;
 export type ContentStatus = (typeof contentStatuses)[number];
-export type ContentState = "draft" | "scheduled" | "sending" | "published" | "partial" | "failed" | "cancelled";
+export type ContentState = "draft" | "scheduled" | "missed" | "sending" | "published" | "partial" | "failed" | "cancelled";
 /** `ref` is a post's draft, where it has one. */
 export type ContentItem = { source: ContentSource; id: string; title: string; state: ContentState; at: string; ref: string | null };
 export type ContentPage = { items: ContentItem[]; failed: ContentSource[]; readable: ContentSource[]; nextCursor: string | null };

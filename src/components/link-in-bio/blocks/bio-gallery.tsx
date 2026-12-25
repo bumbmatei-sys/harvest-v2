@@ -19,9 +19,10 @@ export function BioGallery({ title, fileIds, src, preview }: { title: string; fi
   const label = title || t("galleryLabel");
   return <section aria-label={label} className="space-y-2" data-bio-gallery>
     {title && <h2 className="text-base font-semibold">{title}</h2>}
-    <ul className="grid grid-cols-3 gap-2 @md:grid-cols-4">{fileIds.map((id, index) => { const url = src(id); return <li key={id}>
+    {/* The first picture large, the next ones beside it, as a mosaic. */}
+    <ul className="grid grid-cols-4 gap-1.5 overflow-hidden rounded-2xl">{fileIds.map((id, index) => { const url = src(id); return <li key={id} className={index === 0 && fileIds.length > 2 ? "col-span-2 row-span-2" : fileIds.length < 3 ? "col-span-2" : ""}>
       <button type="button" tabIndex={preview ? -1 : undefined} onClick={() => { if (!preview) setOpen(index); }} aria-label={t("galleryOpen", { position: index + 1, count: fileIds.length })}
-        className="relative block aspect-square w-full overflow-hidden rounded-lg border bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-bio-gallery-thumb>
+        className="relative block aspect-square h-full w-full overflow-hidden bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-bio-gallery-thumb>
         {/* eslint-disable-next-line @next/next/no-img-element -- a signed redirect from the server, not optimisable */}
         {url && <img src={url} alt="" loading="lazy" className="size-full object-cover" />}
       </button></li>; })}</ul>

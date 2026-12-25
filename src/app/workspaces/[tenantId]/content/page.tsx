@@ -4,6 +4,9 @@ import { getDb } from "@/db/client";
 import { AccessState } from "@/components/access-state";
 import { ContentList } from "@/components/content/content-list";
 import { uuidInput } from "@/lib/contact-input";
+import { getWorkspace } from "@/server/workspaces";
+import { AccessError } from "@/server/permissions";
+import { timeZoneOrDefault } from "@/lib/time-zone";
 import { listContent } from "@/server/content-list";
 import { pageSession } from "@/server/page-session";
 
@@ -16,5 +19,7 @@ export default async function ContentPage({ params }: { params: Promise<{ tenant
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const first = await listContent(getDb(), session.user.id, tenantId, {});
   if (!first.readable.length && !first.failed.length) return <AccessState />;
-  return <ContentList tenantId={tenantId} initial={first} />;
+  const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
+  if (!workspace) return <AccessState />;
+  return <ContentList tenantId={tenantId} timeZone={timeZoneOrDefault(workspace.timeZone)} initial={first} />;
 }

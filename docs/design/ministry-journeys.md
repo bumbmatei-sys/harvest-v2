@@ -19,7 +19,7 @@ Notices are written by the notifications work, not here.
 | Answer | the team's invitation list | My serving: Accept or Decline | accepted: the person is on the roster and the project's Team tab | My serving | existing | declined: "not accepted"; withdrawn: gone from My serving |
 | Serve | Project, Team tab; rota | My serving: team and shifts | a leave or "I can't serve" | the list | existing | leaving removes the person from the team |
 
-## C. Ask a minister, then confirm the role (not built yet)
+## C. Ask a minister, then confirm the role
 
 | Step | Staff screen | Person's screen | Other side sees | Back goes | Screen | Empty, declined, cancelled |
 |---|---|---|---|---|---|---|
@@ -27,12 +27,15 @@ Notices are written by the notifications work, not here.
 | Discuss | the accepted inquiry | the accepted inquiry | agreed to talk; no role yet | the inquiry | existing | either side may stop; nothing is granted |
 | Confirm the role | accepted inquiry: "Invite to a team" (never automatic) | My serving: Accept or Decline | as journey B | the inquiry | existing, changed | declined: the inquiry stays, no role |
 
-## D. From follow-up to a community or course (not built yet)
+## D. From follow-up to a community, course or reading plan
+
+A question in the app, for a person whose verified response is bound to an account. Nothing is sent, nothing is joined or started by asking or by answering, and each thing is asked once.
 
 | Step | Staff screen | Person's screen | Other side sees | Back goes | Screen | Empty, declined, cancelled |
 |---|---|---|---|---|---|---|
-| Offer | follow-up case, "Next step": Invite (share the community or course link) | none until the person opens it | nothing is created | the case | existing link, new menu entry | no permission to contact: no entry |
-| Say yes | none | the community or course page: Join or Enroll | a member or student, only after the person's own yes | the page's own Back | existing | no answer: nothing happens; the follow-up stays its own permission |
+| Ask | follow-up case, "Offer a next step": a published free community, course or reading plan of the ministry (owner, admin or the assigned member) | "Questions for you" on Home, and the question on Notifications | "Waiting" on the case | the case | new card | no account, no follow-up consent or nothing published: no card |
+| Answer Yes | the case shows "Yes" | the thing's own page, where they join, enrol or start it | a member or student only after that own step | the page's own Back | new | no answer: stays "Waiting"; withdrawn from follow-up: the question goes away |
+| Answer No | the case shows "No" | the question goes away | nothing else | Notifications | new | final: the same thing is never asked again |
 
 ## E. Repeating events, linked drafts, automatic steps (Builder 13)
 

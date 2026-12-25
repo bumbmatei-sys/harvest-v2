@@ -106,13 +106,13 @@ test("publish, copy, count, unpublish and republish a hosted form; named form in
   await page.goto(`/workspaces/${tenant}/crm/people`);
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Filters", exact: true });
-  await panel.getByRole("option", { name: /^Source rule\s*Rule$/ }).click();
+  await panel.getByRole("option", { name: /^Source rule$/ }).click();
   await panel.getByRole("checkbox", { name: "Form", exact: true }).click();
   // Each published version is its own choice, named by the title it was published with; the response was accepted by the first.
   await expect(panel.getByRole("checkbox", { name: "Synthetic visitor card two", exact: true })).toBeVisible();
   await panel.getByRole("checkbox", { name: "Synthetic visitor card", exact: true }).click();
   await panel.getByRole("button", { name: "Add rule", exact: true }).click();
-  await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+  await panel.getByRole("button", { name: "Show results", exact: true }).click();
   await expect(page).toHaveURL(/[?&]s=include/);
   await expect(page.getByRole("grid", { name: "People", exact: true })).toContainText("Synthetic Person");
   await page.goto(`/workspaces/${tenant}/crm/forms/${id}`);

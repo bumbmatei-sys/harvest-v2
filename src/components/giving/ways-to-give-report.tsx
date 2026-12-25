@@ -23,7 +23,7 @@ import { request } from "@/hooks/use-request";
 import { givingLimits, givingReportReasons } from "@/lib/ways-to-give";
 
 /** "Report": any visitor, no account. Reason and an optional short note; the server rate-limits and keeps no address. Harvest staff review reports. */
-export function ReportGiving({ url }: { url: string }) {
+export function ReportGiving({ url, plain = false }: { url: string; /** The word alone, in a page footer. */ plain?: boolean }) {
   const t = useTranslations("WaysToGive.report"), id = React.useId();
   const [open, setOpen] = React.useState(false);
   const [reason, setReason] = React.useState("");
@@ -44,7 +44,8 @@ export function ReportGiving({ url }: { url: string }) {
   return (
         <Dialog open={open} onOpenChange={change}>
           <DialogTrigger asChild>
-            <Button variant="ghost" size="responsive" className="text-muted-foreground" data-giving-report><FlagIcon />{t("button")}</Button>
+            {plain ? <button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50" data-giving-report>{t("button")}</button>
+              : <Button variant="ghost" size="responsive" className="text-muted-foreground" data-giving-report><FlagIcon />{t("button")}</Button>}
           </DialogTrigger>
           <DialogContent className="max-h-[90dvh] overflow-y-auto">
             <form onSubmit={(event) => void handleSubmit(event)} className="contents">

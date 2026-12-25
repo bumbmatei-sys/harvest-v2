@@ -11,7 +11,7 @@ test.use({ deviceScaleFactor: 2 });
 /** The X sits on the title's line in a full-height drawer. */
 async function level(page: Page) {
   const drawer = page.getByRole("dialog").filter({ visible: true }).last();
-  const close = (await drawer.getByRole("button", { name: /^(Close|Cancel)$/ }).filter({ has: page.locator("svg.lucide-x") }).first().boundingBox())!;
+  const close = (await drawer.getByRole("button", { name: /^(Close|Cancel|Back)$/ }).filter({ has: page.locator("svg.lucide-x") }).first().boundingBox())!;
   const title = (await drawer.getByRole("heading").first().boundingBox())!;
   expect(Math.abs(close.y + close.height / 2 - (title.y + title.height / 2)), "close button level with the title").toBeLessThanOrEqual(2);
 }

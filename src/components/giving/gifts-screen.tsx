@@ -22,7 +22,8 @@ import { DataTable, type DataTableColumn, type DataTableRow } from "@/components
 import { EmptyState } from "@/components/empty-state";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { StatusBadge } from "@/components/status-badge";
-import { CorrectGiftDialog, GeneralGiftDialog } from "@/components/fundraising/giving-dialogs";
+import { CorrectGiftDialog } from "@/components/fundraising/giving-dialogs";
+import { QuickGift } from "@/components/quick-create/quick-gift";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -225,8 +226,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
 
     <LedgerEntrySheet entry={open} title={title} campaignName={campaignName} onClose={() => setOpen(null)}
       gift={{ state: stateBadge, menu: menuItems, buttons }} />
-    <GeneralGiftDialog endpoint={giving} tenantId={tenantId} campaigns={campaigns} open={creating} onOpenChange={setCreating} onSaved={reload}
-      defaults={{ currency: page.entries[0]?.currency }} />
+    {creating && <QuickGift tenantId={tenantId} onSaved={reload} onClose={() => setCreating(false)} />}
     {correcting && <CorrectGiftDialog key={correcting.id} endpoint={giving} entryId={correcting.id} path={`${giving}/gifts/${correcting.id}/corrections`} currency={correcting.currency}
       open onOpenChange={(value) => { if (!value) setCorrecting(null); }} onSaved={() => { setCorrecting(null); reload(); }} />}
     <ConfirmDialog open={refunding !== null} onOpenChange={(value) => { if (!value) setRefunding(null); }} title={t("refundTitle")} description={t("refundDescription")}

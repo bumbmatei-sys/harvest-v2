@@ -8,6 +8,8 @@ import { ResponsivePanel } from "@/components/responsive-panel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InvitePerson } from "@/components/volunteers/invite-person";
+import type { Serving } from "@/lib/serving-teams";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -41,9 +43,9 @@ const blank = { role: "", message: "", startsOn: "", endsOn: "", place: "", onli
  * A ministry's invitation to one minister: what was already sent, and a new one, checked before it goes. Shows nothing when the server says this
  * viewer may not invite (not a verified church, or not its owner or admin). Nothing is emailed: the minister finds it in their account.
  */
-export function InvitePanel({ base, ministerId, ministerName }: { base: string; ministerId: string; ministerName: string }) {
+export function InvitePanel({ base, ministerId, ministerName, serving }: { base: string; ministerId: string; ministerName: string; /** For a viewer who may invite people to serve. */ serving?: Serving }) {
   const t = useTranslations("Inquiries");
-  const url = `${base}/${ministerId}/invitation`;
+  const url = `${base}/${ministerId}/invitation`, steps = useTranslations("NextStep.actions"), [teaming, setTeaming] = useState(false);
   const [items, setItems] = useState<SentInvitation[] | null>(null), [open, setOpen] = useState(false), [review, setReview] = useState(false);
   const [form, setForm] = useState(blank), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
 
@@ -85,9 +87,12 @@ export function InvitePanel({ base, ministerId, ministerName }: { base: string; 
       <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-medium">{t("invitation")}</h3><Badge variant="secondary">{t(`statuses.${latest.status}`)}</Badge></div>
       <Body item={latest} />
       {latest.status === "sent" && <Button type="button" variant="outline" className="min-h-11" onClick={() => void withdraw()}>{t("withdraw")}</Button>}
+      {/* They agreed to talk; a role on a team is a second invitation, which staff sends and they accept. */}
+      {latest.status === "accepted" && serving && <Button type="button" className="min-h-11 lg:self-start" data-invite-team="" onClick={() => setTeaming(true)}>{steps("inviteToTeam")}</Button>}
     </Card>}
     {latest?.status !== "sent" && <Button type="button" variant={latest ? "outline" : "default"} className="min-h-11 w-full lg:w-auto" onClick={() => { setProblem(""); setReview(false); setOpen(true); }}>
       <Send aria-hidden="true" />{t(latest ? "inviteAgain" : "invite")}</Button>}
+    {teaming && latest && serving && <InvitePerson tenantId={serving.tenantId} link={serving.link} inquiryId={latest.id} person={ministerName} pickProject={false} onClose={() => setTeaming(false)} />}
     <ResponsivePanel open={open} onOpenChange={setOpen} title={review ? t("check") : t("invite")} name="data-invite-form">
       {problem && <Alert variant="destructive" role="alert" className="mb-4"><AlertDescription>{problem}</AlertDescription></Alert>}
       {review ? <div className="space-y-4">

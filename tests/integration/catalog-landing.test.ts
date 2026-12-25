@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -8,6 +8,9 @@ import { createCatalogItem, enrolInCatalogItem, setCatalogState, updateCatalogIt
 import { getLanding, landingPhoto, listLandingImages, publicLanding, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { withTenant, withUser } from "../../src/server/tenancy";
+
+// Account deletion releases Office accounts, whose module is for the server only.
+vi.mock("server-only", () => ({}));
 
 // Product and course landing page (0154): owner editing, the public read, sale rules, reviews, hiding, small-group stats and account deletion.
 // Synthetic people only.
