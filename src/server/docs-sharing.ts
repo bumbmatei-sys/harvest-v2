@@ -91,9 +91,12 @@ export async function readPublicDoc(db: Database, token: string) {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.docs_public_hash', ${hashToken(token)}, true)`);
     const { docPages } = await import("../db/schema");
-    const [doc] = await tx.select({ id: docs.id, title: docs.title }).from(docs).where(and(eq(docs.publicEnabled, true), isNull(docs.deletedAt)));
+    const [doc] = await tx.select({ id: docs.id, title: docs.title, updatedAt: docs.updatedAt }).from(docs).where(and(eq(docs.publicEnabled, true), isNull(docs.deletedAt)));
     if (!doc) throw new AccessError(404, message("Errors.docNotFound"));
-    const pages = await tx.select({ id: docPages.id, parentId: docPages.parentId, position: docPages.position, title: docPages.title, content: docPages.content, archivedAt: docPages.archivedAt }).from(docPages).where(eq(docPages.docId, doc.id)).orderBy(asc(docPages.position));
-    return { title: doc.title, pages: pages.filter((p) => !p.archivedAt) };
+    const pages = await tx.select({ id: docPages.id, parentId: docPages.parentId, position: docPages.position, title: docPages.title, content: docPages.content, archivedAt: docPages.archivedAt, updatedAt: docPages.updatedAt }).from(docPages).where(eq(docPages.docId, doc.id)).orderBy(asc(docPages.position));
+    const shown = pages.filter((p) => !p.archivedAt);
+    const changed = shown.reduce((latest, page) => page.updatedAt > latest ? page.updatedAt : latest, doc.updatedAt);
+    const ministry = (await tx.execute<{ name: string | null }>(sql`select public.docs_public_ministry(${hashToken(token)}) as name`)).rows[0]?.name ?? "";
+    return { title: doc.title, ministry, changedAt: changed.toISOString(), pages: shown.map((page) => ({ id: page.id, parentId: page.parentId, position: page.position, title: page.title, content: page.content, archivedAt: page.archivedAt })) };
   });
 }

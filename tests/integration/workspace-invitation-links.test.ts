@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { POST as accept } from "../../src/app/api/workspace-invitations/accept/route";
+import { POST as decline } from "../../src/app/api/workspace-invitations/decline/route";
+import { POST as preview } from "../../src/app/api/workspace-invitations/preview/route";
 import { GET as list, POST as create } from "../../src/app/api/workspaces/[tenantId]/invitations/route";
 import { DELETE as revoke, POST as reissue } from "../../src/app/api/workspaces/[tenantId]/invitations/[invitationId]/route";
 import { users } from "../../src/db/schema";
@@ -9,7 +11,7 @@ import { testDatabase } from "../database";
 
 const origin = "https://app.example.invalid";
 const owner = "link-owner", admin = "link-admin", member = "link-member", outsider = "link-outsider";
-const recipient = "link-recipient", rotatedRecipient = "link-rotated", rateActor = "link-rate-actor";
+const recipient = "link-recipient", decliner = "link-decliner", rotatedRecipient = "link-rotated", rateActor = "link-rate-actor";
 const email = (id: string) => `${id}@example.invalid`;
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenantId: string, otherTenant: string;
 vi.mock("server-only", () => ({}));
@@ -22,7 +24,7 @@ vi.mock("@/server/http", async (actual) => ({
 beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_URL", origin);
   fixture = await testDatabase({ migrationOwner: true });
-  await fixture.db.insert(users).values([owner, admin, member, outsider, recipient, rotatedRecipient, rateActor]
+  await fixture.db.insert(users).values([owner, admin, member, outsider, recipient, decliner, rotatedRecipient, rateActor]
     .map(id => ({ id, name: id, email: email(id), emailVerified: true })));
   tenantId = (await createWorkspace(fixture.db, owner, "Synthetic ministry", "church")).tenantId;
   otherTenant = (await createWorkspace(fixture.db, outsider, "Other synthetic ministry", "church")).tenantId;
@@ -142,4 +144,37 @@ it("validates reissue input and rate-limits the account across ministries", asyn
   const limited = await reissueLink(rateActor, created.id, otherTenant);
   expect(limited.status).toBe(429);
   expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+});
+
+const ask = async (route: typeof preview, actor: string, token: string) => route(request("/api/workspace-invitations/preview", actor, { token }));
+
+it("previews the invitation for the invited account only, and names no ministry once the link stops working", async () => {
+  const created = await invite(email(decliner));
+  const { token, response } = acceptLink(decliner, created.acceptUrl);
+  const mine = await (await ask(preview, decliner, token)).json();
+  expect(mine).toMatchObject({ state: "ready", ministry: "Synthetic ministry", role: "member", email: "l•••@example.invalid" });
+  const other = await (await ask(preview, member, token)).json();
+  expect(other).toEqual({ state: "other", email: "l•••@example.invalid" });
+  expect((await (await ask(preview, decliner, "B".repeat(43))).json())).toEqual({ state: "missing" });
+
+  // Only the invited account can decline; after that the link says nothing about the ministry and cannot be used.
+  expect((await ask(decline, member, token)).status).toBe(404);
+  expect((await ask(decline, decliner, token)).status).toBe(200);
+  expect((await ask(decline, decliner, token)).status).toBe(404);
+  expect(await (await ask(preview, decliner, token)).json()).toEqual({ state: "withdrawn" });
+  expect(await (await response()).json()).toMatchObject({ details: { reason: "closed" } });
+  const audit = await fixture.admin.query("select action, actor_id from audit_logs where tenant_id=$1 and target_id=$2 and action='invitation.decline'", [tenantId, created.id]);
+  expect(audit.rows).toEqual([{ action: "invitation.decline", actor_id: decliner }]);
+});
+
+it("says used or expired without naming the ministry to anyone else", async () => {
+  const late = await invite(email("late"));
+  const lateToken = acceptLink(member, late.acceptUrl).token;
+  await fixture.admin.query("update workspace_invitations set created_at = created_at - interval '15 days', expires_at = expires_at - interval '15 days' where id=$1", [late.id]);
+  expect(await (await ask(preview, member, lateToken)).json()).toEqual({ state: "expired" });
+  const used = await invite(email(rotatedRecipient), "member");
+  const link = acceptLink(rotatedRecipient, used.acceptUrl);
+  await link.response();
+  expect(await (await ask(preview, rotatedRecipient, link.token)).json()).toEqual({ state: "used", tenantId });
+  expect(await (await ask(preview, member, link.token)).json()).toEqual({ state: "used" });
 });
