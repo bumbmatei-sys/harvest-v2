@@ -325,7 +325,9 @@ export async function listEventCheckins(db: Database, user: string, tenantId: st
 /** Someone who did not say they were coming is at the door: they are marked as going, then checked in as anyone else. */
 export async function markEventGoing(db: Database, user: string, tenantId: string, id: string, body: unknown) {
   const input = z.object({ userId: uuid }).strict().parse(body);
-  return resultData(await operateCheckin<EventResponse<{ record: unknown }>>(db, user, tenantId, id, "going", input));
+  const result = await operateCheckin<EventResponse<{ record: unknown }> | { outcome: "event_not_open" }>(db, user, tenantId, id, "going", input);
+  if (result.outcome === "event_not_open") return Response.json({ error: result.outcome }, { status: 422 });
+  return resultData(result);
 }
 
 export async function getEventCheckinPass(db: Database, user: string, tenantId: string, id: string) {

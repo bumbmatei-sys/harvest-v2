@@ -79,7 +79,7 @@ export function CheckInView({ tenantId, eventId, userId }: { tenantId: string; e
             </ItemDescription>}
           </ItemContent>
           <ItemActions>
-            {!coming && !checkedIn ? record.eligible !== false && <Button type="button" variant="outline" className="min-h-11 min-w-28 rounded-full lg:min-h-9" disabled={!state.online} aria-disabled={busy || undefined}
+            {!coming && !checkedIn ? record.eligible !== false && state.open && <Button type="button" variant="outline" className="min-h-11 min-w-28 rounded-full lg:min-h-9" disabled={!state.online} aria-disabled={busy || undefined}
               aria-label={t("markGoingName", { name })} onClick={() => { if (!busy) void state.markGoing(record); }}>{busy ? <Spinner decorative size="sm" /> : null}{t("markGoing")}</Button>
             : <Button type="button" variant={checkedIn ? "secondary" : "default"} className="min-h-11 min-w-28 rounded-full lg:min-h-9" aria-pressed={checkedIn}
               aria-label={checkedIn ? t("undoName", { name }) : t("checkInName", { name })} aria-disabled={busy || undefined}

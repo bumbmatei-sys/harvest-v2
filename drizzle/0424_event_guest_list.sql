@@ -28,11 +28,20 @@ BEGIN
     ('public.event_checkin_perform(uuid,uuid,text,text,jsonb)', $a$count(*) FILTER (WHERE state = 'going') AS going
       FROM public.event_rsvps WHERE (tenant_id, event_id) = (p_tenant, p_event)$a$, $b$count(*) FILTER (WHERE state = 'going' AND public.event_rsvp_seated(x, clock_timestamp())) AS going
       FROM public.event_rsvps x WHERE (tenant_id, event_id) = (p_tenant, p_event)$b$),
+    -- The screen shows "Mark as going" only inside that window.
+    ('public.event_checkin_perform(uuid,uuid,text,text,jsonb)', $a$'counts', jsonb_build_object('checkedIn', counts.checked_in, 'going', counts.going))$a$,
+      $b$'counts', jsonb_build_object('checkedIn', counts.checked_in, 'going', counts.going), 'open', event.status = 'published'
+        AND clock_timestamp() BETWEEN event.starts_at - interval '12 hours' AND event.ends_at + interval '12 hours')$b$),
     -- "Mark as going" at the door, by the same people who may check in.
     ('public.event_checkin_operate(uuid,uuid,text,jsonb)', $a$p_action NOT IN ('list', 'apply', 'pass')$a$, $b$p_action NOT IN ('list', 'apply', 'pass', 'going')$b$),
     ('public.event_checkin_perform(uuid,uuid,text,text,jsonb)', $a$IF p_action = 'apply' THEN$a$, $b$IF p_action = 'going' THEN
     SELECT e.* INTO event FROM public.events e WHERE (e.tenant_id, e.id) = (p_tenant, p_event) FOR UPDATE;
-    IF NOT FOUND OR event.status <> 'published' THEN RETURN missing; END IF;
+    IF NOT FOUND THEN RETURN missing; END IF;
+    -- The same window as check-in: from 12 hours before the start until 12 hours after the end. Outside it a person's own answer stands.
+    moment := clock_timestamp();
+    IF event.status <> 'published' OR moment < event.starts_at - interval '12 hours' OR moment > event.ends_at + interval '12 hours' THEN
+      RETURN '{"outcome":"event_not_open"}';
+    END IF;
     UPDATE public.event_rsvps r SET state = 'going', waitlisted_at = NULL, version = r.version + 1, updated_at = clock_timestamp()
       WHERE r.tenant_id = p_tenant AND r.event_id = p_event AND (r.checkin_user_id = (p_input->>'userId')::uuid OR lower(r.user_id) = p_input->>'userId') AND public.event_checkin_user_id(r) = (p_input->>'userId')::uuid AND r.state <> 'going'
         AND public.event_rsvp_seated(r, clock_timestamp())

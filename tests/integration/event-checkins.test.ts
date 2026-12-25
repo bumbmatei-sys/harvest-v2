@@ -372,3 +372,26 @@ it("lists public guests by name, never as lapsed, puts those going first, and ma
     expect(await call(apply, id, owner, { body: tap(memberRow.userId) })).toMatchObject({ status: 422, body: { error: "not_signed_up" } });
   } finally { await fixture.admin.query("update community_memberships set status = 'active' where tenant_id = $1 and user_id = $2", [tenantId, member]); }
 });
+
+it("marks someone as going only inside the check-in window, so their own answer stands before and after it", async () => {
+  const day = 60 * 24;
+  const mark = (id: string, userId: string) => call(going, id, owner, { path: "check-ins/going", body: { userId } });
+  const id = await create(when(10 * day), when(10 * day + 60));
+  const listed = (await call(list, id, owner)).body;
+  const maybe = listed.items.find((item: { rsvp: string }) => item.rsvp === "maybe");
+  const answer = async () => (await fixture.admin.query("select state from event_rsvps where event_id=$1 and state <> 'going'", [id])).rows.map((row) => row.state);
+  // Ten days before: refused, and the list says so.
+  expect(listed.open).toBe(false);
+  expect(await mark(id, maybe.userId)).toMatchObject({ status: 422, body: { error: "event_not_open" } });
+  // Nineteen days after: refused.
+  await fixture.admin.query("update events set starts_at=now()-interval '19 days 1 hour', ends_at=now()-interval '19 days' where id=$1", [id]);
+  expect((await call(list, id, owner)).body.open).toBe(false);
+  expect(await mark(id, maybe.userId)).toMatchObject({ status: 422, body: { error: "event_not_open" } });
+  expect(await answer()).toEqual(["maybe"]);
+  // Inside: allowed.
+  await fixture.admin.query("update events set starts_at=now()+interval '11 hours', ends_at=now()+interval '12 hours' where id=$1", [id]);
+  expect((await call(list, id, owner)).body.open).toBe(true);
+  expect(await mark(id, maybe.userId)).toMatchObject({ status: 200, body: { record: { rsvp: "going" } } });
+  expect(await answer()).toEqual([]);
+});
+

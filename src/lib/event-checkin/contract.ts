@@ -27,6 +27,8 @@ export const checkInList = z.object({
   items: z.array(checkInRecord).max(500),
   counts: z.object({ checkedIn: z.number().int().min(0), going: z.number().int().min(0) }),
   nextCursor: z.string().max(512).nullable(),
+  /** False outside the check-in window: nobody is marked as going then. */
+  open: z.boolean().optional(),
 });
 export type CheckInList = z.infer<typeof checkInList>;
 
