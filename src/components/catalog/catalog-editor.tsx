@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { NextCourseCard, NextCourseList, useNextCourse } from "@/components/catalog/next-course-card";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Archive, Circle, CircleCheck, Ellipsis, ExternalLink, Undo2, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,6 +18,7 @@ import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
 import { StatusBadge } from "@/components/status-badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StickySaveBar } from "@/components/sticky-save-bar";
 import { WizardLayout } from "@/components/wizard-layout";
 import { AccessDialog, type AccessChoice } from "@/components/catalog/access-dialog";
@@ -29,6 +30,8 @@ import { ListInDiscover } from "@/components/discover/list-in-discover";
 import { CatalogPreview } from "@/components/catalog/catalog-preview";
 import { LessonListEditor } from "@/components/catalog/lesson-list-editor";
 import { CatalogBuilderPhone } from "@/components/catalog/catalog-builder-phone";
+import { CatalogBuilderDesktop, type CatalogDesktopProps } from "@/components/catalog/catalog-builder-desktop";
+import { useFormHistory } from "@/hooks/use-form-history";
 import { AuthorPanel, useItemAuthor } from "@/components/catalog/author-panel";
 import { useBackLayer } from "@/hooks/use-back-layer";
 import { LessonScreen } from "@/components/catalog/lesson-screen";
@@ -44,11 +47,12 @@ import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useUnsavedWords } from "@/lib/unsaved-words";
 import {
-  addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck, validOutline,
+  addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, newLesson, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck, validOutline,
   type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
 } from "@/lib/catalog";
 
 type Shelf = { id: string; name: string };
+const never = () => () => {};
 /** The editor's three visibilities as the access screen names them: listed is Public, unlisted is Link only, hidden is Community members (shown on the shelves chosen). */
 const choiceOf = (visibility: CatalogForm["visibility"]): Exclude<AccessChoice, "draft"> => (visibility === "listed" ? "public" : visibility === "unlisted" ? "unlisted" : "community");
 const visibilityOf = { public: "listed", unlisted: "unlisted", community: "hidden" } as const;
@@ -87,9 +91,19 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   useUnsavedWords(dirty);
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
   // A saved course or product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
-  const phone = useMediaQuery("(max-width: 1023.98px)"), builder = phone && item !== null;
+  const hydrated = useSyncExternalStore(never, () => true, () => false);
+  const phone = useMediaQuery("(max-width: 1023.98px)"), desktop = !phone && kind === "course" && editable, builder = (phone || desktop) && item !== null;
   const author = useItemAuthor(tenantId, writable && initial ? initial.id : null);
-  const [openLesson, setOpenLesson] = useState<string | null>(null), [videoLessons, setVideoLessons] = useState<ReadonlySet<string>>(() => new Set());
+  // A new course made with a first lesson opens on it.
+  const asked = useSearchParams(), [openLesson, setOpenLesson] = useState<string | null>(() => (asked.get("lesson") ? form.lessons[0]?.key ?? null : null));
+  // The address forgets it once read, so a reload or a shared link shows the course.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("lesson")) return;
+    url.searchParams.delete("lesson"); url.searchParams.delete("video");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
+  const [videoLessons, setVideoLessons] = useState<ReadonlySet<string>>(() => new Set(asked.get("video") && form.lessons[0] ? [form.lessons[0].key] : []));
   // The device's Back closes the open lesson (the app-wide back layers).
   useBackLayer({ open: openLesson !== null, onOpenChange: (open) => { if (!open) setOpenLesson(null); } });
   // The cover saves by its own route and moves the version too: the two never run together, and both read the newest one here.
@@ -157,7 +171,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
 
   function fail(result: { status: number; error: string }) { setConflict(result.status === 409); setError(result.error); }
   /** Saves the draft: creates it (and opens its editor) or replaces it with the expected version. Returns the current item, or null on a failure. */
-  async function save(asDraft?: CatalogItem): Promise<CatalogItem | null> {
+  async function save(asDraft?: CatalogItem, then: Record<string, string> = {}): Promise<CatalogItem | null> {
     setAttempted(true);
     // `asDraft`: the item just taken back to draft, before the screen has caught up.
     const target = asDraft ?? item;
@@ -167,7 +181,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     if (!target) {
       const created = await request<Saved>(endpoint, { method: "POST", body: draftPayload(kind, now) });
       if (!created.ok) { fail(created); if (created.details?.reason === "address_unavailable") setStep("details"); return null; }
-      setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}${origin ? `?community=${origin.id}` : ""}`);
+      const query = new URLSearchParams({ ...(origin ? { community: origin.id } : {}), ...then }).toString();
+      setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}${query ? `?${query}` : ""}`);
       return null;
     }
     if (sameForm(now, savedRef.current)) return { ...target, version: version.current };
@@ -233,6 +248,24 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     } else fail(result);
     setBusy(false);
   }
+  /** The computer's new course: saved once it has a title, with its first lesson when one was asked for. */
+  async function create(first?: "video" | "text") {
+    if (!formRef.current.title.trim()) { setAttempted(true); setError(t("problems.title")); document.getElementById("course-title")?.focus(); return; }
+    setBusy(true); setError("");
+    if (first) {
+      const value = formRef.current, lesson = { ...newLesson(), title: `${lessonName} 1`.slice(0, 120) };
+      formRef.current = { ...value, ...addLesson({ levels: value.levels, sections: value.sections, lessons: value.lessons }, lesson) };
+      setForm(formRef.current);
+    }
+    await save(undefined, first ? { lesson: "1", ...(first === "video" ? { video: "1" } : {}) } : {});
+    setBusy(false);
+  }
+  // Undo may not take away a lesson people have progress in without the usual yes.
+  const history = useFormHistory(form, (next) => {
+    const gone = guarded ? form.lessons.find((lesson) => lesson.id && !agreed.current.has(lesson.id) && !next.lessons.some((row) => row.key === lesson.key)) : undefined;
+    if (gone) { setRemoving({ key: gone.key, then: () => setForm(next) }); return false; }
+    setNotice(""); setForm(next); return true;
+  });
   function discard() { setForm(saved); setFollows(item ? addressFollowsTitle(item) : true); setNotice(""); setError(""); setConflict(false); setAttempted(false); }
 
   async function toggleShelf(community: Shelf, on: boolean) {
@@ -329,10 +362,72 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   // Undo puts back that one lesson only; edits made since it was removed stay.
   const restoreLesson = (lesson: LessonForm, at: number) => setForm((current) => (current.lessons.some((row) => row.key === lesson.key) ? current
     : { ...current, ...ordered({ levels: current.levels, sections: current.sections, lessons: [...current.lessons.slice(0, at), lesson, ...current.lessons.slice(at)] }) }));
+  // The preview names whoever the public page would: the chosen author while they may be shown, else the ministry. No name while that is unknown.
+  const previewBy = author.data ? author.data.authors.find((row) => row.userId === author.data!.chosen)?.name ?? host : writable && initial ? null : host;
+
+  // What both builder layouts are given; the computer's preview and the phone's library are added where each is used.
+  const builderProps: CatalogDesktopProps = {
+      kind,
+      tenantId,
+      askRemove: guarded ? askRemove : undefined,
+      restoreLesson,
+      author: <AuthorPanel author={author} ministry={host} editable={editable} />,
+      authorRow: (() => {
+        // Until the choice is known no name is shown: a wrong one would be worse than none.
+        if (!author.data) return { name: shared(author.failed ? "author.loadFailed" : "author.loading"), line: shared("author.author"), userId: null };
+        const chosen = author.data.authors.find((row) => row.userId === author.data!.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), userId: chosen.userId } : { name: host, line: shared("author.ministry"), userId: null };
+      })(),
+      setStructure,
+      onOpenLesson: setOpenLesson,
+      onVideoLesson: (key) => setVideoLessons((keys) => new Set(keys).add(key)),
+      structure: kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined,
+      nextCourse: nextCourse.data?.choices.length ? <NextCourseList next={nextCourse} /> : undefined,
+      linked: kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item?.id ?? "" }} /> : undefined,
+      progress: kind === "course" && progress && state === "published" ? <ProgressSummaryCard summary={progress} bare /> : undefined,
+      item,
+      form,
+      files,
+      editable,
+      dirty,
+      savedNote: saveNote,
+      busy,
+      backHref: listHref,
+      status,
+      alerts,
+      accessLabel: t(`access.short.${choiceOf(form.visibility)}`),
+      shareLink,
+      problems: [
+        ...checklist.filter((check) => !check.done).map((check) => ({ key: check.id, text: t(`checks.${check.id}`), ...(stepOfCheck(check.id) === "details" ? { section: "details" }
+          : check.id === "lessons" && form.lessons.length ? { row: form.lessons[0].key } : { add: true }) })),
+        ...(kind === "course" ? form.lessons.flatMap((lesson, at) => [
+          ...(lesson.videoUrl.trim() && !parseVideoLink(lesson.videoUrl) ? [{ key: `video-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.videoInvalid")}`, row: lesson.key }] : []),
+          ...(refusedLessonLink(lesson.body) === null ? [] : [{ key: `link-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.linkRefused", { link: refusedLessonLink(lesson.body)!.slice(0, 120) })}`, row: lesson.key }]),
+          ...(validOutline(lesson.outline) ? [] : [{ key: `outline-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.outlineInvalid")}`, row: lesson.key }]),
+        ]) : []),
+        ...(found.includes("label") ? [{ key: "label", text: t("problems.label"), section: "structure" }] : []),
+      ],
+      set,
+      onTitle: (value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); },
+      onAddress: (value) => { setFollows(false); set("slug", value); },
+      onFiles: setFiles,
+      settle: autosave.settle,
+      onCoverBusy: setCoverBusy,
+      version: () => version.current,
+      onCover: (coverFileId, next) => { version.current = next; setItem((current) => current && { ...current, coverFileId, version: next }); },
+      onSave: () => void run("save"),
+      onPublish: () => void run("published"),
+      onUnpublish: () => void run("draft"),
+      onArchive: () => setArchiving(true),
+      access: accessPanel,
+      sales: salesPanel,
+      discover: <ListInDiscover key={`${state}:${item?.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item?.id ?? ""} canEdit={editable} />,
+      by: previewBy, onCreate: (first?: "video" | "text") => void create(first), history, salesWritten: (landing?.version ?? 0) > 0,
+  };
+  // A course has one builder on a phone and another on a computer: neither is drawn before the screen's size is known, so no tap lands on the wrong one.
+  if (!hydrated && kind === "course" && editable) return <div aria-busy="true" data-builder-loading="" className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-64 w-full" /></div>;
   if (builder && item && lessonAt >= 0) {
     const lesson = form.lessons[lessonAt], structure = { levels: form.levels, sections: form.sections, lessons: form.lessons };
-    return <>
-      <LessonScreen key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || videoLessons.has(lesson.key)}
+    const screen = (frame?: React.ComponentProps<typeof LessonScreen>["frame"]) => <><LessonScreen frame={frame} key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || videoLessons.has(lesson.key)}
         disabled={!editable} savedNote={saveNote} onSaveChanges={saveChanges} saveBusy={busy} files={files} onFiles={setFiles} alerts={alerts}
         patch={(change) => patchLesson(lesson.key, change)} onBack={() => setOpenLesson(null)}
         canUp={canMoveLesson(structure, lesson.key, -1)} canDown={canMoveLesson(structure, lesson.key, 1)} onMove={(by) => setStructure(moveLesson(structure, lesson.key, by))}
@@ -346,43 +441,22 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         onRemove={() => { setStructure({ ...structure, lessons: structure.lessons.filter((row) => row.key !== lesson.key) }); setOpenLesson(null); return () => restoreLesson(lesson, lessonAt); }}
         askRemove={guarded && lesson.id ? () => setRemoving({ key: lesson.key, then: () => { setStructure({ ...structure, lessons: structure.lessons.filter((row) => row.key !== lesson.key) }); setOpenLesson(null); } }) : null} />
       {removeDialog}
-      <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
-    </>;
+      <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} /></>;
+    if (!desktop) return screen();
+    return screen((parts) => <CatalogBuilderDesktop {...builderProps} open={{ ...parts, key: lesson.key, onBack: () => setOpenLesson(null) }} />);
   }
 
-  // The preview names whoever the public page would: the chosen author while they may be shown, else the ministry. No name while that is unknown.
-  const previewBy = author.data ? author.data.authors.find((row) => row.userId === author.data!.chosen)?.name ?? host : writable && initial ? null : host;
+  if (desktop) return <>
+    {removeDialog}
+    <CatalogBuilderDesktop {...builderProps} />
+    <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
+      onConfirm={async () => { await run("archived"); setArchiving(false); }} />
+    <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+  </>;
 
   if (builder && item) return <>
     {removeDialog}
-    <CatalogBuilderPhone kind={kind} tenantId={tenantId} askRemove={guarded ? askRemove : undefined} restoreLesson={restoreLesson}
-      author={<AuthorPanel author={author} ministry={host} editable={editable} />}
-      authorRow={(() => {
-        // Until the choice is known no name is shown: a wrong one would be worse than none.
-        if (!author.data) return { name: shared(author.failed ? "author.loadFailed" : "author.loading"), line: shared("author.author"), userId: null };
-        const chosen = author.data.authors.find((row) => row.userId === author.data!.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), userId: chosen.userId } : { name: host, line: shared("author.ministry"), userId: null };
-      })()}
-      setStructure={setStructure} onOpenLesson={setOpenLesson} onVideoLesson={(key) => setVideoLessons((keys) => new Set(keys).add(key))}
-      structure={kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined}
-      nextCourse={nextCourse.data?.choices.length ? <NextCourseList next={nextCourse} /> : undefined}
-      linked={kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined}
-      progress={kind === "course" && progress && state === "published" ? <ProgressSummaryCard summary={progress} bare /> : undefined} item={item} form={form} files={files} editable={editable} dirty={dirty} savedNote={saveNote} busy={busy} backHref={listHref} status={status} alerts={alerts}
-      accessLabel={t(`access.short.${choiceOf(form.visibility)}`)} shareLink={shareLink}
-      problems={[
-        ...checklist.filter((check) => !check.done).map((check) => ({ key: check.id, text: t(`checks.${check.id}`), ...(stepOfCheck(check.id) === "details" ? { section: "details" }
-          : check.id === "lessons" && form.lessons.length ? { row: form.lessons[0].key } : { add: true }) })),
-        ...(kind === "course" ? form.lessons.flatMap((lesson, at) => [
-          ...(lesson.videoUrl.trim() && !parseVideoLink(lesson.videoUrl) ? [{ key: `video-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.videoInvalid")}`, row: lesson.key }] : []),
-          ...(refusedLessonLink(lesson.body) === null ? [] : [{ key: `link-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.linkRefused", { link: refusedLessonLink(lesson.body)!.slice(0, 120) })}`, row: lesson.key }]),
-          ...(validOutline(lesson.outline) ? [] : [{ key: `outline-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.outlineInvalid")}`, row: lesson.key }]),
-        ]) : []),
-        ...(found.includes("label") ? [{ key: "label", text: t("problems.label"), section: "structure" }] : []),
-      ]}
-      set={set} onTitle={(value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); }} onAddress={(value) => { setFollows(false); set("slug", value); }} onFiles={setFiles}
-      settle={autosave.settle} onCoverBusy={setCoverBusy} version={() => version.current}
-      onCover={(coverFileId, next) => { version.current = next; setItem((current) => current && { ...current, coverFileId, version: next }); }}
-      onSave={() => void run("save")} onPublish={() => void run("published")} onUnpublish={() => void run("draft")} onArchive={() => setArchiving(true)}
-      access={accessPanel} sales={salesPanel} discover={<ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item.id} canEdit={editable} />}
+    <CatalogBuilderPhone {...builderProps} item={item}
       library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />}
       preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} by={previewBy} coverSrc={item.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />} />
     <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}

@@ -15,7 +15,7 @@ async function setup(page: Page) {
   const ministry = await page.request.post("/api/workspaces", { headers: { origin }, data: { audience: "church", name: "Grace Church" } });
   expect(ministry.status()).toBe(201);
   const tenant = (await ministry.json()).tenantId as string;
-  const created = await page.request.post(`/api/workspaces/${tenant}/catalog`, { headers: { origin }, data: { kind: "course", title: "Grace Bible Study", slug: `grace-${randomUUID().slice(0, 8)}`, summary: "", visibility: "hidden", labels: { level: null, section: null, lesson: null }, sections: [] } });
+  const created = await page.request.post(`/api/workspaces/${tenant}/catalog`, { headers: { origin }, data: { kind: "download", title: "Grace Bible Study", slug: `grace-${randomUUID().slice(0, 8)}`, summary: "", visibility: "hidden", fileIds: [] } });
   expect(created.status(), await created.text()).toBe(200);
   const id = (await created.json()).id as string;
   return { tenant, id, url: `/workspaces/${tenant}/products/${id}` };
@@ -56,7 +56,7 @@ test("editing sidebar: swap, steps, back link, mode switcher and preview", async
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   const { tenant, url } = await setup(page);
-  await page.goto(`/workspaces/${tenant}/courses`);
+  await page.goto(`/workspaces/${tenant}/products`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   // The list page has the navigation sidebar.
   await expect(page.locator("[data-shell-editing]")).toHaveCount(0);
@@ -70,11 +70,11 @@ test("editing sidebar: swap, steps, back link, mode switcher and preview", async
   await expect(side).toHaveAccessibleName("Editing Grace Bible Study");
   await expect(page.getByRole("navigation", { name: /^Ministry navigation/ })).toHaveCount(0);
   await expect(page.getByRole("tablist", { name: "Menu mode" })).toHaveCount(0);
-  const back = side.getByRole("link", { name: "Back to Courses", exact: true });
-  await expect(back).toHaveAttribute("href", `/workspaces/${tenant}/courses`);
+  const back = side.getByRole("link", { name: "Back to Products", exact: true });
+  await expect(back).toHaveAttribute("href", `/workspaces/${tenant}/products`);
   await expect(side.locator("[data-editor-title]")).toHaveText("Grace Bible Study");
   await expect(side.locator("[data-editor-status]")).toHaveText("Draft");
-  await expect(side.getByText("Course", { exact: true })).toBeVisible();
+  await expect(side.getByText("Download", { exact: true })).toBeVisible();
   // No Open page link until the course is published.
   await expect(side.locator("[data-editor-open-page]")).toHaveCount(0);
   // The in-page step list is gone; the steps are one ordered list in the sidebar.
@@ -82,7 +82,7 @@ test("editing sidebar: swap, steps, back link, mode switcher and preview", async
   await expect(steps(page).getByRole("listitem")).toHaveCount(5);
   await expect(steps(page).getByRole("button", { name: /Details/ })).toHaveAttribute("aria-current", "step");
   await expect(steps(page).getByRole("button", { name: /Details/ })).toContainText("Current step");
-  await expect(steps(page).getByRole("button", { name: /Lessons/ })).toContainText("Not started");
+  await expect(steps(page).getByRole("button", { name: /Files/ })).toContainText("Not started");
   // The preview column from 1280px, and the form keeps room.
   const preview = page.getByRole("complementary", { name: "Preview" });
   await expect(preview).toBeVisible();
@@ -101,12 +101,12 @@ test("editing sidebar: swap, steps, back link, mode switcher and preview", async
   await steps(page).getByRole("button", { name: /Publish/ }).click();
   const header = page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
   await expect(header.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
-  await page.getByRole("list", { name: "Before you publish" }).getByRole("button", { name: "Go to Lessons" }).click();
-  await expect(steps(page).getByRole("button", { name: /Lessons/ })).toHaveAttribute("aria-current", "step");
+  await page.getByRole("list", { name: "Before you publish" }).getByRole("button", { name: "Go to Files" }).click();
+  await expect(steps(page).getByRole("button", { name: /Files/ })).toHaveAttribute("aria-current", "step");
 
   // The back link returns to the list; the editor context is cleared and the navigation sidebar returns.
   await back.click();
-  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/courses$`));
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/products$`));
   await expect(page.locator("[data-shell-editing]")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: /^Ministry navigation/ })).toBeVisible();
   // Going back in history shows the editor again with its sidebar.
@@ -131,15 +131,15 @@ test("leave guard: the exit paths ask while dirty; steps never do", async ({ pag
   await expect(dialog).toHaveCount(0);
   await expect(sidebar(page).getByText("Unsaved changes")).toBeVisible();
   // The back arrow asks; Stay keeps the draft.
-  await sidebar(page).getByRole("link", { name: "Back to Courses", exact: true }).click();
+  await sidebar(page).getByRole("link", { name: "Back to Products", exact: true }).click();
   await expect(dialog).toBeVisible();
   await page.getByRole("button", { name: "Stay", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   // The breadcrumb link too.
-  await page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) }).getByRole("link", { name: "Courses", exact: true }).click();
+  await page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) }).getByRole("link", { name: "Products", exact: true }).click();
   await expect(dialog).toBeVisible();
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/courses$`));
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/products$`));
   // After leaving, nothing was saved.
   await page.goto(url);
   await expect(summary).toHaveValue("");
@@ -157,17 +157,17 @@ test("keyboard path through the sidebar's steps", async ({ page }) => {
   const { url } = await setup(page);
   await page.goto(url);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
-  const lessons = steps(page).getByRole("button", { name: /Lessons/ });
-  await lessons.focus();
+  const content = steps(page).getByRole("button", { name: /Files/ });
+  await content.focus();
   await page.keyboard.press("Tab");
   await expect(steps(page).getByRole("button", { name: /Access/ })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(steps(page).getByRole("button", { name: /Access/ })).toHaveAttribute("aria-current", "step");
   await page.keyboard.press("Shift+Tab");
-  await expect(lessons).not.toHaveAttribute("aria-current", "step");
+  await expect(content).not.toHaveAttribute("aria-current", "step");
 });
 
-test("phone: no sidebar column, the course is its own screen", async ({ page }) => {
+test("phone: no sidebar column, the product is its own screen", async ({ page }) => {
   test.skip(off, "flag off");
   test.setTimeout(300_000);
   await mkdir(evidence, { recursive: true });
@@ -193,7 +193,7 @@ test("five widths in light and dark: axe, no overflow, sidebar from 1024px, prev
     await setColorMode(page, scheme, url);
     for (const [width, height] of [[360, 780], [390, 844], [768, 1024], [1280, 900], [1440, 1000]] as const) {
       await page.setViewportSize({ width, height });
-      // Below 1024px the course has its own phone screen; from there the editing sidebar holds its steps.
+      // Below 1024px the product has its own phone screen; from there the editing sidebar holds its steps.
       const desktop = width >= 1024;
       await expect(page.locator(desktop ? "[data-editor-hosted]" : "[data-builder-screen]")).toBeVisible();
       if (desktop) await expect(sidebar(page)).toBeVisible();

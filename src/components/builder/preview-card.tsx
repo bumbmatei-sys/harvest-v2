@@ -11,7 +11,7 @@ export function PreviewCard({ cover, chip, framed = true, className, children, .
   /** False where the same content is the whole page or a drawer: the sheet without the card around it. */ framed?: boolean;
   children: ReactNode;
 }) {
-  return <div className={cn(framed && "max-h-[calc(100dvh-8rem)] w-full max-w-[344px] overflow-x-hidden overflow-y-auto rounded-[32px] border border-border bg-background shadow-soft", className)} data-preview-card={framed || undefined}>
+  return <div className={cn(framed && "max-h-[calc(100dvh-8rem)] w-full max-w-[344px] overflow-x-hidden overflow-y-auto rounded-[32px] border border-border bg-background shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", className)} tabIndex={framed ? 0 : undefined} data-preview-card={framed || undefined}>
     <div className="grid min-w-0 gap-3" {...props}>
       <div className="relative -mb-9">{cover}{chip && <span className="absolute end-3 bottom-9 rounded-full bg-card/90 px-3 py-1 text-xs font-semibold">{chip}</span>}</div>
       <div className="relative grid min-w-0 content-start gap-3 rounded-t-[25px] bg-background px-4 pt-5">{children}</div>

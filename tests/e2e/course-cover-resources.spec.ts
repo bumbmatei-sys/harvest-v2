@@ -30,12 +30,6 @@ function png(width = 320, height = 180) {
 }
 /** The dev server renders first and hydrates after: a click before React attaches is lost. */
 const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("input,textarea,select,button"); return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps")); });
-async function openStep(page: Page, name: string) {
-  if (page.viewportSize()!.width < 1024) {
-    // Phones (M8): the course and download editor's numbered rail.
-    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
-  } else await page.getByRole("button", { name: new RegExp(`^(Step \\d+ )?${name}`) }).first().click();
-}
 /** The learner's progress: the side column on wide screens, the bottom drawer from the title row on phones. */
 /** The learner's Resources: the side column's tab on wide screens; on phones (FA-6) the course screen's Resources view. */
 async function openResources(page: Page) {
@@ -79,45 +73,42 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   // Details: upload a cover; it is set at once and previewed from the editor's own cover route.
   await owner.goto(editor);
   await hydrated(owner);
-  await owner.locator("#catalog-cover").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png() });
+  const slot = owner.locator('[data-image-slot="cover"]');
+  await slot.locator('input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png() });
+  await owner.getByRole("button", { name: "Use picture" }).click();
   // The first upload compiles the file and publication routes on a cold dev server.
-  await expect(owner.locator("[data-cover-preview]")).toBeVisible({ timeout: 60_000 });
-  await expect.poll(() => owner.locator("[data-cover-preview]").evaluate((image: HTMLImageElement) => image.naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
+  await expect(slot).toHaveAttribute("data-filled", "true", { timeout: 60_000 });
+  await expect.poll(() => slot.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
   const item = await (await owner.request.get(`${api}/catalog/${created.id}`)).json() as { coverFileId: string | null; version: number };
   expect(item.coverFileId).toMatch(/^[0-9a-f-]{36}$/);
   expect((await owner.request.get(`${api}/catalog/${created.id}/cover`)).status()).toBe(200);
   // A wrong type is refused before any upload.
-  await owner.getByRole("button", { name: "Replace cover image" }).click();
-  await owner.locator("#catalog-cover").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not an image") });
-  await expect(owner.getByText("Choose a JPEG, PNG or WebP image up to 10 MB.")).toBeVisible();
+  await slot.locator('input[type="file"]').setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not an image") });
+  await expect(slot.getByText(/JPEG, PNG or WebP/).or(owner.getByText(/JPEG, PNG or WebP/)).first()).toBeVisible();
 
-  // Lessons: attach a new file to lesson 1 from the files dialog, save, and it stays after a reload.
-  await openStep(owner, "Lessons");
-  await owner.getByRole("button", { name: "Files for lesson 1" }).click();
-  const dialog = owner.locator("[data-lesson-files-dialog]");
-  await expect(dialog.getByRole("heading", { name: "Files for lesson 1" })).toBeVisible();
+  // A lesson: attach a new file from its files sheet; it saves by itself and stays after a reload.
+  const lesson = owner.locator("[data-lesson-screen]"), open = async () => { await owner.locator("[data-builder-open]").first().click(); await expect(lesson).toBeVisible(); };
+  await open();
+  await lesson.locator("[data-lesson-add-file]").click();
+  const dialog = owner.getByRole("dialog");
   await dialog.getByLabel("Choose a file to upload").setInputFiles({ name: "prayer-guide.txt", mimeType: "text/plain", buffer: Buffer.from("Prayer guide\n".repeat(40)) });
-  await expect(dialog.getByRole("list", { name: "Attached files" }).getByText("prayer-guide.txt")).toBeVisible();
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(owner.getByRole("list", { name: "Files of lesson 1" }).getByText("prayer-guide.txt")).toBeVisible();
-  // The video link is optional: the text-only lesson saves with no video problem, the video lesson keeps its link.
-  // Lesson 1 is a text lesson (no link field until asked); lesson 2 keeps its video.
-  await expect(owner.getByLabel("Video link")).toHaveCount(1);
-  await expect(owner.getByLabel("Video link")).toHaveValue(/youtu/);
-  await expect(owner.getByText("Use a supported video link.")).toHaveCount(0);
-  await owner.getByRole("button", { name: "Save draft" }).click();
-  await expect(owner.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await expect(dialog.getByRole("list", { name: "Chosen files" }).or(dialog.getByRole("list", { name: "Attached files" })).getByText("prayer-guide.txt")).toBeVisible();
+  await owner.keyboard.press("Escape");
+  await expect(lesson.locator("[data-lesson-settings]")).toContainText("prayer-guide.txt");
+  // The video link is optional: a text lesson has no link field until asked.
+  await expect(owner.getByLabel("Video link")).toHaveCount(0);
+  await expect.poll(async () => JSON.stringify(await (await owner.request.get(`${api}/catalog/${created.id}`)).json()), { timeout: 60_000 }).toContain('"attachmentFileIds":["');
   await owner.reload();
   await hydrated(owner);
-  await openStep(owner, "Lessons");
-  await expect(owner.getByRole("list", { name: "Files of lesson 1" }).getByText("prayer-guide.txt")).toBeVisible();
+  await open();
+  await expect(lesson.locator("[data-lesson-settings]")).toContainText("prayer-guide.txt");
 
   // Publish, then list it in Discover from the Publish step (Eden lists on the marketplace from its Publish step).
   const current = await (await owner.request.get(`${api}/catalog/${created.id}`)).json() as { version: number };
   expect((await owner.request.put(`${api}/catalog/${created.id}/state`, { headers: { origin }, data: { version: current.version, state: "published" } })).status()).toBe(200);
   await owner.reload();
   await hydrated(owner);
-  await openStep(owner, "Publish");
+  await owner.locator('[data-builder-section="discover"]').click();
   const discover = owner.locator("[data-slot=list-in-discover]");
   await expect(discover.getByRole("switch", { name: "List in Discover" })).toBeEnabled();
   await discover.getByRole("switch", { name: "List in Discover" }).click();
@@ -189,18 +180,9 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   await expect(learner.locator("[data-resources-empty]")).toContainText("No files yet");
 
   const screens: [string, Page, string, () => Promise<void>][] = [
-    ["editor-cover", owner, editor, async () => { await hydrated(owner); await expect(owner.locator(owner.viewportSize()!.width < 1024 ? '[data-image-slot="cover"][data-filled]' : "[data-cover-preview]")).toBeVisible(); }],
-    ["editor-lesson-files", owner, editor, async () => {
-      await hydrated(owner);
-      // Phones: a lesson is its own screen, its files in the settings card.
-      if (owner.viewportSize()!.width < 1024) { await owner.locator("[data-builder-open]").first().click(); await expect(owner.locator("[data-lesson-settings]")).toContainText("prayer-guide.txt"); return; }
-      await openStep(owner, "Lessons"); await expect(owner.locator("[data-lesson-files]").first()).toBeVisible();
-    }],
-    ["editor-publish-discover", owner, editor, async () => {
-      await hydrated(owner);
-      if (owner.viewportSize()!.width < 1024) await owner.locator('[data-builder-section="discover"]').click(); else await openStep(owner, "Publish");
-      await expect(owner.locator("[data-slot=list-in-discover]")).toBeVisible();
-    }],
+    ["editor-cover", owner, editor, async () => { await hydrated(owner); await expect(owner.locator('[data-image-slot="cover"][data-filled]')).toBeVisible(); }],
+    ["editor-lesson-files", owner, editor, async () => { await hydrated(owner); await owner.locator("[data-builder-open]").first().click(); await expect(owner.locator("[data-lesson-settings]")).toContainText("prayer-guide.txt"); }],
+    ["editor-publish-discover", owner, editor, async () => { await hydrated(owner); await owner.locator('[data-builder-section="discover"]').click(); await expect(owner.locator("[data-slot=list-in-discover]")).toBeVisible(); }],
     ["landing-cover", learner, `/courses/${slug}`, async () => { await expect(learner.locator("img[data-catalog-cover-image]").first()).toBeVisible(); }],
     ["learner-lesson-files", learner, `/courses/${slug}/learn`, async () => { await hydrated(learner); await openFirstLesson(learner); await expect(learner.locator("[data-course-resources=lesson]")).toBeVisible(); }],
     // Phones (FA-6): the lesson screen has the player and its views; the ministry is on the course screen's About view.

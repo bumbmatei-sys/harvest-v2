@@ -207,12 +207,11 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await audit(phone, "community-360-people");
     await phone.context().close();
 
-    // Desktop at 1440: the editors keep their header buttons, step list and breadcrumb; Communities keeps its table; the lesson cards stay cards.
-    await page.goto(`${root}/products/${course.id}?step=content`);
-    await expect(page.locator("[data-editor-phone-steps]")).toBeHidden();
-    await expect(page.getByRole("button", { name: "Archive" })).toBeVisible();
+    // Desktop at 1440: a course is its computer builder; Communities keeps its table; the lesson cards stay cards.
+    await page.goto(`${root}/products/${course.id}`);
+    await expect(page.locator("[data-course-builder]")).toBeVisible();
+    await expect(page.locator("[data-builder-block]")).toHaveCount(2);
     await expect(page.locator("[data-lesson-row]")).toHaveCount(0);
-    await expect(page.locator("[data-lesson]")).toHaveCount(2);
     await audit(page, "editor-1440", false);
     await page.goto(`${root}/communities`);
     await expect(page.locator("[data-community-rows]")).toBeHidden();

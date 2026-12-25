@@ -66,51 +66,38 @@ export type CatalogBuilderProps = {
   /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; onVideoLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
 };
 
-export function CatalogBuilderPhone(props: CatalogBuilderProps) {
-  const { kind, tenantId, item, form, files, editable, dirty, busy, set, onFiles } = props;
-  const course = kind === "course", narrow = useMediaQuery("(max-width: 359px)"), l = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
-  const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder"), shared = useTranslations("Catalog"), format = useFormatter(), request = useRequest();
-  const address = `${props.shareLink ? new URL(props.shareLink).host : ""}${publicPath(kind, form.slug)}`;
-  const [library, setLibrary] = useState(false), [publishing, setPublishing] = useState(false), [previewing, setPreviewing] = useState(false), [coverGone, setCoverGone] = useState(false), [uploadError, setUploadError] = useState("");
-  const input = useRef<HTMLInputElement>(null), replacing = useRef<string | null>(null), previous = useRef<string | null>(null), chosen = useRef(form.fileIds);
-  useEffect(() => { chosen.current = form.fileIds; }, [form.fileIds]);
-  const published = item.state === "published";
-  const byId = new Map(files.map((file) => [file.id, file]));
-  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
-
+/** The cover as the image slot needs it: it saves by its own route, after any running autosave, with the newest version. */
+export function useCatalogCover({ tenantId, item, settle, version, onCover, onCoverBusy, onFiles }: Pick<CatalogBuilderProps, "tenantId" | "settle" | "version" | "onCover" | "onCoverBusy" | "onFiles"> & { item: CatalogItem | null }) {
+  const shared = useTranslations("Catalog"), request = useRequest(), [gone, setGone] = useState(false), previous = useRef<string | null>(null);
   async function refresh() {
     const list = await request<CatalogFile[]>(`/api/workspaces/${tenantId}/files?for=catalog`, { method: "GET" });
     if (list.ok) onFiles(list.data);
   }
   async function cover(next: string | null) {
-    await props.settle();
-    const result = await request<{ version: number; coverFileId: string | null }>(`/api/workspaces/${tenantId}/catalog/${item.id}/publication`, { method: "PUT", body: { version: props.version(), coverFileId: next } });
+    if (!item) return null;
+    await settle();
+    const result = await request<{ version: number; coverFileId: string | null }>(`/api/workspaces/${tenantId}/catalog/${item.id}/publication`, { method: "PUT", body: { version: version(), coverFileId: next } });
     if (!result.ok) return result.error;
-    previous.current = item.coverFileId ?? null; setCoverGone(false);
-    props.onCover(result.data.coverFileId, result.data.version);
+    previous.current = item.coverFileId ?? null; setGone(false);
+    onCover(result.data.coverFileId, result.data.version);
     return null;
   }
   async function coverFile(file: File, onProgress: (percent: number) => void) {
-    props.onCoverBusy(true);
+    onCoverBusy(true);
     try {
       const done = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, onStage: () => undefined, onProgress });
       await refresh();
       if (!done.ok) return "problem" in done ? shared(`cover.problems.${done.problem}`, { size: 25 }) : done.error;
       return await cover(done.id);
-    } finally { props.onCoverBusy(false); }
+    } finally { onCoverBusy(false); }
   }
-  async function upload(file: File) {
-    setUploadError("");
-    const done = await uploadCatalogFile(request, tenantId, file, { onStage: () => undefined, onProgress: () => undefined });
-    if (input.current) input.current.value = "";
-    await refresh();
-    if (!done.ok) { setUploadError("problem" in done ? shared(`files.problems.${done.problem}`) : done.error); return; }
-    const old = replacing.current;
-    replacing.current = null;
-    set("fileIds", old ? chosen.current.map((id) => (id === old ? done.id : id)) : [...chosen.current, done.id].slice(0, maxFiles));
-  }
-  const pick = (old: string | null) => { replacing.current = old; input.current?.click(); };
+  const url = item?.coverFileId && !gone ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null;
+  return { refresh, url, slot: { url, onUrlFailed: () => setGone(true), onFile: coverFile, onRemove: item?.coverFileId ? () => cover(null) : undefined, onUndo: () => cover(previous.current) } };
+}
 
+/** A course's lessons as rows, and what can be done to them, for both layouts. */
+export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "setStructure" | "onOpenLesson" | "onVideoLesson" | "askRemove" | "restoreLesson">) {
+  const { form } = props, l = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure"), b = useTranslations("Catalog.builder");
   const lessonWord = form.labels.lesson.trim() || s("words.lesson"), lessonName = form.labels.lesson.trim() || s("defaults.lesson"), sectionName = form.labels.section.trim() || s("defaults.section");
   const where = (lesson: LessonForm) => {
     if (!showsStructure(form)) return null;
@@ -123,11 +110,9 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     const type = lesson.videoUrl.trim() ? (length ? b("videoMinutes", { minutes: length }) : b("video")) : length ? b("textMinutes", { minutes: length }) : b("text");
     return [where(lesson), type, lesson.published ? null : l("draft")].filter(Boolean).join(" · ");
   };
-  const rows = course ? form.lessons.map((lesson, at) => ({
+  const rows = form.lessons.map((lesson, at) => ({
     id: lesson.key, label: lesson.title.trim() || s("numbered", { label: lessonName, number: at + 1 }), summary: summary(lesson), hidden: false, problem: false,
     ...(lesson.videoUrl.trim() ? { icon: SolidPlay, tone: "rose" as PhoneTone } : { icon: AlignLeft, tone: "blue" as PhoneTone }),
-  })) : form.fileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file)).map((file) => ({
-    id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...looks(file.mime),
   }));
   const structureOf = () => ({ levels: form.levels, sections: form.sections, lessons: form.lessons });
   function addOne(video: boolean) {
@@ -145,9 +130,25 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     for (let n = 0; n < Math.abs(by) && canMoveLesson(next, id, step); n += 1) next = moveLesson(next, id, step);
     props.setStructure?.(next);
   }
-  const problems = props.problems;
+  const toggle = (id: string) => props.setStructure?.({ ...structureOf(), lessons: form.lessons.map((lesson) => (lesson.key === id ? { ...lesson, published: !lesson.published } : lesson)) });
+  /** Removes (asking first where people's progress would go) and returns what puts it back. */
+  function remove(id: string) {
+    const before = structureOf(), take = () => props.setStructure?.({ ...before, lessons: before.lessons.filter((lesson) => lesson.key !== id) });
+    if (props.askRemove) props.askRemove(id, take); else take();
+    return () => props.restoreLesson?.(before.lessons.find((lesson) => lesson.key === id)!, before.lessons.findIndex((lesson) => lesson.key === id));
+  }
+  /** Minutes a learner needs: the owner's figure, or the reading time of a text. */
+  const length = (lesson: LessonForm) => lesson.durationMinutes ?? (lesson.videoUrl.trim() ? 0 : readingMinutes(lesson.body));
+  const kindLine = (lesson: LessonForm) => summary({ ...lesson, section: "", published: true });
+  return { lessonWord, lessonName, sectionName, rows, summary, length, kindLine, structureOf, addOne, moveBy, toggle, remove };
+}
 
-  const sections: BuilderSection[] = [
+/** The drawers both layouts open. */
+export function useCatalogSections(props: Omit<CatalogBuilderProps, "item"> & { item: CatalogItem | null }, narrow = false): BuilderSection[] {
+  const { kind, form, editable, item, set } = props, course = kind === "course", published = item?.state === "published";
+  const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder");
+  const address = `${props.shareLink ? new URL(props.shareLink).host : ""}${publicPath(kind, form.slug)}`;
+  return [
     { id: "details", title: b("details"), meta: narrow ? undefined : publicPath(kind, form.slug), icon: Type, tone: "blue", body: <>
       <Field><FieldLabel htmlFor="product-title">{t("fields.title")}</FieldLabel>
         <Input id="product-title" className="min-h-11" value={form.title} maxLength={120} disabled={!editable} onChange={(event) => props.onTitle(event.target.value)} /></Field>
@@ -168,6 +169,40 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     ...(props.progress ? [{ id: "progress", title: b("progress"), icon: TrendingUp, tone: "gold" as PhoneTone, body: props.progress }] : []),
   ];
 
+}
+
+export function CatalogBuilderPhone(props: CatalogBuilderProps) {
+  const { kind, tenantId, item, form, files, editable, dirty, busy, set } = props;
+  const course = kind === "course", narrow = useMediaQuery("(max-width: 359px)"), s = useTranslations("Catalog.structure");
+  const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder"), shared = useTranslations("Catalog"), format = useFormatter(), request = useRequest();
+  const address = `${props.shareLink ? new URL(props.shareLink).host : ""}${publicPath(kind, form.slug)}`;
+  const [library, setLibrary] = useState(false), [publishing, setPublishing] = useState(false), [previewing, setPreviewing] = useState(false), [uploadError, setUploadError] = useState("");
+  const input = useRef<HTMLInputElement>(null), replacing = useRef<string | null>(null), chosen = useRef(form.fileIds);
+  useEffect(() => { chosen.current = form.fileIds; }, [form.fileIds]);
+  const published = item.state === "published";
+  const byId = new Map(files.map((file) => [file.id, file]));
+  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
+
+  const covers = useCatalogCover(props), refresh = covers.refresh;
+  async function upload(file: File) {
+    setUploadError("");
+    const done = await uploadCatalogFile(request, tenantId, file, { onStage: () => undefined, onProgress: () => undefined });
+    if (input.current) input.current.value = "";
+    await refresh();
+    if (!done.ok) { setUploadError("problem" in done ? shared(`files.problems.${done.problem}`) : done.error); return; }
+    const old = replacing.current;
+    replacing.current = null;
+    set("fileIds", old ? chosen.current.map((id) => (id === old ? done.id : id)) : [...chosen.current, done.id].slice(0, maxFiles));
+  }
+  const pick = (old: string | null) => { replacing.current = old; input.current?.click(); };
+
+  const { lessonWord, rows: lessonRows, structureOf, addOne, moveBy, toggle, remove } = useCatalogLessons(props);
+  const rows = course ? lessonRows : form.fileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file)).map((file) => ({
+    id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...looks(file.mime),
+  }));
+  const problems = props.problems;
+
+  const sections = useCatalogSections(props, narrow);
   const menu = <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-52" sheetTitle={t("moreActions")}>
       {editable && <DropdownMenuItem className="min-h-11" disabled={busy || !dirty} onSelect={props.onSave}><Save aria-hidden="true" />{t("saveDraft")}</DropdownMenuItem>}
@@ -180,8 +215,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     <BuilderPhone overlay={{ open: previewing || library, close: () => { setPreviewing(false); setLibrary(false); } }} title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={props.savedNote} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
       alerts={<>{props.alerts}{uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}</>}
       header={(open) => <section className="flex flex-col gap-1" aria-label={b("header")} data-builder-header="">
-        <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} url={item.coverFileId && !coverGone ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null}
-          onUrlFailed={() => setCoverGone(true)} onFile={coverFile} onRemove={item.coverFileId ? () => cover(null) : undefined} onUndo={() => cover(previous.current)}>
+        <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} {...covers.slot}>
           {/* No picture yet: the shared calm landscape; the drawn house is never used. */}
           <CalmCover seed={form.slug || kind} className="absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2" />
         </ImageSlot>
@@ -202,13 +236,9 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
           {editable && <Button type="button" variant="outline" className="min-h-11" onClick={() => pick(id)}><Upload aria-hidden="true" />{b("replace")}</Button>}
         </>,
         onMove: (id, by) => { if (course) { moveBy(id, by); return; } const at = chosen.current.indexOf(id); set("fileIds", move(chosen.current, at, at + by)); },
-        onToggle: course ? (id) => props.setStructure?.({ ...structureOf(), lessons: form.lessons.map((lesson) => (lesson.key === id ? { ...lesson, published: !lesson.published } : lesson)) }) : undefined,
+        onToggle: course ? toggle : undefined,
         onRemove: (id) => {
-          if (course) {
-            const before = structureOf(), remove = () => props.setStructure?.({ ...before, lessons: before.lessons.filter((lesson) => lesson.key !== id) });
-            if (props.askRemove) props.askRemove(id, remove); else remove();
-            return () => props.restoreLesson?.(before.lessons.find((lesson) => lesson.key === id)!, before.lessons.findIndex((lesson) => lesson.key === id));
-          }
+          if (course) return remove(id);
           const before = chosen.current; set("fileIds", before.filter((other) => other !== id)); return () => set("fileIds", before);
         } }}
       add={course ? { label: b("addLesson", { label: lessonWord }), searchLabel: b("search"), suggested: [], inline: true, full: form.lessons.length >= maxCourseLessons ? b("fullLessons", { max: maxCourseLessons }) : undefined,
