@@ -43,7 +43,7 @@ export function WaitingList({ tenantId, rows, kind, tabs }: { tenantId: string; 
         <Badge variant="secondary" className="shrink-0 lg:w-24 lg:justify-center">{t(`kinds.${row.kind}`)}</Badge>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground max-lg:hidden" />
       </Link></li>)}</ul>
-      : <EmptyState icon={Hourglass} title={wanted ? t("noMatch") : kind ? t("emptyKind") : t("empty")}
+      : <EmptyState illustration={wanted || kind ? undefined : "emptyWaiting"} icon={Hourglass} title={wanted ? t("noMatch") : kind ? t("emptyKind") : t("empty")}
         action={kind && !wanted ? <Button asChild variant="outline" size="responsive"><Link href={base}>{t("showAll")}</Link></Button> : undefined} />}
     <PhoneSheet open={menu} onOpenChange={setMenu}>
       {menu && <PhoneSheetContent fit title={t("title")} closeLabel={common("phoneBack")} data-waiting-filters="">

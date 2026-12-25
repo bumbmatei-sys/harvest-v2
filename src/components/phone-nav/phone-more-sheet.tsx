@@ -6,6 +6,7 @@ import { Ellipsis, Pin, PinOff, Plus, type LucideIcon } from "lucide-react";
 import { EarlyTap } from "@/components/early-tap";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { usePins } from "./pin-store";
 import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "./phone-sheet";
 
@@ -17,14 +18,17 @@ export type PhoneAction = { id: string; label: string; icon?: LucideIcon; href?:
  * list header's own add button, which the unified phone hides and which stays the one source of the create dialog), then the screen's other actions given as
  * `actions` data or, for screens that already render rows of their own, as `children`. Drawn only with the unified menu.
  */
-export function PhoneMoreSheet({ title, label, actions = [], children, className, pin }: { title: string; /** The button's accessible name (default: More actions). */ label?: string; actions?: readonly PhoneAction[]; children?: React.ReactNode; className?: string;
+export function PhoneMoreSheet({ title, label, actions = [], children, className, pin, round = false }: { title: string; /** The button's accessible name (default: More actions). */ label?: string; actions?: readonly PhoneAction[]; children?: React.ReactNode; className?: string;
+  /** Beside Back in the page header: the same round white button. */ round?: boolean;
   /** The tool's app id: the sheet ends with Pin to Home, or Unpin, while the ministry dock can open that app. */ pin?: string }) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false);
   const [add, setAdd] = useState<HTMLElement | null>(null);
   const pins = usePins(), pinnable = pin && pins?.openable.includes(pin) ? { on: pins.pinned.includes(pin), toggle: () => pins.toggle(pin) } : null;
   return <PhoneSheet open={open} onOpenChange={(value) => { setOpen(value); setAdd(value ? document.querySelector<HTMLElement>("main [data-phone-list-head] [data-list-add]") : null); }}>
-    <EarlyTap><PhoneSheetTrigger asChild><Button type="button" variant="secondary" size="icon" aria-label={label ?? t("phoneMoreActions")} data-phone-more className={cn("hidden size-[45px] rounded-[13px] max-lg:[[data-unified-phone]_&]:flex lg:hidden", className)}><Ellipsis aria-hidden="true" className="size-5" /></Button></PhoneSheetTrigger></EarlyTap>
+    <EarlyTap><PhoneSheetTrigger asChild>{round
+      ? <PhoneRoundButton label={label ?? t("phoneMoreActions")} data-phone-more className={cn("hidden max-lg:[[data-unified-phone]_&]:flex lg:hidden", className)}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      : <Button type="button" variant="secondary" size="icon" aria-label={label ?? t("phoneMoreActions")} data-phone-more className={cn("hidden size-[45px] rounded-[13px] max-lg:[[data-unified-phone]_&]:flex lg:hidden", className)}><Ellipsis aria-hidden="true" className="size-5" /></Button>}</PhoneSheetTrigger></EarlyTap>
     <PhoneSheetContent fit title={title} closeLabel={t("phoneBack")}>
       <div className="flex flex-col items-stretch [&_[data-button]]:h-[49px] [&_[data-button]]:w-full [&_[data-button]]:justify-start [&_[data-button]]:gap-[13px] [&_[data-button]]:rounded-none [&_[data-button]]:px-0 [&_[data-button]]:text-[15px] [&_[data-button]]:font-normal [&_[data-button]]:border-0 [&_[data-button]]:border-b [&_[data-button]]:border-[var(--hv-line)] [&_[data-button]]:bg-transparent [&_[data-button]]:shadow-none [&_[data-button]:hover]:bg-transparent [&_[data-button]:last-child]:border-b-0">
         {add && <button type="button" disabled={(add as HTMLButtonElement).disabled || add.getAttribute("aria-disabled") === "true"} className={cn(phoneSheetOption, "disabled:opacity-50")} onClick={() => { setOpen(false); add.click(); }}><Plus aria-hidden="true" />{add.getAttribute("aria-label")}</button>}

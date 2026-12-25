@@ -149,7 +149,8 @@ test("campaign accents: department and feature chips on steps 4 and 5 at desktop
     await check(`accent-step-teams-${label}-${scheme}`);
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(heading("Project Features")).toBeVisible();
-    await expect(page.locator('[role="group"] label [data-slot="accent-icon"][data-accent]')).toHaveCount(18);
+    // Every tool but the AI copilot, which is for after launch and never listed (founder, 25 Dec 2026).
+    await expect(page.locator('[role="group"] label [data-slot="accent-icon"][data-accent]')).toHaveCount(17);
     if (scheme === "dark") await expectNoLightEdges(page, '[data-slot="card"], [role="group"] label, [data-slot="accent-icon"]');
     await check(`accent-step-tools-${label}-${scheme}`);
   }

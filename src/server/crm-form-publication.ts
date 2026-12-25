@@ -5,7 +5,7 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
-import { formIssues, type FormBlock } from "../lib/crm-forms";
+import { FORM_KIND, formIssues, type FormBlock } from "../lib/crm-forms";
 import { answerText, questions, type FormAnswers } from "../lib/crm-form-answers";
 import { CSV_BOM, csvLine } from "../lib/csv";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
@@ -141,21 +141,51 @@ export function getCrmFormAnswer(db: Database, userId: string, workspace: string
 }
 
 /** The kept responses as a spreadsheet file: one column per question of any version answered, cells safe to open. */
+/** Every kept answer of one form, read in batches under the answers screen's permission: the file is never cut short. */
+async function keptAnswers(tx: Transaction, tenantId: string, userId: string, formId: string, batch: number) {
+  const rows: CrmFormAnswer[] = [];
+  for (let last: CrmFormAnswer | undefined; ;) {
+    const next = await answerRows(tx, tenantId, userId, formId, { limit: batch, before: last?.submittedAt, beforeId: last?.id, quiet: rows.length > 0 });
+    rows.push(...next);
+    last = next.at(-1);
+    if (next.length < batch) return rows;
+  }
+}
+
 export function exportCrmFormAnswers(db: Database, userId: string, workspace: string, formId: string, batch = 1_000) {
   return inForm(db, userId, workspace, formId, async (tx, tenantId, form) => {
-    // Every kept answer, read in batches: the file is never cut short.
-    const rows: CrmFormAnswer[] = [];
-    for (let last: CrmFormAnswer | undefined; ;) {
-      const next = await answerRows(tx, tenantId, userId, form.id, { limit: batch, before: last?.submittedAt, beforeId: last?.id, quiet: rows.length > 0 });
-      rows.push(...next);
-      last = next.at(-1);
-      if (next.length < batch) break;
-    }
+    const rows = await keptAnswers(tx, tenantId, userId, form.id, batch);
     const columns = new Map<string, string>();
     for (const row of rows) for (const block of questions(row.blocks)) if (!columns.has(block.id)) columns.set(block.id, block.label);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_export", targetId: form.id });
     return CSV_BOM + csvLine([message("FormAnswers.submittedColumn"), message("FormAnswers.personColumn"), ...columns.values()])
       + rows.map((row) => csvLine([row.submittedAt, row.contactName, ...[...columns.keys()].map((id) => answerText(row.answers[id]))])).join("");
+  });
+}
+
+/**
+ * Every kept answer of every form as [form, submitted, person, question, answer] rows, for the ministry-wide file: archived and retired forms too,
+ * however many there are (the forms screen lists only the newest). More than `max` rows is refused, never cut short. Each form's export is logged.
+ */
+export function exportAllCrmFormAnswerRows(db: Database, userId: string, workspace: string, max: number, batch = 1_000) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId) => {
+    // Newsletter sign-up forms have their own screen and permission.
+    const { rows: forms } = await tx.execute<{ id: string; title: string }>(sql`
+      select f.id::text as id, coalesce(nullif(v.definition->>'title', ''), f.name) as title
+      from forms f join lateral (select definition from form_versions where tenant_id = f.tenant_id and form_id = f.id
+        and status = 'draft' and definition->>'kind' = ${FORM_KIND} order by version desc limit 1) v on true
+      where f.tenant_id = ${tenantId} and v.definition->'newsletter' is null
+        and exists (select 1 from crm_form_responses r where r.tenant_id = f.tenant_id and r.form_id = f.id and r.expires_at > now())
+      order by f.created_at, f.id`);
+    const lines: (string | null)[][] = [];
+    for (const form of forms) {
+      for (const row of await keptAnswers(tx, tenantId, userId, form.id, batch)) {
+        for (const block of questions(row.blocks)) if (row.answers[block.id] !== undefined) lines.push([form.title, row.submittedAt, row.contactName, block.label, answerText(row.answers[block.id])]);
+        if (lines.length > max) throw new AccessError(400, message("Errors.thisFileIsTooLarge"));
+      }
+      await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_export", targetId: form.id });
+    }
+    return lines;
   });
 }
 

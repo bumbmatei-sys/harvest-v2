@@ -7,6 +7,8 @@ export const partInput = z.strictObject({
   kind: z.enum(partKinds), title: z.string().trim().min(1).max(120), minutes: z.int().min(0).max(600), who: z.string().trim().max(120).default(""),
   roleId: z.uuid().nullable().default(null), songKey: z.string().trim().min(1).max(8).nullable().default(null),
   note: z.string().trim().max(2000).default(""), noteShared: z.boolean().default(false),
+  /** Sheet music or slides from the ministry's Files; the team reads it in Harvest after Share. */
+  fileId: z.uuid().nullable().default(null),
 });
 export type ServicePart = z.infer<typeof partInput>;
 export const serviceInput = z.strictObject({

@@ -14,6 +14,8 @@ import { SettingsUnsaved } from "@/components/settings/settings-unsaved";
 import { SettingsSearch, SettingsSideResults } from "@/components/settings/settings-search";
 import { Input } from "@/components/ui/input";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
+import { BlockedScreen } from "@/components/settings/blocked-screen";
+import { DevicesScreen } from "@/components/settings/devices-screen";
 import { DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
 import { navEntries, visibleTo } from "@/lib/navigation";
 import { ChurchProfileScreen } from "@/components/settings/screens/church-screen";
@@ -126,8 +128,8 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "notifications" && <NotificationsPanel shell={shell} />}
           {section === "calendar" && <CalendarScreen />}
           {section === "ministries" && <MinistriesScreens currentTenantId={shell.tenantId} item={item} onTitle={setItemTitle} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "privacy" && (screen === "data" ? <PersonalDataScreen shell={shell} /> : <PrivacyPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
-          {section === "security" && <SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "privacy" && (screen === "data" ? <PersonalDataScreen shell={shell} /> : screen === "blocked" ? <BlockedScreen /> : <PrivacyPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
+          {section === "security" && (screen === "devices" ? <DevicesScreen /> : <SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "saved" && <PersonalLinksPanel kind="saved" />}

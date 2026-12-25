@@ -39,7 +39,7 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
         <CardHeader className="flex flex-row items-start justify-between gap-3">
           <div className="flex min-w-0 gap-3">
             <Avatar className="size-10">
-              <AvatarFallback aria-hidden="true">{memberInitials(post.authorId ? post.authorName ?? "" : "")}</AvatarFallback>
+              <AvatarFallback aria-hidden="true">{memberInitials(post.authorId ? author : "")}</AvatarFallback>
             </Avatar>
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-1 text-sm">
@@ -130,7 +130,7 @@ export function PostComment({ authorId, authorName, body, createdAt, like, badge
   return (
     <li className="flex w-full gap-3">
       <Avatar>
-        <AvatarFallback aria-hidden="true">{memberInitials(authorId ? authorName ?? "" : "")}</AvatarFallback>
+        <AvatarFallback aria-hidden="true">{memberInitials(authorId ? name : "")}</AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-start justify-between">

@@ -35,7 +35,7 @@ export default async function LivePage({ params, searchParams }: { params: Promi
     .map((item) => liveAutoCloseDue(item.state, item.started_at ? new Date(item.started_at) : null, new Date()) ? { ...item, state: "ended" as const } : item).filter((event) => memberLiveStates.includes(event.state));
   const event = events.find((item) => item.id === wanted) ?? defaultLiveEvent(events);
   const t = await getTranslations("CommunityLive");
-  if (!event) return <div className="p-4 lg:p-6"><EmptyState icon={RadioTower} title={t("empty")} /></div>;
+  if (!event) return <div className="p-4 lg:p-6"><EmptyState illustration="emptyLive" icon={RadioTower} title={t("empty")} /></div>;
   let notes: LiveNotes | null = null;
   if (docsEnabled()) {
     const read = await readLiveNotes(db, me, ctx.slug, event.id, false, page ?? null).then((value) => value as unknown as NotesRead, (error: unknown) => {

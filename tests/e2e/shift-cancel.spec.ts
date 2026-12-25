@@ -62,7 +62,7 @@ test("a leader sends a reminder and calls a shift off; the person on it is told 
     const openShift = async () => {
       // A tap before the screen is live does nothing, so it is tried until the sheet is there.
       await expect(async () => {
-        await page.getByRole("button", { name: "Sunday welcome", exact: true }).first().click({ timeout: 2_000 });
+        await page.locator('[data-shift-row="Sunday welcome"] button').click({ timeout: 2_000 });
         await expect(page.locator("[data-shift-sheet]")).toBeVisible({ timeout: 3_000 });
       }).toPass({ timeout: 60_000 });
     };
@@ -95,14 +95,14 @@ test("a leader sends a reminder and calls a shift off; the person on it is told 
     await post({ action: "slot", roleId, title: "Nobody yet", needed: 1, startsAt: starts.toISOString(), endsAt: new Date(starts.getTime() + 3_600_000).toISOString() });
     await page.reload();
     await expect(async () => {
-      await page.getByRole("button", { name: "Nobody yet", exact: true }).first().click({ timeout: 2_000 });
+      await page.locator('[data-shift-row="Nobody yet"] button').click({ timeout: 2_000 });
       await expect(page.locator("[data-shift-sheet]")).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 60_000 });
     await page.locator("[data-shift-sheet]").getByRole("button", { name: "More actions" }).click();
     await expect(page.locator("[data-shift-actions]").getByRole("button", { name: "Cancel shift" })).toHaveCount(0);
     await page.locator("[data-shift-actions]").getByRole("button", { name: "Delete shift" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete shift" }).click();
-    await expect(page.getByRole("button", { name: "Nobody yet", exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-shift-row="Nobody yet"]')).toHaveCount(0);
 
     // The person: told in the ministry's bell, and the shift stays on Serving with the leader's words and no answer to give.
     const notices = await (await person.request.get(`${api}/notifications`)).json() as { items: { kind: string; subject: string }[] };

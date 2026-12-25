@@ -1,6 +1,6 @@
 {
   "id": "330146b8-c2b2-4016-8b66-bc5a191a6563",
-  "prevId": "22ac45a6-7d7c-4b1d-88e8-7744c828c82a",
+  "prevId": "6e736bfc-4873-4969-9896-12cce0578d2c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12241,6 +12241,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "sample_file_ids": {
+          "name": "sample_file_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY[]::uuid[]"
+        },
+        "sample_source_id": {
+          "name": "sample_source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "faq": {
           "name": "faq",
           "type": "jsonb",
@@ -12312,32 +12325,32 @@
         "catalog_landings_tenant_id_item_id_catalog_items_tenant_id_id_fk": {
           "name": "catalog_landings_tenant_id_item_id_catalog_items_tenant_id_id_fk",
           "tableFrom": "catalog_landings",
-          "tableTo": "catalog_items",
           "columnsFrom": [
             "tenant_id",
             "item_id"
           ],
+          "tableTo": "catalog_items",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "catalog_landing_about_photo_fk": {
           "name": "catalog_landing_about_photo_fk",
           "tableFrom": "catalog_landings",
-          "tableTo": "files",
           "columnsFrom": [
             "tenant_id",
             "about_photo_id"
           ],
+          "tableTo": "files",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -29591,9 +29604,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "crm_notifications_due_unique": {
           "name": "crm_notifications_due_unique",
@@ -29630,10 +29643,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"crm_notifications\".\"kind\" in ('task_due', 'task_overdue')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"crm_notifications\".\"kind\" in ('task_due', 'task_overdue')",
+          "concurrently": false
         },
         "crm_notification_volunteer_reminder": {
           "name": "crm_notification_volunteer_reminder",
@@ -29664,109 +29677,109 @@
             }
           ],
           "isUnique": true,
-          "where": "\"crm_notifications\".\"kind\" = 'volunteer_reminder'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"crm_notifications\".\"kind\" = 'volunteer_reminder'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "crm_notifications_tenant_id_workspaces_tenant_id_fk": {
           "name": "crm_notifications_tenant_id_workspaces_tenant_id_fk",
           "tableFrom": "crm_notifications",
-          "tableTo": "workspaces",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "workspaces",
           "columnsTo": [
             "tenant_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "crm_notifications_recipient_user_id_users_id_fk": {
           "name": "crm_notifications_recipient_user_id_users_id_fk",
           "tableFrom": "crm_notifications",
-          "tableTo": "users",
           "columnsFrom": [
             "recipient_user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "crm_notifications_actor_user_id_users_id_fk": {
           "name": "crm_notifications_actor_user_id_users_id_fk",
           "tableFrom": "crm_notifications",
-          "tableTo": "users",
           "columnsFrom": [
             "actor_user_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "crm_notifications_ownership_offer_id_workspace_ownership_offers_id_fk": {
           "name": "crm_notifications_ownership_offer_id_workspace_ownership_offers_id_fk",
           "tableFrom": "crm_notifications",
-          "tableTo": "workspace_ownership_offers",
           "columnsFrom": [
             "ownership_offer_id"
           ],
+          "tableTo": "workspace_ownership_offers",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "crm_notifications_tenant_id_task_id_crm_tasks_tenant_id_id_fk": {
           "name": "crm_notifications_tenant_id_task_id_crm_tasks_tenant_id_id_fk",
           "tableFrom": "crm_notifications",
-          "tableTo": "crm_tasks",
           "columnsFrom": [
             "tenant_id",
             "task_id"
           ],
+          "tableTo": "crm_tasks",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "crm_notifications_tenant_id_volunteer_slot_id_volunteer_slots_tenant_id_id_fk": {
           "name": "crm_notifications_tenant_id_volunteer_slot_id_volunteer_slots_tenant_id_id_fk",
           "tableFrom": "crm_notifications",
-          "tableTo": "volunteer_slots",
           "columnsFrom": [
             "tenant_id",
             "volunteer_slot_id"
           ],
+          "tableTo": "volunteer_slots",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "crm_notifications_tenant_id_volunteer_role_id_volunteer_roles_tenant_id_id_fk": {
           "name": "crm_notifications_tenant_id_volunteer_role_id_volunteer_roles_tenant_id_id_fk",
           "tableFrom": "crm_notifications",
-          "tableTo": "volunteer_roles",
           "columnsFrom": [
             "tenant_id",
             "volunteer_role_id"
           ],
+          "tableTo": "volunteer_roles",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -36583,6 +36596,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "page_count": {
+          "name": "page_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -36655,9 +36674,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "files_tenant_created_idx": {
           "name": "files_tenant_created_idx",
@@ -36676,9 +36695,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "social_upload_cleanup_idx": {
           "name": "social_upload_cleanup_idx",
@@ -36697,55 +36716,59 @@
             }
           ],
           "isUnique": false,
-          "where": "\"files\".\"social_upload\" and \"files\".\"status\" in ('pending','uploaded')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"files\".\"social_upload\" and \"files\".\"status\" in ('pending','uploaded')",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "files_tenant_id_workspaces_tenant_id_fk": {
           "name": "files_tenant_id_workspaces_tenant_id_fk",
           "tableFrom": "files",
-          "tableTo": "workspaces",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "workspaces",
           "columnsTo": [
             "tenant_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "files_tenant_id_owner_id_workspace_members_tenant_id_user_id_fk": {
           "name": "files_tenant_id_owner_id_workspace_members_tenant_id_user_id_fk",
           "tableFrom": "files",
-          "tableTo": "workspace_members",
           "columnsFrom": [
             "tenant_id",
             "owner_id"
           ],
+          "tableTo": "workspace_members",
           "columnsTo": [
             "tenant_id",
             "user_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "files_tenant_id_id_unique": {
           "name": "files_tenant_id_id_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
       "checkConstraints": {
+        "files_page_count": {
+          "name": "files_page_count",
+          "value": "\"files\".\"page_count\" between 1 and 100000"
+        },
         "files_size": {
           "name": "files_size",
           "value": "\"files\".\"size\" BETWEEN 1 AND (case when \"files\".\"social_upload\" then 4000000000 else 10485760 end)"
@@ -36756,7 +36779,7 @@
         },
         "files_status": {
           "name": "files_status",
-          "value": "\"files\".\"status\" IN ('pending', 'uploaded', 'quarantined', 'ready')"
+          "value": "\"files\".\"status\" IN ('pending', 'uploaded', 'quarantined', 'ready', 'sample')"
         },
         "files_visibility": {
           "name": "files_visibility",
@@ -40396,618 +40419,6 @@
         "giving_statement_row_payload": {
           "name": "giving_statement_row_payload",
           "value": "(\"giving_statement_rows\".\"gift_id\" is null and num_nonnulls(\"giving_statement_rows\".\"gift_date\", \"giving_statement_rows\".\"amount_cents\", \"giving_statement_rows\".\"currency\", \"giving_statement_rows\".\"fingerprint\", \"giving_statement_rows\".\"expires_at\") = 5\n    and \"giving_statement_rows\".\"amount_cents\" between 1 and 1000000000000 and \"giving_statement_rows\".\"fingerprint\" ~ '^[0-9a-f]{64}$') or\n    (\"giving_statement_rows\".\"gift_id\" is not null and num_nonnulls(\"giving_statement_rows\".\"gift_date\", \"giving_statement_rows\".\"amount_cents\", \"giving_statement_rows\".\"currency\", \"giving_statement_rows\".\"reference\", \"giving_statement_rows\".\"counterparty_name\", \"giving_statement_rows\".\"fingerprint\", \"giving_statement_rows\".\"expires_at\") = 0)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.help_issue_votes": {
-      "name": "help_issue_votes",
-      "schema": "",
-      "columns": {
-        "issue_id": {
-          "name": "issue_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "help_issue_votes_issue_id_help_issues_id_fk": {
-          "name": "help_issue_votes_issue_id_help_issues_id_fk",
-          "tableFrom": "help_issue_votes",
-          "tableTo": "help_issues",
-          "columnsFrom": [
-            "issue_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "help_issue_votes_user_id_users_id_fk": {
-          "name": "help_issue_votes_user_id_users_id_fk",
-          "tableFrom": "help_issue_votes",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "help_issue_votes_issue_id_user_id_pk": {
-          "name": "help_issue_votes_issue_id_user_id_pk",
-          "columns": [
-            "issue_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.help_issues": {
-      "name": "help_issues",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'received'"
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "help_issues_shape": {
-          "name": "help_issues_shape",
-          "value": "length(\"help_issues\".\"title\") between 1 and 200 and length(\"help_issues\".\"body\") <= 2000 and \"help_issues\".\"state\" in ('received','working','fixed')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.help_messages": {
-      "name": "help_messages",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "report_id": {
-          "name": "report_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_staff": {
-          "name": "from_staff",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "help_messages_report_idx": {
-          "name": "help_messages_report_idx",
-          "columns": [
-            {
-              "expression": "report_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "help_messages_report_id_help_reports_id_fk": {
-          "name": "help_messages_report_id_help_reports_id_fk",
-          "tableFrom": "help_messages",
-          "tableTo": "help_reports",
-          "columnsFrom": [
-            "report_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "help_messages_author_id_users_id_fk": {
-          "name": "help_messages_author_id_users_id_fk",
-          "tableFrom": "help_messages",
-          "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "help_messages_body": {
-          "name": "help_messages_body",
-          "value": "length(\"help_messages\".\"body\") <= 4000"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.help_news": {
-      "name": "help_news",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "picture": {
-          "name": "picture",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "help_news_shape": {
-          "name": "help_news_shape",
-          "value": "length(\"help_news\".\"title\") between 1 and 200 and length(\"help_news\".\"body\") <= 2000 and (\"help_news\".\"picture\" is null or \"help_news\".\"picture\" ~ '^[A-Za-z]{1,40}$')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.help_notices": {
-      "name": "help_notices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "report_id": {
-          "name": "report_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "read_at": {
-          "name": "read_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "help_notices_user_idx": {
-          "name": "help_notices_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "help_notices_user_id_users_id_fk": {
-          "name": "help_notices_user_id_users_id_fk",
-          "tableFrom": "help_notices",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "help_notices_report_id_help_reports_id_fk": {
-          "name": "help_notices_report_id_help_reports_id_fk",
-          "tableFrom": "help_notices",
-          "tableTo": "help_reports",
-          "columnsFrom": [
-            "report_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "help_notices_kind": {
-          "name": "help_notices_kind",
-          "value": "\"help_notices\".\"kind\" in ('answer','state')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.help_pictures": {
-      "name": "help_pictures",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "report_id": {
-          "name": "report_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "help_pictures_report_idx": {
-          "name": "help_pictures_report_idx",
-          "columns": [
-            {
-              "expression": "report_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "help_pictures_report_id_help_reports_id_fk": {
-          "name": "help_pictures_report_id_help_reports_id_fk",
-          "tableFrom": "help_pictures",
-          "tableTo": "help_reports",
-          "columnsFrom": [
-            "report_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "help_pictures_size": {
-          "name": "help_pictures_size",
-          "value": "\"help_pictures\".\"bytes\" is null or octet_length(\"help_pictures\".\"bytes\") between 1 and 614400"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.help_reports": {
-      "name": "help_reports",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "client_key": {
-          "name": "client_key",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'received'"
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "weight": {
-          "name": "weight",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "topic": {
-          "name": "topic",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "details": {
-          "name": "details",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_message_at": {
-          "name": "last_message_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "help_reports_state_idx": {
-          "name": "help_reports_state_idx",
-          "columns": [
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_message_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "help_reports_user_id_users_id_fk": {
-          "name": "help_reports_user_id_users_id_fk",
-          "tableFrom": "help_reports",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "help_reports_once": {
-          "name": "help_reports_once",
-          "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "client_key"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "help_reports_shape": {
-          "name": "help_reports_shape",
-          "value": "\"help_reports\".\"kind\" in ('problem','idea') and \"help_reports\".\"state\" in ('received','working','fixed') and length(\"help_reports\".\"body\") between 1 and 4000 and (\"help_reports\".\"weight\" is null or \"help_reports\".\"weight\" in ('little','going','stuck'))\n    and (\"help_reports\".\"topic\" is null or \"help_reports\".\"topic\" in ('people','services','events','giving','newsletter','community','other')) and (\"help_reports\".\"details\" is null or pg_column_size(\"help_reports\".\"details\") <= 2000)"
         }
       },
       "isRLSEnabled": false
@@ -47703,6 +47114,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "email_hint": {
+          "name": "email_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -47717,43 +47134,43 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "newsletter_preference_tokens_tenant_id_subscriber_id_newsletter_subscribers_tenant_id_id_fk": {
           "name": "newsletter_preference_tokens_tenant_id_subscriber_id_newsletter_subscribers_tenant_id_id_fk",
           "tableFrom": "newsletter_preference_tokens",
-          "tableTo": "newsletter_subscribers",
           "columnsFrom": [
             "tenant_id",
             "subscriber_id"
           ],
+          "tableTo": "newsletter_subscribers",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "newsletter_preference_tokens_tenant_id_list_id_subscriber_id_newsletter_subscriptions_tenant_id_list_id_subscriber_id_fk": {
           "name": "newsletter_preference_tokens_tenant_id_list_id_subscriber_id_newsletter_subscriptions_tenant_id_list_id_subscriber_id_fk",
           "tableFrom": "newsletter_preference_tokens",
-          "tableTo": "newsletter_subscriptions",
           "columnsFrom": [
             "tenant_id",
             "list_id",
             "subscriber_id"
           ],
+          "tableTo": "newsletter_subscriptions",
           "columnsTo": [
             "tenant_id",
             "list_id",
             "subscriber_id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -53591,39 +53008,60 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {
+        "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk": {
+          "name": "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk",
+          "tableFrom": "service_shared_parts",
+          "columnsFrom": [
+            "tenant_id",
+            "file_id"
+          ],
+          "tableTo": "files",
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
         "service_shared_parts_tenant_id_service_id_services_tenant_id_id_fk": {
           "name": "service_shared_parts_tenant_id_service_id_services_tenant_id_id_fk",
           "tableFrom": "service_shared_parts",
-          "tableTo": "services",
           "columnsFrom": [
             "tenant_id",
             "service_id"
           ],
+          "tableTo": "services",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "service_shared_parts_tenant_id_role_id_volunteer_roles_tenant_id_id_fk": {
           "name": "service_shared_parts_tenant_id_role_id_volunteer_roles_tenant_id_id_fk",
           "tableFrom": "service_shared_parts",
-          "tableTo": "volunteer_roles",
           "columnsFrom": [
             "tenant_id",
             "role_id"
           ],
+          "tableTo": "volunteer_roles",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -58859,16 +58297,16 @@
             },
             {
               "expression": "coalesce(\"invited_member_id\", '')",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"volunteer_invitations\".\"status\" = 'pending'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"volunteer_invitations\".\"status\" = 'pending'",
+          "concurrently": false
         },
         "volunteer_invitations_email_idx": {
           "name": "volunteer_invitations_email_idx",
@@ -58881,66 +58319,66 @@
             }
           ],
           "isUnique": false,
-          "where": "\"volunteer_invitations\".\"status\" = 'pending'",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"volunteer_invitations\".\"status\" = 'pending'",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "volunteer_invitations_created_by_users_id_fk": {
           "name": "volunteer_invitations_created_by_users_id_fk",
           "tableFrom": "volunteer_invitations",
-          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "volunteer_invitations_accepted_by_users_id_fk": {
           "name": "volunteer_invitations_accepted_by_users_id_fk",
           "tableFrom": "volunteer_invitations",
-          "tableTo": "users",
           "columnsFrom": [
             "accepted_by"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "volunteer_invitations_invited_member_id_users_id_fk": {
           "name": "volunteer_invitations_invited_member_id_users_id_fk",
           "tableFrom": "volunteer_invitations",
-          "tableTo": "users",
           "columnsFrom": [
             "invited_member_id"
           ],
+          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "volunteer_invitations_role_fk": {
           "name": "volunteer_invitations_role_fk",
           "tableFrom": "volunteer_invitations",
-          "tableTo": "volunteer_roles",
           "columnsFrom": [
             "tenant_id",
             "role_id"
           ],
+          "tableTo": "volunteer_roles",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -58955,10 +58393,10 @@
       "uniqueConstraints": {
         "volunteer_invitations_token": {
           "name": "volunteer_invitations_token",
-          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -59477,10 +58915,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"volunteer_slots\".\"service_id\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"volunteer_slots\".\"service_id\" is not null",
+          "concurrently": false
         },
         "volunteer_slot_date": {
           "name": "volunteer_slot_date",
@@ -59505,56 +58943,56 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "volunteer_slots_tenant_id_service_id_services_tenant_id_id_fk": {
           "name": "volunteer_slots_tenant_id_service_id_services_tenant_id_id_fk",
           "tableFrom": "volunteer_slots",
-          "tableTo": "services",
           "columnsFrom": [
             "tenant_id",
             "service_id"
           ],
+          "tableTo": "services",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         },
         "volunteer_slots_tenant_id_role_id_volunteer_roles_tenant_id_id_fk": {
           "name": "volunteer_slots_tenant_id_role_id_volunteer_roles_tenant_id_id_fk",
           "tableFrom": "volunteer_slots",
-          "tableTo": "volunteer_roles",
           "columnsFrom": [
             "tenant_id",
             "role_id"
           ],
+          "tableTo": "volunteer_roles",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "volunteer_slots_tenant_id_event_id_events_tenant_id_id_fk": {
           "name": "volunteer_slots_tenant_id_event_id_events_tenant_id_id_fk",
           "tableFrom": "volunteer_slots",
-          "tableTo": "events",
           "columnsFrom": [
             "tenant_id",
             "event_id"
           ],
+          "tableTo": "events",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -59569,12 +59007,12 @@
       "uniqueConstraints": {
         "volunteer_slot_role": {
           "name": "volunteer_slot_role",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id",
             "role_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
@@ -60893,6 +60331,618 @@
         "workspace_audience": {
           "name": "workspace_audience",
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.help_issue_votes": {
+      "name": "help_issue_votes",
+      "schema": "",
+      "columns": {
+        "issue_id": {
+          "name": "issue_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "help_issue_votes_issue_id_help_issues_id_fk": {
+          "name": "help_issue_votes_issue_id_help_issues_id_fk",
+          "tableFrom": "help_issue_votes",
+          "tableTo": "help_issues",
+          "columnsFrom": [
+            "issue_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "help_issue_votes_user_id_users_id_fk": {
+          "name": "help_issue_votes_user_id_users_id_fk",
+          "tableFrom": "help_issue_votes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "help_issue_votes_issue_id_user_id_pk": {
+          "name": "help_issue_votes_issue_id_user_id_pk",
+          "columns": [
+            "issue_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.help_issues": {
+      "name": "help_issues",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'received'"
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "help_issues_shape": {
+          "name": "help_issues_shape",
+          "value": "length(\"help_issues\".\"title\") between 1 and 200 and length(\"help_issues\".\"body\") <= 2000 and \"help_issues\".\"state\" in ('received','working','fixed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.help_messages": {
+      "name": "help_messages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "report_id": {
+          "name": "report_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_staff": {
+          "name": "from_staff",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "help_messages_report_idx": {
+          "name": "help_messages_report_idx",
+          "columns": [
+            {
+              "expression": "report_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "help_messages_report_id_help_reports_id_fk": {
+          "name": "help_messages_report_id_help_reports_id_fk",
+          "tableFrom": "help_messages",
+          "tableTo": "help_reports",
+          "columnsFrom": [
+            "report_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "help_messages_author_id_users_id_fk": {
+          "name": "help_messages_author_id_users_id_fk",
+          "tableFrom": "help_messages",
+          "tableTo": "users",
+          "columnsFrom": [
+            "author_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "help_messages_body": {
+          "name": "help_messages_body",
+          "value": "length(\"help_messages\".\"body\") <= 4000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.help_news": {
+      "name": "help_news",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "picture": {
+          "name": "picture",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "help_news_shape": {
+          "name": "help_news_shape",
+          "value": "length(\"help_news\".\"title\") between 1 and 200 and length(\"help_news\".\"body\") <= 2000 and (\"help_news\".\"picture\" is null or \"help_news\".\"picture\" ~ '^[A-Za-z]{1,40}$')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.help_notices": {
+      "name": "help_notices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "report_id": {
+          "name": "report_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "read_at": {
+          "name": "read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "help_notices_user_idx": {
+          "name": "help_notices_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "help_notices_user_id_users_id_fk": {
+          "name": "help_notices_user_id_users_id_fk",
+          "tableFrom": "help_notices",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "help_notices_report_id_help_reports_id_fk": {
+          "name": "help_notices_report_id_help_reports_id_fk",
+          "tableFrom": "help_notices",
+          "tableTo": "help_reports",
+          "columnsFrom": [
+            "report_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "help_notices_kind": {
+          "name": "help_notices_kind",
+          "value": "\"help_notices\".\"kind\" in ('answer','state')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.help_pictures": {
+      "name": "help_pictures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "report_id": {
+          "name": "report_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "help_pictures_report_idx": {
+          "name": "help_pictures_report_idx",
+          "columns": [
+            {
+              "expression": "report_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "help_pictures_report_id_help_reports_id_fk": {
+          "name": "help_pictures_report_id_help_reports_id_fk",
+          "tableFrom": "help_pictures",
+          "tableTo": "help_reports",
+          "columnsFrom": [
+            "report_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "help_pictures_size": {
+          "name": "help_pictures_size",
+          "value": "\"help_pictures\".\"bytes\" is null or octet_length(\"help_pictures\".\"bytes\") between 1 and 614400"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.help_reports": {
+      "name": "help_reports",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_key": {
+          "name": "client_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'received'"
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weight": {
+          "name": "weight",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "topic": {
+          "name": "topic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "details": {
+          "name": "details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_message_at": {
+          "name": "last_message_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "help_reports_state_idx": {
+          "name": "help_reports_state_idx",
+          "columns": [
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_message_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "help_reports_user_id_users_id_fk": {
+          "name": "help_reports_user_id_users_id_fk",
+          "tableFrom": "help_reports",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "help_reports_once": {
+          "name": "help_reports_once",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id",
+            "client_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "help_reports_shape": {
+          "name": "help_reports_shape",
+          "value": "\"help_reports\".\"kind\" in ('problem','idea') and \"help_reports\".\"state\" in ('received','working','fixed') and length(\"help_reports\".\"body\") between 1 and 4000 and (\"help_reports\".\"weight\" is null or \"help_reports\".\"weight\" in ('little','going','stuck'))\n    and (\"help_reports\".\"topic\" is null or \"help_reports\".\"topic\" in ('people','services','events','giving','newsletter','community','other')) and (\"help_reports\".\"details\" is null or pg_column_size(\"help_reports\".\"details\") <= 2000)"
         }
       },
       "isRLSEnabled": false

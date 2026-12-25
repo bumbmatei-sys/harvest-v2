@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Ic, Section, type IconName } from "./ui";
 import { SheetButton, useCommunityPhone, type SheetName } from "./phone-chrome";
+import { EmptyState } from "@/components/empty-state";
 import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { publicCoverSrc, publicPath } from "@/lib/catalog";
 import { communityPhone } from "@/lib/theme-registry";
@@ -69,9 +70,12 @@ export function ProductsScreen({ name }: { name: string }) {
   const [query, setQuery] = React.useState(""), [kind, setKind] = React.useState<"all" | ShelfItem["kind"]>("all");
   if (!phone) return null;
   const rows = phone.products.filter((item) => (kind === "all" || item.kind === kind) && item.title.toLowerCase().includes(query.toLowerCase()));
+  // With nothing attached at all there is nothing to search or filter: the drawing, and the way to attach for those who may.
+  const none = phone.products.length === 0;
   return <div className="cp cp-main" data-community-products="">
     <div className="cp-between"><h1 className="cp-h1">{t("title")}</h1>{phone.manage && <SheetButton sheet="manage" className="cp-btn cp-secondary"><Ic name="edit" />{t("manage")}</SheetButton>}</div>
     <p className="cp-p cp-sub">{t("subtitle", { name })}</p>
+    {none ? <EmptyState illustration="emptyProducts" title={t("empty")} action={phone.manage ? <SheetButton sheet="manage" className="cp-btn cp-primary cp-full" style={{ borderRadius: 999 }}><Ic name="plus" />{t("attach")}</SheetButton> : undefined} /> : <>
     <div className="cp-search"><Ic name="search" /><input className="cp-field" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
     <div className="cp-scroll" role="group" aria-label={t("types")}>{(["all", "course", "download"] as const).map((value) =>
       <button key={value} type="button" className={cn("cp-btn cp-chip", kind === value && "cp-active")} aria-pressed={kind === value} onClick={() => setKind(value)}>{t(`kinds.${value}`)}</button>)}</div>
@@ -81,6 +85,7 @@ export function ProductsScreen({ name }: { name: string }) {
         <small className="cp-small">{text.meta(item)}</small><Price item={item} /></span><Ic name="right" /></SheetButton>)}</div>
       : <div className="cp-card cp-empty"><Ic name="box" /><h3 className="cp-h3">{t("noMatch")}</h3><p className="cp-p">{t("noMatchBody")}</p></div>}
     {phone.manage && <SheetButton sheet="manage" className="cp-btn cp-secondary cp-full"><Ic name="plus" />{t("attach")}</SheetButton>}
+    </>}
   </div>;
 }
 
