@@ -16,20 +16,6 @@ import { pdfjs } from "@/lib/pdf-client";
 const pageLimit = 300;
 const zooms = [1, 1.5, 2];
 
-<<<<<<< HEAD
-=======
-let worker: Worker | null = null;
-/** pdf.js with its worker served from Harvest's own address (bundled by the build, never a CDN). One worker for the page's lifetime. */
-export async function pdfjs() {
-  const lib = await import("pdfjs-dist");
-  if (!worker) {
-    worker = new Worker(new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url), { type: "module" });
-    lib.GlobalWorkerOptions.workerPort = worker;
-  }
-  return lib;
-}
-
->>>>>>> 30601be1ab71147bb9bdd5009e54c82ae7a17408
 type Size = { width: number; height: number };
 
 /** One page: a placeholder of the page's shape, drawn into a canvas once it comes near the screen, again when the width or zoom changes. */
