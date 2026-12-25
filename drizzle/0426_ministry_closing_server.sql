@@ -1,4 +1,4 @@
--- U10-10, the server's remaining paths. Closing lets go of the ministry's Google and Microsoft accounts, cancels its upcoming events (marked, so the owner
+-- U10-10, the server's remaining paths. Closing lets go of the ministry's Google, Microsoft, social and ad accounts, cancels its upcoming events (marked, so the owner
 -- can put them back one by one after an undo), tells guests, owners and admins in the app, asks a person nothing and gives no join link, registration or
 -- check-in pass. Keeping it needs no typed name, and it no longer holds its only owner's account. Nothing is sent and nothing is erased.
 ALTER TABLE "event_notices" DROP CONSTRAINT "event_notice_kind";--> statement-breakpoint
@@ -15,20 +15,38 @@ BEGIN
   END IF;
   EXECUTE pg_catalog.replace(def, p_anchor, p_new);
 END $$;--> statement-breakpoint
--- The connections and half-made connections go on day 0. The triggers of 0350 note each account, and the release job disconnects it at the provider,
+-- Connected accounts and half-made connections go on day 0. Each is noted and disconnected at the provider by the release jobs,
 -- again until the provider confirms. Keeping the ministry does not bring them back: they are linked again.
 CREATE FUNCTION public.ministry_closing_office() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE previous text := coalesce(current_setting('app.office_release', true), '');
+DECLARE previous text := coalesce(current_setting('app.office_release', true), ''); prior_definer text := coalesce(current_setting('app.social_definer', true), '');
+  prior_exempt text := coalesce(current_setting('app.closing_exempt', true), ''); released jsonb;
 BEGIN
   PERFORM set_config('app.office_release', 'on', true);
+  PERFORM set_config('app.social_definer', 'on', true);
+  PERFORM set_config('app.closing_exempt', 'on', true);
+  -- What will need linking again if the ministry is kept: the kind and network only, never an address or a name.
+  SELECT coalesce(jsonb_agg(DISTINCT x.account), '[]'::jsonb) INTO released FROM (
+    SELECT jsonb_build_object('type', c.kind, 'platform', c.platform) AS account FROM public.office_connections c WHERE c.tenant_id = NEW.tenant_id AND c.platform IS NOT NULL
+    UNION ALL SELECT jsonb_build_object('type', 'social', 'platform', s.platform) FROM public.social_connections s WHERE s.tenant_id = NEW.tenant_id AND s.status <> 'revoked') x;
   DELETE FROM public.office_connect_attempts WHERE tenant_id = NEW.tenant_id;
   DELETE FROM public.office_connections WHERE tenant_id = NEW.tenant_id AND platform IS NOT NULL;
+  -- Social, blog and ad accounts, as a disconnect asked for here: the posting worker tells the provider (0369).
+  UPDATE public.social_connections SET status = 'revoked', health_code = 'removed_by_ministry', version = version + 1, updated_at = now()
+    WHERE tenant_id = NEW.tenant_id AND status <> 'revoked';
+  -- Only for a closing asked for now, not one replayed after a restore.
+  IF released <> '[]'::jsonb AND nullif(current_setting('app.tenant_id', true), '') = NEW.tenant_id::text THEN
+    INSERT INTO public.audit_logs (tenant_id, actor_id, action, target_id, metadata)
+      VALUES (NEW.tenant_id, NEW.closed_by, 'ministry.close_accounts', NEW.tenant_id::text, jsonb_build_object('accounts', released));
+  END IF;
+  PERFORM set_config('app.closing_exempt', prior_exempt, true);
+  PERFORM set_config('app.social_definer', prior_definer, true);
   PERFORM set_config('app.office_release', previous, true);
-  RETURN NULL;
+  RETURN NEW;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.ministry_closing_office() FROM PUBLIC, harvest_app;--> statement-breakpoint
-CREATE TRIGGER ministry_closing_office AFTER INSERT ON public.ministry_closings FOR EACH ROW EXECUTE FUNCTION public.ministry_closing_office();--> statement-breakpoint
+-- Before the closing row exists: from then on the social definer policy (0364) shows none of this ministry's connections, not even to this.
+CREATE TRIGGER ministry_closing_office BEFORE INSERT ON public.ministry_closings FOR EACH ROW EXECUTE FUNCTION public.ministry_closing_office();--> statement-breakpoint
 -- A ministry that is closing asks nobody anything, and an old question cannot be answered.
 DO $$ BEGIN
   PERFORM pg_temp.closing_patch('public.followup_offers_mine()', $a$IF public.followup_offer_path(o.tenant_id, o.kind, o.target_id) IS NOT NULL$a$,

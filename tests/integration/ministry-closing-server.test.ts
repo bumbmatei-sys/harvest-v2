@@ -73,3 +73,24 @@ it("no longer holds its only owner's account once it is closing", async () => {
   // The ministry is still closing, and stays on its way to being erased.
   expect(await count("ministry_closings where tenant_id = $1", [people.tenant])).toBe(1);
 });
+
+it("lets go of social and ad accounts too, noting each for the provider and what to link again", async () => {
+  // The other ministry: the first one's owner deleted their account above.
+  const owner = people.outsider, tenant = people.other, connection = randomUUID(), client = await f.admin.connect();
+  try {
+    await client.query("begin");
+    await client.query("select set_config('app.user_id', $1, true)", [owner]);
+    await client.query(`insert into social_connections(tenant_id,id,provider,platform,external_account_ref,display_name,credential_envelope,created_by)
+      values ($1,$2,'fake','instagram','closing-instagram','Synthetic page','{"version":1,"keyId":"k","binding":"b","iv":"i","tag":"t","ciphertext":"c"}',$3)`, [tenant, connection, owner]);
+    await client.query("commit");
+  } finally { client.release(); }
+  const own = (await f.admin.query("select name from workspaces where tenant_id = $1", [tenant])).rows[0].name as string;
+  await closeMinistry(f.db, owner, tenant, new Date(), { name: own });
+  expect((await f.admin.query("select status, health_code from social_connections where id = $1", [connection])).rows).toEqual([{ status: "revoked", health_code: "removed_by_ministry" }]);
+  expect(await count("social_releases where external_account_ref = 'closing-instagram'")).toBe(1);
+  const [row] = (await f.admin.query("select metadata from audit_logs where tenant_id = $1 and action = 'ministry.close_accounts' order by created_at desc limit 1", [tenant])).rows;
+  expect(row.metadata.accounts).toEqual(expect.arrayContaining([{ type: "social", platform: "instagram" }, { type: "files", platform: "google" }]));
+  expect(row.metadata.accounts).toHaveLength(2);
+  await keepMinistry(f.db, owner, tenant, new Date());
+  expect((await f.admin.query("select status from social_connections where id = $1", [connection])).rows).toEqual([{ status: "revoked" }]);
+});
