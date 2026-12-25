@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { deploySiteAddressVars } from "../src/lib/site-address";
-import { parseSender, readEmailProvider } from "../src/server/email-provider";
+import { parseSender, replyAddress, readEmailProvider } from "../src/server/email-provider";
 
 // CF-08 (prepared, not activated): writes the Wrangler config for the PRODUCTION Worker from cloudflare/production.json
 // (IDs and names only, no secrets), and the config for deploying the pre-built bundle. Mirrors
@@ -47,6 +47,11 @@ export function productionConfig(production: Settings, staging: Settings) {
   const from = read(production, "CF08_PRODUCTION_EMAIL_FROM", /^[^\n<>@]*<?[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}>?$/i);
   const fromHost = /@([a-z0-9.-]+)>?$/i.exec(from)?.[1]?.toLowerCase() ?? "";
   if (reservedHost.test(fromHost)) throw new Error("Set CF08_PRODUCTION_EMAIL_FROM to the verified production sender");
+  // Where replies go: its own optional setting, never a placeholder or test host.
+  const replySetting = production.CF08_PRODUCTION_EMAIL_REPLY_TO ?? "";
+  let reply: string | undefined;
+  try { reply = replyAddress(typeof replySetting === "string" ? replySetting : "invalid"); } catch { throw new Error("Invalid production setting CF08_PRODUCTION_EMAIL_REPLY_TO"); }
+  if (reply && reservedHost.test(reply.slice(reply.lastIndexOf("@") + 1).toLowerCase())) throw new Error("Invalid production setting CF08_PRODUCTION_EMAIL_REPLY_TO");
   // Founder decision 11 Dec: Cloudflare Email Service sends transactional mail, Resend is the backup. The binding is
   // declared now; sending through it stays off until CF08_PRODUCTION_EMAIL_PROVIDER is "cloudflare" (runbook:
   // docs/runbooks/email-sending.md). Unset means "resend".
@@ -78,7 +83,7 @@ export function productionConfig(production: Settings, staging: Settings) {
       HARVEST_ENV: "production", BETTER_AUTH_URL: origin, HARVEST_PRODUCTION_ORIGIN: origin,
       ...siteVars,
       APP_DATABASE_NAME: read(production, "CF08_PRODUCTION_DATABASE", /^[a-zA-Z0-9_-]+$/), EMAIL_FROM: from,
-      EMAIL_PROVIDER: provider, NEXT_TELEMETRY_DISABLED: "1", HARVEST_PUBLIC_REPORTS: reports,
+      EMAIL_PROVIDER: provider, ...(reply ? { EMAIL_REPLY_TO: reply } : {}), NEXT_TELEMETRY_DISABLED: "1", HARVEST_PUBLIC_REPORTS: reports,
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
     r2_buckets: [{ binding: "FILES", bucket_name: bucket }],
