@@ -183,7 +183,7 @@ function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
   // A save that left with the page may land after the next page is drawn: what was chosen is remembered here until it is answered.
   const left = `harvest:people-features:${ministry.tenantId}`, inFlight = useRef<Partial<typeof shown>>({}), shownRef = useRef(shown);
   useEffect(() => { shownRef.current = shown; }, [shown]);
-  const refresh = router.refresh;
+  const refresh = router.refresh, chosen = useRef(false);
   useEffect(() => {
     const kept = sessionStorage.getItem(left);
     if (!kept) return;
@@ -192,7 +192,9 @@ function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
     // Then read what is stored, once the save has had time to land.
     const timer = setTimeout(() => void fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { cache: "no-store" }).then((response) => response.ok ? response.json() as Promise<typeof shown> : null).then((stored) => {
       if (!live || !stored) return;
-      sessionStorage.removeItem(left); setShown(stored); refresh();
+      // A switch pressed meanwhile is newer than what was read: it stays, with its own save and its own remembered value.
+      if (!chosen.current) { sessionStorage.removeItem(left); setShown(stored); }
+      refresh();
     }).catch(() => undefined), 1500);
     return () => { live = false; clearTimeout(timer); };
   }, [left, ministry.tenantId, refresh]);
@@ -220,6 +222,7 @@ function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
     return true;
   });
   function change(key: "organizations" | "pipelines", value: boolean) {
+    chosen.current = true;
     shownRef.current = { ...shownRef.current, [key]: value };
     setShown((current) => ({ ...current, [key]: value }));
     waiting.current = { ...waiting.current, [key]: value };
