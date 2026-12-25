@@ -342,8 +342,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     </ToolScreen>
 
     <ResponsivePanel open={filtering} onOpenChange={filtersOpen} title={t("filters")} name="data-church-filters" footer={<div className="grid grid-cols-2 gap-3">
-      <Button type="button" variant="outline" className="min-h-11" disabled={!narrowedBy} onClick={() => pick({})}>{t("reset")}</Button>
-      <Button type="button" className="min-h-11" onClick={() => filtersOpen(false)}>{t("done")}</Button>
+      <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={!narrowedBy} onClick={() => pick({})}>{t("clear")}</Button>
+      <Button type="button" className="min-h-11 rounded-full" onClick={() => filtersOpen(false)}>{t("showResults")}</Button>
     </div>}>
       <div className="flex flex-col gap-4">
         <Field><FieldLabel htmlFor="churches-denomination">{t("denomination")}</FieldLabel>

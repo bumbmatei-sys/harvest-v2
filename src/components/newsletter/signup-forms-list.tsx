@@ -100,7 +100,7 @@ export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailabl
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {!hostedAvailable && <Alert data-hosted-unavailable><AlertDescription>{t("list.unavailable")}</AlertDescription></Alert>}
     {forms.length === 0
-      ? <EmptyState illustration="emptyList" title={t("list.emptyTitle")} description={t("list.emptyBody")} action={<Button type="button" className="min-h-11" onClick={open}><Plus aria-hidden="true" />{t("list.new")}</Button>} />
+      ? <EmptyState className="lg:border-0" illustration="emptyList" title={t("list.emptyTitle")} description={t("list.emptyBody")} action={<Button type="button" className="min-h-11" onClick={open}><Plus aria-hidden="true" />{t("list.new")}</Button>} />
       : <section className="space-y-3">
         <div className="relative min-w-52 max-w-sm phone-list:hidden"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input className="min-h-11 ps-9" type="search" aria-label={t("list.search")} placeholder={t("list.search")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>

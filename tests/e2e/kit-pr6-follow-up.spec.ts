@@ -42,7 +42,8 @@ async function tappable(locator: ReturnType<Page["locator"]>) {
   }
 }
 const userId = async (page: Page) => ((await (await page.request.get("/api/auth/get-session")).json()).user.id as string);
-const caseLinks = (page: Page) => page.getByRole("link", { name: /^Case [0-9A-F]{8}$/ });
+// A case is named by its person (for whoever may open the contact) and its code.
+const caseLinks = (page: Page) => page.getByRole("link", { name: /Case [0-9A-F]{8}$/ });
 const nav = (page: Page) => page.getByRole("navigation", { name: "Ministry navigation" });
 
 test("follow-up queue and case: owner, assigned member, other member and viewer each see what the server allows", async ({ page, browser }) => {
@@ -78,7 +79,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await states.getByRole("link", { name: "Needs assignment" }).click();
       await expect(page).toHaveURL(/state=awaiting_assignment/);
       await expect(caseLinks(page)).toHaveCount(1);
-      await expect(page.getByRole("link", { name: `Case ${reference(c2.id)}`, exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: new RegExp(`Case ${reference(c2.id)}$`) })).toBeVisible();
       await states.getByRole("link", { name: "No response" }).click();
       await expect(page.getByText("No cases in this state").filter({ visible: true })).toBeVisible();
       await page.getByRole("link", { name: "Show all cases" }).click();
@@ -90,7 +91,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
 
     await test.step("owner assigns a waiting case from the detail page", async () => {
       await page.goto(`${queue}/${c2.id}`);
-      await expect(page.getByRole("heading", { level: 1, name: `Case ${reference(c2.id)}` })).toBeVisible();
+      await expect(page.getByText(`Case ${reference(c2.id)}`, { exact: true }).filter({ visible: true }).first()).toBeVisible();
       await expect(page.getByRole("list", { name: "Case progress" }).locator('[aria-current="step"]')).toContainText("Needs assignment");
       await expect(page.getByRole("link", { name: "Open contact" })).toHaveAttribute("href", `${root}/crm/people/${c2.contactId}`);
       await expect(page.getByRole("list", { name: "Case events" }).getByRole("listitem")).toHaveCount(2);
@@ -112,7 +113,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       // Phone list (M4b): the state tabs are the PhoneListHead filter chips (links) below 1024px.
       await expect(m.getByRole("navigation", { name: "Filter by state" }).getByRole("link")).toHaveText(["All", "Assigned", "Attempted", "No response", "Connected"]);
       await m.goto(`${queue}/${c0.id}`);
-      await expect(m.getByRole("heading", { level: 1, name: `Case ${reference(c0.id)}` })).toBeVisible();
+      await expect(m.getByText(`Case ${reference(c0.id)}`, { exact: true }).filter({ visible: true }).first()).toBeVisible();
       await expect(m.getByRole("button", { name: "Mark attempted" })).toBeVisible();
       for (const name of ["Withdraw", "Unassign", "Close case", "Ready for assignment"]) await expect(m.getByRole("button", { name, exact: true })).toHaveCount(0);
       await expect(m.getByLabel("Assign to")).toHaveCount(0);
@@ -204,7 +205,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       if (width < 1024) { await tall(page.getByRole("button", { name: "Open cases" })); await tappable(page.getByRole("navigation", { name: "Filter by state" }).getByRole("link")); }
       await audit(page, `queue ${label}`); await shot(page, "queue");
       await page.goto(`${queue}/${c2.id}`);
-      await expect(page.getByRole("heading", { level: 1, name: `Case ${reference(c2.id)}` })).toBeVisible();
+      await expect(page.getByText(`Case ${reference(c2.id)}`, { exact: true }).filter({ visible: true }).first()).toBeVisible();
       if (width < 1024) await tall(page.locator("main").getByRole("button"));
       if (width < 640) await expect(page.getByText(/Step \d of \d/)).toBeVisible();
       await audit(page, `case ${label}`); await shot(page, "case");
@@ -212,7 +213,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
     await member1.page.setViewportSize({ width: 360, height: 900 });
     for (const mode of ["light", "dark"] as const) {
       await member1.page.goto(`${queue}/${c0.id}`); await setMode(member1.page, mode);
-      await expect(member1.page.getByRole("heading", { level: 1, name: `Case ${reference(c0.id)}` })).toBeVisible();
+      await expect(member1.page.getByText(`Case ${reference(c0.id)}`, { exact: true }).filter({ visible: true }).first()).toBeVisible();
       await tall(member1.page.locator("main").getByRole("button"));
       await audit(member1.page, `member case ${mode}`);
       await member1.page.goto(queue); await expect(caseLinks(member1.page)).toHaveCount(2); await audit(member1.page, `member queue ${mode}`);

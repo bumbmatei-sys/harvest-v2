@@ -26,7 +26,7 @@ export function QuickCreateHost({ create, ministryName, onClose }: { create: Qui
   const t = useTranslations("QuickCreate");
   if (!create) return null;
   const { kind, tenantId } = create;
-  if (kind === "gift") return <QuickGift key={kind} tenantId={tenantId} ministryName={ministryName} onClose={onClose} />;
+  if (kind === "gift") return <QuickGift key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "document") return <QuickDocument key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "person") return <QuickPerson key={kind} tenantId={tenantId} onClose={onClose} />;
   if (kind === "expense") return <QuickExpense key={kind} tenantId={tenantId} onClose={onClose} />;

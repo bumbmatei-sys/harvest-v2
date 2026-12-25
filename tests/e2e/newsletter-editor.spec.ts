@@ -180,6 +180,8 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
   const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: /^Use / });
   if (await blank.count()) await blank.click();
   await expect(page.locator("[data-email-canvas]")).toBeVisible();
+  // Under the greeting a grey hint shows where to write; it is on the screen only.
+  await expect(page.locator("[data-news-hint]")).toHaveText("Write your news");
   // Nothing is said about saving on a new, untouched newsletter.
   await page.waitForTimeout(2500);
   await expect(page.locator("[data-save-status]")).toHaveText("");

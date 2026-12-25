@@ -1,6 +1,7 @@
 "use client";
 import { Globe, Hash, KeyRound, Mail, Receipt, ShieldCheck, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { ShowFirstSteps } from "@/components/home/show-first-steps";
 import { SettingsList } from "@/components/settings/settings-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAccountProfile } from "@/hooks/use-account-profile";
@@ -28,5 +29,6 @@ export function AccountPage({ accountId, onOpen }: { accountId?: string; onOpen:
       { id: "information", label: t("information"), rows: [{ id: "type", kind: "value", icon: UserRound, label: t("accountType"), value: t("personal") }, ...(accountId ? [{ id: "account-id", kind: "copy" as const, icon: Hash, label: t("accountId"), value: accountId }] : [])] },
     ]} />
     <p className="st-note">{t("note")}</p>
+    <ShowFirstSteps url="/api/account/first-steps" />
   </div>;
 }

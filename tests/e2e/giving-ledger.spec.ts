@@ -226,7 +226,7 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
     // Record gift sits with Add expense at the top, before the export.
     expect((await phone.getByRole("dialog").locator("a, button:not([data-slot=sheet-close])").allInnerTexts()).map((text) => text.trim()).filter(Boolean).slice(0, 2)).toEqual(["Add expense", "Record gift"]);
     await phone.getByRole("link", { name: "Record gift" }).click();
-    await expect(phone.getByRole("dialog", { name: "Record a gift" })).toBeVisible();
+    await expect(phone.getByRole("dialog", { name: "Record gift" })).toBeVisible();
     await phone.goto(`/workspaces/${tenant}/giving/ledger`);
     await phone.getByRole("button", { name: "More actions" }).click();
     await phone.getByRole("link", { name: "By project" }).click();

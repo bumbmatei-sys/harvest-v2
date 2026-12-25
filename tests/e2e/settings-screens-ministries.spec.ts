@@ -31,7 +31,7 @@ for (const scheme of ["light", "dark"] as const) {
     await signIn(page);
     const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
     await open(page, tenant, "ministries");
-    await expect(content(page).getByText("Your personal account belongs to you, even when you serve in several ministries.")).toBeVisible();
+    await expect(content(page).locator(".st-intro")).toHaveCount(0);
     await expect(content(page).getByRole("button", { name: /^Grace Community Church/ })).toContainText("Owner");
     await audit(page, "ministries", scheme);
     await content(page).getByRole("button", { name: /^Grace Community Church/ }).click();

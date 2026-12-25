@@ -51,6 +51,10 @@ test("a new gift or expense never shows a currency before the ministry's own is 
     await page.locator(`[data-create-kind="${kind}"]`).click();
     const form = page.locator(`[data-quick-create="${kind}"]`);
     await expect(form.getByLabel("Currency")).toHaveValue("");
+    // Everything else that is required is filled, so only the currency holds the button back.
+    await form.getByLabel(/^Amount/).fill("10");
+    if (kind === "gift") await form.getByRole("checkbox").check();
+    else await form.getByLabel("Category").fill("Printing");
     await expect(form.getByRole("button", { name: save, exact: true })).toBeDisabled();
     const place = async () => Math.round((await form.getByLabel("Currency").boundingBox())!.y);
     const before = await place();

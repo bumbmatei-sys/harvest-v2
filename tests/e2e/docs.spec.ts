@@ -75,7 +75,9 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   await page.getByLabel("Folder name").fill("  sermons ");
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "A folder with this name already exists here." })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  // The shared drawer asks before throwing away what was typed.
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
   await page.getByRole("link", { name: "Sermons" }).click();
   await expect(page).toHaveURL(/folder=/);
   await expect(page.getByRole("navigation", { name: "Location" }).getByText("Sermons")).toBeVisible();

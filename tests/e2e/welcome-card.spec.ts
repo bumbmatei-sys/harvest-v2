@@ -4,8 +4,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as check, test, type Page } from "./helpers/test";
 import { signIn, origin } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { readFile } from "node:fs/promises";
+import { Client } from "pg";
 
-// The one-time welcome card on a new person's Home: one line, three ways to start, closed for good on the account. Pictures go to audit-shots; never committed.
+// The one-time welcome card on the Home of a person without First steps: one line, three ways to start, closed for good on the account. Pictures go to audit-shots; never committed.
 const expect = check.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
@@ -25,12 +27,30 @@ async function audit(page: Page, width: 390 | 1440) {
   await page.evaluate(() => { const html = document.documentElement; html.dataset.theme = "light"; html.classList.remove("dark"); });
 }
 
-test("a new person's Home has a welcome card that closes for good", async ({ page }) => {
+test("a person without First steps has a welcome card that closes for good", async ({ page }) => {
   test.setTimeout(600_000);
   await signIn(page, `welcome-card-${randomUUID()}@example.invalid`);
   expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Grace Member", locale: null, cityRegion: null } })).ok()).toBe(true);
 
+  // A new account gets First steps and never the welcome card beside it.
   await page.goto("/account/welcome");
+  await expect(page.locator("[data-first-steps]:visible")).toBeVisible();
+  await expect(page.locator("[data-home-welcome]")).toHaveCount(0);
+
+  // The card belongs to an account from before First steps: no state of it on the profile.
+  const { user } = await (await page.request.get("/api/auth/get-session")).json() as { user: { id: string } };
+  // As the person themself, on the run's own database: every run has this connection, with or without TEST_DATABASE_URL.
+  const db = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.database`, "utf8")).trim() });
+  await db.connect();
+  try {
+    await db.query("begin");
+    await db.query("select set_config('app.user_id', $1, true)", [user.id]);
+    expect((await db.query("update user_profiles set first_steps = null where user_id = $1", [user.id])).rowCount).toBe(1);
+    await db.query("commit");
+  } finally { await db.end(); }
+
+  await page.reload();
+  await expect(page.locator("[data-first-steps]")).toHaveCount(0);
   await expect(card(page)).toBeVisible();
   await expect(card(page).getByText("Welcome to Harvest", { exact: true })).toBeVisible();
   for (const name of ["Find a church", "Read the Bible", "Discover"]) await expect(card(page).getByRole("link", { name, exact: true }), name).toBeVisible();

@@ -35,4 +35,9 @@ export const campaignFollowUpTeamInput = z.object({ userId: z.string().min(1).ma
 export const followUpOpenInput = z.object({ limit: z.number().int().min(1).optional() }).strict();
 /** assigneeId null unassigns (back to awaiting_assignment). */
 export const followUpAssignInput = z.object({ assigneeId: z.string().min(1).max(200).nullable(), version: z.number().int().min(1) }).strict();
+/** What happens next on a case (0352). Both can be cleared. */
+export const followUpNextActions = ["call", "message", "meet"] as const;
+export type FollowUpNextAction = typeof followUpNextActions[number];
+export type FollowUpPlanned = { dueOn: string | null; nextAction: FollowUpNextAction | null };
+export const followUpPlanInput = z.object({ dueOn: z.iso.date().nullable(), nextAction: z.enum(followUpNextActions).nullable(), version: z.number().int().min(1) }).strict();
 export const followUpTransitionInput = z.object({ to: z.enum(followUpTransitionTargets), version: z.number().int().min(1) }).strict();

@@ -206,12 +206,12 @@ export async function createDoc(db: Database, user: string, workspace: string, r
 }
 
 /** Called with an authorized tenant transaction and docs:write permission. */
-export async function createDocInTenant(tx: Transaction, user: string, tenantId: string, input: { title: string; folderId?: string | null; wiki?: boolean; details?: string }) {
+export async function createDocInTenant(tx: Transaction, user: string, tenantId: string, input: { title: string; folderId?: string | null; wiki?: boolean; details?: string; content?: DocContent }) {
   if (input.folderId) await ensureFolder(tx, tenantId, input.folderId);
   const [count] = await tx.select({ n: sql<number>`count(*)` }).from(docs).where(eq(docs.tenantId, tenantId));
   if (Number(count.n) >= docLimits.docsPerMinistry) throw bad("Errors.docsLimitReached");
   const [row] = await tx.insert(docs).values({ tenantId, kind: "document", folderId: input.folderId ?? null, title: input.title, ownerId: user, wiki: input.wiki === true }).returning();
-  const page = await insertPage(tx, tenantId, row.id, user, { parentId: null, title: input.title, content: input.details ? paragraphs(input.details) : emptyContent() });
+  const page = await insertPage(tx, tenantId, row.id, user, { parentId: null, title: input.title, content: input.content ?? (input.details ? paragraphs(input.details) : emptyContent()) });
   await audit(tx, tenantId, user, "docs.doc.create", row.id);
   return { id: row.id, pageId: page.id };
 }

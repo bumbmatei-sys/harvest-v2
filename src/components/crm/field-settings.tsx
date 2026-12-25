@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -20,12 +20,12 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "./request";
-import { phoneFormDialog } from "@/lib/phone-form";
 
 export type SettingsField = { id: string; key: string; label: string; description: string; type: FieldType; required: boolean; options: FieldOption[]; relationTarget: ObjectType | null; archived: boolean; version: number };
 type DraftOption = FieldOption & { existing: boolean };
 
 function FieldDialog({ tenantId, objectType, field, open, onOpenChange }: { tenantId: string; objectType: ObjectType; field: SettingsField | null; open: boolean; onOpenChange: (value: boolean) => void }) {
+  const drawer = useTranslations("ComponentsPhoneDrawer");
   const t = useTranslations("Crm");
   const router = useRouter();
   const crmRequest = useCrmRequest();
@@ -58,9 +58,8 @@ function FieldDialog({ tenantId, objectType, field, open, onOpenChange }: { tena
     if (!result.ok) { setError(result.error); return; }
     onOpenChange(false); router.refresh();
   }
-  return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}>
-    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[480px]", phoneFormDialog)}>
-      <DialogHeader><DialogTitle>{field ? t("editFieldTitle", { field: field.label }) : t("newField")}</DialogTitle><DialogDescription>{field ? t("editFieldDescription") : t("newFieldDescription")}</DialogDescription></DialogHeader>
+  return <PhoneSheet open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}>
+    <PhoneSheetContent fit busy={busy} title={field ? t("editFieldTitle", { field: field.label }) : t("newField")} closeLabel={drawer("close")} className="overflow-y-auto" data-phone-form="">
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="field-label">{t("fieldLabel")}</FieldLabel>
@@ -68,7 +67,7 @@ function FieldDialog({ tenantId, objectType, field, open, onOpenChange }: { tena
         <Field className="gap-2"><FieldLabel htmlFor="field-key">{t("fieldKey")}</FieldLabel>
           <Input id="field-key" value={key} maxLength={40} pattern="[a-z][a-z0-9_]{0,39}" disabled={!!field} required={!field} className="font-mono text-xs" aria-describedby="field-key-help" onChange={(event) => { setKeyTouched(true); setKey(event.target.value); }} />
           <FieldDescription id="field-key-help">{t("fieldKeyHelp")}</FieldDescription></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4">
           <Field className="gap-2"><FieldLabel htmlFor="field-type">{t("fieldType")}</FieldLabel>
             <NativeSelect id="field-type" value={type} disabled={!!field} onChange={(event) => { setType(event.target.value as FieldType); setError(""); }} className="w-full">
               {fieldTypes.map((item) => <NativeSelectOption key={item} value={item}>{t(`fieldTypes.${item}`)}</NativeSelectOption>)}
@@ -88,13 +87,13 @@ function FieldDialog({ tenantId, objectType, field, open, onOpenChange }: { tena
           {field && <p className="text-xs text-muted-foreground">{t("optionsInUseHelp")}</p>}
         </fieldset>}
         <Field className="gap-2"><FieldLabel htmlFor="field-description">{t("description")} <span className="text-xs text-muted-foreground">{t("optional")}</span></FieldLabel>
-          <Textarea id="field-description" value={description} maxLength={280} onChange={(event) => setDescription(event.target.value)} className="min-h-16" /></Field>
+          <Textarea id="field-description" value={description} maxLength={280} onChange={(event) => setDescription(event.target.value)} className="min-h-16 resize-none" /></Field>
         <Label className="flex items-start gap-2 font-normal"><Checkbox checked={required} onCheckedChange={(value) => setRequired(value === true)} className="mt-0.5" />
           <span><span className="block text-sm">{t("requiredField")}</span><span className="block text-xs text-muted-foreground">{t("requiredFieldHelp")}</span></span></Label>
-        <DialogFooter><DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : field ? t("saveChanges") : t("createField")}</Button></DialogFooter>
+        <div><Button className="w-full" disabled={busy}>{busy ? t("saving") : field ? t("saveChanges") : t("createField")}</Button></div>
       </form>
-    </DialogContent>
-  </Dialog>;
+    </PhoneSheetContent>
+  </PhoneSheet>;
 }
 
 /** Field definitions for one object type. Owners and admins manage them; everyone else reads. */

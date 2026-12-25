@@ -5,6 +5,7 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, automationRuns, automationSteps, campaignLinks, campaigns, contacts, crmTasks, docs, followUpCases } from "../db/schema";
 import { automaticSteps, type AutomaticState, type AutomaticStep } from "../lib/automatic-steps";
 import { taskInput } from "../lib/crm-tasks";
+import type { DocContent } from "../lib/docs";
 import { zonedIsoDate } from "../lib/time-zone";
 import { createTaskInTenant } from "./crm-tasks";
 import { createDocInTenant } from "./docs";
@@ -18,7 +19,11 @@ import { withTenant } from "./tenancy";
 const stepInput = z.object({ step: z.enum(automaticSteps), enabled: z.boolean() }).strict();
 const PER_RUN = 20;
 /** The words a step writes into what it makes, in the language of whoever's screen ran it. */
-export type AutomaticWords = { followUpTask: string; reportTitle: (project: string) => string; reportOutline: string };
+export type AutomaticWords = { followUpTask: string; reportTitle: (project: string) => string; reportHeadings: string[] };
+/** Each part of the report under its own heading, with a line to write on. */
+const outline = (headings: string[]): DocContent => ({ type: "doc", content: headings.flatMap((text) => [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] }, { type: "paragraph" }]) });
+/** The ministry has no room for more of what a step makes: trying the rest would only fail the same way. */
+const full = (error: unknown) => error instanceof AccessError && (error.details?.reason === "plan_limit" || error.message === message("Errors.docsLimitReached"));
 
 /** The stored role, not the effective one: a helper with the Settings right reads as "admin" elsewhere, and is not one here. */
 const owners = <T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenantId: string, access: string) => Promise<T>) =>
@@ -125,7 +130,7 @@ async function runOne(db: Database, user: string, tenant: string, step: Automati
     const [project] = await tx.select({ name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, sourceId), isNull(campaigns.archivedAt)));
     if (!project) return;
     await once(tx, tenantId, step, sourceId, async () => {
-      const doc = await createDocInTenant(tx, user, tenantId, { title: words.reportTitle(project.name).slice(0, 200), details: words.reportOutline });
+      const doc = await createDocInTenant(tx, user, tenantId, { title: words.reportTitle(project.name).slice(0, 200), content: outline(words.reportHeadings) });
       await tx.insert(campaignLinks).values({ tenantId, campaignId: sourceId, docId: doc.id, createdBy: user });
       return doc.id;
     });
@@ -142,5 +147,9 @@ export async function runAutomaticSteps(db: Database, user: string, tenant: stri
     for (const step of automaticSteps) if (step !== "project_report" || docsEnabled()) for (const sourceId of await waiting(tx, tenantId, step)) list.push({ step, sourceId });
     return list;
   }).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; });
-  for (const { step, sourceId } of due) await runOne(db, user, tenant, step, sourceId, words).catch((error: unknown) => { console.error("automatic_step_failed", { step, message: error instanceof Error ? error.name : "unknown" }); });
+  const stopped = new Set<AutomaticStep>();
+  for (const { step, sourceId } of due) if (!stopped.has(step)) await runOne(db, user, tenant, step, sourceId, words).catch((error: unknown) => {
+    if (full(error)) stopped.add(step);
+    console.error("automatic_step_failed", { step, message: error instanceof Error ? error.name : "unknown" });
+  });
 }

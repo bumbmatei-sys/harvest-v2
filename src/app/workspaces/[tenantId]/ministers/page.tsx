@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AccessState } from "@/components/access-state";
 import { PhoneListHead } from "@/components/phone-nav/phone-list-head";
+import { servingPageLink } from "@/lib/site-address";
 import { MinisterDirectory } from "@/components/ministers/minister-directory";
 import { getDb } from "@/db/client";
 import { uuidInput } from "@/lib/contact-input";
@@ -23,6 +24,6 @@ export default async function WorkspaceMinisters({ params }: { params: Promise<{
   const t = await getTranslations("Ministers");
   return <PhoneListHead className="mx-auto w-full max-w-5xl space-y-4">
     <h1 className="text-2xl font-semibold max-lg:sr-only">{t("title")}</h1>
-    <MinisterDirectory base={`/api/workspaces/${tenantId}/ministers`} canShortlist={can(workspace.role, "contacts:write")} signInHref="/sign-in" fill="lg:-mb-6 lg:min-h-[calc(100dvh-8.75rem)]" />
+    <MinisterDirectory base={`/api/workspaces/${tenantId}/ministers`} canShortlist={can(workspace.role, "contacts:write")} serving={can(workspace.role, "volunteers:manage") ? { tenantId, link: servingPageLink() } : undefined} signInHref="/sign-in" fill="lg:-mb-6 lg:min-h-[calc(100dvh-8.75rem)]" />
   </PhoneListHead>;
 }

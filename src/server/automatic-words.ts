@@ -6,7 +6,7 @@ import { runAutomaticSteps, type AutomaticWords } from "./automatic-steps";
 export const automaticWords: AutomaticWords = {
   followUpTask: message("AutomaticSteps.made.followUpTask"),
   reportTitle: (project) => message("AutomaticSteps.made.reportTitle", { project }),
-  reportOutline: message("AutomaticSteps.made.reportOutline"),
+  reportHeadings: (["happened", "people", "money", "next"] as const).map((part) => message(`AutomaticSteps.made.reportHeadings.${part}`)),
 };
 
 /** For the screens that make what is due when they open (Tasks, Docs): only for an owner or admin, and never in the way of the screen. */
