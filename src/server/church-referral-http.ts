@@ -5,8 +5,8 @@ import { requireReferrals } from "./church-referrals";
 import { pgCode } from "./contacts";
 import { errorResponse, verifyOrigin } from "./http";
 import { AccessError } from "./permissions";
-import { assertFreshSignIn, staffRole } from "./platform/staff";
 import { readBoundedJson } from "./request-json";
+import { requireStaff } from "./platform/require-staff";
 
 type Identity = "user" | "optional" | "staff";
 
@@ -22,11 +22,8 @@ export async function referralResponse<T>(
     const session = await getAuth().api.getSession({ headers: request.headers });
     if (!session && identity !== "optional") throw new AccessError(401, message("Errors.signInToContinue"));
     const db = getDb();
-    if (identity === "staff") {
-      if (!session || !(await staffRole(db, session.user.id))) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
-      assertFreshSignIn(session.session.createdAt, new Date());
-    }
-    response = Response.json(await action(db, session?.user.id ?? null));
+    const work = () => action(db, session?.user.id ?? null);
+    response = Response.json(identity === "staff" ? await (await requireStaff(request, "answer")).run(work) : await work());
   } catch (error) {
     if (pgCode(error) === "P0429") {
       const now = new Date();

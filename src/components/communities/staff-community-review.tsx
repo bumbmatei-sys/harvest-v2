@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Check, Eye, EyeOff, Flag, MoreHorizontal, X } from "lucide-react";
 import { request } from "@/hooks/use-request";
-import { signOut as signOutDevice } from "@/lib/sign-out";
 import type { StaffCommunityReport } from "@/server/community-takedown";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -41,7 +40,7 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
   }
   const takedown = (r: StaffCommunityReport, hidden: boolean, reason?: string) =>
     act("/api/platform/communities/takedowns", { targetType: r.targetType, targetId: r.targetId, hidden, ...(reason ? { reason } : {}) }, t(hidden ? "hiddenDone" : "restoredDone"));
-  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fcommunities"); }
+  const signInAgain = () => window.location.replace("/platform/check?next=%2Fplatform%2Fcommunities");
   const name = (r: StaffCommunityReport) => r.community ?? t("unknown");
 
   const columns: DataTableColumn[] = [
@@ -61,7 +60,8 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
     reason: tr(`reasons.${r.reason as "other"}`), note: r.note ? <span className="break-words">{r.note}</span> : t("none"),
     reported: format.dateTime(new Date(r.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }),
     visibility: <StatusBadge tone={r.hidden ? "danger" : "success"} label={t(r.hidden ? "hidden" : "shown")} dot />,
-    actions: r.status !== "open" && !roleAllows(role, "publish") ? null : <DropdownMenu><DropdownMenuTrigger asChild>
+    // A Helper looks and changes nothing.
+    actions: !roleAllows(role, "publish") ? null : <DropdownMenu><DropdownMenuTrigger asChild>
       <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-9" aria-label={t("actionsNamed", { name: name(r) })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {r.status === "open" && <><DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void act(`/api/platform/communities/reports/${r.id}/resolve`, { status: "reviewed" }, t("resolved"))}><Check aria-hidden="true" />{t("markReviewed")}</DropdownMenuItem>
@@ -74,7 +74,7 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
 
   return <div className="min-w-0 space-y-4">
     {banner && <p role="status" className="rounded-md border bg-card px-3 py-2 text-sm">{banner}</p>}
-    {load === "reauth" ? <Alert role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" size="responsive" onClick={() => void signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>
+    {load === "reauth" ? <Alert role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" size="responsive" onClick={() => signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>
       : <DataTable label={t("tableLabel")} columns={columns} rows={rows} state={load === "loading" ? "loading" : load === "error" ? "error" : "ready"}
         tabs={{ label: t("tabsLabel"), value: status, onValueChange: (value) => { setStatus(value as Status); setBanner(""); }, items: statuses.map((value) => ({ value, label: t(`tabs.${value}`), ...(value === "open" ? { count: openCount } : {}) })) }}
         toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh(status)}>{t("refresh")}</Button> }}

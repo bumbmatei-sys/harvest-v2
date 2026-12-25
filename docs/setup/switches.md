@@ -52,6 +52,12 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | --- | --- | --- | --- | --- |
 | `FILES_REQUIRE_SCAN_PRIVATE` | unset (tests set `false`) | unset (*founder to confirm*): private files whose scan was skipped are released | always required, whatever the variable says | when anything but `false`, a private file needs a clean scan before release. No malware scanner is wired |
 
+## Keys
+
+| Name | Local | Staging | Production | Effect |
+| --- | --- | --- | --- | --- |
+| `HARVEST_STAFF_CHECK_KEY_V1` (and `HARVEST_STAFF_CHECK_KEY_V2` while rotating) | browser tests make one; else your `.env.local` | Worker secret, not set yet | Worker secret, not set | 32 random bytes in hex. Encrypts the Harvest team's authenticator secrets and hashes recovery codes. Without it nobody can set up or pass the second check by code, so the team area stays closed |
+
 ## Intake, sending, money
 
 Where live work is kept off by a constant, so that no variable can open it, the constant is named: `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `COMMUNITY_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK` (all `false`).

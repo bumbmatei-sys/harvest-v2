@@ -58,7 +58,7 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_NEWSLETTER_TOKEN_KEY: newsletterTokenKey,
   HARVEST_NEWSLETTER_SUPPRESSION_KEYS: JSON.stringify([randomBytes(32).toString("hex")]),
   // CRM contact details are stored only sealed (HC-DEC5): random, test-only encryption and fingerprint keys for this run.
-  CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey,
+  CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey, HARVEST_STAFF_CHECK_KEY_V1: randomBytes(32).toString("hex"),
   HARVEST_E2E_MOCK_EMAIL: "1", NEXT_TELEMETRY_DISABLED: "1",
   // The dev server compiles routes on demand and holds them in memory for the whole run; give it room so a long shard is not killed or starved (ECONNRESET, "destination stream errored").
   NODE_OPTIONS: productionBuild ? process.env.NODE_OPTIONS : `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=3072`.trim(),

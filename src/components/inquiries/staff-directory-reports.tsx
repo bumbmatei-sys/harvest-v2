@@ -42,7 +42,7 @@ export function StaffDirectoryReports() {
     if (!response?.ok) notify.error(t("failed"));
     await load();
   }
-  if (state === "stale") return <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-3">{t("signInAgain")}<Button asChild className="min-h-11"><a href="/sign-in">{t("signIn")}</a></Button></AlertDescription></Alert>;
+  if (state === "stale") return <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-3">{t("signInAgain")}<Button asChild className="min-h-11"><a href="/platform/check?next=%2Fplatform%2Fdirectory">{t("signIn")}</a></Button></AlertDescription></Alert>;
   if (state === "failed") return <Alert variant="destructive" role="alert"><AlertDescription>{t("failed")}</AlertDescription></Alert>;
   if (state === "loading") return <p aria-busy="true" className="text-sm text-muted-foreground">{t("loading")}</p>;
   if (!ministers.length && !invitations.length) return <EmptyState illustration="emptyList" icon={Flag} title={t("empty")} />;

@@ -1,9 +1,10 @@
 import { createPool } from "../src/db/pool";
 import { requiredEnv } from "../src/lib/env";
+import { toStaffRole } from "../src/lib/staff-roles";
 
 // Ops only. The one way a Harvest staff role is granted or revoked: there is no self-serve path and no UI. Runs as the migration owner (DATABASE_URL_UNPOOLED), the only role that can
 // execute the grant and revoke functions; every change writes a staff audit row naming who ran it.
-//   npx tsx scripts/platform-staff.ts grant <userId> <reviewer|admin> --by <your name>
+//   npx tsx scripts/platform-staff.ts grant <userId> <owner|admin|helper> --by <your name>   (the first owner is made this way, and only this way)
 //   npx tsx scripts/platform-staff.ts revoke <userId> --by <your name>
 //   npx tsx scripts/platform-staff.ts list
 const [command, ...rest] = process.argv.slice(2);
@@ -13,7 +14,7 @@ try {
   const by = flag("--by");
   if (command === "grant") {
     const [user, role] = rest;
-    if (!user || !by || (role !== "reviewer" && role !== "admin")) throw new Error("usage: grant <userId> <reviewer|admin> --by <name>");
+    if (!user || !by || !toStaffRole(role) || role === "reviewer") throw new Error("usage: grant <userId> <owner|admin|helper> --by <name>");
     const { rows } = await pool.query("select public.platform_staff_grant($1, $2, $3) as done", [user, role, by]);
     if (!rows[0].done) throw new Error(`no such account: ${user}`);
     console.info(`granted ${role} to ${user}`);

@@ -1,14 +1,12 @@
 import type { Database } from "../../db/client";
-import { getDb } from "../../db/client";
 import { message } from "../../i18n/messages";
-import { getAuth } from "../auth-instance";
 import { errorResponse, verifyOrigin } from "../http";
 import { AccessError } from "../permissions";
 import { readBoundedJson } from "../request-json";
 import { withUser } from "../tenancy";
-import { assertFreshSignIn, staffRole } from "./staff";
+import { requireStaff } from "./require-staff";
 
-// Shared by the Harvest staff areas that review visitor reports (Ways to give, Communities): the platform_staff role, a sign-in within 15 minutes and
+// Shared by the Harvest staff areas that review visitor reports (Ways to give, Communities): the platform_staff role, a passed second check and
 // a neutral 404 for everyone else. Every database function they call re-checks the active staff role and writes a staff audit row.
 export const staffNotFound = () => new AccessError(404, message("Errors.workspaceUnavailable"));
 export const staffInvalid = () => new AccessError(400, message("Errors.checkTheSuppliedDetails"));
@@ -24,17 +22,13 @@ export async function asStaff<T>(db: Database, user: string, run: (tx: Parameter
 }
 
 const headers = { "Cache-Control": "private, no-store" };
-/** Staff route wrapper: off with the area's switch, origin on writes, a session, a sign-in within 15 minutes and an active staff role; anyone else gets a neutral 404. */
-export async function staffAreaResponse(enabled: () => boolean, request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>, now = () => new Date()) {
+/** Staff route wrapper: off with the area's switch, origin on writes, a session, a passed second check and an active staff role; anyone else gets a neutral 404. */
+export async function staffAreaResponse(enabled: () => boolean, request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>) {
   try {
     if (!enabled()) throw staffNotFound();
     if (write) verifyOrigin(request);
-    const session = await getAuth().api.getSession({ headers: request.headers });
-    if (!session) throw new AccessError(401, message("Errors.signInToContinue"));
-    const db = getDb();
-    if (!(await staffRole(db, session.user.id))) throw staffNotFound();
-    assertFreshSignIn(session.session.createdAt, now());
-    return Response.json(await run(db, session.user.id), { headers });
+    const gate = await requireStaff(request, "answer");
+    return Response.json(await gate.run(() => run(gate.db, gate.user)), { headers });
   } catch (error) {
     const response = errorResponse(error);
     Object.entries(headers).forEach(([k, v]) => response.headers.set(k, v));
