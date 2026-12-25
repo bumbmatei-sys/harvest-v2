@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
-import { moduleKeys, pageTools } from "@/lib/campaign-wizard";
+import { pageTools, toolsToEdit } from "@/lib/campaign-wizard";
 import { notify } from "@/lib/toast";
 
 type Step = "menu" | "status" | "tools" | "archive";
@@ -50,7 +50,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
   const [editingDetails, setEditingDetails] = useState<{ note?: string } | null>(null);
   const editDetails = (note?: string) => { setOpen(false); setEditingDetails({ note }); };
   const show = () => { setStep("menu"); setError(""); setOpen(true); };
-  const editTools = () => { setChosen(tools ?? [...moduleKeys]); setError(""); setStep("tools"); setOpen(true); };
+  const editTools = () => { setChosen(toolsToEdit(tools)); setError(""); setStep("tools"); setOpen(true); };
   async function send(path: string, method: "POST" | "PUT", body: unknown, fail: (message: string) => void, refused?: string) {
     setBusy(true); setError("");
     const result = await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/${path}`, { method, body });
