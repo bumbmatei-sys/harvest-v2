@@ -504,7 +504,8 @@
     "navPipelines": "Pipelines",
     "navYourListings": "Your listings",
     "services": "Services",
-    "newsletters": "Newsletters"
+    "newsletters": "Newsletters",
+    "privacyRequests": "Privacy requests"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -1371,14 +1372,14 @@
     "withdrawn": "Withdrawn",
     "unknown": "Unknown",
     "marketing": "Marketing",
-    "outreach_follow_up": "Outreach follow-up",
+    "outreach_follow_up": "Follow-up after an event or outreach",
     "event_administration": "Event administration",
     "account_communications": "Account communications",
     "notice-v1": "Notice version 1",
     "legacy_unspecified": "Legacy purpose unavailable",
     "legacy-unversioned": "Legacy wording unavailable",
-    "messaging": "Messaging",
-    "form_follow_up": "Form follow-up",
+    "messaging": "Messages",
+    "form_follow_up": "Follow-up after a form",
     "newsletter": "Newsletter",
     "connect-immutable": "Immutable response notice",
     "subject-withdrawal": "Response evidence erased; withdrawal retained",
@@ -2444,8 +2445,8 @@
       "other": "an activity"
     },
     "associationPurposes": {
-      "messaging": "Messaging",
-      "form_follow_up": "Form follow-up",
+      "messaging": "Messages",
+      "form_follow_up": "Follow-up after a form",
       "newsletter": "Newsletter"
     },
     "ctrl": "Ctrl",
@@ -2930,10 +2931,10 @@
   },
   "Associations": {
     "permissionsTitle": "Contact permissions",
-    "permissionsDescription": "Each purpose is a separate opt-in. Activity is only linked to this person for a purpose they agreed to, and an unsubscribe always wins.",
+    "permissionsDescription": "Each yes is separate. A no always wins.",
     "purposes": {
-      "messaging": "Messaging",
-      "form_follow_up": "Form follow-up",
+      "messaging": "Messages",
+      "form_follow_up": "Follow-up after a form",
       "newsletter": "Newsletter"
     },
     "purposeHelp": {
@@ -2942,20 +2943,20 @@
       "newsletter": "Link newsletter sign-ups."
     },
     "status": {
-      "granted": "Opted in",
+      "granted": "Said yes",
       "withdrawn": "Withdrawn",
-      "none": "No opt-in"
+      "none": "Nothing recorded"
     },
-    "grantedOn": "Opted in {date} · {source}",
+    "grantedOn": "Said yes {date} · {source}",
     "withdrawnOn": "Withdrawn {date} · {source}",
     "unknownSource": "source not recorded",
-    "recordOptIn": "Record opt-in",
-    "recordWithdrawal": "Record withdrawal",
-    "recordOptInFor": "Record opt-in for {purpose}",
-    "recordWithdrawalFor": "Record withdrawal for {purpose}",
+    "recordOptIn": "Record permission",
+    "recordWithdrawal": "Record no",
+    "recordOptInFor": "Record permission for {purpose}",
+    "recordWithdrawalFor": "Record no for {purpose}",
     "logActivity": "Log activity",
     "logActivityTitle": "Log activity for this person",
-    "logActivityDescription": "Link a message from a connected channel, a form or another touchpoint. It is saved only if the person opted in to the purpose you choose.",
+    "logActivityDescription": "Link a message from a connected channel, a form or another touchpoint. It is saved only if the person said yes to the purpose you choose.",
     "source": "Source",
     "kind": "What happened",
     "purpose": "Purpose",
@@ -2976,7 +2977,7 @@
       "visit": "Visit",
       "other": "Other"
     },
-    "purposeFieldHelp": "The opt-in this activity relies on.",
+    "purposeFieldHelp": "The permission this activity relies on.",
     "whenHelp": "{zone} time.",
     "chooseAValidTime": "Choose a time that exists in {zone}.",
     "summary": "Summary",
@@ -2988,8 +2989,8 @@
     "save": "Link activity",
     "saving": "Saving…",
     "notStored": {
-      "consent_missing": "Nothing was saved: this person has no {purpose} opt-in. Record their opt-in first.",
-      "consent_withdrawn": "Nothing was saved: this person withdrew their {purpose} opt-in.",
+      "consent_missing": "Nothing was saved: there is no yes from this person for {purpose}. Record their permission first.",
+      "consent_withdrawn": "Nothing was saved: this person said no to {purpose}.",
       "no_match": "Nothing was saved: no person matches these details."
     }
   },
@@ -3637,13 +3638,13 @@
       "samplePhone": "+1 555 0100"
     },
     "permission": {
-      "granted": "Opted in",
+      "granted": "Said yes",
       "withdrawn": "Withdrawn",
-      "none": "No opt-in",
+      "none": "Nothing recorded",
       "labelGranted": "Example purpose, granted",
       "labelWithdrawn": "Example purpose, withdrawn",
       "labelNone": "Example purpose, nothing recorded",
-      "meta": "Opted in 1 Jan 2026 · example source",
+      "meta": "Said yes 1 Jan 2026 · example source",
       "action": "Record withdrawal",
       "actionLabel": "Record withdrawal for the example purpose",
       "help": "One line of help text.",
@@ -16976,8 +16977,7 @@
       "amount": "Amount",
       "status": "Status",
       "actions": "Actions",
-      "donor": "Donor",
-      "method": "Method"
+      "donor": "Donor"
     },
     "general": "General",
     "fundraisingGift": "Fundraising campaign",
@@ -20315,6 +20315,94 @@
       "everyMonth": "Every month",
       "firstGift": "First gift on {date}",
       "gifts": "{count, plural, one {# gift} other {# gifts}}, last on {date}"
+    }
+  },
+  "Privacy": {
+    "title": "Privacy requests",
+    "back": "Back to People",
+    "new": "New request",
+    "open": "Open",
+    "done": "Done",
+    "empty": "No privacy requests",
+    "newer": "Newer",
+    "older": "Older",
+    "noPerson": "No person linked",
+    "late": "Late",
+    "daysLeft": "{count, plural, =0 {Due today} one {# day left} other {# days left}}",
+    "kinds": {
+      "access": "Copy of my data",
+      "erasure": "Delete my data",
+      "correction": "Correct my data",
+      "restriction": "Stop using my data",
+      "objection": "Object to how it is used",
+      "portability": "Move my data elsewhere"
+    },
+    "askedOn": "{kind}, asked {date}",
+    "answerBy": "Answer by {date}",
+    "inPeople": "In People",
+    "reallyThem": "It is really {name}",
+    "reallyPerson": "It is really them",
+    "checked": "Checked",
+    "notChecked": "Not checked yet",
+    "deleteData": "Delete their data",
+    "notDeleted": "Nothing has been deleted: their record is still in People. “Mark as done” only closes the request.",
+    "download": "Download the copy",
+    "downloadFailed": "The copy could not be made. Try again.",
+    "markDone": "Mark as done",
+    "cantDo": "Can’t do this",
+    "withdrawn": "They withdrew it",
+    "refusals": {
+      "manifestly_unfounded": "Clearly unfounded",
+      "excessive": "Excessive",
+      "identity_not_verified": "Could not check who they are",
+      "legal_exemption": "A legal exception applies"
+    },
+    "outcomes": {
+      "fulfilled": "Done",
+      "refused": "Refused",
+      "withdrawn": "Withdrawn"
+    },
+    "person": "Person",
+    "choosePerson": "Choose a person",
+    "searchPeople": "Search people",
+    "noneFound": "Nobody found",
+    "asks": "They ask",
+    "received": "Received",
+    "add": "Add",
+    "consent": {
+      "kinds": {
+        "newsletter": "Newsletter",
+        "messaging": "Messages",
+        "form_follow_up": "Follow-up after a form",
+        "outreach_follow_up": "Follow-up after an event or outreach",
+        "marketing": "Marketing"
+      },
+      "saidNo": "They said no on {date}. A yes dated before that, or given another way, would not count.",
+      "title": "Record permission",
+      "saidYes": "{name} said yes to",
+      "by": "By",
+      "channels": {
+        "email": "Email",
+        "sms": "Text message",
+        "social": "Social message"
+      },
+      "how": "How",
+      "ways": {
+        "inPerson": "In person",
+        "phone": "On the phone",
+        "form": "In a form",
+        "email": "By email",
+        "other": "Another way"
+      },
+      "when": "When",
+      "said": "What was said",
+      "optional": "optional",
+      "addNote": "Add a note",
+      "save": "Save"
+    },
+    "doNotContact": {
+      "title": "Do not contact",
+      "hint": "No newsletters or automatic messages"
     }
   }
 }
