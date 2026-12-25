@@ -11,6 +11,8 @@ const productionBuild = process.env.E2E_SERVER === "production";
 if (productionBuild && (process.env.VERCEL_ENV !== undefined || process.env.VERCEL_TARGET_ENV !== undefined)) {
   throw new Error("The E2E production runner requires a local test environment.");
 }
+// The offline screen's script and PDF worker are built, never committed; the service worker cannot install without them.
+await import("./generate-offline");
 const database = await testDatabase();
 // The reader and the Home verse read the committed King James text, as a preview does.
 process.env.HARVEST_ENV ??= "test";

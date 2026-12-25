@@ -1,6 +1,7 @@
 /* Only these public files are ever stored. Navigation and API responses are never cached. */
-const CACHE = "harvest-offline-v3";
-const STATIC = ["/offline.html", "/offline.css", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE = "harvest-offline-v4";
+// The offline screen and its reader: public files with no personal data in them.
+const STATIC = ["/offline.html", "/offline.css", "/offline/app.js", "/offline/pdf.worker.min.mjs", "/icons/icon-192.png", "/icons/icon-512.png"];
 self.addEventListener("install", (event) => {
   // API requests never use this worker: send them straight to the network, so a save sent with keepalive while the page is being left is
   // not held up by a worker fetch event that has no page left to answer (Chrome's static routing; older browsers ignore it).

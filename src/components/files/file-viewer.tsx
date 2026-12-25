@@ -61,14 +61,14 @@ export function FileView({ file, load }: { file: ViewerFile; load: () => Promise
  * button, the same viewer in a wide side sheet on desktop. PDFs are drawn page by page, images open full screen with zoom, audio and video play in the
  * in-app player, text shows as text, and anything else shows a card saying it opens in Harvest only. There is no download button anywhere in it.
  */
-export function FileViewer({ open, onOpenChange, file, load }: { open: boolean; onOpenChange: (open: boolean) => void; file: ViewerFile; load: () => Promise<Blob | null> }) {
+export function FileViewer({ open, onOpenChange, file, load, action }: { open: boolean; onOpenChange: (open: boolean) => void; file: ViewerFile; load: () => Promise<Blob | null>; /** One control on the right of the top bar. */ action?: React.ReactNode }) {
   const t = useTranslations("FileViewer");
   return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 overflow-y-auto pt-0 sm:max-w-3xl" data-file-viewer={viewerKind(file)}
+    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 overflow-hidden pt-0 sm:max-w-3xl" data-file-viewer={viewerKind(file)}
       onContextMenu={(event) => event.preventDefault()}>
       <SheetTitle className="sr-only">{file.name}</SheetTitle>
-      <PhoneDetailHeader title={file.name} backLabel={t("back")} onBack={() => onOpenChange(false)} testId="file-viewer-header" />
-      {open && <FileView file={file} load={load} />}
+      <div className="phone-header-curve relative z-10"><PhoneDetailHeader title={file.name} backLabel={t("back")} onBack={() => onOpenChange(false)} action={action} testId="file-viewer-header" /></div>
+      {open && <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><FileView file={file} load={load} /></div>}
     </SheetContent>
   </Sheet>;
 }
