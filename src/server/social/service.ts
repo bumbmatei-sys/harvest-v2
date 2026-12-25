@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Database } from "../../db/client";
 import { auditLogs, socialConnections, socialDrafts, socialPosts } from "../../db/schema";
 import { supersedeApprovals } from "./approvals";
+import { REMOVED_CODE, removedAccounts } from "./removed-accounts";
 import { message } from "../../i18n/messages";
 import { isExternalBlogPlatform } from "../../lib/external-blog";
 import { uuidInput } from "../../lib/contact-input";
@@ -62,7 +63,7 @@ export async function listConnections(db: Database, userId: string, workspace: s
   assertEnabled(deps);
   return withTenant(db, userId, uuidInput.parse(workspace), "social:connect", async (tx, tenantId) => {
     const rows = await tx.select().from(socialConnections).where(and(eq(socialConnections.tenantId, tenantId),
-      sql`${socialConnections.healthCode} is distinct from ${REMOVED}`)).orderBy(asc(socialConnections.createdAt), asc(socialConnections.id));
+      sql`${socialConnections.healthCode} is distinct from ${REMOVED_CODE}`)).orderBy(asc(socialConnections.createdAt), asc(socialConnections.id));
     return { connections: rows.map(publicConnection) };
   });
 }
@@ -115,8 +116,6 @@ export async function setConnectionEnabled(db: Database, userId: string, workspa
   });
 }
 
-/** The health code of an account this ministry removed itself. An account the provider reports as gone keeps its own code and stays listed. */
-const REMOVED = "removed_by_ministry";
 /** Posts still waiting that name the account, counted the way a person sees them: one per post, however often it repeats. */
 export async function connectionUse(db: Database, userId: string, workspace: string, connectionId: string, deps: SocialDeps = defaultSocialDeps()) {
   assertEnabled(deps);
@@ -139,7 +138,7 @@ export async function disconnectConnection(db: Database, userId: string, workspa
   assertEnabled(deps);
   const id = uuidInput.parse(connectionId);
   return withTenant(db, userId, uuidInput.parse(workspace), "social:connect", async (tx, tenantId) => {
-    const [gone] = await tx.update(socialConnections).set({ status: "revoked", healthCode: REMOVED, updatedAt: sql`now()`, version: sql`${socialConnections.version} + 1` })
+    const [gone] = await tx.update(socialConnections).set({ status: "revoked", healthCode: REMOVED_CODE, updatedAt: sql`now()`, version: sql`${socialConnections.version} + 1` })
       .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.id, id), inArray(socialConnections.status, ["active", "disabled"]))).returning({ id: socialConnections.id });
     if (!gone) throw unavailable();
     await tx.execute(sql`select set_config('app.social_disconnect', 'on', true)`);
@@ -158,6 +157,8 @@ export async function disconnectConnection(db: Database, userId: string, workspa
     const drafts = await tx.select().from(socialDrafts).where(and(eq(socialDrafts.tenantId, tenantId),
       or(touched.length ? inArray(socialDrafts.id, touched) : sql`false`,
         and(eq(socialDrafts.status, "draft"), sql`${socialDrafts.document}->'connectionIds' ? ${id}`)))).orderBy(socialDrafts.id).for("update");
+    // A post that goes back to draft loses every removed account, also one removed earlier while another was still waiting.
+    const removed = await removedAccounts(tx, tenantId);
     for (const draft of drafts) {
       // A submitted post with a delivery left (waiting, being sent or sent) keeps its record as it is.
       if (draft.status === "submitted") {
@@ -165,7 +166,7 @@ export async function disconnectConnection(db: Database, userId: string, workspa
           .where(and(eq(socialPosts.tenantId, tenantId), eq(socialPosts.draftId, draft.id), ne(socialPosts.status, "cancelled"))).limit(1);
         if (left) continue;
       } else if (draft.status !== "draft") continue;
-      const document = { ...draft.document, connectionIds: draft.document.connectionIds.filter((value) => value !== id) };
+      const document = { ...draft.document, connectionIds: draft.document.connectionIds.filter((value) => !removed.has(value)) };
       await tx.update(socialDrafts).set({ status: "draft", document, reviewHash: null, reviewBy: null, reviewExpires: null, updatedAt: sql`now()`, version: sql`${socialDrafts.version} + 1` })
         .where(and(eq(socialDrafts.tenantId, tenantId), eq(socialDrafts.id, draft.id)));
       await supersedeApprovals(tx, tenantId, draft.id, userId);

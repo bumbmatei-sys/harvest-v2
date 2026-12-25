@@ -154,3 +154,25 @@ it("runs the removals from the posting worker script", async () => {
   expect(JSON.parse(out.stdout)).toMatchObject({ releases: { removed: 1, waiting: 0, gaveUp: 0 } });
   expect(await releases()).toEqual([]);
 });
+
+it("leaves no removed account on a post after two removals, moves the rest as a whole and copies without the removed one", async () => {
+  await q("truncate social_approval_notices, social_approvals, social_approval_settings cascade");
+  const a = await link("facebook"), b = await link("threads");
+  const post = await schedule([a, b], "Two, then none");
+  await disconnectConnection(f.db, p.owner, p.tenant, b, deps);
+  // The rest moves as a whole, and a copy names only what is left.
+  const version = (await q("select version from social_drafts where id = $1", [post.id])).rows[0].version;
+  const at = new Date(Date.now() + 7_200_000).toISOString();
+  await changeDraft(f.db, p.owner, p.tenant, post.id, { action: "move", version, target: { kind: "time", scheduledFor: at, timezone: "UTC" } }, deps);
+  expect((await q("select status, scheduled_for from social_posts where draft_id = $1 and connection_id = $2", [post.id, a])).rows[0]).toEqual({ status: "scheduled", scheduled_for: new Date(at) });
+  const copy = (await changeDraft(f.db, p.owner, p.tenant, post.id, { action: "duplicate", version: version + 1 }, deps)).draft;
+  expect((await draftRow(copy.id)).document.connectionIds).toEqual([a]);
+  await disconnectConnection(f.db, p.owner, p.tenant, a, deps);
+  expect(await draftRow(post.id)).toMatchObject({ status: "draft", document: { connectionIds: [] } });
+  // It is not stuck: a new account can be chosen and scheduled.
+  const fresh = await link("telegram");
+  const row = (await q("select version, document from social_drafts where id = $1", [post.id])).rows[0];
+  const { draft: saved } = await changeDraft(f.db, p.owner, p.tenant, post.id, { action: "save", version: row.version, document: { ...row.document, connectionIds: [fresh] } }, deps);
+  const { draft: again } = await changeDraft(f.db, p.owner, p.tenant, post.id, { action: "schedule", version: saved.version, target: { kind: "time", scheduledFor: at, timezone: "UTC" } }, deps);
+  expect(again).toMatchObject({ status: "submitted" });
+});
