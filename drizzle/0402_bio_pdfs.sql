@@ -27,7 +27,7 @@ BEGIN
     SELECT coalesce(array_agg(x.value::uuid), ARRAY[]::uuid[]) INTO marked
       FROM jsonb_array_elements(coalesce(published -> 'blocks', '[]'::jsonb)) b(block)
       CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(b.block -> 'added', '[]'::jsonb)) x(value)
-      WHERE b.block ->> 'type' = 'pdfs' AND NOT coalesce((b.block ->> 'hidden')::boolean, false);
+      WHERE b.block ->> 'type' = 'pdfs' AND public.bio_block_shown(published, b.block);
   END IF;
   IF target IS NOT NULL AND NOT public.ministry_closing(target) THEN
     PERFORM set_config('app.catalog_tenant', target::text, true);
@@ -57,7 +57,7 @@ BEGIN
   END IF;
   IF target IS NOT NULL AND NOT public.ministry_closing(target) AND EXISTS (
       SELECT FROM jsonb_array_elements(coalesce(published -> 'blocks', '[]'::jsonb)) b(block)
-      WHERE b.block ->> 'type' = 'pdfs' AND NOT coalesce((b.block ->> 'hidden')::boolean, false) AND coalesce(b.block -> 'added', '[]'::jsonb) ? p_id::text) THEN
+      WHERE b.block ->> 'type' = 'pdfs' AND public.bio_block_shown(published, b.block) AND coalesce(b.block -> 'added', '[]'::jsonb) ? p_id::text) THEN
     PERFORM set_config('app.catalog_tenant', target::text, true);
     SELECT jsonb_build_object('key', f.key, 'name', f.name, 'size', f.size) INTO result FROM public.files f
       WHERE f.tenant_id = target AND f.id = p_id AND f.visibility = 'public' AND f.status = 'ready' AND f.mime = 'application/pdf' AND NOT f.social_upload

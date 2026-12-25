@@ -12,11 +12,12 @@ test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 39
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_E2E_SHOTS ?? "test-results/pdfs-block";
 
-/** A one-page PDF with a title line. */
-function pdf(title: string) {
-  const text = `BT /F1 24 Tf 40 520 Td (${title}) Tj ET`;
-  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Count 1 /Kids [4 0 R] >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>", `<< /Length ${text.length} >>\nstream\n${text}\nendstream`];
+/** A PDF of `pages` pages, each with the title. */
+function pdf(title: string, pages = 1) {
+  const text = `BT /F1 24 Tf 40 520 Td (${title}) Tj ET`, stream = `<< /Length ${text.length} >>\nstream\n${text}\nendstream`;
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Count ${pages} /Kids [${Array.from({ length: pages }, (_, i) => `${5 + i} 0 R`).join(" ")}] >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>", stream,
+    ...Array.from({ length: pages }, () => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>")];
   let out = "%PDF-1.4\n";
   const at = objects.map((object, index) => { const offset = out.length; out += `${index + 1} 0 obj\n${object}\nendobj\n`; return offset; });
   const xref = out.length;
@@ -54,7 +55,7 @@ test("a ministry puts its public PDFs on its page and a visitor reads one", asyn
   const api = `/api/workspaces/${tenant}`, handle = `read-${Date.now().toString(36)}`;
   const ids: Record<string, string> = {};
   for (const [name, visibility] of [["Family prayer guide", "public"], ["Recipes for forty", "public"], ["Welcome booklet", "public"], ["Advent readings", "public"], ["Board minutes", "private"]]) {
-    const bytes = pdf(name);
+    const bytes = pdf(name, name === "Advent readings" ? 24 : 1);
     const upload = await (await page.request.post(`${api}/files`, { headers, data: { name: `${name}.pdf`, mime: "application/pdf", size: bytes.length, checksum: createHash("sha256").update(bytes).digest("hex"), visibility } })).json();
     expect((await page.request.put(upload.upload.url, { headers: upload.upload.headers, data: bytes })).ok()).toBe(true);
     expect((await page.request.post(`${api}/files/${upload.file.id}/confirm`, { headers })).status()).toBe(200);
@@ -63,8 +64,7 @@ test("a ministry puts its public PDFs on its page and a visitor reads one", asyn
   // The test server has no scanner, so a public upload waits; mark them checked as the scanner would.
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
-  try { await admin.query("update files set status = 'ready' where tenant_id = $1", [tenant]);
-    await admin.query("update files set page_count = 24 where tenant_id = $1 and name = 'Advent readings.pdf'", [tenant]); } finally { await admin.end(); }
+  try { await admin.query("update files set status = 'ready' where tenant_id = $1", [tenant]); } finally { await admin.end(); }
 
   const owned = await (await page.request.get(`${api}/link-in-bio`)).json();
   await send("put", `${api}/link-in-bio`, { version: owned.version, handle, definition: { ...owned.draft, name: "Harbour Light Church", cover: false, blocks: [
@@ -87,6 +87,9 @@ test("a ministry puts its public PDFs on its page and a visitor reads one", asyn
   await openBlock();
   await expect(fields.locator("[data-article-latest]")).toHaveCount(3);
   await expect(fields).not.toContainText("Board minutes");
+  // Newest first, here and on the page.
+  const latest = ["Advent readings", "Welcome booklet", "Recipes for forty"];
+  for (const [at, name] of latest.entries()) await expect(fields.locator("[data-article-latest]").nth(at)).toContainText(name);
   await expect(page.locator("[data-pdf-added]")).toHaveCount(4);
   await page.locator("[data-pdf-add]").evaluate((node) => node.scrollIntoView({ block: "center" }));
   await look(page, "editor-added");
@@ -99,12 +102,14 @@ test("a ministry puts its public PDFs on its page and a visitor reads one", asyn
   const pub = await visitor.newPage(), block = pub.locator("[data-bio-pdfs]");
   await pub.goto(`/@${handle}`);
   await expect(block.getByRole("listitem")).toHaveCount(3);
+  for (const [at, name] of latest.entries()) await expect(block.getByRole("listitem").nth(at)).toContainText(name);
   await expect(block).not.toContainText("Board minutes");
   await expect(block).toContainText("PDF · 24 pages");
   await look(pub, "page", [[390, 844], [1440, 900]]);
   await block.locator(`[data-bio-pdf="${ids["Advent readings"]}"]`).click();
   const reader = pub.locator("[data-file-viewer]");
   await expect(reader.locator("[data-pdf-viewer=ready]")).toBeVisible({ timeout: 90_000 });
+  await expect(reader).toContainText("24");
   await expect(reader.getByRole("button", { name: /offline|download/i })).toHaveCount(0);
   await look(pub, "reader", [[390, 844], [1440, 900]]);
   // The bare address never gives the file: it shows the list on the page; a grant cannot be asked for by a visit.

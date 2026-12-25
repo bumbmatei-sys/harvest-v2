@@ -12,7 +12,7 @@ import { publicMinistryEvent, publicMinistryEvents, setEventPublicPage } from ".
 import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof, publicBioCourses, publicBioStream, recordBioClick, publicBioPdfs, publicBioPdfFile } from "../../src/server/link-in-bio";
 import { liveCommunityIsPublic, saveLiveEvent } from "../../src/server/community-live";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
-import { bioPdfGrant, validBioPdfGrant } from "../../src/server/bio-pdf-grant";
+import { bioPdfGrant, fromReader, validBioPdfGrant } from "../../src/server/bio-pdf-grant";
 import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
 import { bioMessagesKey } from "../../src/server/link-in-bio-mode";
 import { testDatabase } from "../database";
@@ -1044,6 +1044,17 @@ describe("PDFs on the page", () => {
     const now = Math.floor(Date.now() / 1000), grant = bioPdfGrant("grace-church", newest, now);
     expect(validBioPdfGrant("grace-church", newest, grant, now)).toBe(true);
     expect([validBioPdfGrant("grace-church", newer, grant, now), validBioPdfGrant("other-page", newest, grant, now), validBioPdfGrant("grace-church", newest, grant, now + 301), validBioPdfGrant("grace-church", newest, null, now)]).toEqual([false, false, false, false]);
+
+    // The reader's own request, also from a browser that sends no fetch headers; never a visit or another site.
+    const asked = (extra: Record<string, string>) => fromReader(new Request("https://page.test/x", { headers: extra }));
+    expect([asked({ "x-harvest-reader": "1" }), asked({ "x-harvest-reader": "1", "sec-fetch-site": "same-origin" })]).toEqual([true, true]);
+    expect([asked({}), asked({ "sec-fetch-site": "same-origin" }), asked({ "x-harvest-reader": "1", "sec-fetch-site": "cross-site" })]).toEqual([false, false, false]);
+
+    // A block on a hidden tab gives nothing away; a one-page layout has no tabs to hide.
+    for (const [layout, hidden, expected] of [["tabs", true, false], ["tabs", false, true], ["single", true, true]] as const) {
+      await fixture.admin.query("update bio_pages set published = published || $2::jsonb where tenant_id = $1", [people.tenant, JSON.stringify({ layout, tabs: [{ id: "home", label: "Home", hidden }, { id: "more", label: "More", hidden: false }] })]);
+      expect([layout, hidden, (await publicBioPdfs(db(), "grace-church")).length > 0, (await publicBioPdfFile(db(), "grace-church", newest)) !== null]).toEqual([layout, hidden, expected, expected]);
+    }
 
     // Where uploads are not checked there is no block, no list and no file.
     vi.stubEnv("HARVEST_PUBLIC_FILE_SCAN", "");

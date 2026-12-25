@@ -1,5 +1,5 @@
 import { getDb } from "@/db/client";
-import { bioPdfGrant } from "@/server/bio-pdf-grant";
+import { bioPdfGrant, fromReader } from "@/server/bio-pdf-grant";
 import { publicBioPdfFile } from "@/server/link-in-bio";
 import { throttlePublicRead } from "@/server/public-read-limit";
 
@@ -12,7 +12,7 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
   const limited = await throttlePublicRead(request, "public-file");
   if (limited) return limited;
   const { handle, file } = await context.params;
-  if (request.headers.get("sec-fetch-site") !== "same-origin" || request.headers.get("sec-fetch-dest") !== "empty" || !await publicBioPdfFile(getDb(), handle, file)) {
+  if (!fromReader(request) || !await publicBioPdfFile(getDb(), handle, file)) {
     return new Response(null, { status: 404, headers });
   }
   return Response.json({ grant: bioPdfGrant(handle, file) }, { headers });

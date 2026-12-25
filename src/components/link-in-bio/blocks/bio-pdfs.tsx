@@ -35,10 +35,11 @@ export function BioPdfs({ title, handle, files, seeAll, preview, onOpen }: {
   const base = `/@${encodeURIComponent(handle)}`;
   // The reader asks for a grant of a few minutes, then reads with it; the bare address gives no file.
   const load = async (file: BioPdf) => {
-    const granted = await fetch(`${base}/pdf/${file.id}/grant`, { cache: "no-store" }).catch(() => null);
+    const headers = { "X-Harvest-Reader": "1" };
+    const granted = await fetch(`${base}/pdf/${file.id}/grant`, { cache: "no-store", headers }).catch(() => null);
     if (!granted?.ok) return null;
     const { grant } = await granted.json() as { grant: string };
-    const response = await fetch(`${base}/pdf/${file.id}?grant=${encodeURIComponent(grant)}`, { cache: "no-store" }).catch(() => null);
+    const response = await fetch(`${base}/pdf/${file.id}?grant=${encodeURIComponent(grant)}`, { cache: "no-store", headers }).catch(() => null);
     return response?.ok ? response.blob() : null;
   };
   return <section aria-label={title || t("pdfsTitle")} className="space-y-2.5" data-bio-pdfs>

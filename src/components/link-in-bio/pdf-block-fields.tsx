@@ -17,7 +17,8 @@ export function PdfBlockFields({ block, tenantId, files, onChange, beforeLeaving
   /** Saves or asks before the editor is left; false when the person stays. */ beforeLeaving: (href: string) => Promise<boolean>;
 }) {
   const t = useTranslations("LinkInBio.blocks"), router = useRouter();
-  const added = block.added.flatMap((id) => files.find((file) => file.id === id) ?? []);
+  // The page's own order (newest first), so "Latest 3" here shows the same three as the page.
+  const added = files.filter((file) => block.added.includes(file.id));
   const rest = files.filter((file) => !block.added.includes(file.id));
   return <div className="grid gap-4 sm:col-span-2">
     {/* Only what someone who edits the page puts here can ever be shown. */}

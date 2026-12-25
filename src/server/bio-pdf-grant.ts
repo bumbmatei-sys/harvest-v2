@@ -19,3 +19,12 @@ export function validBioPdfGrant(handle: string, file: string, grant: string | n
   const supplied = Buffer.from(match[2], "base64url");
   return supplied.length === 32 && timingSafeEqual(signature(handle, file, expires), supplied);
 }
+
+/**
+ * Whether the request is the reader's own script: it sends a header that a visit cannot, and that another site cannot without a permission this
+ * site never gives. Where the browser also says where it comes from (older ones don't), it must be this site.
+ */
+export function fromReader(request: Request) {
+  const site = request.headers.get("sec-fetch-site");
+  return request.headers.get("x-harvest-reader") === "1" && (site === null || site === "same-origin");
+}

@@ -1,6 +1,6 @@
 import { getDb } from "@/db/client";
 import { bioPath } from "@/lib/link-in-bio";
-import { validBioPdfGrant } from "@/server/bio-pdf-grant";
+import { fromReader, validBioPdfGrant } from "@/server/bio-pdf-grant";
 import { publicBioPdfFile } from "@/server/link-in-bio";
 import { throttlePublicRead } from "@/server/public-read-limit";
 import { openPrivateFile } from "@/server/storage";
@@ -18,7 +18,7 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
   if (limited) return limited;
   const { handle, file: id } = await context.params;
   const grant = new URL(request.url).searchParams.get("grant");
-  if (!validBioPdfGrant(handle, id, grant) || request.headers.get("sec-fetch-dest") !== "empty" || request.headers.get("sec-fetch-site") !== "same-origin") {
+  if (!validBioPdfGrant(handle, id, grant) || !fromReader(request)) {
     return new Response(null, { status: 302, headers: { ...headers, Location: `${bioPath(handle)}/pdfs` } });
   }
   const file = await publicBioPdfFile(getDb(), handle, id);
