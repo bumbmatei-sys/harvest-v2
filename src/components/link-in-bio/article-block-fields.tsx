@@ -10,9 +10,10 @@ import type { BioArticle, BioBlock } from "@/lib/link-in-bio";
 
 type Block = Extract<BioBlock, { type: "articles" }>;
 
-export function ArticleBlockFields({ block, tenantId, articles, blog, canWrite, onChange, onFound }: {
+export function ArticleBlockFields({ block, tenantId, articles, blog, canWrite, onChange, onFound, beforeLeaving }: {
   block: Block; tenantId: string; /** The newest published ones first, then any older one already chosen or found. */ articles: BioArticle[]; blog: string; canWrite: boolean;
   onChange: (patch: Partial<Block>) => void; onFound: (post: BioArticle) => void;
+  /** Saves or asks before the editor is left; false when the person stays. */ beforeLeaving: (href: string) => Promise<boolean>;
 }) {
   const t = useTranslations("LinkInBio.blocks");
   const request = useRequest(), router = useRouter();
@@ -25,6 +26,8 @@ export function ArticleBlockFields({ block, tenantId, articles, blog, canWrite, 
     return result.data.map(item);
   }, [request, tenantId, onFound, item]);
   async function write() {
+    // Before the draft is made: staying must not leave an empty one behind.
+    if (!await beforeLeaving(`/workspaces/${tenantId}/blog`)) return undefined;
     const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/blog/posts`, { method: "POST", body: {} });
     if (!result.ok) return result.error;
     router.push(`/workspaces/${tenantId}/blog/${result.data.id}`);

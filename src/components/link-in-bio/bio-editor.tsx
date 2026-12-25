@@ -51,7 +51,7 @@ import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { StickySaveBar } from "@/components/sticky-save-bar";
 import { WizardLayout } from "@/components/wizard-layout";
-import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { navigationBlocked, useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { BioTabsEditor } from "@/components/link-in-bio/bio-tabs-editor";
 import { BioBlockRow } from "@/components/link-in-bio/blocks/bio-block-row";
 import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields";
@@ -261,6 +261,34 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     setFields((previous) => same(previous, sent) ? next : previous);
     return result.data;
   }
+  // "New article" and "New event" leave the editor: what is typed is saved first; if it cannot be, the person is asked. Coming back opens the same block.
+  const returnKey = `harvest-bio-return:${tenantId}`;
+  async function beforeLeaving(href: string, block: string) {
+    if (dirty && !await save() && navigationBlocked(href)) return false;
+    sessionStorage.setItem(returnKey, block);
+    return true;
+  }
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  useEffect(() => {
+    const wait = setTimeout(async () => {
+      const block = sessionStorage.getItem(returnKey);
+      if (!block) return;
+      sessionStorage.removeItem(returnKey);
+      // Back can show the page as it was loaded before that save: read what is stored now, and keep anything typed since.
+      const result = await request<BioOwnerView>(endpoint, { method: "GET" });
+      if (result.ok && result.data.version !== latest.current.version) {
+        const before = stored.current, next = { handle: result.data.handle, definition: followSettings(result.data.draft, settings) };
+        latest.current = result.data; stored.current = next; setData(result.data); setSaved(next);
+        setFields((previous) => same(previous, before) ? next : previous);
+      }
+      setStep("content"); setReturnTo(block);
+    }, 0);
+    return () => clearTimeout(wait);
+    // Once per return; the settings are those the page came with.
+  }, [returnKey, endpoint, request]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (returnTo && !phone && step === "content") document.querySelector(`[data-bio-row="${returnTo}"]`)?.scrollIntoView({ block: "center" });
+  }, [returnTo, phone, step]);
   async function run(action: "save" | "publish" | "unpublish") {
     setBusy(true); setError(""); setNotice(""); setStale(false);
     if (action === "unpublish") {
@@ -412,9 +440,9 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <p className="self-end text-sm text-muted-foreground">{data.messagesAvailable ? t("blocks.messageHint") : t("blocks.messageOff")}</p></>);
       case "giving": return wrap(<GiveBlockFields block={block} problem={bad === "required"} tenantId={tenantId} methods={liveChoices.giving ?? []} canAdd={Boolean(choices.canAddGiving)}
         onChange={(patch) => patchBlock(block.id, patch)} onAdded={(method) => setAddedGiving((list) => [...list, method])} />);
-      case "articles": return wrap(<ArticleBlockFields block={block} tenantId={tenantId} articles={liveChoices.articles ?? []} onFound={addFound} blog={choices.blog ?? ""} canWrite={Boolean(choices.canWriteArticles)}
+      case "articles": return wrap(<ArticleBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} articles={liveChoices.articles ?? []} onFound={addFound} blog={choices.blog ?? ""} canWrite={Boolean(choices.canWriteArticles)}
         onChange={(patch) => patchBlock(block.id, patch)} />);
-      case "events": return wrap(<EventBlockFields block={block} tenantId={tenantId} events={choices.events ?? []} canCreate={Boolean(choices.canCreateEvents)}
+      case "events": return wrap(<EventBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} events={choices.events ?? []} canCreate={Boolean(choices.canCreateEvents)}
         onChange={(patch) => patchBlock(block.id, patch)} />);
       case "event": return wrap(<>
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`et-${block.id}`}>{t("blocks.eventTitle")}</FieldLabel>
@@ -574,7 +602,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         header={(open) => <BioPictureHeader tenantId={tenantId} endpoint={endpoint} version={data.version} showCover={definition.cover} name={shown.name} bio={shown.bio}
           cover={{ fileId: data.coverFileId, src: coverSrc, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, src: photoSrc, failed: photo.failed, onChange: photoChanged }}
           fromProfile={{ cover: settings.cover !== null, photo: settings.logo !== null }} onEdit={() => open("profile")} onShowCover={() => setDefinition({ cover: true })} onBusyChange={setCoverBusy} />}
-        rows={{ title: t("builder.content"), items: builderBlocks, fields: fieldsFor, onClosed: visit,
+        rows={{ reopen: returnTo,  title: t("builder.content"), items: builderBlocks, fields: fieldsFor, onClosed: visit,
           onMove: (id, by) => setFields((previous) => { const list = previous.definition.blocks, index = list.findIndex((block) => block.id === id); return { ...previous, definition: { ...previous.definition, blocks: moveItem(list, index, index + by) } }; }),
           onToggle: (id) => setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: previous.definition.blocks.map((block) => block.id === id ? { ...block, hidden: !block.hidden } : block) } })),
           onRemove: removeBlock }}

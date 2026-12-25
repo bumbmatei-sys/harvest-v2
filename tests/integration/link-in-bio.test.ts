@@ -7,6 +7,7 @@ import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bi
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { publicPageForBlog } from "../../src/server/blog";
+import { pickedEvents } from "../../src/lib/bio-events";
 import { repeatEvent, saveEvent, transitionEvent } from "../../src/server/events";
 import { publicMinistryEvents, setEventPublicPage } from "../../src/server/public-events";
 import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
@@ -850,5 +851,15 @@ describe("events on the page", () => {
     expect(offered.length).toBeGreaterThan(1);
     expect(new Set(offered.map((e) => e.repeats))).toEqual(new Set(["weekly"]));
     expect((await publicMinistryEvents(db(), "grace-church")).filter((e) => e.title === "Open table")[0].repeats).toBe("weekly");
+    // "Next 3" shows the series once, with its next date; the list behind "See all" keeps every date.
+    expect(new Set(offered.map((e) => e.series)).size).toBe(1);
+    const next = pickedEvents({ mode: "latest", slugs: [] }, (await bioChoices(db(), people.owner, people.tenant)).events!);
+    expect(next.filter((e) => e.title === "Open table").map((e) => e.startsAt)).toEqual([offered[0].startsAt]);
+    expect(next).toHaveLength(3);
+    version = (await getBioPage(db(), people.owner, people.tenant)).version;
+    await save(people.owner, undefined, def([{ type: "events", id: "evt00001", hidden: false, tab: "home", title: "Events", mode: "latest", slugs: [], seeAll: true }]));
+    await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+    const block = (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "events");
+    expect(block?.type === "events" && block.events.filter((e) => e.title === "Open table")).toHaveLength(1);
   });
 });

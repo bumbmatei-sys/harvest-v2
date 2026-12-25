@@ -39,10 +39,10 @@ function Chosen({ item, slug, gone, onRemove }: { item: PickItem | undefined; sl
   </li>;
 }
 
-export function PickBlockFields({ block, items, words, search, create, onChange, onFound }: {
-  block: Block; /** The newest (or next) ones first, then any other already chosen or found. */ items: PickItem[]; words: PickWords;
+export function PickBlockFields({ block, items, latest = items, words, search, create, onChange, onFound }: {
+  block: Block; /** The newest (or next) ones first, then any other already chosen or found. */ items: PickItem[]; /** What "latest" shows, where it is not simply the first three. */ latest?: PickItem[]; words: PickWords;
   /** Looks past the ones already here. Without it, typing narrows the list. */ search?: (needle: string) => Promise<PickItem[] | { error: string }>;
-  create?: { label: string; run: () => Promise<string | null> };
+  create?: { label: string; /** A problem to show, null once gone, undefined when the person stays. */ run: () => Promise<string | null | undefined> };
   onChange: (patch: Partial<Block>) => void; onFound?: (slug: string) => void;
 }) {
   const t = useTranslations("LinkInBio.blocks"), app = useTranslations("ComponentsPhoneDrawer");
@@ -60,7 +60,7 @@ export function PickBlockFields({ block, items, words, search, create, onChange,
     if (!create) return;
     setCreating(true); setError("");
     const problem = await create.run();
-    if (problem !== null) { setCreating(false); setError(problem); }
+    if (problem !== null) { setCreating(false); if (problem) setError(problem); }
   }
   const needle = query.trim();
   useEffect(() => {
@@ -107,7 +107,7 @@ export function PickBlockFields({ block, items, words, search, create, onChange,
       </div>
     </div>
     <div className="overflow-hidden rounded-[20px] bg-muted">
-      {block.mode === "latest" ? <ul className="divide-y px-3.5">{items.slice(0, most).map((item) => <li key={item.slug} className="flex items-center gap-3 py-2.5" data-article-latest="">{item.row}</li>)}</ul>
+      {block.mode === "latest" ? <ul className="divide-y px-3.5">{latest.slice(0, most).map((item) => <li key={item.slug} className="flex items-center gap-3 py-2.5" data-article-latest="">{item.row}</li>)}</ul>
         : <><DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={reorder}>
           <SortableContext items={block.slugs} strategy={verticalListSortingStrategy}>
             <ul>{block.slugs.map((slug) => <Chosen key={slug} slug={slug} item={bySlug(slug)} gone={words.gone} onRemove={() => onChange({ slugs: block.slugs.filter((x) => x !== slug) })} />)}</ul>

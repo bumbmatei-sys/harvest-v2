@@ -8,8 +8,8 @@ BEGIN
   PERFORM set_config('app.events_tenant', p_tenant::text, true);
   SELECT coalesce(jsonb_agg(jsonb_build_object('slug', q.slug, 'title', q.title, 'startsAt', q.starts_at, 'timeZone', q.time_zone, 'online', q.online,
       'location', CASE WHEN q.online OR NOT q.show_location THEN NULL ELSE q.location END)
-      || CASE WHEN q.repeats IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('repeats', q.repeats) END ORDER BY q.starts_at, q.slug), '[]'::jsonb) INTO result
-  FROM (SELECT p.slug, e.title, e.starts_at, e.time_zone, p.online, p.show_location, e.location, public.events_public_series(e) ->> 'repeats' AS repeats
+      || CASE WHEN q.series_json IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('repeats', q.series_json ->> 'repeats', 'series', q.series_json -> 'dates' -> 0 ->> 'slug') END ORDER BY q.starts_at, q.slug), '[]'::jsonb) INTO result
+  FROM (SELECT p.slug, e.title, e.starts_at, e.time_zone, p.online, p.show_location, e.location, public.events_public_series(e) AS series_json
     FROM public.event_public_pages p JOIN public.events e ON e.tenant_id = p.tenant_id AND e.id = p.event_id
     WHERE p.tenant_id = p_tenant AND p.listed AND e.status = 'published' AND e.ends_at > clock_timestamp()
     ORDER BY e.starts_at, p.slug LIMIT 50) q;

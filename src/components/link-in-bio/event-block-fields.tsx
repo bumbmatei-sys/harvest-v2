@@ -4,15 +4,23 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { EventRowBody } from "@/components/link-in-bio/blocks/bio-events";
 import { PickBlockFields } from "@/components/link-in-bio/pick-block-fields";
+import { pickedEvents } from "@/lib/bio-events";
 import type { BioBlock, BioEventCard } from "@/lib/link-in-bio";
 
 type Block = Extract<BioBlock, { type: "events" }>;
 
-export function EventBlockFields({ block, tenantId, events, canCreate, onChange }: {
+export function EventBlockFields({ block, tenantId, events, canCreate, onChange, beforeLeaving }: {
   block: Block; tenantId: string; events: BioEventCard[]; canCreate: boolean; onChange: (patch: Partial<Block>) => void;
+  /** Saves or asks before the editor is left; false when the person stays. */ beforeLeaving: (href: string) => Promise<boolean>;
 }) {
   const t = useTranslations("LinkInBio.blocks"), router = useRouter();
-  return <PickBlockFields block={block} items={events.map((event) => ({ slug: event.slug, title: event.title, row: <EventRowBody event={event} /> }))} onChange={onChange}
-    create={canCreate ? { label: t("eventNew"), run: async () => { router.push(`/workspaces/${tenantId}/events`); return null; } } : undefined}
+  const item = (event: BioEventCard) => ({ slug: event.slug, title: event.title, row: <EventRowBody event={event} /> });
+  return <PickBlockFields block={block} items={events.map(item)} latest={pickedEvents({ mode: "latest", slugs: [] }, events).map(item)} onChange={onChange}
+    create={canCreate ? { label: t("eventNew"), run: async () => {
+      const href = `/workspaces/${tenantId}/events`;
+      if (!await beforeLeaving(href)) return undefined;
+      router.push(href);
+      return null;
+    } } : undefined}
     words={{ which: t("eventWhich"), latest: t("eventNext"), pick: t("eventPick"), search: t("eventSearch"), gone: t("eventGone"), add: (count) => t("eventAdd", { count }) }} />;
 }
