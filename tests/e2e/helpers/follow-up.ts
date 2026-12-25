@@ -13,13 +13,9 @@ export async function api(page: Page, method: "get" | "post" | "put" | "patch", 
   return { status: response.status(), body: await response.json().catch(() => ({})) };
 }
 
-/** Admin connection to this run's disposable database. Needs the local TEST_DATABASE_URL used by CI and the documented local setup. */
+/** The privileged connection of this run's disposable database, written by the test server itself: there in CI as well as locally, so no spec skips. */
 export async function adminClient() {
-  const admin = process.env.TEST_DATABASE_URL;
-  if (!admin) return null;
-  const app = new URL((await readFile(`${process.env.HARVEST_E2E_MAILBOX}.database`, "utf8")).trim());
-  const url = new URL(admin); url.pathname = app.pathname;
-  const client = new Client({ connectionString: url.toString() });
+  const client = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8")).trim() });
   await client.connect();
   return client;
 }
@@ -27,7 +23,6 @@ export async function adminClient() {
 export type SeededCase = { id: string; person: string; contactId: string };
 export async function seedFollowUp(owner: Page, browser: Browser, people: string[]) {
   const admin = await adminClient();
-  if (!admin) throw new Error("TEST_DATABASE_URL is required to seed follow-up cases");
   try {
     const workspace = await api(owner, "post", "/api/workspaces", { audience: "church", name: "Harvest Kit PR6 ministry" });
     const tenantId = workspace.body.tenantId as string, root = `/workspaces/${tenantId}`, apiRoot = `/api${root}`;

@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { openPublishDrawer } from "./helpers/publish-drawer";
 
 // A mission report: written from a project's "…", with an album of many photos, asked about before it is published, and read by a visitor as a grid and a
 // full-screen viewer. Synthetic pictures only. Screenshots go to ALBUM_SHOTS when it is set.
@@ -109,7 +110,8 @@ test("write a mission report with an album, publish it and read it", async ({ pa
 
   // Before publishing, the question.
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.locator("[data-shell-header-trail]").getByRole("button", { name: "Publish now" }).click();
+  const drawer = await openPublishDrawer(page);
+  await drawer.locator("[data-publish-main]").click();
   await expect(page.getByRole("alertdialog")).toContainText("This report has names and 8 photos.");
   await look(page, "question-desktop");
   await page.getByRole("button", { name: "Yes, publish" }).click();

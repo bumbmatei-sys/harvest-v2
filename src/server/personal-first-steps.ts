@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { userProfiles } from "../db/schema";
+import { addSteps } from "./steps-done";
 import { requireAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
@@ -10,7 +11,7 @@ export type PersonalStepId = typeof personalStepIds.first[number] | typeof perso
 
 /**
  * The personal Home's "First steps": null for accounts from before the card, when hidden and when every step is done. The ticks are one query over the
- * person's own records; nothing about them is stored.
+ * person's own records; what was once seen done is kept (`stepsDone`).
  */
 export function personalFirstSteps(db: Database, userId: string) {
   return withUser(db, userId, async (tx) => {
@@ -34,7 +35,7 @@ export function personalFirstSteps(db: Database, userId: string) {
     for (const id of kept) done[id] = true;
     if (fresh.length) await withUser(db, userId, async (tx) => {
       await requireAccount(tx, userId);
-      await tx.update(userProfiles).set({ stepsDone: [...kept, ...fresh] }).where(eq(userProfiles.userId, userId));
+      await tx.update(userProfiles).set({ stepsDone: addSteps(userProfiles.stepsDone, fresh) }).where(eq(userProfiles.userId, userId));
     });
     return { city: read.city, next: read.next, done: done as Record<PersonalStepId, boolean> };
   });

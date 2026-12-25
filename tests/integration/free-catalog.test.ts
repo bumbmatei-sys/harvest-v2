@@ -76,6 +76,18 @@ it("separates metadata, authoring, anonymous publication and the enrolment grant
   await expect(getPublicCatalogItem(f.db, input.slug)).rejects.toMatchObject(notFound);
 });
 
+it("closes the lessons when the learner's access has ended, and keeps the course itself", async () => {
+  const input = course("ended-access");
+  const item = await createCatalogItem(f.db, admin, tenant, input);
+  await setCatalogState(f.db, owner, tenant, item.id, { version: 1, state: "published" });
+  await enrolInCatalogItem(f.db, learner, input.slug);
+  await expect(getCatalogContent(f.db, learner, input.slug)).resolves.toMatchObject({ lessons: [{ title: "Published lesson" }] });
+  // Access that has run out (an end date in the past): the same answer as never having had it.
+  await f.admin.query("update entitlements set valid_from = now() - interval '2 days', valid_until = now() - interval '1 day' where catalog_item_id = $1", [item.id]);
+  await expect(getCatalogContent(f.db, learner, input.slug)).rejects.toMatchObject(notFound);
+  await expect(getPublicCatalogItem(f.db, input.slug)).resolves.toMatchObject({ title: input.title });
+});
+
 it("keeps draft metadata from members and viewers in lists, direct lookups and SQL", async () => {
   const privateDraft = { ...course("editor-only"), title: "Unpublished title", summary: "Unpublished summary" };
   const item = await createCatalogItem(f.db, admin, tenant, privateDraft);

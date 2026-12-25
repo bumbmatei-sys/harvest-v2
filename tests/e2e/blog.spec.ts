@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { openPublishDrawer } from "./helpers/publish-drawer";
 
 const expect = baseExpect.configure({ timeout: 20000 });
 // Native blog: write an article in the shared editor, set its address and SEO, schedule it (it shows in the Social Planner), publish it and read it on
@@ -72,17 +73,19 @@ test("write, schedule, publish and read an article publicly", async ({ page }) =
   const body = page.getByRole("textbox", { name: "Article text" });
   await body.click();
   await page.keyboard.type("Advent is a season of waiting with hope. Join us each Sunday as we light the candles together.");
+  // Wait for the article's own save: the blog settings' "Saved." can still be on screen, and a first save compiles its routes.
+  const stored = page.waitForResponse((response) => response.request().method() === "PUT" && /\/blog\/posts\/[0-9a-f-]{36}$/.test(response.url()), { timeout: 180_000 });
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved.").first()).toBeVisible();
+  expect((await stored).status()).toBe(200);
   await expect(page.locator("[data-blog-body]")).toBeVisible();
-  // The title, status and Publish now sit in the app header; the composer holds only the title, the cover action, the toolbar and the text.
+  // The title, status and Publish sit in the app header; the composer holds only the title, the cover action, the toolbar and the text.
   await expect(page.locator("[data-shell-header-trail]")).toContainText("Advent hope for every home");
-  await expect(page.locator("[data-shell-header-trail]").getByRole("button", { name: "Publish now" })).toBeVisible();
+  await expect(page.locator("[data-shell-header-trail]").getByRole("button", { name: "Publish", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add cover" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add picture" })).toBeVisible();
   await audit(page, "editor-write", "[data-blog-body] .docs-prose");
   // A 200-character title truncates in the header at tablet and desktop widths: no sideways overflow, the publish action stays in view
-  // (Publish now on desktop; below 1024px it sits in the phone actions menu, whose button stays in view).
+  // (Publish on desktop; below 1024px it sits in the phone actions menu, whose button stays in view).
   const titleBox = page.getByLabel("Title", { exact: true });
   await titleBox.fill("Advent ".repeat(29).slice(0, 200));
   for (const width of [768, 1280]) {
@@ -91,7 +94,7 @@ test("write, schedule, publish and read an article publicly", async ({ page }) =
     const header = await page.locator("[data-shell-header]").evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     expect(header.scroll, `header overflow at ${width}`).toBeLessThanOrEqual(header.client);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `page overflow at ${width}`).toBe(true);
-    const publish = width < 1024 ? page.locator("[data-shell-header-trail] [data-blog-phone-menu]") : page.locator("[data-shell-header-trail]").getByRole("button", { name: "Publish now" });
+    const publish = width < 1024 ? page.locator("[data-shell-header-trail] [data-blog-phone-menu]") : page.locator("[data-shell-header-trail]").getByRole("button", { name: "Publish", exact: true });
     await expect(publish).toBeInViewport();
     const box = (await publish.boundingBox())!;
     expect(box.x + box.width, `publish action inside the viewport at ${width}`).toBeLessThanOrEqual(width);
@@ -113,13 +116,18 @@ test("write, schedule, publish and read an article publicly", async ({ page }) =
   await expect(page.getByText("Saved.").first()).toBeVisible();
   await audit(page, "editor-settings", "[data-blog-search-preview]:visible");
 
-  // Publish step: schedule for tomorrow 09:00 in the ministry's zone.
-  await step(page, "Publish").click();
-  await expect(page.getByText(/Time zone: UTC/)).toBeVisible();
-  const slot = await page.getByLabel("Publish at").inputValue();
-  await page.getByRole("button", { name: "Schedule", exact: true }).click();
-  await expect(page.locator("[data-blog-state]")).toContainText("Scheduled");
-  await audit(page, "editor-publish", "[data-blog-state]");
+  // The Publish drawer: a date and time (tomorrow 09:00 in the ministry's zone), then Schedule.
+  let drawer = await openPublishDrawer(page);
+  await drawer.getByRole("button", { name: /^When/ }).click();
+  await drawer.getByLabel("When", { exact: true }).selectOption("later");
+  await expect(drawer.getByText(/Time zone: UTC/)).toBeVisible();
+  const slot = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await drawer.locator("[data-publish-main]").click();
+  await expect(drawer).toHaveCount(0);
+  drawer = await openPublishDrawer(page);
+  await expect(drawer.locator("[data-blog-state]")).toContainText("Scheduled");
+  await page.keyboard.press("Escape");
+  await audit(page, "editor-publish", "#blog-slug");
   // Not public while scheduled.
   expect((await page.request.get(`/blog/${handle}/advent-hope-for-every-home`)).status()).toBe(404);
 
@@ -130,10 +138,16 @@ test("write, schedule, publish and read an article publicly", async ({ page }) =
   await chip.click();
   await expect(page).toHaveURL(new RegExp(`${list}/[0-9a-f-]{36}$`), { timeout: 180_000 });
 
-  // The list shows it as scheduled; publishing now from the editor makes it public at once.
-  await step(page, "Publish").click();
-  await page.getByRole("button", { name: "Publish now" }).first().click();
-  await expect(page.locator("[data-blog-state]")).toContainText("Published");
+  // The list shows it as scheduled; publishing now from the drawer makes it public at once.
+  drawer = await openPublishDrawer(page);
+  await drawer.getByRole("button", { name: /^When/ }).click();
+  await drawer.getByLabel("When", { exact: true }).selectOption("now");
+  await drawer.locator("[data-publish-main]").click();
+  await expect(drawer).toHaveCount(0);
+  drawer = await openPublishDrawer(page);
+  await expect(drawer.locator("[data-blog-state]")).toContainText("Published");
+  await expect(drawer.locator("[data-publish-main]")).toHaveText("Save changes");
+  await page.keyboard.press("Escape");
   await step(page, "Settings and SEO").click();
   await expect(page.locator("#blog-slug")).toBeDisabled();
   await expect(page.getByText("Fixed after the first publish.")).toBeVisible();

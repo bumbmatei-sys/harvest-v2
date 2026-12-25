@@ -3,22 +3,19 @@
 /* eslint-disable @next/next/no-img-element -- pictures are short signed redirects from the server, not optimisable */
 import "@/components/docs/docs-prose.css";
 import Link from "next/link";
-import { NamesQuestion } from "@/components/names-question";
+import { useSearchParams } from "next/navigation";
 import { DraftOrigin } from "@/components/linked-drafts/draft-origin";
 import { useMemo, useRef, useState } from "react";
 import { useAutoGrow } from "@/hooks/use-auto-grow";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarClock, ExternalLink, ImageIcon, ImagePlus, MoreHorizontal, Send, Settings2, Undo2, X } from "lucide-react";
+import { ExternalLink, ImageIcon, ImagePlus, MoreHorizontal, Send, Settings2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DocEditorSurface, type SurfaceHandle } from "@/components/docs/doc-editor-surface";
 import { FilePicker } from "@/components/docs/file-picker";
 import { InsertDialog, type InsertMode } from "@/components/docs/insert-dialog";
@@ -30,36 +27,31 @@ import { StatusBadge } from "@/components/status-badge";
 import { StickySaveBar } from "@/components/sticky-save-bar";
 import { WizardLayout } from "@/components/wizard-layout";
 import { BlogArticleCard } from "@/components/blog/blog-card";
-import { ExternalBlogSection } from "@/components/blog/external-blog-section";
-import { ArticleByline } from "@/components/blog/article-byline";
+import { PublishDrawer } from "@/components/blog/publish-drawer";
 import { blogImageNode } from "@/components/blog/blog-image-node";
 import { SearchPreview } from "@/components/blog/search-preview";
 import { useFileUrl } from "@/components/blog/use-file-url";
 import { useRequest } from "@/hooks/use-request";
 import { Images } from "lucide-react";
+import { NamesQuestion } from "@/components/names-question";
 import { AlbumContext, AlbumRow, blogAlbumNode } from "@/components/blog/blog-album-node";
 import { AlbumFileInput, AlbumPanel, AlbumScreen } from "@/components/blog/album-panel";
 import { useAlbum } from "@/components/blog/use-album";
 import { blogImageIds, blogLimits, blogPath, blogSlugProblem, derivedExcerpt, publishProblems, readingMinutes, type BlogStatus } from "@/lib/blog";
 import { contentStats, type DocContent } from "@/lib/docs";
-import { formatScheduled, scheduleInputValue, zonedSchedule } from "@/lib/newsletter-schedule";
-import { utcOffsetLabel } from "@/lib/time-zone-label";
 import type { StatusTone } from "@/lib/status-tone";
 import { notify } from "@/lib/toast";
 import type { BlogOwnerPost, BlogOwnerSettings } from "@/server/blog";
 
-type Step = "write" | "settings" | "publish";
-const steps: Step[] = ["write", "settings", "publish"];
+type Step = "write" | "settings";
+const steps: Step[] = ["write", "settings"];
 type Fields = { title: string; slug: string; excerpt: string; seoTitle: string; seoDescription: string; coverFileId: string | null; shareFileId: string | null; harvestPage: boolean; kind: "article" | "report" };
 const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: post.slug, excerpt: post.excerpt ?? "", seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "", coverFileId: post.coverFileId, shareFileId: post.shareFileId, harvestPage: post.harvestPage, kind: post.kind });
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
 /** Slash items that make no sense in an article (pages, templates, @mentions, page outlines). */
 const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc", "linkRelated"];
-/** Tomorrow at 9:00 in the ministry's zone, as a datetime-local value. */
-const defaultSlot = (zone: string) => `${scheduleInputValue(new Date(Date.now() + 86_400_000), zone).slice(0, 10)}T09:00`;
-
-/** One article: Write (title and the Docs editor with pictures), Settings and SEO (address, excerpt, pictures, search preview) and Publish (now or at a time). */
+/** One article: Write (title and the Docs editor with pictures) and Settings and SEO (address, excerpt, pictures, search preview); publishing is the drawer. */
 export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; initial: { post: BlogOwnerPost; settings: BlogOwnerSettings }; origin: string }) {
   const names = useTranslations("NamesQuestion"), t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
   const settings = initial.settings, api = `/api/workspaces/${tenantId}/blog/posts/${initial.post.id}`, list = `/workspaces/${tenantId}/blog`;
@@ -67,9 +59,10 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const titleField = useAutoGrow(fields.title);
   const [body, setBody] = useState<DocContent>(initial.post.body), [bodyDirty, setBodyDirty] = useState(false), [surfaceKey, setSurfaceKey] = useState(0);
   const [step, setStep] = useState<Step>("write"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false);
-  const [asking, setAsking] = useState<"publish" | "schedule" | null>(null);
-  const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | "unpublish" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
-  const [slot, setSlot] = useState(() => post.publishAt ? scheduleInputValue(post.publishAt, settings.timeZone) : defaultSlot(settings.timeZone));
+  // "Schedule as blog" in Docs arrives asking for the drawer.
+  const query = useSearchParams();
+  const [publishing, setPublishing] = useState(() => query.get("step") === "publish");
+  const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
   const extensions = useMemo(() => [blogImageNode(tenantId), blogAlbumNode], [tenantId]);
   const album = useAlbum(tenantId, initial.post.id), albumText = useTranslations("Blog.album");
@@ -94,9 +87,10 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   }
   /** Saves pending changes; returns the saved article, or null after showing why not. `goesOut`: it is about to be published or scheduled, which fixes
    * its address, so an address still to be made from the title must be made first. */
-  async function save(goesOut = false): Promise<BlogOwnerPost | null> {
+  async function save(goesOut = false, patch?: Partial<Fields>): Promise<BlogOwnerPost | null> {
+    const wanted = { ...fields, ...patch };
     const unnamed = autoSlug && Boolean(fields.title.trim());
-    if (!dirty && !(unnamed && goesOut)) return post;
+    if (!dirty && same(wanted, saved) && !(unnamed && goesOut)) return post;
     setError(""); setStale(false); setSlugIssue(null);
     let slug = fields.slug;
     if (unnamed) {
@@ -106,41 +100,22 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     }
     const content = bodyDirty ? currentBody() : undefined;
     const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: post.version, title: fields.title, slug, excerpt: fields.excerpt || null, seoTitle: fields.seoTitle || null,
-      seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: fields.harvestPage, kind: fields.kind, ...(content ? { body: content } : {}) } });
+      seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, ...(content ? { body: content } : {}) } });
     if (!result.ok) { fail(result); return null; }
     const next = fieldsOf(result.data);
     setPost(result.data); setSaved(next); setFields(next); setBodyDirty(false); setBody(result.data.body);
     return result.data;
   }
-  async function act(action: "save" | "publish" | "schedule" | "unschedule" | "unpublish", namesChecked = false) {
+  async function saveOnly() {
     setBusy(true);
-    const current = await save(action === "publish" || action === "schedule");
-    if (!current) { setBusy(false); return; }
-    if (action === "save") { notify.success(t("saved")); setBusy(false); return; }
-    let extra: { at?: string; namesChecked?: true } = namesChecked ? { namesChecked: true } : {};
-    if (action === "schedule") {
-      const at = zonedSchedule(slot, settings.timeZone);
-      if (!at) { setError(t("scheduleAt")); setBusy(false); return; }
-      extra = { ...extra, at: at.at };
-    }
-    const result = await request<BlogOwnerPost>(`${api}/state`, { method: "POST", body: { action, version: current.version, ...extra } });
+    if (await save()) notify.success(t("saved"));
     setBusy(false);
-    if (!result.ok) {
-      if (result.details?.reason === "names_question" && (action === "publish" || action === "schedule")) setAsking(action); else fail(result);
-      return;
-    }
-    setPost(result.data); setSaved(fieldsOf(result.data));
-    if (action === "publish") notify.success(t("published"));
-    else if (action === "schedule") notify.success(t("scheduled", { date: formatScheduled(result.data.publishAt!, settings.timeZone) }));
-    else if (action === "unschedule") notify.success(t("unscheduled"));
-    else notify.success(t("unpublished"));
   }
   function discard() { setFields(saved); setBody(post.body); setBodyDirty(false); setSurfaceKey((k) => k + 1); setError(""); setSlugIssue(null); }
 
   const status = <StatusBadge tone={tone[post.status]} label={t(`status.${post.status}`)} dot />;
   const title = fields.title.trim() || t("untitled");
   const publicHref = blogPath(settings.handle, post.slug);
-  const canPublish = missing.length === 0 && !slugProblem;
   // Phones keep the title bar clear: publishing, scheduling, settings and the open article sit in one "..." menu (founder's layout, 4 Dec 2026).
   const phoneItem = "min-h-11";
   // "Make it a mission report" / "Make it an article": saved with the article.
@@ -148,8 +123,6 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const actions = <>
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more", { title: fields.title || t("untitled") })} className="lg:hidden" data-blog-phone-menu=""><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        {post.status !== "published" && <DropdownMenuItem className={phoneItem} disabled={busy || !canPublish} onSelect={() => void act("publish")}><Send aria-hidden="true" />{t("publishNow")}</DropdownMenuItem>}
-        <DropdownMenuItem className={phoneItem} onSelect={() => setStep("publish")}><CalendarClock aria-hidden="true" />{t("schedule")}</DropdownMenuItem>
         <DropdownMenuItem className={phoneItem} onSelect={() => setStep("settings")}><Settings2 aria-hidden="true" />{t("steps.settings")}</DropdownMenuItem>
         {kindItem}
         {post.status === "published" && post.harvestPage && <DropdownMenuItem asChild className={phoneItem}><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openArticle")}</Link></DropdownMenuItem>}
@@ -157,9 +130,9 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8 max-lg:hidden" aria-label={t("more", { title: fields.title || t("untitled") })} data-blog-menu=""><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">{kindItem}</DropdownMenuContent></DropdownMenu>
     {post.status === "published" && post.harvestPage && <Button asChild variant="outline" size="sm" className="min-h-11 max-lg:hidden lg:min-h-8"><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" /><span className="max-sm:sr-only">{t("openArticle")}</span></Link></Button>}
-    {post.status !== "published" && <Button type="button" size="sm" className="min-h-11 max-lg:hidden lg:min-h-8" disabled={busy || !canPublish} onClick={() => void act("publish")}><Send aria-hidden="true" />{t("publishNow")}</Button>}
+    <Button type="button" size="sm" className="min-h-11 max-lg:hidden lg:min-h-8" disabled={busy} onClick={() => { setError(""); setPublishing(true); }}><Send aria-hidden="true" />{t("publish")}</Button>
   </>;
-  const done = { write: Boolean(fields.title.trim()) && !missing.includes("body"), settings: !slugProblem, publish: post.status !== "draft" };
+  const done = { write: Boolean(fields.title.trim()) && !missing.includes("body"), settings: !slugProblem };
   const stepList = steps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: id === "settings" && Boolean(slugProblem) }));
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: post.status === "published" ? "live" as const : "draft" as const, label: t(`status.${post.status}`) }, back: { href: list, label: t("back") }, dirty,
     openPage: post.status === "published" && post.harvestPage ? { href: publicHref, label: t("openArticle") } : undefined };
@@ -180,7 +153,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     <DraftOrigin tenantId={tenantId} target="article" targetId={post.id} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {step === "write" && <AlbumContext.Provider value={{ tenantId, state: album, open: openAlbum }}><div className="flex min-w-0 flex-col gap-4 lg:flex-row">
-      <div className="flex h-[calc(100dvh-8rem)] min-w-0 flex-1 min-h-[30rem] flex-col overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
+      <div className="flex min-w-0 flex-1 h-[calc(100dvh-8rem)] min-h-[30rem] flex-col max-lg:h-[calc(100dvh-12.5rem)] max-lg:min-h-[26rem] overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
       <DocEditorSurface key={surfaceKey} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"
         extraExtensions={extensions}
         below={!placed && <div className="mx-auto mt-4 w-full max-w-3xl"><button type="button" className="block w-full rounded-2xl text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={addAlbum} data-album-add><AlbumRow title={albumText("addAlbum")} hint={albumText("choose_many")} /></button></div>} slashExclude={slashExclude} mentions={false} insertMedia={{ picture: () => setDialog("picture") }} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }]}
@@ -236,32 +209,10 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
         </FormSection>
         <LinkedRecords tenantId={tenantId} record={{ kind: "article", id: initial.post.id }} />
       </>}
-      {/* The step already says "Publish" above; the heading is for screen readers. */}
-      {step === "publish" && <FormSection title={<span className="sr-only">{t("steps.publish")}</span>}>
-        <Label htmlFor="blog-harvest-page" className="flex min-h-11 w-fit items-center gap-3 font-normal" data-blog-harvest-page>
-          <Switch id="blog-harvest-page" checked={fields.harvestPage} onCheckedChange={(on) => set({ harvestPage: on })} />{t("harvestPage")}</Label>
-        <ArticleByline tenantId={tenantId} postId={post.id} />
-        <div className="flex flex-wrap items-center gap-2 text-sm" data-blog-state>{status}
-          {post.status === "scheduled" && post.publishAt && <span>{t("scheduleFor", { date: formatScheduled(post.publishAt, settings.timeZone) })}</span>}
-          {post.status === "published" && post.publishedAt && <span>{t("publishedOn", { date: formatScheduled(post.publishedAt, settings.timeZone) })}</span>}</div>
-        {missing.length > 0 && post.status !== "published" && <Alert role="status"><AlertDescription>{missing.map((m) => t(`missing.${m}`)).join(" ")}</AlertDescription></Alert>}
-        {post.status !== "published" && <>
-          {/* Publish now lives in the header; here the date field and Schedule share one row, the button aligned to the input (label above, zone below). */}
-          <Field className="max-w-xl"><FieldLabel htmlFor="blog-slot">{t("scheduleAt")}</FieldLabel>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input id="blog-slot" type="datetime-local" className="min-h-11 min-w-0 flex-1 basis-48" value={slot} onChange={(e) => setSlot(e.target.value)} aria-describedby="blog-slot-zone" />
-              <Button type="button" variant="outline" className="min-h-11 max-sm:w-full" disabled={busy || !canPublish || !slot} onClick={() => void act("schedule")}><CalendarClock aria-hidden="true" />{t("schedule")}</Button>
-            </div>
-            <FieldDescription id="blog-slot-zone">{t("timeZone", { zone: `${settings.timeZone} (${utcOffsetLabel(settings.timeZone, new Date())})` })}</FieldDescription></Field>
-          {post.status === "scheduled" && <div><Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => void act("unschedule")}><X aria-hidden="true" />{t("unschedule")}</Button></div>}
-        </>}
-        {post.status === "published" && <div className="flex flex-wrap gap-2">
-          {post.harvestPage && <Button asChild variant="outline" className="min-h-11"><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openArticle")}</Link></Button>}
-          <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setDialog("unpublish")}><Undo2 aria-hidden="true" />{t("unpublish")}</Button></div>}
-      </FormSection>}
-      {step === "publish" && <ExternalBlogSection tenantId={tenantId} post={post} timeZone={settings.timeZone} busy={busy} ensureSaved={save} />}
     </WizardLayout>}
-    <StickySaveBar dirty={dirty} busy={busy && dirty} onSave={() => void act("save")} onDiscard={discard} saveLabel={t("save")} savingLabel={t("saving")} />
+    {/* On a phone publishing starts here, under the text (the drawing's "Next"); the computer has it in the header. */}
+    <Button type="button" data-round="" className="h-12 w-full rounded-full text-base lg:hidden" disabled={busy} onClick={() => { setError(""); setPublishing(true); }} data-blog-next="">{t("next")}</Button>
+    <StickySaveBar dirty={dirty} busy={busy && dirty} onSave={() => void saveOnly()} onDiscard={discard} saveLabel={t("save")} savingLabel={t("saving")} />
     <FilePicker open={dialog === "picture"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("choosePicture")} imagesOnly
       onPick={(file) => { surface.current?.insertContent({ type: "blogImage", attrs: { fileId: file.id, alt: "" } }); }} />
     <FilePicker open={dialog === "cover" || dialog === "share"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t(dialog === "share" ? "sharePicture" : "cover")} imagesOnly
@@ -272,11 +223,9 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
       else surface.current?.insertLink(v.label, v.href);
       setInsertMode(null);
     }} />
-    <ConfirmDialog open={dialog === "unpublish"} onOpenChange={(open) => { if (!open) setDialog(null); }} tone="neutral" title={t("unpublishTitle")} description={t("unpublishBody")}
-      confirmLabel={t("unpublishConfirm")} cancelLabel={t("cancel")} busyLabel={t("saving")} onConfirm={async () => { await act("unpublish"); setDialog(null); }} />
-    {/* U07-03: asked before a story made from another record goes out; "not yet" leaves it a draft. */}
-    <NamesQuestion description={photoCount ? albumText("asks", { count: photoCount }) : undefined} open={asking !== null} onOpenChange={(open) => { if (!open) setAsking(null); }} confirm={names(asking === "schedule" ? "schedule" : "publish")} notYet={names("keep")}
-      onConfirm={async () => { if (asking) await act(asking, true); setAsking(null); }} />
+    <PublishDrawer photos={photoCount} open={publishing} onOpenChange={setPublishing} tenantId={tenantId} post={post} timeZone={settings.timeZone} handle={settings.handle} dirty={dirty}
+      missing={[...missing.map((m) => t(`missing.${m}`)), ...(slugProblem ? [t(`slugProblems.${slugProblem}`)] : [])]} blocked={missing.length > 0 || Boolean(slugProblem)}
+      save={save} onPost={(next) => { setPost(next); setSaved(fieldsOf(next)); setFields(fieldsOf(next)); }} error={error} onFail={fail} />
   </EditorShell>;
 }
 
