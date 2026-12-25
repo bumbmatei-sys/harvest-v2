@@ -6,7 +6,7 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { phoneSettingsQuery } from "@/lib/settings-sections";
-import { Ban, BellRing, Bookmark, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
+import { Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -129,6 +129,7 @@ export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; scr
   const t = useTranslations("SettingsDialog.panels"), root = useTranslations("SettingsDialog"), soon = useSoonRows();
   const tenant = shell.tenantId;
   if (!tenant) return null;
+  const fileRow = (kind: string, icon: typeof Download, label: string): SettingsListRow => ({ id: `export-${kind}`, kind: "open", icon, label, value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/exports/${kind}`) });
   // The reference's Danger zone, with what exists today: handing the ministry on, and taking the data out first. Deleting a ministry is not offered.
   if (screen === "danger" && shell.role === "owner") return <div className="max-w-xl" data-settings-screen="data/danger"><p className="st-intro">{t("dangerIntro")}</p><SettingsList groups={[
     rows("ownership", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, label: t("transferOwnership"), onSelect: () => onOpen("members/ownership") }], t("ownershipGroup")),
@@ -140,6 +141,10 @@ export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; scr
       ...soon(Download, ["exportMinistry"]),
       { id: "export-people", kind: "open", icon: User, label: t("exportPeople"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=person`) },
       { id: "export-organizations", kind: "open", icon: Building2, label: t("exportOrganizations"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=company`) },
+      // Each file follows its screen's permission; the server checks it again.
+      ...(can(shell.role ?? "", "campaigns:read") && can(shell.role ?? "", "tasks:read") ? [fileRow("projects", Flag, t("exportProjects"))] : []),
+      ...(can(shell.role ?? "", "communities:manage") && shell.features.includes("events") ? [fileRow("events", CalendarCheck, t("exportEvents"))] : []),
+      ...(can(shell.role ?? "", "crm:forms_manage") ? [fileRow("form-answers", TextCursorInput, t("exportAnswers"))] : []),
     ], t("exportGroup")),
     ...(can(shell.role ?? "", "crm:import") ? [rows("import", [{ id: "import", kind: "link", icon: Upload, label: t("importRecords"), href: `/workspaces/${tenant}/crm/imports` }], t("importGroup"))] : []),
     rows("retention", [...soon(RotateCcw, ["recentlyDeleted"]), ...soon(Flag, ["flagInactive"])], t("retention")),

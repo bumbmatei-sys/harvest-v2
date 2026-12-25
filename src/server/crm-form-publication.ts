@@ -141,21 +141,35 @@ export function getCrmFormAnswer(db: Database, userId: string, workspace: string
 }
 
 /** The kept responses as a spreadsheet file: one column per question of any version answered, cells safe to open. */
+/** Every kept answer of one form, read in batches under the answers screen's permission: the file is never cut short. */
+async function keptAnswers(tx: Transaction, tenantId: string, userId: string, formId: string, batch: number) {
+  const rows: CrmFormAnswer[] = [];
+  for (let last: CrmFormAnswer | undefined; ;) {
+    const next = await answerRows(tx, tenantId, userId, formId, { limit: batch, before: last?.submittedAt, beforeId: last?.id, quiet: rows.length > 0 });
+    rows.push(...next);
+    last = next.at(-1);
+    if (next.length < batch) return rows;
+  }
+}
+
 export function exportCrmFormAnswers(db: Database, userId: string, workspace: string, formId: string, batch = 1_000) {
   return inForm(db, userId, workspace, formId, async (tx, tenantId, form) => {
-    // Every kept answer, read in batches: the file is never cut short.
-    const rows: CrmFormAnswer[] = [];
-    for (let last: CrmFormAnswer | undefined; ;) {
-      const next = await answerRows(tx, tenantId, userId, form.id, { limit: batch, before: last?.submittedAt, beforeId: last?.id, quiet: rows.length > 0 });
-      rows.push(...next);
-      last = next.at(-1);
-      if (next.length < batch) break;
-    }
+    const rows = await keptAnswers(tx, tenantId, userId, form.id, batch);
     const columns = new Map<string, string>();
     for (const row of rows) for (const block of questions(row.blocks)) if (!columns.has(block.id)) columns.set(block.id, block.label);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_export", targetId: form.id });
     return CSV_BOM + csvLine([message("FormAnswers.submittedColumn"), message("FormAnswers.personColumn"), ...columns.values()])
       + rows.map((row) => csvLine([row.submittedAt, row.contactName, ...[...columns.keys()].map((id) => answerText(row.answers[id]))])).join("");
+  });
+}
+
+/** The same answers as [submitted, person, question, answer] rows, for the ministry-wide file. Logged as one form's export. */
+export function exportCrmFormAnswerRows(db: Database, userId: string, workspace: string, formId: string, batch = 1_000) {
+  return inForm(db, userId, workspace, formId, async (tx, tenantId, form) => {
+    const rows = await keptAnswers(tx, tenantId, userId, form.id, batch);
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_export", targetId: form.id });
+    return rows.flatMap((row) => questions(row.blocks).filter((block) => row.answers[block.id] !== undefined)
+      .map((block) => [row.submittedAt, row.contactName, block.label, answerText(row.answers[block.id])]));
   });
 }
 

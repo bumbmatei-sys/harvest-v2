@@ -10,6 +10,7 @@ import { createConnectLink, transitionConnectLink } from "../../src/server/conne
 import { createContact, eraseContact, getContact, listContacts } from "../../src/server/contacts";
 import { exportCrmFormAnswers, getCrmFormAnswer, listCrmFormAnswers, listCrmFormResponses, purgeCrmFormResponses, transitionCrmForm } from "../../src/server/crm-form-publication";
 import { createCrmForm, getCrmForm, saveCrmForm } from "../../src/server/crm-forms";
+import { exportFormAnswers } from "../../src/server/ministry-exports";
 import { exportCount, exportRecords } from "../../src/server/crm-export";
 import { resolveListView } from "../../src/server/crm-list-view";
 import { sourceOptions } from "../../src/server/crm-sources";
@@ -336,6 +337,12 @@ it("shows the answers to whoever may manage forms, and writes them to a file tha
   expect(line).toContain("'=1+1");
   const { rows } = await fixture.admin.query("select actor_id from audit_logs where tenant_id=$1 and target_id=$2 and action='crm.form.responses_export'", [people.tenant, form.id]);
   expect(rows).toEqual([{ actor_id: people.admin }]);
+  // Settings' file holds every form's answers, one line per question answered, under the same rules.
+  const all = await exportFormAnswers(fixture.db, people.admin, people.tenant);
+  expect(all.body).toMatch(/\r\nAnswers screen,[^,]+,Synthetic Person,Choice,A\r\n/);
+  expect(all.body).toContain(",'=1+1\r\n");
+  expect((await exportFormAnswers(fixture.db, people.outsider, people.other)).body).not.toContain("Synthetic Person");
+  await expect(exportFormAnswers(fixture.db, people.outsider, people.tenant)).rejects.toMatchObject({ status: 403 });
 
   for (const read of [
     () => listCrmFormAnswers(fixture.db, people.member, people.tenant, form.id),
