@@ -1,6 +1,6 @@
 /** Harvest-owned: the phone builder every editor shares (page, course, article…). It knows nothing about what is built: rows, what can be added, sections and Publish come in as props. No kit code; composed from the shared phone drawer, header curve, joined header buttons, colour tiles and the installed shadcn parts (notes in docs/ui-sources.md). */
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -91,7 +91,7 @@ export type BuilderPhoneProps = {
   title: string; status?: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; onRetry?: () => void; backHref: string;
   /** The ••• button with its menu. */ menu: ReactNode; onPreview: () => void;
   /** What sits above the rows (the thing as it will look); `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode;
-  rows: { title: string; items: BuilderRow[]; /** The fields of one row, for its drawer. */ fields: (id: string) => ReactNode; /** Set when a row opens the editor's own full screen instead of the drawer. */ onOpen?: (id: string) => void; onClosed: (id: string) => void;
+  rows: { title: string; items: BuilderRow[]; /** The fields of one row, for its drawer. */ fields: (id: string) => ReactNode; /** Set when a row opens the editor's own full screen instead of the drawer. */ onOpen?: (id: string) => void; /** A row whose drawer opens by itself (coming back to it). */ reopen?: string | null; onClosed: (id: string) => void;
     onMove: (id: string, by: number) => void; /** Absent: the rows cannot be hidden. */ onToggle?: (id: string) => void; /** Removes the row and returns what puts it back. */ onRemove: (id: string) => () => void };
   add: { label: string; searchLabel: string; options: BuilderAddOption[]; /** Faint rows for what is usually here and is not yet. */ suggested: BuilderAddOption[]; /** Nothing more fits, said in this line. */ full?: string; /** Add is the last row inside the rows card ("Add lesson") instead of a button under it. */ inline?: boolean; /** A second button beside Add ("Add section"). */ secondary?: { label: string; onClick: () => void } };
   sections: BuilderSection[];
@@ -111,6 +111,11 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
   const t = useTranslations("Builder"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false);
   const [section, setSection] = useState<string | null>(null), [query, setQuery] = useState(""), [choosing, setChoosing] = useState<string | null>(null);
+  useEffect(() => {
+    if (!rows.reopen) return;
+    const wait = setTimeout(() => setEditing(rows.reopen!), 0);
+    return () => clearTimeout(wait);
+  }, [rows.reopen]);
   // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the row where it was.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
   const items = rows.items, current = items.find((row) => row.id === editing), chosen = items.find((row) => row.id === menuFor), panel = sections.find((item) => item.id === section);

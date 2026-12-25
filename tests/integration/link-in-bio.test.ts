@@ -7,6 +7,9 @@ import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bi
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { publicPageForBlog } from "../../src/server/blog";
+import { pickedEvents } from "../../src/lib/bio-events";
+import { repeatEvent, saveEvent, transitionEvent } from "../../src/server/events";
+import { publicMinistryEvents, setEventPublicPage } from "../../src/server/public-events";
 import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
 import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
@@ -325,7 +328,7 @@ describe("photo, choices and cross-ministry safety", () => {
     await expect(fixture.admin.query("update bio_pages set photo_file_id=$1 where tenant_id=$2", [randomUUID(), people.tenant])).rejects.toThrow();
   });
   it("offers only this ministry's communities and published sign-up forms", async () => {
-    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ articles: [], blog: null, canWriteArticles: true, communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
+    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ articles: [], blog: null, canWriteArticles: true, events: [], canCreateEvents: true, communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
     expect(await status(bioChoices(db(), people.member, people.tenant))).toBe(403);
   });
   it("keeps the anonymous functions out of PUBLIC and pinned to a fixed search path", async () => {
@@ -812,5 +815,51 @@ describe("articles on the page", () => {
     const choices = await bioChoices(db(), people.owner, people.tenant);
     expect(choices.articles).toHaveLength(13);
     expect(choices.articles!.at(-1)!.slug).toBe("post-14");
+  });
+});
+
+describe("events on the page", () => {
+  it("offers and shows only listed events that are not over, the next three or the chosen ones", async () => {
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const slugs: string[] = [];
+    for (const [n, listed] of [[1, true], [2, true], [3, false], [4, true], [5, true]] as const) {
+      const id = randomUUID();
+      await saveEvent(db(), people.owner, people.tenant, id, { version: 0, title: `Gathering ${n}`, description: "", timeZone: "UTC", startsAt: at(n * 24), endsAt: at(n * 24 + 1) });
+      await transitionEvent(db(), people.owner, people.tenant, id, { action: "publish", version: 1 });
+      if (listed) slugs.push((await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false })).slug!);
+    }
+    expect((await bioChoices(db(), people.owner, people.tenant)).events!.map((e) => e.title)).toEqual(["Gathering 1", "Gathering 2", "Gathering 4", "Gathering 5"]);
+    const block = { type: "events" as const, id: "evt00001", hidden: false, tab: "home" as const, title: "Events", mode: "latest" as "latest" | "chosen", slugs: [] as string[], seeAll: true };
+    const shown = async (over: Partial<typeof block>) => {
+      version = (await getBioPage(db(), people.owner, people.tenant)).version;
+      await save(people.owner, undefined, def([{ ...block, ...over }]));
+      await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+      const found = (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "events");
+      return found?.type === "events" ? { titles: found.events.map((e) => e.title), seeAll: found.seeAll } : null;
+    };
+    expect(await shown({})).toEqual({ titles: ["Gathering 1", "Gathering 2", "Gathering 4"], seeAll: true });
+    expect(await shown({ mode: "chosen", slugs: [slugs[3], slugs[0], "no-such-event"] })).toEqual({ titles: ["Gathering 5", "Gathering 1"], seeAll: true });
+    expect(await shown({ mode: "chosen", slugs: ["no-such-event"] })).toBeNull();
+  });
+  it("says how a repeating event repeats, to the editor and on the page", async () => {
+    const id = randomUUID(), start = Date.now() + 36 * 3_600_000;
+    await saveEvent(db(), people.owner, people.tenant, id, { version: 0, title: "Open table", description: "", timeZone: "UTC", startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString() });
+    await transitionEvent(db(), people.owner, people.tenant, id, { action: "publish", version: 1 });
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    await repeatEvent(db(), people.owner, people.tenant, id, { version: 2, frequency: "weekly", until: new Date(start + 15 * 86_400_000).toISOString().slice(0, 10) });
+    const offered = (await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table");
+    expect(offered.length).toBeGreaterThan(1);
+    expect(new Set(offered.map((e) => e.repeats))).toEqual(new Set(["weekly"]));
+    expect((await publicMinistryEvents(db(), "grace-church")).filter((e) => e.title === "Open table")[0].repeats).toBe("weekly");
+    // "Next 3" shows the series once, with its next date; the list behind "See all" keeps every date.
+    expect(new Set(offered.map((e) => e.series)).size).toBe(1);
+    const next = pickedEvents({ mode: "latest", slugs: [] }, (await bioChoices(db(), people.owner, people.tenant)).events!);
+    expect(next.filter((e) => e.title === "Open table").map((e) => e.startsAt)).toEqual([offered[0].startsAt]);
+    expect(next).toHaveLength(3);
+    version = (await getBioPage(db(), people.owner, people.tenant)).version;
+    await save(people.owner, undefined, def([{ type: "events", id: "evt00001", hidden: false, tab: "home", title: "Events", mode: "latest", slugs: [], seeAll: true }]));
+    await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+    const block = (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "events");
+    expect(block?.type === "events" && block.events.filter((e) => e.title === "Open table")).toHaveLength(1);
   });
 });
