@@ -37,7 +37,7 @@ import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
 
 type State = "recorded" | "reversed";
-type GiftTotals = { thisMonth: { currency: string; cents: string }[]; thisYear: { currency: string; cents: string }[]; everyMonth: { currency: string; cents: string }[]; monthStart: string; currency: string };
+type GiftTotals = { thisMonth: { currency: string; cents: string }[]; thisYear: { currency: string; cents: string }[]; everyMonth: { currency: string; cents: string }[]; monthStart: string; monthEnd: string; currency: string };
 
 /**
  * Giving > Gifts: every gift and gift correction (the ledger's income rows, newest first, 50 at a time), with Record gift for a general gift (no
@@ -55,7 +55,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
   const [recent, setRecent] = useState(false), unified = useUnifiedPhone(), menu = useUnifiedMenu();
   const [query, setQuery] = useRemembered<string>("search", ""), [open, setOpen] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [correcting, setCorrecting] = useState<LedgerEntry | null>(null), [refunding, setRefunding] = useState<LedgerEntry | null>(null);
-  const seq = useRef(0), search = useRef(""), byRecorded = useRef(false), from = useRef<string | undefined>(undefined);
+  const seq = useRef(0), search = useRef(""), byRecorded = useRef(false), from = useRef<string | undefined>(undefined), to = useRef<string | undefined>(undefined);
   const [month, setMonth] = useState(false);
   useCreateIntent("gift", () => setCreating(true));
 
@@ -79,7 +79,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
   const load = useCallback(async (offset = 0) => {
     const mine = ++seq.current;
     if (offset) setMore(true); else setState("loading");
-    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income", from: from.current }, { offset }, search.current, byRecorded.current ? "recorded" : undefined)}`, { method: "GET" });
+    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income", from: from.current, to: to.current }, { offset }, search.current, byRecorded.current ? "recorded" : undefined)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
     if (!result.ok) { setState("error"); return; }
@@ -107,9 +107,10 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
     const wanted = month ? totals.monthStart : undefined;
     if (wanted === from.current) return;
     from.current = wanted;
+    to.current = month ? totals.monthEnd : undefined;
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
-  }, [month, totals.monthStart, load]);
+  }, [month, totals.monthStart, totals.monthEnd, load]);
   const shown = page.entries;
   const count = page.count;
   const stateBadge = (entry: LedgerEntry) => {

@@ -2992,7 +2992,8 @@
       "consent_missing": "Nothing was saved: there is no yes from this person for {purpose}. Record their permission first.",
       "consent_withdrawn": "Nothing was saved: this person said no to {purpose}.",
       "no_match": "Nothing was saved: no person matches these details."
-    }
+    },
+    "stillOff": "Still off: they said no{channel, select, email { by email} sms { by text message} social { by social message} other {}} on {date} · {source}"
   },
   "ConnectLinks": {
     "pageTitle": "QR codes and short links",
@@ -20304,7 +20305,8 @@
       "by": "Expected by",
       "checkAmount": "Check the amount.",
       "add": "Add",
-      "newFundraiser": "New fundraiser"
+      "newFundraiser": "New fundraiser",
+      "clearPerson": "Clear person"
     },
     "givers": {
       "title": "Givers",

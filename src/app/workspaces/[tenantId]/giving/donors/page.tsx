@@ -8,7 +8,6 @@ import { uuidInput } from "@/lib/contact-input";
 import { printableDay } from "@/lib/calendar-day";
 import { fundraisingEnabled } from "@/server/fundraising";
 import { listGivers } from "@/server/giving-people";
-import { serverNow } from "@/server/event-page";
 import { pageSession } from "@/server/page-session";
 import { AccessError, can } from "@/server/permissions";
 import { getWorkspace } from "@/server/workspaces";
@@ -27,9 +26,9 @@ export default async function GiversPage({ params }: { params: Promise<{ tenantI
   const db = getDb(), user = session.user.id, denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const workspace = await getWorkspace(db, user, tenantId).catch(denied);
   if (!workspace || !can(workspace.role, "giving:read_donors")) return <AccessState />;
-  const year = new Date(serverNow()).getUTCFullYear();
-  const list = await listGivers(db, user, tenantId, year).catch(denied);
+  const list = await listGivers(db, user, tenantId).catch(denied);
   if (!list) return <AccessState />;
+  const { year } = list;
   const t = await getTranslations("GivingPeople.givers"), format = await getFormatter();
   const day = (value: string) => format.dateTime(printableDay(value), { month: "long", day: "numeric" });
   // The query has one row for each currency; a person is shown once, with their amounts side by side and never added.
