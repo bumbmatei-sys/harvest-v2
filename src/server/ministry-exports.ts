@@ -7,8 +7,7 @@ import { uuidInput } from "../lib/contact-input";
 import { CSV_BOM, csvLine } from "../lib/csv";
 import { listCommunities, listCommunityMembers } from "./communities";
 import { EXPORT_MAX_ROWS } from "./crm-export";
-import { exportCrmFormAnswerRows } from "./crm-form-publication";
-import { listCrmForms } from "./crm-forms";
+import { exportAllCrmFormAnswerRows } from "./crm-form-publication";
 import { eventRoster, listEventsBetween } from "./events";
 import { eventsEnabled } from "./events-mode";
 import { AccessError, requirePermission } from "./permissions";
@@ -24,7 +23,7 @@ const day = () => new Date().toISOString().slice(0, 10);
 const moment = (value: Date | string | null) => value ? new Date(value).toISOString() : "";
 type Line = Parameters<typeof csvLine>[0];
 function file(name: string, header: string[], lines: Line[]): MinistryExport {
-  if (lines.length > EXPORT_MAX_ROWS) throw new AccessError(400, message("Errors.thisExportIsTooLarge"));
+  if (lines.length > EXPORT_MAX_ROWS) throw new AccessError(400, message("Errors.thisFileIsTooLarge"));
   return { fileName: `${name}-${day()}.csv`, rows: lines.length, body: CSV_BOM + [header, ...lines].map((line) => csvLine(line)).join("") };
 }
 
@@ -81,11 +80,7 @@ export async function exportEvents(db: Database, userId: string, workspace: stri
 
 /** Every kept answer of every form, one row per question answered; those who manage forms, as the answers screen. Each form's read is logged there. */
 export async function exportFormAnswers(db: Database, userId: string, workspace: string): Promise<MinistryExport> {
-  const tenant = uuidInput.parse(workspace), lines: Line[] = [];
-  for (const form of await listCrmForms(db, userId, tenant)) {
-    lines.push(...(await exportCrmFormAnswerRows(db, userId, tenant, form.id)).map((row) => [form.title, ...row]));
-    if (lines.length > EXPORT_MAX_ROWS) break;
-  }
+  const tenant = uuidInput.parse(workspace), lines = await exportAllCrmFormAnswerRows(db, userId, tenant, EXPORT_MAX_ROWS);
   const result = file("form-answers", (["form", "submitted", "person", "question", "answer"] as const).map((key) => message(`Exports.columns.${key}`)), lines);
   await withTenant(db, userId, tenant, "crm:forms_manage", (tx, tenantId) => tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "forms.export.created", targetId: null, metadata: { rows: String(result.rows) } }));
   return result;

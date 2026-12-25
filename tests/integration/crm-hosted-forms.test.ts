@@ -8,7 +8,7 @@ import { buildForm, type FormDefinition } from "../../src/lib/crm-forms";
 import { mayContact } from "../../src/server/consent-gate";
 import { createConnectLink, transitionConnectLink } from "../../src/server/connect-links";
 import { createContact, eraseContact, getContact, listContacts } from "../../src/server/contacts";
-import { exportCrmFormAnswers, getCrmFormAnswer, listCrmFormAnswers, listCrmFormResponses, purgeCrmFormResponses, transitionCrmForm } from "../../src/server/crm-form-publication";
+import { exportAllCrmFormAnswerRows, exportCrmFormAnswers, getCrmFormAnswer, listCrmFormAnswers, listCrmFormResponses, purgeCrmFormResponses, transitionCrmForm } from "../../src/server/crm-form-publication";
 import { createCrmForm, getCrmForm, saveCrmForm } from "../../src/server/crm-forms";
 import { exportFormAnswers } from "../../src/server/ministry-exports";
 import { exportCount, exportRecords } from "../../src/server/crm-export";
@@ -343,6 +343,17 @@ it("shows the answers to whoever may manage forms, and writes them to a file tha
   expect(all.body).toContain(",'=1+1\r\n");
   expect((await exportFormAnswers(fixture.db, people.outsider, people.other)).body).not.toContain("Synthetic Person");
   await expect(exportFormAnswers(fixture.db, people.outsider, people.tenant)).rejects.toMatchObject({ status: 403 });
+  // Archived forms are in the file too, and newer forms than the screen lists push none out.
+  await fixture.admin.query(`insert into forms (tenant_id, id, name, created_by, created_at) select $1, gen_random_uuid(), 'Newer ' || n, $2, now() + n * interval '1 second' from generate_series(1, 205) n`, [people.tenant, people.admin]);
+  await fixture.admin.query(`insert into form_versions (tenant_id, form_id, version, definition, created_by)
+    select f.tenant_id, f.id, 1, v.definition, $3 from forms f, form_versions v where f.tenant_id = $1 and f.name like 'Newer %' and v.tenant_id = $1 and v.form_id = $2 and v.status = 'draft'`, [people.tenant, form.id, people.admin]);
+  await fixture.admin.query("update forms set archived_at = now() where id = $1", [form.id]);
+  expect((await exportFormAnswers(fixture.db, people.admin, people.tenant)).body).toMatch(/\r\nAnswers screen,[^,]+,Synthetic Person,Choice,A\r\n/);
+  // Too much for one file: said, and nothing written.
+  await expect(exportAllCrmFormAnswerRows(fixture.db, people.admin, people.tenant, 1)).rejects.toThrow("so nothing was saved");
+  await fixture.admin.query("update forms set archived_at = null where id = $1", [form.id]);
+  await fixture.admin.query("delete from form_versions where form_id in (select id from forms where tenant_id = $1 and name like 'Newer %')", [people.tenant]);
+  await fixture.admin.query("delete from forms where tenant_id = $1 and name like 'Newer %'", [people.tenant]);
 
   for (const read of [
     () => listCrmFormAnswers(fixture.db, people.member, people.tenant, form.id),

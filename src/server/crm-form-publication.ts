@@ -5,7 +5,7 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
-import { formIssues, type FormBlock } from "../lib/crm-forms";
+import { FORM_KIND, formIssues, type FormBlock } from "../lib/crm-forms";
 import { answerText, questions, type FormAnswers } from "../lib/crm-form-answers";
 import { CSV_BOM, csvLine } from "../lib/csv";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
@@ -163,13 +163,29 @@ export function exportCrmFormAnswers(db: Database, userId: string, workspace: st
   });
 }
 
-/** The same answers as [submitted, person, question, answer] rows, for the ministry-wide file. Logged as one form's export. */
-export function exportCrmFormAnswerRows(db: Database, userId: string, workspace: string, formId: string, batch = 1_000) {
-  return inForm(db, userId, workspace, formId, async (tx, tenantId, form) => {
-    const rows = await keptAnswers(tx, tenantId, userId, form.id, batch);
-    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_export", targetId: form.id });
-    return rows.flatMap((row) => questions(row.blocks).filter((block) => row.answers[block.id] !== undefined)
-      .map((block) => [row.submittedAt, row.contactName, block.label, answerText(row.answers[block.id])]));
+/**
+ * Every kept answer of every form as [form, submitted, person, question, answer] rows, for the ministry-wide file: archived and retired forms too,
+ * however many there are (the forms screen lists only the newest). More than `max` rows is refused, never cut short. Each form's export is logged.
+ */
+export function exportAllCrmFormAnswerRows(db: Database, userId: string, workspace: string, max: number, batch = 1_000) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId) => {
+    // Newsletter sign-up forms have their own screen and permission.
+    const { rows: forms } = await tx.execute<{ id: string; title: string }>(sql`
+      select f.id::text as id, coalesce(nullif(v.definition->>'title', ''), f.name) as title
+      from forms f join lateral (select definition from form_versions where tenant_id = f.tenant_id and form_id = f.id
+        and status = 'draft' and definition->>'kind' = ${FORM_KIND} order by version desc limit 1) v on true
+      where f.tenant_id = ${tenantId} and v.definition->'newsletter' is null
+        and exists (select 1 from crm_form_responses r where r.tenant_id = f.tenant_id and r.form_id = f.id and r.expires_at > now())
+      order by f.created_at, f.id`);
+    const lines: (string | null)[][] = [];
+    for (const form of forms) {
+      for (const row of await keptAnswers(tx, tenantId, userId, form.id, batch)) {
+        for (const block of questions(row.blocks)) if (row.answers[block.id] !== undefined) lines.push([form.title, row.submittedAt, row.contactName, block.label, answerText(row.answers[block.id])]);
+        if (lines.length > max) throw new AccessError(400, message("Errors.thisFileIsTooLarge"));
+      }
+      await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_export", targetId: form.id });
+    }
+    return lines;
   });
 }
 

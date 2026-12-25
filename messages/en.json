@@ -1305,7 +1305,8 @@
     "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
     "ministryClosing": "This ministry is closing.",
     "communityArchived": "This community is archived.",
-    "inviteAgainLater": "This invitation cannot be sent again yet."
+    "inviteAgainLater": "This invitation cannot be sent again yet.",
+    "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -8024,7 +8025,6 @@
       "profileVisibility": "Personal profile visibility",
       "whoMessages": "Who can message you",
       "sessions": "Active sessions",
-      "exportMinistry": "Export ministry data",
       "recentlyDeleted": "Recently deleted",
       "flagInactive": "Flag inactive CRM records",
       "servingProfile": "Serving profile",
