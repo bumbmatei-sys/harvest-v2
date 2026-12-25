@@ -105,5 +105,5 @@ test("a new course locks its fields while it is made, and a refused first publis
   await page.locator("[data-builder-confirm]").click();
   await expect(page).toHaveURL(new RegExp(`${root}/[0-9a-f-]{36}$`), { timeout: 90_000 });
   // The draft that opens says it was refused (a mocked body reads as the general message).
-  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toContainText("Something went wrong", { timeout: 90_000 });
+  await expect(page.getByRole("alert").filter({ hasText: "Something went wrong" })).toBeVisible({ timeout: 90_000 });
 });
