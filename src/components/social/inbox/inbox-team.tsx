@@ -24,7 +24,7 @@ const dots = ["bg-[var(--hv-tile-blue)]", "bg-[var(--hv-tile-green)]", "bg-[var(
 const dotOf = (labels: readonly InboxLabel[], id: string) => dots[Math.max(0, labels.findIndex((label) => label.id === id)) % dots.length];
 const drawerButton = "h-12 w-full rounded-full text-base";
 /** The drawing's list: one soft grey card, a thin line between rows, and the "new" row in blue. */
-const card = "m-0 list-none divide-y overflow-hidden rounded-[18px] bg-muted p-0";
+const card = "m-0 list-none divide-y divide-foreground/10 overflow-hidden rounded-[18px] bg-muted p-0";
 const newRow = "flex min-h-14 w-full items-center gap-3 px-4 text-[15px] font-semibold text-[var(--hv-accent-text)] focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 focus-visible:outline-none";
 
 /** The labels on this conversation, above its messages. */
@@ -33,7 +33,7 @@ export function LabelChips({ labels, chosen, onOpen }: { labels: readonly InboxL
   if (!mine.length) return null;
   return <ul className="mb-3 flex flex-wrap gap-2 p-0" aria-label={t("labels")} data-testid="thread-labels">
     {mine.map((label, index) => <li key={label.id} className="list-none"><button type="button" onClick={onOpen} className={cn("relative inline-flex min-h-7 items-center rounded-full px-3 text-xs font-medium after:absolute after:-inset-2 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-      index === 0 ? "bg-primary/10 text-[var(--hv-accent-text)]" : "bg-muted text-muted-foreground")}>{label.name}</button></li>)}
+      index === 0 ? "bg-primary/10 text-[var(--hv-accent-text)]" : "bg-[var(--hv-label-rest)] text-muted-foreground")}>{label.name}</button></li>)}
   </ul>;
 }
 
@@ -49,7 +49,7 @@ export function LabelsPanel({ open, onOpenChange, labels, chosen, api, busy, onT
     catch (cause) { setError(cause instanceof SocialApiError && cause.conflict ? t("labelTaken") : t("failed")); }
     finally { setSaving(false); }
   }
-  return <ResponsivePanel open={open} onOpenChange={(next) => { if (!next) { setAdding(false); setError(""); } onOpenChange(next); }} title={t("labels")} name="data-labels-panel" busy={saving} plainFooter
+  return <ResponsivePanel open={open} onOpenChange={(next) => { if (!next) { setAdding(false); setError(""); } onOpenChange(next); }} title={t("labels")} name="data-labels-panel" busy={saving} plainFooter fit
     footer={<div className="px-1 pb-1"><Button type="button" className={drawerButton} onClick={() => onOpenChange(false)}>{t("done")}</Button></div>}>
     <ul className={card}>
       {labels.map((label) => <li key={label.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 px-4">
@@ -85,7 +85,7 @@ export function TeamNotes({ notes, me, people, onEdit }: { notes: readonly Inbox
     {[...notes].reverse().map((note) => {
       const mine = note.authorId === me, author = mine ? t("you") : people.find((person) => person.id === note.authorId)?.name ?? t("teammate");
       const body = <><span className="block text-[13px]">{t("noteFrom", { name: author })}</span><span className="mt-1 block whitespace-pre-wrap break-words text-sm">{note.note}</span></>;
-      const box = "block w-full rounded-[18px] bg-warning-tint px-4 py-3 text-start text-warning";
+      const box = "block w-full rounded-[18px] bg-[var(--hv-note)] px-4 py-3 text-start text-[var(--hv-note-fg)]";
       return <li key={note.id} data-testid="team-note">{mine ? <button type="button" className={cn(box, "focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none")} onClick={() => onEdit(note)}>{body}</button> : <div className={box}>{body}</div>}</li>;
     })}
   </ul>;

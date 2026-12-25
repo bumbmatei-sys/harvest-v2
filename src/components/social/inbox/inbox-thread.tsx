@@ -98,13 +98,33 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
     }
   }
 
-  /** Writes, changes or deletes a note; an error sentence when it did not happen. */
+  /**
+   * Writes, changes or deletes a note; an error sentence when it did not happen. When the conversation changed meanwhile (the read mark on opening, a label),
+   * it is read again and the same is done on what is there now. A note someone else changed is never overwritten without saying so first.
+   */
   async function saveNote(body: { note: InboxNote | "new"; text?: string }) {
     if (!item) return t("changes.failed");
     const { note, text } = body;
+    const send = (itemVersion: number) => api.saveNote(itemId, note === "new" ? { action: "create", itemVersion, note: text! }
+      : text === undefined ? { action: "delete", itemVersion, id: note.id, version: note.version } : { action: "update", itemVersion, id: note.id, version: note.version, note: text });
     try {
-      const result = await api.saveNote(itemId, note === "new" ? { action: "create", itemVersion: item.version, note: text! }
-        : text === undefined ? { action: "delete", itemVersion: item.version, id: note.id, version: note.version } : { action: "update", itemVersion: item.version, id: note.id, version: note.version, note: text });
+      let result;
+      try { result = await send(item.version); }
+      catch (error) {
+        if (!(error instanceof SocialApiError && error.conflict)) throw error;
+        const [conversation, list] = await Promise.all([api.conversation(itemId), api.notes(itemId)]);
+        if (note !== "new") {
+          const theirs = list.notes.find((entry) => entry.id === note.id);
+          if (!theirs || theirs.version !== note.version) {
+            // Their text shows under the messages; what was typed stays in the window, and saving again is then a choice.
+            if (theirs) setWriting(theirs);
+            void read(true); team.reload();
+            return theirs ? t("team.noteChanged") : t("team.noteRemoved");
+          }
+        }
+        result = await send(conversation.item.version);
+        void read(true);
+      }
       setItem((current) => current ? { ...current, version: result.itemVersion } as LocalItem : current);
       onChanged(itemId, result.itemVersion, {});
       team.reload();

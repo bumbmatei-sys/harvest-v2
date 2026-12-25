@@ -37,6 +37,16 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
       await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, animations: "disabled" });
     };
 
+    // The conversation changes while a note is on its way (as the read mark on opening can): the note still saves, on what is there now.
+    const item = new URL(page.url()).searchParams.get("item")!, api = `/api/workspaces/${tenant}/social/inbox/items/${item}`;
+    const read = async () => (await (await page.request.get(`${api}/conversation`)).json()).item as { version: number; labelIds: string[] };
+    const moveOn = async (value: boolean) => expect((await page.request.patch(api, { headers: { origin }, data: { version: (await read()).version, change: { action: "star", value } } })).ok()).toBe(true);
+    let meanwhile: (() => Promise<unknown>) | null = null;
+    await page.route(`**${api}/notes`, async (route) => {
+      if (route.request().method() === "POST" && meanwhile) { const act = meanwhile; meanwhile = null; await act(); }
+      await route.continue();
+    });
+
     // A note: written, shown under the messages, changed.
     await menu.click();
     await expect(page.getByRole("menuitem", { name: "Saved reply" })).toBeVisible();
@@ -47,14 +57,31 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
     await expect(note).toBeVisible();
     await check("note-window");
     await note.getByLabel("Only your team sees this.").fill("I know Maria from the food bank.");
+    meanwhile = () => moveOn(true);
     await note.getByRole("button", { name: "Save note" }).click();
     await expect(note).toHaveCount(0);
     const notes = page.getByTestId("team-note");
     await expect(notes).toContainText("Note from you, only for your team");
     await notes.getByRole("button").click();
     await note.getByLabel("Only your team sees this.").fill("I know Maria from the food bank. Two boys, 4 and 7.");
+    meanwhile = () => moveOn(false);
     await note.getByRole("button", { name: "Save note" }).click();
     await expect(notes).toContainText("Two boys");
+    await expect(note).toHaveCount(0);
+
+    // A teammate's newer text is never written over silently: it is shown first, and saving again is a choice.
+    await notes.getByRole("button").click();
+    await note.getByLabel("Only your team sees this.").fill("I know Maria from the food bank. Two boys, 4 and 7. Likes mornings.");
+    meanwhile = async () => {
+      const [theirs] = (await (await page.request.get(`${api}/notes`)).json()).notes as { id: string; version: number }[];
+      expect((await page.request.post(`${api}/notes`, { headers: { origin }, data: { action: "update", itemVersion: (await read()).version, id: theirs.id, version: theirs.version, note: "Ruth: she comes on Wednesdays." } })).ok()).toBe(true);
+    };
+    await note.getByRole("button", { name: "Save note" }).click();
+    await expect(note.getByRole("alert")).toHaveText("Someone else changed this note. Check theirs, then save again.");
+    await expect(notes).toContainText("Ruth: she comes on Wednesdays.");
+    await note.getByRole("button", { name: "Save note" }).click();
+    await expect(note).toHaveCount(0);
+    await expect(notes).toContainText("Two boys, 4 and 7. Likes mornings.");
 
     // Labels: a new one is made and put on the conversation.
     await pick("Labels");
@@ -70,13 +97,15 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
       await expect(labels.getByRole("checkbox", { name })).toBeChecked();
     }
     await check("labels");
+    if (width < 1024) {
+      await expect.poll(async () => { const list = (await labels.getByRole("list").first().boundingBox())!; return (await labels.getByRole("button", { name: "Done" }).boundingBox())!.y - list.y - list.height; }, { message: "gap above Done" }).toBeLessThan(40);
+    }
     await labels.getByRole("button", { name: "Done" }).click();
     await expect(page.getByTestId("thread-labels")).toContainText("Visitor");
     await check("note");
+    if (scheme === "light") await expect(notes.locator("button")).toHaveCSS("background-color", "rgb(251, 240, 211)");
 
     // A teammate changes the conversation meanwhile: unticking a label still takes, on what is there now.
-    const item = new URL(page.url()).searchParams.get("item")!, api = `/api/workspaces/${tenant}/social/inbox/items/${item}`;
-    const read = async () => (await (await page.request.get(`${api}/conversation`)).json()).item as { version: number; labelIds: string[] };
     const before = await read();
     expect((await page.request.patch(api, { headers: { origin }, data: { version: before.version, change: { action: "star", value: true } } })).ok()).toBe(true);
     await pick("Labels");

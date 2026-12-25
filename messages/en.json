@@ -6860,7 +6860,9 @@
       "removeReply": "Remove",
       "useReply": "Use reply",
       "loading": "Loading saved replies",
-      "menu": "Add"
+      "menu": "Add",
+      "noteChanged": "Someone else changed this note. Check theirs, then save again.",
+      "noteRemoved": "Someone else removed this note."
     },
     "project": {
       "title": "Project",
