@@ -1,6 +1,11 @@
--- U10-10 step 1, the server's remaining paths. Closing lets go of the ministry's Google and Microsoft accounts, a closing ministry asks a person nothing
--- and gives no join link, registration or check-in pass, keeping it needs no typed name, and it no longer holds its only owner's account. Number provisional.
-
+-- U10-10, the server's remaining paths. Closing lets go of the ministry's Google and Microsoft accounts, cancels its upcoming events (marked, so the owner
+-- can put them back one by one after an undo), tells guests, owners and admins in the app, asks a person nothing and gives no join link, registration or
+-- check-in pass. Keeping it needs no typed name, and it no longer holds its only owner's account. Nothing is sent and nothing is erased.
+ALTER TABLE "event_notices" DROP CONSTRAINT "event_notice_kind";--> statement-breakpoint
+ALTER TABLE "event_notices" DROP CONSTRAINT "event_notice_subject";--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "cancelled_by_closing_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "event_notices" ADD CONSTRAINT "event_notice_kind" CHECK ("event_notices"."kind" in ('changed', 'cancelled', 'seat_free', 'restored', 'ministry_closing'));--> statement-breakpoint
+ALTER TABLE "event_notices" ADD CONSTRAINT "event_notice_subject" CHECK (num_nonnulls("event_notices"."event_id", "event_notices"."live_event_id") = case when "event_notices"."kind" = 'ministry_closing' then 0 else 1 end and ("event_notices"."live_event_id" is null) = ("event_notices"."live_starts_at" is null));--> statement-breakpoint
 -- Patch helper for this migration: each anchor must occur exactly once in the function as it now is.
 CREATE FUNCTION pg_temp.closing_patch(p_function text, p_anchor text, p_new text) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE def text := pg_catalog.pg_get_functiondef(p_function::regprocedure);
@@ -41,14 +46,22 @@ DO $$ BEGIN
   PERFORM pg_temp.closing_patch('public.event_checkin_perform(uuid,uuid,text,text,jsonb)', E'missing constant jsonb := \'{"outcome":"not_found"}\';\nBEGIN\n',
     E'missing constant jsonb := \'{"outcome":"not_found"}\';\nBEGIN\n  IF public.ministry_closing(p_tenant) THEN RETURN missing; END IF;\n');
 END $$;--> statement-breakpoint
--- A person's registrations leave out a closing ministry's events: the registration page, the calendar file and the reminders go with them.
+-- A person's registrations leave out a closing ministry's events, with their reminders; a cancelled one stays, so a guest can read that it was called off.
+-- A closing ministry's rows are hidden even inside this function, and its own resets clear the exemption: it is set after them.
+DO $$ BEGIN
+  PERFORM pg_temp.closing_patch('public.my_events()', $a$PERFORM set_config('app.my_events', 'on', true);$a$,
+    $n$PERFORM set_config('app.closing_exempt', 'on', true);
+  PERFORM set_config('app.my_events', 'on', true);$n$);
+END $$;--> statement-breakpoint
 ALTER FUNCTION public.my_events() RENAME TO my_events_all;--> statement-breakpoint
 CREATE FUNCTION public.my_events() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE found jsonb := public.my_events_all();
+DECLARE prior text := coalesce(current_setting('app.closing_exempt', true), ''); rows_found jsonb;
 BEGIN
-  RETURN (SELECT coalesce(jsonb_agg(x.item ORDER BY x.n), '[]'::jsonb) FROM jsonb_array_elements(found) WITH ORDINALITY AS x(item, n)
-    WHERE NOT public.ministry_closing((x.item->>'tenantId')::uuid));
+  rows_found := public.my_events_all();
+  PERFORM set_config('app.closing_exempt', prior, true);
+  RETURN (SELECT coalesce(jsonb_agg(x.item ORDER BY x.n), '[]'::jsonb) FROM jsonb_array_elements(rows_found) WITH ORDINALITY AS x(item, n)
+    WHERE x.item->>'status' = 'cancelled' OR NOT public.ministry_closing((x.item->>'tenantId')::uuid));
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.my_events_all() FROM PUBLIC, harvest_app;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.my_events() FROM PUBLIC;--> statement-breakpoint
@@ -62,4 +75,81 @@ END $$;--> statement-breakpoint
 DO $$ BEGIN
   PERFORM pg_temp.closing_patch('public.account_sole_owner_ministries(text)', $a$WHERE m.user_id = p_actor AND$a$,
     $n$WHERE m.user_id = p_actor AND NOT public.ministry_closing(m.tenant_id) AND$n$);
-END $$;
+END $$;--> statement-breakpoint
+-- Day 0, in the closing transaction: upcoming events are cancelled and marked (the 0365 trigger tells the people who answered), and the owners and admins
+-- get one notice each. Registrations are kept. Past events are not touched. Keeping the ministry withdraws the notice; events stay cancelled.
+CREATE FUNCTION public.ministry_closing_events() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE tenant uuid; prior_events text := coalesce(current_setting('app.events_tenant', true), ''); prior_exempt text := coalesce(current_setting('app.closing_exempt', true), '');
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    tenant := OLD.tenant_id;
+    PERFORM set_config('app.event_notice', tenant::text, true);
+    DELETE FROM public.event_notices WHERE tenant_id = tenant AND kind = 'ministry_closing';
+    PERFORM set_config('app.event_notice', '', true);
+    RETURN NULL;
+  END IF;
+  tenant := NEW.tenant_id;
+  PERFORM set_config('app.events_tenant', tenant::text, true);
+  PERFORM set_config('app.closing_exempt', 'on', true);
+  UPDATE public.events SET status = 'cancelled', cancelled_by_closing_at = now(), version = version + 1, updated_at = now()
+    WHERE tenant_id = tenant AND status = 'published' AND ends_at > now();
+  PERFORM set_config('app.event_notice', tenant::text, true);
+  INSERT INTO public.event_notices (tenant_id, recipient_user_id, group_key, kind)
+    SELECT tenant, m.user_id, tenant, 'ministry_closing' FROM public.workspace_members m WHERE m.tenant_id = tenant AND m.role_id IN ('owner', 'admin')
+    ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO UPDATE SET created_at = now();
+  PERFORM set_config('app.event_notice', '', true);
+  PERFORM set_config('app.closing_exempt', prior_exempt, true);
+  PERFORM set_config('app.events_tenant', prior_events, true);
+  RETURN NULL;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.ministry_closing_events() FROM PUBLIC, harvest_app;--> statement-breakpoint
+CREATE TRIGGER ministry_closing_events AFTER INSERT OR DELETE ON public.ministry_closings FOR EACH ROW EXECUTE FUNCTION public.ministry_closing_events();--> statement-breakpoint
+-- The events closing cancelled that can still be put back, for the owner.
+CREATE FUNCTION public.events_cancelled_by_closing(p_tenant uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); prior text := coalesce(current_setting('app.events_tenant', true), ''); listed jsonb;
+BEGIN
+  IF actor IS NULL OR p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN RETURN '[]'::jsonb; END IF;
+  PERFORM 1 FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor AND public.access_role(p_tenant, actor, 'settings', m.role_id) = 'owner';
+  IF NOT FOUND THEN RETURN '[]'::jsonb; END IF;
+  PERFORM set_config('app.events_tenant', p_tenant::text, true);
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'title', e.title, 'startsAt', e.starts_at, 'endsAt', e.ends_at, 'timeZone', e.time_zone) ORDER BY e.starts_at, e.id), '[]'::jsonb)
+    INTO listed FROM public.events e WHERE e.tenant_id = p_tenant AND e.status = 'cancelled' AND e.cancelled_by_closing_at IS NOT NULL AND e.ends_at > now();
+  PERFORM set_config('app.events_tenant', prior, true);
+  RETURN listed;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.events_cancelled_by_closing(uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.events_cancelled_by_closing(uuid) TO harvest_app;--> statement-breakpoint
+-- One event put back by the owner of a ministry that is open again. An event that has ended cannot be. The people who answered are told once.
+CREATE FUNCTION public.event_restore_after_closing(p_tenant uuid, p_event uuid) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); prior text := coalesce(current_setting('app.events_tenant', true), ''); ev public.events;
+BEGIN
+  IF actor IS NULL OR p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN RETURN 'not_found'; END IF;
+  PERFORM 1 FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor AND public.access_role(p_tenant, actor, 'settings', m.role_id) = 'owner' FOR SHARE;
+  IF NOT FOUND THEN RETURN 'not_owner'; END IF;
+  IF public.ministry_closing(p_tenant) THEN RETURN 'closing'; END IF;
+  PERFORM set_config('app.events_tenant', p_tenant::text, true);
+  SELECT * INTO ev FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = p_event FOR UPDATE;
+  IF NOT FOUND OR ev.status <> 'cancelled' OR ev.cancelled_by_closing_at IS NULL THEN
+    PERFORM set_config('app.events_tenant', prior, true);
+    RETURN 'not_found';
+  END IF;
+  IF ev.ends_at <= now() THEN
+    PERFORM set_config('app.events_tenant', prior, true);
+    RETURN 'past';
+  END IF;
+  UPDATE public.events SET status = 'published', cancelled_by_closing_at = NULL, cancel_message = NULL, version = version + 1, updated_at = now()
+    WHERE tenant_id = p_tenant AND id = p_event;
+  PERFORM set_config('app.event_notice', p_tenant::text, true);
+  INSERT INTO public.event_notices (tenant_id, recipient_user_id, event_id, group_key, kind)
+    SELECT p_tenant, r.user_id, p_event, coalesce((to_jsonb(ev) ->> 'series_root')::uuid, p_event), 'restored' FROM public.event_rsvps r
+      WHERE r.tenant_id = p_tenant AND r.event_id = p_event AND r.state IN ('going', 'maybe', 'waitlisted') AND r.user_id IS DISTINCT FROM actor
+    ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO UPDATE SET event_id = excluded.event_id, kind = excluded.kind, created_at = now();
+  PERFORM set_config('app.event_notice', '', true);
+  PERFORM set_config('app.events_tenant', prior, true);
+  RETURN 'done';
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.event_restore_after_closing(uuid,uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.event_restore_after_closing(uuid,uuid) TO harvest_app;

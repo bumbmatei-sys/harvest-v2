@@ -1307,7 +1307,8 @@
     "ministryClosing": "This ministry is closing.",
     "closeMinistryName": "Type the ministry’s name exactly as shown.",
     "communityArchived": "This community is archived.",
-    "inviteAgainLater": "This invitation cannot be sent again yet."
+    "inviteAgainLater": "This invitation cannot be sent again yet.",
+    "eventNotPutBack": "This event can’t be put back."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -16491,7 +16492,9 @@
       "live_reminder": "Starting soon",
       "event_cancelled": "Cancelled",
       "event_seat_free": "A seat is free",
-      "task_made": "Made automatically"
+      "task_made": "Made automatically",
+      "event_restored": "Back on",
+      "event_ministry_closing": "This ministry is closing"
     },
     "kindSettings": {
       "alwaysOn": "Always on",

@@ -2,8 +2,8 @@ import { expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
-  auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls,
-  discoverListings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists, inquiries, inquiryBlocks,
+  auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls, events,
+  discoverListings, ministryClosings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists, inquiries, inquiryBlocks,
 } from "@/db/schema";
 import { permissionArea, roleToken, type AccessLevel } from "@/lib/access-areas";
 import { can, type Permission } from "@/lib/permissions";
@@ -156,6 +156,13 @@ function contentList(scenario: string, permission: Permission): MatrixCase<Recor
 }
 
 export const workspaceRecordCases: MatrixCase<Records>[] = [
+  // Closing and keeping the ministry, and putting an event back (U10-10): the owner alone, grants give nothing. The owner types a wrong name, keeps
+  // a ministry that is open and asks for an event that is not there, so nothing changes for the other rows.
+  { path: "/api/workspaces/[tenantId]/closing", method: "POST", staff: ["owner"], denied: 403, status: 400, tables: [ministryClosings],
+    prepare: () => ({ body: { name: "Not the ministry’s name" } }) },
+  { path: "/api/workspaces/[tenantId]/closing", method: "DELETE", staff: ["owner"], denied: 403, tables: [ministryClosings] },
+  { path: "/api/workspaces/[tenantId]/closing/events/[eventId]", method: "POST", staff: ["owner"], denied: 403, status: 404, tables: [events],
+    prepare: () => ({ params: { eventId: randomUUID() } }) },
   // Publish
   contentList("social grant only", "social:schedule"),
   contentList("newsletter grant only", "newsletter:campaigns"),

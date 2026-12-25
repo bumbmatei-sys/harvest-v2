@@ -1,5 +1,5 @@
 {
-  "id": "7d3fa5c7-41d8-430e-9ca1-aa0dc457362c",
+  "id": "8e2b742b-4ed4-42a0-ad20-0e5888adadfe",
   "prevId": "22ac45a6-7d7c-4b1d-88e8-7744c828c82a",
   "version": "7",
   "dialect": "postgresql",
@@ -20920,7 +20920,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
         }
       },
       "isRLSEnabled": false
@@ -35550,11 +35550,11 @@
       "checkConstraints": {
         "event_notice_kind": {
           "name": "event_notice_kind",
-          "value": "\"event_notices\".\"kind\" in ('changed', 'cancelled', 'seat_free')"
+          "value": "\"event_notices\".\"kind\" in ('changed', 'cancelled', 'seat_free', 'restored', 'ministry_closing')"
         },
         "event_notice_subject": {
           "name": "event_notice_subject",
-          "value": "num_nonnulls(\"event_notices\".\"event_id\", \"event_notices\".\"live_event_id\") = 1 and (\"event_notices\".\"live_event_id\" is null) = (\"event_notices\".\"live_starts_at\" is null)"
+          "value": "num_nonnulls(\"event_notices\".\"event_id\", \"event_notices\".\"live_event_id\") = case when \"event_notices\".\"kind\" = 'ministry_closing' then 0 else 1 end and (\"event_notices\".\"live_event_id\" is null) = (\"event_notices\".\"live_starts_at\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -36182,6 +36182,12 @@
         "cancel_message": {
           "name": "cancel_message",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_by_closing_at": {
+          "name": "cancelled_by_closing_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

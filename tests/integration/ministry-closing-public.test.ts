@@ -33,6 +33,7 @@ import { publicDownload } from "../../src/server/files/service";
 import { fileKey } from "../../src/lib/files";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createWorkspace, listWorkspaces, putMember } from "../../src/server/workspaces";
+import { eventsCancelledByClosing, restoreEventAfterClosing } from "../../src/server/ministry-closing";
 import { testDatabase } from "../database";
 
 // U10-10 step 1: from the day a ministry is closing its public pages, join paths and sends stop; what a person already has keeps working; the owner's
@@ -96,8 +97,12 @@ async function seed(key: string): Promise<Side> {
   return { key, owner, tenant, name, bio, community, communityId, course, courseId: item.id, invite, invitee, file };
 }
 
-const close = async (side: Side, on = true) => expect(await withTenant(f.db, side.owner, side.tenant, "workspace:read",
+const setClosing = async (side: Side, on: boolean) => expect(await withTenant(f.db, side.owner, side.tenant, "workspace:read",
   async (tx) => (await tx.execute<{ v: string }>(sql`select public.ministry_set_closing(${side.tenant}::uuid, ${side.name}, ${on}) as v`)).rows[0]!.v, { allowClosing: true })).toBe("done");
+/** Closing cancels the upcoming events; after the undo the owner puts each one back. */
+const putEventsBack = async (side: Side) => { for (const item of await eventsCancelledByClosing(f.db, side.owner, side.tenant)) await restoreEventAfterClosing(f.db, side.owner, side.tenant, item.id); };
+/** Closes the ministry, or keeps it and puts its events back. */
+const close = async (side: Side, on = true) => { await setClosing(side, on); if (!on) await putEventsBack(side); };
 
 // Each public surface as "does a visitor still get it?".
 const surfaces: Record<string, (s: Side) => Promise<boolean>> = {
@@ -144,7 +149,10 @@ describe("public pages and join paths", () => {
     await close(shut);
     expect(await open(shut)).toEqual(all(false));
     expect(await open(kept)).toEqual(all(true));
-    await close(shut, false);
+    await setClosing(shut, false);
+    // Everything comes back with the undo except the events closing cancelled, until the owner puts them back.
+    expect(await open(shut)).toEqual({ ...all(true), "event page": false, "event search": false });
+    await putEventsBack(shut);
     expect(await open(shut)).toEqual(all(true));
   });
 
@@ -388,7 +396,9 @@ describe("the other public surfaces", () => {
     expect([await going(shut), await going(kept)]).toEqual(["ok", "ok"]);
     await close(shut);
     expect(await going(shut)).toBe("not_found");
-    expect(await mine()).toEqual([kept.tenant]);
+    // Their registration stays, saying the event was called off.
+    expect(await mine()).toEqual([shut.tenant, kept.tenant].sort());
+    expect((await call<{ tenantId: string; status: string }[]>(sql`select public.my_events() as v`, newcomer)).find((e) => e.tenantId === shut.tenant)?.status).toBe("cancelled");
     expect(await call(sql`select public.community_email_unsubscribe(${shut.tenant}::uuid, ${shut.communityId}::uuid, ${member}) as v`)).toBe(true);
     await close(shut, false);
     expect(await mine()).toEqual([shut.tenant, kept.tenant].sort());

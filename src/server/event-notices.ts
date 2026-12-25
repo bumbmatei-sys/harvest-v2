@@ -1,13 +1,25 @@
 import "server-only";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { eventNotices } from "../db/schema";
+import { eventNotices, workspaces } from "../db/schema";
 import type { FeedItem } from "../lib/notification-feed";
 import { personalNoticeCommunities } from "../lib/personal-home";
 import { joinedCommunities } from "./community-joining";
 import { communityLiveEnabled } from "./community-live";
 import { listMyEvents } from "./my-events";
-import { withUser } from "./tenancy";
+import { AccessError } from "./permissions";
+import { withTenant, withUser } from "./tenancy";
+
+/** "This ministry is closing", for its owners and admins: named from the ministry itself, read only while the person is still in it. */
+async function closingFeed(db: Database, userId: string, rows: (typeof eventNotices.$inferSelect)[]): Promise<(FeedItem & { tenantId: string })[]> {
+  const items = await Promise.all(rows.filter((row) => row.kind === "ministry_closing").map(async (row) => {
+    const name = await withTenant(db, userId, row.tenantId, "workspace:read", async (tx, tenantId) =>
+      (await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, tenantId)))[0]?.name ?? null, { allowClosing: true })
+      .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
+    return name ? { source: "event" as const, id: row.id, kind: "event_ministry_closing", subject: name, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: `/workspaces/${row.tenantId}`, tenantId: row.tenantId } : null;
+  }));
+  return items.filter((item) => item !== null);
+}
 
 /**
  * "This event changed" notices for the signed-in person. The rows hold ids only: each is shown with the title from the person's own events, read
@@ -15,7 +27,7 @@ import { withUser } from "./tenancy";
  */
 export async function eventFeed(db: Database, userId: string): Promise<(FeedItem & { tenantId: string })[]> {
   const rows = await withUser(db, userId, (tx) => tx.select().from(eventNotices).where(eq(eventNotices.recipientUserId, userId)).orderBy(desc(eventNotices.createdAt)).limit(50));
-  const reminders = [...await liveReminderFeed(db, userId), ...await servingFeed(db, userId)];
+  const reminders = [...await liveReminderFeed(db, userId), ...await servingFeed(db, userId), ...await closingFeed(db, userId, rows)];
   if (!rows.some((row) => row.eventId)) return reminders;
   const mine = await listMyEvents(db, userId) ?? [];
   return [...reminders, ...rows.flatMap((row) => {

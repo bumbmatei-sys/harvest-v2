@@ -8,7 +8,7 @@ import { eventFeed } from "../../src/server/event-notices";
 import { getEventCheckinPass, saveEvent, transitionEvent } from "../../src/server/events";
 import { myEventLink, myRegistration } from "../../src/server/my-events";
 import { personalCalendar } from "../../src/server/personal-calendar";
-import { closeMinistry, keepMinistry } from "../../src/server/ministry-closing";
+import { closeMinistry, eventsCancelledByClosing, keepMinistry, restoreEventAfterClosing } from "../../src/server/ministry-closing";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
@@ -154,8 +154,65 @@ describe("a closing ministry", () => {
     });
     expect(await theirs()).toMatchObject({ link, publicLink: link, registration: { rsvp: "going" }, pass: true });
     await closeMinistry(db(), people.owner, people.tenant, new Date(), { name: "guests ministry" });
-    expect(await theirs()).toEqual({ link: null, publicLink: null, registration: null, pass: false });
+    // The registration stays, to say the event was called off; nothing to join or check in with.
+    expect(await theirs()).toMatchObject({ link: null, publicLink: null, registration: { status: "cancelled", rsvp: "going" }, pass: false });
     await keepMinistry(db(), people.owner, people.tenant, new Date());
-    expect(await theirs()).toMatchObject({ link, publicLink: link, registration: { rsvp: "going" }, pass: true });
+    expect(await theirs()).toMatchObject({ link: null, publicLink: null, registration: { status: "cancelled" }, pass: false });
+    await restoreEventAfterClosing(db(), people.owner, people.tenant, id);
+    expect(await theirs()).toMatchObject({ link, publicLink: link, registration: { status: "published", rsvp: "going" }, pass: true });
+  });
+});
+
+describe("closing the ministry", () => {
+  const ministry = "guests ministry";
+  const state = async (id: string) => (await fixture.admin.query("select status, cancelled_by_closing_at is not null as closing from events where id=$1", [id])).rows[0];
+  const clear = () => fixture.admin.query("delete from event_notices");
+
+  it("cancels upcoming events in the same step, keeps registrations and tells guests, owners and admins in the app", async () => {
+    const soon = await event("Harbour supper"), over = await event("Last week's supper");
+    await rsvpPublicEvent(db(), people.outsider, handle, soon.slug, { state: "going" });
+    await rsvpPublicEvent(db(), people.outsider, handle, over.slug, { state: "going" });
+    await fixture.admin.query("update events set starts_at = now() - interval '2 days', ends_at = now() - interval '1 day' where id = $1", [over.id]);
+    await clear();
+    const { ministry_name } = (await fixture.admin.query("select name as ministry_name from workspaces where tenant_id = $1", [people.tenant])).rows[0];
+    await closeMinistry(db(), people.owner, people.tenant, new Date(), { name: ministry_name ?? ministry });
+    expect(await state(soon.id)).toEqual({ status: "cancelled", closing: true });
+    expect(await state(over.id)).toEqual({ status: "published", closing: false });
+    expect((await fixture.admin.query("select state from event_rsvps where event_id = $1 and user_id = $2", [soon.id, people.outsider])).rows).toEqual([{ state: "going" }]);
+    const about = async (id: string) => (await fixture.admin.query("select kind from event_notices where recipient_user_id = $1 and event_id = $2", [people.outsider, id])).rows.map((row) => row.kind);
+    expect(await about(soon.id)).toEqual(["cancelled"]);
+    expect(await about(over.id)).toEqual([]);
+    for (const told of [people.owner, people.admin]) expect(await notices(told)).toContain("ministry_closing");
+    for (const not of [people.member, people.viewer, people.outsider]) expect(await notices(not)).not.toContain("ministry_closing");
+    expect(await eventFeed(db(), people.outsider)).toContainEqual(expect.objectContaining({ kind: "event_cancelled", subject: "Harbour supper" }));
+    expect(await eventFeed(db(), people.admin)).toEqual([expect.objectContaining({ kind: "event_ministry_closing", subject: ministry_name, href: `/workspaces/${people.tenant}` })]);
+    expect(await myRegistration(db(), people.outsider, people.tenant, soon.id)).toMatchObject({ status: "cancelled", rsvp: "going" });
+    await expect(restoreEventAfterClosing(db(), people.owner, people.tenant, soon.id)).rejects.toMatchObject({ status: 409 });
+
+    // The undo withdraws the notice; the events stay cancelled until the owner puts them back, one by one.
+    await keepMinistry(db(), people.owner, people.tenant, new Date());
+    expect(await notices(people.admin)).not.toContain("ministry_closing");
+    expect(await state(soon.id)).toEqual({ status: "cancelled", closing: true });
+    expect((await eventsCancelledByClosing(db(), people.owner, people.tenant)).map((item) => item.id)).toContain(soon.id);
+    expect(await eventsCancelledByClosing(db(), people.admin, people.tenant)).toEqual([]);
+    for (const user of [people.admin, people.member]) await expect(restoreEventAfterClosing(db(), user, people.tenant, soon.id)).rejects.toMatchObject({ status: 403 });
+    await expect(restoreEventAfterClosing(db(), people.owner, people.tenant, over.id)).rejects.toMatchObject({ status: 404 });
+    await clear();
+    await restoreEventAfterClosing(db(), people.owner, people.tenant, soon.id);
+    expect(await state(soon.id)).toEqual({ status: "published", closing: false });
+    expect(await notices(people.outsider)).toEqual(["restored"]);
+    await expect(restoreEventAfterClosing(db(), people.owner, people.tenant, soon.id)).rejects.toMatchObject({ status: 404 });
+    expect(await notices(people.outsider)).toEqual(["restored"]);
+  });
+
+  it("cannot put back an event that has ended meanwhile", async () => {
+    const late = await event("Winter walk");
+    const { name } = (await fixture.admin.query("select name from workspaces where tenant_id = $1", [people.tenant])).rows[0];
+    await closeMinistry(db(), people.owner, people.tenant, new Date(), { name });
+    await keepMinistry(db(), people.owner, people.tenant, new Date());
+    await fixture.admin.query("update events set starts_at = now() - interval '2 days', ends_at = now() - interval '1 day' where id = $1", [late.id]);
+    await expect(restoreEventAfterClosing(db(), people.owner, people.tenant, late.id)).rejects.toMatchObject({ status: 409 });
+    expect(await state(late.id)).toEqual({ status: "cancelled", closing: true });
+    expect((await eventsCancelledByClosing(db(), people.owner, people.tenant)).map((item) => item.id)).not.toContain(late.id);
   });
 });
