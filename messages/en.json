@@ -6826,7 +6826,57 @@
     },
     "searchRules": "Search rules",
     "phoneCount": "{count, plural, one {# rule} other {# rules}}",
-    "noMatches": "No rules match"
+    "noMatches": "No rules match",
+    "phone": {
+      "back": "Back",
+      "more": "More",
+      "done": "Done",
+      "discard": "Discard changes",
+      "turnOn": "Turn on",
+      "tryIt": "Try it",
+      "tryOpen": "Try a test message",
+      "when": "When",
+      "words": "Words",
+      "reply": "Reply",
+      "limits": "Limits and hours",
+      "toFix": "{count, plural, one {# to fix} other {# to fix}}",
+      "state": {
+        "new": "Not saved",
+        "on": "On",
+        "onUnsaved": "On, not saved",
+        "offSaved": "Off, saved",
+        "offUnsaved": "Off, not saved"
+      },
+      "trigger": {
+        "comment": "Someone comments on {post}",
+        "dm": "Someone sends a message",
+        "story_reply": "Someone replies to a story",
+        "story_mention": "Someone mentions you in a story",
+        "welcome": "A person's first message",
+        "ice_breaker": "Someone picks a question",
+        "persistent_menu": "Someone picks a menu item",
+        "live_comment": "Someone comments during a live video"
+      },
+      "post": {
+        "any": "any post",
+        "harvest": "one Harvest post",
+        "reference": "one chosen post"
+      },
+      "everyMessage": "Every message",
+      "noWords": "Add a word",
+      "noReply": "Write the reply",
+      "hours": {
+        "ignore": "any time",
+        "skip": "in working hours",
+        "away": "away message when closed"
+      },
+      "limitsLine": "{count, plural, one {Once per person} other {# times per person}}, {hours}",
+      "newTitle": "New automatic message",
+      "create": "Create",
+      "save": "Save",
+      "created": "Created. It is off.",
+      "name": "Message name"
+    }
   },
   "SocialInbox": {
     "team": {

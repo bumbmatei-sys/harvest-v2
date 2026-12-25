@@ -19,7 +19,8 @@ const credential = "harvest-test-credential";
 async function audit(page: Page, name: string, options: { ready: (width: number) => Promise<void>; restore?: () => Promise<void> }) {
   const session = await page.context().newCDPSession(page);
   for (const scheme of ["light", "dark"] as const) for (const [width, height, scale] of [[1280, 1900, 1], [360, 2600, 2]] as const) {
-    if (width === 1280) { await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await options.restore?.(); }
+    // Reload at the desktop width: the phone layout of the editor has no numbered steps to set back up.
+    if (width === 1280) { await session.send("Emulation.clearDeviceMetricsOverride"); await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await options.restore?.(); }
     await page.setViewportSize({ width, height });
     await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false });
     await page.evaluate(() => document.fonts.ready.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
@@ -142,7 +143,11 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   const mainRule = rules[0].id;
 
   // Editor shots (a saved rule, test result showing) in both schemes and sizes.
-  const editorReady = async () => { await expect(page.getByTestId("rule-editor")).toBeVisible(); await expect(page.getByTestId("step-review")).toBeVisible(); await expect(sendingOff()).toBeVisible(); };
+  const editorReady = async (width: number) => {
+    await expect(page.getByTestId("rule-editor")).toBeVisible(); await expect(sendingOff()).toBeVisible();
+    // Phones show the four summary rows; the numbered steps and the review are the desktop page.
+    if (width < 1024) await expect(page.locator("[data-rule-row]")).toHaveCount(4); else await expect(page.getByTestId("step-review")).toBeVisible();
+  };
   await audit(page, "editor", { ready: editorReady });
 
   // Unavailable triggers on a Facebook rule.
