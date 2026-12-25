@@ -52,7 +52,7 @@ export async function removeHomeChurch(db: Database, userId: string) {
 
 /** This person's coming shifts there, and whether they may assign people. The page shows Serving only when one of them applies. */
 async function serving(db: Database, userId: string, tenant: string) {
-  const shifts = (await listPersonalServing(db, userId)).filter((item) => item.ministryId === tenant && item.status !== "recent")
+  const shifts = (await listPersonalServing(db, userId)).filter((item) => item.ministryId === tenant && item.status !== "recent" && !item.cancelledAt)
     .map(({ id, roleName, title, startsAt }) => ({ id, roleName, title, startsAt: startsAt.toISOString() }));
   const canAssign = await withTenant(db, userId, tenant, "volunteers:manage", async () => true).catch((error: unknown) => {
     if (error instanceof AccessError) return false;

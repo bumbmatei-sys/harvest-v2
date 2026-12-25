@@ -14,7 +14,6 @@ import { phoneListOrderProblems } from "./helpers/phone-list-order";
 // Screenshots go to CONNECT_SHOTS (default audit-shots/); they are never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", deviceScaleFactor: 2 });
-test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
 const dir = process.env.CONNECT_SHOTS ?? "audit-shots";
 
 async function scheme(page: Page, mode: "light" | "dark") {

@@ -22,10 +22,10 @@ export function AddPeople({ context, exclude, onAdd }: {
     {context.people && <RecordPicker endpoint={`/api/workspaces/${context.tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })}
       exclude={exclude.flatMap((person) => person.contactId ? [person.contactId] : [])} align="end"
       title={t("teams.addContact")} placeholder={t("teams.searchPeople")} emptyLabel={t("teams.noPeople")}
-      trigger={<Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" data-team-contact=""><Contact aria-hidden="true" /><span className="max-lg:hidden">{t("teams.addContact")}</span><span className="lg:hidden">{t("teams.addContactShort")}</span></Button>}
+      trigger={<Button type="button" size="sm" variant="outline" className="rounded-full max-lg:min-h-11" data-team-contact=""><Contact aria-hidden="true" /><span className="max-lg:hidden">{t("teams.addContact")}</span><span className="lg:hidden">{t("teams.addContactShort")}</span></Button>}
       onSelect={async (item) => (await onAdd({ contactId: item.id }, item.label)) ? null : t("loadFailed")} />}
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" data-team-add=""><UserPlus aria-hidden="true" />{t("teams.addPerson")}</Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button type="button" size="sm" variant="outline" className="rounded-full max-lg:min-h-11" data-team-add=""><UserPlus aria-hidden="true" />{t("teams.addPerson")}</Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-72 w-56 overflow-y-auto">
         <DropdownMenuLabel>{t("teams.addMember")}</DropdownMenuLabel>
         {members.length ? members.map(([userId, name]) => <DropdownMenuItem key={userId} className="min-h-11 lg:min-h-8" onSelect={() => void onAdd({ userId }, name)}>{name}</DropdownMenuItem>)
