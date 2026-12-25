@@ -195,3 +195,15 @@ BEGIN
       public.file_scan_to_delete(text,integer), public.file_scan_deleted(text) TO harvest_worker;
   END IF;
 END $$;
+--> statement-breakpoint
+-- The new flag is cleared by every scope reset, like the other definer flags.
+DO $$ DECLARE fn text; def text; anchor constant text := quote_literal('app.access_target') || ',';
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    def := pg_get_functiondef(fn::regprocedure);
+    IF length(def) - length(replace(def, anchor, '')) <> length(anchor) OR position('app.file_scan' IN def) > 0 THEN
+      RAISE EXCEPTION 'file scans: unexpected body of %', fn;
+    END IF;
+    EXECUTE replace(def, anchor, anchor || quote_literal('app.file_scan') || ',');
+  END LOOP;
+END $$;
