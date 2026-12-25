@@ -158,8 +158,10 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
       .where(eq(volunteers.tenantId, scope)) : undefined;
     // Someone who accepted an invitation has no membership: they read as that account, marked so the screen knows they are not a member.
     const people = directory?.map(({ accountId, ...row }) => ({ ...row, userId: row.userId ?? accountId, invited: accountId !== null }));
+    const [{ pending }] = await tx.select({ pending: sql<number>`count(*)::int` }).from(volunteerRequests)
+      .where(and(eq(volunteerRequests.tenantId, scope), eq(volunteerRequests.state, "pending")));
     // A cancelled shift that nobody was on is gone; one with people stays, marked, for them and the leaders.
-    return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })).filter(slot => !slot.cancelledAt || slot.filled > 0 || !manage), assignments, requests, availability, volunteers: people };
+    return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })).filter(slot => !slot.cancelledAt || slot.filled > 0 || !manage), assignments, requests, availability, volunteers: people, pending };
   }, "volunteers:manage");
 }
 

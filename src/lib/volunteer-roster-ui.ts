@@ -8,7 +8,7 @@ export type RosterRequest = { id: string; slotId: string; userId: string; replac
 export type RosterAvailability = { userId: string; unavailableDate: string };
 export type RosterVolunteer = { id: string; roleId: string; userId: string | null; contactId: string | null; startDate: string; endDate: string | null; note: string | null; invited?: boolean; displayName?: string | null };
 /** GET /api/workspaces/{tenantId}/volunteers. `volunteers` (the role directory) is only sent to staff. */
-export type Roster = { roles: RosterRole[]; slots: RosterSlot[]; assignments: RosterAssignment[]; requests: RosterRequest[]; availability: RosterAvailability[]; volunteers?: RosterVolunteer[] };
+export type Roster = { roles: RosterRole[]; slots: RosterSlot[]; assignments: RosterAssignment[]; requests: RosterRequest[]; availability: RosterAvailability[]; volunteers?: RosterVolunteer[]; /** Requests nobody has answered yet, in any week. */ pending?: number };
 export type RosterRange = { from: string; to: string };
 /** The roster as the screens read it, times as text as the API sends them: a page that passes the server's own dates on would break every sort by time. */
 export const plainRoster = (roster: unknown): Roster => JSON.parse(JSON.stringify(roster)) as Roster;

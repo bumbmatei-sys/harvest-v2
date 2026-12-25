@@ -14730,9 +14730,10 @@
     "title": "Volunteers",
     "tabsLabel": "Volunteer views",
     "tabs": {
-      "rota": "Rota",
+      "rota": "Shifts",
       "teams": "Teams",
       "requests": "Requests",
+      "requestsCount": "Requests, {count}",
       "availability": "Away"
     },
     "newShift": "New shift",
@@ -14805,6 +14806,7 @@
       "remind": "Send a reminder",
       "reminderSent": "Reminder sent",
       "coming": "Coming",
+      "missing": "{count} missing",
       "asked": "Asked",
       "cannot": "Can't serve",
       "personActions": "{name}, actions",

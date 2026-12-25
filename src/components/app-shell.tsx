@@ -446,8 +446,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // Every screen's content is a compact density region (globals.css). The social inbox keeps its own sizes while it is rebuilt separately.
   const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.
-  // Ways to give is one full screen with back and its own round "+" (founder drawings, 24 Dec 2026), so it has the page header, not the section pills.
-  const pills = Boolean(dock?.tab && dock.tab.sections.length > 0) && !pathname.endsWith("/giving/ways-to-give");
+  // Ways to give and Volunteers are full screens with back and their own header button (founder drawings, 24 Dec 2026), so they have the page header, not the section pills.
+  const pills = Boolean(dock?.tab && dock.tab.sections.length > 0) && !pathname.endsWith("/giving/ways-to-give") && !pathname.endsWith("/volunteers");
   async function signOut() {
     setBusy(true); setError("");
     try {
