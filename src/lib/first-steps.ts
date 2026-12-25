@@ -11,6 +11,13 @@ import type { Permission } from "./permissions";
 export const stepIds = ["people", "form", "followUp", "team", "event", "share", "ways", "gift", "receipt", "community", "post", "invite", "page", "course", "partners", "times", "project", "trip", "replies", "secondPost"] as const;
 export type StepId = typeof stepIds[number];
 
+/**
+ * Steps that can only be done inside another step (a post needs a community). The staff totals report leaves them out: the difference between the two
+ * counts would be a small group. A new step goes here when it needs another one's record (and in `platform_first_week_totals`, which a test compares).
+ */
+export const containedSteps: Partial<Record<StepId, StepId>> = { post: "community", invite: "community", secondPost: "post", trip: "project", replies: "form", share: "event", followUp: "people" };
+export const reportedStepIds = stepIds.filter((id) => !containedSteps[id]);
+
 /** Where a step's "Start" goes, under /workspaces/{id}. */
 export const stepPaths: Record<StepId, string> = {
   people: "crm/people", form: "crm/forms/new", followUp: "crm/tasks", team: "settings", event: "events/new", share: "events", ways: "giving/ways-to-give",

@@ -16,6 +16,8 @@ test("staff read the totals on a phone and a computer; nobody else does", async 
   await mkdir(shots, { recursive: true });
   const email = await signIn(page, `totals-${randomUUID()}@example.invalid`);
   expect((await page.goto("/platform/totals"))?.status()).toBe(404);
+  // Nor does the browser title say the page exists.
+  await expect(page).not.toHaveTitle(/First week totals/);
   const admin = await discoverAdmin();
   try {
     await admin.grantStaff(email, "admin");
@@ -33,7 +35,7 @@ test("staff read the totals on a phone and a computer; nobody else does", async 
         await page.screenshot({ path: `${shots}/totals-${width}-${scheme}.png` });
       }
     }
-    // Six completed months, the newest open, and no small number anywhere.
+    // Six counted months, the newest open, and no small number anywhere.
     await expect(page.locator("[data-totals-month]")).toHaveCount(6);
     await expect(page.locator('[data-total="unfinished-goal"]')).toContainText(/Fewer than 10|\d{2,}/);
     const values = await page.locator("[data-total] span").allInnerTexts();

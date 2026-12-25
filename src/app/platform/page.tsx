@@ -15,9 +15,10 @@ import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { optionalSession } from "@/server/page-session";
 import { totalsReportEnabled } from "@/server/platform/first-week";
 import { staffRole } from "@/server/platform/staff";
+import { staffMetadata } from "@/server/platform/staff-metadata";
 
 export const dynamic = "force-dynamic";
-export async function generateMetadata(): Promise<Metadata> { const t = await getTranslations("PlatformHome"); return { title: t("title"), robots: { index: false, follow: false } }; }
+export function generateMetadata(): Promise<Metadata> { return staffMetadata(true, async () => (await getTranslations("PlatformHome"))("title")); }
 
 // The way into the staff pages. Harvest staff only; everyone else gets the neutral 404. Each row follows its page's own rule (switch and role),
 // and the page checks it again, so this list grants nothing.

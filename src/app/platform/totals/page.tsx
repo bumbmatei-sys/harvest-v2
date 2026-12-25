@@ -6,13 +6,14 @@ import { StaffPageFrame } from "@/components/platform/staff-page-frame";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { getDb } from "@/db/client";
-import { stepIds } from "@/lib/first-steps";
+import { reportedStepIds } from "@/lib/first-steps";
 import { optionalSession } from "@/server/page-session";
 import { firstWeekTotals, totalsReportEnabled, type Cell } from "@/server/platform/first-week";
 import { assertFreshSignIn, staffRole } from "@/server/platform/staff";
+import { staffMetadata } from "@/server/platform/staff-metadata";
 
 export const dynamic = "force-dynamic";
-export async function generateMetadata(): Promise<Metadata> { const t = await getTranslations("PlatformTotals"); return { title: t("title"), robots: { index: false, follow: false } }; }
+export function generateMetadata(): Promise<Metadata> { return staffMetadata(totalsReportEnabled(), async () => (await getTranslations("PlatformTotals"))("title")); }
 
 // Harvest staff only, with a sign-in from the last 15 minutes. Off (the neutral 404) until HARVEST_TOTALS_REPORT is turned on after the privacy review.
 export default async function TotalsPage() {
@@ -33,10 +34,6 @@ export default async function TotalsPage() {
   </Item>;
   const month = (value: string) => format.dateTime(new Date(`${value}-01T00:00:00Z`), { month: "long", year: "numeric", timeZone: "UTC" });
   return frame(<div className="max-w-xl space-y-6">
-    <section aria-labelledby="totals-unfinished" className="space-y-2">
-      <h2 id="totals-unfinished" className="text-base font-semibold">{t("unfinished")}</h2>
-      <ItemGroup className="gap-2">{(["type", "goal", "name", "plan"] as const).map((step) => row(`unfinished-${step}`, t(`stopped.${step}`), totals.unfinished[step]))}</ItemGroup>
-    </section>
     <Accordion type="multiple" defaultValue={totals.months.slice(0, 1).map((item) => item.month)}>
       {totals.months.map((item) => <AccordionItem key={item.month} value={item.month} data-totals-month={item.month}>
         <AccordionTrigger>{month(item.month)}</AccordionTrigger>
@@ -48,13 +45,15 @@ export default async function TotalsPage() {
             {row("hid", t("hid"), item.ministries.hid)}
           </ItemGroup>
           <h3 className="text-sm font-semibold">{t("steps")}</h3>
-          <ItemGroup className="gap-2">{stepIds.map((id) => row(`step-${id}`, steps(`${id}.title`), item.ministries.steps[id]))}</ItemGroup>
+          <ItemGroup className="gap-2">{reportedStepIds.map((id) => row(`step-${id}`, steps(`${id}.title`), item.ministries.steps[id]))}</ItemGroup>
           <h3 className="text-sm font-semibold">{t("people")}</h3>
           <ItemGroup className="gap-2">
             {row("accounts", t("accounts"), item.people.accounts)}
             {row("finished", t("finished"), item.people.finished)}
             {row("skipped", t("skipped"), item.people.skipped)}
           </ItemGroup>
+          <h3 className="text-sm font-semibold">{t("unfinished")}</h3>
+          <ItemGroup className="gap-2">{(["type", "goal", "name", "plan"] as const).map((step) => row(`unfinished-${step}`, t(`stopped.${step}`), item.unfinished[step]))}</ItemGroup>
         </AccordionContent>
       </AccordionItem>)}
     </Accordion>

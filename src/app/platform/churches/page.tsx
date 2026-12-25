@@ -7,9 +7,10 @@ import { optionalSession } from "@/server/page-session";
 import { staffRole } from "@/server/platform/staff";
 import { StaffChurchReview } from "@/components/churches/staff-church-review";
 import { StaffPageFrame } from "@/components/platform/staff-page-frame";
+import { staffMetadata } from "@/server/platform/staff-metadata";
 
 export const dynamic = "force-dynamic";
-export async function generateMetadata(): Promise<Metadata> { const t = await getTranslations("ChurchStaff"); return { title: t("title"), robots: { index: false, follow: false } }; }
+export function generateMetadata(): Promise<Metadata> { return staffMetadata(churchDirectoryListingEnabled(), async () => (await getTranslations("ChurchStaff"))("title"), "admin"); }
 
 // Harvest staff admins only, the same rule as the listing routes. Everyone else gets the neutral 404; nothing links here. Off with the directory.
 export default async function StaffChurchesPage() {
