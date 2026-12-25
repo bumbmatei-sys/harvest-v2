@@ -3,6 +3,7 @@ import { expect as check, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 
 // Settings phase 3: Connections holds the social accounts and a Churches group (Church network for owners); the old church-network link still lands on its screen. 390 px screenshots when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
@@ -25,6 +26,9 @@ async function audit(page: Page, name: string, scheme: string) {
   if (shots) { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: `${shots}/settings-${name}-390-${scheme}.png`, animations: "disabled" }); }
 }
 
+// Releases this spec's fake accounts when it ends (see helpers/social-accounts.ts).
+const releaseAfter = releaseSocialConnectionsAfterEach();
+
 for (const scheme of ["light", "dark"] as const) {
   test(`Connections lists the Churches group, opens the church network and keeps the old link, ${scheme}`, async ({ page, browser }) => {
     test.setTimeout(120_000);
@@ -32,6 +36,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await signIn(page);
     const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+    releaseAfter(tenant);
     await open(page, tenant, "connections");
     await expect(content(page).getByRole("heading", { name: "Churches" })).toBeVisible();
     // Social media: one row per network; Connect links a synthetic account, then the row says Connected and opens that network's account.
@@ -43,7 +48,7 @@ for (const scheme of ["light", "dark"] as const) {
     await audit(page, "connections", scheme);
     await content(page).getByRole("button", { name: new RegExp(`^${network}`) }).click();
     await expect(page).toHaveURL(new RegExp(`settings=connections(%2F|/)social(%2F|/)${network.toLowerCase()}`));
-    await expect(content(page).getByTestId("account-card")).toHaveCount(1);
+    await expect(content(page).getByTestId("accounts-list").locator("[data-account]")).toHaveCount(1);
     await page.getByTestId("settings-back-bar").getByRole("button").first().click();
     await expect(content(page).getByRole("button", { name: new RegExp(`^${network}.*Connected`) })).toBeVisible();
     await content(page).getByRole("button", { name: "Church network" }).click();

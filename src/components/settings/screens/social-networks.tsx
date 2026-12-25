@@ -4,7 +4,7 @@ import { Settings2, Share2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
-import { AccountsBoard } from "@/components/social/accounts-board";
+import { AccountsBoard, needsAttention } from "@/components/social/accounts-board";
 import { announceAccountsChanged } from "@/components/social/accounts-changed";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { useSocialData } from "@/components/social/use-social-data";
@@ -15,7 +15,7 @@ import { isSocialPlatform, platformCapabilities, socialPlatforms, type SocialPla
 const postable = socialPlatforms.filter((value) => platformCapabilities[value].postTypes.post !== "unavailable");
 
 /**
- * Connections, social media: one row per network the social integration can post to, "Connected" or "Connect" before the chevron. A connected row opens that
+ * Connections, social media: one row per network the social integration can post to, "Connected" (or "Needs attention") or "Connect" before the chevron. A connected row opens that
  * network's account card (health, abilities, on/off) as `connections/social/<network>`. Linking an account is still the non-production test provider only
  * (`testCredential` set): its "Connect" row asks once and links, so there is no separate button and no field for a credential; without it a network that is
  * not connected shows "Not connected" and does nothing.
@@ -30,10 +30,11 @@ export function SocialNetworks({ tenantId, testCredential, inbox, platform, onOp
   // Loading, unavailable and failed states are the accounts board's own; it is the same data.
   if (data.state !== "ready") return <AccountsBoard tenantId={tenantId} testConnect={false} testCredential="" embedded />;
   const connected = new Set(data.connections.map((connection) => connection.platform));
+  const troubled = new Set(data.connections.filter(needsAttention).map((connection) => connection.platform));
   const testing = testCredential !== undefined;
   const list: SettingsListRow[] = postable.map((value) => {
     const base = { id: value, icon: Share2, leading: <span className="st-tile"><PlatformLogo platform={value} className="size-[18px]" /></span>, label: platformLabels[value] };
-    if (connected.has(value)) return { ...base, kind: "open", value: t("panels.connectedValue"), chevron: true, onSelect: () => onOpen(`connections/social/${value}`) };
+    if (connected.has(value)) return { ...base, kind: "open", ...(troubled.has(value) ? { valueNode: <span className="font-medium text-destructive">{accounts("needsAttention")}</span> } : { value: t("panels.connectedValue") }), chevron: true, onSelect: () => onOpen(`connections/social/${value}`) };
     return testing ? { ...base, kind: "open", value: t("panels.connectValue"), chevron: true, onSelect: () => setLinking(value) } : { ...base, kind: "value", value: t("panels.notConnected") };
   });
   async function link(): Promise<string | void> {
