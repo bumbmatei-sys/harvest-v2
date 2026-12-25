@@ -70,7 +70,7 @@ test("community phone screens, stage 2: Products, product sheets and Manage", as
     await expect(screen.getByRole("button", { name: "Manage" })).toHaveCount(0);
     await expect(screen.getByRole("button", { name: "Foundations of faith" })).toContainText("Included");
     await expect(screen.getByRole("button", { name: "Bible study guide" })).toHaveCount(0);
-    await screen.getByRole("button", { name: "Downloads" }).click();
+    await screen.getByRole("button", { name: "Resources" }).click();
     await expect(screen.getByText("No matching products")).toBeVisible();
     await screen.getByRole("button", { name: "All" }).click();
     await screen.getByRole("searchbox", { name: "Search products" }).fill("zzz");
@@ -107,10 +107,13 @@ test("community phone screens, stage 2: Products, product sheets and Manage", as
     await expect(host.getByRole("button", { name: "Bible study guide" })).toBeVisible();
     await member.reload();
     await member.getByRole("button", { name: "Bible study guide" }).click();
-    const download = member.getByRole("dialog", { name: "Download" });
-    await expect(download.getByRole("button", { name: "Get download" })).toBeVisible();
-    await download.getByRole("button", { name: "Get download" }).click();
-    await expect(member.getByRole("dialog", { name: "Download" }).getByRole("button", { name: "Download guide.txt" })).toBeVisible();
+    const download = member.getByRole("dialog", { name: "Resource" });
+    await expect(download.getByRole("button", { name: "Get it" })).toBeVisible();
+    await download.getByRole("button", { name: "Get it" }).click();
+    await expect(member.getByRole("dialog", { name: "Resource" }).getByRole("button", { name: "Open guide.txt" })).toBeVisible();
+    await expect(member.getByRole("dialog", { name: "Resource" }).getByRole("button", { name: "Save guide.txt offline" }).or(member.getByRole("dialog", { name: "Resource" }).locator("[data-save-offline]"))).toBeVisible();
+    await expect(member.getByRole("dialog", { name: "Resource" }).getByText(/download/i)).toHaveCount(0);
+    await audit(member, "product-sheet-files");
   } finally { await context.close(); }
   expect(errors).toEqual([]);
 });

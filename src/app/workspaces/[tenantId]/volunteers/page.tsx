@@ -12,7 +12,7 @@ import { listWizardMembers } from "@/server/campaign-wizard-members";
 import { getContact } from "@/server/contacts";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
-import { isDay, monthOf, visibleTabs, weekOf, zonedToday, type Roster, type RosterNames, type RosterRange, type RosterTab } from "@/lib/volunteer-roster-ui";
+import { isDay, monthOf, visibleTabs, weekOf, zonedToday, type RosterNames, type RosterRange, type RosterTab, plainRoster } from "@/lib/volunteer-roster-ui";
 import { AccessState } from "@/components/access-state";
 import { VolunteersScreen } from "@/components/volunteers/volunteers-screen";
 
@@ -39,8 +39,9 @@ export default async function VolunteersPage({ params, searchParams }: Props) {
   const today = zonedToday(workspace.timeZone), day = isDay(query.day) ? query.day : today;
   // Availability shows a month; Requests looks back a month and ahead three; Rota and Teams show the week.
   const range: RosterRange = tab === "availability" ? monthOf(day) : tab === "requests" ? { from: weekOf(addMonths(today, -1)).from, to: addMonths(today, 3) } : weekOf(day);
-  const roster = await getVolunteerRoster(db, user, tenantId, range).catch(denied) as Roster | null;
-  if (!roster) return <AccessState />;
+  const found = await getVolunteerRoster(db, user, tenantId, range).catch(denied);
+  if (!found) return <AccessState />;
+  const roster = plainRoster(found);
 
   const names: RosterNames = { users: {}, contacts: {} };
   if (can(workspace.role, "campaigns:write")) for (const member of await listWizardMembers(db, user, tenantId).catch(() => [])) if (member.name) names.users[member.id] = member.name;

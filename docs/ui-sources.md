@@ -2243,3 +2243,8 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
 
 The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.
+## Missing screens: volunteer shifts (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. The shift menu is the shared `DropdownMenu` and shift sheet; cancelling uses the shared phone sheet (a dialog on a computer) with `PersonRow` and `Textarea`, deleting the shared `ConfirmDialog`; "Duplicate" opens the shared quick-create shift sheet filled from the shift. The cancelled state is the shared `Badge`. The full-shift note on Serving (taken from the parked `claude/u07-handoffs` work) is the shared `Card` and `Button`.
+
+The shift panel was redrawn to the same page (25 December, orchestrator review): the phone header band with title and day, a soft `Card` with the team's `AppTile` and `InitialsCircle` rows carrying each answer (`StatusBadge`), the menu as a `PhoneSheet` with a grey rounded group, and on a computer "Assign people" beside a `DropdownMenu` of the rest.

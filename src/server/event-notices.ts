@@ -15,13 +15,22 @@ import { withUser } from "./tenancy";
  */
 export async function eventFeed(db: Database, userId: string): Promise<(FeedItem & { tenantId: string })[]> {
   const rows = await withUser(db, userId, (tx) => tx.select().from(eventNotices).where(eq(eventNotices.recipientUserId, userId)).orderBy(desc(eventNotices.createdAt)).limit(50));
-  const reminders = await liveReminderFeed(db, userId);
+  const reminders = [...await liveReminderFeed(db, userId), ...await servingFeed(db, userId)];
   if (!rows.some((row) => row.eventId)) return reminders;
   const mine = await listMyEvents(db, userId) ?? [];
   return [...reminders, ...rows.flatMap((row) => {
     const event = mine.find((item) => item.tenantId === row.tenantId && item.eventId === row.eventId);
     return event ? [{ source: "event" as const, id: row.id, kind: `event_${row.kind}`, subject: event.title, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: `/account/events/${row.tenantId}/${row.eventId}`, tenantId: row.tenantId }] : [];
   })];
+}
+
+/** Shift cancelled and shift reminder for someone who serves in a ministry without being a member of it (0375); a member reads them there. */
+async function servingFeed(db: Database, userId: string, read: string[] | "all" | null = null): Promise<(FeedItem & { tenantId: string })[]> {
+  const ids = read === null || read === "all" ? sql`null` : sql`array[${sql.join(read.map((id) => sql`${id}`), sql`, `)}]::uuid[]`;
+  const { rows: [{ items }] } = await withUser(db, userId, (tx) => tx.execute<{ items: { id: string; tenantId: string; ministryName: string; kind: string; title: string; createdAt: string; readAt: string | null }[] }>(
+    sql`select public.serving_notices(${read !== null}, ${ids}) as items`));
+  return items.map((item) => ({ source: "roster" as const, id: item.id, kind: item.kind, subject: item.title, actorName: item.ministryName, createdAt: new Date(item.createdAt).toISOString(),
+    unread: !item.readAt, href: "/account/serving", tenantId: item.tenantId }));
 }
 
 /** "Starting soon" for livestreams in the person's communities (0327): written when due, on this read, and only while the start still holds. */
@@ -38,4 +47,5 @@ async function liveReminderFeed(db: Database, userId: string): Promise<(FeedItem
 export async function readEventNotices(db: Database, userId: string, ids: string[] | "all") {
   await withUser(db, userId, (tx) => tx.update(eventNotices).set({ readAt: new Date() })
     .where(and(eq(eventNotices.recipientUserId, userId), isNull(eventNotices.readAt), ids === "all" ? undefined : inArray(eventNotices.id, ids))));
+  await servingFeed(db, userId, ids);
 }

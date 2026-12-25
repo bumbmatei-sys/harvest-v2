@@ -110,7 +110,7 @@ const volunteerViews = /\/volunteers\?(?:.*&)?tab=(?:teams|requests|availability
 export const navEntries: readonly NavEntry[] = [
   // Operations > People (the CRM).
   // People needs contact read access, which plain viewers lost before real data (#345); a CRM view grant keeps it. Viewers never see a dead link.
-  { id: "people", area: "crm", group: "crm", mode: "operations", label: "people", icon: UsersRound, path: "/crm/people", match: has("/crm/people"), sectionMatch: has("/contacts"), permission: "contacts:read" },
+  { id: "people", area: "crm", group: "crm", mode: "operations", label: "people", icon: UsersRound, path: "/crm/people", match: (p) => p.includes("/crm/people") || p.includes("/crm/privacy-requests"), sectionMatch: has("/contacts"), permission: "contacts:read" },
   { id: "companies", area: "crm", group: "crm", mode: "operations", label: "companies", icon: Building, path: "/crm/companies", match: has("/crm/companies"), offWhen: "organizationsOff" },
   { id: "pipelines", area: "crm", group: "crm", mode: "operations", label: "pipelines", icon: Kanban, path: "/crm/pipelines", match: (p) => p.includes("/crm/pipelines") || p.includes("/crm/deals"), offWhen: "pipelinesOff" },
   // CRM reports: read-only aggregates; owners and admins see ministry totals, members their own work, viewers never see a dead link.

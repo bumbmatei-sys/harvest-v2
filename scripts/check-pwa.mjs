@@ -89,12 +89,12 @@ try {
   assert(await page.evaluate(() => !!navigator.serviceWorker.controller), "Production worker did not control the page");
   await context.setOffline(true);
   await page.goto("http://127.0.0.1:3200/workspaces");
-  assert.equal(await page.locator("h1").textContent(), "You’re offline");
+  assert.equal(await page.getByRole("heading", { level: 1 }).textContent(), "You’re offline");
   const axe = await new AxeBuilder({ page }).analyze();
   assert.equal(axe.violations.length, 0, "Production offline fallback has axe violations");
   const paths = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (key) =>
     (await (await caches.open(key)).keys()).map((entry) => new URL(entry.url).pathname)))).flat().sort());
-  assert.deepEqual(paths, ["/offline.html", "/offline.css", "/icons/icon-192.png", "/icons/icon-512.png"].sort());
+  assert.deepEqual(paths, ["/offline.html", "/offline.css", "/offline/app.js", "/offline/pdf.worker.min.mjs", "/icons/icon-192.png", "/icons/icon-512.png"].sort());
   await page.screenshot({ path: `${evidence}/production-offline.png`, fullPage: true });
   await writeFile(`${evidence}/production-offline.json`, JSON.stringify({ automaticRegistration: true, controlled: true, fallback: true, cachedPaths: paths, axeViolations: axe.violations.length }, null, 2) + "\n");
   await context.close();
