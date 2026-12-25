@@ -127,8 +127,9 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${root}/newsletter/campaigns`);
   await expect(page.locator("#nl-templates")).toBeVisible();
-  await expect(page.getByRole("table")).toBeVisible();
-  await expect(rows.first()).toBeHidden();
+  // The computer list is one card of rows (drawn, missing screens "news"); the phone's own rows stay out of sight.
+  await expect(page.locator("[data-newsletter-rows]")).toBeVisible();
+  await expect(page.locator("[data-newsletter-phone-rows]")).toBeHidden();
   await shot(page, "newsletter-campaigns-1440-light");
   await page.goto(`${root}/newsletter/dashboard`);
   await expect(page.getByTestId("phone-newsletter-dashboard")).toHaveCount(0);

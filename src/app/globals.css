@@ -293,6 +293,17 @@
   [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
   [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
 }
+/* Lists from 768px (drawn, missing screens "tnews": the pattern for every list on a tablet, and the rows of the newsletter list on a computer). The rows
+   sit in one card; below 1024px the search and the chips share a row. Phones keep their own rows and header. */
+@media (width >= 48rem) {
+  [data-phone-list-head] [data-tool-rows][data-tool-rows][data-tool-rows][data-tool-rows] { padding-inline: 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); box-shadow: var(--shadow-soft); }
+  [data-phone-list-head] [data-tool-rows] [data-slot="item"] { min-height: 72px; }
+}
+@media (48rem <= width < 64rem) {
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="lead"]):has([data-phone-slot="chips"]):not(:has([data-phone-slot="chips-end"])) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="lead"]):not(:has([data-phone-slot="chips-end"])) [data-phone-slot="chips"] { grid-column: 2; grid-row: 1; align-self: start; min-height: 45px; display: flex; align-items: center; margin: -6px 0 32px; padding-right: 0; position: sticky; top: calc(var(--phone-list-top, 0px) + 10px); z-index: 6; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="chips"]):not(:has([data-phone-slot="chips-end"])) [data-phone-slot="actions"] { grid-column: 3; }
+}
 /* With the earlier menus the reader's buttons stay separate on phones too. */
 :root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
 :root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }

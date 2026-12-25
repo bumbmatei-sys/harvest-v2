@@ -195,7 +195,9 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await page.getByRole("searchbox", { name: "Search campaigns" }).fill("zzz");
   await expect(page.getByText("No campaigns match your search")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search campaigns" }).fill("grace");
-  await page.getByLabel("Sort").selectOption("status");
+  await page.locator("[data-campaigns-sort]").click();
+  await page.getByRole("menuitemradio", { name: "Status" }).click();
+  await expect(page.locator("[data-newsletter-rows] [data-campaign-row]")).toHaveCount(1);
   await page.goto(editorUrl);
   await expect(row(page, "mail")).toContainText("Grace news this week");
   expect(errors).toEqual([]);
