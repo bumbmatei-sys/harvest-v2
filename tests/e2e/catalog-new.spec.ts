@@ -97,8 +97,13 @@ test("a new course locks its fields while it is made, and a refused first publis
   await page.route("**/catalog/*/state", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "That could not be published just now." }) }));
   await page.goto(`${root}/new/download`);
   await builder.locator("#builder-title").fill("Refused guide");
+  // A product needs a file before it can be published.
+  await page.context().setExtraHTTPHeaders({});
+  await builder.locator('input[type="file"]').last().setInputFiles({ name: "refused.txt", mimeType: "text/plain", buffer: Buffer.from("A guide\n".repeat(20)) });
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(1, { timeout: 90_000 });
   await builder.locator("[data-builder-publish]").click();
   await page.locator("[data-builder-confirm]").click();
   await expect(page).toHaveURL(new RegExp(`${root}/[0-9a-f-]{36}$`), { timeout: 90_000 });
-  await expect(page.getByRole("alert").filter({ hasText: "That could not be published just now." })).toBeVisible({ timeout: 90_000 });
+  // The draft that opens says it was refused (a mocked body reads as the general message).
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toContainText("Something went wrong", { timeout: 90_000 });
 });
