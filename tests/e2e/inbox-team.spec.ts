@@ -1,0 +1,85 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as base, test } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
+import { settleForAxe } from "./helpers/settle";
+
+// What only the team sees beside a conversation: a note, labels and saved replies, on a phone and a computer, light and dark. The fake provider's
+// synthetic conversations only; a saved reply only fills the reply box and nothing is sent.
+const expect = base.configure({ timeout: 30_000 });
+const shots = process.env.INBOX_SHOTS ?? "/tmp/inbox-team-shots";
+const releaseAfter = releaseSocialConnectionsAfterEach();
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce", deviceScaleFactor: Number(process.env.SHOT_SCALE ?? 1) });
+
+for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], [1440, 900, "light"], [1440, 900, "dark"]] as const) {
+  test(`team notes, labels and saved replies at ${width}px, ${scheme}`, async ({ page }) => {
+    test.setTimeout(600_000);
+    await mkdir(shots, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme });
+    await signIn(page);
+    const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+    releaseAfter(tenant);
+    expect((await page.request.post(`/api/workspaces/${tenant}/social/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-instagram" } })).status()).toBe(201);
+    await page.goto(`/workspaces/${tenant}/social/inbox`);
+    await expect(page.getByTestId("row").first()).toBeVisible({ timeout: 180_000 });
+    await page.getByTestId("row").first().click();
+    const menu = page.getByTestId("team-menu");
+    await expect(menu).toBeVisible({ timeout: 180_000 });
+    expect((await menu.boundingBox())!.width).toBeGreaterThanOrEqual(43.5);
+    const pick = async (name: string) => { await menu.click(); await page.getByRole("menuitem", { name }).click(); };
+    const check = async (name: string) => {
+      await settleForAxe(page);
+      const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations;
+      expect(found.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), name).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} overflow`).toBe(true);
+      await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, animations: "disabled" });
+    };
+
+    // A note: written, shown under the messages, changed.
+    await pick("Note for your team");
+    const note = page.locator("[data-note-panel]");
+    await note.getByLabel("Only your team sees this.").fill("I know Maria from the food bank.");
+    await note.getByRole("button", { name: "Save note" }).click();
+    await expect(note).toHaveCount(0);
+    const notes = page.getByTestId("team-note");
+    await expect(notes).toContainText("Note from you, only for your team");
+    await notes.getByRole("button").click();
+    await note.getByLabel("Only your team sees this.").fill("I know Maria from the food bank. Two boys, 4 and 7.");
+    await note.getByRole("button", { name: "Save note" }).click();
+    await expect(notes).toContainText("Two boys");
+
+    // Labels: a new one is made and put on the conversation.
+    await pick("Labels");
+    const labels = page.locator("[data-labels-panel]");
+    await labels.getByRole("button", { name: "New label" }).click();
+    await labels.getByLabel("Label name").fill("Visitor");
+    await labels.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(labels.getByRole("checkbox")).toBeChecked();
+    await check("labels");
+    await labels.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByTestId("thread-labels")).toContainText("Visitor");
+    await check("note");
+
+    // A saved reply: written, then used; it fills the box and sends nothing.
+    await pick("Saved reply");
+    const saved = page.locator("[data-saved-replies]");
+    await saved.getByRole("button", { name: "New saved reply" }).click();
+    await saved.getByLabel("Name").fill("Sunday times");
+    await saved.getByLabel("Reply", { exact: true }).fill("Hi {{name}}, we start at ten on Sunday.");
+    await saved.getByRole("button", { name: "Save reply" }).click();
+    await expect(saved.getByTestId("saved-reply")).toContainText("Sunday times");
+    await check("saved");
+    await saved.getByRole("button", { name: /^Sunday times/ }).click();
+    await saved.getByLabel("name", { exact: true }).fill("Maria");
+    await saved.getByRole("button", { name: "Use reply" }).click();
+    await expect(saved).toHaveCount(0);
+    await expect(page.locator("#inbox-reply")).toHaveValue("Hi Maria, we start at ten on Sunday.");
+
+    // Deleting the note leaves the conversation without it.
+    await notes.getByRole("button").click();
+    await note.getByRole("button", { name: "Delete note" }).click();
+    await expect(notes).toHaveCount(0);
+  });
+}

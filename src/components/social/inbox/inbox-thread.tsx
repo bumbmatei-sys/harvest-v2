@@ -3,7 +3,7 @@
 import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, CheckCheck, EyeOff, Mail, MailOpen, Paperclip, RotateCw, ShieldAlert, Star, TriangleAlert, UserRound, ListPlus, UserRoundPlus, FolderPlus } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, EyeOff, Mail, MailOpen, Paperclip, RotateCw, ShieldAlert, Star, TriangleAlert, UserRound, ListPlus, UserRoundPlus, FolderPlus, Tag } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMoment } from "@/components/reader-zone";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -16,9 +16,10 @@ import { StatusBadge } from "@/components/status-badge";
 import UserAvatar from "@/components/user-avatar";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { InboxComposer, type ReplyTarget } from "@/components/social/inbox/inbox-composer";
+import { LabelChips, LabelsPanel, NotePanel, SavedRepliesPanel, TeamMenu, TeamNotes, useNotes } from "@/components/social/inbox/inbox-team";
 import { ConversationTaskDialog, LinkPersonDialog, LinkProjectDialog } from "@/components/social/inbox/inbox-person-actions";
 import { PhoneThreadHeader } from "@/components/social/phone/phone-thread-header";
-import { accountProblem, kindAction, mergeMessages, type Conversation, type InboxApi, type InboxItem, type ItemChange, type LinkContactChange, type LinkProjectChange, type ThreadMessage } from "@/lib/social/inbox";
+import { accountProblem, kindAction, mergeMessages, type Conversation, type InboxApi, type InboxItem, type InboxLabel, type InboxNote, type ItemChange, type LabelChange, type LinkContactChange, type LinkProjectChange, type ThreadMessage } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
 import { platformLabels } from "@/lib/social/labels";
 import { notify } from "@/lib/toast";
@@ -31,8 +32,8 @@ type LocalItem = Conversation["item"];
  * The open conversation: header with the Harvest-only markers and actions, the messages exactly as the provider returns them right now (nothing is
  * stored, so a failure shows an error and never invented text), and the reply composer. Comment threads add per-comment actions.
  */
-export function InboxThread({ tenantId, canLink = false, canProject = false, canTask = false, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged, phone = false }: {
-  tenantId: string; /** May link a person or a project, and make a task, from this conversation. */ canLink?: boolean; canProject?: boolean; canTask?: boolean; api: InboxApi; itemId: string; hint?: InboxItem; me: string; assignees: { id: string; name: string }[]; sendEnabled: boolean; refreshKey: number;
+export function InboxThread({ tenantId, canLink = false, canProject = false, canTask = false, canSaved = false, labels = [], onLabels, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged, phone = false }: {
+  tenantId: string; /** May use and change saved replies. */ canSaved?: boolean; /** The ministry's labels. */ labels?: InboxLabel[]; /** A label was made. */ onLabels?: () => void; /** May link a person or a project, and make a task, from this conversation. */ canLink?: boolean; canProject?: boolean; canTask?: boolean; api: InboxApi; itemId: string; hint?: InboxItem; me: string; assignees: { id: string; name: string }[]; sendEnabled: boolean; refreshKey: number;
   onBack: () => void; onChanged: (id: string, version: number, fields: Partial<InboxItem>) => void;
   /** Phones (Harvest Mobile M7): the chat header with the actions in its More menu instead of the header and toolbar. */
   phone?: boolean;
@@ -41,7 +42,9 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [messages, setMessages] = useState<ThreadMessage[]>([]), [nextCursor, setNextCursor] = useState<string | null>(null), [more, setMore] = useState<"idle" | "loading" | "error">("idle");
   const [item, setItem] = useState<LocalItem | null>(null), [busy, setBusy] = useState(false), [target, setTarget] = useState<ReplyTarget | null>(null);
-  const [panel, setPanel] = useState<"person" | "project" | "task" | null>(null);
+  const [panel, setPanel] = useState<"person" | "project" | "task" | "labels" | "saved" | null>(null);
+  const [writing, setWriting] = useState<InboxNote | "new" | null>(null), [insert, setInsert] = useState<{ id: number; text: string }>();
+  const team = useNotes(api, itemId, refreshKey);
   const markedRead = useRef(false), seq = useRef(0);
 
   // State is set only after the request answers, so a load started by an effect never sets state synchronously. `retry` shows the skeleton first.
@@ -61,7 +64,7 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
   useEffect(() => { void Promise.resolve().then(() => read(true)); const current = seq; return () => { current.current++; }; }, [read]);
   useEffect(() => { if (refreshKey > 0) void Promise.resolve().then(() => read(true)); }, [refreshKey, read]);
 
-  const change = useCallback(async (change: ItemChange | LinkContactChange | LinkProjectChange, fields: Partial<InboxItem>, quiet = false) => {
+  const change = useCallback(async (change: ItemChange | LinkContactChange | LinkProjectChange | LabelChange, fields: Partial<InboxItem>, quiet = false) => {
     if (!item) return;
     setBusy(true);
     try {
@@ -70,7 +73,8 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
       onChanged(itemId, result.version, fields);
       if (!quiet) notify.success(t("changes.saved"));
     } catch (error) {
-      if (error instanceof SocialApiError && error.conflict) { notify.error(t("changes.stale")); void read(true); }
+      // A quiet change (the read mark on opening) that lost to the person's own note or label says nothing: the conversation is just read again.
+      if (error instanceof SocialApiError && error.conflict) { if (!quiet) notify.error(t("changes.stale")); void read(true); }
       else notify.error(t("changes.failed"));
     } finally { setBusy(false); }
   }, [api, item, itemId, onChanged, read, t]);
@@ -92,6 +96,27 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
       if (error instanceof SocialApiError && error.conflict) { void read(true); return t("changes.stale"); }
       return t("changes.failed");
     }
+  }
+
+  /** Writes, changes or deletes a note; an error sentence when it did not happen. */
+  async function saveNote(body: { note: InboxNote | "new"; text?: string }) {
+    if (!item) return t("changes.failed");
+    const { note, text } = body;
+    try {
+      const result = await api.saveNote(itemId, note === "new" ? { action: "create", itemVersion: item.version, note: text! }
+        : text === undefined ? { action: "delete", itemVersion: item.version, id: note.id, version: note.version } : { action: "update", itemVersion: item.version, id: note.id, version: note.version, note: text });
+      setItem((current) => current ? { ...current, version: result.itemVersion } as LocalItem : current);
+      onChanged(itemId, result.itemVersion, {});
+      team.reload();
+      return null;
+    } catch (error) {
+      if (error instanceof SocialApiError && error.conflict) { void read(true); team.reload(); return t("changes.stale"); }
+      return t("changes.failed");
+    }
+  }
+  function toggleLabel(labelId: string, value: boolean) {
+    const current = item?.labelIds ?? [];
+    void change({ action: "label", labelId, value }, { labelIds: value ? [...current.filter((id) => id !== labelId), labelId] : current.filter((id) => id !== labelId) }, true);
   }
 
   async function loadMore() {
@@ -128,7 +153,7 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
       onStar={() => void change({ action: "star", value: !local.starred }, { starred: !local.starred })}
       onDone={() => void change({ action: "status", value: local.status === "done" ? "open" : "done" }, { status: local.status === "done" ? "open" : "done" })}
       onAssign={(value) => void change({ action: "assign", assigneeId: value }, { assigneeId: value })}
-      linked={!!local.contactId} onLinkPerson={canLink ? () => setPanel("person") : undefined} inProject={!!local.campaignId} onLinkProject={canProject ? () => setPanel("project") : undefined} onAddTask={canTask ? () => setPanel("task") : undefined} /> : <>
+      linked={!!local.contactId} onLinkPerson={canLink ? () => setPanel("person") : undefined} inProject={!!local.campaignId} onLinkProject={canProject ? () => setPanel("project") : undefined} onAddTask={canTask ? () => setPanel("task") : undefined} onLabels={() => setPanel("labels")} /> : <>
     <Header back={onBack}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo colored platform={account.platform} className="size-5" /></span>
@@ -150,6 +175,7 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
       {canLink && <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => setPanel("person")}><UserRoundPlus aria-hidden="true" />{local.contactId ? t("actions.linkedPerson") : t("actions.linkPerson")}</Button>}
       {canProject && <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => setPanel("project")}><FolderPlus aria-hidden="true" />{local.campaignId ? t("actions.linkedProject") : t("actions.linkProject")}</Button>}
       {canTask && <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => setPanel("task")}><ListPlus aria-hidden="true" />{t("actions.addTask")}</Button>}
+      <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => setPanel("labels")}><Tag aria-hidden="true" />{t("team.labels")}</Button>
       <label className="flex items-center gap-2 text-sm"><span className="flex items-center gap-1.5 text-muted-foreground"><UserRound className="size-4" aria-hidden="true" />{t("actions.assign")}</span>
         <NativeSelect value={assigned ?? ""} disabled={busy} className="min-h-11 lg:min-h-9" onChange={(event) => { const value = event.target.value || null; void change({ action: "assign", assigneeId: value }, { assigneeId: value }); }}>
           <NativeSelectOption value="">{t("actions.unassigned")}</NativeSelectOption>
@@ -165,6 +191,11 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
       onLink={(campaignId) => { setPanel(null); void change({ action: "linkProject", campaignId }, { campaignId }); }} />}
     {panel === "task" && <ConversationTaskDialog phone={phone} tenantId={tenantId} me={me} create={createTask} onClose={() => setPanel(null)} />}
 
+    <LabelsPanel open={panel === "labels"} onOpenChange={(open) => { if (!open) setPanel(null); }} labels={labels} chosen={local.labelIds} api={api} busy={busy}
+      onToggle={toggleLabel} onCreated={(label) => { onLabels?.(); toggleLabel(label.id, true); }} />
+    {panel === "saved" && <SavedRepliesPanel api={api} onClose={() => setPanel(null)} onUse={(text) => setInsert((current) => ({ id: (current?.id ?? 0) + 1, text }))} />}
+    {writing && <NotePanel note={writing} onClose={() => setWriting(null)} onSave={(text) => saveNote({ note: writing, text })} onDelete={() => saveNote({ note: writing })} />}
+
     {problem && <div className="p-4"><Alert variant="attention" role="alert" data-testid="thread-problem"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">{t(`thread.problem.${problem}`)}
       {(problem === "expired" || problem === "unhealthy" || problem === "disabled") && <Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false} className="font-medium underline underline-offset-2">{t("manageAccounts")}</Link>}</AlertDescription></Alert></div>}
     {delayed && <div className="p-4"><Alert role="status" data-testid="thread-delayed"><RotateCw aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-2">{t("thread.delayed", { seconds: data.retryAfter ?? 2 })}
@@ -172,6 +203,7 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
 
     {!problem && !delayed && <>
       <div className={cn("min-h-0 flex-1 overflow-y-auto", phone ? "px-4 py-3" : "p-4")} data-testid="messages" role="region" aria-label={t("thread.messages")} tabIndex={0}>
+        <LabelChips labels={labels} chosen={local.labelIds} onOpen={() => setPanel("labels")} />
         {nextCursor && <div className="mb-4 flex justify-center"><Button type="button" variant="outline" size="responsive" disabled={more === "loading"} onClick={() => void loadMore()}>{more === "loading" ? t("loadingMore") : t("thread.loadMore")}</Button></div>}
         {more === "error" && <Alert variant="destructive" role="alert" className="mb-4"><AlertDescription>{t("thread.moreFailed")}</AlertDescription></Alert>}
         {messages.length === 0
@@ -181,9 +213,11 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
                 ? <CommentRow message={message} kind={kind} selected={target?.ref === message.ref} describedBy={hideNote} phone={phone} onTarget={(mode) => setTarget({ ref: message.ref, mode })} />
                 : <MessageRow message={message} name={title} phone={phone} />}</li>)}
             </ol>}
+        <TeamNotes notes={team.notes} me={me} people={assignees} onEdit={setWriting} />
       </div>
       {kind === "comment" && <p id="hide-note" className={phone ? "sr-only" : "border-t px-4 py-2 text-xs text-muted-foreground"} data-testid="hide-note">{t("comment.hideUnavailable")}</p>}
-      <InboxComposer key={`${itemId}`} api={api} itemId={itemId} kind={kind} data={data} target={target} onClearTarget={() => setTarget(null)} sendEnabled={sendEnabled} onSent={() => void read(true)} compact={phone} />
+      <InboxComposer key={`${itemId}`} api={api} itemId={itemId} kind={kind} data={data} target={target} onClearTarget={() => setTarget(null)} sendEnabled={sendEnabled} onSent={() => void read(true)} compact={phone} insert={insert}
+        lead={<TeamMenu onSaved={canSaved ? () => setPanel("saved") : undefined} onNote={() => setWriting("new")} onLabels={() => setPanel("labels")} />} />
     </>}
     {(problem || delayed) && <div className="min-h-0 flex-1" />}
   </div>;

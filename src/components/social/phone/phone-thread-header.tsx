@@ -11,6 +11,7 @@ import {
   MoreHorizontalIcon,
   RotateCwIcon,
   StarIcon,
+  TagIcon,
   UserRoundIcon,
   UserRoundPlusIcon,
 } from "lucide-react";
@@ -35,10 +36,10 @@ export type ThreadMarkers = { read: boolean; starred: boolean; done: boolean; as
  * left, the person's name small in the middle, and one More menu on the right with the desktop's read, done, star and assign actions (it shows the
  * current state). "Network · account · kind" and the markers are for screen readers only.
  */
-export function PhoneThreadHeader({ title, meta, markers, me, assignees, busy, assignedLabel, onBack, onRead, onStar, onDone, onAssign, linked = false, onLinkPerson, inProject = false, onLinkProject, onAddTask }: {
+export function PhoneThreadHeader({ title, meta, markers, me, assignees, busy, assignedLabel, onBack, onRead, onStar, onDone, onAssign, linked = false, onLinkPerson, inProject = false, onLinkProject, onAddTask, onLabels }: {
   title: string; meta: string; platform?: SocialPlatform | null; markers: ThreadMarkers | null; me: string; assignees: readonly { id: string; name: string }[]; busy: boolean;
   assignedLabel?: string; onBack: () => void; onRead?: () => void; onStar?: () => void; onDone?: () => void; onAssign?: (id: string | null) => void;
-  /** Offered only to people who may link a person or write tasks. */ linked?: boolean; onLinkPerson?: () => void; inProject?: boolean; onLinkProject?: () => void; onAddTask?: () => void;
+  /** Offered only to people who may link a person or write tasks. */ linked?: boolean; onLinkPerson?: () => void; inProject?: boolean; onLinkProject?: () => void; onAddTask?: () => void; onLabels?: () => void;
 }) {
   const t = useTranslations("SocialInbox");
   return (
@@ -65,6 +66,7 @@ export function PhoneThreadHeader({ title, meta, markers, me, assignees, busy, a
           </DropdownMenuItem>
           {onLinkPerson && <DropdownMenuItem className="min-h-11" onSelect={onLinkPerson}><UserRoundPlusIcon />{linked ? t("actions.linkedPerson") : t("actions.linkPerson")}</DropdownMenuItem>}
           {onLinkProject && <DropdownMenuItem className="min-h-11" onSelect={onLinkProject}><FolderPlusIcon />{inProject ? t("actions.linkedProject") : t("actions.linkProject")}</DropdownMenuItem>}
+          {onLabels && <DropdownMenuItem className="min-h-11" onSelect={onLabels}><TagIcon />{t("team.labels")}</DropdownMenuItem>}
           {onAddTask && <DropdownMenuItem className="min-h-11" onSelect={onAddTask}><ListPlusIcon />{t("actions.addTask")}</DropdownMenuItem>}
           {/* No separator: the sheet's rows are already divided. */}
           <DropdownMenuLabel className="flex items-center gap-2"><UserRoundIcon className="size-4" aria-hidden="true" />{t("actions.assign")}</DropdownMenuLabel>

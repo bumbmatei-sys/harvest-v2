@@ -21,7 +21,8 @@ const receiptTone: Record<string, StatusTone> = { queued: "pending", leased: "pe
  * it says no. Sending itself is hard-off (`sendEnabled`): the box then explains that and the Send button stays disabled. Each reply intent gets one UUID, so
  * a retry sends the same request, and an `unknown` outcome never offers to send the same text again.
  */
-export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, sendEnabled, onSent, compact = false }: {
+export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, sendEnabled, onSent, compact = false, lead, insert }: {
+  /** The "+" beside the box. */ lead?: React.ReactNode; /** A saved reply to put in the box; a new `id` puts it there again. */ insert?: { id: number; text: string };
   /** Phones (Harvest Mobile M7): one growing input line with an icon Send; the rule and the turned-off note are read by screen readers only. */
   compact?: boolean;
   api: InboxApi; itemId: string; kind: InboxKind; data: Conversation; target: ReplyTarget | null; onClearTarget: () => void; sendEnabled: boolean; onSent: () => void;
@@ -31,6 +32,9 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
   const [text, setText] = useState(""), [checked, setChecked] = useState<{ key: string; result: Eligibility } | null>(null), [sentText, setSentText] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null), [sending, setSending] = useState(false), [problem, setProblem] = useState<"off" | "failed" | null>(null);
   const intent = useRef<string | null>(null);
+  const [inserted, setInserted] = useState(0);
+  // Added after what is already written, never sent on its own.
+  if (insert && insert.id !== inserted) { setInserted(insert.id); setText((current) => (current.trim() ? `${current.trimEnd()}\n${insert.text}` : insert.text).slice(0, 10000)); }
   const key = target ? `${target.mode}:${target.ref}` : null, answer = checked && checked.key === key ? checked.result : null, checking = needsTarget && !!target && !answer;
   const eligibility: Eligibility | null = needsTarget ? (target ? answer : { allowed: false, reason: "select_target" }) : data.eligibility?.message ?? null;
 
@@ -74,6 +78,7 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
       <span>{t(`target.${target.mode}`)}</span>
       <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("clearTarget")} onClick={onClearTarget}><X aria-hidden="true" /></Button></div>}
     <div className="flex items-end gap-1.5">
+      {lead}
       <label htmlFor="inbox-reply" className="sr-only">{t("label")}</label>
       <Textarea id="inbox-reply" value={text} onChange={(event) => { setText(event.target.value); if (problem) setProblem(null); }} maxLength={10000} rows={1}
         className="field-sizing-content max-h-32 min-h-11 resize-none rounded-[22px] px-4 py-2.5 text-[13px] leading-[1.5] md:text-[13px]"
@@ -101,8 +106,9 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
       <span>{t(`target.${target.mode}`)}</span>
       <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("clearTarget")} onClick={onClearTarget}><X aria-hidden="true" /></Button></div>}
     <label htmlFor="inbox-reply" className="sr-only">{t("label")}</label>
-    <Textarea id="inbox-reply" value={text} onChange={(event) => { setText(event.target.value); if (problem) setProblem(null); }} maxLength={10000} rows={2} className="max-h-48 min-h-20"
-      disabled={!allowed || checking} placeholder={allowed ? t("placeholder") : reason ?? t("checking")} aria-describedby="reply-status" />
+    <div className="flex items-end gap-2">{lead}
+      <Textarea id="inbox-reply" value={text} onChange={(event) => { setText(event.target.value); if (problem) setProblem(null); }} maxLength={10000} rows={2} className="max-h-48 min-h-20"
+        disabled={!allowed || checking} placeholder={allowed ? t("placeholder") : reason ?? t("checking")} aria-describedby="reply-status" /></div>
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
       <p id="reply-status" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" role="status" data-testid="reply-status">
         {checking ? <><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("checking")}</>
