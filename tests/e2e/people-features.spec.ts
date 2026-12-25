@@ -93,7 +93,10 @@ test("a people switch stays usable while it saves, and leaving at once keeps the
   await page.reload();
   await expect(toggle).toBeChecked();
   await page.unroute(`**/api/workspaces/${tenant}/people-features`);
+  // The page is read again only once the change is stored; reading sooner could show the old state.
+  const off = page.waitForResponse((response) => response.url().endsWith("/people-features") && response.request().method() === "PATCH" && response.ok());
   await toggle.click();
+  await off;
   await page.reload();
   await expect(toggle).not.toBeChecked();
 });

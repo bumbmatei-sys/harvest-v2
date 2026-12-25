@@ -2451,6 +2451,13 @@
       "when": 1798219550030,
       "tag": "0381_service_file_access",
       "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1798220625220,
+      "tag": "0382_totals_without_list_numbers",
+      "breakpoints": true
     }
   ]
 }
