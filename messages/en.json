@@ -15836,7 +15836,9 @@
     "missionReport": "Mission report",
     "chooseTrip": "Which trip?",
     "noTrips": "Make a project for the trip first.",
-    "toProjects": "Projects"
+    "toProjects": "Projects",
+    "makeReport": "Make it a mission report",
+    "makeArticle": "Make it an article"
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",

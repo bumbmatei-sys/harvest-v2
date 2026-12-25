@@ -36,6 +36,7 @@ import { blogImageNode } from "@/components/blog/blog-image-node";
 import { SearchPreview } from "@/components/blog/search-preview";
 import { useFileUrl } from "@/components/blog/use-file-url";
 import { useRequest } from "@/hooks/use-request";
+import { Images } from "lucide-react";
 import { AlbumContext, AlbumRow, blogAlbumNode } from "@/components/blog/blog-album-node";
 import { AlbumFileInput, AlbumPanel, AlbumScreen } from "@/components/blog/album-panel";
 import { useAlbum } from "@/components/blog/use-album";
@@ -49,8 +50,8 @@ import type { BlogOwnerPost, BlogOwnerSettings } from "@/server/blog";
 
 type Step = "write" | "settings" | "publish";
 const steps: Step[] = ["write", "settings", "publish"];
-type Fields = { title: string; slug: string; excerpt: string; seoTitle: string; seoDescription: string; coverFileId: string | null; shareFileId: string | null; harvestPage: boolean };
-const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: post.slug, excerpt: post.excerpt ?? "", seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "", coverFileId: post.coverFileId, shareFileId: post.shareFileId, harvestPage: post.harvestPage });
+type Fields = { title: string; slug: string; excerpt: string; seoTitle: string; seoDescription: string; coverFileId: string | null; shareFileId: string | null; harvestPage: boolean; kind: "article" | "report" };
+const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: post.slug, excerpt: post.excerpt ?? "", seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "", coverFileId: post.coverFileId, shareFileId: post.shareFileId, harvestPage: post.harvestPage, kind: post.kind });
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
 /** Slash items that make no sense in an article (pages, templates, @mentions, page outlines). */
@@ -84,7 +85,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const slugProblem = slugIssue ?? (autoSlug ? null : blogSlugProblem(fields.slug));
   const currentBody = () => readBody.current?.() ?? body;
   const [words, setWords] = useState(() => contentStats(initial.post.body).words + blogImageIds(initial.post.body).length);
-  const missing = publishProblems({ title: fields.title, slug: autoSlug ? "ok" : fields.slug, body: words > 0 ? { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] } : null });
+  const missing = publishProblems({ title: fields.title, slug: autoSlug ? "ok" : fields.slug, body: words > 0 ? { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] } : null }, album.album?.photos.length ?? 0);
 
   function fail(result: { error: string; details?: Record<string, string | number> }) {
     if (result.details?.reason === "slug_taken") { setSlugIssue("taken"); setStep("settings"); }
@@ -105,7 +106,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     }
     const content = bodyDirty ? currentBody() : undefined;
     const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: post.version, title: fields.title, slug, excerpt: fields.excerpt || null, seoTitle: fields.seoTitle || null,
-      seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: fields.harvestPage, ...(content ? { body: content } : {}) } });
+      seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: fields.harvestPage, kind: fields.kind, ...(content ? { body: content } : {}) } });
     if (!result.ok) { fail(result); return null; }
     const next = fieldsOf(result.data);
     setPost(result.data); setSaved(next); setFields(next); setBodyDirty(false); setBody(result.data.body);
@@ -142,14 +143,19 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const canPublish = missing.length === 0 && !slugProblem;
   // Phones keep the title bar clear: publishing, scheduling, settings and the open article sit in one "..." menu (founder's layout, 4 Dec 2026).
   const phoneItem = "min-h-11";
+  // "Make it a mission report" / "Make it an article": saved with the article.
+  const kindItem = <DropdownMenuItem className={phoneItem} data-blog-kind="" onSelect={() => set({ kind: fields.kind === "report" ? "article" : "report" })}><Images aria-hidden="true" />{t(fields.kind === "report" ? "makeArticle" : "makeReport")}</DropdownMenuItem>;
   const actions = <>
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more", { title: fields.title || t("untitled") })} className="lg:hidden" data-blog-phone-menu=""><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         {post.status !== "published" && <DropdownMenuItem className={phoneItem} disabled={busy || !canPublish} onSelect={() => void act("publish")}><Send aria-hidden="true" />{t("publishNow")}</DropdownMenuItem>}
         <DropdownMenuItem className={phoneItem} onSelect={() => setStep("publish")}><CalendarClock aria-hidden="true" />{t("schedule")}</DropdownMenuItem>
         <DropdownMenuItem className={phoneItem} onSelect={() => setStep("settings")}><Settings2 aria-hidden="true" />{t("steps.settings")}</DropdownMenuItem>
+        {kindItem}
         {post.status === "published" && post.harvestPage && <DropdownMenuItem asChild className={phoneItem}><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openArticle")}</Link></DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
+    <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-8 max-lg:hidden" aria-label={t("more", { title: fields.title || t("untitled") })} data-blog-menu=""><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">{kindItem}</DropdownMenuContent></DropdownMenu>
     {post.status === "published" && post.harvestPage && <Button asChild variant="outline" size="sm" className="min-h-11 max-lg:hidden lg:min-h-8"><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" /><span className="max-sm:sr-only">{t("openArticle")}</span></Link></Button>}
     {post.status !== "published" && <Button type="button" size="sm" className="min-h-11 max-lg:hidden lg:min-h-8" disabled={busy || !canPublish} onClick={() => void act("publish")}><Send aria-hidden="true" />{t("publishNow")}</Button>}
   </>;

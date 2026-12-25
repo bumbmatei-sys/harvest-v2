@@ -40,7 +40,7 @@ const randomSuffix = () => randomBytes(3).toString("hex").slice(0, 4);
 export type BlogOwnerSettings = { handle: string; title: string; intro: string | null; version: number; handleLocked: boolean; timeZone: string };
 export type BlogListRow = { id: string; title: string; slug: string; status: BlogStatus; publishAt: string | null; publishedAt: string | null; updatedAt: string; author: string | null };
 export type BlogOwnerPost = { id: string; version: number; title: string; slug: string; slugLocked: boolean; excerpt: string | null; body: DocContent;
-  harvestPage: boolean; coverFileId: string | null; shareFileId: string | null; seoTitle: string | null; seoDescription: string | null; status: BlogStatus;
+  kind: "article" | "report"; harvestPage: boolean; coverFileId: string | null; shareFileId: string | null; seoTitle: string | null; seoDescription: string | null; status: BlogStatus;
   publishAt: string | null; publishedAt: string | null; updatedAt: string };
 
 async function settingsRow(tx: Transaction, tenantId: string, user: string) {
@@ -77,7 +77,7 @@ const listColumns = { id: blogPosts.id, title: blogPosts.title, slug: blogPosts.
 const listRow = (r: { id: string; title: string; slug: string; status: BlogStatus; publishAt: Date | null; publishedAt: Date | null; updatedAt: Date; author: string | null }): BlogListRow =>
   ({ id: r.id, title: r.title, slug: r.slug, status: r.status, publishAt: iso(r.publishAt), publishedAt: iso(r.publishedAt), updatedAt: iso(r.updatedAt)!, author: r.author });
 const ownerPost = (r: typeof blogPosts.$inferSelect): BlogOwnerPost => ({ id: r.id, version: r.version, title: r.title, slug: r.slug, slugLocked: r.firstPublishedAt !== null,
-  excerpt: r.excerpt, body: r.body, harvestPage: r.harvestPage, coverFileId: r.coverFileId, shareFileId: r.shareFileId, seoTitle: r.seoTitle, seoDescription: r.seoDescription, status: r.status,
+  excerpt: r.excerpt, body: r.body, kind: r.kind, harvestPage: r.harvestPage, coverFileId: r.coverFileId, shareFileId: r.shareFileId, seoTitle: r.seoTitle, seoDescription: r.seoDescription, status: r.status,
   publishAt: iso(r.publishAt), publishedAt: iso(r.publishedAt), updatedAt: iso(r.updatedAt)! });
 
 /** The ministry's blog settings and every article (newest change first), created empty the first time an owner or admin opens it. */
@@ -133,7 +133,7 @@ export async function createBlogPost(db: Database, user: string, workspace: stri
     for (let attempt = 0; attempt < 6; attempt++) {
       await tx.execute(sql`savepoint blog_post_create`);
       try {
-        const [row] = await tx.insert(blogPosts).values({ tenantId, slug: `draft-${randomSuffix()}${randomSuffix()}`, body, imageIds: blogImageIds(body), campaignId, ...(seed ? { title: seed.title.trim().slice(0, blogLimits.title) } : {}), createdBy: user, updatedBy: user }).returning();
+        const [row] = await tx.insert(blogPosts).values({ tenantId, slug: `draft-${randomSuffix()}${randomSuffix()}`, body, imageIds: blogImageIds(body), campaignId, kind: campaignId ? "report" : "article", ...(seed ? { title: seed.title.trim().slice(0, blogLimits.title) } : {}), createdBy: user, updatedBy: user }).returning();
         await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "blog.post.create", targetId: row.id, ...(seed?.source ? { metadata: { source: seed.source } } : {}) });
         return ownerPost(row);
       } catch (error) {
@@ -205,7 +205,7 @@ export async function saveBlogPost(db: Database, user: string, workspace: string
       title: input.title, slug, excerpt: input.excerpt ?? null, seoTitle: input.seoTitle ?? null, seoDescription: input.seoDescription ?? null,
       ...(input.coverFileId !== undefined ? { coverFileId: input.coverFileId } : {}), ...(input.shareFileId !== undefined ? { shareFileId: input.shareFileId } : {}),
       ...(body ? { body, imageIds: blogImageIds(body) } : {}),
-      ...(input.harvestPage !== undefined ? { harvestPage: input.harvestPage } : {}), updatedBy: user,
+      ...(input.harvestPage !== undefined ? { harvestPage: input.harvestPage } : {}), ...(input.kind ? { kind: input.kind } : {}), updatedBy: user,
     }, "blog_post_save");
     await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "blog.post.save", targetId: id, metadata: { version: String(row.version) } });
     return ownerPost(row);
@@ -222,16 +222,15 @@ export async function changeBlogPostState(db: Database, user: string, workspace:
     if (current.version !== input.version) throw stale();
     if (input.action === "publish" || input.action === "schedule") {
       if (current.status === "published") throw stale();
-      const problems = publishProblems(current);
+      const shown = (await tx.select({ fileId: blogAlbumPhotos.fileId }).from(blogAlbumPhotos).where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.postId, id), eq(blogAlbumPhotos.chosen, true)))).length;
+      const problems = publishProblems(current, shown);
       if (problems.length) throw new AccessError(400, message("Errors.blogNotReady"), { reason: `missing_${problems[0]}` });
       // A story made from a project, event or document is asked about before it goes out (U07-03). A "yes" never gets here: it stays a draft.
       if (!input.namesChecked) {
         const [made] = await tx.select({ id: linkedDrafts.id }).from(linkedDrafts)
           .where(and(eq(linkedDrafts.tenantId, tenantId), eq(linkedDrafts.targetKind, "article"), eq(linkedDrafts.targetId, id))).limit(1);
-        // So is a mission report: it was written from a project, or it shows people in photos.
-        const [shown] = current.campaignId || made ? [] : await tx.select({ fileId: blogAlbumPhotos.fileId }).from(blogAlbumPhotos)
-          .where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.postId, id))).limit(1);
-        if (made || current.campaignId || shown) throw new AccessError(409, message("Errors.blogNamesQuestion"), { reason: "names_question" });
+        // So is a mission report, and any article that shows people in photos.
+        if (made || current.kind === "report" || shown) throw new AccessError(409, message("Errors.blogNamesQuestion"), { reason: "names_question" });
       }
     }
     if (input.action === "unschedule" && current.status !== "scheduled") throw stale();

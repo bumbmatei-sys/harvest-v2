@@ -100,6 +100,8 @@ export const blogPostInput = z.object({
   excerpt: optionalText(blogLimits.excerpt), seoTitle: optionalText(blogLimits.seoTitle), seoDescription: optionalText(blogLimits.seoDescription),
   coverFileId: z.uuid().nullable().optional(), shareFileId: z.uuid().nullable().optional(),
   body: z.unknown().optional(),
+  /** "Make it a mission report" / "Make it an article". */
+  kind: z.enum(["article", "report"]).optional(),
   harvestPage: z.boolean().optional(),
 }).strict();
 export type BlogPostInput = z.input<typeof blogPostInput>;
@@ -116,11 +118,11 @@ export const blogPublishInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("unpublish"), version: z.number().int().min(1) }).strict(),
 ]);
 /** What must be filled in before an article can be published or scheduled. */
-export function publishProblems(post: { title: string; slug: string; body: DocContent | null }): ("title" | "slug" | "body")[] {
+export function publishProblems(post: { title: string; slug: string; body: DocContent | null }, /** Photos in its album: they can stand for the text. */ photos = 0): ("title" | "slug" | "body")[] {
   const out: ("title" | "slug" | "body")[] = [];
   if (!post.title.trim()) out.push("title");
   if (blogSlugProblem(post.slug)) out.push("slug");
-  if (!docText(post.body).trim() && blogImageIds(post.body).length === 0) out.push("body");
+  if (!docText(post.body).trim() && blogImageIds(post.body).length === 0 && photos === 0) out.push("body");
   return out;
 }
 

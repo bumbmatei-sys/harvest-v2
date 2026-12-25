@@ -87,6 +87,16 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   await expect.poll(first).toBe("trip-2.jpg");
   await look(page, "editor-desktop");
 
+  // The writer may turn the report back into an article, and into a report again.
+  const kind = async () => ((await (await page.request.get(`/api/workspaces/${tenant}/blog/posts/${article}`)).json()) as { post: { kind: string } }).post.kind;
+  expect(await kind()).toBe("report");
+  for (const [item, next] of [["Make it an article", "article"], ["Make it a mission report", "report"]] as const) {
+    await page.locator("[data-blog-menu]").click();
+    await page.getByRole("menuitem", { name: item }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(kind).toBe(next);
+  }
+
   // The phone's album screen: the same album, in its own screen.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("[data-album-block]").click();

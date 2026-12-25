@@ -5293,6 +5293,8 @@ export const blogPosts = pgTable("blog_posts", {
   seoDescription: text("seo_description"),
   harvestPage: boolean("harvest_page").notNull().default(true),
   // The trip project a mission report was written from; the project can go, the article stays (0411 empties only this column).
+  /** "Mission report" is what the writer chose, not what is attached: an ordinary article may name a project or carry photos. */
+  kind: text("kind").$type<"article" | "report">().notNull().default("article"),
   campaignId: uuid("campaign_id"),
   status: text("status", { enum: ["draft", "scheduled", "published"] }).notNull().default("draft"),
   publishAt: timestamp("publish_at", { withTimezone: true }),
@@ -5312,6 +5314,7 @@ export const blogPosts = pgTable("blog_posts", {
   index("blog_posts_list_idx").on(t.tenantId, t.updatedAt, t.id),
   foreignKey({ name: "blog_posts_campaign_fk", columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("set null"),
   index("blog_posts_campaign_idx").on(t.tenantId, t.campaignId),
+  check("blog_posts_kind", sql`${t.kind} in ('article', 'report')`),
   check("blog_posts_slug", sql.raw(`"blog_posts"."slug" ~ '^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$' and position('--' in "blog_posts"."slug") = 0 and "blog_posts"."slug" not in ('rss', 'feed', 'images', 'page')`)),
   check("blog_posts_title", sql.raw(`length("blog_posts"."title") <= 200 and "blog_posts"."title" = btrim("blog_posts"."title")`)),
   check("blog_posts_text", sql.raw(`${blogText(`"blog_posts"."excerpt"`, 300)} and ${blogText(`"blog_posts"."seo_title"`, 70)} and ${blogText(`"blog_posts"."seo_description"`, 160)}`)),

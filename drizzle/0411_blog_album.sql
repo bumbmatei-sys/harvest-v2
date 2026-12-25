@@ -20,6 +20,9 @@ CREATE INDEX "blog_album_photos_order_idx" ON "blog_album_photos" USING btree ("
 CREATE INDEX "blog_album_photos_file_idx" ON "blog_album_photos" USING btree ("tenant_id","file_id");--> statement-breakpoint
 ALTER TABLE "blog_posts" ADD CONSTRAINT "blog_posts_campaign_fk" FOREIGN KEY ("tenant_id","campaign_id") REFERENCES "public"."campaigns"("tenant_id","id") ON DELETE SET NULL ("campaign_id") ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "blog_posts_campaign_idx" ON "blog_posts" USING btree ("tenant_id","campaign_id");--> statement-breakpoint
+ALTER TABLE "blog_posts" ADD COLUMN "kind" text DEFAULT 'article' NOT NULL;--> statement-breakpoint
+ALTER TABLE "blog_posts" ADD CONSTRAINT "blog_posts_kind" CHECK ("blog_posts"."kind" in ('article', 'report'));--> statement-breakpoint
+GRANT UPDATE (kind) ON public.blog_posts TO harvest_app;--> statement-breakpoint
 -- A mission report: an article with an album. Staff who manage the website keep the album; a visitor reads only the chosen photos of a published article,
 -- through blog_public_album and blog_public_image, which never name who added one.
 -- When a project is deleted the database clears the article's link to it. That one change, and nothing else, passes the article guard without a new version.
@@ -121,9 +124,9 @@ BEGIN
   END LOOP;
 END $$;--> statement-breakpoint
 -- A card says how many photos the article's album has ("Mission report, 24 photos").
--- A mission report: an article on a trip, or with an album. The public lists can show one kind or both.
+-- A mission report is an article the writer made one. The public lists can show one kind or both.
 CREATE FUNCTION public.blog_is_report(p public.blog_posts) RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT p.campaign_id IS NOT NULL OR EXISTS (SELECT FROM public.blog_album_photos a WHERE a.tenant_id = p.tenant_id AND a.post_id = p.id AND a.chosen)
+  SELECT p.kind = 'report'
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.blog_is_report(public.blog_posts) FROM PUBLIC, harvest_app;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.blog_card(p public.blog_posts) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$

@@ -106,3 +106,26 @@ it("starts a report with a place for its album, and lets the public lists show o
   expect((await latestBlogPosts(f.db, p.tenant, { kind: "articles", limit: 12 })).every((card) => !card.report)).toBe(true);
   expect((await latestBlogPosts(f.db, p.tenant, { kind: "reports", slugs: [trip.slug, plain.slug] })).map((card) => card.slug)).toEqual([trip.slug]);
 });
+
+it("is a mission report only when the writer says so, and can be published with photos alone", async () => {
+  const project = await createCampaign(f.db, p.owner, p.tenant, { name: "Giving trip", type: "mission_trip" }, crypto.randomUUID());
+  const handle = (await f.admin.query("select handle from blog_settings where tenant_id=$1", [p.tenant])).rows[0].handle as string;
+  const reports = async () => (await publicBlogIndex(f.db, handle, 1, "reports"))!.posts.map((card) => card.slug);
+  // A project's article with "Make it an article", and an ordinary article with photos, stay articles.
+  const plain = await report("An ordinary article with photos");
+  expect(plain.kind).toBe("article");
+  await album(plain.id, photos);
+  await changeBlogPostState(f.db, p.owner, p.tenant, plain.id, { action: "publish", version: plain.version, namesChecked: true });
+  expect(await reports()).not.toContain(plain.slug);
+  const made = await createBlogPost(f.db, p.owner, p.tenant, undefined, project.id);
+  expect(made.kind).toBe("report");
+  const turned = await saveBlogPost(f.db, p.owner, p.tenant, made.id, { version: made.version, title: "Back to an article", slug: "back-to-an-article", kind: "article" });
+  expect(turned.kind).toBe("article");
+  // Photos stand for the text; a title alone does not publish.
+  const bare = await createBlogPost(f.db, p.owner, p.tenant, undefined, project.id);
+  const titled = await saveBlogPost(f.db, p.owner, p.tenant, bare.id, { version: bare.version, title: "Only pictures", slug: "only-pictures" });
+  await expect(changeBlogPostState(f.db, p.owner, p.tenant, bare.id, { action: "publish", version: titled.version, namesChecked: true })).rejects.toMatchObject({ status: 400 });
+  await album(bare.id, [photos[0]]);
+  await changeBlogPostState(f.db, p.owner, p.tenant, bare.id, { action: "publish", version: titled.version, namesChecked: true });
+  expect(await reports()).toContain("only-pictures");
+});
