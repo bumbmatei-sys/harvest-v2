@@ -190,20 +190,23 @@ function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
     window.addEventListener("pagehide", going); window.addEventListener("pageshow", back);
     return () => { window.removeEventListener("pagehide", going); window.removeEventListener("pageshow", back); };
   }, []);
+  // The page may have been drawn before a save that was still on its way, so what is stored is read once when the switches open.
+  const { organizations, pipelines } = ministry, readable = writable;
   useEffect(() => {
+    if (!readable) return;
     const kept = sessionStorage.getItem(left);
-    if (!kept) return;
     let live = true;
-    queueMicrotask(() => { if (live) setShown((current) => ({ ...current, ...JSON.parse(kept) as Partial<typeof shown> })); });
-    // Then read what is stored, once the save has had time to land.
+    if (kept) queueMicrotask(() => { if (live) setShown((current) => ({ ...current, ...JSON.parse(kept) as Partial<typeof shown> })); });
+    // With a choice still remembered, its save is given time to land first.
     const timer = setTimeout(() => void fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { cache: "no-store" }).then((response) => response.ok ? response.json() as Promise<typeof shown> : null).then((stored) => {
-      if (!live || !stored) return;
       // A switch pressed meanwhile is newer than what was read: it stays, with its own save and its own remembered value.
-      if (!chosen.current) { sessionStorage.removeItem(left); setShown(stored); }
-      refresh();
-    }).catch(() => undefined), 1500);
+      if (!live || !stored || chosen.current) return;
+      sessionStorage.removeItem(left);
+      setShown(stored);
+      if (kept || stored.organizations !== organizations || stored.pipelines !== pipelines) refresh();
+    }).catch(() => undefined), kept ? 1500 : 0);
     return () => { live = false; clearTimeout(timer); };
-  }, [left, ministry.tenantId, refresh]);
+  }, [left, ministry.tenantId, organizations, pipelines, readable, refresh]);
   // What is chosen and not sent yet. The switches stay usable while a save runs: the last choice is sent when it ends, or beside it when the page is left.
   const waiting = useRef<Partial<typeof shown>>({});
   const save = useSettingsAutosave<Partial<typeof shown>>(async (change, leaving, signal) => {
