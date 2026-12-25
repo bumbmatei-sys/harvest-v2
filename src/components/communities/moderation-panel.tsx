@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item tables14 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 3 and Kit PR 7). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
+import { MemberInitials } from "@/components/communities/member-initials";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -24,7 +25,7 @@ import type { PhoneTone } from "@/lib/phone-apps";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { cn } from "@/lib/utils";
-import { activeTab, memberInitials } from "@/lib/community-members";
+import { activeTab } from "@/lib/community-members";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { canActOn, canDecideAppeal, communityRank, moderationLimits, muteDays } from "@/lib/moderation";
 import type { AppealItem, HeldItem, HistoryEntry, ModerationMember, QueueItem } from "@/server/community-moderation";
@@ -164,7 +165,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     { id: "warnings", header: t("warnings"), align: "end" }, { id: "actions", ...actionsHeader }];
   const memberRows: DataTableRow[] = visibleMembers.map((m) => { const name = m.name.trim() || t("unnamed"), allowed = canActOn(role, m.role, m.userId === me);
     const canUnban = m.status === "banned" && communityRank(role) >= 2 && m.userId !== me; return { id: m.userId, label: name, cells: {
-    name: <span className="flex min-w-0 items-center gap-3"><Avatar><AvatarFallback aria-hidden="true">{memberInitials(m.name)}</AvatarFallback></Avatar><span className="min-w-0 break-words font-medium">{name}</span></span>,
+    name: <span className="flex min-w-0 items-center gap-3"><Avatar><AvatarFallback aria-hidden="true"><MemberInitials name={m.name} /></AvatarFallback></Avatar><span className="min-w-0 break-words font-medium">{name}</span></span>,
     role: t(`roles.${m.role}` as "roles.member"),
     status: m.status === "banned" ? <Badge variant="destructive">{t("banned")}</Badge>
       : m.mutedUntil ? <Badge variant="secondary" className="h-auto whitespace-normal">{t("mutedUntil", { date: moment(new Date(m.mutedUntil), { dateStyle: "medium", timeStyle: "short" }) })}</Badge>

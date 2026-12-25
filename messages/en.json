@@ -5176,7 +5176,8 @@
     },
     "inApp": "In the app",
     "activeSummary": "{active} of {count} are on",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "updates": "Community updates"
   },
   "WelcomeCard": {
     "title": "Welcome",

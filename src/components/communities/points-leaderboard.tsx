@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item list-block6 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (C19 member points screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
+import { MemberInitials } from "@/components/communities/member-initials";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
@@ -12,7 +13,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { memberInitials } from "@/lib/community-members";
 import { leaderboardPeriods, leaderShare, type LeaderboardPeriod } from "@/lib/community-points-view";
 
 export type LeaderboardEntry = { userId: string; name: string; points: number; level: number; href: string; self: boolean };
@@ -54,7 +54,7 @@ export function PointsLeaderboard({ entries, period, periodHref }: { entries: Le
             const name = entry.name.trim() || t("unnamed"), share = leaderShare(entry.points, top);
             return <li key={entry.userId} className={cn("flex items-center gap-3 py-3", podium.length > 0 && index < 3 && "max-lg:hidden")} data-self={entry.self || undefined}>
               <span className="text-muted-foreground w-6 shrink-0 text-xs tabular-nums">{format.number(index + 1)}</span>
-              <Avatar className="rounded-md after:rounded-md"><AvatarFallback className="rounded-md text-xs font-medium" aria-hidden="true">{memberInitials(entry.name)}</AvatarFallback></Avatar>
+              <Avatar className="rounded-md after:rounded-md"><AvatarFallback className="rounded-md text-xs font-medium" aria-hidden="true"><MemberInitials name={entry.name} /></AvatarFallback></Avatar>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <Link href={entry.href} prefetch={false} aria-label={t("viewProfileOf", { name })} className="flex min-h-11 min-w-0 flex-col justify-center rounded-sm outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-0">
