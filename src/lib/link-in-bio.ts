@@ -347,7 +347,7 @@ export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefine
   return groups.length ? [{ type: "services", ...head, groups }] : [];
 }
 /** A listed event as the page shows it: its public address, when and where. `cover` only when a visitor may see its picture. */
-export type BioEventCard = { slug: string; title: string; startsAt: string; timeZone: string; online: boolean; location: string | null; cover?: boolean; /** A repeating event: how it repeats, said in place of where. */ repeats?: SeriesFrequency; /** The same for every date of one series. */ series?: string };
+export type BioEventCard = { slug: string; title: string; startsAt: string; timeZone: string; online: boolean; location: string | null; cover?: boolean; /** A repeating event: how it repeats, said in place of where. */ repeats?: SeriesFrequency; /** Other dates of the same series that were chosen or are over: they now stand for this one. */ was?: string[] };
 /** A product or course as the public page shows it: only fields its own public page shows. */
 export type BioCatalogCard = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string };
 
