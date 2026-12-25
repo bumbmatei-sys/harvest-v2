@@ -993,6 +993,8 @@ export const files = pgTable("files", {
   ownerId: text("owner_id").notNull(),
   key: text("key").notNull(), name: text("name").notNull(), mime: text("mime").notNull(),
   size: bigint("size", { mode: "number" }).notNull(), checksum: text("checksum").notNull(),
+  // 0402: a public PDF's pages, read on the server at upload.
+  pageCount: integer("page_count"),
   status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready"] }).notNull().default("pending"),
   visibility: text("visibility", { enum: ["private", "public"] }).notNull().default("private"),
   socialUpload: boolean("social_upload").notNull().default(false),
@@ -1005,6 +1007,7 @@ export const files = pgTable("files", {
 }, (t) => [
   uniqueIndex("files_key_idx").on(t.key), unique("files_tenant_id_id_unique").on(t.tenantId, t.id), index("files_tenant_created_idx").on(t.tenantId, t.createdAt),
   foreignKey({ columns: [t.tenantId, t.ownerId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
+  check("files_page_count", sql`${t.pageCount} between 1 and 100000`),
   check("files_size", sql`${t.size} BETWEEN 1 AND (case when ${t.socialUpload} then ${sql.raw(String(socialUploadLimits.fileBytes))} else 10485760 end)`),
   check("files_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`),
   check("files_status", sql`${t.status} IN ('pending', 'uploaded', 'quarantined', 'ready')`),

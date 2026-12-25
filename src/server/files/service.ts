@@ -1,4 +1,5 @@
 import { message } from "../../i18n/messages";
+import { pdfPageCount } from "../pdf-page-count";
 import { checkCapacity } from "../plans";
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -91,7 +92,13 @@ export async function confirmUpload(db: Database, storage: StorageAdapter, userI
     if (file.status !== "uploaded") return present(file);
     const verdict = await scanner.scan({ key: file.key, size: file.size, mime: file.mime, checksum: file.checksum });
     const status = verdict === "clean" || (verdict === "skipped" && file.visibility === "private" && !requirePrivateScan) ? "ready" : "quarantined";
-    const [processed] = await tx.update(files).set({ status, updatedAt: new Date() }).where(eq(files.id, fileId)).returning();
+    // A public PDF's page line ("PDF · 24 pages") is read here, on the server.
+    let pageCount: number | null = null;
+    if (file.visibility === "public" && file.mime === "application/pdf") {
+      const body = await (await import("../storage")).openPrivateFile(file.key).catch(() => null);
+      if (body) pageCount = pdfPageCount(new Uint8Array(await new Response(body).arrayBuffer())) || null;
+    }
+    const [processed] = await tx.update(files).set({ status, pageCount, updatedAt: new Date() }).where(eq(files.id, fileId)).returning();
     return present(processed);
   });
 }

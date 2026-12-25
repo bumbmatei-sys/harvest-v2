@@ -1,6 +1,6 @@
 {
-  "id": "164ba89b-079d-404a-ac2f-4116278982b2",
-  "prevId": "f09bb963-7c1d-4c1c-b3d9-3053995719fe",
+  "id": "e7d67478-8808-4342-89e0-27ef94e9f334",
+  "prevId": "876f0ad1-2da7-4812-93b3-011b2424353d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -36641,6 +36641,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "page_count": {
+          "name": "page_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -36781,6 +36787,10 @@
         "files_name": {
           "name": "files_name",
           "value": "length(\"files\".\"name\") BETWEEN 1 AND 200"
+        },
+        "files_page_count": {
+          "name": "files_page_count",
+          "value": "\"files\".\"page_count\" between 1 and 100000"
         }
       },
       "isRLSEnabled": false

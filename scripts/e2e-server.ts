@@ -62,6 +62,8 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   NODE_OPTIONS: productionBuild ? process.env.NODE_OPTIONS : `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=3072`.trim(),
   FILE_GRANT_SECRET: process.env.CI ? process.env.FILE_GRANT_SECRET || randomBytes(32).toString("hex") : randomBytes(32).toString("hex"),
   FILES_REQUIRE_SCAN_PRIVATE: "false",
+    // The public PDFs block is offered only where uploads are checked; browser tests mark their files as checked themselves.
+    HARVEST_PUBLIC_FILE_SCAN: "enabled",
   // Newsletter automations are hard-off by default; the browser tests turn them on (entering and stopping only; nothing is sent).
   HARVEST_NEWSLETTER_AUTOMATIONS: "1",
   // Event check-in (screens and, once merged, the server routes of PR #479) is off by default; the browser tests turn it on. The check-in spec stubs the three routes.

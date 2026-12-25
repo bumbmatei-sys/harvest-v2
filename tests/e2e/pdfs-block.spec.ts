@@ -63,11 +63,12 @@ test("a ministry puts its public PDFs on its page and a visitor reads one", asyn
   // The test server has no scanner, so a public upload waits; mark them checked as the scanner would.
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
-  try { await admin.query("update files set status = 'ready' where tenant_id = $1", [tenant]); } finally { await admin.end(); }
+  try { await admin.query("update files set status = 'ready' where tenant_id = $1", [tenant]);
+    await admin.query("update files set page_count = 24 where tenant_id = $1 and name = 'Advent readings.pdf'", [tenant]); } finally { await admin.end(); }
 
   const owned = await (await page.request.get(`${api}/link-in-bio`)).json();
   await send("put", `${api}/link-in-bio`, { version: owned.version, handle, definition: { ...owned.draft, name: "Harbour Light Church", cover: false, blocks: [
-    { type: "pdfs", id: "block001", hidden: false, tab: "home", title: "PDFs and ebooks", mode: "latest", fileIds: [], seeAll: true }] } });
+    { type: "pdfs", id: "block001", hidden: false, tab: "home", title: "PDFs and ebooks", mode: "latest", added: ["Family prayer guide", "Recipes for forty", "Welcome booklet", "Advent readings", "Board minutes"].map((name) => ids[name]), fileIds: [], seeAll: true }] } });
   const publish = async () => {
     const now = await (await page.request.get(`${api}/link-in-bio`)).json();
     await send("post", `${api}/link-in-bio/publication`, { action: "publish", version: now.version });
@@ -82,10 +83,13 @@ test("a ministry puts its public PDFs on its page and a visitor reads one", asyn
   await expect(page.locator('[data-image-slot="circle"]')).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
 
   const fields = page.locator("[data-article-block-fields]");
-  const openBlock = () => page.getByRole("button", { name: /PDFs and ebooks/ }).filter({ hasNotText: "Actions" }).nth(1).click();
+  const openBlock = () => page.getByRole("button", { name: /Public PDFs/ }).filter({ hasNotText: "Actions" }).nth(1).click();
   await openBlock();
   await expect(fields.locator("[data-article-latest]")).toHaveCount(3);
   await expect(fields).not.toContainText("Board minutes");
+  await expect(page.locator("[data-pdf-added]")).toHaveCount(4);
+  await page.locator("[data-pdf-add]").evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await look(page, "editor-added");
   // Mid-scroll, the drawer's fixed Done button lies over the next field; look at it scrolled clear of the footer.
   await page.locator("#tab-block001").evaluate((node) => node.scrollIntoView({ block: "center" }));
   await look(page, "editor-latest");
@@ -96,13 +100,17 @@ test("a ministry puts its public PDFs on its page and a visitor reads one", asyn
   await pub.goto(`/@${handle}`);
   await expect(block.getByRole("listitem")).toHaveCount(3);
   await expect(block).not.toContainText("Board minutes");
+  await expect(block).toContainText("PDF · 24 pages");
   await look(pub, "page", [[390, 844], [1440, 900]]);
   await block.locator(`[data-bio-pdf="${ids["Advent readings"]}"]`).click();
   const reader = pub.locator("[data-file-viewer]");
   await expect(reader.locator("[data-pdf-viewer=ready]")).toBeVisible({ timeout: 90_000 });
   await expect(reader.getByRole("button", { name: /offline|download/i })).toHaveCount(0);
   await look(pub, "reader", [[390, 844], [1440, 900]]);
-  expect((await pub.request.get(`/@${handle}/pdf/${ids["Board minutes"]}`)).status()).toBe(404);
+  // The bare address never gives the file: it shows the list on the page; a grant cannot be asked for by a visit.
+  const bare = await pub.request.get(`/@${handle}/pdf/${ids["Advent readings"]}`, { maxRedirects: 0 });
+  expect([bare.status(), bare.headers().location]).toEqual([302, `/@${handle}/pdfs`]);
+  expect((await pub.request.get(`/@${handle}/pdf/${ids["Advent readings"]}/grant`)).status()).toBe(404);
   await pub.goto(`/@${handle}/pdfs`);
   await expect(pub.locator("[data-bio-pdf]")).toHaveCount(4);
   await look(pub, "all", [[390, 844], [1440, 900]]);

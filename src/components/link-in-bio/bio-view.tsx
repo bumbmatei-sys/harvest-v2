@@ -38,7 +38,7 @@ function beacon(handle: string, block: string) {
   try { void fetch(`/@${encodeURIComponent(handle)}/click`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block }) }).catch(() => undefined); } catch { /* A click is never blocked by counting. */ }
 }
 const linkTypes = new Set<BioViewBlock["type"]>(["link", "event", "form"]);
-const wideTypes = new Set<BioViewBlock["type"]>(["articles", "catalog", "events", "files", "gallery", "pdfs"]);
+const wideTypes = new Set<BioViewBlock["type"]>(["articles", "catalog", "events", "files", "gallery", "pdfs", "stream", "community"]);
 const besideTypes = new Set<BioViewBlock["type"]>(["services", "locations", "location", "contacts", "contact"]);
 /** Blocks in the owner's order, with neighbouring link rows grouped into one bordered list; `feature` is drawn as a card of its own. */
 function runs(blocks: BioViewBlock[], feature?: string) {

@@ -144,6 +144,8 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("live"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.label), url: httpsUrl, on: z.boolean() }).strict(),
   // PDFs (0402): the newest three public PDFs of the ministry, or up to three chosen ones, opened in Harvest's reader.
   z.object({ type: z.literal("pdfs"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()), mode: z.enum(["latest", "chosen"]),
+    // "added" is the page editor's own yes for each file: only these can be shown. "fileIds" are the chosen three among them.
+    added: z.array(z.uuid()).max(60).refine((list) => new Set(list).size === list.length).default([]),
     fileIds: z.array(z.uuid()).max(3).refine((list) => new Set(list).size === list.length), seeAll: z.boolean() }).strict(),
   // The ministry's own livestream (0389): the live or next announced one it chose to show; nothing when there is none.
   z.object({ type: z.literal("stream"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
@@ -367,8 +369,9 @@ export type BioCatalogCard = { id: string; kind: "course" | "download"; slug: st
 export type BioStream = { id: string; title: string; startsAt: string; live: boolean; timeZone: string | null; community: string };
 
 /** A public PDF as a page shows it. Newest first in every list. */
-export type BioPdf = { id: string; name: string; size: number };
-export function pickedPdfs(block: { mode: "latest" | "chosen"; fileIds: string[]; seeAll: boolean }, files: BioPdf[]) {
+export type BioPdf = { id: string; name: string; size: number; pages?: number | null };
+export function pickedPdfs(block: { mode: "latest" | "chosen"; added: string[]; fileIds: string[]; seeAll: boolean }, all: BioPdf[]) {
+  const files = all.filter((file) => block.added.includes(file.id));
   const shown = block.mode === "latest" ? files.slice(0, 3) : block.fileIds.flatMap((id) => files.find((file) => file.id === id) ?? []);
   return { files: shown, seeAll: block.seeAll && files.some((file) => !shown.includes(file)) };
 }

@@ -3,6 +3,7 @@ import { publicEventArt } from "./public-event-cover";
 import { publicMinistryEvents } from "./public-events";
 import { eventsEnabled } from "./events";
 import { freeCatalogEnabled } from "./free-catalog-mode";
+import { publicFileScanConfigured } from "./public-file-scan";
 import { communityLiveEnabled } from "./community-live-mode";
 import { publicCommunityPicture, publicCommunityPictureSrc } from "./community-pictures-public";
 import { getPublicCommunity } from "./community-joining";
@@ -409,19 +410,18 @@ export async function deleteBioMessage(db: Database, user: string, workspace: st
   });
 }
 
-/** The public PDFs of a page, names and sizes only, decided in the database. */
-async function pdfList(db: Pick<Database, "execute">, handle: string | null, tenant: string | null, ids: string[] | null): Promise<BioPdf[]> {
-  const list = ids?.length ? sql`array[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::uuid[]` : sql`null::uuid[]`;
-  const { rows: [row] } = await db.execute<{ files: BioPdf[] }>(sql`select public.bio_public_pdfs(${handle}, ${tenant}::uuid, ${list}) as files`);
+/** Public PDFs, names, sizes and page counts only, decided in the database: a visitor's marked ones by handle, a page manager's to choose from. */
+async function pdfList(db: Pick<Database, "execute">, handle: string | null, tenant: string | null): Promise<BioPdf[]> {
+  const { rows: [row] } = await db.execute<{ files: BioPdf[] }>(sql`select public.bio_public_pdfs(${handle}, ${tenant}::uuid) as files`);
   return row?.files ?? [];
 }
-/** Everything public, for the "See all" page; empty when the page is not published. */
-export async function publicBioPdfs(db: Database, handle: string) {
-  return handleProblem(handle) === null ? pdfList(db, handle, null, null) : [];
+/** Everything the page shows, for "See all"; empty when the page is not published. */
+export async function publicBioPdfs(db: Database, handle: string, env: Record<string, string | undefined> = process.env) {
+  return publicFileScanConfigured(env) && handleProblem(handle) === null ? pdfList(db, handle, null) : [];
 }
 /** One public PDF of a published page, with its storage key for the server's own stream; null otherwise. */
 export async function publicBioPdfFile(db: Database, handle: string, id: string) {
-  if (handleProblem(handle) !== null || !z.uuid().safeParse(id).success) return null;
+  if (!publicFileScanConfigured() || handleProblem(handle) !== null || !z.uuid().safeParse(id).success) return null;
   const { rows: [row] } = await db.execute<{ file: { key: string; name: string; size: number } | null }>(sql`select public.bio_public_pdf_open(${handle}, ${id}::uuid) as file`);
   return row?.file ?? null;
 }
@@ -454,7 +454,7 @@ export async function publicBioCourses(db: Database, handle: string, env: Record
 const bioArticle = (post: { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; readingMinutes: number; writer?: string | null }): BioArticle =>
   ({ slug: post.slug, title: post.title, excerpt: post.excerpt, publishedAt: post.publishedAt, coverId: post.coverId, minutes: post.readingMinutes, writer: post.writer ?? undefined });
 
-export type BioChoices = { /** The ministry's newest published articles (at most twelve) and the address of its article pages. */ articles?: BioArticle[]; blog?: string | null; /** This person may write articles. */ canWriteArticles?: boolean; /** The listed events that are not over, soonest first. */ events?: BioEventCard[]; /** This person may make events. */ canCreateEvents?: boolean; /** The published courses and products a visitor could open, newest first. */ courses?: BioCatalogCard[]; /** This person may make courses. */ canCreateCourses?: boolean; /** The ministry's public PDFs, newest first. */ pdfs?: BioPdf[]; /** Livestreams are on; then the one a visitor would see. */ liveOn?: boolean; stream?: BioStream | null; communities: { id: string; name: string; status: string; slug?: string; tagline?: string | null; picture?: string | null; join?: boolean }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** Public pages show Report. */ reports?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
+export type BioChoices = { /** The ministry's newest published articles (at most twelve) and the address of its article pages. */ articles?: BioArticle[]; blog?: string | null; /** This person may write articles. */ canWriteArticles?: boolean; /** The listed events that are not over, soonest first. */ events?: BioEventCard[]; /** This person may make events. */ canCreateEvents?: boolean; /** The published courses and products a visitor could open, newest first. */ courses?: BioCatalogCard[]; /** This person may make courses. */ canCreateCourses?: boolean; /** The ministry's public PDFs, newest first. */ pdfs?: BioPdf[]; /** The public PDF block is offered: a malware check is set up. */ pdfsOn?: boolean; /** Livestreams are on; then the one a visitor would see. */ liveOn?: boolean; stream?: BioStream | null; communities: { id: string; name: string; status: string; slug?: string; tagline?: string | null; picture?: string | null; join?: boolean }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** Public pages show Report. */ reports?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
   /** 0134: the ministry's products and courses (any state; only published, not hidden ones reach visitors) and its live hosted forms other than sign-ups. */
   catalog?: { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; state: string; visibility: string }[]; forms?: { slug: string; title: string }[];
   /** Forms never published yet, which the builder can put on the page; whether this person may make forms, and whether a form can go live here. */
@@ -505,8 +505,8 @@ export async function bioChoices(db: Database, user: string, workspace: string):
     const events = eventsEnabled() ? (await tx.execute<{ events: BioEventCard[] }>(sql`select public.bio_listed_events(${tenantId}::uuid) as events`)).rows[0].events : [];
     const courses = freeCatalogEnabled() ? await catalogCards(tx, null, tenantId, null) : [];
     const stream = communityLiveEnabled() ? await liveCard(tx, null, tenantId) : null;
-    const pdfs = await pdfList(tx, null, tenantId, null);
-    return { chosen, events, courses, pdfs, stream, liveOn: communityLiveEnabled(), canCreateCourses: freeCatalogEnabled() && can(role, "catalog:manage"), canCreateEvents: eventsEnabled() && can(role, "communities:manage"), canWriteArticles: blogEnabled() && can(role, "blog:manage"), communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), reports: publicReportsEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
+    const pdfs = await pdfList(tx, null, tenantId);
+    return { chosen, events, courses, pdfs, pdfsOn: publicFileScanConfigured(), stream, liveOn: communityLiveEnabled(), canCreateCourses: freeCatalogEnabled() && can(role, "catalog:manage"), canCreateEvents: eventsEnabled() && can(role, "communities:manage"), canWriteArticles: blogEnabled() && can(role, "blog:manage"), communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), reports: publicReportsEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
   });
   // Read once that transaction has given its connection back: the published-only reader opens its own.
   const { chosen, ...rest } = choices, tenant = uuid.parse(workspace);
@@ -576,7 +576,7 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
   const courses = courseIds.length && freeCatalogEnabled(env) ? await catalogCards(db, handle, null, courseIds.flatMap((block) => block.itemIds)) : [];
   const stream = definition.blocks.some((block) => block.type === "stream" && !block.hidden) && communityLiveEnabled(env) ? await liveCard(db, handle, null) : null;
   const pdfBlocks = definition.blocks.flatMap((block) => (block.type === "pdfs" && !block.hidden ? [block] : []));
-  const pdfs = pdfBlocks.length ? await pdfList(db, handle, null, pdfBlocks.flatMap((block) => block.fileIds)) : [];
+  const pdfs = pdfBlocks.length && publicFileScanConfigured(env) ? await pdfList(db, handle, null) : [];
   // Only published articles, read now: a new one follows "latest" and an unpublished or deleted one is gone without publishing the page again.
   const articles = new Map(await Promise.all(definition.blocks.flatMap((block) => block.type === "articles" && !block.hidden
     ? [publicBioArticles(db, handle, block.mode === "chosen" ? block.slugs : null).then((found) => [block.id, found] as const)] : [])));

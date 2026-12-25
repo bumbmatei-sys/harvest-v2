@@ -346,12 +346,13 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     || (block.type === "newsletter" && block.formId && draftSignups.some((form) => form.formId === block.formId)) ? [block as BioBlock & { formId?: string }] : []);
   const goneForms = new Set(choices.goneForms ?? []);
   const gone = (block: BioBlock) => (block.type === "form" || block.type === "newsletter") && Boolean(block.formId) && goneForms.has(block.formId!);
-  const catalog = choices.catalog ?? [], forms = choices.forms ?? [];
+  const catalog = choices.catalog ?? [], downloads = catalog.filter((x) => x.kind === "download"), forms = choices.forms ?? [];
   // Rework PR 2 blocks: each starts on the first tab with empty fields the owner fills in (the publish check marks what is missing).
   const newBlocks: { type: BioBlock["type"]; disabled?: string; make: (id: string) => BioBlock }[] = [
     { type: "catalog", disabled: choices.courses?.length || choices.canCreateCourses ? undefined : "noCatalog", make: (id) => ({ type: "catalog", id, hidden: false, tab: firstTab, title: t("blocks.catalog"), itemIds: [], mode: "latest", seeAll: true }) },
-    // Public PDFs take the place of the older rows of download products in the picker; blocks already on a page stay.
-    { type: "pdfs", make: (id) => ({ type: "pdfs", id, hidden: false, tab: firstTab, title: t("blocks.pdfs"), mode: "latest", fileIds: [], seeAll: true }) },
+    { type: "files", disabled: downloads.length ? undefined : "noDownloads", make: (id) => ({ type: "files", id, hidden: false, tab: firstTab, title: "", itemIds: [downloads[0].id] }) },
+    // The files themselves, offered only where uploads are checked for malware.
+    ...(choices.pdfsOn ? [{ type: "pdfs" as const, make: (id: string): BioBlock => ({ type: "pdfs", id, hidden: false, tab: firstTab, title: t("blocks.pdfs"), mode: "latest", added: [], fileIds: [], seeAll: true }) }] : []),
     { type: "form", disabled: forms.length ? undefined : "noForms", make: (id) => ({ type: "form", id, hidden: false, tab: firstTab, title: forms[0].title.slice(0, bioLimits.messageTitle), slug: forms[0].slug }) },
     { type: "video", make: (id) => ({ type: "video", id, hidden: false, tab: firstTab, title: "", provider: "youtube", videoId: "" }) },
     { type: "contacts", make: (id) => ({ type: "contacts", id, hidden: false, tab: firstTab, title: t("blocks.contacts") }) },
