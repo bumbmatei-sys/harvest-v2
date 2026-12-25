@@ -50,11 +50,15 @@ for (const width of [390, 1440]) {
     await signIn(page, `through-${randomUUID()}@example.invalid`);
     const { root, cases } = await seedFollowUp(page, browser, ["Synthetic Person One"]);
     await page.goto(`${root}/connect/follow-up/${cases[0].id}`);
-    const plan = page.locator("[data-follow-up-plan]");
+    const plan = page.locator("[data-follow-up-plan]"), openPlan = async () => { if (await plan.count() === 0) await page.locator('[data-case-row="plan"]:visible').click(); await expect(plan).toBeVisible(); };
     await expect(async () => {
+      await openPlan();
+      const saving = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().includes("/followup-cases/"), { timeout: 5_000 });
       await plan.getByLabel("Next action").selectOption("call");
+      expect((await saving).status()).toBe(200);
       await expect(page.locator("[data-follow-up-plan] select")).toHaveValue("call", { timeout: 2_000 });
       await page.reload();
+      await openPlan();
       await expect(plan.getByLabel("Next action")).toHaveValue("call", { timeout: 5_000 });
     }).toPass({ timeout: 90_000 });
     await plan.locator("#follow-up-due").click();
@@ -65,6 +69,24 @@ for (const width of [390, 1440]) {
     // Saved: the fields answer again, and nothing runs off the screen.
     await expect(plan.getByRole("button", { name: "Clear" })).toBeEnabled();
     expect(await page.evaluate(() => [...document.querySelectorAll("[data-follow-up-plan] *")].every((element) => element.getBoundingClientRect().right <= window.innerWidth))).toBe(true);
+    // Two quick changes, the page unable to read itself again in between: the second still saves.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route((url) => url.pathname.endsWith(cases[0].id), async (route) => { if (route.request().headers()["rsc"]) await held; await route.continue(); });
+    const save = async (action: string) => {
+      const answered = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().includes("/followup-cases/"));
+      await plan.getByLabel("Next action").selectOption(action);
+      expect((await answered).status()).toBe(200);
+      await expect(plan.getByLabel("Next action")).toBeEnabled();
+    };
+    await save("meet");
+    await save("call");
+    await expect(plan.getByRole("alert")).toHaveCount(0);
+    release();
+    await page.unrouteAll({ behavior: "wait" });
+    await page.reload();
+    await openPlan();
+    await expect(plan.getByLabel("Next action")).toHaveValue("call");
     await settleForAxe(page);
     await page.screenshot({ path: `${dir}/u07-follow-up-next-${width}.png`, fullPage: true });
     await page.goto(`${root}/connect/follow-up`);
@@ -98,9 +120,10 @@ for (const scheme of ["light", "dark"] as const) {
         [tenantId, `${name.toLowerCase().replaceAll(" ", "-")}-${randomUUID().slice(0, 8)}`, name]);
     });
     await page.goto(`${root}/connect/follow-up/${cases[0].id}`);
-    const card = page.locator("[data-follow-up-offer]");
+    const card = page.locator("[data-follow-up-offer]"), openOffer = async () => { if (await card.count() === 0) await page.locator('[data-case-row="offer"]:visible').click(); await expect(card).toBeVisible(); };
     for (const name of ["Morning Fellowship", "Young Adults"]) {
       await expect(async () => {
+        await openOffer();
         await card.getByLabel("Ask about").selectOption({ label: name });
         await card.getByRole("button", { name: "Ask", exact: true }).click({ timeout: 2_000 });
         await expect(card.getByRole("listitem").filter({ hasText: name })).toContainText("Waiting", { timeout: 10_000 });
@@ -149,6 +172,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.reload();
+    await openOffer();
     await expect(card.getByRole("listitem").filter({ hasText: "Young Adults" })).toContainText("No");
     await expect(card.getByRole("listitem").filter({ hasText: "Morning Fellowship" })).toContainText("Yes");
     await settleForAxe(page);

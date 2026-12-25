@@ -5284,7 +5284,7 @@
     "consentTitle": "Follow-up consent",
     "consentChannel": "Follow-up: {channel}",
     "events": {
-      "opened": "Case opened",
+      "opened": "Asked for follow-up",
       "assigned": "Assigned to {name}",
       "state": "State changed"
     },
@@ -5353,7 +5353,77 @@
         "no": "No",
         "withdrawn": "Withdrawn",
         "unavailable": "No longer available"
-      }
+      },
+      "hint": "A community, course or reading plan"
+    },
+    "views": {
+      "new": "New",
+      "mine": "Mine",
+      "done": "Done"
+    },
+    "badges": {
+      "needsSomeone": "Needs someone",
+      "assigned": "Assigned",
+      "called": "Called",
+      "noAnswer": "Called, no answer",
+      "connected": "Connected",
+      "closed": "Closed",
+      "withdrawn": "Withdrawn"
+    },
+    "request": "Follow-up request",
+    "nobodyYet": "Nobody yet",
+    "allStates": "All states",
+    "searchPeople": "Search people",
+    "noMatch": "Nobody by that name",
+    "more": "More",
+    "steps": {
+      "asked": "Asked",
+      "assigned": "Assigned",
+      "called": "Called",
+      "connected": "Connected"
+    },
+    "askedOn": "Asked on {date}",
+    "looksAfter": "Looks after this",
+    "soFar": "So far",
+    "notReached": "Not reached",
+    "closeWithout": "Close without contact",
+    "mayBe": {
+      "sms": "May be texted",
+      "email": "May be emailed",
+      "social": "May be messaged",
+      "any": "May be contacted"
+    },
+    "allowedOn": "Allowed on {date}",
+    "noPermission": "No permission to contact",
+    "noPermissionHint": "Record it when they say yes",
+    "openPerson": "Open person",
+    "justNow": "Just now",
+    "done": "Done",
+    "todayAt": "Today, {time}",
+    "yesterdayAt": "Yesterday, {time}",
+    "sinceDate": "Since {date}",
+    "notAskedYet": "Not asked yet",
+    "channels": {
+      "email": "Email",
+      "sms": "Text message",
+      "social": "Message"
+    },
+    "permission": {
+      "allowed": "Allowed",
+      "notAllowed": "Not allowed",
+      "notAsked": "Not asked"
+    },
+    "contactedBy": "May be contacted by",
+    "followUpTask": "Add a follow-up task",
+    "so": {
+      "requested": "Asked for follow-up",
+      "awaiting_assignment": "Waiting for someone",
+      "assigned": "Assigned",
+      "attempted": "Called",
+      "no_response": "Called, no answer",
+      "connected": "Connected",
+      "closed": "Closed",
+      "withdrawn": "Withdrawn"
     }
   },
   "CommunityScreens": {
@@ -17359,8 +17429,6 @@
     },
     "keepsUntil": "Kept until",
     "privateNote": "Names, contact details and answers stay private.",
-    "followUpCount": "{count, plural, one {# case} other {# cases}}",
-    "followUpCountMore": "{count}+ cases",
     "searchCampaigns": "Search projects",
     "newCampaign": "New project",
     "campaignName": "Project name",
