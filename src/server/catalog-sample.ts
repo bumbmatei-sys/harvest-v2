@@ -1,5 +1,5 @@
 import { constants, inflateSync } from "node:zlib";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Transaction } from "../db/client";
 import { catalogLandings, files } from "../db/schema";
 import { createStorageDeleter } from "./storage/s3-connection";
@@ -48,6 +48,14 @@ export async function discardSample(tx: Transaction, tenant: string, item: strin
   if (!gone.length) return [];
   if (!keep.length) await tx.update(catalogLandings).set({ sampleFileIds: [], sampleSourceId: null }).where(where);
   const removed = await tx.delete(files).where(and(eq(files.tenantId, tenant), inArray(files.id, gone), sql`${files.name} ~ '^look-inside-[1-3][.]jpg$'`)).returning({ key: files.key });
+  return removed.map((file) => file.key);
+}
+
+/** Pictures from a switch-on that was never saved: named by this feature, on no product, and older than an hour (so one being saved now stays). */
+export async function discardStraySamples(tx: Transaction, tenant: string, keep: string[]): Promise<string[]> {
+  const removed = await tx.delete(files).where(and(eq(files.tenantId, tenant), sql`${files.name} ~ '^look-inside-[1-3][.]jpg$'`, eq(files.mime, "image/jpeg"),
+    sql`${files.createdAt} < now() - interval '1 hour'`, keep.length ? notInArray(files.id, keep) : undefined,
+    sql`not exists (select 1 from catalog_landings l where l.tenant_id = ${files.tenantId} and ${files.id} = any (l.sample_file_ids))`)).returning({ key: files.key });
   return removed.map((file) => file.key);
 }
 

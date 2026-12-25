@@ -5,7 +5,7 @@ import { auditLogs, catalogFiles, catalogItems, catalogLandings, catalogReviews,
 import { landingBody, landingInput, landingLimits, saleProblem, type PublicLanding } from "../lib/catalog-landing";
 import { message } from "../i18n/messages";
 import { freeCatalogEnabled } from "./free-catalog-mode";
-import { discardSample, dropObjects, pdfPageCount, sampleAllowance, sampleLimits } from "./catalog-sample";
+import { discardSample, discardStraySamples, dropObjects, pdfPageCount, sampleAllowance, sampleLimits } from "./catalog-sample";
 import { refreshDiscoverListing } from "./discover/refresh";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
@@ -94,7 +94,9 @@ export async function saveLanding(db: Database, user: string, tenant: string, id
     }
     if (input.sampleFileIds?.length) {
       const pictures = await tx.select({ id: files.id, size: files.size }).from(files).where(and(eq(files.tenantId, scope), inArray(files.id, input.sampleFileIds), eq(files.visibility, "private"),
-        eq(files.status, "ready"), eq(files.socialUpload, false), eq(files.mime, "image/jpeg")));
+        eq(files.status, "ready"), eq(files.socialUpload, false), eq(files.mime, "image/jpeg"), sql`${files.name} ~ '^look-inside-[1-3][.]jpg$'`,
+        sql`not exists (select 1 from catalog_files c where c.tenant_id = ${files.tenantId} and c.file_id = ${files.id})`,
+        sql`not exists (select 1 from catalog_lesson_attachments a where a.tenant_id = ${files.tenantId} and a.file_id = ${files.id})`));
       if (item.kind !== "download" || pictures.length !== input.sampleFileIds.length || input.sampleFileIds.length > allowed
         || pictures.some((picture) => picture.size > sampleLimits.bytes)) throw invalid("sample");
     }
@@ -106,7 +108,7 @@ export async function saveLanding(db: Database, user: string, tenant: string, id
       saleCents: input.sale?.cents ?? null, saleStartsAt: input.sale ? new Date(input.sale.startsAt) : null, saleEndsAt: input.sale ? new Date(input.sale.endsAt) : null,
       version: input.version + 1, updatedAt: new Date() };
     // Pictures switched off or replaced are deleted.
-    const dropped = input.sampleFileIds ? await discardSample(tx, scope, id, input.sampleFileIds) : [];
+    const dropped = input.sampleFileIds ? [...await discardSample(tx, scope, id, input.sampleFileIds), ...await discardStraySamples(tx, scope, input.sampleFileIds)] : [];
     if (current) await tx.update(catalogLandings).set(values).where(and(eq(catalogLandings.tenantId, scope), eq(catalogLandings.itemId, id)));
     else await tx.insert(catalogLandings).values({ ...values, tenantId: scope, itemId: id });
     await tx.insert(auditLogs).values({ tenantId: scope, actorId: user, action: "catalog.landing", targetId: id,

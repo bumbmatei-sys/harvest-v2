@@ -1,6 +1,6 @@
 {
-  "id": "ddc6f97b-b3de-455b-8ef8-8628e9fd5926",
-  "prevId": "fdf2a676-1856-40e9-a7fd-5a74eb9e7f47",
+  "id": "14e6324c-2a6f-4a0a-ac44-cf0ddd6f7be9",
+  "prevId": "876f0ad1-2da7-4812-93b3-011b2424353d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12241,13 +12241,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sample_file_ids": {
-          "name": "sample_file_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "ARRAY[]::uuid[]"
-        },
         "faq": {
           "name": "faq",
           "type": "jsonb",
@@ -12312,6 +12305,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "sample_file_ids": {
+          "name": "sample_file_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY[]::uuid[]"
         },
         "sample_source_id": {
           "name": "sample_source_id",
@@ -19563,6 +19563,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "public_page": {
+          "name": "public_page",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "started_at": {
           "name": "started_at",

@@ -6,10 +6,11 @@ import { sql } from "drizzle-orm";
 import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bio";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
-import { publicPageForBlog } from "../../src/server/blog";
+import { publicBlogIndex, publicPageForBlog } from "../../src/server/blog";
 import { repeatEvent, saveEvent, transitionEvent } from "../../src/server/events";
 import { publicMinistryEvent, publicMinistryEvents, setEventPublicPage } from "../../src/server/public-events";
-import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
+import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof, publicBioCourses, publicBioStream } from "../../src/server/link-in-bio";
+import { liveCommunityIsPublic, saveLiveEvent } from "../../src/server/community-live";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
 import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
 import { bioMessagesKey } from "../../src/server/link-in-bio-mode";
@@ -327,7 +328,7 @@ describe("photo, choices and cross-ministry safety", () => {
     await expect(fixture.admin.query("update bio_pages set photo_file_id=$1 where tenant_id=$2", [randomUUID(), people.tenant])).rejects.toThrow();
   });
   it("offers only this ministry's communities and published sign-up forms", async () => {
-    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ articles: [], blog: null, canWriteArticles: true, events: [], canCreateEvents: true, communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
+    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ articles: [], blog: null, canWriteArticles: true, events: [], canCreateEvents: true, courses: [], canCreateCourses: true, stream: null, liveOn: true, communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
     expect(await status(bioChoices(db(), people.member, people.tenant))).toBe(403);
   });
   it("keeps the anonymous functions out of PUBLIC and pinned to a fixed search path", async () => {
@@ -864,5 +865,137 @@ describe("events on the page", () => {
     expect(await chosen(all[0])).toEqual([all[1]]);
     const after = (await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table");
     expect(after.map((e) => [e.slug, e.was])).toEqual([[all[1], [all[0]]]]);
+    // Staff cancel the very date that was chosen: the block follows the series to its next one, on the page and in the editor.
+    const [{ event_id: second }] = (await fixture.admin.query("select event_id from event_public_pages where tenant_id = $1 and slug = $2", [people.tenant, all[1]])).rows;
+    const [{ version: at }] = (await fixture.admin.query("select version from events where tenant_id = $1 and id = $2", [people.tenant, second])).rows;
+    await transitionEvent(db(), people.owner, people.tenant, second, { action: "cancel", version: Number(at) });
+    expect(await chosen(all[1])).toEqual([all[2]]);
+    expect((await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table").map((e) => [e.slug, e.was?.includes(all[1])])).toEqual([[all[2], true]]);
+  });
+});
+
+describe("the writer's name on article cards", () => {
+  it("appears only with the writer's own yes for articles", async () => {
+    await fixture.admin.query("insert into blog_settings(tenant_id, handle, title, created_by) values($1, 'grace-writes', 'Grace writes', $2) on conflict (tenant_id) do nothing", [people.tenant, people.owner]);
+    const named = async () => (await publicBlogIndex(db(), "grace-writes", 1))!.posts.map((post) => post.writer);
+    expect((await named()).length).toBeGreaterThan(0);
+    expect(new Set(await named())).toEqual(new Set([undefined]));
+    await fixture.admin.query("insert into workspace_authors(tenant_id, user_id, shown) values($1, $2, true) on conflict (tenant_id, user_id) do update set shown = true", [people.tenant, people.owner]);
+    expect(new Set(await named())).toEqual(new Set([undefined]));
+    await fixture.admin.query("update workspace_authors set articles = true where tenant_id = $1 and user_id = $2", [people.tenant, people.owner]);
+    const [{ name }] = (await fixture.admin.query("select name from users where id = $1", [people.owner])).rows;
+    expect(new Set(await named())).toEqual(new Set([name]));
+    expect((await bioChoices(db(), people.owner, people.tenant)).articles!.every((post) => post.writer === name)).toBe(true);
+  });
+});
+
+describe("courses and products on the page", () => {
+  it("shows only what a signed-out visitor can open, latest or chosen, and keeps an earlier block as it was", async () => {
+    vi.stubEnv("HARVEST_FREE_CATALOG", "synthetic");
+    await fixture.admin.query("update catalog_items set state = 'draft' where tenant_id = $1", [people.tenant]);
+    const ids: Record<string, string> = {};
+    const items = [["oldest", "published", "listed", 9], ["older", "published", "public", 8], ["newer", "published", "listed", 7], ["newest", "published", "listed", 6],
+      ["link-only", "published", "unlisted", 5], ["members", "published", "community", 4], ["unready", "draft", "hidden", 3]] as const;
+    for (const [slug, state, visibility, age] of items) {
+      ids[slug] = randomUUID();
+      await fixture.admin.query("insert into catalog_items(tenant_id,id,kind,slug,title,summary,state,visibility,updated_at) values($1,$2,'course','course-' || $3::text,$3::text,'A short line',$4,$5, now() - make_interval(hours => $6))",
+        [people.tenant, ids[slug], slug, state, visibility, age]);
+    }
+    const section = randomUUID();
+    await fixture.admin.query("insert into catalog_sections(tenant_id,item_id,id,position) values($1,$2,$3,0)", [people.tenant, ids.newest, section]);
+    await fixture.admin.query("insert into catalog_lessons(tenant_id,item_id,kind,id,section_id,position,title,body,published) values($1,$2,'course',$3,$4,0,'One','{}',true)", [people.tenant, ids.newest, randomUUID(), section]);
+    const block = { type: "catalog" as const, id: "cat00001", hidden: false, tab: "home" as const, title: "Courses", itemIds: [] as string[] };
+    const shown = async (over: { itemIds?: string[]; mode?: "latest" | "chosen"; seeAll?: boolean }) => {
+      version = (await getBioPage(db(), people.owner, people.tenant)).version;
+      await save(people.owner, undefined, def([{ ...block, ...over }]));
+      await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+      const found = (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "catalog");
+      return found?.type === "catalog" ? found : null;
+    };
+    const latest = await shown({ mode: "latest", seeAll: true });
+    expect(latest!.items.map((i) => i.title)).toEqual(["newest", "newer", "older"].map((s) => s));
+    expect(latest!.seeAll).toBe(true);
+    expect(latest!.items[0]).toEqual({ id: ids.newest, kind: "course", slug: "course-newest", title: "newest", summary: "A short line", cover: false, count: 1, free: true, listed: true });
+    const chosen = await shown({ mode: "chosen", itemIds: [ids["link-only"], ids.members, ids.unready, ids.oldest], seeAll: false });
+    expect(chosen!.items.map((i) => i.title)).toEqual(["link-only", "oldest"]);
+    expect(chosen!.seeAll).toBe(false);
+    expect((await publicBioCourses(db(), "grace-church")).map((i) => i.title)).toEqual(["newest", "newer", "older", "oldest"]);
+    // Saved before "latest or choose": the same items, without the new card facts.
+    const earlier = await shown({ itemIds: [ids.oldest, ids["link-only"]] });
+    expect(earlier!.items.map((i) => [i.title, i.count])).toEqual([["oldest", undefined], ["link-only", undefined]]);
+    expect(earlier!.seeAll).toBeUndefined();
+    // The editor offers what a visitor could open; nobody else's ministry can ask for it.
+    expect((await bioChoices(db(), people.owner, people.tenant)).courses!.map((i) => i.title)).toEqual(["link-only", "newest", "newer", "older", "oldest"]);
+    const asked = async (user: string | null) => fixture.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${user ?? ""}, true)`);
+      return (await tx.execute<{ items: unknown[] }>(sql`select public.bio_public_catalog(null, ${people.tenant}::uuid, null) as items`)).rows[0].items;
+    });
+    expect(await asked(null)).toEqual([]);
+    expect(await asked("someone-else")).toEqual([]);
+    version = (await getBioPage(db(), people.owner, people.tenant)).version;
+    await transitionBioPage(db(), people.owner, people.tenant, { action: "unpublish", version });
+    expect(await publicBioCourses(db(), "grace-church")).toEqual([]);
+  });
+});
+
+describe("the community card", () => {
+  it("carries what the community's own public page shows: Join only where one can ask, nothing for a hidden one", async () => {
+    const id = randomUUID();
+    await fixture.admin.query("insert into communities(tenant_id,id,name,slug,tagline,status,visibility) values($1,$2,'Hope family','hope-family','Prayer and small groups','published','listed')", [people.tenant, id]);
+    const card = async () => {
+      version = (await getBioPage(db(), people.owner, people.tenant)).version;
+      await save(people.owner, undefined, def([{ type: "community", id: "com00001", hidden: false, tab: "home", communityId: id }]));
+      await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+      return (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "community") ?? null;
+    };
+    await fixture.admin.query("update communities set allow_open = true, allow_apply = false where id = $1", [id]);
+    expect(await card()).toEqual({ type: "community", id: "com00001", name: "Hope family", tagline: "Prayer and small groups", slug: "hope-family", picture: null, join: true });
+    await fixture.admin.query("update communities set allow_open = false where id = $1", [id]);
+    expect(await card()).toMatchObject({ join: false });
+    expect((await bioChoices(db(), people.owner, people.tenant)).communities.find((c) => c.id === id)).toMatchObject({ slug: "hope-family", join: false, picture: null });
+    await fixture.admin.query("update communities set visibility = 'hidden' where id = $1", [id]);
+    expect(await card()).toBeNull();
+  });
+});
+
+describe("the livestream on the page", () => {
+  it("shows the live or next announced stream the ministry chose, with title and time only, while its community is public", async () => {
+    const slug = `live-${randomUUID().slice(0, 8)}`, community = randomUUID();
+    await fixture.admin.query("insert into communities(tenant_id,id,name,slug,status,visibility) values($1,$2,'Evening circle',$3,'published','listed')", [people.tenant, community, slug]);
+    const input = { videoUrl: "https://youtu.be/dQw4w9WgXcQ", scheduledStart: new Date(Date.now() + 3_600_000).toISOString(), state: "scheduled" as const, version: 0 };
+    const quiet = await saveLiveEvent(db(), people.owner, slug, null, { ...input, title: "Members only" });
+    const open = await saveLiveEvent(db(), people.owner, slug, null, { ...input, title: "Sunday service", scheduledStart: new Date(Date.now() + 7_200_000).toISOString(), publicPage: true });
+    expect([quiet.public_page, open.public_page]).toEqual([false, true]);
+
+    version = (await getBioPage(db(), people.owner, people.tenant)).version;
+    await save(people.owner, undefined, def([{ type: "stream", id: "str00001", hidden: false, tab: "home", title: "" }]));
+    await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+    const shown = async () => (await getPublicBio(db(), "grace-church"))?.tabs.flatMap((t) => t.blocks).find((b) => b.type === "stream") ?? null;
+    expect(await shown()).toEqual({ type: "stream", id: "str00001", title: "", stream: { id: open.id, title: "Sunday service", startsAt: expect.any(String), live: false, timeZone: expect.anything(), community: slug } });
+    expect((await bioChoices(db(), people.owner, people.tenant)).stream?.id).toBe(open.id);
+
+    // Live comes first; over or cancelled leaves.
+    await fixture.admin.query("update community_live_events set state = 'live', started_at = now(), public_page = true where id = $1", [quiet.id]);
+    expect(await publicBioStream(db(), "grace-church")).toMatchObject({ id: quiet.id, live: true });
+    await fixture.admin.query("update community_live_events set started_at = now() - interval '13 hours' where id = $1", [quiet.id]);
+    expect(await publicBioStream(db(), "grace-church")).toMatchObject({ id: open.id, live: false });
+    await fixture.admin.query("update community_live_events set state = 'cancelled' where id = $1", [open.id]);
+    expect(await shown()).toBeNull();
+    await fixture.admin.query("update community_live_events set state = 'scheduled' where id = $1", [open.id]);
+    expect(await shown()).not.toBeNull();
+
+    // A community without a public page shows nothing and cannot turn the switch on; turning it off stays possible.
+    await fixture.admin.query("update communities set visibility = 'hidden' where id = $1", [community]);
+    expect(await liveCommunityIsPublic(db(), slug)).toBe(false);
+    expect(await shown()).toBeNull();
+    const change = (publicPage: boolean, at: number) => saveLiveEvent(db(), people.owner, slug, open.id, { ...input, title: "Sunday service", version: at, publicPage });
+    const [{ version: at }] = (await fixture.admin.query("select version from community_live_events where id = $1", [open.id])).rows;
+    expect(await status(change(true, at))).toBe(400);
+    expect(await status(change(false, at))).toBe(200);
+    // Only someone who manages the community's livestreams.
+    await expect(fixture.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${people.member}, true)`);
+      await tx.execute(sql`select public.community_live_public_set(${slug}, ${open.id}::uuid, false)`);
+    })).rejects.toThrow();
   });
 });

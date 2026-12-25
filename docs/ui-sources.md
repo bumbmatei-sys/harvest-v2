@@ -2241,3 +2241,8 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 ## "Look inside" on the product page (drawing of 24 Dec 2026)
 
 Harvest-owned: `catalog/landing/look-inside.tsx` (a row of page pictures) and `catalog/look-inside-switch.tsx` (the shared `Switch` and `Spinner` in the Sales page editor; pages drawn with the pdf.js already used by the file viewer). No kit item installed.
+## Courses and products block, community card (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
+
+The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.

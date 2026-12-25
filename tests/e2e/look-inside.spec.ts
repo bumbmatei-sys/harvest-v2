@@ -79,7 +79,7 @@ test("an owner lets visitors look inside a product, and takes it back", async ({
   await preview.getByRole("button", { name: "Show these 3 pages" }).click();
   await expect(preview).toHaveCount(0, { timeout: 90_000 });
   await expect(toggle).toBeChecked();
-  await page.getByRole("button", { name: "Save sales page" }).click();
+  // A yes is saved at once.
   await expect.poll(async () => (await (await page.request.get(`${api}/catalog/${product.id}/landing`)).json()).landing.sampleFileIds.length, { timeout: 60_000 }).toBe(3);
 
   await pub.reload();

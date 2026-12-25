@@ -62,20 +62,20 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
     return { body: { ...landing, body: readBody.current ? readBody.current() : landing.body, price: priced, sale: saleValue,
       included: landing.included.map((item) => item.trim()).filter(Boolean), faq: landing.faq.filter((row) => row.question.trim() && row.answer.trim()) } };
   }
-  async function save(keepalive = false) {
+  async function save(keepalive = false, change: Partial<SalesLanding> = {}) {
     setError(""); setNotice(""); setProblem("");
     const next = payload(), at = count.current;
     if ("problem" in next && next.problem) { setProblem(next.problem); return false; }
     setBusy(true);
-    const result = await request<{ version: number }>(api, { method: "PUT", body: next.body, keepalive });
+    const result = await request<{ version: number }>(api, { method: "PUT", body: { ...next.body, ...change }, keepalive });
     setBusy(false);
     if (!result.ok) {
       const reason = String(result.details?.reason ?? "");
-      if (reason.startsWith("sale_")) setProblem(reason.slice(5)); else if (reason === "photo") setError(t("photoInvalid")); else if (reason === "body") setError(t("bodyInvalid")); else setError(result.error);
+      if (reason.startsWith("sale_")) setProblem(reason.slice(5)); else if (reason === "photo") setError(t("photoInvalid")); else if (reason === "sample") setError(t("lookInsideFailed")); else if (reason === "body") setError(t("bodyInvalid")); else setError(result.error);
       return false;
     }
     setLanding((current) => ({ ...current, version: result.data.version })); setSavedEdits(at); setNotice(t("saved"));
-    if (next.body) onSaved?.({ ...next.body, version: result.data.version } as SalesLanding);
+    if (next.body) onSaved?.({ ...next.body, ...change, version: result.data.version } as SalesLanding);
     return true;
   }
   const dirty = edits !== savedEdits;
@@ -133,7 +133,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
     </FormSection>
 
     {(hasPdf || (landing.sampleFileIds?.length ?? 0) > 0) && <LookInsideSwitch tenantId={tenantId} itemId={itemId} on={(landing.sampleFileIds?.length ?? 0) > 0}
-      disabled={disabled} onChange={(ids) => set("sampleFileIds", ids)} />}
+      disabled={disabled} onChange={(ids) => { set("sampleFileIds", ids); void save(false, { sampleFileIds: ids }); }} />}
 
     <FormSection title={t("faqTitle")}>
       <ol className="space-y-4">{landing.faq.map((row, index) => <li key={index} className="space-y-2 rounded-md border p-3">

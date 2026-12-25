@@ -53,6 +53,8 @@ export function PickBlockFields({ block, items, words, search, create, onChange,
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const bySlug = (slug: string) => items.find((item) => item.slug === slug);
+  // A block saved with more than three keeps them until one is removed.
+  const room = Math.max(most, block.slugs.length);
   function reorder({ active, over }: DragEndEvent) {
     if (over && active.id !== over.id) onChange({ slugs: arrayMove(block.slugs, block.slugs.indexOf(String(active.id)), block.slugs.indexOf(String(over.id))) });
   }
@@ -115,7 +117,7 @@ export function PickBlockFields({ block, items, words, search, create, onChange,
         </DndContext>
         <div className={cn("relative flex items-center justify-between gap-2 pe-3.5", block.slugs.length > 0 && insetTop)}>
           <Button type="button" variant="ghost" className="min-h-[54px] justify-start px-3.5 text-base font-semibold text-primary" data-article-pick="" onClick={() => { setPicked(block.slugs); setQuery(""); setChoosing(true); }}><Plus aria-hidden="true" />{words.pick}</Button>
-          <span className="text-[13px] text-muted-foreground">{t("articleCount", { count: block.slugs.length, max: most })}</span>
+          <span className="text-[13px] text-muted-foreground">{t("articleCount", { count: block.slugs.length, max: room })}</span>
         </div></>}
       {block.mode === "latest" && newOne}
     </div>

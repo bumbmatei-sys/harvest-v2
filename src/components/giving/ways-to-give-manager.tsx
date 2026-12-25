@@ -33,7 +33,7 @@ import type { GivingMethod, GivingStanding } from "@/server/ways-to-give";
 const detail = (m: GivingMethod) => m.iban ? `${formatIban(m.iban).slice(0, 4)} •••• ${m.iban.slice(-4)}` : m.handle ?? (m.url ? shortGivingUrl(m.url) : "");
 
 /** What the computer's preview shows above the Give card: the ministry as its public page draws it. */
-export type GivingPreviewPage = { view: BioView; handle: string; photoFileId: string | null; coverFileId: string | null; follows: boolean };
+export type GivingPreviewPage = { view: BioView; handle: string; photoFileId: string | null; coverFileId: string | null; follows: boolean; /** What Settings holds, shown where the page has no picture of its own. */ logo: string | null; cover: string | null };
 
 function Row({ method, busy, onOpen, onToggle }: { method: GivingMethod; busy: boolean; onOpen: () => void; onToggle: (value: boolean) => void }) {
   const t = useTranslations("WaysToGive");
@@ -68,8 +68,8 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
   // The page's own pictures as its owner sees them, also before it is published.
   const bio = `/api/workspaces/${tenantId}/link-in-bio`;
   const photo = useEventCoverUrl(`${bio}/photo`, page.photoFileId), banner = useEventCoverUrl(`${bio}/banner`, page.coverFileId);
-  const photoSrc = page.photoFileId ? photo.url : page.view.hasPhoto ? `/@${encodeURIComponent(page.handle)}/photo` : null;
-  const coverSrc = page.coverFileId ? banner.url : page.view.hasCover ? `/@${encodeURIComponent(page.handle)}/banner` : null;
+  const photoSrc = page.photoFileId ? photo.url : page.view.hasPhoto ? `/@${encodeURIComponent(page.handle)}/photo` : page.logo;
+  const coverSrc = page.coverFileId ? banner.url : page.view.hasCover ? `/@${encodeURIComponent(page.handle)}/banner` : page.cover;
   // The tab that carries the Give block, by name; none where the page has one column or no such block.
   const tab = page.view.tabs.find((x) => x.blocks.some((block) => block.type === "giving"));
   const where = tab ? tab.label || (isLegacyTabId(tab.id) ? tabs(tab.id) : "") : "";

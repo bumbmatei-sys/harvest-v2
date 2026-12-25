@@ -11548,7 +11548,7 @@
       "hiddenBadge": "Hidden",
       "messageTab": "Partnership",
       "giving": "Give",
-      "catalog": "Products and courses",
+      "catalog": "Courses and products",
       "files": "PDFs and ebooks",
       "form": "Form",
       "video": "Video",
@@ -11632,7 +11632,14 @@
       "articleAdd": "{count, plural, =0 {Done} one {Add # article} other {Add # articles}}",
       "articleDrag": "Move {title}",
       "articleRemove": "Remove {title}",
-      "articleGone": "No longer published"
+      "articleGone": "No longer published",
+      "courseWhich": "Which courses and products",
+      "coursePick": "Choose courses",
+      "courseSearch": "Search courses",
+      "courseNew": "New course",
+      "courseGone": "No longer open to visitors",
+      "courseAdd": "{count, plural, =0 {Done} one {Add # item} other {Add # items}}",
+      "stream": "Livestream"
     },
     "design": {
       "heading": "Design",
@@ -11794,7 +11801,15 @@
       "repeats": "{frequency, select, weekly {Every {day}} biweekly {Every two weeks} other {Every month}}",
       "online": "Online",
       "seeAll": "See all",
-      "readingTime": "{count} min"
+      "readingTime": "{count} min",
+      "lessons": "{count, plural, one {# lesson} other {# lessons}}",
+      "files": "{count, plural, one {# file} other {# files}}",
+      "free": "Free",
+      "noCourses": "Nothing to show yet.",
+      "join": "Join",
+      "liveNow": "Live now",
+      "watch": "Watch",
+      "streamLabel": "Livestream"
     },
     "mode": {
       "unavailable": "Your page is not available in this environment."
@@ -19772,7 +19787,9 @@
     "leave": "Leave",
     "goLive": "Go live",
     "endStream": "End livestream",
-    "setUpStream": "Manage livestream"
+    "setUpStream": "Manage livestream",
+    "showPublic": "Show on your public page",
+    "noPublicPage": "This community has no public page"
   },
   "NextStep": {
     "button": "Next step",

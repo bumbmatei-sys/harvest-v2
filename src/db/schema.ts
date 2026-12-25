@@ -2754,6 +2754,8 @@ export const communityLiveEvents = pgTable("community_live_events", {
   commentRev: bigint("comment_rev", { mode: "bigint" }).notNull().default(sql`0`),
   donationSlot: text("donation_slot"),
   coverFileId: uuid("cover_file_id").references(() => communityPictureFiles.id, { onDelete: "set null" }), prayersEnabled: boolean("prayers_enabled").notNull().default(true), reminderMinutes: integer("reminder_minutes"),
+  // 0389: the manager's own yes to show this stream (title and time only) on the ministry's public page.
+  publicPage: boolean("public_page").notNull().default(false),
   startedAt: timestamp("started_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),

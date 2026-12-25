@@ -310,7 +310,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           onApply={(choice) => { if (choice === "draft") void run("draft"); else if (state === "published" && item) void republish(choice); else set("visibility", visibilityOf[choice]); }} />
   </>;
   const salesPanel = item && sales && landing ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={landing} onSaved={setLanding} auto={builder} reviews={sales.reviews} images={sales.images} disabled={!editable}
-    hasPdf={kind === "download" && form.fileIds.some((id) => files.find((file) => file.id === id)?.mime === "application/pdf")} />
+    hasPdf={kind === "download" && saved.fileIds.some((id) => files.find((file) => file.id === id)?.mime === "application/pdf")} />
     : <Alert><AlertDescription>{t("sales.needsItem")}</AlertDescription></Alert>;
 
   const lessonAt = openLesson === null ? -1 : form.lessons.findIndex((lesson) => lesson.key === openLesson);
