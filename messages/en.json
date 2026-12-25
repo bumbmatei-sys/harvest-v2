@@ -8345,6 +8345,34 @@
       "noData": "No posts or follower changes were recorded. Try a longer range."
     }
   },
+  "FormAnswers": {
+    "pageTitle": "Answers",
+    "submittedColumn": "Submitted (UTC)",
+    "personColumn": "Person",
+    "count": "{count, plural, one {# answer} other {# answers}}",
+    "backToForm": "Back to the form",
+    "backToAnswers": "All answers",
+    "export": "Download answers",
+    "search": "Search answers",
+    "show": "Show",
+    "all": "All",
+    "week": "This week",
+    "noMatch": "No answers match",
+    "empty": "No answers yet",
+    "removed": "Removed person",
+    "older": "Older answers",
+    "newest": "Newest answers",
+    "minutes": "{count}m",
+    "hours": "{count}h",
+    "today": "Today, {time}",
+    "yes": "Yes",
+    "no": "No",
+    "since": "In People since {date}",
+    "sinceToday": "In People since today",
+    "followUp": "Follow up",
+    "followUpHint": "Give it to someone",
+    "keptUntil": "Kept until {date}"
+  },
   "CrmForms": {
     "phone": {
       "more": "More actions",
@@ -8386,6 +8414,7 @@
       "created": "Newest first"
     },
     "row": {
+      "answers": "Answers",
       "open": "Open",
       "duplicate": "Duplicate",
       "favorite": "Add {title} to favorites",

@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowUpDown, ClipboardList, Copy, Ellipsis, MoreHorizontal, Plus, Search, Star } from "lucide-react";
+import { Inbox, ArrowUpDown, ClipboardList, Copy, Ellipsis, MoreHorizontal, Plus, Search, Star } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -92,6 +92,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-pressed={starred} aria-label={starred ? t("row.unfavorite", { title: f.title }) : t("row.favorite", { title: f.title })} onClick={() => favorite(f.id)}><Star className={starred ? "fill-primary text-primary" : undefined} aria-hidden="true" /></Button>
         <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("row.menu", { title: f.title })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => { opened(f.id); router.push(`${base}/${f.id}`); }}>{t("row.open")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onSelect={() => router.push(`${base}/${f.id}/answers`)}><Inbox aria-hidden="true" />{t("row.answers")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={() => void duplicate(f.id)}><Copy aria-hidden="true" />{t("row.duplicate")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></span>,
     } };
   });
@@ -105,6 +106,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-pressed={starred} aria-label={starred ? t("row.unfavorite", { title: f.title }) : t("row.favorite", { title: f.title })} onClick={() => favorite(f.id)}><Star className={starred ? "fill-primary text-primary" : undefined} aria-hidden="true" /></Button>
         <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("row.menu", { title: f.title })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => { opened(f.id); router.push(`${base}/${f.id}`); }}>{t("row.open")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onSelect={() => router.push(`${base}/${f.id}/answers`)}><Inbox aria-hidden="true" />{t("row.answers")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={() => void duplicate(f.id)}><Copy aria-hidden="true" />{t("row.duplicate")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></> };
   });
   // The unified phone (founder's navigation reference): All, Recent and Favorites chips, the state as a ••• filter, and rows that end in a chevron,
@@ -118,6 +120,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
       optionsLabel: t("row.menu", { title: f.title }),
       options: [
         { id: "favorite", label: starred ? t("row.unfavorite", { title: f.title }) : t("row.favorite", { title: f.title }), icon: Star, onSelect: () => favorite(f.id) },
+        { id: "answers", label: t("row.answers"), icon: Inbox, onSelect: () => router.push(`${base}/${f.id}/answers`) },
         { id: "duplicate", label: t("row.duplicate"), icon: Copy, onSelect: () => void duplicate(f.id) },
       ] };
   });
