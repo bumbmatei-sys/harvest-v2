@@ -39,7 +39,8 @@ function Chosen({ item, slug, gone, onRemove }: { item: PickItem | undefined; sl
   </li>;
 }
 
-export function PickBlockFields({ block, items, words, search, create, onChange, onFound }: {
+export function PickBlockFields({ block, items, words, search, create, onChange, onFound, extra }: {
+  /** A block's own choice, under "which". */ extra?: ReactNode;
   block: Block; /** The newest (or next) ones first, then any other already chosen or found. */ items: PickItem[]; words: PickWords;
   /** Looks past the ones already here. Without it, typing narrows the list. */ search?: (needle: string) => Promise<PickItem[] | { error: string }>;
   create?: { label: string; /** A problem to show, null once gone, undefined when the person stays. */ run: () => Promise<string | null | undefined> };
@@ -108,6 +109,7 @@ export function PickBlockFields({ block, items, words, search, create, onChange,
           className={cn("min-h-11 rounded-full border-2 border-transparent bg-muted text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", block.mode === mode && "border-primary bg-selected")}>{mode === "latest" ? words.latest : t("articleChoose")}</button>)}
       </div>
     </div>
+    {extra}
     <div className="overflow-hidden rounded-[20px] bg-muted">
       {block.mode === "latest" ? <ul className="divide-y px-3.5">{items.slice(0, most).map((item) => <li key={item.slug} className="flex items-center gap-3 py-2.5" data-article-latest="">{item.row}</li>)}</ul>
         : <><DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={reorder}>

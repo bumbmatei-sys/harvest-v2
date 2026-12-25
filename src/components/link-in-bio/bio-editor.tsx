@@ -61,7 +61,7 @@ import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-s
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
 import { followSettings, liveSettings, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 import { shownGiving, bioHandleLocked, bioIcons, bioPhotoAligns, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, pickedCatalog, pickedPdfs, shownTabs,
-  factBlock, isFactBlock, savableDefinition, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioArticle, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes } from "@/lib/link-in-bio";
+  factBlock, isFactBlock, savableDefinition, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioArticle, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes, shownIn } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
 import type { BioChoices, BioOwnerView } from "@/server/link-in-bio";
@@ -106,8 +106,9 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "text": return [{ type: "text", id: block.id, title: block.title, body: block.body || "…" }];
       case "about": case "services": case "locations": case "contacts": return factBlock(block, facts);
       case "articles": {
-        const posts = block.mode === "chosen" ? block.slugs.flatMap((slug) => choices.articles?.find((post) => post.slug === slug) ?? []) : (choices.articles ?? []).slice(0, 3);
-        return posts.length ? [{ type: "articles", id: block.id, title: block.title, blog: choices.blog ?? "", seeAll: block.seeAll && (choices.articles?.length ?? 0) > posts.length, posts }] : [];
+        const all = (choices.articles ?? []).filter((post) => shownIn(block.show, post));
+        const posts = block.mode === "chosen" ? block.slugs.flatMap((slug) => all.find((post) => post.slug === slug) ?? []) : all.slice(0, 3);
+        return posts.length ? [{ type: "articles", id: block.id, title: block.title, blog: choices.blog ?? "", seeAll: block.seeAll && all.length > posts.length, posts }] : [];
       }
       case "events": {
         const events = pickedEvents(block, choices.events ?? []);

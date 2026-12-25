@@ -8,6 +8,7 @@ afterAll(async () => { await fixture?.close(); });
 // These columns are covered by the subject's export, the Connect subject-rights
 // capability. The catalog also catches SQL-only tables.
 const exported = {
+    blog_album_photos: "added_by",
     blog_posts: "created_by",
     // The project links the account made (0295).
     campaign_links: "created_by",

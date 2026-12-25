@@ -5304,6 +5304,12 @@ export const blogPosts = pgTable("blog_posts", {
   seoTitle: text("seo_title"),
   seoDescription: text("seo_description"),
   harvestPage: boolean("harvest_page").notNull().default(true),
+  // The trip project a mission report was written from; the project can go, the article stays (0411 empties only this column).
+  /** "Mission report" is what the writer chose, not what is attached: an ordinary article may name a project or carry photos. */
+  kind: text("kind").$type<"article" | "report">().notNull().default("article"),
+  campaignId: uuid("campaign_id"),
+  /** Readers see the project's name only when the writer switches it on. */
+  showProject: boolean("show_project").notNull().default(false),
   status: text("status", { enum: ["draft", "scheduled", "published"] }).notNull().default("draft"),
   publishAt: timestamp("publish_at", { withTimezone: true }),
   publishedAt: timestamp("published_at", { withTimezone: true }),
@@ -5320,6 +5326,9 @@ export const blogPosts = pgTable("blog_posts", {
   index("blog_posts_public_idx").on(t.tenantId, t.publishedAt, t.id).where(sql`${t.status} = 'published'`),
   index("blog_posts_due_idx").on(t.publishAt, t.tenantId, t.id).where(sql`${t.status} = 'scheduled'`),
   index("blog_posts_list_idx").on(t.tenantId, t.updatedAt, t.id),
+  foreignKey({ name: "blog_posts_campaign_fk", columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("set null"),
+  index("blog_posts_campaign_idx").on(t.tenantId, t.campaignId),
+  check("blog_posts_kind", sql`${t.kind} in ('article', 'report')`),
   check("blog_posts_slug", sql.raw(`"blog_posts"."slug" ~ '^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$' and position('--' in "blog_posts"."slug") = 0 and "blog_posts"."slug" not in ('rss', 'feed', 'images', 'page')`)),
   check("blog_posts_title", sql.raw(`length("blog_posts"."title") <= 200 and "blog_posts"."title" = btrim("blog_posts"."title")`)),
   check("blog_posts_text", sql.raw(`${blogText(`"blog_posts"."excerpt"`, 300)} and ${blogText(`"blog_posts"."seo_title"`, 70)} and ${blogText(`"blog_posts"."seo_description"`, 160)}`)),
@@ -5332,6 +5341,25 @@ export const blogPosts = pgTable("blog_posts", {
   check("blog_posts_version", sql`${t.version} >= 1`),
 ]);
 
+/** The photos of an article's album, in order. Only chosen ones of a published article are ever read without signing in (blog_public_album). */
+export const blogAlbumPhotos = pgTable("blog_album_photos", {
+  tenantId: uuid("tenant_id").notNull(),
+  postId: uuid("post_id").notNull(),
+  fileId: uuid("file_id").notNull(),
+  position: integer("position").notNull(),
+  caption: text("caption").notNull().default(""),
+  addedBy: text("added_by").references(() => users.id, { onDelete: "set null" }),
+  chosen: boolean("chosen").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.postId, t.fileId] }),
+  foreignKey({ name: "blog_album_photos_post_fk", columns: [t.tenantId, t.postId], foreignColumns: [blogPosts.tenantId, blogPosts.id] }).onDelete("cascade"),
+  foreignKey({ name: "blog_album_photos_file_fk", columns: [t.tenantId, t.fileId], foreignColumns: [files.tenantId, files.id] }).onDelete("cascade"),
+  index("blog_album_photos_order_idx").on(t.tenantId, t.postId, t.position),
+  index("blog_album_photos_file_idx").on(t.tenantId, t.fileId),
+  check("blog_album_photos_caption", sql`length(${t.caption}) <= 300`),
+  check("blog_album_photos_position", sql`${t.position} between 0 and 49`),
+]);
 export const blogExternalDestinations = pgTable("blog_external_destinations", {
   tenantId: uuid("tenant_id").notNull(),
   id: uuid("id").notNull().defaultRandom(),

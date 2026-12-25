@@ -8,7 +8,7 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
 // UI rework R4, Website / Blog articles (unified phone list pattern): title, search, chips (All, Published, Drafts, Scheduled), count,
-// flat ItemGroup rows with the Website app tile, status badge, date, and trailing 44px menu, with New article and Blog settings behind •••.
+// flat ItemGroup rows with the Website app tile, status badge, date, and trailing 44px menu, with New and Blog settings behind •••.
 // Synthetic articles only. Screenshots go to R4_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -98,7 +98,7 @@ test("Website / Blog articles on phones: flat rows, search, chips, actions behin
 
   await main.locator("[data-phone-more]").click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByRole("button", { name: "New article" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "New", exact: true })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Blog settings" })).toBeVisible();
   await page.keyboard.press("Escape");
 });
