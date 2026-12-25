@@ -20248,6 +20248,14 @@
     "memberNotice": "This community is archived. You can read it, but nobody can post."
   },
   "ProductPage": {
+    "pages": "{count, plural, one {# page} other {# pages}}",
+    "pagesWord": "pages",
+    "inside": "What is inside",
+    "yourFiles": "Your files",
+    "moreFrom": "More from {name}",
+    "moreKind": "{free, select, yes {Free {kind, select, course {course} community {community} other {resource}}} other {{kind, select, course {Course} community {Community} other {Resource}}}}",
+    "seePage": "See their page",
+    "savedOffline": "Saved offline",
     "ebook": "Ebook",
     "resource": "Resource",
     "ebookBy": "Ebook by {name}",
@@ -20258,8 +20266,6 @@
     "type": "{mime, select, pdf {PDF} image {Picture} other {Text}}",
     "files": "files",
     "fileCount": "{count, plural, one {# file} other {# files}}",
-    "checkReader": "Read it in Harvest",
-    "checkOffline": "Keep it for offline reading",
     "get": "Get it for free",
     "signIn": "Sign in to get it for free",
     "inLibrary": "It is in your Library",

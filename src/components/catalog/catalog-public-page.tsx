@@ -176,10 +176,11 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       reviewForm={landing.viewer.canReview || landing.viewer.review ? <ReviewForm sheet row={!landing.reviews.length} slug={slug} initial={landing.viewer.review} signInHref={null} />
         : landing.reviews.length && !session ? reviewForm : undefined} signedIn={Boolean(session)} signInHref={signIn} facts={facts} owned={content ? content.files : null} save={save} />;
     if (base) return <div className="min-w-0" data-catalog-ministry="">{product}</div>;
-    return <DiscoverFrame signedIn={Boolean(session)} tab={content ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
+    return <DiscoverFrame signedIn={Boolean(session)} tab={content ? "library" : "discover"} brand={brand} // Signed in, the computer page stands beside the side menu with no bar of its own (the drawing); signed out it keeps the public header.
+      pageHeader={session ? undefined : <LandingNav host={landing.host} signInHref={signIn} />}
       headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8"
       // One left and one right edge for the top bar, the page and the line at the foot.
-      footerClassName={session ? "max-lg:hidden lg:mx-6 lg:max-w-none lg:px-0!" : "max-lg:hidden lg:max-w-[69rem]! lg:px-0!"}
+      footerClassName={session ? "hidden" : "max-lg:hidden lg:max-w-[69rem]! lg:px-0!"}
       footer={<p>{l("byHost", { host: landing.host })}</p>}>
       {product}
     </DiscoverFrame>;

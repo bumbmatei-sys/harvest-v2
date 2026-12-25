@@ -249,13 +249,14 @@ it("offers one next course of the same ministry, only when learners may see it, 
   expect(await nextCourseAfter(f.db, "pray-daily")).toBeNull();
 });
 
-it("tells a published product's file types and sizes, and nothing else about them", async () => {
+it("tells a published product's file types, sizes and names, and nothing that would reach the files", async () => {
   const fileId = randomUUID();
   await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'secret-name.pdf','application/pdf',2048,repeat('a',64),'ready')`, [fileId, tenant, owner]);
   const item = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "facts-guide", title: "Facts guide", visibility: "unlisted", fileIds: [fileId] });
   expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
   await setCatalogState(f.db, owner, tenant, item.id, { version: item.version, state: "published" });
-  expect(await landingFiles(f.db, "facts-guide")).toEqual([{ mime: "application/pdf", size: 2048 }]);
+  // The name and page count are what "What is inside" shows; the server has no count for this file.
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([{ mime: "application/pdf", size: 2048, name: "secret-name.pdf", pages: null }]);
   expect(await landingFiles(f.db, "pray-daily")).toEqual([]);
   expect(await landingFiles(f.db, "no-such-product")).toEqual([]);
   // A hidden product (only a community's members reach it) answers nothing to anyone else.

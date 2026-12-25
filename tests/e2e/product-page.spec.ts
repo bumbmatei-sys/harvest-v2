@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
+import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -27,7 +28,7 @@ function pdf() {
   return Buffer.from(`${body}trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
 }
 
-async function send(page: Page, method: "post" | "put", path: string, data?: unknown) {
+async function send(page: Page, method: "post" | "put" | "patch", path: string, data?: unknown) {
   const response = await page.request[method](path, { headers: { origin }, data });
   expect(response.status(), `${method} ${path}`).toBeLessThan(300);
   return response.json();
@@ -109,14 +110,84 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     await check(page, `review-${width}-${mode}`);
     await page.locator("[data-sheet-dismiss]").click();
     await expect(page.locator('[data-slot="phone-sheet"]')).toHaveCount(0);
-    // On a computer the top bar, the page and the line at the foot share their edges.
+    // On a computer the top card and the file cards share their edges.
     if (!phone) {
-      const left = async (selector: string) => Math.round((await page.locator(selector).first().boundingBox())!.x);
-      const [header, text, foot] = [await left("header nav"), await left("[data-product-page] h1"), await left("footer p")];
-      expect([text, foot]).toEqual([header, header]);
+      const edges = async (selector: string) => { const box = (await page.locator(selector).filter({ visible: true }).first().boundingBox())!; return [Math.round(box.x), Math.round(box.x + box.width)]; };
+      expect(await edges("[data-product-inside]")).toEqual(await edges("[data-product-card]"));
     }
     await button("Read now").click();
     await expect(reader.locator("canvas[data-pdf-page]")).toHaveCount(24);
     await context.close();
+  });
+}
+
+for (const mode of ["light", "dark"] as const) {
+  test(`the computer page at every width, with others from the same ministry, a long title and nothing else (${mode})`, async ({ page: owner, browser }) => {
+    test.setTimeout(600_000);
+    await mkdir(shots, { recursive: true });
+    await signIn(owner);
+    const tenant = (await send(owner, "post", "/api/workspaces", { name: "Grace Church", audience: "church" })).tenantId as string;
+    const api = `/api/workspaces/${tenant}`;
+    const make = async (title: string, names: string[]) => {
+      const slug = `guide-${randomUUID().slice(0, 8)}`, ids: string[] = [];
+      for (const name of names) {
+        const data = pdf();
+        const created = await send(owner, "post", `${api}/files`, { name: `${name}.pdf`, mime: "application/pdf", size: data.length, checksum: createHash("sha256").update(data).digest("hex"), visibility: "private" });
+        expect((await owner.request.put(created.upload.url, { headers: created.upload.headers, data })).ok()).toBe(true);
+        await send(owner, "post", `${api}/files/${created.file.id}/confirm`);
+        ids.push(created.file.id);
+      }
+      const item = await send(owner, "post", `${api}/catalog`, { kind: "download", slug, title, visibility: "public", fileIds: ids, summary: "One page for every evening: a short reading, one question and a prayer your children can say with you." });
+      await send(owner, "put", `${api}/catalog/${item.id}/state`, { version: item.version, state: "published" });
+      made.set(slug, item.id);
+      return slug;
+    };
+    // "More from" lists what Discover shows: the owner's opt-in and the platform's yes.
+    const made = new Map<string, string>(), admin = await discoverAdmin();
+    const list = async (slug: string) => {
+      const id = made.get(slug)!, listings = await (await owner.request.get(`${api}/discover/listings`)).json() as { items: { id: string; version: number }[] };
+      await send(owner, "patch", `${api}/discover/listings/product/${id}`, { version: listings.items.find((entry) => entry.id === id)?.version ?? 0, optIn: true, category: "discipleship", language: "en" });
+      await admin.decide("product", id, "approve");
+    };
+    const long = "A very long title for a family prayer guide that goes on over two full lines and more";
+    const alone = await make("Family prayer guide", ["family-prayer-guide", "cards-to-print", "evening-prayers"]);
+    const visitor = await person(browser, 1280, mode), reader = await person(browser, 1280, mode);
+    await signIn(reader);
+    const widths = [1024, 1280, 1440, 1920] as const;
+    const look = async (page: Page, slug: string, name: string) => {
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.goto(`/products/${slug}`);
+        const card = page.locator("[data-product-card]");
+        await expect(card).toBeVisible();
+        const box = (await card.boundingBox())!;
+        expect(box.width, `${name} ${width}`).toBeLessThanOrEqual(1240);
+        // The buttons of the top card stand on one line.
+        const tops = await card.getByRole("button").or(card.getByRole("link", { name: /Sign in to get it/ })).evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2));
+        expect(Math.max(...tops) - Math.min(...tops), `${name} ${width} buttons`).toBeLessThanOrEqual(2);
+        await check(page, `computer-${name}-${width}-${mode}`);
+      }
+    };
+    // Nothing else from this ministry and no public page: the top card and the files, no card about the ministry.
+    await look(visitor, alone, "alone-signed-out");
+    await expect(visitor.locator("[data-product-inside] [data-file-card]")).toHaveCount(3);
+    await expect(visitor.locator("[data-product-inside]")).toContainText(["Cards to print"]);
+    await expect(visitor.locator("[data-product-inside] button")).toHaveCount(0);
+    await expect(visitor.locator("[data-product-more-from]")).toHaveCount(0);
+    for (const title of ["Walking with John", "Prayers for new parents", "Serving your street", "A quiet morning", "A fifth one"]) await list(await make(title, ["notes"]));
+    const longSlug = await make(long, ["notes"]);
+    await look(visitor, longSlug, "long-signed-out");
+    await expect(visitor.locator("[data-product-more-from] a")).toHaveCount(4);
+    await look(reader, alone, "before");
+    await reader.getByRole("button", { name: "Get it for free", exact: true }).filter({ visible: true }).click();
+    await expect(reader.getByRole("dialog").locator("canvas[data-pdf-page]")).toHaveCount(24);
+    await look(reader, alone, "after");
+    await expect(reader.locator("[data-product-card]").getByText("It is in your Library")).toBeVisible();
+    await reader.getByRole("button", { name: "Save offline", exact: true }).click();
+    await reader.getByRole("button", { name: "Saved offline", exact: true }).click();
+    await expect(reader.getByRole("menuitem", { name: "Remove from device" })).toBeVisible();
+    await reader.keyboard.press("Escape");
+    await visitor.context().close();
+    await reader.context().close();
   });
 }
