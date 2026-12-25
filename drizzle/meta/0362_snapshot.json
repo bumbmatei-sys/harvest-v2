@@ -1,5 +1,5 @@
 {
-  "id": "0acc3b29-10e5-4ec4-a628-2ac341305442",
+  "id": "58436ccf-253e-4a12-9d55-b613232015af",
   "prevId": "40c20ab0-5e23-4d1b-8d05-beb8115a6fee",
   "version": "7",
   "dialect": "postgresql",
@@ -9673,6 +9673,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
+        },
+        "pledged_cents": {
+          "name": "pledged_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
         }
       },
       "indexes": {},
@@ -20894,7 +20901,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -42100,65 +42107,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.ministry_closings": {
-      "name": "ministry_closings",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "closed_by": {
-          "name": "closed_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "ministry_closings_tenant_id_workspaces_tenant_id_fk": {
-          "name": "ministry_closings_tenant_id_workspaces_tenant_id_fk",
-          "tableFrom": "ministry_closings",
-          "tableTo": "workspaces",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "tenant_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "ministry_closings_closed_by_users_id_fk": {
-          "name": "ministry_closings_closed_by_users_id_fk",
-          "tableFrom": "ministry_closings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "closed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.ministry_donation_receipts": {
       "name": "ministry_donation_receipts",
       "schema": "",
@@ -57998,6 +57946,12 @@
         },
         "invited_member_id": {
           "name": "invited_member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "repeat_key": {
+          "name": "repeat_key",
           "type": "text",
           "primaryKey": false,
           "notNull": false

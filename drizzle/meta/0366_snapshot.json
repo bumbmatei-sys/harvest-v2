@@ -1,6 +1,6 @@
 {
-  "id": "764e228a-78d5-4360-ac0d-098615ff502b",
-  "prevId": "e42e7e02-2179-48a3-a7d6-58826224f6a5",
+  "id": "e42e7e02-2179-48a3-a7d6-58826224f6a5",
+  "prevId": "3927583d-fe9d-4125-b051-aaf956a728f9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9673,6 +9673,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
+        },
+        "pledged_cents": {
+          "name": "pledged_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "0"
         }
       },
       "indexes": {},
@@ -58031,6 +58038,12 @@
         },
         "invited_member_id": {
           "name": "invited_member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "repeat_key": {
+          "name": "repeat_key",
           "type": "text",
           "primaryKey": false,
           "notNull": false
