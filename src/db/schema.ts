@@ -6296,6 +6296,8 @@ export const volunteerInvitations = pgTable("volunteer_invitations", {
   invitedMemberId: text("invited_member_id").references(() => users.id),
   // A keyed hash of the typed address or picked person, kept after the address is gone so the 30-day wait can find it (0354).
   repeatKey: text("repeat_key"),
+  // Invited shifts that were full at the moment of the yes (0356), so the leader sees who is still without one.
+  missedSlotIds: uuid("missed_slot_ids").array().notNull().default(sql`'{}'::uuid[]`),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   check("volunteer_invitation_member", sql`${t.invitedMemberId} is null or ${t.status} = 'pending'`),
   foreignKey({ name: "volunteer_invitations_role_fk", columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("cascade"),

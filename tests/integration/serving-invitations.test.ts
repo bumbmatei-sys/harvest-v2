@@ -494,3 +494,24 @@ it("lets the key that stands for an address go: on accept, with the account, and
   expect(await key(over.id)).toBeNull();
   expect(await key(waiting.id)).toEqual(expect.any(String));
 });
+
+it("tells the person and the leader which invited shift was already full", async () => {
+  await f.admin.query("delete from rate_limits where key like 'serving-invitation%'");
+  const role = await newTeam("Full team");
+  const person = await addUser("serve-full");
+  const make = async (title: string, needed: number) => (await roster({ action: "slot", roleId: role, title, startsAt, endsAt, needed })).id!;
+  const full = await make("Full shift", 1), free = await make("Free shift", 3), other = await make("Other shift", 2);
+  await roster({ action: "volunteer", roleId: role, userId: member, startDate: day });
+  await roster({ action: "assign", slotId: full, userId: member });
+  const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email, slotIds: [full, free] }, sender);
+  const answer = await accept(person.id, id) as { slotIds: string[]; full: { slotId: string }[]; open: { slotId: string }[] };
+  expect(answer.slotIds).toEqual([free]);
+  expect(answer.full.map((slot) => slot.slotId)).toEqual([full]);
+  expect(answer.open.map((slot) => slot.slotId)).toEqual([other]);
+  const row = (await listServingInvitations(f.db, owner, tenant, role)).find((entry) => entry.id === id)!;
+  expect(row).toMatchObject({ state: "accepted", full: [{ title: "Full shift", startsAt: expect.any(String) }] });
+  // Nothing was full: the answer says nothing about it.
+  const second = await addUser("serve-full-not");
+  const clean = await inviteToServe(f.db, owner, tenant, { roleId: role, email: second.email, slotIds: [other] }, sender);
+  expect(await accept(second.id, clean.id)).not.toHaveProperty("full");
+});

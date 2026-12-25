@@ -14623,6 +14623,8 @@
     "morePeople": "+{count}",
     "youTag": "(you)",
     "invite": {
+      "shiftFull": "Full: {shift}",
+      "accepted": "Accepted",
       "againFrom": "You can ask again from {date}",
       "open": "Invite",
       "title": "Invitations",
@@ -19323,6 +19325,10 @@
     "unmarkPartner": "Not a partner"
   },
   "ServingInvites": {
+    "fullTitle": "You’re on the team",
+    "fullWere": "Already full",
+    "stillOpen": "Still has places",
+    "gotIt": "Got it",
     "homeChurchAsk": "Set {name} as your home church?",
     "homeChurchYes": "Set as home church",
     "homeChurchNo": "Not now",

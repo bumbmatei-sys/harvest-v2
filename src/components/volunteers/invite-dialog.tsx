@@ -22,7 +22,7 @@ import { FormFrame } from "./form-frame";
 import { PersonRow } from "./people";
 import type { RosterContext } from "./volunteers-screen";
 
-type Invitation = { id: string; state: "pending" | "accepted" | "notAccepted"; email?: string | null; name?: string; canResend?: boolean; createdAt: string; againFrom?: string };
+type Invitation = { id: string; state: "pending" | "accepted" | "notAccepted"; email?: string | null; name?: string; canResend?: boolean; createdAt: string; againFrom?: string; /** Said yes, but these invited shifts were full. */ full?: { title: string; startsAt: string }[] };
 
 /** The team header's Invite button; the dialog and list are TeamInvitations. */
 export function InviteButton({ onClick }: { onClick: () => void }) {
@@ -84,13 +84,14 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
   }
 
   // Accepted people are in the team's own list above.
-  const waiting = rows.filter((row) => row.state !== "accepted");
+  const waiting = rows.filter((row) => row.state !== "accepted" || row.full);
   return <>
     {waiting.length > 0 && <div className="space-y-1 pt-3" data-team-invitations="">
       <h3 className="text-sm font-semibold">{t("title")}</h3>
       <ul className="divide-y">{waiting.map((row) => {
         const who = row.name || row.email || format.dateTime(new Date(row.createdAt), { day: "numeric", month: "short" });
-        return <li key={row.id}><PersonRow name={who} mark={row.name || row.email ? undefined : <Mail aria-hidden="true" className="size-4" />}>
+        return <li key={row.id}><PersonRow name={who} mark={row.name || row.email ? undefined : <Mail aria-hidden="true" className="size-4" />}
+          note={row.full && <span className="block text-xs text-muted-foreground" data-invite-full="">{t("shiftFull", { shift: row.full.map((slot) => `${slot.title}, ${day(slot.startsAt)}`).join("; ") })}</span>}>
           {row.againFrom && <span className="ms-auto shrink-0 text-xs text-muted-foreground" data-invite-wait="">{t("againFrom", { date: day(row.againFrom) })}</span>}
           <Badge variant={row.state === "pending" ? "secondary" : "outline"} className={row.againFrom ? "shrink-0" : "ms-auto shrink-0"}>{t(row.state)}</Badge>
           {row.state === "pending" && <DropdownMenu>

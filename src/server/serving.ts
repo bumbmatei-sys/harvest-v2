@@ -214,10 +214,15 @@ export function listServingInvitations(db: Database, actor: string, workspace: s
     // A minister who has not accepted yet is named as on their minister profile: that is all the ministry has seen of them.
     const ministers = new Map((await tx.execute<{ account_id: string; display_name: string }>(sql`select * from public.inquiry_minister_names(${tenantId}::uuid)`)).rows
       .map((row) => [row.account_id, row.display_name]));
+    const missed = rows.flatMap(({ row }) => row.status === "accepted" ? row.missedSlotIds : []);
+    const coming = new Map(missed.length ? (await tx.select({ id: volunteerSlots.id, title: volunteerSlots.title, startsAt: volunteerSlots.startsAt }).from(volunteerSlots)
+      .where(and(eq(volunteerSlots.tenantId, tenantId), inArray(volunteerSlots.id, missed), gt(volunteerSlots.startsAt, new Date())))).map((slot) => [slot.id, slot]) : []);
+    const still = (ids: string[]) => ids.flatMap((id) => coming.get(id) ?? []).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
+      .map((slot) => ({ title: slot.title, startsAt: slot.startsAt.toISOString() }));
     return rows.map(({ row, name, member }) => ({ id: row.id, createdAt: row.createdAt.toISOString(),
       ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: ministers.get(row.invitedMemberId) ?? (member ? name : null) ?? "" } : { email: row.email }),
           expiresAt: row.expiresAt.toISOString(), canResend: row.sendCount < SENDS }
-        : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "" }
+        : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "", ...(still(row.missedSlotIds).length ? { full: still(row.missedSlotIds) } : {}) }
         : { state: "notAccepted" as const, ...(row.status !== "revoked" && againFrom(row.expiresAt) > new Date() ? { againFrom: againFrom(row.expiresAt).toISOString() } : {}) }) }));
   });
 }
@@ -248,11 +253,11 @@ export function servingMine(db: Database, userId: string): Promise<ServingMine> 
 
 export async function respondToServing(db: Database, userId: string, raw: unknown) {
   const { id, action, adult } = respondInput.parse(raw);
-  const result = await withUser(db, userId, async (tx) => (await tx.execute<{ result: { outcome: string; tenantId?: string; roleId?: string; slotIds?: string[] } }>(
+  const result = await withUser(db, userId, async (tx) => (await tx.execute<{ result: { outcome: string; tenantId?: string; roleId?: string; slotIds?: string[]; full?: ServingShift[]; open?: ServingShift[] } }>(
     sql`select public.serving_respond(${id}::uuid, ${action}, ${adult}) as result`)).rows[0].result);
   if (result.outcome === "adult") throw new AccessError(400, message("Errors.adultConfirmationRequired"), { reason: "adult" });
   if (result.outcome !== "ok") throw missing();
-  return { ministryId: result.tenantId!, roleId: result.roleId ?? null, slotIds: result.slotIds ?? [] };
+  return { ministryId: result.tenantId!, roleId: result.roleId ?? null, slotIds: result.slotIds ?? [], ...(result.full ? { full: result.full, open: result.open ?? [] } : {}) };
 }
 
 export async function changeOwnServing(db: Database, userId: string, raw: unknown) {
