@@ -15663,7 +15663,7 @@
     "untitled": "Untitled note",
     "own": "Your notes",
     "lessonLine": "Lesson · {course}",
-    "emptyOwnDescription": "Write one with +. Notes you take on lessons appear here too.",
+    "emptyOwnDescription": "Notes you take on lessons appear here too.",
     "folderFailed": "The folder could not be changed. Try again.",
     "deleteFolder": "Delete folder",
     "deleteFolderTitle": "Delete this folder?",

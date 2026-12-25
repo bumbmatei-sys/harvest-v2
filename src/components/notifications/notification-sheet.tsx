@@ -70,7 +70,7 @@ export function NotificationSheet({ open, onOpenChange, rows, unread, onMarkAll,
       {onRetry && <Button type="button" variant="outline" className="mt-2 min-h-11 w-fit shrink-0" onClick={onRetry}>{t("retry")}</Button>}
       <div className="min-h-0 flex-1 overflow-y-auto pb-[calc(16px+env(safe-area-inset-bottom))] lg:pb-0">
         {top}
-        {rows && rows.length === 0 && <div data-notifications-empty=""><EmptyState icon={Bell} illustration="emptyList" size="compact" headingLevel={2} title={empty} /></div>}
+        {rows && rows.length === 0 && <div data-notifications-empty=""><EmptyState icon={Bell} illustration="emptyNotifications" headingLevel={2} title={empty} /></div>}
         <NotificationDays rows={rows ?? []} onPick={() => onOpenChange(false)} />
       </div>
   </>;

@@ -39,7 +39,7 @@ export function CreatorListings({ tenant, type, initial, next: initialNext, auth
       setNext(page.next); setState("idle");
     } catch { setState("failed"); }
   }
-  if (items.length === 0) return <EmptyState icon={Compass} title={t("emptyTitle")} />;
+  if (items.length === 0) return <EmptyState illustration="emptyCommunity" icon={Compass} title={t("emptyTitle")} />;
   const people = items.filter((item) => item.type === "community"), rest = items.filter((item) => item.type !== "community");
   return <div className="space-y-6">
     {/* Phone (prototype creator page): "A place to belong" and "From this creator", each a titled list of the Discover rows. */}

@@ -100,12 +100,12 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   else if (data.status === "unavailable") body = <EmptyState icon={ChartNoAxesCombined} title={t("states.unavailableTitle")} description={t("states.unavailable")} solid />;
   else if (data.status === "error" || !report) body = <Alert variant="destructive" data-testid="analytics-error"><AlertDescription className="flex flex-wrap items-center gap-3">{t("states.error")}
     <Button type="button" variant="outline" size="responsive" onClick={data.retry}><RotateCw aria-hidden="true" />{t("states.retry")}</Button></AlertDescription></Alert>;
-  else if (data.accounts.length === 0 && report.accounts.length === 0) body = <EmptyState icon={UserCog} title={t("states.noAccountsTitle")} description={t("states.noAccounts")} solid
+  else if (data.accounts.length === 0 && report.accounts.length === 0) body = <EmptyState icon={UserCog} illustration="emptyConnect" title={t("states.noAccountsTitle")} description={t("states.noAccounts")} solid
     action={<Button asChild size="responsive"><SettingsLink section="connections" href={accountsHref}>{t("states.connect")}</SettingsLink></Button>} />;
   else body = <div className="flex flex-col gap-4 lg:gap-6" data-testid="analytics-content">
     {!mobile && <div className="flex flex-wrap items-center justify-between gap-2"><Freshness at={report.lastRefreshedAt} timezone={timezone} /></div>}
     <PartialBanners accounts={report.accounts} truncated={report.truncated} accountsHref={accountsHref} />
-    {hasNoData(report) ? <EmptyState icon={ChartNoAxesCombined} title={t("states.noDataTitle")} description={t("states.noData")} solid className="min-h-[200px]" /> : mobile ? <>
+    {hasNoData(report) ? <EmptyState illustration="emptyChart" icon={ChartNoAxesCombined} title={t("states.noDataTitle")} description={t("states.noData")} solid className="min-h-[200px]" /> : mobile ? <>
       <PhoneStatPair format={format} periodLabel={period} stats={[phoneStat("followerChange", report.summary.followerChange, data.previous?.followerChange, "var(--chart-2)", true), phoneStat(exposure, report.summary.exposure.reading, data.previous?.[exposure], "var(--chart-1)")]} />
       <PhoneViewsChart title={phoneText("perDay", { metric: labelOf(exposure) })} points={data.series[exposure] ?? []} timezone={report.range.timezone} />
       <PhonePostLists top={report.topPosts} bottom={report.bottomPosts} timezone={report.range.timezone} onOpen={setOpened} />

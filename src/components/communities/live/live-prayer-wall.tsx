@@ -45,7 +45,7 @@ export function LivePrayerWall({ slug, eventId }: { slug: string; eventId: strin
     </div>
     {state === "error" ? <Alert variant="destructive" role="alert"><AlertDescription>{t("failed")}</AlertDescription></Alert>
       : items === null ? <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>
-      : items.length === 0 ? <EmptyState icon={HeartHandshake} title={t("empty")} />
+      : items.length === 0 ? <EmptyState illustration="emptyPrayer" icon={HeartHandshake} title={t("empty")} />
       : <ItemGroup className="gap-2">
         {items.map((item) => <Item key={item.id} role="listitem" variant="outline" className="shadow-soft" data-live-wall-item="">
           <ItemMedia variant="icon"><HeartHandshake aria-hidden="true" /></ItemMedia>

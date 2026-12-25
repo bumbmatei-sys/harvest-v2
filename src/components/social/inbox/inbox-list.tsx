@@ -107,7 +107,7 @@ function summarize(view: ListView) {
 }
 
 export function emptyState({ t, tenantId, accountCount, problems, filtered, searching, pending, onClear }: { t: ReturnType<typeof useTranslations>; tenantId: string; accountCount: number | null; problems: number; filtered: boolean; searching: boolean; pending: boolean; onClear: () => void }) {
-  if (accountCount === 0) return <EmptyState icon={InboxIcon} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
+  if (accountCount === 0) return <EmptyState illustration="emptyConnect" icon={InboxIcon} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
     action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("empty.connect")}</SettingsLink></Button>} />;
   if (filtered) return <EmptyState illustration="emptySearch" title={searching ? t("empty.noNotesTitle") : t("empty.noMatchTitle")} solid
     action={<Button type="button" variant="outline" size="responsive" onClick={onClear}>{t("empty.clear")}</Button>} />;

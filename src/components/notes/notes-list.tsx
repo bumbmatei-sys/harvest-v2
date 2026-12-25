@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { EarlyTap } from "@/components/early-tap";
 import { EmptyState } from "@/components/empty-state";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
@@ -63,7 +64,8 @@ export function NotesList({ rows, folders }: { rows: NoteRow[]; folders: { id: s
       {/* One flat list under the chips; a chosen folder is named above it. */}
       <div>
         {open && <p className="pb-1 text-xs font-medium text-muted-foreground" data-note-folder="">{open.name}</p>}
-        {shown.length === 0 ? <div role="status"><EmptyState icon={NotebookPen} size="compact" title={t(rows.length ? "noMatch" : "empty")} description={rows.length ? undefined : t("emptyOwnDescription")} /></div>
+        {shown.length === 0 ? <div role="status"><EmptyState icon={NotebookPen} {...(rows.length ? { size: "compact" as const } : { illustration: "emptyNotes" as const })} title={t(rows.length ? "noMatch" : "empty")} description={rows.length ? undefined : t("emptyOwnDescription")}
+          action={rows.length ? undefined : <EarlyTap><Button type="button" size="responsive" onClick={newNote}>{t("newNote")}</Button></EarlyTap>} /></div>
           : <ToolRows label={t("title")}>{shown.map((row) => <ToolRow key={`${row.kind}:${row.id}`} compact app={presentation} title={row.title} subtitle={row.line} href={row.href}
             end={row.pinned ? <Pin aria-label={t("pinned")} role="img" className="size-4" /> : undefined} data={{ "data-note-row": row.kind, "data-personal-row": "" }} />)}</ToolRows>}
         {open && <ConfirmDialog trigger={<Button type="button" variant="ghost" className="mt-2 h-11 w-full gap-2 text-sm text-destructive"><FolderX aria-hidden="true" />{t("deleteFolder")}</Button>}

@@ -39,7 +39,7 @@ export default async function MyNotes() {
     <div className="lg:hidden" data-my-notes-phone=""><NotesList rows={rows} folders={folders} /></div>
     {/* Desktop: the list on the left; on the right the lesson notes in full until a note is opened. */}
     <NotesDesktop rows={rows} folders={folders}>
-      {lessons.length === 0 ? <EmptyState icon={NotebookPen} title={t(rows.length ? "choose" : "empty")} description={t(rows.length ? "chooseDescription" : "emptyDesktopDescription")} />
+      {lessons.length === 0 ? <EmptyState icon={NotebookPen} illustration={rows.length ? undefined : "emptyNotes"} title={t(rows.length ? "choose" : "empty")} description={t(rows.length ? "chooseDescription" : "emptyDesktopDescription")} />
         : <ul aria-label={t("title")} className="grid gap-4 xl:grid-cols-2">{lessons.map((note) => <li key={`${note.lessonId}`} data-my-note>
           <Card className="h-full gap-4"><CardHeader className="space-y-1">
             <CardTitle><h2 className="text-base font-semibold break-words">{note.lesson ?? note.course?.title ?? t("unavailable")}</h2></CardTitle>

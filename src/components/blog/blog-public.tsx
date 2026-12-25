@@ -27,7 +27,7 @@ export async function BlogIndex({ view }: { view: BlogIndexView }) {
         {view.intro && <p className="text-pretty text-lg text-muted-foreground">{view.intro}</p>}</div>
       <Button asChild variant="outline" size="icon" className="size-11 shrink-0"><a href={`${blogPath(view.handle)}/rss.xml`} aria-label={t("rss")} title={t("rss")} type="application/rss+xml"><Rss aria-hidden="true" /></a></Button>
     </header>
-    {view.posts.length === 0 ? <EmptyState icon={Newspaper} title={t("emptyTitle")} description={t("emptyBody")} headingLevel={2} solid />
+    {view.posts.length === 0 ? <EmptyState illustration="emptyFiles" icon={Newspaper} title={t("emptyTitle")} description={t("emptyBody")} headingLevel={2} solid />
       : <BlogCards handle={view.handle} cards={view.posts} />}
     {view.pages > 1 && <nav aria-label={t("pagination")} className="flex flex-wrap items-center justify-between gap-3">
       {view.page > 1 ? <Button asChild variant="outline" className="min-h-11"><Link href={page(view.page - 1)} rel="prev"><ChevronLeft aria-hidden="true" />{t("previous")}</Link></Button> : <span />}

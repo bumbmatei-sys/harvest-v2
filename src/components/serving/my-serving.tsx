@@ -73,7 +73,7 @@ export function MyServing({ ministryId, invitationsOnly = false, withOutside = f
   if (!data) return homeOffer;
   const invitations = data.invitations.filter((item) => !ministryId || item.ministryId === ministryId);
   const ministries = data.ministries.filter((item) => (!ministryId || item.ministryId === ministryId) && (!invitationsOnly || (withOutside && !item.member)));
-  if (!invitations.length && !ministries.length) return homeOffer || invitationsOnly || ministryId ? homeOffer : <EmptyState icon={HandHeart} title={screen("empty")} size="compact" />;
+  if (!invitations.length && !ministries.length) return homeOffer || invitationsOnly || ministryId ? homeOffer : <EmptyState icon={HandHeart} illustration="emptyServing" title={screen("empty")} />;
 
   return <div className="space-y-6" data-my-serving="">
     {homeOffer}

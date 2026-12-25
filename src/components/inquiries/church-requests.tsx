@@ -34,7 +34,7 @@ export function ChurchRequests({ base }: { base: string }) {
   }
   if (items === "loading") return <div aria-busy="true" className="space-y-3">{[0, 1].map((row) => <Skeleton key={row} className="h-32 w-full" />)}</div>;
   if (items === "failed") return <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{shared("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load()}>{t("retry")}</Button></AlertDescription></Alert>;
-  if (!items.length) return <EmptyState icon={Inbox} title={t("empty")} />;
+  if (!items.length) return <EmptyState illustration="emptyMessages" icon={Inbox} title={t("empty")} />;
   // The person's name; a shared address is its own link under the title.
   const who = (item: ChurchInquiry) => item.name || t("aPerson");
   return <ul className="space-y-3" data-church-requests="">{items.map((item) => <li key={item.id}><Card className="gap-3 px-4 py-4" data-request="">
