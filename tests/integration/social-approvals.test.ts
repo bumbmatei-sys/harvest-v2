@@ -9,7 +9,7 @@ import { socialPlatforms } from "../../src/lib/social/platforms";
 import { schedulePost } from "../../src/server/social/service";
 import { changeDraft, saveDraft } from "../../src/server/social/drafts";
 import { runSocialPublisher } from "../../src/server/social/publisher";
-import { changeApprovalSettings, decideApproval, listApprovalNotices, listApprovals, markApprovalNoticeRead, readApprovalSettings, requestApproval } from "../../src/server/social/approvals";
+import { changeApprovalSettings, decideApproval, listApprovalNotices, listApprovals, listWaitingPosts, markApprovalNoticeRead, readApprovalSettings, requestApproval } from "../../src/server/social/approvals";
 import { readPublishingStatus } from "../../src/server/social/publishing-status";
 import { withTenant } from "../../src/server/tenancy";
 import { users } from "../../src/db/schema";
@@ -281,4 +281,26 @@ it("records a person's own yes with their request only where the rule lets it co
   const forAdmin = await readApprovalSettings(f.db, p.admin, p.tenant, deps);
   expect(forAdmin.selfCounts).toBe(false);
   expect(forAdmin.approvers.map((person) => person.id)).not.toContain(p.admin);
+});
+
+it("lists every waiting post whatever its date, soonest first and paged, with the noticed one on top", async () => {
+  await setMode("required");
+  const made: string[] = [];
+  for (let day = 1; day <= 22; day++) {
+    const { draft } = await saveDraft(f.db, p.owner, p.tenant, doc(["facebook"], `Post ${day}`), deps);
+    await changeDraft(f.db, p.owner, p.tenant, draft.id, { action: "schedule", version: draft.version, target: { kind: "time", scheduledFor: new Date(Date.now() + day * 10 * 86_400_000).toISOString(), timezone: "UTC" } }, deps);
+    made.push((await request(draft.id)).approval.id);
+  }
+  const loose = (await saveDraft(f.db, p.owner, p.tenant, doc(["facebook"], "No time"), deps)).draft;
+  const untimed = (await request(loose.id)).approval.id;
+  const one = await listWaitingPosts(f.db, p.admin, p.tenant, {}, deps), two = await listWaitingPosts(f.db, p.admin, p.tenant, { page: "1" }, deps);
+  expect(one.next).toBe(1); expect(two.next).toBeNull();
+  expect([...one.posts, ...two.posts].map((post) => post.approval.id)).toEqual([...made, untimed]);
+  expect(one.posts[0]).toMatchObject({ text: "Post 1", editable: false, connectionIds: [account("facebook")] });
+  expect(two.posts.at(-1)).toMatchObject({ at: null, editable: true });
+  const noticed = await listWaitingPosts(f.db, p.admin, p.tenant, { first: made[21] }, deps);
+  expect(noticed.posts[0].approval.id).toBe(made[21]); expect(noticed.firstGone).toBe(false);
+  await decide(made[21], 1, { decision: "approve" });
+  expect((await listWaitingPosts(f.db, p.admin, p.tenant, { first: made[21] }, deps)).firstGone).toBe(true);
+  for (const user of [p.member, p.viewer, p.outsider]) await expect(listWaitingPosts(f.db, user, p.tenant, {}, deps)).rejects.toMatchObject({ status: 404 });
 });

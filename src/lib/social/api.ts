@@ -41,6 +41,7 @@ export type DraftFile = { id: string; name: string; mime: string; size: number; 
 export type ApprovalView = { id: string; draftId: string | null; postId: string | null; status: string; version: number };
 export type ApprovalSettingsView = { mode: "off" | "required"; selfApproval: "never" | "owner_only" | "always"; version: number };
 export type ApprovalRule = { settings: ApprovalSettingsView; approvers: { id: string; name: string }[]; /** This person's own yes is enough. */ selfCounts: boolean; canChange: boolean };
+export type WaitingPost = { approval: ApprovalView; /** When it is scheduled; null has no time yet. */ at: string | null; text: string; connectionIds: string[]; mediaFileId: string | null; /** Still a draft that opens in the composer. */ editable: boolean };
 export type Target = { kind: "time"; scheduledFor: string; timezone: string } | { kind: "next"; scheduleId?: string };
 
 export class SocialApiError extends Error {
@@ -85,6 +86,7 @@ export const socialApi = (tenantId: string) => ({
   approvalRule: (signal?: AbortSignal) => socialRequest<ApprovalRule>(tenantId, "/approvals/settings", { signal }),
   saveApprovalRule: (body: ApprovalSettingsView) => socialRequest<{ settings: ApprovalSettingsView }>(tenantId, "/approvals/settings", { method: "PUT", body }),
   requestApproval: (draftId: string, approve?: true) => socialRequest<{ approval: ApprovalView }>(tenantId, "/approvals", { method: "POST", body: { draftId, approve } }),
+  waiting: (page: number, first: string | null, signal?: AbortSignal) => socialRequest<{ posts: WaitingPost[]; next: number | null; firstGone: boolean }>(tenantId, `/approvals/waiting?${new URLSearchParams({ page: String(page), ...(first ? { first } : {}) })}`, { signal }),
   approvedDrafts: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=approved", { signal }),
   approvals: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=pending", { signal }),
   decideApproval: (id: string, body: { decision: "approve"; version: number } | { decision: "reject"; version: number; note: string }) =>

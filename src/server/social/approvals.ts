@@ -204,3 +204,35 @@ export function markApprovalNoticeRead(db: Database, user: string, workspace: st
     return { read: true };
   });
 }
+
+const WAITING_PAGE = 20;
+type WaitingRow = { id: string; draft_id: string | null; post_id: string | null; version: number; at: Date | string | null; text: string | null; connections: string[] | null; file_id: string | null; draft_status: string | null };
+/**
+ * Every post waiting for a yes or no, whatever its date: soonest first, the ones without a time last. `first` puts one request (the one a notice is about)
+ * at the top of the first page; `firstGone` says it is not waiting any more. Same right as deciding. The text is read for the screen and stored nowhere.
+ */
+export async function listWaitingPosts(db: Database, user: string, workspace: string, query: { page?: string; first?: string }, deps: SocialDeps) {
+  const parsed = z.object({ page: z.coerce.number().int().min(0).max(500).default(0), first: z.uuid().optional() }).safeParse(query);
+  if (!parsed.success) throw publishInvalid("APPROVAL_FILTER_INVALID");
+  const { page, first = null } = parsed.data;
+  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant) => {
+    const { rows } = await tx.execute<WaitingRow>(sql`
+      select a.id, a.draft_id, a.post_id, a.version, d.status as draft_status,
+        coalesce(p.scheduled_for, (select min(s.scheduled_for) from social_posts s where s.tenant_id = a.tenant_id and s.draft_id = a.draft_id and s.status = 'scheduled')) as at,
+        coalesce(d.document->>'content', p.content) as text,
+        case when a.draft_id is null then jsonb_build_array(p.connection_id) else d.document->'connectionIds' end as connections,
+        d.document->'media'->0->>'fileId' as file_id
+      from social_approvals a
+      left join social_drafts d on d.tenant_id = a.tenant_id and d.id = a.draft_id
+      left join social_posts p on p.tenant_id = a.tenant_id and p.id = a.post_id
+      where a.tenant_id = ${tenant} and a.status = 'pending'
+      order by (a.id = ${first}::uuid) desc nulls last, at asc nulls last, a.requested_at asc, a.id
+      limit ${WAITING_PAGE + 1} offset ${page * WAITING_PAGE}`);
+    const firstGone = first !== null && page === 0 && rows[0]?.id !== first;
+    return {
+      posts: rows.slice(0, WAITING_PAGE).map((row) => ({ approval: { id: row.id, draftId: row.draft_id, postId: row.post_id, status: "pending", version: row.version },
+        at: row.at === null ? null : new Date(row.at).toISOString(), text: row.text ?? "", connectionIds: row.connections ?? [], mediaFileId: row.file_id, editable: row.draft_status === "draft" })),
+      next: rows.length > WAITING_PAGE ? page + 1 : null, firstGone,
+    };
+  });
+}

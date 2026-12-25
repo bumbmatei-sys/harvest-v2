@@ -104,8 +104,9 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
     // The approver is told, says yes to one and no to the other.
     // The notice opens the planner on what is waiting.
     const told = (await (await page.request.get(`/api/workspaces/${tenant}/notifications`)).json()) as { items: { source: string; kind: string; href: string }[] };
-    const href = told.items.find((item) => item.source === "social" && item.kind === "requested")!.href;
-    expect(href).toBe(`${planner}?view=calendar&waiting=1`);
+    const links = told.items.filter((item) => item.source === "social" && item.kind === "requested").map((item) => item.href);
+    for (const link of links) expect(link).toContain(`${planner}?view=calendar&waiting=1&approval=`);
+    const href = links[0];
     const decide = async (text: string, answer: "Approve" | "Decline") => {
       await page.goto(href);
       const card = page.getByTestId("waiting-sheet").getByTestId("planner-card").filter({ hasText: text }).first();
@@ -117,6 +118,24 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
         await why.getByRole("button", { name: /Decline|Send/ }).click();
       }
     };
+    // A post for next month and one with no time wait in the same list, and a notice puts its own post first.
+    const later = await draft(writer, "Harvest supper next month.");
+    const version = (await (await writer.request.get(`${api}/drafts/${later}`)).json()).draft.version as number;
+    expect((await writer.request.patch(`${api}/drafts/${later}`, { headers: { origin }, data: { action: "schedule", version, target: { kind: "time", scheduledFor: new Date(Date.now() + 40 * 86_400_000).toISOString(), timezone: "UTC" } } })).ok()).toBe(true);
+    expect((await writer.request.post(`${api}/approvals`, { headers: { origin }, data: { draftId: later } })).status()).toBe(201);
+    const loose = await draft(writer, "A note with no time.");
+    expect((await writer.request.post(`${api}/approvals`, { headers: { origin }, data: { draftId: loose } })).status()).toBe(201);
+    const newest = ((await (await page.request.get(`/api/workspaces/${tenant}/notifications`)).json()) as { items: { source: string; kind: string; href: string }[] }).items.filter((item) => item.source === "social" && item.kind === "requested")[0].href;
+    await page.goto(newest);
+    const sheet = page.getByTestId("waiting-sheet");
+    await expect(sheet.getByTestId("planner-card")).toHaveCount(4, { timeout: 180_000 });
+    await expect(sheet.getByTestId("planner-card").first()).toContainText("A note with no time.");
+    await expect(sheet.getByTestId("planner-card").first()).toContainText("No time yet");
+    await expect(sheet.locator("li[data-asked]")).toHaveCount(1);
+    await expect(sheet.getByTestId("planner-card").nth(1)).toContainText("Prayer night");
+    await expect(sheet.getByTestId("planner-card").nth(3)).toContainText("Harvest supper next month.");
+    await check(page, "waiting");
+
     await decide("Prayer night", "Approve");
     await expect.poll(async () => (await approvals("approved")).map((item) => item.draftId)).toContain(first);
     await decide("Doors open", "Decline");

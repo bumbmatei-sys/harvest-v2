@@ -6160,7 +6160,11 @@
       "accounts": "Social accounts",
       "scheduleFilter": "Posting schedule",
       "allSchedules": "All schedules",
-      "back": "Back"
+      "back": "Back",
+      "noTime": "No time yet",
+      "notWaiting": "That post is no longer waiting.",
+      "nothingWaiting": "Nothing is waiting.",
+      "showMore": "Show more"
     },
     "accounts": {
       "title": "Social accounts",

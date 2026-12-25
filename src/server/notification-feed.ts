@@ -66,7 +66,7 @@ export async function ministryFeed(db: Database, user: string, workspace: string
     orNone(async () => (await listDocNotices(db, user, tenant)).items.map((item): FeedItem => ({ source: "doc", id: item.id, kind: item.kind, subject: item.docTitle, actorName: item.actorName,
       createdAt: item.createdAt, unread: !item.readAt, href: `${root}/docs/${item.docId}${item.pageId ? `?page=${item.pageId}` : ""}` }))),
     orNone(async () => (await listApprovalNotices(db, user, tenant, socialRouteDeps())).notices.map((item): FeedItem => ({ source: "social", id: item.id, kind: item.kind, subject: null, actorName: null,
-      createdAt: item.createdAt, unread: !item.read, href: item.kind === "release_failed" ? `${root}/social/accounts` : item.kind === "requested" ? `${root}/social/planner?view=calendar&waiting=1` : `${root}/social/publish` }))),
+      createdAt: item.createdAt, unread: !item.read, href: item.kind === "release_failed" ? `${root}/social/accounts` : item.kind === "requested" ? `${root}/social/planner?view=calendar&waiting=1&approval=${item.approvalId}` : `${root}/social/publish` }))),
     orNone(async () => (await referralNotices(db, user, tenant) as { id: string; referralId: string; kind: string; createdAt: string; readAt: string | null }[] | null ?? []).map((item): FeedItem => ({
       source: "referral", id: item.id, kind: item.kind, subject: null, actorName: null, createdAt: new Date(item.createdAt).toISOString(), unread: !item.readAt, href: `${root}/connect/referrals/${item.referralId}` }))),
     // Changes to events the person is registered for in this ministry.
