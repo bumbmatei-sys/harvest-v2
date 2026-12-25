@@ -10319,7 +10319,13 @@
         "thumb-hills": "Hills, small",
         "thumb-seedling": "Seedling, small",
         "thumb-fields": "Wheat, small"
-      }
+      },
+      "moveUp": "Move {label} up",
+      "moveDown": "Move {label} down",
+      "copyPart": "Copy {label}",
+      "editPart": "Edit {label}",
+      "edit": "Edit",
+      "addBelow": "Add a block below"
     },
     "defaults": {
       "title": "'{{ministryName}}'",

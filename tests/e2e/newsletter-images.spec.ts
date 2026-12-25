@@ -53,11 +53,11 @@ async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
 const preview = (page: Page) => page.frameLocator('iframe[title="Email preview"]').first();
 const picker = (page: Page, scope: string) => page.locator(`[data-image-picker="${scope}"]`);
 const partDrawer = (page: Page) => page.locator('[data-editor-drawer="part"]');
-const openCover = (page: Page) => page.locator("[data-add-cover], [data-email-canvas] > div:first-child [data-canvas-picture]").first().click();
+const openCover = (page: Page) => page.locator("[data-add-cover], [data-email-canvas] > div:first-of-type [data-canvas-picture]").first().click();
 /** Taps a part and opens its fields from the toolbar. */
 async function options(page: Page, type: string, name: string) {
   await page.locator(`[data-email-canvas] li[data-block-type="${type}"]`).click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: `${name}: all options` }).click();
+  await page.getByRole("button", { name: `Edit ${name}` }).click();
 }
 
 test("newsletter images: cover, image block, library, alt rule, video thumbnail, errors and persistence", async ({ page }) => {

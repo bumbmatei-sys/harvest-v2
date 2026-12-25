@@ -76,15 +76,16 @@ test("typing during a slow save is kept, and a deleted part comes back with Undo
   });
   await page.goto(url);
   const heading = part(page, "hero").getByRole("textbox", { name: "Heading" });
+  await part(page, "hero").click({ position: { x: 2, y: 2 } });
   const saving = page.waitForRequest((r) => r.method() === "PATCH" && r.url().includes("/newsletter/campaigns/"));
   await heading.fill("First words");
   await saving;
   await heading.fill("First words, then more");
-  await expect(heading).toHaveValue("First words, then more");
+  await expect(heading).toHaveText("First words, then more");
   await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("First words, then more");
   slow = false;
   await saved(page);
-  await expect(heading).toHaveValue("First words, then more");
+  await expect(heading).toHaveText("First words, then more");
 
   await part(page, "verse").click({ position: { x: 4, y: 4 } });
   await page.getByRole("button", { name: "Delete Verse" }).click();
@@ -215,7 +216,7 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
 
   // The heading without a picture: the editor's panel has the sent email's colour.
   await page.goto(url);
-  const colour = await page.locator("[data-hero-panel]").first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  const colour = await page.locator("[data-email-canvas] .em-hero").first().evaluate((node) => getComputedStyle(node).backgroundColor);
   await page.getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: /^See it as/ }).click();
   const sentHero = page.frameLocator('[data-editor-drawer=reader] iframe').locator(".em-hero").first();
@@ -277,7 +278,7 @@ test("on a phone, Back closes the drawer on top and never leaves the editor", as
   await more(/^Templates/); await back("templates");
   await page.locator("[data-add-cover]").click(); await back("cover");
   await part(page, "verse").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Verse: all options" }).click(); await back("part");
+  await page.getByRole("button", { name: "Edit Verse" }).click(); await back("part");
   await page.locator("[data-next]").click(); await back("send");
   for (const [row, name] of [["send-when", "when"], ["send-audience", "audience"], ["send-reader", "reader"]] as const) {
     await page.locator("[data-next]").click();

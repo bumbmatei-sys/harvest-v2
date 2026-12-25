@@ -7,12 +7,12 @@ import type { Row, RowColor, RowIcon } from "./schema";
 export const rowIconFiles: Record<RowIcon, string> = { check: "icon-check.png", pin: "icon-pin.png", person: "icon-person.png", people: "icon-people.png", heart: "icon-heart.png", book: "icon-book.png", bowl: "icon-bowl.png", box: "icon-box.png", home: "icon-home.png" };
 export const rowColours: Record<RowColor, string> = { green: K.tileGreen, orange: K.tileOrange, violet: K.tileViolet, teal: K.tileTeal, blue: K.tileBlue };
 
-type Tools = Pick<EmailKit, "font" | "ink" | "muted" | "table" | "card" | "line" | "merge" | "esc" | "multiline" | "link" | "pictureOf" | "alt" | "asset">;
+type Tools = Pick<EmailKit, "font" | "ink" | "muted" | "table" | "card" | "line" | "edit" | "merge" | "esc" | "multiline" | "link" | "pictureOf" | "alt" | "asset">;
 
 /** The arrow of a row that opens something. */
 const chevron = "\u203a";
 
-export function rowTiles({ font, ink, muted, table, card, line, merge, esc, multiline, link, pictureOf, alt, asset }: Tools) {
+export function rowTiles({ font, ink, muted, table, card, line, edit, merge, esc, multiline, link, pictureOf, alt, asset }: Tools) {
   const box = (background: string, inner: string, extra = "") => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td align="center" valign="middle" width="48" height="52" bgcolor="${background}" style="width:48px;height:52px;border-radius:14px;background:${background};color:${K.white};font-family:${font};text-align:center;${extra}">${inner}</td></tr></table>`;
   /** The red day tile, from a written date ("Sun 27", "Saturday, January 9"); a plain calendar mark when it names no day. */
   function dayTile(date: string) {
@@ -34,10 +34,10 @@ export function rowTiles({ font, ink, muted, table, card, line, merge, esc, mult
     if (!shown.length) return { html: "", text: "" };
     const text: string[] = [];
     const inner = shown.map((item, index) => {
-      const url = link(item.url), tile = front(item, icons), title = esc(item.title);
+      const url = link(item.url), tile = front(item, icons), title = esc(item.title), at = items.indexOf(item);
       text.push([[item.front === "date" ? merge(item.day ?? "") : "", merge(item.title), merge(item.detail ?? "")].filter(Boolean).join(" · "), url].filter(Boolean).join(": "));
-      const name = `<p class="em-ink" style="${line(16.5, 21, 600, ink, "letter-spacing:-0.01em")}">${url ? `<a href="${esc(url)}" class="em-ink" style="color:${ink};text-decoration:none">${title}</a>` : title}</p>`;
-      const detail = item.detail?.trim() ? `<p class="em-muted" style="${line(14.5, 20, 400, muted, "margin-top:2px")}">${multiline(item.detail)}</p>` : "";
+      const name = `<p class="em-ink"${edit(`items.${at}.title`)} style="${line(16.5, 21, 600, ink, "letter-spacing:-0.01em")}">${url ? `<a href="${esc(url)}" class="em-ink" style="color:${ink};text-decoration:none">${title}</a>` : title}</p>`;
+      const detail = item.detail?.trim() ? `<p class="em-muted"${edit(`items.${at}.detail`)} style="${line(14.5, 20, 400, muted, "margin-top:2px")}">${multiline(item.detail)}</p>` : "";
       const arrow = arrows && url ? `<td width="20" valign="middle" style="padding:0 16px 0 0"><a href="${esc(url)}" class="em-muted" style="font-family:${font};font-size:22px;color:${muted};text-decoration:none">${chevron}</a></td>` : "";
       // The line between stops short of what stands in front.
       const rule = index ? `<tr><td colspan="3" style="font-size:0;line-height:0;padding:0 16px 0 ${tile.width ? tile.width + 30 : 18}px">${table(`<tr><td class="em-rule" style="border-top:1px solid ${K.line};font-size:0;line-height:0;height:1px">&nbsp;</td></tr>`)}</td></tr>` : "";

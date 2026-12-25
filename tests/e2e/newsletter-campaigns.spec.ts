@@ -36,7 +36,7 @@ const part = (page: Page, type: string) => canvas(page).locator(`li[data-block-t
 /** Taps a part and opens its fields from the toolbar. */
 async function options(page: Page, type: string, name: string) {
   await part(page, type).click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: `${name}: all options` }).click();
+  await page.getByRole("button", { name: `Edit ${name}` }).click();
 }
 
 test("campaigns: templates, block editor, brand kit, preview, test send and the Send step", async ({ page }) => {
@@ -87,7 +87,8 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   if (process.env.HARVEST_SHELL_MODES !== "disabled") await expect(page.getByRole("link", { name: "Back to campaigns" })).toBeVisible();
   await expect(row(page, "mail")).toContainText("Weekly update");
   expect(await order(page)).toEqual(["header", "hero", "text", "signoff", "title", "events", "verse", "title", "articles", "giving", "social", "footer"]);
-  await expect(part(page, "hero").getByRole("textbox", { name: "Heading" })).toHaveValue("A new year, begun together");
+  await part(page, "hero").click({ position: { x: 2, y: 2 } });
+  await expect(part(page, "hero").getByRole("textbox", { name: "Heading" })).toHaveText("A new year, begun together");
   await shoot(page, "write");
 
   // Add (More), move with the buttons and the keyboard, undo.
@@ -114,6 +115,7 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await row(page, "mail").click();
   await page.getByRole("textbox", { name: "Subject", exact: true }).fill("Grace news this week");
   await page.keyboard.press("Escape");
+  await part(page, "hero").click({ position: { x: 2, y: 2 } });
   await part(page, "hero").getByRole("textbox", { name: "Heading" }).fill("Hello from <b>Grace</b>");
   await options(page, "hero", "Picture card");
   await page.getByLabel("Button link").fill("http://insecure.test");

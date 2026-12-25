@@ -268,7 +268,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     {!phone && <EditorRow id="when" icon={Clock} tone="violet" title={r("when")} sub={chosenTime ? formatScheduled(chosenTime.at, timeZone, locale) : r("chooseBefore")} onClick={locked ? undefined : () => setPanel("when")} />}
   </div>;
   const canvas = <EmailCanvas tenantId={tenantId} doc={draft.doc} firstName={t("preview.firstName")} ministryName={ministryName} selected={selected} onSelect={setSelected} onPatch={patchPart} onRemove={removePart}
-    onReorder={(from, to) => changeBlocks((list) => moveBlock(list, from, to))} onOpenPart={(id) => setPanel({ part: id })} onPicture={(id) => setPanel(id === COVER ? { picture: COVER } : { part: id })} disabled={locked} grip={!phone} toolsHidden={panel !== null} />;
+    onMove={movePart} onCopy={copyPart} onAdd={() => { if (phone) setPanel("add"); else document.querySelector<HTMLElement>("[data-add-tiles] button")?.focus(); }} onReorder={(from, to) => changeBlocks((list) => moveBlock(list, from, to))} onOpenPart={(id) => setPanel({ part: id })} onPicture={(id) => setPanel(id === COVER ? { picture: COVER } : { part: id })} disabled={locked} grip={!phone} toolsHidden={panel !== null} />;
   const menu = <DropdownMenu>
     <DropdownMenuTrigger asChild><PhoneRoundButton label={r("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56">

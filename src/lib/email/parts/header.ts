@@ -18,7 +18,7 @@ export const header = definePart(z.object({ ...base, type: z.literal("header"), 
       : block.showLogo && initials ? kit.circle(36, deep(kit.primary), K.white, initials) : "";
     const day = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(kit.sentOn);
     // Beside its logo or initials the name is in ink, as drawn; without a mark it carries the ministry's colour itself.
-    const name = `<span class="${mark ? "em-ink" : "em-brand"}" style="font-family:${kit.font};font-size:16px;font-weight:600;letter-spacing:-0.01em;color:${mark ? kit.ink : kit.colorText}">${kit.esc(title)}</span>`;
+    const name = `<span class="${mark ? "em-ink" : "em-brand"}"${kit.edit("title")} style="font-family:${kit.font};font-size:16px;font-weight:600;letter-spacing:-0.01em;color:${mark ? kit.ink : kit.colorText}">${kit.esc(title)}</span>`;
     const cells = block.align === "center"
       ? `<td align="center" style="padding:8px 4px 16px">${mark ? `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">${mark}</td></tr></table>` : ""}<div style="padding-top:8px">${name}</div></td>`
       : `${mark ? `<td width="47" valign="middle" style="padding:8px 0 16px 4px">${mark}</td>` : ""}<td valign="middle" style="padding:8px 0 16px 0">${name}</td><td valign="middle" align="right" style="padding:8px 4px 16px"><span class="em-muted" style="font-family:${kit.font};font-size:14px;color:${kit.muted};white-space:nowrap">${day}</span></td>`;

@@ -22,7 +22,9 @@ export type RenderContext = { preheader?: string | null; firstName?: string; min
   /** Send path only, when the ministry counts link clicks: maps a content link to its redirect address. Never applied to the unsubscribe or image addresses. */
   track?: (url: string) => string;
   /** Adds the footer line saying the ministry counts link clicks. */
-  clicksCounted?: boolean };
+  clicksCounted?: boolean;
+  /** The editor's canvas: texts carry the field they come from, and only the light look is drawn. */
+  editing?: boolean };
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clamp = (hex: string, fallback: string) => /^#[0-9a-f]{6}$/i.test(hex) ? hex : fallback;
@@ -52,18 +54,20 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const table = (rows: string, attrs = "", style = "") => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${attrs} style="border-collapse:separate;${style}">${rows}</table>`;
   const card = (inner: string, margin = "0 0 14px") => fullRow(table(`<tr><td class="em-card" bgcolor="${K.white}" style="background:${K.white};border-radius:22px;box-shadow:${K.shadow};overflow:hidden">${inner}</td></tr>`, "", `margin:${margin}`));
   const line = (size: number, height: number, weight = 400, colour: string = ink, extra = "") => `margin:0;font-family:${font};font-size:${size}px;line-height:${height}px;font-weight:${weight};color:${colour};${extra}`;
-  const p = (value: string, style: string, classes = "em-ink") => value.trim() ? `<p class="${classes}" style="${style}">${multiline(value)}</p>` : "";
+  const edit = (field: string) => context.editing ? ` data-edit="${escapeHtml(field)}"` : "";
+  const p = (value: string, style: string, classes = "em-ink", field?: string) => value.trim() ? `<p class="${classes}"${field ? edit(field) : ""} style="${style}">${multiline(value)}</p>` : "";
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
   const circle = (size: number, background: string, colour: string, words: string, classes = "") => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="${classes}" align="center" valign="middle" width="${size}" height="${size}" bgcolor="${background}" style="width:${size}px;height:${size}px;border-radius:${size / 2}px;background:${background};color:${colour};font-family:${font};font-size:${size > 40 ? 15 : 13}px;font-weight:700;text-align:center">${escapeHtml(words)}</td></tr></table>`;
 
   /** Outlook-safe button: a VML round rectangle for Outlook, a padded anchor everywhere else. */
-  function button(label: string, href: string, align: "center" | "left" = "center"): Part {
-    const url = link(href), labelText = merge(label).trim();
+  function button(label: string, href: string, field?: string, align: "center" | "left" = "center"): Part {
+    // In the editor a button shows as soon as it has words, with or without its link.
+    const url = link(href) ?? (context.editing ? "https://example.invalid/" : null), labelText = merge(label).trim();
     if (!url || !labelText) return { html: "", text: "" };
     const solid = brand.buttonStyle === "solid", textColor = solid ? onColor(fill) : linkText, arc = Math.min(50, Math.round(radius / 0.44));
     const html = `<table role="presentation" class="em-btn" cellpadding="0" cellspacing="0" border="0"${align === "center" ? ' align="center"' : ""} width="260" style="width:260px;margin:${align === "center" ? "0 auto" : "0"}"><tr><td align="center"${solid ? ` bgcolor="${fill}"` : ""} class="em-button${solid ? "" : " em-line"}" style="border-radius:${radius}px;border:2px solid ${fill};background:${solid ? fill : "transparent"}">`
       + `<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeHtml(url)}" style="height:54px;v-text-anchor:middle;width:260px" arcsize="${arc}%" strokecolor="${fill}" ${solid ? `fillcolor="${fill}"` : 'filled="f"'}><w:anchorlock/><center style="color:${textColor};font-family:${font};font-size:16px;font-weight:bold">${escapeHtml(labelText)}</center></v:roundrect><![endif]-->`
-      + `<!--[if !mso]><!--><a href="${escapeHtml(url)}" target="_blank"${solid ? "" : ' class="em-brand"'} style="display:block;padding:14px 24px;font-family:${font};font-size:17px;line-height:22px;font-weight:600;color:${textColor};text-decoration:none;border-radius:${radius}px">${escapeHtml(labelText)}</a><!--<![endif]-->`
+      + `<!--[if !mso]><!--><a href="${escapeHtml(url)}" target="_blank"${solid ? "" : ' class="em-brand"'} ${field ? edit(field) : ""} style="display:block;padding:14px 24px;font-family:${font};font-size:17px;line-height:22px;font-weight:600;color:${textColor};text-decoration:none;border-radius:${radius}px">${escapeHtml(labelText)}</a><!--<![endif]-->`
       + `</td></tr></table>`;
     return { html, text: `${labelText}: ${url}` };
   }
@@ -86,15 +90,15 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const image: EmailKit["image"] = (url, altHtml, width, attrs = "", style = "") => `<img${attrs ? ` ${attrs}` : ""} src="${url}" alt="${altHtml}" width="${width}" style="display:block;width:100%;max-width:100%;height:auto;border:0${style ? `;${style}` : ""}">`;
 
   /** A person under a letter or a quote: their picture or initials, name and role. */
-  function person(name: string, role: string, picture: string | null, onSoft: boolean, color?: AvatarColor) {
+  function person(name: string, role: string, picture: string | null, onSoft: boolean, color?: AvatarColor, nameField = "name") {
     if (!name.trim() && !role.trim()) return "";
     const letters = initials(merge(name));
     const face = picture ? `<img src="${escapeHtml(picture)}" alt="" width="46" height="46" style="display:block;width:46px;height:46px;object-fit:cover;border-radius:23px;border:0">`
       : !letters ? "" : color ? circle(46, onSoft ? K.white : K.avatar[color].soft, K.avatar[color].ink, letters, onSoft ? "" : `em-pa-${color}`)
         : circle(46, onSoft ? K.white : soft, readable(primary, onSoft ? K.white : soft), letters, onSoft ? "" : "em-soft em-onsoft");
-    return table(`<tr>${face ? `<td width="58" valign="middle">${face}</td>` : ""}<td valign="middle">${p(name, line(16.5, 21, 600))}${p(role, line(14.5, 20, 400, muted), "em-muted")}</td></tr>`, "", "margin:4px 0 0");
+    return table(`<tr>${face ? `<td width="58" valign="middle">${face}</td>` : ""}<td valign="middle">${p(name, line(16.5, 21, 600), "em-ink", nameField)}${p(role, line(14.5, 20, 400, muted), "em-muted", "role")}</td></tr>`, "", "margin:4px 0 0");
   }
-  const rows = rowTiles({ font, ink, muted, table, card, line, merge, esc, multiline, link, pictureOf, alt, asset });
+  const rows = rowTiles({ font, ink, muted, table, card, line, edit, merge, esc, multiline, link, pictureOf, alt, asset });
   /** Words over a picture, readable with pictures off: the cell's own dark colour is behind them. */
   function overPicture(url: string | null, height: number, corners: number, label: string, inner: string, classes: string) {
     const address = url ? escapeHtml(url.replace(/['"()\\;\s<>{}]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"))) : "";
@@ -143,9 +147,9 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   }
 
   const kit: EmailKit = {
-    font, ink, muted, primary, fill, colorText, soft, linkText, preview: Boolean(context.preview), sentOn: context.sentOn ?? new Date(),
+    font, ink, muted, primary, fill, colorText, soft, linkText, preview: Boolean(context.preview), editing: Boolean(context.editing), sentOn: context.sentOn ?? new Date(),
     afterCard: () => ["hero", "events", "facts", "articles", "prayer", "giving", "event", "imageText"].includes(kit.before ?? ""),
-    merge, esc, multiline, line, p, fullRow, table, card, button, link, source, pictureOf, asset, alt, image,
+    merge, edit, esc, multiline, line, p, fullRow, table, card, button, link, source, pictureOf, asset, alt, image,
     logo: brand.logoUrl ? httpsUrl(brand.logoUrl) : null, initials, circle, person, rows: (items: readonly Row[], arrows: boolean) => rows(items, arrows, rowIconFiles), overPicture, rich,
   };
 
@@ -175,5 +179,5 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
     + `<body class="em-bg" style="margin:0;padding:0;background:${canvas}">${hidden}<table role="presentation" class="em-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${canvas}" style="background:${canvas}"><tr><td class="em-outer" align="center" style="padding:20px 16px 10px">`
     + `<table role="presentation" class="em-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;text-align:left">${rendered.map(p => p.html).join("")}${footerHtml}</table></td></tr></table></body></html>`;
   const text = [preheader, ...rendered.map(p => p.text), footerText].filter(Boolean).join("\n\n").trim();
-  return { html, text, headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } };
+  return { html, text, css: css.slice(0, css.indexOf("@media (prefers-color-scheme:dark)")), canvas, font, footer: footerHtml, parts: rendered.map((part) => part.html), headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } };
 }
