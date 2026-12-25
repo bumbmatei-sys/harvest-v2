@@ -16,6 +16,8 @@ export function usePlanLines() {
       t("unlimited"),
       limits.activeEvents === "unlimited" ? t("contentUnlimited") : t("content", { count: n("activeEvents") }),
       communities(), t("newsletter", { count: n("newsletterSends") }), social(), files,
+      // Sold with the plan, not built yet.
+      ...(features.websiteBuilder ? [t("websiteSoon")] : []), ...(features.customDomain ? [t("domainSoon")] : []),
     ];
   };
 }
