@@ -3,8 +3,11 @@ import { hc13Fixture } from "./hc13-fixture";
 import { answerMinistryQuestion, askFollowUpOffer, followUpOffers, myMinistryQuestions } from "../../src/server/follow-up-offers";
 import { assignFollowUpCase, planFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
 import { setCampaignArchived } from "../../src/server/campaign-wizard";
+import { inviteToServe } from "../../src/server/serving";
+import { listWaiting } from "../../src/server/waiting";
 
 vi.mock("server-only", () => ({}));
+process.env.BETTER_AUTH_SECRET ||= "synthetic-serving-test-secret-0123456789";
 let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
 beforeAll(async () => { ctx = await hc13Fixture({ migrationOwner: true }); }, 240_000);
 afterAll(async () => { vi.unstubAllEnvs(); await ctx?.f.close(); });
@@ -149,4 +152,26 @@ it("keeps a No against an older yes that is written down afterwards", async () =
   finally { await ctx.f.admin.query("alter table contact_consents enable trigger user"); }
   expect((await followUpOffers(db(), "d-owner", ctx.tenantA, older.caseId)).canAsk).toBe(false);
   expect(await status(ask(older.caseId))).toBe(409);
+});
+
+it("lists what is waiting for an answer, each kind only for who may already see it", async () => {
+  const c = await claimed("offer-person-8"), group = await community("Waiting Fellowship");
+  await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  await ctx.f.admin.query("insert into workspace_invitations (tenant_id, email, role, token_hash, created_by) values ($1,'waiting-staff@example.invalid','member',repeat('b',64),'d-owner')", [ctx.tenantA]);
+  const team = (await ctx.f.admin.query("insert into volunteer_roles (tenant_id, name, department) values ($1,'Waiting team','volunteers') returning id", [ctx.tenantA])).rows[0].id as string;
+  await inviteToServe(db(), "d-owner", ctx.tenantA, { roleId: team, email: "waiting-helper@example.invalid" }, async () => {});
+  const about = async (user: string) => (await listWaiting(db(), user, ctx.tenantA)).filter((row) => ["Waiting Fellowship", "Waiting team", ""].includes(row.about)).map((row) => [row.kind, row.name]);
+  const contact = (await ctx.f.admin.query("select name from contacts where id=$1", [c.contactId])).rows[0].name as string;
+  expect(await about("d-owner")).toEqual([["serving", "waiting-helper@example.invalid"], ["team", "waiting-staff@example.invalid"], ["question", contact]]);
+  // A member who does not look after the case sees none of it; after it is theirs, only the question.
+  expect(await about("d-member")).toEqual([]);
+  await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "awaiting_assignment", version: 1 });
+  await assignFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { assigneeId: "d-member", version: 2 });
+  expect((await about("d-member")).map(([kind]) => kind)).toEqual(["question"]);
+  expect(await about("d-viewer")).toEqual([]);
+  expect(await about("d-other")).toEqual([]);
+  // An answer ends the wait.
+  const [question] = await myMinistryQuestions(db(), "offer-person-8");
+  await answerMinistryQuestion(db(), "offer-person-8", { id: question.id, yes: false });
+  expect((await about("d-owner")).map(([kind]) => kind)).toEqual(["serving", "team"]);
 });

@@ -180,6 +180,7 @@
     "ministrySettings": "Ministry settings",
     "communities": "Communities",
     "followUp": "Follow-up",
+    "waiting": "Waiting",
     "connect": "Connect",
     "qrAndLinks": "QR codes and links",
     "responses": "Responses",
@@ -19693,6 +19694,32 @@
     "kindMinistry": "Ministry",
     "kindMissionary": "Missionary",
     "kindIn": "{kind} in {city}"
+  },
+  "Waiting": {
+    "title": "Waiting",
+    "search": "Search people",
+    "filter": "Filter",
+    "all": "All",
+    "since": "since {date}",
+    "aboutSince": "{about}, since {date}",
+    "unnamed": "Follow-up request",
+    "empty": "Nobody is waiting",
+    "noMatch": "Nobody by that name",
+    "tabsLabel": "Connections",
+    "tabs": {
+      "followUp": "Follow-up",
+      "links": "Links",
+      "responses": "Responses",
+      "waiting": "Waiting",
+      "referrals": "Referrals"
+    },
+    "kinds": {
+      "serving": "Serving",
+      "invitation": "Invitation",
+      "question": "Question",
+      "referral": "Referral",
+      "team": "Team"
+    }
   },
   "AutomaticSteps": {
     "steps": {

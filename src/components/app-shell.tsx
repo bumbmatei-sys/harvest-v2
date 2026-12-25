@@ -61,7 +61,7 @@ import { HarvestLogo } from "@/components/brand/harvest-logo";
 type Workspace = { tenantId: string; name: string; role: string; audience?: Audience | null; timeZone?: string; memberCount?: number };
 /** Optional header composition: page actions and a page-level search field. Both are empty unless a page supplies them. */
 export type AppShellHeaderSlots = { actions?: React.ReactNode; search?: React.ReactNode };
-const namedPhonePages: ReadonlySet<string> = new Set(["connectLinks", "referrals", "responses", "followUp", "ministers", "volunteers", "volunteersTeams", "volunteersRequests", "volunteersAvailability",
+const namedPhonePages: ReadonlySet<string> = new Set(["connectLinks", "referrals", "responses", "followUp", "waiting", "ministers", "volunteers", "volunteersTeams", "volunteersRequests", "volunteersAvailability",
   "fundraising", "gifts", "recurringGifts", "waysToGive", "receiptSettings", "discover", "ministryPage", "storeAccess", "storeAnalytics"]);
 
 function NavigationLink({ href, label, icon, active }: { href: string; label: string; icon: React.ReactNode; active: boolean }) {
