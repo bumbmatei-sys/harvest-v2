@@ -36,7 +36,7 @@ export function Heading({ id, children }: { id: string; children: React.ReactNod
 }
 
 /** What follows the thing itself on a course's and a product's page: the author, about, included, reviews, questions, the closing words and more from them. */
-export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teacher, quietReviews }: { /** Until someone has reviewed, no Reviews part: only the form, for who may write one. */ quietReviews?: boolean; slug: string; landing: PublicLanding; more: DiscoverCard[]; reviewForm?: React.ReactNode;
+export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teacher, quietReviews, moreClassName }: { /** The product page draws its own "More from" on a computer. */ moreClassName?: string; /** Until someone has reviewed, no Reviews part: only the form, for who may write one. */ quietReviews?: boolean; slug: string; landing: PublicLanding; more: DiscoverCard[]; reviewForm?: React.ReactNode;
   /** The about card shows its photo (not when the cover already swipes to it). */ aboutPhoto: boolean; /** The heading over the chosen author; a course calls them its teacher. */ teacher?: { heading: string; line: string } }) {
   const t = useTranslations("CoursePage"), l = useTranslations("CatalogLanding");
   const author = landing.shownAuthor ?? null, about = landing.about, hasAbout = Boolean(about.heading || about.body || about.photo);
@@ -70,7 +70,7 @@ export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teac
           </Accordion>
         </section>}
         {landing.cta.quote && <blockquote className={`${card} p-4 text-sm text-pretty italic`}>{landing.cta.quote}</blockquote>}
-        {more.length > 0 && <section aria-labelledby="course-more">
+        {more.length > 0 && <section aria-labelledby="course-more" className={moreClassName}>
           <Heading id="course-more">{t("more", { name: landing.host })}</Heading>
           <ul className={`${card} divide-y px-3`} data-course-more="">
             {more.map((entry) => <li key={entry.id}><Link href={entry.type === "community" ? `/communities/${entry.slug}` : publicPath(entry.type === "course" ? "course" : "download", entry.slug)} prefetch={false} className="flex min-h-16 items-center gap-3 py-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">

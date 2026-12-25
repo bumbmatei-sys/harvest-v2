@@ -11,7 +11,7 @@ import { nextCourseAfter } from "@/server/next-course";
 import { landingFiles, landingSample, publicLanding, publicOutline } from "@/server/catalog-landing";
 import { LookInside } from "@/components/catalog/landing/look-inside";
 import { ProductPage } from "@/components/catalog/product-page/product-page";
-import { discoverListingId, moreFromCreator } from "@/server/creator-page";
+import { discoverListingId, moreFromCreator, ministryPageHref } from "@/server/creator-page";
 import { CoursePage } from "@/components/catalog/course-page/course-page";
 import { CourseSaveButton } from "@/components/catalog/course-page/save-button";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
@@ -167,7 +167,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   }
   // A free product (founder drawing, 24 Dec 2026): one page for phone and computer in the course page's look. A priced one keeps the landing below.
   if (!paid) {
-    const [facts, others] = await Promise.all([landingFiles(getDb(), slug), moreFromCreator(getDb(), slug, { limit: "4" }).catch(missing)]);
+    const [facts, others, ministryHref] = await Promise.all([landingFiles(getDb(), slug), moreFromCreator(getDb(), slug, { limit: "4" }).catch(missing), ministryPageHref(getDb(), slug)]);
     let save: React.ReactNode;
     if (discoverGateOpen()) {
       const viewer = session?.user.id ?? null, listed = await discoverListingId(getDb(), slug).catch(() => null);
@@ -176,15 +176,16 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
         save = <CourseSaveButton type="product" id={listed} saved={kept.includes(`product:${listed}`)} signInHref={session ? null : `/sign-in?personal=1&next=${encodeURIComponent(`${here}?save=1`)}`} />;
       }
     }
-    const product = <ProductPage slug={slug} landing={landing} hasCover={Boolean(item.hasCover)} more={others?.items ?? []} link={`${appOrigin()}${here}`} backHref={base ?? "/discover"}
+    const product = <ProductPage slug={slug} ministryHref={ministryHref} landing={landing} hasCover={Boolean(item.hasCover)} more={others?.items ?? []} link={`${appOrigin()}${here}`} backHref={base ?? "/discover"}
       reviewForm={landing.viewer.canReview || landing.viewer.review ? <ReviewForm sheet row={!landing.reviews.length} slug={slug} initial={landing.viewer.review} signInHref={null} />
         : landing.reviews.length && !session ? reviewForm : undefined} signedIn={Boolean(session)} signInHref={signIn} facts={facts} owned={content ? content.files : null} save={save}
       lookInside={samplePages > 0 ? <LookInside slug={slug} pages={samplePages} /> : undefined} />;
     if (base) return <div className="min-w-0" data-catalog-ministry="">{product}</div>;
-    return <DiscoverFrame signedIn={Boolean(session)} tab={content ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
+    return <DiscoverFrame signedIn={Boolean(session)} tab={content ? "library" : "discover"} brand={brand} // Signed in, the computer page stands beside the side menu with no bar of its own (the drawing); signed out it keeps the public header.
+      pageHeader={session ? undefined : <LandingNav host={landing.host} signInHref={signIn} />}
       headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8"
       // One left and one right edge for the top bar, the page and the line at the foot.
-      footerClassName={session ? "max-lg:hidden lg:mx-6 lg:max-w-none lg:px-0!" : "max-lg:hidden lg:max-w-[69rem]! lg:px-0!"}
+      footerClassName={session ? "hidden" : "max-lg:hidden lg:max-w-[69rem]! lg:px-0!"}
       footer={<p>{l("byHost", { host: landing.host })}</p>}>
       {product}
     </DiscoverFrame>;

@@ -207,11 +207,11 @@ export async function landingSample(db: Database, slug: string) {
   return result.rows[0]?.data ?? [];
 }
 
-/** The type and size of each file of a published product, in the order its page lists them: the facts cards. Names and addresses are not part of it. */
+/** Each file of a published product in the order its page lists them: type, size, page count where known, and its name where a signed-out person may open the product. No addresses. */
 export async function landingFiles(db: Database, slug: string) {
   ensureEnabled();
   if (!slugSchema.safeParse(slug).success) return [];
-  const result = await db.transaction((tx) => tx.execute<{ data: { mime: string; size: number }[] }>(sql`select public.catalog_landing_files(${slug}) as data`));
+  const result = await db.transaction((tx) => tx.execute<{ data: { mime: string; size: number; name: string | null; pages: number | null }[] }>(sql`select public.catalog_landing_files(${slug}) as data`));
   return result.rows[0]?.data ?? [];
 }
 

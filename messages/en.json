@@ -20832,7 +20832,16 @@
     "readNow": "Read now",
     "samePeople": "From the same people",
     "share": "Share",
-    "savedLine": "{line}, saved offline"
+    "savedLine": "{line}, saved offline",
+    "pages": "{count, plural, one {# page} other {# pages}}",
+    "pagesWord": "pages",
+    "inside": "What is inside",
+    "yourFiles": "Your files",
+    "moreFrom": "More from {name}",
+    "moreKind": "{free, select, yes {Free {kind, select, course {course} community {community} other {resource}}} other {{kind, select, course {Course} community {Community} other {Resource}}}}",
+    "seePage": "See their page",
+    "savedOffline": "Saved offline",
+    "moreFiles": "Free, {count, plural, one {# file} other {# files}}"
   },
   "SignInSteps": {
     "brand": "Harvest",
