@@ -40,10 +40,10 @@ export default async function CommunityPointsPage({ params, searchParams }: { pa
   const report = await readCommunityPoints(db, me, tenantId, communityId, period).catch(denied);
   if (!report) return <AccessState />;
   const t = await getTranslations("CommunityPoints"), target = { tenantId, communityId }, base = communityPointsHref(tenantId, communityId);
-  // Wide screens: the title row with the settings button. Phones: the title stays for screen readers only (out of the layout, so the content starts
-  // right under the top bar) and the settings button is a round 44px button at the top right of the bar, beside the shell's back button.
+  // Wide screens: the title row with the settings button. Phones: the title is in the top bar beside Back, and the settings button is a round 44px
+  // button at its end.
   const heading = <div className="flex flex-wrap items-end justify-between gap-3 max-lg:sr-only">
-    <div className="min-w-0"><h1 data-phone-untitled className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="text-muted-foreground hidden text-sm lg:block">{community.name}</p></div>
+    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="text-muted-foreground hidden text-sm lg:block">{community.name}</p></div>
     {report.settings.enabled && tab === "leaderboard" && <PointsSettingsDialog target={target} settings={report.settings} trigger={<Button variant="outline" className="max-lg:hidden"><Settings2 aria-hidden="true" />{t("host.settings")}</Button>} />}
   </div>;
   const bar = report.settings.enabled && <ShellHeaderPortal><div className="ms-auto lg:hidden">

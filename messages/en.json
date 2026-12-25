@@ -4965,7 +4965,7 @@
     "title": "Moderation",
     "tabs": {
       "reports": "Reports",
-      "held": "Held",
+      "held": "To approve",
       "members": "Members",
       "appeals": "Appeals",
       "history": "History"
@@ -5025,16 +5025,16 @@
       "contributor": "Contributor",
       "member": "Member"
     },
-    "banned": "Banned",
+    "banned": "Removed",
     "mutedUntil": "Muted until {date}",
     "active": "Active",
     "actionsFor": "Actions for {name}",
     "mute": "{days, plural, one {Mute for # day} other {Mute for # days}}",
     "unmute": "Unmute",
-    "ban": "Ban",
-    "unban": "Unban",
-    "banTitle": "Ban {name}?",
-    "banConsequence": "They lose access to this community and can't rejoin until unbanned.",
+    "ban": "Remove from community",
+    "unban": "Allow back",
+    "banTitle": "Remove {name} from the community?",
+    "banConsequence": "They lose access to this community and can't rejoin until you allow them back.",
     "cancel": "Cancel",
     "host": "Host",
     "action": "Action",
@@ -5050,8 +5050,8 @@
       "held_reject": "Rejected held item",
       "mute": "{days, plural, one {Muted for # day} other {Muted for # days}}",
       "unmute": "Unmuted",
-      "ban": "Banned",
-      "unban": "Unbanned",
+      "ban": "Removed from community",
+      "unban": "Allowed back",
       "warn": "Warned",
       "appeal_approve": "Approved appeal",
       "appeal_decline": "Declined appeal"
@@ -5066,7 +5066,7 @@
     "appealMessage": "Message",
     "appealTitle": "Review appeal",
     "appealReply": "Reply",
-    "approveAppeal": "Approve and unban",
+    "approveAppeal": "Approve and allow back",
     "declineAppeal": "Decline",
     "appealStatus": {
       "open": "Open",
@@ -5093,7 +5093,18 @@
     "reportedWhen": "{reason}, reported {when}",
     "openCount": "Open, {count}",
     "done": "Done",
-    "emptyDone": "Nothing decided yet"
+    "emptyDone": "Nothing decided yet",
+    "where": "{place}, {when}",
+    "reportBadge": "{reason}, {count, plural, one {# report} other {# reports}}",
+    "decided": "Decided",
+    "sendWarning": "Send a warning",
+    "sendWarningDetail": "{name} reads your words",
+    "muteTitle": "Mute",
+    "muteDetail": "{name} can read, not write",
+    "removeDetail": "{name} can write an appeal",
+    "joined": "Joined {date}.",
+    "warnedBefore": "{count, plural, =0 {No warnings before.} one {One warning before.} other {# warnings before.}}",
+    "hostsOnly": "Only moderators see this."
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
@@ -18221,7 +18232,7 @@
       "insideChat": "Everyday conversation",
       "insideChatDesc": "Channels and prayer requests",
       "insideForum": "Stories and discussions",
-      "insideEvents": "Gather together",
+      "insideEvents": "Events",
       "insideLearning": "Learning and resources",
       "host": "Host",
       "moderator": "Moderator"
@@ -18229,8 +18240,7 @@
     "saveFailed": "Could not save. Try again.",
     "profileLine": "{role} · {name}",
     "events": {
-      "title": "Gather together",
-      "subtitle": "Make room for connection.",
+      "title": "Events",
       "filter": "Events",
       "upcoming": "Upcoming",
       "goingChip": "Going · {count}",
@@ -18289,7 +18299,6 @@
     "products": {
       "title": "Products",
       "manage": "Manage",
-      "subtitle": "Learn and grow with {name}.",
       "search": "Search products",
       "types": "Product type",
       "kinds": {

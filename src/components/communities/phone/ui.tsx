@@ -2,7 +2,7 @@
 /** Primitives for the community phone screens (founder mockup, docs/design/communities-phone/community-reference.html): its icon set, avatars and bottom sheet. Styles: community-phone.css. */
 import * as React from "react";
 import Link from "next/link";
-import { Dialog } from "radix-ui";
+import { PhoneSheet as SharedSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import "./community-phone.css";
 import { cn } from "@/lib/utils";
 import { memberInitials } from "@/lib/community-members";
@@ -66,19 +66,11 @@ export function Empty({ icon = "chat", title, desc }: { icon?: IconName; title: 
   return <div className="cp-card cp-empty"><Ic name={icon} /><h3 className="cp-h3">{title}</h3>{desc && <p className="cp-p">{desc}</p>}</div>;
 }
 
-/** The mockup's bottom sheet (24px top radius, handle, title and close) on the shared dialog primitive, so focus, Escape and the scroll lock come with it. */
+/** A community drawer: the shared phone sheet (centred title, round X; a centred window from 1024px) holding the community screens' own rows. */
 export function PhoneSheet({ open, onOpenChange, title, closeLabel, children, full }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; closeLabel: string; children: React.ReactNode; full?: boolean }) {
-  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="cp cp-shade" />
-      <Dialog.Content className={cn("cp cp-sheet", full && "cp-sheetFull")} aria-describedby={undefined}>
-        <div className="cp-handle" aria-hidden="true" />
-        <div className="cp-between cp-sheetHead">
-          <Dialog.Title className="cp-h2">{title}</Dialog.Title>
-          <Dialog.Close className="cp-btn cp-icon" aria-label={closeLabel}><Ic name="close" /></Dialog.Close>
-        </div>
-        {children}
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>;
+  return <SharedSheet open={open} onOpenChange={onOpenChange}>
+    <PhoneSheetContent title={title} closeLabel={closeLabel} className={cn("overflow-y-auto", full && "h-[91dvh] max-h-[91dvh]")}>
+      <div className="cp cp-sheetBody">{children}</div>
+    </PhoneSheetContent>
+  </SharedSheet>;
 }

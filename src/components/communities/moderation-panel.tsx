@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMoment } from "@/components/reader-zone";
-import { ChevronRight, FileText, Flag, History, Hourglass, MessageCircle, MoreHorizontal, Scale, Search, User, Users, type LucideIcon, MessageSquareWarning, Clock, Volume2, UserX, UserCheck } from "lucide-react";
+import { ChevronRight, FileText, Flag, History, Hourglass, MessageCircle, MoreHorizontal, Scale, Search, User, Users, type LucideIcon, MessageSquareWarning, Clock, Volume2, UserX, UserCheck, Check, Trash2 } from "lucide-react";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useCrmRequest } from "@/components/crm/request";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -18,7 +19,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { ChipRow } from "@/components/discover/discover-chips";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -29,6 +29,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { canActOn, canDecideAppeal, communityRank, moderationLimits, muteDays } from "@/lib/moderation";
 import type { AppealItem, HeldItem, HistoryEntry, ModerationMember, QueueItem } from "@/server/community-moderation";
 import { DmReportSheet, type DmReport } from "./dm-report-sheet";
+import { moderationCard, PhoneAnswer, PhoneItemCard, PhoneMemberRow, PhoneMemberSheet } from "./moderation-phone";
 import { EditHistory } from "./edit-history";
 
 import type { ChatHeld } from "@/lib/chat-view";
@@ -38,7 +39,7 @@ type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held:
 /** C12a: the hosts' moderation page. Studio Admin style: tabs, tables, a review sheet and row menus. */
 export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members, history, appeals, dmReports = [] }: Props) {
   const t = useTranslations("Moderation"), ks = useTranslations("CommunityScreens.moderation"), format = useFormatter(), moment = useMoment(), request = useCrmRequest(), router = useRouter();
-  const [heldSource, setHeldSource] = useState("forum"), [done, setDone] = useState(false), [dmReviewing, setDmReviewing] = useState<string | null>(null);
+  const [heldSource, setHeldSource] = useState("forum"), phone = useMediaQuery("(max-width: 767.98px)"), [acting, setActing] = useState<string | null>(null), [dmReviewing, setDmReviewing] = useState<string | null>(null);
   const [tab, setTab] = useState("reports"), [reviewing, setReviewing] = useState<string | null>(null), [search, setSearch] = useState("");
   const [banning, setBanning] = useState<ModerationMember | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [warning, setWarning] = useState<ModerationMember | null>(null), [warnReason, setWarnReason] = useState("");
@@ -88,26 +89,48 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   const tiles: Record<string, { icon: LucideIcon; tone: PhoneTone }> = { dm: { icon: MessageCircle, tone: "rose" }, post: { icon: FileText, tone: "orange" }, comment: { icon: MessageCircle, tone: "orange" },
     message: { icon: MessageCircle, tone: "green" }, member: { icon: User, tone: "violet" } };
   const reported = (at: Date | string) => moment(new Date(at), { day: "numeric", month: "short" });
-  const openRows = [...queue.map((q) => ({ id: q.reportId, type: q.targetType as string, title: t(`targets.${q.targetType}`), detail: t("reportedWhen", { reason: q.reasons.map((r) => t(`reasonLabels.${r}`)).join(", "), when: reported(q.firstReportedAt) }),
-    name: t("reviewNamed", { name: itemLabel(q) || t(`targets.${q.targetType}`) }), open: () => setReviewing(q.reportId) })),
-    ...dmReports.map((r) => ({ id: r.id, type: "dm", title: t("dm.title"), detail: t("reportedWhen", { reason: t(`reasonLabels.${r.reason}`), when: reported(r.createdAt) }),
-      name: t("dm.reviewFrom", { name: r.reporterName?.trim() || t("unnamed") }), open: () => setDmReviewing(r.id) }))];
   const decided = history.filter((h) => h.action.startsWith("report"));
-  const card = "overflow-hidden rounded-[18px] border border-border bg-card shadow-soft", line = "flex min-h-16 w-full items-center gap-3 px-3 py-2 text-start";
-  const phoneReports = <div className="space-y-3 md:hidden" data-phone-reports="">
-    <ChipRow label={ks("reportStates")} labelHidden chips={[{ id: "open", label: t("openCount", { count: openRows.length }), active: !done, onSelect: () => setDone(false) }, { id: "done", label: t("done"), active: done, onSelect: () => setDone(true) }]} />
-    {(done ? decided.length : openRows.length) === 0 ? emptyState(done ? "emptyDone" : "emptyReports", Flag) : <ul className={card} aria-label={t("tabs.reports")}>
-      {done ? decided.map((h) => <li key={h.id} className="border-b border-[var(--hv-row-line)] last:border-b-0"><div className={line}>
-        <AppTile app={tiles[h.targetType === "dm_message" ? "dm" : h.targetType] ?? tiles.post} className="size-9" />
-        <span className="min-w-0 flex-1"><span className="block text-sm font-medium break-words">{t(`history.${h.action}` as "history.ban", { days: Number(h.detail.days ?? 0) })}</span>
-          <span className="block text-xs text-muted-foreground" suppressHydrationWarning>{moment(new Date(h.createdAt), { dateStyle: "medium" })}</span></span></div></li>)
-        : openRows.map((row) => <li key={row.id} className="border-b border-[var(--hv-row-line)] last:border-b-0">
-          <button type="button" aria-label={row.name} onClick={row.open} className={cn(line, "outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50")}>
-            <AppTile app={tiles[row.type] ?? tiles.post} className="size-9" />
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.title}</span><span className="block truncate text-xs text-muted-foreground" suppressHydrationWarning>{row.detail}</span></span>
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></button></li>)}
+  const line = "flex min-h-16 w-full items-center gap-3 px-3 py-2 text-start";
+  const where = (type: string, at: Date | string) => t("where", { place: t(`targets.${type}` as "targets.post"), when: reported(at) });
+  // One of the two layouts is in the page at a time, so no field or button is there twice.
+  const phoneReports = <div className="space-y-3" data-phone-reports="">
+    {openReports === 0 ? emptyState("emptyReports", Flag) : <ul className="grid gap-3" aria-label={t("tabs.reports")}>
+      {queue.map((q) => { const who = q.authorId ? q.authorName?.trim() || t("unnamed") : t("formerMember"); return <PhoneItemCard key={q.reportId} name={who} where={where(q.targetType, q.firstReportedAt)}
+        badge={t("reportBadge", { reason: q.reasons.map((r) => t(`reasonLabels.${r}`)).join(", "), count: q.reports })} text={itemLabel(q)}
+        open={() => setReviewing(q.reportId)} openLabel={t("reviewNamed", { name: itemLabel(q) || t(`targets.${q.targetType}`) })}>
+        {q.targetType === "member"
+          ? <PhoneAnswer disabled={false} onClick={() => { setSearch(q.authorName ?? ""); setTab("members"); }}>{t("manageMember")}</PhoneAnswer>
+          : <><PhoneAnswer disabled={busy} onClick={() => void act(`${base}/reports/${q.reportId}`, { decision: "keep" })}>{t("keep")}</PhoneAnswer>
+            <PhoneAnswer main disabled={busy || q.removed} onClick={() => void act(`${base}/reports/${q.reportId}`, { decision: "remove" })}>{t("remove")}</PhoneAnswer></>}
+      </PhoneItemCard>; })}
+      {dmReports.map((r) => <li key={r.id} className={moderationCard}>
+        <button type="button" aria-label={t("dm.reviewFrom", { name: r.reporterName?.trim() || t("unnamed") })} onClick={() => setDmReviewing(r.id)} className={cn(line, "outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50")}>
+          <AppTile app={tiles.dm} className="size-9" />
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{t("dm.title")}</span><span className="block truncate text-xs text-muted-foreground" suppressHydrationWarning>{t("reportedWhen", { reason: t(`reasonLabels.${r.reason}`), when: reported(r.createdAt) })}</span></span>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></button></li>)}
     </ul>}
+    {decided.length > 0 && <><h3 className="px-1 pt-1 text-sm font-medium text-muted-foreground">{t("decided")}</h3><ul className={moderationCard} aria-label={t("decided")}>
+      {decided.slice(0, 10).map((h) => <li key={h.id} className="border-b border-[var(--hv-row-line)] last:border-b-0"><div className={line}>
+        <AppTile app={h.action === "report_remove" ? { icon: Trash2, tone: "slate" } : { icon: Check, tone: "green" }} className="size-9" />
+        <span className="min-w-0 flex-1"><span className="block text-sm font-medium break-words">{t(`history.${h.action}` as "history.ban", { days: Number(h.detail.days ?? 0) })}</span>
+          <span className="block text-xs text-muted-foreground" suppressHydrationWarning>{moment(new Date(h.createdAt), { dateStyle: "medium" })}</span></span></div></li>)}
+    </ul></>}
   </div>;
+
+  const waiting = [...held.map((h) => ({ id: h.id, name: h.authorId ? h.authorName?.trim() || t("unnamed") : t("formerMember"), where: where(h.targetType, h.heldAt), badge: t(`heldReasons.${h.reason}`), text: itemLabel(h),
+    send: (decision: "approve" | "reject") => act(`${base}/held`, { targetType: h.targetType, id: h.id, decision }) })),
+  ...(chatHeld ?? []).map((item) => ({ id: item.id, name: (item.author_id && members.find((member) => member.userId === item.author_id)?.name) || t("formerMember"), where: where("message", item.held_at), badge: t("heldReasons.banned_word"), text: item.excerpt,
+    send: (decision: "approve" | "reject") => act(`/api/communities/${slug}/chat/messages/${item.id}/moderate`, { action: decision }) }))];
+  const phoneHeld = <div data-phone-held="">{waiting.length === 0 ? emptyState("emptyHeld", Hourglass) : <ul className="grid gap-3" aria-label={t("tabs.held")}>
+    {waiting.map((item) => <PhoneItemCard key={item.id} name={item.name} where={item.where} badge={item.badge} text={item.text}>
+      <PhoneAnswer disabled={busy} label={t("rejectNamed", { name: item.text })} onClick={() => void item.send("reject")}>{t("reject")}</PhoneAnswer>
+      <PhoneAnswer main disabled={busy} label={t("approveNamed", { name: item.text })} onClick={() => void item.send("approve")}>{t("approve")}</PhoneAnswer>
+    </PhoneItemCard>)}
+  </ul>}</div>;
+
+  const standing = (m: ModerationMember) => m.status === "banned" ? t("banned") : m.mutedUntil ? t("mutedUntil", { date: moment(new Date(m.mutedUntil), { dateStyle: "medium" }) }) : "";
+  const mayActOn = (m: ModerationMember) => canActOn(role, m.role, m.userId === me), mayUnban = (m: ModerationMember) => m.status === "banned" && communityRank(role) >= 2 && m.userId !== me;
+  const person = members.find((m) => m.userId === acting) ?? null;
 
   const heldColumns: DataTableColumn[] = [{ id: "item", header: t("item"), card: "title", className: "max-w-72" }, { id: "author", header: t("author") }, { id: "why", header: t("why") },
     { id: "date", header: t("date") }, { id: "actions", ...actionsHeader }];
@@ -179,7 +202,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   } }));
 
   return <div className="min-w-0 space-y-4 p-4 lg:p-6">
-    <h2 className="text-xl font-semibold">{t("title")}</h2>
+    <h2 className="text-xl font-semibold max-lg:hidden">{t("title")}</h2>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList>
@@ -190,24 +213,38 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
         <TabsTrigger value="history">{t("tabs.history")}</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="reports" className="mt-4">{phoneReports}<div className="max-md:hidden"><DataTable label={t("tabs.reports")} columns={shownReportColumns} rows={[...reportRows, ...dmRows]}
+      <TabsContent value="reports" className="mt-4">{phone ? phoneReports : <DataTable label={t("tabs.reports")} columns={shownReportColumns} rows={[...reportRows, ...dmRows]}
         tabs={openReports > 0 ? { label: ks("reportTypes"), value: reportActive, onValueChange: setReportType, items: reportTabs } : undefined}
-        empty={emptyState("emptyReports", Flag)} /></div></TabsContent>
+        empty={emptyState("emptyReports", Flag)} />}</TabsContent>
 
-      <TabsContent value="held" className="mt-4"><DataTable label={t("tabs.held")} columns={heldColumns} rows={heldSource === "chat" ? chatHeldRows : forumHeldRows} empty={emptyState("emptyHeld", Hourglass)}
+      <TabsContent value="held" className="mt-4">{phone ? phoneHeld : <DataTable label={t("tabs.held")} columns={heldColumns} rows={heldSource === "chat" ? chatHeldRows : forumHeldRows} empty={emptyState("emptyHeld", Hourglass)}
         tabs={chatHeld ? { label: chat("source"), value: heldSource, onValueChange: setHeldSource, items: [
           { value: "forum", label: chat("forumSource"), count: held.length }, { value: "chat", label: chat("chatSource"), count: chatHeld.length },
-        ] } : undefined} /></TabsContent>
+        ] } : undefined} />}</TabsContent>
 
-      <TabsContent value="members" className="mt-4"><DataTable label={t("tabs.members")} columns={memberColumns} rows={memberRows} empty={emptyState("emptyMembers", Users)}
+      <TabsContent value="members" className="mt-4">
+        {phone ? <div className="space-y-3" data-phone-members="">
+          <InputGroup className="min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+            <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup>
+          {visibleMembers.length === 0 ? emptyState("emptyMembers", Users) : <ul className={moderationCard} aria-label={t("tabs.members")}>
+            {visibleMembers.map((m) => { const name = m.name.trim() || t("unnamed"); return <PhoneMemberRow key={m.userId} name={name} detail={[t(`roles.${m.role}` as "roles.member"), standing(m)].filter(Boolean).join(" · ")}
+              label={t("actionsFor", { name })} onOpen={(m.status === "active" && mayActOn(m)) || mayUnban(m) ? () => setActing(m.userId) : undefined} />; })}
+          </ul>}
+        </div> : <DataTable label={t("tabs.members")} columns={memberColumns} rows={memberRows} empty={emptyState("emptyMembers", Users)}
         toolbar={{ search: <InputGroup className="min-h-11 lg:min-h-9"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput id="moderation-search" type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup> }} /></TabsContent>
+          <InputGroupInput id="moderation-search" type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup> }} />}</TabsContent>
 
       <TabsContent value="appeals" className="mt-4"><DataTable label={t("tabs.appeals")} columns={appealColumns} rows={appealRows} empty={emptyState("emptyAppeals", Scale)}
         tabs={appeals.length > 0 ? { label: ks("appealStates"), value: appealFilter, onValueChange: setAppealFilter, items: appealTabs } : undefined} /></TabsContent>
 
       <TabsContent value="history" className="mt-4"><DataTable label={t("tabs.history")} columns={historyColumns} rows={historyRows} empty={emptyState("emptyHistory", History)} /></TabsContent>
     </Tabs>
+
+    <PhoneMemberSheet member={person} allowed={person ? mayActOn(person) : false} canUnban={person ? mayUnban(person) : false} busy={busy} onClose={() => setActing(null)}
+      note={person ? [person.joinedAt ? t("joined", { date: date(person.joinedAt) }) : "", t("warnedBefore", { count: person.warnings }), t("hostsOnly")].filter(Boolean).join(" ") : ""}
+      onMove={(move) => { if (person) void act(`${base}/members`, { userId: person.userId, ...move }); }}
+      onWarn={(reason) => { if (person) void act(`${base}/warnings`, { userId: person.userId, reason }); }}
+      onRemove={() => setBanning(person)} />
 
     <Sheet open={current !== null} onOpenChange={(next) => { if (!next) setReviewing(null); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">{current && <>

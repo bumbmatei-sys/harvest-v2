@@ -61,14 +61,13 @@ export function ProductCard({ item }: { item: ShelfItem }) {
 }
 
 /** The Products tab: heading with Manage for hosts, search, type chips, the rows and Attach products. */
-export function ProductsScreen({ name }: { name: string }) {
+export function ProductsScreen() {
   const t = useTranslations("CommunityPhone.products"), text = useProductText(), phone = useCommunityPhone();
   const [query, setQuery] = React.useState(""), [kind, setKind] = React.useState<"all" | ShelfItem["kind"]>("all");
   if (!phone) return null;
   const rows = phone.products.filter((item) => (kind === "all" || item.kind === kind) && item.title.toLowerCase().includes(query.toLowerCase()));
   return <div className="cp cp-main" data-community-products="">
     <div className="cp-between"><h1 className="cp-h1">{t("title")}</h1>{phone.manage && <SheetButton sheet="manage" className="cp-btn cp-secondary"><Ic name="edit" />{t("manage")}</SheetButton>}</div>
-    <p className="cp-p cp-sub">{t("subtitle", { name })}</p>
     <div className="cp-search"><Ic name="search" /><input className="cp-field" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
     <div className="cp-scroll" role="group" aria-label={t("types")}>{(["all", "course", "download"] as const).map((value) =>
       <button key={value} type="button" className={cn("cp-btn cp-chip", kind === value && "cp-active")} aria-pressed={kind === value} onClick={() => setKind(value)}>{t(`kinds.${value}`)}</button>)}</div>

@@ -31,7 +31,7 @@ export default async function PointsPage({ params, searchParams }: { params: Pro
   const report = await readCommunityPoints(db, me, ctx.tenantId, ctx.id, period).catch(orPublicPage(slug));
   const t = await getTranslations("CommunityPoints"), target = { tenantId: ctx.tenantId, communityId: ctx.id }, host = ["owner", "admin", "moderator"].includes(ctx.role);
   const base = `/communities/${slug}/points`;
-  const heading = <h2 className="text-xl font-semibold max-lg:sr-only">{t("title")}</h2>;
+  const heading = <h2 className="text-xl font-semibold max-lg:hidden">{t("title")}</h2>;
 
   if (!report.settings.enabled) return <section className="min-w-0 space-y-4 p-4 lg:space-y-6 lg:p-6">
     {heading}

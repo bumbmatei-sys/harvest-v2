@@ -112,6 +112,10 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
   // Phones (founder mockup): the header, tabs, bar and sheets of docs/design/communities-phone; the rest of this file is the desktop shell and the fallback without the member bundle.
   const config: PhoneConfig | null = phone ? { ...phone, slug, name, base, chat, events, link, invite, canLeave, canManage, canSetUp, back: { href: back.href, label: backLabel }, chatBadge: badge, messagesBadge: dmBadge, moderation, classroom: shelf, live, points, notifications } : null;
   const sectionId = pathname.split("/")[3] ?? null;
+  // One event is a full screen on a phone (drawn): its cover and round buttons stand in for the community's header and bar.
+  const fullScreen = sectionId === "events" && Boolean(pathname.split("/")[4]);
+  // Moderation and Points are drawn without the community's bar; their header has Back.
+  const noBar = fullScreen || sectionId === "moderation" || sectionId === "points";
   return (
     <CommunityPhoneProvider config={config}>
     <AppFrame
@@ -132,7 +136,7 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
       <IconRailSidebar roomy variant="inset" items={items.map((item) => ({ ...item, icon: railIcons[item.id] ?? item.icon }))} isActive={isActive} label={label} home={{ href: back.href, label: backLabel }} endItems={[{ id: "profile", href: "/account/profile", icon: ProfileIcon }]}
         labels={{ navigation: t("navigation"), endNavigation: t("items.profile"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
       <SidebarInset data-community-inset="" className="min-w-0 max-lg:overflow-x-clip lg:overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-surface=sunken]]:bg-muted lg:pb-0">
-        {config && <PhoneHeader section={sectionId} />}
+        {config && !fullScreen && <PhoneHeader section={sectionId} />}
         <SiteHeader data-community-header="" className={config ? "max-lg:hidden" : undefined} title={name} subtitle={section ? label(section) : undefined}
           phone={<>
             <PhoneRoundButton asChild label={backLabel} className="-ms-1.5"><Link href={back.href} prefetch={false}><HarvestLogo className="size-[18px] text-primary" /></Link></PhoneRoundButton>
@@ -151,7 +155,7 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
         </div>
       </SidebarInset>
       {/* Phones (Eden 25; founder 11 Dec 2026, small like Instagram): a floating icon-only dock, Chat, Forum, Events, Messages and More for the other sections. */}
-      {config ? <PhoneBar section={sectionId} /> : <CommunityDock items={items} isActive={isActive} label={label} />}
+      {noBar && config ? null : fullScreen ? null : config ? <PhoneBar section={sectionId} /> : <CommunityDock items={items} isActive={isActive} label={label} />}
     </AppFrame>
     </CommunityPhoneProvider>
   );

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { Trophy } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
+import { InitialsCircle } from "@/components/initials-circle";
+import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +25,8 @@ export type LeaderboardEntry = { userId: string; name: string; points: number; l
 export function PointsLeaderboard({ entries, period, periodHref }: { entries: LeaderboardEntry[]; period: LeaderboardPeriod; /** The page link without the period value, e.g. `/communities/x/points?tab=leaderboard&period=`. */ periodHref: string }) {
   const t = useTranslations("CommunityPoints.leaderboard"), p = useTranslations("CommunityPoints"), format = useFormatter(), router = useRouter();
   const top = entries[0]?.points ?? 0;
+  // Phones (drawn): the first three stand on a podium, second, first, third, once three people are listed; the rest stay rows.
+  const podium = entries.length >= 3 ? [1, 0, 2].map((index) => ({ entry: entries[index], place: index + 1 })) : [];
   return <Card className="gap-2" data-testid="points-leaderboard">
     <CardHeader className="items-center">
       <CardTitle><h2 className="text-base font-semibold">{t("label")}</h2></CardTitle>
@@ -35,10 +39,20 @@ export function PointsLeaderboard({ entries, period, periodHref }: { entries: Le
     </CardHeader>
     <CardContent>
       {entries.length === 0 ? <EmptyState icon={Trophy} title={t("empty")} size="compact" />
-        : <ol className="divide-y" aria-label={t("label")}>
+        : <>{podium.length > 0 && <ol className="grid grid-cols-3 items-end gap-2 pb-2 lg:hidden" data-podium="">
+          {podium.map(({ entry, place }) => { const name = entry.name.trim() || t("unnamed"); return <li key={entry.userId} className="min-w-0">
+            <Link href={entry.href} prefetch={false} aria-label={t("viewProfileOf", { name })} className="flex min-w-0 flex-col items-center gap-1 rounded-xl text-center outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <InitialsCircle name={name} className={place === 1 ? "size-18 text-xl" : "size-14"} />
+              <span className="w-full truncate text-sm font-semibold">{entry.self ? t("you") : name}</span>
+              <span className="text-muted-foreground text-xs tabular-nums">{format.number(entry.points)}</span>
+              <span className={cn("bg-muted flex w-full justify-center rounded-t-2xl pt-3 text-xl font-bold tabular-nums", place === 1 ? "h-22" : place === 2 ? "h-16" : "h-12")}>{format.number(place)}</span>
+            </Link>
+          </li>; })}
+        </ol>}
+        <ol className="divide-y" aria-label={t("label")}>
           {entries.map((entry, index) => {
             const name = entry.name.trim() || t("unnamed"), share = leaderShare(entry.points, top);
-            return <li key={entry.userId} className="flex items-center gap-3 py-3" data-self={entry.self || undefined}>
+            return <li key={entry.userId} className={cn("flex items-center gap-3 py-3", podium.length > 0 && index < 3 && "max-lg:hidden")} data-self={entry.self || undefined}>
               <span className="text-muted-foreground w-6 shrink-0 text-xs tabular-nums">{format.number(index + 1)}</span>
               <Avatar className="rounded-md after:rounded-md"><AvatarFallback className="rounded-md text-xs font-medium" aria-hidden="true">{memberInitials(entry.name)}</AvatarFallback></Avatar>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -53,7 +67,7 @@ export function PointsLeaderboard({ entries, period, periodHref }: { entries: Le
               </div>
             </li>;
           })}
-        </ol>}
+        </ol></>}
     </CardContent>
   </Card>;
 }
