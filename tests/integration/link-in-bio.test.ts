@@ -9,7 +9,7 @@ import { mergeContacts } from "../../src/server/crm-merge";
 import { publicBlogIndex, publicPageForBlog } from "../../src/server/blog";
 import { repeatEvent, saveEvent, transitionEvent } from "../../src/server/events";
 import { publicMinistryEvent, publicMinistryEvents, setEventPublicPage } from "../../src/server/public-events";
-import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof, publicBioCourses, publicBioStream } from "../../src/server/link-in-bio";
+import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof, publicBioCourses, publicBioStream, publicBioPdfs, publicBioPdfFile } from "../../src/server/link-in-bio";
 import { liveCommunityIsPublic, saveLiveEvent } from "../../src/server/community-live";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
 import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
@@ -328,7 +328,7 @@ describe("photo, choices and cross-ministry safety", () => {
     await expect(fixture.admin.query("update bio_pages set photo_file_id=$1 where tenant_id=$2", [randomUUID(), people.tenant])).rejects.toThrow();
   });
   it("offers only this ministry's communities and published sign-up forms", async () => {
-    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ articles: [], blog: null, canWriteArticles: true, events: [], canCreateEvents: true, courses: [], canCreateCourses: true, stream: null, liveOn: true, communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
+    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ articles: [], blog: null, canWriteArticles: true, events: [], canCreateEvents: true, courses: [], canCreateCourses: true, stream: null, liveOn: true, pdfs: [], communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
     expect(await status(bioChoices(db(), people.member, people.tenant))).toBe(403);
   });
   it("keeps the anonymous functions out of PUBLIC and pinned to a fixed search path", async () => {
@@ -997,5 +997,38 @@ describe("the livestream on the page", () => {
       await tx.execute(sql`select set_config('app.user_id', ${people.member}, true)`);
       await tx.execute(sql`select public.community_live_public_set(${slug}, ${open.id}::uuid, false)`);
     })).rejects.toThrow();
+  });
+});
+
+describe("PDFs on the page", () => {
+  it("shows and opens only PDFs the ministry marked public, the newest three or the chosen ones, while the page is published", async () => {
+    const make = async (name: string, visibility: "public" | "private", age: number, over: { mime?: string; status?: string } = {}) => {
+      const id = randomUUID();
+      await fixture.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status,visibility,created_at)
+        values ($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,$4,$5,2048,repeat('a',64),$6,$7,now() - make_interval(hours => $8))`,
+        [id, people.tenant, people.owner, name, over.mime ?? "application/pdf", over.status ?? "ready", visibility, age]);
+      return id;
+    };
+    const oldest = await make("Oldest.pdf", "public", 9), older = await make("Older.pdf", "public", 8), newer = await make("Newer.pdf", "public", 7), newest = await make("Newest.pdf", "public", 6);
+    const secret = await make("Secret.pdf", "private", 1), picture = await make("Picture.jpg", "public", 1, { mime: "image/jpeg" }), waiting = await make("Waiting.pdf", "public", 1, { status: "quarantined" });
+    const shown = async (over: { mode: "latest" | "chosen"; fileIds: string[]; seeAll: boolean }) => {
+      version = (await getBioPage(db(), people.owner, people.tenant)).version;
+      await save(people.owner, undefined, def([{ type: "pdfs", id: "pdf00001", hidden: false, tab: "home", title: "Read", ...over }]));
+      await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+      const block = (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "pdfs");
+      return block?.type === "pdfs" ? { names: block.files.map((file) => file.name), seeAll: block.seeAll } : null;
+    };
+    expect(await shown({ mode: "latest", fileIds: [], seeAll: true })).toEqual({ names: ["Newest.pdf", "Newer.pdf", "Older.pdf"], seeAll: true });
+    expect(await shown({ mode: "chosen", fileIds: [oldest, secret, picture], seeAll: false })).toEqual({ names: ["Oldest.pdf"], seeAll: false });
+    expect(await shown({ mode: "chosen", fileIds: [waiting], seeAll: false })).toBeNull();
+    expect((await publicBioPdfs(db(), "grace-church")).map((file) => file.name)).toEqual(["Newest.pdf", "Newer.pdf", "Older.pdf", "Oldest.pdf"]);
+    expect(Object.keys((await publicBioPdfs(db(), "grace-church"))[0]).sort()).toEqual(["id", "name", "size"]);
+    expect((await publicBioPdfFile(db(), "grace-church", newest))?.name).toBe("Newest.pdf");
+    for (const id of [secret, picture, waiting, randomUUID()]) expect(await publicBioPdfFile(db(), "grace-church", id)).toBeNull();
+    version = (await getBioPage(db(), people.owner, people.tenant)).version;
+    await transitionBioPage(db(), people.owner, people.tenant, { action: "unpublish", version });
+    expect(await publicBioPdfs(db(), "grace-church")).toEqual([]);
+    expect(await publicBioPdfFile(db(), "grace-church", newer)).toBeNull();
+    void older;
   });
 });
