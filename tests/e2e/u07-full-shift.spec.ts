@@ -39,6 +39,7 @@ test("a full shift is told to the person who says yes and to the leader", async 
     // Someone else takes the only place before the answer.
     const taker = await other.newPage(), takerEmail = `full-taker-${randomUUID()}@example.invalid`;
     await signIn(taker, takerEmail);
+    expect((await taker.request.put("/api/account/profile", { headers, data: { name: "James Turner", locale: null, cityRegion: null } })).ok()).toBe(true);
     const taken = await post({ roleId: team.id, email: takerEmail, slotIds: [first.id] }, `${api}/invitations`);
     expect((await taker.request.post("/api/account/serving/invitations", { headers, data: { id: taken.id, action: "accept", adult: true } })).ok()).toBe(true);
 

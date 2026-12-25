@@ -1,4 +1,4 @@
-/** Harvest-owned composition of shared pieces, no kit code of its own: the shared phone sheet (a dialog on a computer) with PersonRow and the shared Textarea; ConfirmDialog for a delete, after the approved missing-screens drawing. */
+/** Harvest-owned composition of shared pieces, no kit code of its own: the shared phone sheet (a dialog on a computer) with InitialsCircle rows and the shared Textarea; ConfirmDialog for a delete, after the approved missing-screens drawing. */
 "use client";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { RosterSlot } from "@/lib/volunteer-roster-ui";
-import { PersonRow, shiftPeople } from "./people";
+import { InitialsCircle } from "@/components/initials-circle";
+import { shiftPeople } from "./people";
 import type { RosterContext } from "./volunteers-screen";
 
 /** Calls a shift off: who is told, and a message for them if the leader wants one. A shift nobody answered is deleted instead. */
@@ -38,7 +39,7 @@ export function CancelShiftDialog({ context, slot, onClose }: { context: RosterC
     {slot && <PhoneSheetContent title={t("shift.cancelTitle")} closeLabel={t("shift.cancelKeep")} data-cancel-shift="">
       <div className="space-y-3 pb-1">
         {told > 0 && <p className="text-center text-sm text-muted-foreground">{whom}</p>}
-        {people.length > 0 && <ul className="max-h-48 divide-y overflow-y-auto rounded-[15px] bg-foreground/[0.05] px-3" data-cancel-people="">{people.map((person) => <li key={person.assignment.id}><PersonRow name={person.name} you={person.mine} /></li>)}</ul>}
+        {people.length > 0 && <ul className="max-h-48 divide-y overflow-y-auto rounded-[15px] bg-foreground/[0.05] px-3" data-cancel-people="">{people.map((person) => <li key={person.assignment.id} className="flex min-h-[60px] items-center gap-3"><InitialsCircle name={person.name ?? t("volunteer")} /><span className="truncate text-base font-semibold">{person.name ?? t("volunteer")}</span></li>)}</ul>}
         <div className="space-y-2">
           <Label htmlFor="cancel-shift-message">{t("shift.cancelMessage")} <span className="font-normal text-muted-foreground">{t("shift.cancelOptional")}</span></Label>
           <Textarea id="cancel-shift-message" value={text} maxLength={500} onChange={(event) => setText(event.target.value)} />

@@ -48,7 +48,8 @@ export function MyServing({ ministryId, invitationsOnly = false, withOutside = f
     const invited = result.ok && result.data.full ? data?.invitations.find((item) => item.id === body.id) : undefined;
     if (result.ok && invited) setFull({ timeZone: invited.timeZone, full: result.data.full!, open: result.data.open ?? [] });
     setBusy(false);
-    if (result.ok) notify.success(done); else notify.error(result.error);
+    // The card about the full shifts already says they are on the team.
+    if (result.ok) { if (!invited) notify.success(done); } else notify.error(result.error);
     setVersion((current) => current + 1);
     return result.ok;
   }

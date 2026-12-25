@@ -268,7 +268,7 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   for (const mode of ["light", "dark"] as const) { await scheme(phone, mode); await phone.screenshot({ path: `${dir}/vol-390-shift-${mode}.png` }); }
   await scheme(phone, "light");
   await phoneSheet.getByRole("button", { name: "More actions" }).click();
-  await expect(phone.getByRole("menuitem", { name: "Assign people" })).toBeVisible();
+  await expect(phone.locator("[data-shift-actions]").getByRole("button", { name: "Assign people" })).toBeVisible();
   await phone.keyboard.press("Escape");
   for (const tab of ["teams", "requests", "availability"]) {
     await phone.goto(`${base}?tab=${tab}&day=${day}`);

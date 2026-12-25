@@ -10,6 +10,7 @@ import { dayDate, addDays, type Roster } from "@/lib/volunteer-roster-ui";
 import { SERVING_INVITATION_LIVE_DELIVERY } from "@/lib/serving-delivery";
 import { CopyButton } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -27,7 +28,7 @@ type Invitation = { id: string; state: "pending" | "accepted" | "notAccepted"; e
 /** The team header's Invite button; the dialog and list are TeamInvitations. */
 export function InviteButton({ onClick }: { onClick: () => void }) {
   const t = useTranslations("Volunteers.invite");
-  return <Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" data-team-invite="" onClick={onClick}><Mail aria-hidden="true" />{t("open")}</Button>;
+  return <Button type="button" size="sm" variant="outline" className="rounded-full max-lg:min-h-11" data-team-invite="" onClick={onClick}><Mail aria-hidden="true" />{t("open")}</Button>;
 }
 
 /** Invite someone to a team by address or pick a member; they see it in Harvest and nothing changes until they accept. */
@@ -94,7 +95,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
           note={(row.full || row.againFrom) && <>
             {row.full && <span className="block text-xs text-muted-foreground" data-invite-full="">{t("shiftFull", { shift: row.full.map((slot) => `${slot.title}, ${day(slot.startsAt)}`).join("; ") })}</span>}
             {row.againFrom && <span className="block text-xs text-muted-foreground" data-invite-wait="">{t("againFrom", { date: day(row.againFrom) })}</span>}</>}>
-          <Badge variant={row.state === "pending" ? "secondary" : "outline"} className="ms-auto shrink-0">{t(row.state)}</Badge>
+          {row.state === "accepted" ? <StatusBadge tone="success" label={t(row.state)} className="ms-auto shrink-0" /> : <Badge variant={row.state === "pending" ? "secondary" : "outline"} className="ms-auto shrink-0">{t(row.state)}</Badge>}
           {row.state === "pending" && <DropdownMenu>
             <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("actions", { name: who })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">

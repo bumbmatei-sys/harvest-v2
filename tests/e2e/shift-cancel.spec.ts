@@ -68,9 +68,9 @@ test("a leader sends a reminder and calls a shift off; the person on it is told 
     };
     const openMenu = async () => {
       await openShift();
-      if ((page.viewportSize()?.width ?? 0) < 1024) await page.locator("[data-shift-sheet]").getByRole("button", { name: "More actions" }).click();
+      await page.locator("[data-shift-sheet]").getByRole("button", { name: "More actions" }).click();
     };
-    const control = (name: string) => page.getByRole((page.viewportSize()?.width ?? 0) < 1024 ? "menuitem" : "button", { name, exact: true });
+    const control = (name: string) => (page.viewportSize()?.width ?? 0) < 1024 ? page.locator("[data-shift-actions]").getByRole("button", { name, exact: true }) : page.getByRole("menuitem", { name, exact: true });
     await shot(page, "shift-actions", openMenu);
     await openMenu();
     await control("Send a reminder").click();
@@ -99,8 +99,8 @@ test("a leader sends a reminder and calls a shift off; the person on it is told 
       await expect(page.locator("[data-shift-sheet]")).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 60_000 });
     await page.locator("[data-shift-sheet]").getByRole("button", { name: "More actions" }).click();
-    await expect(page.getByRole("menuitem", { name: "Cancel shift" })).toHaveCount(0);
-    await page.getByRole("menuitem", { name: "Delete shift" }).click();
+    await expect(page.locator("[data-shift-actions]").getByRole("button", { name: "Cancel shift" })).toHaveCount(0);
+    await page.locator("[data-shift-actions]").getByRole("button", { name: "Delete shift" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete shift" }).click();
     await expect(page.getByRole("button", { name: "Nobody yet", exact: true })).toHaveCount(0);
 

@@ -1,7 +1,6 @@
 -- Volunteer shifts: a cancelled one keeps who was on it, who are told once in the app with the leader's words; an empty one is deleted; a reminder
 -- reaches a person once per shift, from staff or the team's leader; a yes that meets a full shift says so. Number provisional.
--- Every role_id below is a volunteer team (volunteer_roles), never a member's access role: who may act is still decided by public.access_role
--- inside the patched functions.
+-- Every role_id below is a volunteer team (volunteer_roles), never a member's role: who may act is still decided inside the patched functions.
 ALTER TABLE "volunteer_invitations" ADD COLUMN "missed_slot_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL;--> statement-breakpoint
 ALTER TABLE "crm_notifications" DROP CONSTRAINT "crm_notification_kind";--> statement-breakpoint
 ALTER TABLE "crm_notifications" DROP CONSTRAINT "crm_notification_due_at";--> statement-breakpoint

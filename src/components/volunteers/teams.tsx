@@ -96,7 +96,8 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
         {/* One curved band with the team's name in the middle, as on the other full-screen details. */}
         {phone && <div className="phone-header-curve phone-header-pin mb-5"><PhoneDetailHeader title={role?.name ?? ""} backLabel={t("back")} onBack={() => setOpen(null)} action={menu} /></div>}
         {role && <>
-          <SheetHeader className="gap-2 max-lg:pt-1">
+          {/* On a phone the band above names the team: without anything else to say there, no empty row is left under it. */}
+          <SheetHeader className={`gap-2 max-lg:pt-1 ${role.department || role.archived || role.description || (role.campaignId && context.projects) ? "" : "max-lg:sr-only"}`}>
             <div className="flex items-start justify-between gap-2">
               <SheetTitle className="text-lg max-lg:sr-only">{role.name}</SheetTitle>
               {!phone && menu && <div className="me-8">{menu}</div>}
@@ -111,7 +112,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
           </SheetHeader>
           {(() => {
             const next = nextShift(role.id);
-            return <dl className="mx-4 mb-2 flex min-h-11 items-center gap-3 border-y py-2 text-sm" data-team-next="">
+            return <dl className="mx-4 mb-2 flex min-h-11 items-center gap-3 border-y py-2 text-sm max-lg:border-t-0" data-team-next="">
               <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("teams.next")}</dt>
               <dd className="ms-auto min-w-0 truncate text-end font-medium tabular-nums">{next

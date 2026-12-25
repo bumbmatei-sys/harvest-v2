@@ -3,7 +3,7 @@ import { fromLocalInput, toLocalInput } from "./event-view";
 
 export type RosterRole = { id: string; name: string; description: string; department: string | null; archived: boolean; campaignId?: string | null };
 export type RosterSlot = { id: string; roleId: string; eventId: string | null; /** A service's shift: its name, team and time belong to the service. */ serviceId?: string | null; title: string; serviceDate: string; startsAt: string; endsAt: string; needed: number; open: boolean; filled: number; /** Set once a leader calls the shift off; the people on it keep seeing it. */ cancelledAt?: string | null; cancelMessage?: string | null };
-export type RosterAssignment = { id: string; slotId: string; roleId: string; userId: string | null; volunteerId: string | null };
+export type RosterAssignment = { /** Set once the person said they will be there. */ confirmedAt?: string | null; id: string; slotId: string; roleId: string; userId: string | null; volunteerId: string | null };
 export type RosterRequest = { id: string; slotId: string; userId: string; replacementUserId: string | null; kind: "swap" | "decline"; state: "pending" | "approved" | "rejected" | "cancelled" | "declined"; replacementAcceptedAt: string | null; createdAt: string };
 export type RosterAvailability = { userId: string; unavailableDate: string };
 export type RosterVolunteer = { id: string; roleId: string; userId: string | null; contactId: string | null; startDate: string; endDate: string | null; note: string | null; invited?: boolean; displayName?: string | null };

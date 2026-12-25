@@ -152,7 +152,7 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
       <DataTable label={t("listLabel")} columns={columns} rows={rows} groups={groups} empty={empty} bordered={rows.length > 0} />
     </div>
 
-    <ShiftSheet context={context} slot={byId(open)} role={byId(open) ? role(byId(open)!) : ""} when={byId(open) ? `${dayLabel(byId(open)!.serviceDate)}, ${time(byId(open)!)}` : ""}
+    <ShiftSheet context={context} slot={byId(open)} role={byId(open) ? role(byId(open)!) : ""} day={byId(open) ? dayLabel(byId(open)!.serviceDate) : ""} hours={byId(open) ? time(byId(open)!) : ""}
       commands={byId(open) ? commands(byId(open)!) : []} label={label} onCommand={(command) => { const slot = byId(open); if (slot) run(command, slot); }} onClose={() => setOpen(null)} />
     {manage && <AssignDialog context={context} slot={byId(assigning)} onClose={() => setAssigning(null)} />}
     {manage && <CancelShiftDialog context={context} slot={byId(cancelling)} onClose={() => setCancelling(null)} />}

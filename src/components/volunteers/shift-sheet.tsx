@@ -1,66 +1,100 @@
-/** Harvest-owned composition, no kit code of its own: the shared right Sheet, full screen with PhoneDetailHeader on a phone (as the ledger entry), the people as PersonRow (list-block24 avatars). Notes: docs/ui-sources.md. */
+/** Harvest-owned composition after the approved drawing (missing-screens, "shift"): the shared Sheet, the phone header band, a soft card with the team tile and initials circles, and the shared phone sheet for the menu. No kit code. Notes: docs/ui-sources.md. */
 "use client";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarClock, Ellipsis, UsersRound, X } from "lucide-react";
+import { Ellipsis, UserMinus, UsersRound } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { type RosterSlot } from "@/lib/volunteer-roster-ui";
+import { InitialsCircle } from "@/components/initials-circle";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { StatusBadge } from "@/components/status-badge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { PersonRow, shiftPeople } from "./people";
+import { cn } from "@/lib/utils";
+import { shiftPeople, type ShiftPerson } from "./people";
 import { shiftIcons } from "./shift-icons";
 import type { ShiftCommand } from "./rota";
 import type { RosterContext } from "./volunteers-screen";
 
+const staffOnly: ShiftCommand[] = ["edit", "assign", "remind", "duplicate", "cancel", "delete"];
+const danger = (command: ShiftCommand) => command === "cancel" || command === "delete";
+const row = "flex min-h-[66px] w-full items-center gap-3 px-3.5 py-2.5 text-start";
+
 /**
- * One shift: when, team, how many are needed, and the people on it (staff can take someone off). The viewer's own actions (can't serve, withdraw) are buttons; staff's Edit and Assign sit in the phone's More menu and in the desktop footer.
+ * One shift: its team, hours and places, then the people on it with their answers (staff take someone off from the person's row). The viewer's own actions
+ * (can't serve, withdraw) are buttons; staff's actions sit in the phone's menu, and on a computer behind "Assign people" and the menu beside it.
  */
-export function ShiftSheet({ context, slot, role, when, commands, label, onCommand, onClose }: {
-  context: RosterContext; slot: RosterSlot | null; role: string; when: string; commands: ShiftCommand[]; label: (command: ShiftCommand) => string;
+export function ShiftSheet({ context, slot, role, day, hours, commands, label, onCommand, onClose }: {
+  context: RosterContext; slot: RosterSlot | null; role: string; day: string; hours: string; commands: ShiftCommand[]; label: (command: ShiftCommand) => string;
   onCommand: (command: ShiftCommand) => void; onClose: () => void;
 }) {
   const t = useTranslations("Volunteers"), phone = useMediaQuery("(max-width: 1023.98px)");
-  const staffOnly: ShiftCommand[] = ["edit", "assign", "remind", "duplicate", "cancel", "delete"];
-  const danger = (command: ShiftCommand) => command === "cancel" || command === "delete";
+  const [drawer, setDrawer] = useState(false);
   const staff = commands.filter((command) => staffOnly.includes(command)), own = commands.filter((command) => !staffOnly.includes(command));
+  const rest = staff.filter((command) => command !== "assign");
   const people = slot ? shiftPeople(context, slot.id) : [];
-  const menu = staff.length > 0 ? <DropdownMenu>
-    <DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-52" sheetTitle={slot?.title}>{staff.map((command) => { const Icon = shiftIcons[command]; return <DropdownMenuItem key={command} className="min-h-11" variant={danger(command) ? "destructive" : "default"} onSelect={() => onCommand(command)}><Icon aria-hidden="true" />{label(command)}</DropdownMenuItem>; })}</DropdownMenuContent>
-  </DropdownMenu> : undefined;
+  const answer = (person: ShiftPerson) => {
+    const declined = context.roster.requests.some((request) => request.slotId === slot?.id && request.userId === person.assignment.userId && request.state === "pending");
+    return declined ? <StatusBadge tone="warning" label={t("shift.cannot")} /> : person.assignment.confirmedAt ? <StatusBadge tone="success" label={t("shift.coming")} /> : <StatusBadge label={t("shift.asked")} />;
+  };
+  const face = (person: ShiftPerson) => <>
+    <InitialsCircle name={person.name ?? t("volunteer")} />
+    <span className="min-w-0 flex-1 truncate text-base font-semibold">{person.name ?? t("volunteer")}{person.mine && <span className="ms-1.5 text-sm font-normal text-muted-foreground">{t("youTag")}</span>}</span>
+    {!slot?.cancelledAt && answer(person)}
+  </>;
   return <Sheet open={slot !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <SheetContent side="right" showCloseButton={!phone} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} className="w-full gap-0 overflow-y-auto outline-none sm:max-w-md max-lg:pt-0" data-shift-sheet="">
-      {phone && <PhoneDetailHeader title="" backLabel={t("back")} onBack={onClose} action={menu} />}
+    <SheetContent side="right" showCloseButton={!phone} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} className="w-full gap-0 overflow-y-auto bg-background outline-none sm:max-w-md max-lg:pt-0" data-shift-sheet="">
       {slot && <>
-        <SheetHeader className="gap-2 max-lg:pt-1">
+        {phone && <div className="phone-header-curve phone-header-pin mb-4"><PhoneDetailHeader title={slot.title} subtitle={day} backLabel={t("back")} onBack={onClose}
+          action={staff.length > 0 ? <PhoneRoundButton label={t("moreActions")} onClick={() => setDrawer(true)}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton> : undefined} /></div>}
+        <SheetHeader className="max-lg:sr-only">
           <SheetTitle className="text-lg">{slot.title}</SheetTitle>
-          <div className="flex flex-wrap gap-1.5">
-            {slot.cancelledAt ? <StatusBadge tone="danger" label={t("shift.cancelled")} /> : slot.filled >= slot.needed && <Badge variant="secondary">{t("shift.full")}</Badge>}
-          </div>
-          {slot.cancelMessage && <p className="text-sm break-words" data-shift-message="">{slot.cancelMessage}</p>}
+          <p className="text-sm text-muted-foreground">{day}</p>
         </SheetHeader>
-        <dl className="mx-4 divide-y rounded-xl border text-sm">
-          <div className="flex min-h-11 items-center gap-3 px-4 py-2.5"><CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><dt className="sr-only">{t("shift.when")}</dt><dd className="min-w-0">{when}</dd></div>
-          <div className="flex min-h-11 items-center gap-3 px-4 py-2.5"><UsersRound aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><dt className="sr-only">{t("shift.team")}</dt><dd className="min-w-0 flex-1 truncate">{role}</dd>
-            <dd className="tabular-nums text-muted-foreground">{t("filled", { filled: slot.filled, needed: slot.needed })}</dd></div>
-        </dl>
-        <section aria-label={t("shift.people")} className="space-y-1 px-4 pt-5">
-          <h3 className="text-sm font-semibold">{t("shift.people")}</h3>
-          {people.length ? <ul className="divide-y">{people.map((person) => <li key={person.assignment.id}><PersonRow name={person.name} you={person.mine}>
-            {context.manage && !slot.cancelledAt && <Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("shift.remove", { name: person.name ?? t("volunteer") })}
-              onClick={() => void context.act({ action: "remove", slotId: slot.id, assignmentId: person.assignment.id })}><X aria-hidden="true" /></Button>}
-          </PersonRow></li>)}</ul> : <p className="py-2 text-sm text-muted-foreground">{t("shift.nobody")}</p>}
-        </section>
+        <div className="px-4">
+          <Card className="gap-0 overflow-hidden rounded-[20px] p-0 shadow-soft">
+            {slot.cancelledAt && <div className="space-y-1.5 border-b px-3.5 py-3"><StatusBadge tone="danger" label={t("shift.cancelled")} />
+              {slot.cancelMessage && <p className="text-sm break-words" data-shift-message="">{slot.cancelMessage}</p>}</div>}
+            <div className={cn(row, "border-b")} data-shift-team="">
+              <AppTile app={{ icon: UsersRound, tone: "violet" }} className="size-10 rounded-xl" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-base font-semibold">{role}</span><span className="block text-sm whitespace-nowrap text-muted-foreground tabular-nums">{hours}</span></span>
+              {!slot.cancelledAt && <StatusBadge tone={slot.filled >= slot.needed ? "success" : "neutral"} label={slot.filled >= slot.needed ? t("shift.full") : t("filled", { filled: slot.filled, needed: slot.needed })} />}
+            </div>
+            <ul aria-label={t("shift.people")} className="divide-y">
+              {people.map((person) => <li key={person.assignment.id}>{context.manage && !slot.cancelledAt ? <DropdownMenu>
+                <DropdownMenuTrigger asChild><button type="button" className={cn(row, "outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50")} aria-label={t("shift.personActions", { name: person.name ?? t("volunteer") })}>{face(person)}</button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56" sheetTitle={person.name ?? t("volunteer")}>
+                  <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => void context.act({ action: "remove", slotId: slot.id, assignmentId: person.assignment.id })}><UserMinus aria-hidden="true" />{t("shift.remove", { name: person.name ?? t("volunteer") })}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu> : <div className={row}>{face(person)}</div>}</li>)}
+              {!people.length && <li className={cn(row, "text-sm text-muted-foreground")}>{t("shift.nobody")}</li>}
+            </ul>
+          </Card>
+        </div>
         {own.length > 0 && <div className="flex flex-col gap-2 px-4 pt-5 lg:flex-row lg:flex-wrap" data-shift-own="">
           {own.map((command, index) => <Button key={command} type="button" variant={index === 0 ? "default" : "outline"} className="min-h-11 lg:min-h-9" onClick={() => onCommand(command)}>{label(command)}</Button>)}
         </div>}
-        {!phone && staff.length > 0 && <SheetFooter className="mt-auto flex-row flex-wrap justify-end gap-2 border-t">
-          {staff.map((command) => <Button key={command} type="button" variant={command === "assign" ? "default" : danger(command) ? "destructive" : "outline"} onClick={() => onCommand(command)}>{label(command)}</Button>)}
+        {!phone && staff.length > 0 && <SheetFooter className="mt-auto flex-row justify-end gap-2 border-t">
+          {staff.includes("assign") && <Button type="button" onClick={() => onCommand("assign")}>{label("assign")}</Button>}
+          {rest.length > 0 && <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" aria-label={t("moreActions")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">{rest.map((command) => { const Icon = shiftIcons[command]; return <DropdownMenuItem key={command} variant={danger(command) ? "destructive" : "default"} onSelect={() => onCommand(command)}><Icon aria-hidden="true" />{label(command)}</DropdownMenuItem>; })}</DropdownMenuContent>
+          </DropdownMenu>}
         </SheetFooter>}
+        {/* The phone's menu as drawn: the rows in one soft grey card, the screen behind dimmed like every drawer. */}
+        <PhoneSheet open={phone && drawer} onOpenChange={setDrawer}>
+          <PhoneSheetContent title={slot.title} closeLabel={t("back")} data-shift-actions="">
+            <div className="divide-y overflow-hidden rounded-[18px] bg-foreground/[0.05] px-3.5">
+              {staff.map((command) => { const Icon = shiftIcons[command]; return <button key={command} type="button" onClick={() => { setDrawer(false); onCommand(command); }}
+                className={cn("flex min-h-[64px] w-full items-center gap-3 text-base font-semibold outline-none focus-visible:underline", danger(command) && "text-destructive")}><Icon aria-hidden="true" className="size-[18px]" />{label(command)}</button>; })}
+            </div>
+          </PhoneSheetContent>
+        </PhoneSheet>
       </>}
     </SheetContent>
   </Sheet>;
