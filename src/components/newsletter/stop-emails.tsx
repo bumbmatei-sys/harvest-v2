@@ -57,16 +57,16 @@ export function StopEmails() {
 
   if (state.step === "loading") return <div className="flex justify-center py-16"><Spinner /></div>;
 
-  if (state.step === "gone") return <Panel icon={<span className="bg-muted text-muted-foreground flex size-18 items-center justify-center rounded-full"><MailXIcon className="size-8" aria-hidden="true" /></span>}
+  if (state.step === "gone") return <Panel icon={<span className="text-muted-foreground flex size-18 items-center justify-center rounded-full bg-[var(--hv-field)]"><MailXIcon className="size-8" aria-hidden="true" /></span>}
     title={t("goneTitle")} body={t("goneBody")}>
-    <Button asChild variant="secondary" size="lg" className="bg-muted min-h-14 w-full rounded-full text-base font-semibold"><Link href="/">{t("home")}</Link></Button>
+    <Button asChild variant="secondary" size="lg" className="min-h-14 w-full rounded-full bg-[var(--hv-field)] text-base font-semibold hover:bg-[var(--hv-field)]/80"><Link href="/">{t("home")}</Link></Button>
   </Panel>;
 
   const { view } = state;
-  if (state.step === "done") return <Panel icon={<span className="bg-success/15 text-success flex size-18 items-center justify-center rounded-full"><CheckIcon className="size-9" aria-hidden="true" /></span>}
+  if (state.step === "done") return <Panel icon={<span className="flex size-18 items-center justify-center rounded-full bg-[var(--initials-green-bg)] text-[var(--initials-green)]"><CheckIcon className="size-9" aria-hidden="true" /></span>}
     title={t("doneTitle")} body={state.all || !view.list ? t("doneAll", { ministry: view.ministry }) : t("doneList", { list: view.list })}>
     {view.visit && <Button asChild size="lg" className="min-h-14 w-full rounded-full text-base font-semibold"><a href={view.visit}>{t("visit", { ministry: view.ministry })}</a></Button>}
-    {view.again && <Button asChild variant="secondary" size="lg" className="bg-muted min-h-14 w-full rounded-full text-base font-semibold"><a href={view.again}>{t("again")}</a></Button>}
+    {view.again && <Button asChild variant="secondary" size="lg" className="min-h-14 w-full rounded-full bg-[var(--hv-field)] text-base font-semibold hover:bg-[var(--hv-field)]/80"><a href={view.again}>{t("again")}</a></Button>}
   </Panel>;
 
   const rows = [

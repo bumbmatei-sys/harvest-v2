@@ -14,6 +14,7 @@ CREATE FUNCTION public.newsletter_preference_view(p_nonce text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE previous text := coalesce(current_setting('app.tenant_id', true), ''); previous_public text := coalesce(current_setting('app.nl02_tenant', true), '');
   previous_private text := coalesce(current_setting('app.nl02_private', true), ''); token public.newsletter_preference_tokens; result jsonb;
+  previous_bio text := coalesce(current_setting('app.bio_tenant', true), ''); previous_forms text := coalesce(current_setting('app.crm_forms_tenant', true), '');
 BEGIN
   IF coalesce(p_nonce, '') !~ '^[A-Za-z0-9_-]{43}$' THEN RETURN NULL; END IF;
   PERFORM set_config('app.nl02_private', 'on', true);
@@ -21,6 +22,9 @@ BEGIN
   IF FOUND THEN
     PERFORM set_config('app.tenant_id', token.tenant_id::text, true);
     PERFORM set_config('app.nl02_tenant', token.tenant_id::text, true);
+    -- The public page and the published forms have their own row switches (0094, 0076).
+    PERFORM set_config('app.bio_tenant', token.tenant_id::text, true);
+    PERFORM set_config('app.crm_forms_tenant', token.tenant_id::text, true);
     SELECT jsonb_build_object('scope', token.scope, 'hint', token.email_hint, 'ministry', w.name,
       'list', (SELECT l.name FROM public.newsletter_lists l WHERE l.tenant_id = token.tenant_id AND l.id = token.list_id),
       'handle', (SELECT b.handle FROM public.bio_pages b WHERE b.tenant_id = token.tenant_id AND b.status = 'published' ORDER BY b.published_at LIMIT 1),
@@ -33,6 +37,8 @@ BEGIN
   PERFORM set_config('app.nl02_private', previous_private, true);
   PERFORM set_config('app.tenant_id', previous, true);
   PERFORM set_config('app.nl02_tenant', previous_public, true);
+  PERFORM set_config('app.bio_tenant', previous_bio, true);
+  PERFORM set_config('app.crm_forms_tenant', previous_forms, true);
   RETURN result;
 END $$;
 REVOKE ALL ON FUNCTION public.newsletter_preference_view(text) FROM PUBLIC;
