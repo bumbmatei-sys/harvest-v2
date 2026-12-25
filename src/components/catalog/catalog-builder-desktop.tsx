@@ -86,10 +86,10 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
     // eslint-disable-next-line @next/next/no-img-element -- the owner's own picture, through our address
     ? <img src={covers.url} alt="" onError={() => setGoneUrl(covers.url)} className={cn("block w-full object-cover", className)} />
     : <span className={cn("block w-full", className, item ? "" : "bg-muted")}>{item && <CalmCover seed={seed} className="h-full" />}</span>);
-  const tile = (row: LessonForm) => (row.videoUrl.trim() ? { icon: SolidPlay, tone: "rose" as PhoneTone } : { icon: AlignLeft, tone: "blue" as PhoneTone });
+  const tile = (row: LessonForm) => (lessons.isVideo(row) ? { icon: SolidPlay, tone: "rose" as PhoneTone } : { icon: AlignLeft, tone: "blue" as PhoneTone });
 
-  // The drawn card is as tall as the window allows, with the learner's button at its foot.
-  const tall = (framed: boolean) => (framed ? "h-[min(46.625rem,calc(100dvh-10rem))]" : undefined);
+  // The drawn card is as tall as the window leaves under the two headers (about 20px free below), with the learner's button at its foot.
+  const tall = (framed: boolean) => (framed ? "h-[min(46.625rem,calc(100dvh-12.25rem))]" : undefined);
   const action = (label: string) => (item ? <span className="grid min-h-12 place-items-center rounded-full bg-primary font-semibold text-primary-foreground">{label}</span>
     : <Button type="button" disabled data-round="" className="h-12 w-full rounded-full font-semibold">{label}</Button>);
   const downloadPreview = (framed: boolean) => <PreviewCard framed={framed} className={tall(framed)} footer={action(shared("previewGet"))} data-course-preview="download" cover={cover(form.slug || kind, "h-48")} chip={item ? shared("free") : undefined}>
@@ -101,7 +101,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
   </PreviewCard>;
   /** What a learner sees: the course, or the open lesson. */
   const preview = (framed: boolean) => !course ? downloadPreview(framed) : lesson ? <PreviewCard framed={framed} className={tall(framed)} footer={action(b("completeLesson"))} data-course-preview="lesson" cover={<span className="relative block">{cover(form.slug || kind, "h-48")}
-    {lesson.videoUrl.trim() && <span aria-hidden="true" className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-foreground/60 text-background"><Play className="size-6" fill="currentColor" /></span>}</span>}>
+    {lessons.isVideo(lesson) && <span aria-hidden="true" data-preview-play="" className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-foreground/60 text-background"><Play className="size-6" fill="currentColor" /></span>}</span>}>
     <p className="text-sm text-muted-foreground">{b("lessonOf", { number: Math.max(1, shown.findIndex((row) => row.key === lesson.key) + 1), total: Math.max(1, shown.length) })}</p>
     <h2 className="text-xl font-bold break-words">{lesson.title || lessons.lessonName}</h2>
     <div className="min-w-0 text-sm break-words"><RichTextView doc={lesson.body} format="doc" /></div>

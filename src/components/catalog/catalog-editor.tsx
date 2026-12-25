@@ -281,7 +281,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     const gone = guarded ? form.lessons.find((lesson) => lesson.id && !agreed.current.has(lesson.id) && !next.lessons.some((row) => row.key === lesson.key)) : undefined;
     if (gone) { setRemoving({ key: gone.key, then: () => { setForm(next); setRevision((value) => value + 1); } }); return false; }
     setNotice(""); setForm(next); setRevision((value) => value + 1); return true;
-  }, state);
+    // Once published, who can open it is saved the moment it is chosen: Undo must never show an older choice than the server holds.
+  }, state === "draft" ? state : `${state}:${item?.visibility}`);
   function discard() { setForm(saved); setFollows(item ? addressFollowsTitle(item) : true); setNotice(""); setError(""); setConflict(false); setAttempted(false); }
 
   async function toggleShelf(community: Shelf, on: boolean) {
@@ -395,7 +396,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       })(),
       setStructure,
       onOpenLesson: setOpenLesson,
-      onVideoLesson: (key) => setVideoLessons((keys) => new Set(keys).add(key)),
+      videoLessons, onVideoLesson: (key) => setVideoLessons((keys) => new Set(keys).add(key)),
       structure: kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined,
       nextCourse: item && nextCourse.data?.choices.length ? <NextCourseList next={nextCourse} /> : undefined,
       linked: kind === "course" && item ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined,

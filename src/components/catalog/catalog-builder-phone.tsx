@@ -64,7 +64,7 @@ export type CatalogBuilderProps = {
   /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; discover: ReactNode; preview: ReactNode; library?: ReactNode;
   /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
-  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; onVideoLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
+  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; /** Lessons added as video lessons, link or not. */ videoLessons?: ReadonlySet<string>; onVideoLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
 };
 
 /** The cover as the image slot needs it: it saves by its own route, after any running autosave, with the newest version. */
@@ -97,7 +97,7 @@ export function useCatalogCover({ tenantId, item, settle, version, onCover, onCo
 }
 
 /** A course's lessons as rows, and what can be done to them, for both layouts. */
-export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "setStructure" | "onOpenLesson" | "onVideoLesson" | "askRemove" | "restoreLesson">) {
+export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "setStructure" | "onOpenLesson" | "onVideoLesson" | "videoLessons" | "askRemove" | "restoreLesson">) {
   const { form } = props, l = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure"), b = useTranslations("Catalog.builder");
   const lessonWord = form.labels.lesson.trim() || s("words.lesson"), lessonName = form.labels.lesson.trim() || s("defaults.lesson"), sectionName = form.labels.section.trim() || s("defaults.section");
   const where = (lesson: LessonForm) => {
@@ -105,15 +105,17 @@ export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "set
     const at = form.sections.findIndex((row) => row.key === lesson.section);
     return form.sections[at]?.title.trim() || s("numbered", { label: sectionName, number: at + 1 });
   };
+  /** A lesson added as a video is one from the start, before its link is pasted. */
+  const isVideo = (lesson: LessonForm) => Boolean(lesson.videoUrl.trim()) || Boolean(props.videoLessons?.has(lesson.key));
   const summary = (lesson: LessonForm) => {
     const minutes = readingMinutes(lesson.body);
-    const length = lesson.durationMinutes ?? (lesson.videoUrl.trim() ? 0 : minutes);
-    const type = lesson.videoUrl.trim() ? (length ? b("videoMinutes", { minutes: length }) : b("video")) : length ? b("textMinutes", { minutes: length }) : b("text");
+    const length = lesson.durationMinutes ?? (isVideo(lesson) ? 0 : minutes);
+    const type = isVideo(lesson) ? (length ? b("videoMinutes", { minutes: length }) : b("video")) : length ? b("textMinutes", { minutes: length }) : b("text");
     return [where(lesson), type, lesson.published ? null : l("draft")].filter(Boolean).join(" · ");
   };
   const rows = form.lessons.map((lesson, at) => ({
     id: lesson.key, label: lesson.title.trim() || s("numbered", { label: lessonName, number: at + 1 }), summary: summary(lesson), hidden: false, problem: false,
-    ...(lesson.videoUrl.trim() ? { icon: SolidPlay, tone: "rose" as PhoneTone } : { icon: AlignLeft, tone: "blue" as PhoneTone }),
+    ...(isVideo(lesson) ? { icon: SolidPlay, tone: "rose" as PhoneTone } : { icon: AlignLeft, tone: "blue" as PhoneTone }),
   }));
   const structureOf = () => ({ levels: form.levels, sections: form.sections, lessons: form.lessons });
   function addOne(video: boolean) {
@@ -141,7 +143,7 @@ export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "set
   /** Minutes a learner needs: the owner's figure, or the reading time of a text. */
   const length = (lesson: LessonForm) => lesson.durationMinutes ?? (lesson.videoUrl.trim() ? 0 : readingMinutes(lesson.body));
   const kindLine = (lesson: LessonForm) => summary({ ...lesson, section: "", published: true });
-  return { lessonWord, lessonName, sectionName, rows, summary, length, kindLine, structureOf, addOne, moveBy, toggle, remove };
+  return { lessonWord, lessonName, sectionName, rows, summary, length, kindLine, structureOf, addOne, moveBy, toggle, remove, isVideo };
 }
 
 /** The drawers both layouts open. */

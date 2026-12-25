@@ -25,6 +25,12 @@ async function look(page: Page, name: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+/** The card ends inside the window. */
+async function fits(page: Page) {
+  const card = page.locator("[data-preview-card]:visible"), height = page.viewportSize()!.height;
+  await expect.poll(async () => { const box = await card.boundingBox(); return box ? height - (box.y + box.height) : -1; }, { message: `card at ${height}` }).toBeGreaterThanOrEqual(12);
+}
+
 test("a course is built on a computer: new, lessons, preview, undo and publish", async ({ page }) => {
   test.setTimeout(600_000);
   await mkdir(shots, { recursive: true });
@@ -41,6 +47,9 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   await expect(page).toHaveURL(/products\/[0-9a-f-]{36}/, { timeout: 90_000 });
   const lesson = page.locator("[data-course-lesson]");
   await expect(lesson).toBeVisible({ timeout: 90_000 });
+  // A lesson added as a video is one before any link is pasted, and the open lesson's view fits too.
+  await expect(page.locator('[data-course-preview="lesson"] [data-preview-play]')).toBeVisible();
+  await fits(page);
   await page.locator("[data-lesson-title]").fill("Why we gather");
   await page.getByRole("switch", { name: "Visible to learners" }).click();
   await look(page, "lesson");
@@ -52,6 +61,7 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   await page.getByRole("button", { name: "Back", exact: true }).click();
   const rows = builder.getByRole("list", { name: "Lessons" }).first().getByRole("listitem");
   await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Video");
   await expect(page.locator('[data-course-preview="course"]')).toContainText("Reading together", { timeout: 60_000 });
   await builder.locator("#builder-summary").fill("Three short lessons for anyone new to church. Come as you are.");
   await page.locator("[data-course-builder] header").getByRole("button", { name: "Undo" }).click();
@@ -79,6 +89,12 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   await expect.poll(stored, { timeout: 60_000 }).toContain("Keep this.!");
   expect(await stored()).not.toContain("Second part.");
   await page.getByRole("button", { name: "Back", exact: true }).click();
+  // The learner's view fits the window, its button fully visible.
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    await fits(page);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   // Publishing needs a lesson learners can see.
   await builder.locator("[data-builder-publish]").click();
   const sheet = page.locator("[data-builder-publish-drawer]");
@@ -97,4 +113,23 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   await builder.locator("[data-builder-publish]").click();
   const summary = async () => (await (await page.request.get(`/api/workspaces/${tenant}/catalog/${page.url().split("/").pop()!.split("?")[0]}`)).json() as { summary: string }).summary;
   await expect.poll(summary, { timeout: 60_000 }).toBe("Typed and not saved.");
+  // Who can open a published course is saved the moment it is chosen, so Undo never goes back to an older choice the server no longer holds.
+  const visibility = async () => (await (await page.request.get(`/api/workspaces/${tenant}/catalog/${page.url().split("/").pop()!.split("?")[0]}`)).json() as { visibility: string }).visibility;
+  await expect(builder.locator("[data-builder-publish]")).toHaveText("Published", { timeout: 60_000 });
+  expect(await visibility()).toBe("hidden");
+  await builder.locator('[data-builder-section="access"]').click();
+  const panel = page.locator('[data-builder-panel="access"]');
+  await panel.getByRole("button", { name: "Change", exact: false }).click();
+  const access = page.locator("[data-access-dialog]");
+  await access.locator("[data-access-choice]").click();
+  await page.getByRole("option", { name: /^Public/ }).click();
+  await access.getByRole("button", { name: "Done", exact: true }).click();
+  await expect.poll(visibility, { timeout: 60_000 }).toBe("listed");
+  await panel.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator("[data-course-builder] header").getByRole("button", { name: "Undo" })).toBeDisabled();
+  await expect(builder.locator("[data-builder-publish]")).toHaveText("Published");
+  await builder.locator('[data-builder-section="access"]').click();
+  await expect(panel.locator("[data-access-summary]")).toContainText("Public");
+  expect(await visibility()).toBe("listed");
 });

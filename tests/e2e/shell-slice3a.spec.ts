@@ -82,10 +82,12 @@ test("editing sidebar: swap, steps, back link, mode switcher and preview", async
   await expect(side.locator("[data-editor-open-page]")).toHaveCount(0);
   // The in-page step list is gone; the steps are one ordered list in the sidebar.
   await expect(page.locator("main").getByRole("navigation", { name: "Steps" })).toHaveCount(0);
-  await expect(steps(page).getByRole("listitem")).toHaveCount(3);
+  await expect(steps(page).getByRole("listitem")).toHaveCount(2);
   await expect(steps(page).getByRole("button", { name: /Write/ })).toHaveAttribute("aria-current", "step");
   await expect(steps(page).getByRole("button", { name: /Write/ })).toContainText("Current step");
-  await expect(steps(page).getByRole("button", { name: /^Publish/ })).toContainText("Not started");
+  // Publishing is a button that opens a drawer, not a step.
+  await expect(steps(page).getByRole("button", { name: /^Publish/ })).toHaveCount(0);
+  await expect(page.locator("[data-shell-header-trail]").getByRole("button", { name: "Publish", exact: true })).toBeVisible();
   await page.screenshot({ path: `${evidence}/desktop-1280-editing-light.png` });
 
   // Selecting a step shows it; no navigation, no guard, and the address follows. The preview column comes with the settings (from 1280px), and the form keeps room.
@@ -219,7 +221,7 @@ test("role matrix: owner and admin edit with the sidebar; a viewer cannot open a
       await expect(other.locator("[data-hydrated=true]")).toBeVisible();
       if (role === "admin") {
         await expect(sidebar(other)).toBeVisible();
-        await expect(steps(other).getByRole("listitem")).toHaveCount(3);
+        await expect(steps(other).getByRole("listitem")).toHaveCount(2);
         await expect(other.locator("#blog-title")).toBeEnabled();
       } else {
         // A draft is for those who manage the blog.
