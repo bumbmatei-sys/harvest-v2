@@ -558,6 +558,6 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>
     <QuickCreateProvider ministryName={workspace?.name}>{withPane}</QuickCreateProvider>
     {/* The one "Limit reached" handler for every screen (plan-limit refusals from any API call). */}
-    <PlanLimitListener canSeePlans={workspace?.role === "owner"} />
+    <PlanLimitListener canSeePlans={workspace?.role === "owner"} role={workspace?.role} />
   </SettingsProvider>;
 }

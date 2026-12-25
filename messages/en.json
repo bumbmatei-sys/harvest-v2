@@ -994,11 +994,13 @@
       "unavailable": "Plan unavailable"
     },
     "dialog": {
-      "title": "Limit reached",
-      "description": "Your ministry’s plan allows {limit} {meter}.",
+      "title": "You've reached your limit",
       "seePlans": "See plans",
-      "notNow": "Not now",
-      "askOwner": "Ask a ministry owner to review the plan."
+      "askOwner": "Ask an owner",
+      "used": "{used} of {limit}",
+      "removeAccount": "Remove an account",
+      "removeMember": "Remove a member",
+      "close": "Close"
     },
     "pair": "{first} · {second}",
     "percent": "{value}%",
@@ -7635,7 +7637,9 @@
       "modules/files": "Files",
       "modules/website": "Website",
       "ministry/church": "Church profile",
-      "ministry/automatic": "Automatic steps"
+      "ministry/automatic": "Automatic steps",
+      "privacy/blocked": "Blocked people",
+      "security/devices": "Signed-in devices"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -7816,7 +7820,9 @@
         "data/danger": "danger zone transfer ownership export delete",
         "help/soon": "coming soon",
         "ministry/church": "church profile pastor services denomination public",
-        "ministry/automatic": "automatic steps automation follow-up task report draft stop"
+        "ministry/automatic": "automatic steps automation follow-up task report draft stop",
+        "privacy/blocked": "blocked people unblock messages",
+        "security/devices": "signed in devices sessions browser phone computer sign out"
       },
       "results": "Matching settings"
     },
@@ -8116,6 +8122,25 @@
       "harvestBranding": "Show Harvest branding",
       "publicIdentity": "Public identity",
       "branding": "Branding"
+    },
+    "blocked": {
+      "empty": "You haven't blocked anyone.",
+      "unblock": "Unblock",
+      "unblockName": "Unblock {name} in {community}"
+    },
+    "devices": {
+      "thisDevice": "This device",
+      "otherDevices": "Other devices",
+      "activeNow": "Active now",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "unknown": "Unknown device",
+      "signOut": "Sign out",
+      "signOutName": "Sign out {device}",
+      "signOutOthers": "Sign out everywhere else",
+      "confirmTitle": "Sign out everywhere else?",
+      "confirm": "Sign out",
+      "cancel": "Cancel"
     }
   },
   "MembersSettings": {
