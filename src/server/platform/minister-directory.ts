@@ -62,7 +62,7 @@ export async function ministerStaffResponse(request: Request, write: boolean, ru
   try {
     if (!ministerDirectoryEnabled()) throw notFound();
     if (write) verifyOrigin(request);
-    const gate = await requireStaff(request, "publish");
+    const gate = await requireStaff(request, "publish", { originChecked: true });
     return Response.json(await gate.run(() => run(gate.db, gate.user)), { headers });
   } catch (error) {
     const response = errorResponse(error);

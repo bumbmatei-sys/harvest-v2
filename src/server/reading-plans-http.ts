@@ -35,7 +35,7 @@ export function readingPlanStaffRoute<P>(run: Run<P>, { write = false } = {}) {
     if (!bibleScreensEnabled()) return off();
     try {
       if (write) verifyOrigin(request);
-      const gate = await requireStaff(request, "answer"), params = await context.params, sent = write ? await body(request) : undefined;
+      const gate = await requireStaff(request, "answer", { originChecked: true }), params = await context.params, sent = write ? await body(request) : undefined;
       return Response.json(await gate.run(() => run({ db: gate.db, user: gate.user, params, body: sent, request })), { headers });
     } catch (error) { return failure(error); }
   };

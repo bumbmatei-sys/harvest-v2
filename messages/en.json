@@ -1306,7 +1306,8 @@
     "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
     "ministryClosing": "This ministry is closing.",
     "communityArchived": "This community is archived.",
-    "inviteAgainLater": "This invitation cannot be sent again yet."
+    "inviteAgainLater": "This invitation cannot be sent again yet.",
+    "harvestTeamLastOwner": "You are the last owner of the Harvest team. Name another owner before deleting your account."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -20533,6 +20534,11 @@
     "wrong": "That didn’t work. Try again.",
     "locked": "Too many tries. Wait a while, then try again.",
     "unavailable": "This can’t be done right now.",
-    "noPasskey": "No passkey was added. You can try again or use an authenticator app."
+    "noPasskey": "No passkey was added. You can try again or use an authenticator app.",
+    "joinTitle": "Join the Harvest team",
+    "joinBody": "You were invited to the team. Next you protect your team account.",
+    "join": "Join",
+    "joinFailed": "This invitation can’t be used with this account.",
+    "needsLink": "Ask an owner for a new setup link."
   }
 }

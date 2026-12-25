@@ -23,7 +23,7 @@ const run = <T = Record<string, unknown>>(user: string, id: string, query: Retur
 const hashes = Array.from({ length: 10 }, (_, i) => `hash-${i}`);
 const codes = sql.raw(`array[${hashes.map(h => `'${h}'`).join(",")}]`);
 const enrol = (user: string, id: string, step = 10) =>
-  run(user, id, sql`select public.platform_check_enrol('authenticator', null, null, null, null, 'sealed', ${step}, ${codes}) as r`);
+  run(user, id, sql`select public.platform_check_enrol('authenticator', null, null, null, null, 'sealed', ${step}, ${codes}, null) as r`);
 const passed = async (user: string, id: string, need: string, fresh: boolean) =>
   (await run<{ r: boolean }>(user, id, sql`select public.platform_staff_passed(${need}, ${fresh}) as r`)).r;
 const age = (id: string, minutes: number) => q("select set_config('app.platform_staff','on',false)").then(() =>
@@ -39,7 +39,7 @@ afterAll(async () => { await f?.close(); });
 
 it("every staff function asks for the second check", async () => {
   // The ops functions (no application grant), the role lookups and the second check itself are the only others.
-  const own = ["platform_staff_grant", "platform_staff_revoke", "platform_staff_role", "platform_staff_me", "platform_staff_log", "platform_staff_forget"];
+  const own = ["platform_staff_reset", "platform_owners_lock", "platform_keep_an_owner", "platform_reset_member", "platform_team_accept", "platform_staff_grant", "platform_staff_revoke", "platform_staff_role", "platform_staff_me", "platform_staff_log", "platform_staff_forget"];
   const { rows } = await q(`select p.proname, p.prosrc, has_function_privilege('harvest_app', p.oid, 'execute') app from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.proname like 'platform\\_%'`);
   const missing = rows.filter(r => !own.includes(r.proname) && !/^platform_(check|challenge|session)/.test(r.proname) && !/platform_staff_(require|passed)\(/.test(r.prosrc) && !["platform_staff_require", "platform_staff_passed"].includes(r.proname));
@@ -78,11 +78,11 @@ it("counts 12 hours for lists and 15 minutes for everything else, by role", asyn
 it("sets up only with a sign-in from the last 15 minutes, and changes only with a fresh check too", async () => {
   const stale = await session("sc-owner", "s-owner-old", 20), fresh = await session("sc-owner", "s-owner");
   await expect(enrol("sc-owner", stale)).rejects.toThrow(refused("second check required"));
-  await expect(run("sc-owner", fresh, sql`select public.platform_check_enrol('authenticator', null, null, null, null, 'sealed', 1, array['a']) as r`)).rejects.toThrow(refused("ten recovery codes are required"));
+  await expect(run("sc-owner", fresh, sql`select public.platform_check_enrol('authenticator', null, null, null, null, 'sealed', 1, array['a'], null) as r`)).rejects.toThrow(refused("ten recovery codes are required"));
   await enrol("sc-owner", fresh);
   // A second sign-in is not enough to add a device: the new session has passed nothing.
   const other = await session("sc-owner", "s-owner-2");
-  const passkey = (id: string) => sql`select public.platform_check_enrol('passkey', ${id}, 'key', 0, '[]'::jsonb, null, null, null) as r`;
+  const passkey = (id: string) => sql`select public.platform_check_enrol('passkey', ${id}, 'key', 0, '[]'::jsonb, null, null, null, null) as r`;
   await expect(run("sc-owner", other, passkey("cred-1"))).rejects.toThrow(refused("second check required"));
   await run("sc-owner", fresh, passkey("cred-1"));
   // Removing one leaves the last.

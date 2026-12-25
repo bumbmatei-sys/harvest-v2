@@ -27,7 +27,7 @@ export async function staffAreaResponse(enabled: () => boolean, request: Request
   try {
     if (!enabled()) throw staffNotFound();
     if (write) verifyOrigin(request);
-    const gate = await requireStaff(request, "answer");
+    const gate = await requireStaff(request, "answer", { originChecked: true });
     return Response.json(await gate.run(() => run(gate.db, gate.user)), { headers });
   } catch (error) {
     const response = errorResponse(error);

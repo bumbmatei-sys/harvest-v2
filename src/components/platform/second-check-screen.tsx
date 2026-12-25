@@ -10,11 +10,11 @@ import { Label } from "@/components/ui/label";
 import { signOut } from "@/lib/sign-out";
 
 type Step = "start" | "code" | "app" | "recovery" | "codes" | "signin";
-type Failure = "wrong" | "locked" | "unavailable" | "noPasskey" | "";
+type Failure = "wrong" | "locked" | "unavailable" | "noPasskey" | "needsLink" | "";
 const big = "h-13 w-full rounded-full text-base font-semibold";
 
 /** The Harvest team's second check (drawing harvest-team, `setup` and `lock`): a passkey or an authenticator code, recovery codes shown once. */
-export function SecondCheckScreen({ next, passkey, authenticator, signedInFresh }: { next: string; passkey: boolean; authenticator: boolean; signedInFresh: boolean }) {
+export function SecondCheckScreen({ next, passkey, authenticator, signedInFresh, setup }: { next: string; passkey: boolean; authenticator: boolean; signedInFresh: boolean; setup?: string }) {
   const t = useTranslations("StaffCheck");
   const enrolled = passkey || authenticator;
   const [step, setStep] = useState<Step>(!enrolled && !signedInFresh ? "signin" : "start");
@@ -27,6 +27,7 @@ export function SecondCheckScreen({ next, passkey, authenticator, signedInFresh 
     const data = await response?.json().catch(() => null) as (T & { details?: { code?: string } }) | null;
     if (response?.ok && data) return data;
     if (data?.details?.code === "SIGN_IN_AGAIN") setStep("signin");
+    else if (data?.details?.code === "SETUP_LINK_REQUIRED") setFailure("needsLink");
     else setFailure(response?.status === 429 ? "locked" : response?.status === 400 ? "wrong" : "unavailable");
     return null;
   }
@@ -41,7 +42,7 @@ export function SecondCheckScreen({ next, passkey, authenticator, signedInFresh 
     if (!made) return;
     const response = await startRegistration({ optionsJSON: made.options }).catch(() => null);
     if (!response) { setFailure("noPasskey"); return; }
-    const result = await send<{ recoveryCodes: string[] | null }>({ action: "passkey-add", response });
+    const result = await send<{ recoveryCodes: string[] | null }>({ action: "passkey-add", response, setup });
     if (result) added(result);
   });
   const usePasskey = () => working(async () => {
@@ -58,13 +59,13 @@ export function SecondCheckScreen({ next, passkey, authenticator, signedInFresh 
   const submit = (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     void working(async () => {
-      if (step === "app") { const result = await send<{ recoveryCodes: string[] | null }>({ action: "authenticator-add", code: value }); if (result) added(result); }
+      if (step === "app") { const result = await send<{ recoveryCodes: string[] | null }>({ action: "authenticator-add", code: value, setup }); if (result) added(result); }
       else if (await send({ action: step === "recovery" ? "recovery" : "code", code: value })) goOn();
     });
   };
   async function signInAgain() {
     if (await signOut(undefined, { force: true }).catch(() => undefined) === null) return;
-    window.location.replace(`/sign-in?next=${encodeURIComponent(`/platform/check?next=${encodeURIComponent(next)}`)}`);
+    window.location.replace(`/sign-in?next=${encodeURIComponent(`/platform/check?next=${encodeURIComponent(next)}${setup ? `&setup=${setup}` : ""}`)}`);
   }
   async function leave() {
     if (await signOut(undefined, { force: true }).catch(() => undefined) === null) return;

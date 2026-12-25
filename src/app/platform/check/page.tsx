@@ -12,11 +12,12 @@ export const dynamic = "force-dynamic";
 export function generateMetadata(): Promise<Metadata> { return staffMetadata(true, async () => (await getTranslations("StaffCheck"))("pageTitle")); }
 
 // Set up or pass the second check, then go on to `next` (only a Harvest team address). Everyone who is not staff gets the neutral 404.
-export default async function StaffCheckPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+export default async function StaffCheckPage({ searchParams }: { searchParams: Promise<{ next?: string; setup?: string }> }) {
   const session = await optionalSession().catch(() => null);
   if (!session || !(await staffRole(getDb(), session.user.id).catch(() => null))) notFound();
-  const { next } = await searchParams;
+  const { next, setup } = await searchParams;
   const state = await secondCheckState(getDb(), { userId: session.user.id, sessionId: session.session.id, email: session.user.email });
   return <SecondCheckScreen next={next && /^\/platform(\/[a-z-]+)*$/.test(next) ? next : "/platform"}
-    passkey={state.passkey} authenticator={state.authenticator} signedInFresh={state.signedInFresh} />;
+    passkey={state.passkey} authenticator={state.authenticator} signedInFresh={state.signedInFresh}
+    setup={setup && /^[A-Za-z0-9_-]{20,100}$/.test(setup) ? setup : undefined} />;
 }

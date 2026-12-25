@@ -8,6 +8,7 @@ import { AccessError } from "../permissions";
 import { withUser } from "../tenancy";
 import { authenticatorLink, matchingStep, newAuthenticatorSecret, newRecoveryCodes, openSecret, recoveryHashes, sealSecret } from "./staff-crypto";
 import { staffSession } from "./staff-session";
+import { linkHash } from "./team";
 
 // The second check of Harvest staff: a passkey or an authenticator code, with recovery codes. Verifying happens here; the database counts tries,
 // uses each proof once, keeps the challenge and marks the session (drizzle/0422). Every call runs for the verified session's own id.
@@ -19,6 +20,8 @@ const invalid = () => new AccessError(400, message("Errors.checkTheSuppliedDetai
 const wrong = () => new AccessError(400, message("Errors.checkTheSuppliedDetails"), { code: "WRONG_PROOF" });
 const locked = () => new AccessError(429, message("Errors.checkTheSuppliedDetails"), { code: "TOO_MANY_TRIES" });
 
+const needsLink = (error: unknown): boolean => Boolean(error && typeof error === "object" &&
+  ((error as { message?: unknown }).message === "setup link required" || needsLink((error as { cause?: unknown }).cause)));
 const run = <T>(db: Database, me: StaffIdentity, query: (tx: Transaction) => Promise<T>) => staffSession.run(me.sessionId, () => withUser(db, me.userId, query));
 const one = <T>(db: Database, me: StaffIdentity, query: ReturnType<typeof sql>) => run(db, me, async tx => (await tx.execute<{ r: T }>(query)).rows[0]!.r);
 const readState = (db: Database, me: StaffIdentity) => one<State>(db, me, sql`select public.platform_check_state() as r`);
@@ -41,10 +44,13 @@ async function refuse(db: Database, me: StaffIdentity, method: string): Promise<
   await one(db, me, sql`select public.platform_check_failed(${method}) as r`);
   throw wrong();
 }
-async function enrol(db: Database, me: StaffIdentity, method: "passkey" | "authenticator", value: { credential?: string; publicKey?: string; counter?: number; transports?: string[]; secret?: string; step?: number }) {
+async function enrol(db: Database, me: StaffIdentity, method: "passkey" | "authenticator", value: { credential?: string; publicKey?: string; counter?: number; transports?: string[]; secret?: string; step?: number }, setup?: string) {
   const first = await newRecoveryCodes(me.userId);
   const used = await one<boolean>(db, me, sql`select public.platform_check_enrol(${method}, ${value.credential ?? null}, ${value.publicKey ?? null}, ${value.counter ?? null},
-    ${value.transports ? JSON.stringify(value.transports) : null}::jsonb, ${value.secret ?? null}, ${value.step ?? null}, ${sql.raw(`array[${first.hashes.map(h => `'${h}'`).join(",")}]`)}) as r`);
+    ${value.transports ? JSON.stringify(value.transports) : null}::jsonb, ${value.secret ?? null}, ${value.step ?? null}, ${sql.raw(`array[${first.hashes.map(h => `'${h}'`).join(",")}]`)}, ${setup ? linkHash(setup) : null}) as r`).catch((error: unknown) => {
+    if (needsLink(error)) throw new AccessError(403, message("Errors.checkTheSuppliedDetails"), { code: "SETUP_LINK_REQUIRED" });
+    throw error;
+  });
   return { recoveryCodes: used ? first.codes : null };
 }
 
@@ -58,13 +64,13 @@ async function passkeyOptions(db: Database, me: StaffIdentity, purpose: "setup" 
   await put(db, me, purpose, options.challenge);
   return { options };
 }
-async function passkeyAdd(db: Database, me: StaffIdentity, response: RegistrationResponseJSON) {
+async function passkeyAdd(db: Database, me: StaffIdentity, response: RegistrationResponseJSON, setup?: string) {
   const challenge = await take(db, me, "setup"), { origin, rpID } = relyingParty();
   if (!challenge) throw wrong();
   const result = await verifyRegistrationResponse({ response, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true }).catch(() => null);
   if (!result?.verified) return refuse(db, me, "passkey");
   const { credential } = result.registrationInfo;
-  return enrol(db, me, "passkey", { credential: credential.id, publicKey: Buffer.from(credential.publicKey).toString("base64url"), counter: credential.counter, transports: response.response.transports ?? [] });
+  return enrol(db, me, "passkey", { credential: credential.id, publicKey: Buffer.from(credential.publicKey).toString("base64url"), counter: credential.counter, transports: response.response.transports ?? [] }, setup);
 }
 async function passkeyCheck(db: Database, me: StaffIdentity, response: AuthenticationResponseJSON) {
   const challenge = await take(db, me, "check"), { origin, rpID } = relyingParty();
@@ -81,7 +87,7 @@ async function authenticatorStart(db: Database, me: StaffIdentity) {
   await put(db, me, "setup", await sealSecret(secret, me.userId));
   return { secret, link: authenticatorLink(secret, me.email) };
 }
-async function authenticatorAdd(db: Database, me: StaffIdentity, code: string) {
+async function authenticatorAdd(db: Database, me: StaffIdentity, code: string, setup?: string) {
   await reserve(db, me);
   const sealed = await take(db, me, "setup");
   if (!sealed) throw wrong();
@@ -91,7 +97,7 @@ async function authenticatorAdd(db: Database, me: StaffIdentity, code: string) {
     await put(db, me, "setup", sealed);
     return refuse(db, me, "authenticator");
   }
-  return enrol(db, me, "authenticator", { secret: sealed, step });
+  return enrol(db, me, "authenticator", { secret: sealed, step }, setup);
 }
 async function codeCheck(db: Database, me: StaffIdentity, code: string) {
   await reserve(db, me);
@@ -108,13 +114,14 @@ async function recoveryCheck(db: Database, me: StaffIdentity, code: string) {
 }
 
 const code = z.string().trim().regex(/^\d{6}$/);
+const link = z.string().min(20).max(100);
 const credential = z.object({ id: z.string().min(1).max(1400), rawId: z.string().min(1).max(1400), type: z.literal("public-key"), response: z.record(z.string(), z.unknown()), clientExtensionResults: z.record(z.string(), z.unknown()), authenticatorAttachment: z.string().optional() });
 export const secondCheckInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("passkey-options"), purpose: z.enum(["setup", "check"]) }).strict(),
-  z.object({ action: z.literal("passkey-add"), response: credential }).strict(),
+  z.object({ action: z.literal("passkey-add"), response: credential, setup: link.optional() }).strict(),
   z.object({ action: z.literal("passkey-check"), response: credential }).strict(),
   z.object({ action: z.literal("authenticator-start") }).strict(),
-  z.object({ action: z.literal("authenticator-add"), code }).strict(),
+  z.object({ action: z.literal("authenticator-add"), code, setup: link.optional() }).strict(),
   z.object({ action: z.literal("code"), code }).strict(),
   z.object({ action: z.literal("recovery"), code: z.string().trim().min(10).max(20) }).strict(),
 ]);
@@ -125,10 +132,10 @@ export async function secondCheckAction(db: Database, me: StaffIdentity, raw: un
   const input = parsed.data;
   switch (input.action) {
     case "passkey-options": return passkeyOptions(db, me, input.purpose);
-    case "passkey-add": return passkeyAdd(db, me, input.response as unknown as RegistrationResponseJSON);
+    case "passkey-add": return passkeyAdd(db, me, input.response as unknown as RegistrationResponseJSON, input.setup);
     case "passkey-check": return passkeyCheck(db, me, input.response as unknown as AuthenticationResponseJSON);
     case "authenticator-start": return authenticatorStart(db, me);
-    case "authenticator-add": return authenticatorAdd(db, me, input.code);
+    case "authenticator-add": return authenticatorAdd(db, me, input.code, input.setup);
     case "code": return codeCheck(db, me, input.code);
     case "recovery": return recoveryCheck(db, me, input.code);
   }

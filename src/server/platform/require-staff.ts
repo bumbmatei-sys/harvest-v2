@@ -35,9 +35,9 @@ export async function gateStaff(db: Database, session: { user: { id: string }; s
   });
 }
 
-/** `gateStaff` for a route that has only the request: origin on writes and a session first. `run` works inside the session, which the database checks. */
-export async function requireStaff(request: Request, need: StaffNeed) {
-  if (request.method !== "GET" && request.method !== "HEAD") verifyOrigin(request);
+/** `gateStaff` for a route that has only the request: origin on writes (unless the wrapper did it) and a session first. `run` works inside the session, which the database checks. */
+export async function requireStaff(request: Request, need: StaffNeed, { originChecked = false } = {}) {
+  if (!originChecked && request.method !== "GET" && request.method !== "HEAD") verifyOrigin(request);
   const session = await getAuth().api.getSession({ headers: request.headers });
   if (!session) throw new AccessError(401, message("Errors.signInToContinue"));
   const db = getDb(), role = await gateStaff(db, session, need);

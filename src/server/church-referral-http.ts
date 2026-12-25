@@ -23,7 +23,7 @@ export async function referralResponse<T>(
     if (!session && identity !== "optional") throw new AccessError(401, message("Errors.signInToContinue"));
     const db = getDb();
     const work = () => action(db, session?.user.id ?? null);
-    response = Response.json(identity === "staff" ? await (await requireStaff(request, "answer")).run(work) : await work());
+    response = Response.json(identity === "staff" ? await (await requireStaff(request, "answer", { originChecked: true })).run(work) : await work());
   } catch (error) {
     if (pgCode(error) === "P0429") {
       const now = new Date();

@@ -100,7 +100,8 @@ function PlanPanel({ selected, decides, onDone }: { decides: boolean; selected: 
         </li>)}</ol>
       </>}
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-      <section aria-label={t("review")} className="space-y-3">
+      {/* A Helper looks and changes nothing. */}
+      {decides && <section aria-label={t("review")} className="space-y-3">
         <Field data-invalid={missing || undefined}><FieldLabel htmlFor="plan-reason">{t("reasonLabel")}</FieldLabel>
           <Textarea id="plan-reason" rows={3} maxLength={500} value={reason} aria-invalid={missing || undefined} aria-describedby={missing ? "plan-reason-error" : undefined} onChange={(event) => { setReason(event.target.value); setMissing(false); }} />
           {missing && <FieldError id="plan-reason-error">{t("reasonRequired")}</FieldError>}</Field>
@@ -110,7 +111,7 @@ function PlanPanel({ selected, decides, onDone }: { decides: boolean; selected: 
             <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => ask("reject")}>{t("reject")}</Button>
           </> : <Button type="button" variant="destructive" size="responsive" onClick={() => ask("suspend")}>{t("takeDown")}</Button>}
         </div>
-      </section>
+      </section>}
     </div>
     <ConfirmDialog open={confirm === "reject"} onOpenChange={(open) => { if (!open) setConfirm(null); }} title={t("confirmReject")} description={t("confirmRejectBody")} confirmLabel={t("reject")} cancelLabel={t("cancel")} onConfirm={() => decide("reject")} />
     <ConfirmDialog open={confirm === "suspend"} onOpenChange={(open) => { if (!open) setConfirm(null); }} title={t("confirmTakeDown")} description={t("confirmTakeDownBody")} confirmLabel={t("takeDown")} cancelLabel={t("cancel")} onConfirm={() => decide("suspend")} />

@@ -31,6 +31,8 @@ No live ministry uses an old address, so there is no customer traffic to move.
 | Email texts | Links and contact come from the settings. Replies always go to the sender address (`src/server/email.ts`) | A separate reply address, before step 9 |
 | Merged migrations, dated records and design references | Name the old domain | Left as history |
 
+**Harvest team passkeys.** A passkey is tied to its domain, so passkeys added for the second check before the move stop working on `app.theharvest.io`. Authenticator codes and recovery codes keep working. After the move each team member signs in, passes with a code and adds a new passkey; anyone with only a passkey uses a recovery code or asks an owner for a reset. Before the move, every member should have an authenticator app or their recovery codes at hand.
+
 ## 3. Order
 
 Each step starts only when the one before it is verified. **Yes** means the founder approves that step by itself.

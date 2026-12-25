@@ -15,7 +15,7 @@ export async function platformResponse(request: Request, write: boolean, run: (d
   try {
     assertDiscoverEnabled(deps);
     if (write) verifyOrigin(request);
-    const gate = await requireStaff(request, "answer");
+    const gate = await requireStaff(request, "answer", { originChecked: true });
     return Response.json(await gate.run(() => run(gate.db, gate.user)), { status, headers });
   } catch (error) {
     const response = error instanceof DiscoverValidationError ? Response.json({ error: error.message, details: error.details }, { status: error.status }) : errorResponse(error);
