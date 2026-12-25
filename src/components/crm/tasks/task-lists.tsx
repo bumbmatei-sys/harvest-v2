@@ -10,9 +10,11 @@ import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { phoneAppPresentation } from "@/lib/phone-apps";
-import { ListSheet, type TaskList } from "./list-sheet";
+import { ListSheet, taskListShade, type TaskList } from "./list-sheet";
 
 type Row = TaskList & { open: number; done: number };
+/** The drawn light grey of an archived list's dot. */
+const archivedShade = "color-mix(in oklab, var(--muted-foreground) 55%, var(--card))";
 
 export function TaskLists({ tenantId, lists, archived, writable }: { tenantId: string; lists: Row[]; archived: Row[]; writable: boolean }) {
   const t = useTranslations("Tasks.lists"), tasks = `/workspaces/${tenantId}/crm/tasks`;
@@ -27,14 +29,14 @@ export function TaskLists({ tenantId, lists, archived, writable }: { tenantId: s
       {writable && <Button className="max-lg:hidden" onClick={() => setSheet({})}><Plus aria-hidden="true" />{t("new")}</Button>}
     </div>
     {lists.length ? <Card className={card}><ToolRows label={t("title")}>
-      {lists.map((list) => <ToolRow key={list.id} compact app={tile} picture={dot(`var(--${list.color})`)} title={list.name} subtitle={t("openCount", { count: list.open })} href={`${tasks}?project=${list.id}&assignee=any`} />)}
-    </ToolRows></Card> : <EmptyState icon={ListChecks} title={t("empty")} action={writable ? <Button variant="outline" className="max-lg:min-h-11" onClick={() => setSheet({})}>{t("new")}</Button> : undefined} />}
+      {lists.map((list) => <ToolRow key={list.id} compact app={tile} picture={dot(taskListShade[list.color].shade)} title={list.name} titleClassName="text-base font-semibold" subtitle={t("openCount", { count: list.open })} href={`${tasks}?project=${list.id}&assignee=any`} />)}
+    </ToolRows></Card> : <EmptyState icon={ListChecks} title={t("empty")} action={writable ? <Button className="max-lg:min-h-11" onClick={() => setSheet({})}>{t("new")}</Button> : undefined} />}
     {archived.length > 0 && <section aria-label={t("archived")} className="space-y-2">
       <h2 className="px-1 pt-2 text-sm font-medium text-muted-foreground">{t("archived")}</h2>
       <Card className={card}><ToolRows label={t("archived")}>
         {archived.map((list) => writable
-          ? <ToolRow key={list.id} compact app={tile} picture={dot("var(--muted-foreground)")} title={list.name} subtitle={t("doneCount", { count: list.done })} onOpen={() => setSheet({ list, archived: true })} />
-          : <ToolRow key={list.id} compact app={tile} picture={dot("var(--muted-foreground)")} title={list.name} subtitle={t("doneCount", { count: list.done })} href={`${tasks}?project=${list.id}&assignee=any&status=all`} />)}
+          ? <ToolRow key={list.id} compact app={tile} picture={dot(archivedShade)} title={list.name} titleClassName="text-base font-semibold" subtitle={t("doneCount", { count: list.done })} onOpen={() => setSheet({ list, archived: true })} />
+          : <ToolRow key={list.id} compact app={tile} picture={dot(archivedShade)} title={list.name} titleClassName="text-base font-semibold" subtitle={t("doneCount", { count: list.done })} href={`${tasks}?project=${list.id}&assignee=any&status=all`} />)}
       </ToolRows></Card>
     </section>}
     {sheet && <ListSheet key={sheet.list?.id ?? "new"} tenantId={tenantId} list={sheet.list} archived={sheet.archived} onClose={() => setSheet(null)} />}

@@ -12,6 +12,13 @@ import { useRequest } from "@/hooks/use-request";
 import { TASK_PROJECT_NAME_MAX, taskProjectColors, type TaskProjectColor } from "@/lib/crm-tasks";
 import { notify } from "@/lib/toast";
 
+/** The drawn shade of each stored color (missing-screens, "lists"): green, blue and violet. */
+export const taskListShade: Record<TaskProjectColor, { shade: string; name: "green" | "blue" | "violet" }> = {
+  "accent-support-1": { shade: "var(--hv-tile-green)", name: "green" },
+  "accent-support-2": { shade: "var(--hv-tile-blue)", name: "blue" },
+  "accent-support-3": { shade: "var(--hv-tile-violet)", name: "violet" },
+};
+
 export type TaskList = { id: string; name: string; color: TaskProjectColor; version: number };
 
 /** A new list, or one being renamed, recolored, archived or brought back. */
@@ -31,17 +38,19 @@ export function ListSheet({ tenantId, list, archived = false, onClose, onArchive
     return true;
   }
   const save = () => void send({ name: name.trim(), color, ...(list ? { version: list.version } : {}) }, list ? t("saved") : t("created"));
-  const state = async (next: boolean) => { if (await send({ archived: next, version: list!.version }, next ? t("archivedDone") : t("restored")) && next) onArchived?.(); };
+  // Archive and Bring back keep what was typed: the name and color go with them.
+  const state = async (next: boolean) => { if (await send({ name: name.trim() || list!.name, color, archived: next, version: list!.version }, next ? t("archivedDone") : t("restored")) && next) onArchived?.(); };
   return <QuickSheet formId="task-list" title={list ? t("editTitle") : t("newTitle")} submitLabel={list ? t("save") : t("create")} busyLabel={list ? t("save") : t("create")} busy={busy}
     submitDisabled={!name.trim()} error={error} onClose={onClose} onSubmit={save}
-    secondary={list && <Button type="button" variant="secondary" disabled={busy} className="h-12 w-full text-sm font-semibold" onClick={() => void state(!archived)}>{archived ? t("restore") : t("archive")}</Button>}>
+    secondary={list && <Button type="button" variant="secondary" disabled={busy} size="lg" data-form-button="" className="h-12 w-full text-sm font-semibold" onClick={() => void state(!archived)}>{archived ? t("restore") : t("archive")}</Button>}>
     <QuickField id="task-list-name" label={t("name")}><Input id="task-list-name" value={name} maxLength={TASK_PROJECT_NAME_MAX} required autoComplete="off" onChange={(event) => setName(event.target.value)} /></QuickField>
     <QuickField id="task-list-color" label={t("color")}>
       <RadioGroup id="task-list-color" aria-label={t("color")} value={color} onValueChange={(value) => setColor(value as TaskProjectColor)} className="flex gap-3">
-        {taskProjectColors.map((option, index) => <RadioGroupItem key={option} value={option} aria-label={t("colorNumber", { number: index + 1 })}
-          className="relative size-11 rounded-full border-0 data-[state=checked]:ring-2 data-[state=checked]:ring-ring data-[state=checked]:ring-offset-2 data-[state=checked]:ring-offset-background [&_[data-slot=radio-group-indicator]]:hidden" style={{ background: `var(--${option})` }}>
-          <Check aria-hidden="true" className={color === option ? "mx-auto size-5 text-background" : "hidden"} />
-        </RadioGroupItem>)}
+        {/* The check lies over the circle: the shared radio item draws only its own dot inside. */}
+        {taskProjectColors.map((option) => <span key={option} className="relative flex">
+          <RadioGroupItem value={option} aria-label={t(`colors.${taskListShade[option].name}`)} className="size-11 border-0 [&_[data-slot=radio-group-indicator]]:hidden" style={{ background: taskListShade[option].shade }} />
+          {color === option && <Check aria-hidden="true" data-list-color-check="" className="pointer-events-none absolute top-1/2 left-1/2 size-5 -translate-x-1/2 -translate-y-1/2 text-[var(--hv-tile-fg)]" />}
+        </span>)}
       </RadioGroup>
     </QuickField>
   </QuickSheet>;

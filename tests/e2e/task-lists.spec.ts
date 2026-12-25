@@ -37,8 +37,11 @@ test("a ministry makes task lists, renames and recolors one, and archives it", a
   await signIn(page, `lists-owner-${randomUUID()}@example.invalid`);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
   const base = `/workspaces/${tenant}/crm/tasks`;
-  for (const [name, color] of [["Building", "accent-support-2"], ["Kids", "accent-support-1"], ["Music", "accent-support-3"]]) {
-    expect((await page.request.post(`/api/workspaces/${tenant}/crm/task-projects`, { headers, data: { name, color } })).ok()).toBe(true);
+  for (const [name, color, tasks] of [["Building", "accent-support-2", ["Order the chairs", "Call the painter"]], ["Kids", "accent-support-1", ["Print name tags"]], ["Music", "accent-support-3", []]] as const) {
+    const made = await page.request.post(`/api/workspaces/${tenant}/crm/task-projects`, { headers, data: { name, color } });
+    expect(made.ok()).toBe(true);
+    const projectId = (await made.json()).id as string;
+    for (const title of tasks) expect((await page.request.post(`/api/workspaces/${tenant}/crm/tasks`, { headers, data: { title, projectId } })).ok()).toBe(true);
   }
   await page.goto(`${base}/lists`);
   // A tap before the screen is live does nothing, so it is tried until the sheet is there.
@@ -51,7 +54,8 @@ test("a ministry makes task lists, renames and recolors one, and archives it", a
   await openNew();
   const sheet = page.locator('[data-quick-create="task-list"]');
   await sheet.getByLabel("Name").fill("Youth");
-  await sheet.getByRole("radio", { name: "Color 3" }).click();
+  await sheet.getByRole("radio", { name: "Violet" }).click();
+  await expect(sheet.locator("[data-list-color-check]")).toHaveCount(1);
   await sheet.getByRole("button", { name: "Create" }).click();
   const rows = page.locator("[data-task-lists]");
   await expect(rows.getByRole("link", { name: /Youth/ })).toContainText("0 open");
@@ -64,9 +68,33 @@ test("a ministry makes task lists, renames and recolors one, and archives it", a
   await shot(page, "lists", live);
   await shot(page, "new-list", openNew);
 
-  // Rename from inside the list.
+  // An opened list: its name and Back in the phone's header, and a task added here starts in it.
   await rows.getByRole("link", { name: /Youth/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Youth");
+  const opened = async () => {
+    if ((page.viewportSize()?.width ?? 0) >= 1024) return;
+    await expect(page.locator("[data-phone-title]")).toContainText("Youth");
+    await expect(page.locator("[data-phone-back]")).toBeVisible();
+  };
+  await opened();
+  const addSheet = page.locator('[data-quick-create="task"]');
+  const openMore = async () => {
+    await expect(async () => {
+      await page.getByRole("button", { name: "More actions" }).filter({ visible: true }).first().click({ timeout: 2_000 });
+      await expect(page.getByRole("button", { name: "Edit list" }).filter({ visible: true })).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+  };
+  await openMore();
+  await page.getByRole("button", { name: "Add task" }).filter({ visible: true }).first().click();
+  await addSheet.getByLabel("Title").fill("Book the hall");
+  await addSheet.getByRole("button", { name: "More details" }).click();
+  await expect(addSheet.getByLabel("List").locator("option:checked")).toHaveText("Youth");
+  await addSheet.getByRole("button", { name: "Create task" }).click();
+  await expect(page.getByText("Book the hall").first()).toBeVisible();
+  await shot(page, "opened-list", opened);
+  await openMore();
+  await page.screenshot({ path: `${shots}/list-menu-390-light.png` });
+  await page.reload();
   const openEdit = async () => {
     await expect(async () => {
       if ((page.viewportSize()?.width ?? 0) < 1024) {
@@ -83,17 +111,19 @@ test("a ministry makes task lists, renames and recolors one, and archives it", a
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Youth team");
 
   // Archive: back on the lists, under Archived, and brought back from there.
+  // What was typed is kept when the list is archived.
   await openEdit();
+  await sheet.getByLabel("Name").fill("Youth crew");
   await sheet.getByRole("button", { name: "Archive list" }).click();
   await expect(page).toHaveURL(new RegExp("/crm/tasks/lists$"));
   const archived = rows.getByRole("region", { name: "Archived" });
-  await expect(archived).toContainText("Youth team");
+  await expect(archived).toContainText("Youth crew");
   await shot(page, "lists-archived", live);
   await expect(async () => {
-    await archived.getByRole("button", { name: /Youth team/ }).click({ timeout: 2_000 });
+    await archived.getByRole("button", { name: /Youth crew/ }).click({ timeout: 2_000 });
     await expect(sheet).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
   await sheet.getByRole("button", { name: "Bring back" }).click();
-  await expect(rows.getByRole("link", { name: /Youth team/ })).toBeVisible();
+  await expect(rows.getByRole("link", { name: /Youth crew/ })).toBeVisible();
   await expect(rows.getByRole("region", { name: "Archived" })).toHaveCount(0);
 });

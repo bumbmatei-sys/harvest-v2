@@ -2,7 +2,7 @@
 import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, Kanban, Pencil, Plus, UserRound, X } from "lucide-react";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -25,7 +25,7 @@ import { QuickNewTask } from "@/components/quick-create/quick-new-task";
 
 export type Relation = { id: string; label: string } | null;
 export type EditableTask = { id: string; version: number; title: string; body: string; priority: TaskPriority; dueAt: Date | string | null; assigneeUserId: string | null;
-  contact: Relation; company: Relation; deal: Relation };
+  contact: Relation; company: Relation; deal: Relation; projectId?: string | null };
 
 /** What the phone row's task sheet shows and does (navigation reference, `taskDetail()`). */
 export type TaskSheetInfo = { done: boolean; busy: boolean; line: string; links: readonly { href: string; label: string; kind: "person" | "company" | "deal" }[]; onToggle: () => void };
@@ -36,13 +36,14 @@ const sheetButton = "h-12 rounded-[13px] text-sm font-semibold";
  * Create or edit a task. From a record page the record is pre-linked (and kept);
  * from the Tasks page a person and/or company can be picked, or none for a personal task.
  */
-export function TaskDialog({ tenantId, members, currentUserId, task: listed = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false, sheet, readOnly = false, deepLink = false }: {
+export function TaskDialog({ tenantId, members, currentUserId, task: listed = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false, sheet, readOnly = false, deepLink = false, listId }: {
   tenantId: string; members: { id: string; name: string }[]; currentUserId: string; task?: EditableTask | null;
   contact?: Relation; company?: Relation; deal?: Relation; variant?: "default" | "outline" | "ghost"; compact?: boolean; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean;
   /** On the phone list, an edit task's row opens it (prototype) instead of the pencil button; the row's `li` must be `relative`. */ rowCover?: boolean;
   /** With `rowCover`: the row opens the task sheet (complete, edit, close) before the edit form. */ sheet?: TaskSheetInfo;
   /** A member without tasks:write: only the sheet, with Close. */ readOnly?: boolean;
   /** Opened by its address (a notification): the form is up at once and there is no button. */ deepLink?: boolean;
+  /** The list whose tasks are on screen: a new task starts in it. */ listId?: string;
 }) {
   const t = useTranslations("Tasks"), quick = useTranslations("QuickCreate");
   // What this form last saved. The list behind it refreshes a moment later, so until then the form reads this: opened again, it shows the saved
@@ -61,6 +62,16 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
   // form never writes them back.
   const { detail, failed, reload, setDetail } = useTaskDetail(tenantId, task?.id ?? null, open || peek);
   const [edited, setEdited] = useState<Subtask[] | null>(null), [picked, setPicked] = useState<TaskRepeat | null>(null);
+  // The lists a task can be moved between, read when the edit form opens.
+  const [lists, setLists] = useState<{ id: string; name: string }[]>([]), [list, setList] = useState<string | null>(null);
+  const editing = open && !!task;
+  useEffect(() => {
+    if (!editing) return;
+    let live = true;
+    void crmRequest(`/api/workspaces/${tenantId}/crm/task-projects`, { method: "GET" }).then((result) => { if (live && result.ok) setLists((result.data as { projects: { id: string; name: string }[] }).projects); });
+    return () => { live = false; };
+  }, [editing, tenantId, crmRequest]);
+  const current = task?.projectId ?? "";
   const subtasks = edited ?? (task ? detail?.subtasks ?? null : []), repeat = picked ?? (task ? detail?.repeat ?? null : "none");
   // Only the plain "Add task" of the Tasks page answers the phone create menu (`?create=task`), never an edit or a record's own tasks panel.
   useCreateIntent("task", () => change(true), !task && !contact && !company && !deal);
@@ -72,7 +83,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
     setOpen(value);
     // Closed, the address no longer asks for the task, so a reload does not open it again.
     if (!value && deepLink) { const url = new URL(window.location.href); url.searchParams.delete("task"); window.history.replaceState(window.history.state, "", url); }
-    if (value) { setError(""); setStale(false); setLinks(initial()); setEdited(null); setPicked(null); }
+    if (value) { setError(""); setStale(false); setLinks(initial()); setEdited(null); setPicked(null); setList(null); }
   }
   async function submit(form: FormData) {
     setError("");
@@ -87,6 +98,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
       dueAt: day ? `${day}T${time || "09:00"}` : "", assigneeUserId: String(form.get("assignee") ?? ""),
       contactId: links.contact?.id ?? null, companyId: links.company?.id ?? null, opportunityId: links.deal?.id ?? null,
       ...(picked ? { repeat: picked } : {}),
+      ...(list !== null && list !== current ? { projectId: list || null } : {}),
       // The checklist and repeat came from their own read: save under the older of the two versions, so a change in between is refused, not overwritten.
       // The whole list is sent, only when it was changed.
       ...(edited && detail ? { subtasks: edited.filter((item) => item.title.trim()).map((item) => ({ ...(item.id ? { id: item.id } : {}), title: item.title.trim(), done: item.done })) } : {}),
@@ -96,7 +108,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
     setBusy(false);
     if (!result.ok) { setError(result.error); setStale(result.details?.reason === "stale"); return; }
     setSaved({ id: task.id, version: (result.data as { version: number }).version, title: body.title, body: body.body, priority: body.priority as TaskPriority,
-      dueAt: body.dueAt ? zonedToInstant(body.dueAt, timeZone) : null, assigneeUserId: body.assigneeUserId || null, contact: links.contact, company: links.company, deal: links.deal });
+      dueAt: body.dueAt ? zonedToInstant(body.dueAt, timeZone) : null, assigneeUserId: body.assigneeUserId || null, projectId: list ?? task.projectId, contact: links.contact, company: links.company, deal: links.deal });
     setOpen(false); router.refresh();
   }
   async function destroy() {
@@ -150,7 +162,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
   if (!task) return <>
     <Button type="button" size="responsive" variant={variant} aria-haspopup="dialog" className={phoneTrigger ? "phone-list:hidden" : undefined} onClick={() => change(true)}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>
     {phoneTrigger && <PhoneRoundButton label={t("addTask")} data-list-add aria-haspopup="dialog" className="hidden phone-list:inline-flex" onClick={() => change(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
-    {open && <QuickNewTask tenantId={tenantId} links={initial()} onClose={() => { setOpen(false); const from = opener.current; requestAnimationFrame(() => { if (from?.isConnected) from.focus(); }); }} />}
+    {open && <QuickNewTask tenantId={tenantId} links={initial()} listId={listId} onClose={() => { setOpen(false); const from = opener.current; requestAnimationFrame(() => { if (from?.isConnected) from.focus(); }); }} />}
   </>;
   return <>
     {!deepLink && <Button type="button" size="icon-sm" variant="ghost" aria-haspopup="dialog" aria-label={t("editTaskNamed", { task: task.title })} className={rowCover ? "phone-list:hidden" : undefined} onClick={() => change(true)}><Pencil aria-hidden="true" /></Button>}
@@ -170,6 +182,10 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
         {/* A finished task has no next time. */}
         {detail?.status !== "done" && <QuickField id="task-repeat" label={t("repeat")}><NativeSelect id="task-repeat" value={repeat ?? "none"} disabled={repeat === null} onChange={(event) => setPicked(event.target.value as TaskRepeat)} className="w-full">
           {taskRepeats.map((value) => <NativeSelectOption key={value} value={value}>{t(`repeats.${value}`)}</NativeSelectOption>)}
+        </NativeSelect></QuickField>}
+        {/* A task of a list that is not offered here (an archived one) stays where it is. */}
+        {lists.length > 0 && (!current || lists.some((item) => item.id === current)) && <QuickField id="task-list" label={quick("project")}><NativeSelect id="task-list" value={list ?? current} onChange={(event) => setList(event.target.value)} className="w-full">
+          <NativeSelectOption value="">{quick("noProject")}</NativeSelectOption>{lists.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}
         </NativeSelect></QuickField>}
         <QuickField id="task-assignee" label={t("assignee")}><NativeSelect id="task-assignee" name="assignee" defaultValue={task.assigneeUserId ?? ""} className="w-full">
           <NativeSelectOption value="">{t("unassigned")}</NativeSelectOption>

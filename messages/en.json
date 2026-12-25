@@ -1061,7 +1061,7 @@
     }
   },
   "Errors": {
-    "thisProjectIsArchived": "This project is archived. Restore it to make changes.",
+    "thisProjectIsArchived": "This list is archived. Bring it back to make changes.",
     "communityDraftLimit": "This ministry has reached its community limit.",
     "inviteInvalid": "This invitation isn't valid for your account.",
     "communityJoinUnavailable": "You can't join this community right now.",
@@ -1216,7 +1216,7 @@
     "theAssigneeMustBeAWorkspaceMember": "The assignee must be a member of this ministry.",
     "checkTheTaskDetails": "Check the task details.",
     "thisProjectIsNotAvailable": "This task list is not available in this ministry.",
-    "restoreTheProjectToAddTasks": "This project is archived. Restore it to add or move tasks into it.",
+    "restoreTheProjectToAddTasks": "This list is archived. Bring it back to add or move tasks into it.",
     "aProjectWithThisNameExists": "A list with this name already exists.",
     "projectLimitReached": "A ministry can have up to 100 task lists. Archive one first.",
     "checkTheProjectDetails": "Check the list name and color.",
@@ -2072,7 +2072,6 @@
       "edit": "Edit list",
       "name": "Name",
       "color": "Color",
-      "colorNumber": "Color {number}",
       "create": "Create",
       "save": "Save",
       "archive": "Archive list",
@@ -2084,7 +2083,12 @@
       "archived": "Archived",
       "empty": "No task lists yet",
       "openCount": "{count} open",
-      "doneCount": "{count} done"
+      "doneCount": "{count} done",
+      "colors": {
+        "green": "Green",
+        "blue": "Blue",
+        "violet": "Violet"
+      }
     },
     "subtasks": "Subtasks",
     "addSubtask": "Add subtask",
@@ -18939,8 +18943,8 @@
     "place": "Place or online link",
     "shortDescription": "Short description",
     "capacity": "Capacity",
-    "project": "Project",
-    "noProject": "No project",
+    "project": "List",
+    "noProject": "No list",
     "communityTitle": "New community",
     "whoCanJoin": "Who can join",
     "join": {
