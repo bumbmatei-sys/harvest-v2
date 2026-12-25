@@ -1,7 +1,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
-import { expect, test } from "./helpers/test";
+import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
@@ -11,6 +11,8 @@ import { settleForAxe } from "./helpers/settle";
 const shots = process.env.SOCIAL_SHOTS ?? "/tmp/social-accounts-shots";
 const scale = Number(process.env.SHOT_SCALE ?? 1);
 const releaseAfter = releaseSocialConnectionsAfterEach();
+// A cold dev server can take longer than the default to draw the first screen.
+const expect = base.configure({ timeout: 30_000 });
 test.use({ reducedMotion: "reduce", deviceScaleFactor: scale });
 
 test("social accounts: list, drawer and disconnect on a phone and a computer", async ({ page }) => {
