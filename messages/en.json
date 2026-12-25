@@ -16317,7 +16317,8 @@
       "learner": "Learner",
       "ratingOf": "{value} out of {max}",
       "noRating": "No rating selected",
-      "loadMore": "Load more"
+      "loadMore": "Load more",
+      "helps": "Helps others decide"
     },
     "about": {
       "eyebrow": "About the creator",
@@ -20468,6 +20469,28 @@
       "title": "Do not contact",
       "hint": "No newsletters or automatic messages"
     }
+  },
+  "ProductPage": {
+    "ebook": "Ebook",
+    "resource": "Resource",
+    "ebookBy": "Ebook by {name}",
+    "by": "By {name}",
+    "author": "By",
+    "about": "About this",
+    "shareTitle": "Share this page",
+    "type": "{mime, select, pdf {PDF} image {Picture} other {Text}}",
+    "files": "files",
+    "fileCount": "{count, plural, one {# file} other {# files}}",
+    "checkReader": "Read it in Harvest",
+    "checkOffline": "Keep it for offline reading",
+    "get": "Get it for free",
+    "signIn": "Sign in to get it for free",
+    "inLibrary": "It is in your Library",
+    "yours": "Yours to keep",
+    "readNow": "Read now",
+    "samePeople": "From the same people",
+    "share": "Share",
+    "savedLine": "{line}, saved offline"
   },
   "PlatformTotals": {
     "title": "First week totals",
