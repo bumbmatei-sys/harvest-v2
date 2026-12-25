@@ -38,7 +38,7 @@ export function NewImportDialog({ tenantId, entity: initial = "person", defaultO
     if (file.file.size > CSV_MAX_BYTES) { setError(sharedMessage("Errors.theFileIsLargerThan5Mb")); return; }
     setBusy(true);
     const csv = await file.file.text();
-    const result = await crmRequest<{ id: string }>(`/api/workspaces/${tenantId}/crm/imports`, { method: "POST", body: { entity, clientKey: file.key, fileName: file.file.name.slice(0, 200) || "import.csv", csv } });
+    const result = await crmRequest<{ id: string }>(`/api/workspaces/${tenantId}/crm/imports`, { method: "POST", body: { entity, onMatch: "fill", clientKey: file.key, fileName: file.file.name.slice(0, 200) || "import.csv", csv } });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
     change(false);
@@ -47,7 +47,7 @@ export function NewImportDialog({ tenantId, entity: initial = "person", defaultO
   return <>
     {controlled === undefined && <Button type="button" className={cn("min-h-11", phoneTrigger && "phone-list:hidden")} onClick={() => change(true)}><FileUp aria-hidden="true" />{t("newImport")}</Button>}
     {phoneTrigger && <PhoneRoundButton label={t("newImport")} className="hidden phone-list:inline-flex" data-list-add="" onClick={() => change(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
-    {open && <QuickSheet formId="import" title={t("newImportTitle")} submitLabel={t("upload")} busyLabel={t("uploading")} busy={busy} submitDisabled={!file} error={error} onClose={() => change(false)} onSubmit={() => void submit()} marker={{ "data-new-import-dialog": "" }}>
+    {open && <QuickSheet formId="import" title={t("newImportTitle")} submitLabel={t("next")} focusWindow busyLabel={t("uploading")} busy={busy} submitDisabled={!file} error={error} onClose={() => change(false)} onSubmit={() => void submit()} marker={{ "data-new-import-dialog": "" }}>
       {organizations && <FieldSet><FieldLegend variant="label">{t("importInto")}</FieldLegend>
         <RadioGroup value={entity} onValueChange={(value) => setEntity(value as "person" | "company")} className="flex gap-6">
           {(["person", "company"] as const).map((value) => <Label key={value} htmlFor={`import-entity-${value}`} className="flex min-h-11 items-center gap-2"><RadioGroupItem id={`import-entity-${value}`} value={value} className={phoneRadioTap} />{value === "person" ? t("people") : t("companies")}</Label>)}

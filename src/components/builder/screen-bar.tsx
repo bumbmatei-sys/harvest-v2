@@ -21,5 +21,6 @@ export function ScreenBar({ title, note, backHref, onMenu, action }: { title: st
 
 /** The one main button of a phone screen, docked at its foot: the page fades out under it. */
 export function ScreenDock({ children }: { children: React.ReactNode }) {
-  return <div data-screen-dock="" className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] lg:hidden"><div className="mx-auto max-w-xl">{children}</div></div>;
+  /* Comfortable: the compact density would draw the one main button 32px high. */
+  return <div data-screen-dock="" data-density="comfortable" className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] lg:hidden"><div className="mx-auto max-w-xl">{children}</div></div>;
 }
