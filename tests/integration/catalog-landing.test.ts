@@ -7,7 +7,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { nextCourseAfter, nextCourseChoice, setNextCourse } from "../../src/server/next-course";
 import { createCatalogItem, enrolInCatalogItem, setCatalogState, updateCatalogItem } from "../../src/server/free-catalog";
-import { claimSamplePicture, getLanding, landingPhoto, listLandingImages, publicLanding, landingSample, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
+import { claimSamplePicture, getLanding, landingFiles, landingPhoto, listLandingImages, publicLanding, landingSample, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { withTenant, withUser } from "../../src/server/tenancy";
 
@@ -331,4 +331,43 @@ it("shows visitors only the \"Look inside\" pictures the server accepted, and de
   expect(await landingSample(f.db, "evening-guide")).toEqual([]);
   await f.admin.query("drop table held_picture");
   expect(await landingSample(f.db, "draft-course")).toEqual([]);
+});
+
+it("tells a published product's file types and sizes, and nothing else about them", async () => {
+  const fileId = randomUUID();
+  await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'secret-name.pdf','application/pdf',2048,repeat('a',64),'ready')`, [fileId, tenant, owner]);
+  const item = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "facts-guide", title: "Facts guide", visibility: "unlisted", fileIds: [fileId] });
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
+  await setCatalogState(f.db, owner, tenant, item.id, { version: item.version, state: "published" });
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([{ mime: "application/pdf", size: 2048 }]);
+  expect(await landingFiles(f.db, "pray-daily")).toEqual([]);
+  expect(await landingFiles(f.db, "no-such-product")).toEqual([]);
+  // A hidden product (only a community's members reach it) answers nothing to anyone else.
+  await f.admin.query("update catalog_items set visibility = 'hidden' where id = $1", [item.id]);
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
+  await f.admin.query("update catalog_items set visibility = 'unlisted' where id = $1", [item.id]);
+  expect(await landingFiles(f.db, "facts-guide")).toHaveLength(1);
+  // Nor one with a price.
+  await saveLanding(f.db, owner, tenant, item.id, landing(0, { price: { cents: 900, currency: "EUR" } }));
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
+});
+
+it("never lets a ministry's own product team review its product; everyone else who has it may, and earlier reviews stay", async () => {
+  const fileId = randomUUID();
+  await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'guide.pdf','application/pdf',2048,repeat('b',64),'ready')`, [fileId, tenant, owner]);
+  const item = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "team-guide", title: "Team guide", visibility: "listed", fileIds: [fileId] });
+  await setCatalogState(f.db, owner, tenant, item.id, { version: item.version, state: "published" });
+  const editor = "lp-editor";
+  await f.db.insert(users).values({ id: editor, name: "Editor Person", email: `${editor}@example.invalid`, emailVerified: true });
+  await putMember(f.db, owner, tenant, `${editor}@example.invalid`, "admin");
+  for (const person of [owner, editor, member]) await enrolInCatalogItem(f.db, person, "team-guide");
+  // A review the admin wrote before joining the team.
+  await f.admin.query("insert into catalog_reviews(tenant_id,item_id,user_id,rating,body) values($1,$2,$3,4,'Kept.')", [tenant, item.id, editor]);
+  for (const person of [owner, editor]) {
+    await expect(saveReview(f.db, person, "team-guide", { rating: 5, body: "Ours" })).rejects.toMatchObject({ status: 403 });
+    expect((await publicLanding(f.db, "team-guide", person))?.viewer).toEqual({ signedIn: true, canReview: false, review: null });
+  }
+  // A member cannot edit products, so reviews like anyone.
+  await saveReview(f.db, member, "team-guide", { rating: 5, body: "Useful." });
+  expect((await publicLanding(f.db, "team-guide"))?.reviews.map((r) => r.body).sort()).toEqual(["Kept.", "Useful."]);
 });
