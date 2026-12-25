@@ -7311,7 +7311,9 @@
       "transferBody": "{name} must accept before ownership changes.",
       "transferConfirm": "Send request",
       "sent": "Transfer request sent",
-      "ownershipNote": "The current owner keeps control until the recipient accepts."
+      "ownershipNote": "The current owner keeps control until the recipient accepts.",
+      "reauth": "For your security, sign in again before handing over the ministry.",
+      "signInAgain": "Sign in again"
     },
     "ministry": {
       "loadFailed": "Could not load the ministry profile.",
