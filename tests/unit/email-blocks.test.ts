@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blockTypes, defaultBrand, emailDocumentSchema, httpsUrl, moveBlock, newBlock, type EmailDocument } from "@/lib/email/blocks";
 import { inboxCheck, inboxReady } from "@/lib/email/inbox-check";
-import { onColor, renderEmail } from "@/lib/email/render";
+import { contrast, onColor, renderEmail } from "@/lib/email/render";
 import { templateDocument, templateIds } from "@/lib/email/templates";
 
 const context = { unsubscribe: "https://newsletter.example.test/unsubscribe?t=1", ministryName: "Grace Church", firstName: "Ana", preheader: "Short preview" };
@@ -73,7 +73,7 @@ describe("email renderer", () => {
   it("merges fields with fallbacks and applies brand tokens", () => {
     const out = renderEmail(doc([{ id: "b-text", type: "text", doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello {{firstName}} from {{ministryName}}" }] }] } }]), { unsubscribe: context.unsubscribe });
     expect(out.html).toContain("Hello friend from our ministry");
-    const branded = renderEmail({ version: 2, brand: { ...brand, primary: "#112233", font: "verdana", buttonRadius: "pill" }, blocks: [newBlock("hero", { button: "Go", heading: "H" }, "b-hero")] }, context);
+    const branded = renderEmail({ version: 2, brand: { ...brand, primary: "#112233", font: "verdana", buttonRadius: "pill" }, blocks: [{ ...newBlock("hero", { button: "Go", heading: "H" }, "b-hero"), buttonUrl: "https://example.org/go" } as EmailDocument["blocks"][number]] }, context);
     expect(branded.html).toContain("#112233");
     expect(branded.html).toContain("Verdana");
     expect(onColor("#112233")).toBe("#ffffff");
@@ -132,4 +132,36 @@ it("leaves a button part nobody filled in out of the email, and asks for a link 
   expect(render([empty]).html).not.toContain('class="em-pad em-hero"');
   expect(inboxCheck({ subject: "S", preheader: "P", doc: doc([empty]) }).find((check) => check.id === "links")?.level).toBe("pass");
   expect(inboxCheck({ subject: "S", preheader: "P", doc: doc([worded]) }).find((check) => check.id === "links")?.level).toBe("fail");
+});
+
+describe("the drawn look", () => {
+  const event = { id: "b-event", type: "event", title: "Community lunch", date: "Sunday, 27 December", time: "12:00", location: "Fellowship hall", buttonLabel: "", buttonUrl: "" } as EmailDocument["blocks"][number];
+
+  it("draws a soft grey canvas with white cards, and turns the old beige default into it", () => {
+    const html = render([event]).html;
+    expect(html).toContain('bgcolor="#f1f3f3"');
+    expect(html).toContain("border-radius:22px");
+    expect(renderEmail({ version: 2, brand: { ...brand, canvas: "#f4f1ea" }, blocks: [event] }, context).html).not.toContain("#f4f1ea");
+    expect(renderEmail({ version: 2, brand: { ...brand, canvas: "#e8eefc" }, blocks: [event] }, context).html).toContain('bgcolor="#e8eefc"');
+  });
+
+  it("puts the day of an event in a red tile, and a calendar mark when the date names no day", () => {
+    const html = render([event]).html;
+    expect(html).toContain('bgcolor="#e11d48"');
+    expect(html).toMatch(/>SUN<\/span><span[^>]*>27</);
+    expect(render([{ ...event, date: "Christmas Eve" } as typeof event]).html).toContain("&#x25A6;");
+  });
+
+  it("keeps a button's words readable in any ministry colour", () => {
+    for (const primary of ["#2f80ed", "#ffd54f", "#7f7f7f", "#1f4d3a", "#ffffff", "#000000"]) {
+      const out = renderEmail({ version: 2, brand: { ...brand, primary }, blocks: [{ id: "b-give", type: "giving", heading: "Give", text: "", buttonLabel: "Give", buttonUrl: "https://example.org/give" }] }, context);
+      const [, fill] = /bgcolor="(#[0-9a-f]{6})" class="em-button"/.exec(out.html)!;
+      const [, words] = /<a href="https:\/\/example\.org\/give"[^>]*[;"]color:(#[0-9a-f]{6})/.exec(out.html)!;
+      expect(contrast(words!, fill!), primary).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("stays well under the size where Gmail cuts a mail", () => {
+    for (const id of templateIds) expect(Buffer.byteLength(renderEmail(templateDocument(id, brand), context).html), id).toBeLessThan(60_000);
+  });
 });

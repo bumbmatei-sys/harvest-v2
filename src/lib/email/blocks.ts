@@ -14,7 +14,7 @@ export function httpsUrl(value: string) {
 export const fontIds = ["helvetica", "georgia", "trebuchet", "verdana", "palatino", "tahoma"] as const;
 export type FontId = (typeof fontIds)[number];
 export const fontStacks: Record<FontId, string> = {
-  helvetica: "Helvetica Neue,Helvetica,Arial,sans-serif", georgia: "Georgia,'Times New Roman',serif",
+  helvetica: "Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif", georgia: "Georgia,'Times New Roman',serif",
   trebuchet: "'Trebuchet MS',Helvetica,Arial,sans-serif", verdana: "Verdana,Geneva,sans-serif",
   palatino: "Palatino,'Palatino Linotype','Book Antiqua',serif", tahoma: "Tahoma,Geneva,sans-serif",
 };
@@ -33,8 +33,8 @@ export const brandKitSchema = z.object({
 }).strict();
 export type BrandKit = z.infer<typeof brandKitSchema>;
 export const defaultBrand: BrandKit = {
-  logoUrl: "", primary: emailColors.defaultPrimary, accent: emailColors.defaultAccent, canvas: emailColors.defaultCanvas, font: "georgia",
-  buttonStyle: "solid", buttonRadius: "soft", address: "",
+  logoUrl: "", primary: emailColors.defaultPrimary, accent: emailColors.defaultAccent, canvas: emailColors.defaultCanvas, font: "helvetica",
+  buttonStyle: "solid", buttonRadius: "pill", address: "",
 };
 /** A stored email whose brand details are missing or partial, completed with the plain defaults. */
 export const withBrand = <T extends { brand?: Partial<BrandKit> }>(doc: T) => ({ ...doc, brand: { ...defaultBrand, ...doc.brand } });
