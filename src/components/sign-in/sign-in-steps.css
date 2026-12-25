@@ -1,12 +1,14 @@
 /* docs/design/reference/sign-in: on a phone the landscape over the top and the sheet from below; from 1024px the landscape in the left half. */
 .si { --si-height: 100dvh; min-height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; background: var(--background); color: var(--foreground); overflow-x: clip; }
 /* The landscape takes what the step leaves over, never more than as drawn and never less than a strip. */
-.si-art { --si-art: clamp(3.5rem, calc(var(--si-height) - 26rem), 22rem); position: relative; height: var(--si-art); flex: none; overflow: hidden; }
+.si-art { --si-art: clamp(5.5rem, calc(var(--si-height) - 26rem), 22rem); container-type: size; position: relative; height: var(--si-art); flex: none; overflow: hidden; }
 .si-land { position: absolute; inset: 0; }
 .dark .si-land { filter: brightness(.62) saturate(.9); }
-.si-tile { position: absolute; left: 50%; top: calc(50% - 1rem); translate: -50% -50%; --si-tile: min(104px, calc(var(--si-art) - 5rem)); width: var(--si-tile); height: var(--si-tile); border-radius: 29%; display: grid; place-items: center; background: var(--si-plate); box-shadow: var(--shadow-soft); }
+.si-tile { position: absolute; left: 50%; top: calc(50% - 1rem); translate: -50% -50%; --si-tile: clamp(2.75rem, calc(var(--si-art) - 5rem), 104px); width: var(--si-tile); height: var(--si-tile); border-radius: 29%; display: grid; place-items: center; background: var(--si-plate); box-shadow: var(--shadow-soft); }
 .si-tile img { width: 60%; height: 60%; }
 .si-mark, .si-verse { display: none; }
+/* Too low for the tile (the keyboard is open): the landscape alone. */
+@container (max-height: 7rem) { .si-tile { display: none; } }
 .si-main { flex: 1; display: flex; flex-direction: column; margin-top: -2rem; position: relative; }
 .si-sheet { flex: 1; background: var(--background); border-radius: 30px 30px 0 0; padding: 2rem 1.375rem max(1.25rem, env(safe-area-inset-bottom)); }
 .si-step { animation: si-fade .25s ease-out; }
@@ -30,10 +32,10 @@
 .si .si-slots > [aria-invalid="true"] { border-color: var(--destructive); }
 /* The line starts under the first box and ends under the last. */
 .si-row { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; margin-top: .75rem; }
-.si .si-row button { min-height: 44px; padding: 0 .25rem; font-weight: 550; }
+.si .si-row button { min-height: 44px; padding: 0; font-weight: 550; }
 .si .si-row button:disabled { color: var(--muted-foreground); opacity: 1; }
 .si .si-back { width: 46px; height: 46px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow-soft); }
-.si .si-back-art { position: absolute; z-index: 1; top: min(calc(env(safe-area-inset-top) + 1rem), calc(var(--si-art) - 2rem - 46px)); left: 1.125rem; }
+.si .si-back-art { position: absolute; z-index: 1; top: max(.25rem, min(calc(env(safe-area-inset-top) + 1rem), calc(var(--si-art) - 2rem - 46px))); left: 1.125rem; }
 .si .si-back-step { display: none; }
 
 @media (min-width: 1024px) {
