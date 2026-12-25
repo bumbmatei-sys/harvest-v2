@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StaffHideDialog } from "@/components/platform/staff-hide-dialog";
+import { roleAllows, type StaffRole } from "@/lib/staff-roles";
 
 type Status = "open" | "reviewed" | "dismissed";
 type Load = "loading" | "ready" | "error" | "reauth";
@@ -23,7 +24,7 @@ const statuses: Status[] = ["open", "reviewed", "dismissed"];
  * Harvest staff: Ways to give reports on the shared DataTable, with the open count on the Open tab. Reviewers and admins resolve reports; admins only hide a
  * ministry's giving details at once and restore them (not rendered for a reviewer; the server and database refuse it too).
  */
-export function StaffGivingReview({ role, initialOpen }: { role: "reviewer" | "admin"; initialOpen: number }) {
+export function StaffGivingReview({ role, initialOpen }: { role: StaffRole; initialOpen: number }) {
   const t = useTranslations("WaysToGive.staff"), tr = useTranslations("WaysToGive.report"), format = useFormatter();
   const [status, setStatus] = useState<Status>("open"), [reports, setReports] = useState<StaffGivingReport[]>([]), [openCount, setOpenCount] = useState(initialOpen), [load, setLoad] = useState<Load>("loading"), [banner, setBanner] = useState("");
   const [hiding, setHiding] = useState<StaffGivingReport | null>(null), [restoring, setRestoring] = useState<StaffGivingReport | null>(null);
@@ -53,12 +54,12 @@ export function StaffGivingReview({ role, initialOpen }: { role: "reviewer" | "a
     page: t("pageRef", { ref: bioPath(r.ref) }), reported: format.dateTime(new Date(r.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }),
     giving: <StatusBadge tone={r.hidden ? "danger" : "success"} label={t(r.hidden ? "hidden" : "shown")} dot />,
     // One row menu, like the other DataTable screens: three wide buttons clipped the table at desktop widths.
-    actions: r.status !== "open" && role !== "admin" ? null : <DropdownMenu><DropdownMenuTrigger asChild>
+    actions: r.status !== "open" && !roleAllows(role, "publish") ? null : <DropdownMenu><DropdownMenuTrigger asChild>
       <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-9" aria-label={t("actionsNamed", { name: r.ministry })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {r.status === "open" && <><DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void act(`/api/platform/giving/reports/${r.id}/resolve`, { status: "reviewed" }, t("resolved"))}><Check aria-hidden="true" />{t("markReviewed")}</DropdownMenuItem>
           <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void act(`/api/platform/giving/reports/${r.id}/resolve`, { status: "dismissed" }, t("resolved"))}><X aria-hidden="true" />{t("dismiss")}</DropdownMenuItem></>}
-        {role === "admin" && <>{r.status === "open" && <DropdownMenuSeparator />}{r.hidden
+        {roleAllows(role, "publish") && <>{r.status === "open" && <DropdownMenuSeparator />}{r.hidden
           ? <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => setRestoring(r)}><Eye aria-hidden="true" />{t("restore")}</DropdownMenuItem>
           : <DropdownMenuItem variant="destructive" className="min-h-11 lg:min-h-0" onSelect={() => setHiding(r)}><EyeOff aria-hidden="true" />{t("hide")}</DropdownMenuItem>}</>}
       </DropdownMenuContent></DropdownMenu>,

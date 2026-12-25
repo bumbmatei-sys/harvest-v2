@@ -16,6 +16,7 @@ import { optionalSession } from "@/server/page-session";
 import { totalsReportEnabled } from "@/server/platform/first-week";
 import { staffRole } from "@/server/platform/staff";
 import { staffMetadata } from "@/server/platform/staff-metadata";
+import { roleAllows } from "@/lib/staff-roles";
 
 export const dynamic = "force-dynamic";
 export function generateMetadata(): Promise<Metadata> { return staffMetadata(true, async () => (await getTranslations("PlatformHome"))("title")); }
@@ -27,7 +28,7 @@ export default async function PlatformHomePage() {
   if (!session) notFound();
   const role = await staffRole(getDb(), session.user.id).catch(() => null);
   if (!role) notFound();
-  const t = await getTranslations("PlatformHome"), admin = role === "admin";
+  const t = await getTranslations("PlatformHome"), admin = roleAllows(role, "publish");
   const pages = [
     { id: "discover", open: discoverGateOpen() },
     { id: "communities", open: communitiesEnabled() },
