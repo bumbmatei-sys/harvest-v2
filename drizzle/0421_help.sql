@@ -30,9 +30,10 @@ CREATE TABLE "help_news" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"title" text NOT NULL,
 	"body" text DEFAULT '' NOT NULL,
+	"picture" text,
 	"published_at" timestamp with time zone,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "help_news_shape" CHECK (length("help_news"."title") between 1 and 200 and length("help_news"."body") <= 2000)
+	CONSTRAINT "help_news_shape" CHECK (length("help_news"."title") between 1 and 200 and length("help_news"."body") <= 2000 and ("help_news"."picture" is null or "help_news"."picture" ~ '^[A-Za-z]{1,40}$'))
 );
 --> statement-breakpoint
 CREATE TABLE "help_notices" (
@@ -61,11 +62,14 @@ CREATE TABLE "help_reports" (
 	"kind" text NOT NULL,
 	"state" text DEFAULT 'received' NOT NULL,
 	"body" text NOT NULL,
+	"weight" text,
+	"topic" text,
 	"details" jsonb,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"last_message_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "help_reports_once" UNIQUE("user_id","client_key"),
-	CONSTRAINT "help_reports_shape" CHECK ("help_reports"."kind" in ('problem','idea') and "help_reports"."state" in ('received','working','fixed') and length("help_reports"."body") between 1 and 4000 and ("help_reports"."details" is null or pg_column_size("help_reports"."details") <= 2000))
+	CONSTRAINT "help_reports_shape" CHECK ("help_reports"."kind" in ('problem','idea') and "help_reports"."state" in ('received','working','fixed') and length("help_reports"."body") between 1 and 4000 and ("help_reports"."weight" is null or "help_reports"."weight" in ('little','going','stuck'))
+    and ("help_reports"."topic" is null or "help_reports"."topic" in ('people','services','events','giving','newsletter','community','other')) and ("help_reports"."details" is null or pg_column_size("help_reports"."details") <= 2000))
 );
 --> statement-breakpoint
 ALTER TABLE "help_issue_votes" ADD CONSTRAINT "help_issue_votes_issue_id_help_issues_id_fk" FOREIGN KEY ("issue_id") REFERENCES "public"."help_issues"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -94,7 +98,7 @@ BEGIN
   END LOOP;
   EXECUTE format($p$CREATE POLICY help_staff_count ON public.workspace_members FOR SELECT TO %I USING (current_setting('app.help_staff', true) = 'on')$p$, current_user);
 END $$;--> statement-breakpoint
-GRANT SELECT, INSERT (user_id, client_key, kind, body, details) ON public.help_reports TO harvest_app;--> statement-breakpoint
+GRANT SELECT, INSERT (user_id, client_key, kind, body, weight, topic, details) ON public.help_reports TO harvest_app;--> statement-breakpoint
 GRANT SELECT, INSERT (report_id, author_id, body) ON public.help_messages TO harvest_app;--> statement-breakpoint
 GRANT SELECT (id, report_id, created_at, removed_at), INSERT (report_id, bytes) ON public.help_pictures TO harvest_app;--> statement-breakpoint
 GRANT SELECT, UPDATE (read_at) ON public.help_notices TO harvest_app;--> statement-breakpoint
@@ -166,7 +170,7 @@ DECLARE prior text := current_setting('app.help_staff', true); actor text := nul
 BEGIN
   IF actor IS NULL THEN RETURN '[]'::jsonb; END IF;
   PERFORM set_config('app.help_staff', 'on', true);
-  SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'title', i.title, 'body', i.body, 'state', i.state, 'updatedAt', i.updated_at,
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'title', i.title, 'body', i.body, 'state', i.state, 'since', i.published_at, 'updatedAt', i.updated_at,
       'count', (SELECT count(*) FROM public.help_issue_votes v WHERE v.issue_id = i.id),
       'mine', EXISTS (SELECT 1 FROM public.help_issue_votes v WHERE v.issue_id = i.id AND v.user_id = actor)) ORDER BY i.published_at DESC, i.id), '[]'::jsonb)
     INTO result FROM public.help_issues i WHERE i.published_at IS NOT NULL;
@@ -187,7 +191,7 @@ REVOKE ALL ON FUNCTION public.help_staff_open_scope(boolean) FROM PUBLIC, harves
 CREATE FUNCTION public.help_staff_list(p_state text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := public.help_staff_open_scope(false); result jsonb;
 BEGIN
-  SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'state', r.state, 'start', left(r.body, 140), 'createdAt', r.created_at, 'lastMessageAt', r.last_message_at,
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'state', r.state, 'start', left(r.body, 140), 'weight', r.weight, 'topic', r.topic, 'screen', r.details->>'screen', 'createdAt', r.created_at, 'lastMessageAt', r.last_message_at,
       'ministries', (SELECT count(DISTINCT m.tenant_id) FROM public.workspace_members m WHERE m.user_id = r.user_id)) ORDER BY r.last_message_at DESC, r.id), '[]'::jsonb) INTO result
     FROM (SELECT * FROM public.help_reports h WHERE p_state IS NULL OR h.state = p_state ORDER BY h.last_message_at DESC, h.id LIMIT 200) r;
   PERFORM public.platform_staff_log(actor, 'help.list', 'help_report', coalesce(p_state, 'all'), NULL);
@@ -197,7 +201,7 @@ END $$;--> statement-breakpoint
 CREATE FUNCTION public.help_staff_report(p_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := public.help_staff_open_scope(false); result jsonb;
 BEGIN
-  SELECT jsonb_build_object('id', r.id, 'kind', r.kind, 'state', r.state, 'body', r.body, 'details', r.details, 'createdAt', r.created_at,
+  SELECT jsonb_build_object('id', r.id, 'kind', r.kind, 'state', r.state, 'body', r.body, 'weight', r.weight, 'topic', r.topic, 'details', r.details, 'createdAt', r.created_at,
       'sender', (SELECT u.name FROM public.users u WHERE u.id = r.user_id),
       'ministries', (SELECT count(DISTINCT m.tenant_id) FROM public.workspace_members m WHERE m.user_id = r.user_id),
       'messages', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'fromStaff', m.from_staff, 'body', m.body, 'createdAt', m.created_at, 'removed', m.removed_at IS NOT NULL) ORDER BY m.created_at, m.id), '[]'::jsonb)
@@ -259,12 +263,12 @@ BEGIN
   SELECT jsonb_build_object(
     'issues', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'title', i.title, 'body', i.body, 'state', i.state, 'published', i.published_at IS NOT NULL,
       'count', (SELECT count(*) FROM public.help_issue_votes v WHERE v.issue_id = i.id)) ORDER BY i.updated_at DESC, i.id), '[]'::jsonb) FROM public.help_issues i),
-    'news', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'body', n.body, 'published', n.published_at IS NOT NULL, 'updatedAt', n.updated_at) ORDER BY n.updated_at DESC, n.id), '[]'::jsonb) FROM public.help_news n))
+    'news', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'title', n.title, 'body', n.body, 'picture', n.picture, 'published', n.published_at IS NOT NULL, 'updatedAt', n.updated_at) ORDER BY n.updated_at DESC, n.id), '[]'::jsonb) FROM public.help_news n))
     INTO result;
   PERFORM set_config('app.help_staff', '', true);
   RETURN result;
 END $$;--> statement-breakpoint
-CREATE FUNCTION public.help_staff_publish(p_kind text, p_id uuid, p_title text, p_body text, p_state text, p_published boolean) RETURNS uuid
+CREATE FUNCTION public.help_staff_publish(p_kind text, p_id uuid, p_title text, p_body text, p_state text, p_published boolean, p_picture text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := public.help_staff_open_scope(true); result uuid;
 BEGIN
@@ -272,8 +276,8 @@ BEGIN
     IF p_id IS NULL THEN INSERT INTO public.help_issues(title, body, state, published_at) VALUES (p_title, p_body, coalesce(p_state, 'received'), CASE WHEN p_published THEN now() END) RETURNING id INTO result;
     ELSE UPDATE public.help_issues SET title = p_title, body = p_body, state = coalesce(p_state, state), published_at = CASE WHEN p_published THEN coalesce(published_at, now()) END, updated_at = now() WHERE id = p_id RETURNING id INTO result; END IF;
   ELSIF p_kind = 'news' THEN
-    IF p_id IS NULL THEN INSERT INTO public.help_news(title, body, published_at) VALUES (p_title, p_body, CASE WHEN p_published THEN now() END) RETURNING id INTO result;
-    ELSE UPDATE public.help_news SET title = p_title, body = p_body, published_at = CASE WHEN p_published THEN coalesce(published_at, now()) END, updated_at = now() WHERE id = p_id RETURNING id INTO result; END IF;
+    IF p_id IS NULL THEN INSERT INTO public.help_news(title, body, picture, published_at) VALUES (p_title, p_body, p_picture, CASE WHEN p_published THEN now() END) RETURNING id INTO result;
+    ELSE UPDATE public.help_news SET title = p_title, body = p_body, picture = p_picture, published_at = CASE WHEN p_published THEN coalesce(published_at, now()) END, updated_at = now() WHERE id = p_id RETURNING id INTO result; END IF;
   END IF;
   IF result IS NOT NULL THEN PERFORM public.platform_staff_log(actor, 'help.publish', 'help_' || p_kind, result::text, NULL); END IF;
   PERFORM set_config('app.help_staff', '', true);
@@ -290,9 +294,9 @@ BEGIN
   RETURN gone;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.help_own_picture(uuid), public.help_known_issues(), public.help_staff_list(text), public.help_staff_report(uuid), public.help_staff_picture(uuid),
-  public.help_staff_answer(uuid, text, text), public.help_staff_remove(text, uuid), public.help_staff_published(), public.help_staff_publish(text, uuid, text, text, text, boolean), public.help_purge() FROM PUBLIC;--> statement-breakpoint
+  public.help_staff_answer(uuid, text, text), public.help_staff_remove(text, uuid), public.help_staff_published(), public.help_staff_publish(text, uuid, text, text, text, boolean, text), public.help_purge() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.help_own_picture(uuid), public.help_known_issues(), public.help_staff_list(text), public.help_staff_report(uuid), public.help_staff_picture(uuid),
-  public.help_staff_answer(uuid, text, text), public.help_staff_remove(text, uuid), public.help_staff_published(), public.help_staff_publish(text, uuid, text, text, text, boolean) TO harvest_app;--> statement-breakpoint
+  public.help_staff_answer(uuid, text, text), public.help_staff_remove(text, uuid), public.help_staff_published(), public.help_staff_publish(text, uuid, text, text, text, boolean, text) TO harvest_app;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.help_purge() TO harvest_worker;--> statement-breakpoint
 -- A person's reports, messages and "me too" are part of Download my data and go with their account. Staff authorship is detached.
 DO $$
@@ -310,7 +314,7 @@ BEGIN
   EXECUTE format($p$CREATE POLICY export_personal_entry ON public.help_messages FOR SELECT TO %I USING (current_setting('app.account_export', true) = 'on'
     AND EXISTS (SELECT 1 FROM public.help_reports r WHERE r.id = report_id AND r.user_id = %s))$p$, current_user, me);
   definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
-  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'helpReports', coalesce(jsonb_agg(jsonb_build_object('kind', r.kind, 'state', r.state, 'text', r.body, 'details', r.details, 'sentAt', r.created_at,
+  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'helpReports', coalesce(jsonb_agg(jsonb_build_object('kind', r.kind, 'state', r.state, 'text', r.body, 'weight', r.weight, 'topic', r.topic, 'details', r.details, 'sentAt', r.created_at,
       'messages', (SELECT coalesce(jsonb_agg(jsonb_build_object('fromHarvest', m.from_staff, 'text', m.body, 'at', m.created_at) ORDER BY m.created_at), '[]') FROM public.help_messages m WHERE m.report_id = r.id))), '[]') FROM public.help_reports r WHERE r.user_id = actor
     UNION ALL SELECT 'helpMeToo', coalesce(jsonb_agg(jsonb_build_object('issueId', v.issue_id, 'at', v.created_at)), '[]') FROM public.help_issue_votes v WHERE v.user_id = actor
     UNION ALL SELECT 'personalPins',$s$);

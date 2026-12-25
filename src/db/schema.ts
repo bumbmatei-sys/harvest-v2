@@ -6697,13 +6697,18 @@ export const helpReports = pgTable("help_reports", {
   kind: text("kind").notNull(),
   state: text("state").notNull().default("received"),
   body: text("body").notNull(),
+  /** A problem: how much it gets in the way. */
+  weight: text("weight"),
+  /** An idea: what it is about. */
+  topic: text("topic"),
   /** Exactly what "Details we add" showed; null when the person left them out. */
   details: jsonb("details").$type<{ screen: string; version: string; device: string; browser: string; time: string }>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [unique("help_reports_once").on(t.userId, t.clientKey),
   index("help_reports_state_idx").on(t.state, t.lastMessageAt),
-  check("help_reports_shape", sql`${t.kind} in ('problem','idea') and ${t.state} in ('received','working','fixed') and length(${t.body}) between 1 and 4000 and (${t.details} is null or pg_column_size(${t.details}) <= 2000)`)]);
+  check("help_reports_shape", sql`${t.kind} in ('problem','idea') and ${t.state} in ('received','working','fixed') and length(${t.body}) between 1 and 4000 and (${t.weight} is null or ${t.weight} in ('little','going','stuck'))
+    and (${t.topic} is null or ${t.topic} in ('people','services','events','giving','newsletter','community','other')) and (${t.details} is null or pg_column_size(${t.details}) <= 2000)`)]);
 
 export const helpMessages = pgTable("help_messages", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -6756,6 +6761,8 @@ export const helpNews = pgTable("help_news", {
   id: uuid("id").primaryKey().defaultRandom(),
   title: text("title").notNull(),
   body: text("body").notNull().default(""),
+  /** With a drawing it stands as a card; without one as a row under "Also better". */
+  picture: text("picture"),
   publishedAt: timestamp("published_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check("help_news_shape", sql`length(${t.title}) between 1 and 200 and length(${t.body}) <= 2000`)]);
+}, (t) => [check("help_news_shape", sql`length(${t.title}) between 1 and 200 and length(${t.body}) <= 2000 and (${t.picture} is null or ${t.picture} ~ '^[A-Za-z]{1,40}$')`)]);

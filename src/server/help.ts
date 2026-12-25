@@ -38,8 +38,8 @@ export async function sendReport(db: Database, user: string, raw: unknown): Prom
   const input = reportInput.parse(raw);
   return person(db, user, async (tx) => {
     // Plain SQL: the app may write these columns only, and the ORM would name them all.
-    const made = (await tx.execute<{ id: string }>(sql`insert into help_reports(user_id, client_key, kind, body, details)
-      values (${user}, ${input.clientKey}, ${input.kind}, ${input.text}, ${input.details ? JSON.stringify(input.details) : null}::jsonb) on conflict (user_id, client_key) do nothing returning id`)).rows[0];
+    const made = (await tx.execute<{ id: string }>(sql`insert into help_reports(user_id, client_key, kind, body, weight, topic, details)
+      values (${user}, ${input.clientKey}, ${input.kind}, ${input.text}, ${input.kind === "problem" ? input.weight ?? null : null}, ${input.kind === "idea" ? input.topic ?? null : null}, ${input.details ? JSON.stringify(input.details) : null}::jsonb) on conflict (user_id, client_key) do nothing returning id`)).rows[0];
     if (made) return made;
     const [first] = await tx.select({ id: helpReports.id }).from(helpReports).where(and(eq(helpReports.userId, user), eq(helpReports.clientKey, input.clientKey)));
     if (!first) throw missing();
@@ -110,5 +110,5 @@ export async function meToo(db: Database, user: string, issueId: string, on: boo
 
 export async function whatsNew(db: Database, user: string): Promise<HelpNews[]> {
   return person(db, user, async (tx) => (await tx.select().from(helpNews).where(isNotNull(helpNews.publishedAt)).orderBy(desc(helpNews.publishedAt)).limit(50))
-    .map((row) => ({ id: row.id, title: row.title, body: row.body, publishedAt: row.publishedAt!.toISOString() })));
+    .map((row) => ({ id: row.id, title: row.title, body: row.body, picture: row.picture, publishedAt: row.publishedAt!.toISOString() })));
 }

@@ -65,9 +65,9 @@ it("counts ten reports a day, three pictures a report, and one 'me too' a person
   const [{ id }] = await send(p.owner);
   for (let n = 0; n < 3; n++) await as(p.owner, sql`insert into help_pictures(report_id, bytes) values (${id}, ${Buffer.from("x")})`);
   expect(await failed(as(p.owner, sql`insert into help_pictures(report_id, bytes) values (${id}, ${Buffer.from("x")})`))).toContain("help_limit");
-  expect(await failed(as(staff, sql`select help_staff_publish('issue', null, 'Pictures load slowly', '', 'working', true)`))).toContain("not staff");
-  const [{ v: issue }] = await as<{ v: string }>(admin, sql`select help_staff_publish('issue', null, 'Pictures load slowly', 'We are looking.', 'working', true) as v`);
-  await as(admin, sql`select help_staff_publish('news', null, 'Draft', '', null, false)`);
+  expect(await failed(as(staff, sql`select help_staff_publish('issue', null, 'Pictures load slowly', '', 'working', true, null)`))).toContain("not staff");
+  const [{ v: issue }] = await as<{ v: string }>(admin, sql`select help_staff_publish('issue', null, 'Pictures load slowly', 'We are looking.', 'working', true, null) as v`);
+  await as(admin, sql`select help_staff_publish('news', null, 'Draft', '', null, false, null)`);
   expect(await as(p.member, sql`select * from help_news`)).toEqual([]);
   await as(p.member, sql`insert into help_issue_votes(issue_id, user_id) values (${issue}, ${p.member})`);
   expect(await failed(as(p.member, sql`insert into help_issue_votes(issue_id, user_id) values (${issue}, ${p.member})`))).toContain("duplicate key");
@@ -86,7 +86,7 @@ it("goes into the download and leaves with the account; fixed reports leave afte
 
 it("answers the app plainly: own reports only, a picture that is not a plain WebP refused, and 404 for those who are not staff", async () => {
   const status = (promise: Promise<unknown>) => promise.then(() => 200, (error: { status?: number; name?: string }) => error.status ?? (error.name === "ZodError" ? 400 : 500));
-  const input = { clientKey: crypto.randomUUID(), kind: "idea", text: "A darker evening theme" };
+  const input = { clientKey: crypto.randomUUID(), kind: "idea", topic: "services", text: "A darker evening theme" };
   const { id } = await sendReport(f.db, admin, input);
   expect((await sendReport(f.db, admin, input)).id).toBe(id);
   expect((await myReport(f.db, admin, id)).text).toBe("A darker evening theme");

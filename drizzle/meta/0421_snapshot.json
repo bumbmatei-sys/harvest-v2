@@ -20920,7 +20920,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -40661,6 +40661,12 @@
           "notNull": true,
           "default": "''"
         },
+        "picture": {
+          "name": "picture",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "published_at": {
           "name": "published_at",
           "type": "timestamp with time zone",
@@ -40683,7 +40689,7 @@
       "checkConstraints": {
         "help_news_shape": {
           "name": "help_news_shape",
-          "value": "length(\"help_news\".\"title\") between 1 and 200 and length(\"help_news\".\"body\") <= 2000"
+          "value": "length(\"help_news\".\"title\") between 1 and 200 and length(\"help_news\".\"body\") <= 2000 and (\"help_news\".\"picture\" is null or \"help_news\".\"picture\" ~ '^[A-Za-z]{1,40}$')"
         }
       },
       "isRLSEnabled": false
@@ -40915,6 +40921,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "weight": {
+          "name": "weight",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "topic": {
+          "name": "topic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "details": {
           "name": "details",
           "type": "jsonb",
@@ -40989,7 +41007,7 @@
       "checkConstraints": {
         "help_reports_shape": {
           "name": "help_reports_shape",
-          "value": "\"help_reports\".\"kind\" in ('problem','idea') and \"help_reports\".\"state\" in ('received','working','fixed') and length(\"help_reports\".\"body\") between 1 and 4000 and (\"help_reports\".\"details\" is null or pg_column_size(\"help_reports\".\"details\") <= 2000)"
+          "value": "\"help_reports\".\"kind\" in ('problem','idea') and \"help_reports\".\"state\" in ('received','working','fixed') and length(\"help_reports\".\"body\") between 1 and 4000 and (\"help_reports\".\"weight\" is null or \"help_reports\".\"weight\" in ('little','going','stuck'))\n    and (\"help_reports\".\"topic\" is null or \"help_reports\".\"topic\" in ('people','services','events','giving','newsletter','community','other')) and (\"help_reports\".\"details\" is null or pg_column_size(\"help_reports\".\"details\") <= 2000)"
         }
       },
       "isRLSEnabled": false

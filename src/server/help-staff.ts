@@ -37,5 +37,5 @@ export async function staffRemove(db: Database, user: string, kind: string, id: 
 export const staffPublished = (db: Database, user: string) => call<object>(db, user, sql`select public.help_staff_published() as v`);
 export async function staffPublish(db: Database, user: string, raw: unknown) {
   const input = publishInput.parse(raw);
-  return { id: found(await call<string | null>(db, user, sql`select public.help_staff_publish(${input.kind}, ${input.id}::uuid, ${input.title}, ${input.text}, ${input.state ?? null}, ${input.published}) as v`)) };
+  return { id: found(await call<string | null>(db, user, sql`select public.help_staff_publish(${input.kind}, ${input.id}::uuid, ${input.title}, ${input.text}, ${input.state ?? null}, ${input.published}, ${input.picture}) as v`)) };
 }
