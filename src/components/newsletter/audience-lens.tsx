@@ -2,7 +2,7 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { useRequest } from "@/hooks/use-request";
 import { cn } from "@/lib/utils";
 
@@ -33,14 +36,6 @@ export function AudienceLens({ tenantId, counts, lists, groups, current, canMana
   const [dialog, setDialog] = useState<Target | null>(null);
   const [name, setName] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [removing, setRemoving] = useState<Target | null>(null);
-  // On a phone the strip scrolls sideways: the chosen chip is brought into view.
-  const strip = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const nav = strip.current, chosen = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !chosen) return;
-    const box = nav.getBoundingClientRect(), chip = chosen.getBoundingClientRect();
-    nav.scrollLeft += chip.left - box.left - (box.width - chip.width) / 2;
-  }, [current]);
   function open(next: Target) { setDialog(next); setName(next.name); setError(""); }
   async function save(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,12 +54,27 @@ export function AudienceLens({ tenantId, counts, lists, groups, current, canMana
     router.push(current === `${target.kind === "lists" ? "list" : "group"}:${target.id}` ? base : `${base}${current === "all" ? "" : "/" + current}`);
     router.refresh();
   }
-  return <section aria-label={t("lens")} className="space-y-3">
-    <nav ref={strip} aria-label={t("statusNav")} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:flex-wrap lg:overflow-visible">
+  // The phone shows one row of the shared chips (the statuses, then lists and groups); what can be done with the open list sits at its end.
+  const statusHref = (key: string) => key === "all" ? base : `${base}/${key}`;
+  const chips = [...statusKeys.map((key) => ({ id: key, label: t("chipCount", { name: t(`status.${key}`), count: counts[key] }), href: statusHref(key), active: current === key })),
+    ...lists.map((list, at) => ({ id: `list:${list.id}`, label: t("chipCount", { name: list.name, count: list.subscribed }), href: `${base}/list/${list.id}`, active: current === `list:${list.id}`, divider: at === 0 })),
+    ...groups.map((group) => ({ id: `group:${group.id}`, label: group.name, href: `${base}/group/${group.id}`, active: current === `group:${group.id}` }))];
+  const openTarget: Target | null = current.startsWith("list:") ? lists.filter((list) => `list:${list.id}` === current).map((list) => ({ kind: "lists" as const, id: list.id, name: list.name, version: list.version }))[0] ?? null
+    : current.startsWith("group:") ? groups.filter((group) => `group:${group.id}` === current).map((group) => ({ kind: "groups" as const, id: group.id, name: group.name, version: group.version }))[0] ?? null : null;
+  return <section {...phoneListFlat} aria-label={t("lens")} className="space-y-3">
+    <div {...phoneListSlot("chips")} className="min-w-0 lg:hidden" data-audience-chips="">
+      <ChipRow label={t("statusNav")} labelHidden fadeEnd chips={chips} end={canManage && openTarget
+        ? <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("listActions", { name: openTarget.name })} className="shrink-0"><MoreHorizontal aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => open(openTarget)}><Pencil aria-hidden="true" />{t("rename")}</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(openTarget)}><Trash2 aria-hidden="true" />{t("delete")}</DropdownMenuItem>
+          </DropdownMenuContent></DropdownMenu> : undefined} />
+    </div>
+    <nav aria-label={t("statusNav")} className="-mx-1 gap-2 px-1 pb-1 max-lg:hidden lg:flex lg:flex-wrap">
       {statusKeys.map((key) => <Link key={key} href={key === "all" ? base : `${base}/${key}`} aria-current={current === key ? "page" : undefined} className={cn(pill, current === key ? active : idle)}>
         {t(`status.${key}`)}<Badge variant="secondary" className="rounded-md tabular-nums">{counts[key].toLocaleString()}</Badge></Link>)}
     </nav>
-    {(lists.length > 0 || groups.length > 0) && <div className="flex flex-wrap items-center gap-2">
+    {(lists.length > 0 || groups.length > 0) && <div className="flex flex-wrap items-center gap-2 max-lg:hidden">
       <ul aria-label={t("lists")} className="contents">
         {lists.map((list) => <li key={list.id} className="flex items-center">
           <Link href={`${base}/list/${list.id}`} aria-current={current === `list:${list.id}` ? "page" : undefined} className={cn(pill, canManage && "rounded-r-none border-r-0", current === `list:${list.id}` ? active : idle)}>
