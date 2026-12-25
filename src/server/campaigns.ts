@@ -4,8 +4,8 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaigns, crmTasks, users, workspaces } from "../db/schema";
 import { DEFAULT_TIME_ZONE, zonedIsoDate } from "../lib/time-zone";
 import { uuidInput } from "../lib/contact-input";
-import { CAMPAIGN_PAGE_SIZE, campaignIdempotencyKey, campaignInput, campaignPage } from "../lib/campaigns";
-import { checklistItemKeys } from "../lib/campaign-wizard";
+import { CAMPAIGN_PAGE_SIZE, campaignDetailsInput, campaignIdempotencyKey, campaignInput, campaignPage, placeLine } from "../lib/campaigns";
+import { checklistItemKeys, placeIssues } from "../lib/campaign-wizard";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -114,5 +114,32 @@ export function getCampaign(db: Database, userId: string, workspace: string, cam
       .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id)));
     if (!row) throw new AccessError(404, message("Campaigns.notFound"));
     return row;
+  });
+}
+
+/**
+ * Owners and admins edit a live project's name, description, dates, place and time zone. A project made with quick create has no structure either;
+ * one place and dates make it a single-place project, so it can be activated. An active project keeps what activation needs.
+ */
+export function updateCampaignDetails(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
+  const id = uuidInput.parse(campaign);
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:activate", async (tx, tenantId) => {
+    const input = campaignDetailsInput.parse(raw);
+    const [current] = await tx.select({ status: campaigns.status, structure: campaigns.structure, country: campaigns.country, cityRegion: campaigns.cityRegion,
+      name: campaigns.name, description: campaigns.description, startDate: campaigns.startDate, endDate: campaigns.endDate, timeZone: campaigns.timeZone }).from(campaigns)
+      .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id), isNull(campaigns.archivedAt))).for("update");
+    if (!current) throw new AccessError(404, message("Campaigns.notFound"));
+    const { place, was, ...details } = input, line = placeLine(current.cityRegion, current.country);
+    const stored = { name: current.name, description: current.description, place: line, startDate: current.startDate, endDate: current.endDate, timeZone: current.timeZone };
+    if (was && (Object.keys(stored) as (keyof typeof stored)[]).some((key) => stored[key] !== was[key])) throw new AccessError(409, message("Campaigns.draftChanged"), { reason: "changed" });
+    // A longer line is one already stored as city and country together; a new one has to fit the city column.
+    if (place !== line && (place?.length ?? 0) > 200) throw new AccessError(400, message("Campaigns.placeTooLong"));
+    const next = { ...details, structure: current.structure ?? "single" as const, ...(place === line ? { cityRegion: current.cityRegion, country: current.country } : { cityRegion: place, country: null }) };
+    if (current.status === "active" && placeIssues({ ...next, country: next.country ?? place }).length) throw new AccessError(409, message("Campaigns.notReady"));
+    const { rows: [done] } = await tx.execute<{ ok: boolean }>(sql`select public.campaign_details_update(${tenantId}::uuid, ${id}::uuid, ${next.name}, ${next.description},
+      ${place}, ${next.startDate}::date, ${next.endDate}::date, ${next.timeZone}) as ok`);
+    if (!done!.ok) throw new AccessError(404, message("Campaigns.notFound"));
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "campaign.update", targetId: id });
+    return { id };
   });
 }

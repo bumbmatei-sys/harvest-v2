@@ -10,6 +10,10 @@ const choices = "[data-chip], [data-phone-tab], [data-community-tab]"
 /** A page that has not arrived by then is not coming: the selection goes back to the page on screen. */
 const giveUpMs = 10_000
 
+type Box = { x: number; y: number; width: number; height: number; radius: string; moved: boolean }
+/** Where the selection last lay, by name, for a row that is mounted again on the next screen. */
+const remembered = new Map<string, { box: Box; at: number }>()
+
 /**
  * The glass selection that glides from one choice to the next (founder, 22 Dec 2026). Put it as the first child of a `relative` row: it measures the
  * chosen item and lies under it. It draws the item's own selected look (`className`, so text contrast is what it was) with a Glisse rim over it, and
@@ -17,14 +21,15 @@ const giveUpMs = 10_000
  * drawn and the row keeps its plain look. A tapped link takes the glass while its page loads and gives it back if nothing arrives; a question asked
  * before leaving stops the tap before it gets here. `aria-current` stays on the page on screen. `target` picks the part of the item that carries the fill (a tab's inner pill).
  */
-export function GlassSelection({ className, target, items = chosen, as: Tag = "span" }: { className?: string; target?: string; items?: string; /** `li` inside a list. */ as?: "span" | "li" }) {
+export function GlassSelection({ className, target, items = chosen, as: Tag = "span", remember }: { className?: string; target?: string; items?: string; /** `li` inside a list. */ as?: "span" | "li"; /** Glide on from where the last row of this name had it (the phone dock). */ remember?: string }) {
   const glass = useGlass()
   const node = React.useRef<HTMLElement | null>(null)
-  const [box, setBox] = React.useState<{ x: number; y: number; width: number; height: number; radius: string; moved: boolean } | null>(null)
+  const arrived = React.useRef<{ box: Box; at: number } | null | undefined>(undefined)
+  const [box, setBox] = React.useState<Box | null>(null)
   React.useEffect(() => {
     const own = node.current, row = own?.parentElement
     if (!glass || !own || !row) return
-    let frame = 0
+    let frame = 0, glide = 0
     // The tapped link while its page loads, and what was chosen when it was tapped.
     let pending: { item: HTMLElement; was: Element | null } | null = null, timer = 0, dialogs: MutationObserver | null = null
     const settle = () => {
@@ -48,6 +53,17 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
       const next = { x: left + inset(pill.left), y: top + inset(pill.top), width: part.offsetWidth - inset(pill.left) - inset(pill.right),
         height: part.offsetHeight - inset(pill.top) - inset(pill.bottom), radius: drawn ? pill.borderRadius : getComputedStyle(part).borderRadius }
       row.setAttribute("data-glass-on", "")
+      // Read once for this row, and kept until the glide has happened: a second run of the effect (strict mode) must not read its own answer.
+      if (arrived.current === undefined) arrived.current = (remember && remembered.get(remember)) || null
+      if (remember) remembered.set(remember, { box: { ...next, moved: false }, at: performance.now() })
+      // A row just mounted starts where the last one left the selection, then glides.
+      const before = arrived.current
+      if (before && performance.now() - before.at < 60_000) {
+        setBox(before.box)
+        // Two frames, so the start is painted; its own handles, so a size change meanwhile does not put the glide off.
+        if (!glide) glide = requestAnimationFrame(() => { glide = requestAnimationFrame(() => { glide = 0; arrived.current = null; measure() }) })
+        return
+      }
       setBox((was) => (was && was.x === next.x && was.y === next.y && was.width === next.width && was.height === next.height ? was : { ...next, moved: Boolean(was) }))
     }
     const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
@@ -74,8 +90,8 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
     const sizes = new ResizeObserver(later)
     sizes.observe(row)
     for (const child of row.children) if (child !== own) sizes.observe(child)
-    return () => { cancelAnimationFrame(frame); settle(); row.removeEventListener("click", tapped); changes.disconnect(); sizes.disconnect(); row.removeAttribute("data-glass-on") }
-  }, [glass, items, target])
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(glide); settle(); row.removeEventListener("click", tapped); changes.disconnect(); sizes.disconnect(); row.removeAttribute("data-glass-on") }
+  }, [glass, items, target, remember])
   const Surface = glass?.GlassSurface
   const keep = (element: HTMLElement | null) => { node.current = element }
   return <Tag ref={keep} aria-hidden="true" data-glass-selection="" hidden={!box || !Surface}

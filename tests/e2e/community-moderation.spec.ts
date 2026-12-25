@@ -1,3 +1,4 @@
+import { editorSaved, openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -131,14 +132,13 @@ test("reports, moderation queue, mute and ban, held first posts and banned words
 
     // Owner turns on first-post approval and a banned word.
     await page.goto(editUrl);
-    await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click();
+    await openPart(page, "safety");
     await page.getByLabel("Approve new members' first post").click();
     await page.getByLabel("Banned words", { exact: true }).fill("Casino");
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await expect(page.getByRole("list", { name: "Banned words" }).getByText("casino").filter({ visible: true })).toBeVisible();
-    await page.getByRole("button", { name: "Save draft", exact: true }).click();
-    await expect(page.getByText("Saved.", { exact: true }).filter({ visible: true })).toBeVisible();
-    await shoot(page, "editor-moderation", async () => { await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click(); });
+    await editorSaved(page);
+    await shoot(page, "editor-moderation", async () => { await openPart(page, "safety"); });
 
     // A new member's first post is held; a banned word in a reply is held too.
     const newcomer = await person(browser, errors, "Nathan");

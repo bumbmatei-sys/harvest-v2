@@ -72,6 +72,7 @@ export function wholeFor(state: ComposerState, platform: SocialPlatform): string
 /** Chooses what a network without threads gets: the first part, or everything as one post. Only the choice is kept. */
 export function chooseWhole(state: ComposerState, platform: SocialPlatform, whole: boolean): ComposerState {
   const base = resetToShared(state, platform), own = base.destinations[platform]!;
-  return { ...base, destinations: { ...base.destinations, [platform]: { ...own, whole } } };
+  // The choice is about text: the network's own pictures stay.
+  return { ...base, destinations: { ...base.destinations, [platform]: { ...own, whole, mediaKeys: destinationOf(state, platform).mediaKeys } } };
 }
 export const getsWhole = (state: ComposerState, platform: SocialPlatform) => !destinationOf(state, platform).custom && destinationOf(state, platform).whole === true;

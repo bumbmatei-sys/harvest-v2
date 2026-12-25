@@ -29,7 +29,7 @@ export function DiscoverEventList({ search, results, now, clocks, rows = false }
     <div><ChipRow label={e("when")} labelHidden className="compact-chips mx-0 px-0" chips={eventWindows.map((id) => ({ id, label: e(id), active: search.when === id, href: discoverEventsLink({ q: search.q, when: id }) }))} /></div>
     {results.failed
       ? <EmptyState icon={TriangleAlert} title={t("failedTitle")} description={t("failedBody")} action={<Button asChild size="responsive"><a href={discoverEventsLink(search)}>{t("retry")}</a></Button>} />
-      : results.items.length === 0 ? <EmptyState icon={CalendarDays} title={search.q || search.when !== "upcoming" ? e("noMatch") : e("empty")} />
+      : results.items.length === 0 ? <EmptyState illustration={search.q || search.when !== "upcoming" ? undefined : "emptyEvents"} icon={CalendarDays} title={search.q || search.when !== "upcoming" ? e("noMatch") : e("empty")} />
       : rows ? <DiscoverEventRows events={results.items} now={now} clocks={clocks} /> : <DiscoverEventCards events={results.items} now={now} clocks={clocks} />}
     {results.next && <Button asChild variant="outline" size="responsive" className="w-full rounded-full lg:w-auto"><Link href={discoverEventsLink({ q: search.q, when: search.when, after: results.next })} prefetch={false}>{e("more")}</Link></Button>}
   </div>;

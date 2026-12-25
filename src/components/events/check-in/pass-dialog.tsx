@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** The pass as one SVG path (quiet zone of four modules). Dark on white in every theme (the HC-03 QR export colours): a scanner needs the contrast, so no theme colour applies here. */
-function PassCode({ token, label }: { token: string; label: string }) {
+export function PassCode({ token, label }: { token: string; label: string }) {
   const { size, path } = useMemo(() => {
     const { modules } = QRCode.create(token, { errorCorrectionLevel: "Q" });
     let d = "";

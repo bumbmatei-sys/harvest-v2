@@ -42,7 +42,7 @@ export type StatusAction = { id: "change" | "cancel" | "duplicate"; label: strin
  * bar, and its actions (icon buttons with tooltips from 640px, a menu on phones). `children` holds the change-time form while it is open.
  */
 export function ReviewStatus({ title, state, stateLabel, tone, description, stats, recipients, actions, moreLabel, children }: {
-  title: string; state: string; stateLabel: string; tone: "live" | "off" | "warn"; description?: string;
+  title: string; state: string; stateLabel: string; tone: "live" | "off" | "warn" | "danger"; description?: string;
   stats?: { key: string; label: string; value: string }[]; recipients?: { label: string; value: string; percent: number; percentLabel: string; progressLabel: string };
   actions: StatusAction[]; moreLabel: string; children?: React.ReactNode;
 }) {
@@ -57,7 +57,7 @@ export function ReviewStatus({ title, state, stateLabel, tone, description, stat
             <span
               className={cn(
                 "size-1.5 rounded-full",
-                tone === "live" ? "bg-success" : tone === "warn" ? "bg-warning" : "bg-muted-foreground",
+                tone === "live" ? "bg-success" : tone === "danger" ? "bg-destructive" : tone === "warn" ? "bg-warning" : "bg-muted-foreground",
               )}
             />
             {stateLabel}

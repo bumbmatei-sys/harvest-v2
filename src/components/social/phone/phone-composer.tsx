@@ -36,7 +36,7 @@ import type { ConnectionView, DestinationPreview, Schedule, Target } from "@/lib
 import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
 import { rootAttachments, destinationOf, destinationText, ringFor, type ComposerState, type DestinationOptions, type DestinationState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
-import { accountLine, addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, setThreadParts, settingsInUse, threadOffered, threadPartCount, threadParts, titleLimit, titleRequired } from "@/lib/social/phone-composer";
+import { accountLine, addThreadPart, cardAttachments, customize, ownMediaKeys, setOwnMedia, editPlatformText, hasOwnText, resetToShared, setThreadParts, settingsInUse, threadOffered, threadPartCount, threadParts, titleLimit, titleRequired } from "@/lib/social/phone-composer";
 import { platformCharacterCounters, type CharacterCount } from "@/lib/social/characters";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 import { cn } from "@/lib/utils";
@@ -63,7 +63,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const { tenantId, state, setState, selected } = props;
   const version = useTranslations("SocialPublish.version"), counts = useTranslations("SocialPublish.count"), t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer"), d = useTranslations("SocialPublish.destination"), reason = useReason();
   const [tab, setTab] = useState("shared"), [view, setView] = useState<"compose" | "settings">("compose");
-  const [accountsOpen, setAccountsOpen] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewing, setPreviewing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false), [fromSettings, setFromSettings] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewing, setPreviewing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
   useBackLayer({ open: view === "settings", onOpenChange: (open) => { if (!open) setView("compose"); } });
   const current = selected.find((connection) => connection.id === tab) ?? null;
   // Threads (M17): the post being edited on the open tab; the footer counter follows it.
@@ -97,10 +97,9 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const settingsOn = settingsInUse(state, props.autoDm);
   // A network's own version has its own pictures: added here they belong to it alone, and removing one here leaves the others' as they are.
   const writing = current && own ? current.platform : null;
-  const ownKeys = writing ? destinationOf(state, writing).mediaKeys ?? state.media : [];
+  const ownKeys = writing ? ownMediaKeys(state, writing) : [];
   const ownItems = ownKeys.flatMap((key) => state.attachments.filter((item) => item.key === key));
-  const setOwnKeys = (platform: SocialPlatform, change: (keys: string[]) => string[]) => setState((value) => { const held = destinationOf(value, platform);
-    return { ...value, destinations: { ...value.destinations, [platform]: { ...held, mediaKeys: change(held.mediaKeys ?? value.media) } } }; });
+  const setOwnKeys = (platform: SocialPlatform, change: (keys: string[]) => string[]) => setState((value) => setOwnMedia(value, platform, change));
   const addFiles = (files: File[]) => { const keys = props.onFiles(files, !!writing); if (writing) setOwnKeys(writing, (held) => [...held, ...keys]); };
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
@@ -109,7 +108,8 @@ export function PhoneComposer(props: PhoneComposerProps) {
 
   if (view === "settings") return <div className="fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer">
     <PhonePostSettings tenantId={tenantId} state={state} connections={selected} mode={props.mode} autoDm={props.autoDm} onAutoDm={props.onAutoDm}
-      onShared={(shared) => setState((value) => ({ ...value, shared }))} onOptions={options} onBack={() => setView("compose")} />
+      onShared={(shared) => setState((value) => ({ ...value, shared }))} onOptions={options} onBack={() => setView("compose")}
+      onChooseAccounts={() => { setFromSettings(true); setView("compose"); setAccountsOpen(true); }} />
   </div>;
 
   const preview = current ? props.previews.find((item) => item.account.id === current.id) : undefined;
@@ -206,7 +206,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
       {current && <>
         {threadOn && parts.length < maxThreadParts && <div className="mt-2"><PhoneThreadAdd onAdd={() => addPart(current.platform)} /></div>}
         <div className="mt-3 pb-3">
-          <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={count!} attachments={rootAttachments(state)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""} preview={preview}
+          <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={count!} attachments={cardAttachments(state, current.platform)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""} preview={preview}
             open={panelOpen[current.id] ?? false} onOpenChange={(value) => setPanelOpen((open) => ({ ...open, [current.id]: value }))} onChange={(next) => props.onDestination(current.platform, next)} />
         </div>
       </>}
@@ -226,7 +226,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
         onClick={() => { if (props.busy) return; if (selected.length === 0) props.onTried(); else setScheduleOpen(true); }}>{t("schedule")}</Button></div>
       </div>
     </div>
-    <PhoneAccountSheet open={accountsOpen} onOpenChange={setAccountsOpen} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
+    <PhoneAccountSheet open={accountsOpen} onOpenChange={(open) => { setAccountsOpen(open); if (!open && fromSettings) { setFromSettings(false); setView("settings"); } }} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
       type={state.type} onType={(type) => setState((value) => ({ ...value, type }))} typeSupported={props.typeSupported} reasonFor={props.reasonFor} />
     <PhoneScheduleSheet key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} schedules={props.schedules} scheduleId={props.schedule} onScheduleId={props.onSchedule}
       onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} onDay={props.onDay} picked={props.picked && !props.picked.passed ? props.picked : null} onPick={props.onPick} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />

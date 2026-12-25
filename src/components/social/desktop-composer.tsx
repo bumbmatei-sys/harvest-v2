@@ -1,7 +1,7 @@
 /** Harvest-owned computer layout of "New post", as the founder's approved drawing (docs/design/reference/social, 23 Dec 2026): a header with undo, redo, ••• and Schedule, the post on the left with its accounts, the When row, and the preview per network on the right. Composed from the composer's existing parts and installed primitives; no kit code. */
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, Clock3, Ellipsis, FileText, Laugh, MessageSquare, Redo2, Send, Save, Settings2, SlidersHorizontal, Undo2, UserCog } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AppTile } from "@/components/phone-nav/app-dock";
@@ -25,7 +25,7 @@ import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
 import { destinationOf, destinationText, ringFor, rootAttachments, sharedSupport, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
-import { addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, restoreDestination, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
+import { addThreadPart, cardAttachments, customize, ownMediaKeys, setOwnMedia, editPlatformText, hasOwnMedia, hasOwnText, resetToShared, restoreDestination, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 
 export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFailed, onTried, connections, state, setState, selected, mode, previews, autoDm, onAutoDm, blockedText, off, busy, error, notice, results, emoji, when,
@@ -42,9 +42,21 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
   const t = useTranslations("SocialPublish.composer"), own = useTranslations("SocialPublish.version"), threadText = useTranslations("SocialPublish.thread");
   const [picked, setPicked] = useState("all"), [openMore, setOpenMore] = useState(false);
   const history = useTextHistory(state, setState), change = history.change;
+  // The reason is in the warning color only until the next change to the post.
+  const [presses, setPresses] = useState(0), [pressedFor, setPressedFor] = useState<ComposerState | null>(null), reasonLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (presses) reasonLine.current?.scrollIntoView({ block: "nearest" }); }, [presses]);
   const current = selected.find((connection) => connection.id === picked) ?? null, platform = current?.platform ?? null;
   const chosen = selected.map((connection) => connection.platform);
   const custom = platform ? hasOwnText(state, platform) : false;
+  // As on the phone: a network's own version has its own pictures, and a network that follows the shared post has no picture tools of its own.
+  // Its own pictures can stand without its own text (ticked off on the phone): its tab then shows and edits them, and says so.
+  const pictures = platform ? hasOwnMedia(state, platform) : false, apart = custom || pictures;
+  const writing = platform && apart ? platform : null, synced = platform !== null && !apart;
+  const stripItems = writing ? ownMediaKeys(state, writing).flatMap((key) => state.attachments.filter((item) => item.key === key)) : synced ? [] : rootAttachments(state);
+  const setOwnKeys = (network: SocialPlatform, edit: (keys: string[]) => string[]) => change((value) => setOwnMedia(value, network, edit));
+  const addFiles = (files: File[]) => { if (!writing) { onFiles(files); return; } const keys = onFiles(files, true); setState((value) => setOwnMedia(value, writing, (held) => [...held, ...keys])); };
+  const removeFile = (key: string) => writing ? setOwnKeys(writing, (held) => held.filter((entry) => entry !== key)) : onRemove(key);
+  const moveFile = (from: number, to: number) => writing ? setOwnKeys(writing, (held) => { const next = [...held], [moved] = next.splice(from, 1); next.splice(to, 0, moved); return next; }) : onMove(from, to);
   const parts = threadParts(state, platform), threadShown = state.type === "post" && parts.length > 1 && (!platform || custom);
   const threadOn = platform ? custom && state.type === "post" && supportsThread(platform) : threadOffered(state.type, chosen);
   const [undone, setUndone] = useState<{ platform: SocialPlatform; before: DestinationState | undefined } | null>(null);
@@ -72,7 +84,7 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
             <DropdownMenuItem className="min-h-11" onSelect={onManage}><Settings2 aria-hidden="true" />{t("manageSchedules")}</DropdownMenuItem>
             <DropdownMenuItem asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}><UserCog aria-hidden="true" />{t("accountsPage")}</SettingsLink></DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu>
-        <Button type="button" size="responsive" className="rounded-full px-6" aria-disabled={off || undefined} onClick={() => { if (off) onTried(); else onSchedule(); }}>{t("schedule")}</Button>
+        <Button type="button" size="responsive" className="rounded-full px-6" aria-disabled={off || undefined} onClick={() => { if (off) { onTried(); setPresses((count) => count + 1); setPressedFor(state); } else onSchedule(); }}>{t("schedule")}</Button>
       </div>
     </header>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -87,19 +99,21 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
             <ConnectCircle href={`/workspaces/${tenantId}/social/accounts`} label={t("connectAnother")} />
           </div>
           {platform && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-line">
-            <p className="flex items-center gap-2 text-sm font-medium"><PlatformLogo colored platform={platform} className="size-4" />{custom ? own("own", { platform: platformLabels[platform] }) : own("same")}</p>
-            <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => {
-              if (custom) { setUndone({ platform, before: state.destinations[platform] }); change((value) => resetToShared(value, platform)); }
-              else { setUndone(null); change((value) => customize(value, platform)); } }}>{custom ? own("useSharedShort") : own("writeOwn")}</Button>
+            <p className="flex items-center gap-2 text-sm font-medium"><PlatformLogo colored platform={platform} className="size-4" />{custom ? own("own", { platform: platformLabels[platform] }) : pictures ? own("ownPictures", { platform: platformLabels[platform] }) : own("same")}</p>
+            <div className="flex flex-wrap gap-2">
+              {!custom && <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => { setUndone(null); change((value) => customize(value, platform)); }}>{own("writeOwn")}</Button>}
+              {apart && <Button type="button" variant="secondary" size="responsive" className="rounded-full"
+                onClick={() => { setUndone({ platform, before: state.destinations[platform] }); change((value) => resetToShared(value, platform)); }}>{custom ? own("useSharedShort") : own("useSharedPictures")}</Button>}
+            </div>
           </div>}
-          {undone && undone.platform === platform && !custom && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-undo"><p className="text-sm text-muted-foreground">{own("usingShared")}</p>
+          {undone && undone.platform === platform && !apart && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-undo"><p className="text-sm text-muted-foreground">{own("usingShared")}</p>
             <Button type="button" variant="ghost" size="responsive" onClick={() => { const { platform: network, before } = undone; change((value) => restoreDestination(value, network, before)); setUndone(null); }}>{threadText("undo")}</Button></div>}
-          <MediaStrip attachments={rootAttachments(state)} onFiles={onFiles} onMove={onMove} onRemove={onRemove} onCancel={onRemove} onAlt={onAlt}
+          <MediaStrip attachments={stripItems} add={!synced} onFiles={addFiles} onMove={moveFile} onRemove={removeFile} onCancel={removeFile} onAlt={onAlt}
             toolbar={<>
-              <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
+              {(!platform || custom) && <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
                 <PopoverContent className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={t("emoji")}>{emoji.map((value) => <button key={value} type="button"
                   onClick={() => change((now) => platform && custom ? editPlatformText(now, platform, destinationText(now, platform) + value) : { ...now, content: now.content + value })}
-                  className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9">{value}</button>)}</div></PopoverContent></Popover>
+                  className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9">{value}</button>)}</div></PopoverContent></Popover>}
               {!current && selected.some((connection) => sharedSupport(connection, state.type, mode).firstComment) && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("firstComment")} onClick={comment}><MessageSquare aria-hidden="true" /></Button>}
               {selected.length > 0 && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("options")} aria-expanded={openMore} onClick={() => setOpenMore((value) => !value)}><SlidersHorizontal aria-hidden="true" /></Button>}
             </>}>
@@ -114,9 +128,10 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
           {threadOn && parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => change((value) => addThreadPart(value, platform))} />}
           {!platform && <ThreadHelp state={state} platforms={chosen} onChange={(next) => change(() => next)} onOpenNetwork={openNetwork} />}
         </section>
-        {/* Under the card: it comes and goes while writing, and above the card it pushed the accounts out from under the pointer. */}
-        {blockedText && <p role="status" className="text-sm text-muted-foreground" data-testid="blocked-reason">{blockedText}</p>}
-        {current && <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={rootAttachments(state)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
+        {/* Under the card: it comes and goes while writing, and above the card it pushed the accounts out from under the pointer. After a press on
+            Schedule it is brought into view in the warning color, so the press never seems to do nothing. */}
+        {blockedText && <p ref={reasonLine} role="status" className={pressedFor === state ? "text-sm font-medium text-warning" : "text-sm text-muted-foreground"} data-testid="blocked-reason">{blockedText}</p>}
+        {current && <DestinationCard bare choosePictures={false} connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={cardAttachments(state, current.platform)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
           preview={previews.find((item) => item.account.id === current.id)} open onOpenChange={() => undefined} onChange={(next) => onDestination(current.platform, next)} />}
         {openMore && selected.length > 0 && <div className="space-y-3 rounded-[20px] border border-border/60 bg-card p-4 shadow-soft empty:hidden" data-testid="post-options">
           {(typeSupported("story") || state.type !== "post") && <ToggleGroup type="single" variant="outline" value={state.type} aria-label={t("postType")} onValueChange={(value) => { if (value) setState((now) => ({ ...now, type: value as ComposerState["type"] })); }}>

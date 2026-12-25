@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, eventNotices, userProfiles, users, workspaceMembers, workspaces, notificationMutes, workspaceAuthors } from "@/db/schema";
+import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, eventNotices, userProfiles, users, workspaceMembers, workspaces, notificationMutes, workspaceAuthors, onboardingResume } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
@@ -60,6 +60,10 @@ export const accountCases: MatrixCase<Ministries>[] = [
   // Nobody in the matrix registered for this event, so every signed-in caller gets the same 404; my-events.test.ts covers a registrant's download.
   { path: "/api/account/events/[tenantId]/[eventId]/calendar", method: "GET", ...account, allowedFor: () => false,
     prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001", eventId: "00000000-0000-4000-8000-000000000002" } }) },
+  // The caller's own join link: nobody in the matrix answered this event, so each gets no link.
+  { path: "/api/account/events/[tenantId]/[eventId]/link", method: "GET", ...account,
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001", eventId: "00000000-0000-4000-8000-000000000002" } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ link: null }) },
   { path: "/api/account/serving", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/serving/invitations", method: "GET", ...account,
@@ -72,6 +76,9 @@ export const accountCases: MatrixCase<Ministries>[] = [
   // A service whose team the caller is not on reads as not there.
   { path: "/api/account/serving/services/[serviceId]", method: "GET", ...account, status: 404,
     prepare: () => ({ params: { serviceId: "00000000-0000-4000-8000-000000000002" }, query: new URLSearchParams({ ministry: "00000000-0000-4000-8000-000000000001" }) }) },
+  // A ministry's question that is not the caller's reads as not there.
+  { path: "/api/account/ministry-questions", method: "POST", ...account, status: 404, tables: [users],
+    prepare: () => ({ body: { id: "00000000-0000-4000-8000-000000000001", yes: false } }) },
   { path: "/api/account/calendar", method: "GET", ...account,
     prepare: () => ({ query: new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" }) }),
     verify: text => expect(JSON.parse(text)).toEqual({ reminders: [], prayers: [], events: [] }) },
@@ -202,6 +209,15 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/profile", method: "PUT", ...account, tables: profileTables,
     prepare: (_, __, actor) => ({ body: profile(actor) }),
     verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), ...profile(actor) }) },
+  { path: "/api/account/first-steps", method: "GET", ...account,
+    verify: (text) => expect(JSON.parse(text)).toEqual({ hidden: false }) },
+  { path: "/api/account/first-steps", method: "PUT", ...account, tables: [userProfiles],
+    prepare: () => ({ body: { hidden: true } }), verify: (text) => expect(JSON.parse(text)).toEqual({ hidden: true }) },
+  { path: "/api/account/onboarding/resume", method: "PUT", ...account, tables: [onboardingResume],
+    prepare: () => ({ body: { audience: "church", goal: "giving", ministryName: "Synthetic Chapel", step: "plan" } }),
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ ministryName: "Synthetic Chapel", step: "plan" }) },
+  { path: "/api/account/onboarding/resume", method: "DELETE", ...account, tables: [onboardingResume],
+    verify: (text) => expect(JSON.parse(text)).toEqual({ cleared: true }) },
   { path: "/api/account/onboarding", method: "POST", ...account, tables: profileTables,
     prepare: (_, __, actor) => ({ body: { action: "save", ...profile(actor) } }),
     verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), onboarding: "completed" }) },

@@ -138,6 +138,17 @@ it("links through a server-owned sign-in attempt and refuses impersonation, past
   provider.blogConnectProfiles.set(profile, { accountRef: "wix-sign-in", platform: "wix", displayName: "Wix test" });
   await expect(connectExternalBlog(f.db, admin, tenant, input, connectDeps, origin)).resolves.toMatchObject({ status: "authorized" });
   await expect(connectExternalBlog(f.db, admin, tenant, input, connectDeps, origin)).rejects.toMatchObject({ status: 409 });
+  // The article offers what is left to connect: never to a non-admin, never without an https address to come back to.
+  const choices = async (user: string, deps_: typeof connectDeps, address: string) => {
+    const post = await createBlogPost(f.db, user, tenant);
+    return (await externalBlogOptions(f.db, user, tenant, post.id, deps_, address)).connect;
+  };
+  const offered = await choices(owner, connectDeps, origin);
+  expect(offered.platforms).not.toContain(start.platform);
+  expect(offered.unread).toEqual([expect.objectContaining({ platform: start.platform })]);
+  expect((await choices(editor, connectDeps, origin)).platforms).toEqual([]);
+  expect((await choices(owner, connectDeps, "http://harvest.example.invalid")).platforms).toEqual([]);
+  expect((await choices(owner, deps as typeof connectDeps, origin)).platforms).toEqual([]);
 });
 
 it("posts a private Harvest article externally and keeps native public surfaces private after the native worker moves it", async () => {

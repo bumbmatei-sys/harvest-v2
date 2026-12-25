@@ -81,9 +81,11 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       const box = (await form.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(width - 1);
       // Only the field where a mistake shows to visitors explains itself; the close button is round.
-      await expect(form.getByText("Shown above the welcome", { exact: false })).toBeVisible();
+      // That field is the public title, folded under "More details".
+      await form.getByRole("button", { name: "More details" }).click();
+      await expect(form.getByText("Shown on the public page", { exact: false })).toBeVisible();
       await expect(form.getByText("For your team only", { exact: false })).toBeHidden();
-      expect(await form.locator(":scope > [data-slot=dialog-close]").evaluate((button) => parseFloat(getComputedStyle(button).borderTopLeftRadius))).toBeGreaterThan(20);
+      expect(await form.locator("[data-sheet-dismiss]").evaluate((button) => parseFloat(getComputedStyle(button).borderTopLeftRadius))).toBeGreaterThan(20);
       await checkScreen(page, "link-new");
       await form.locator("[data-sheet-dismiss]").click();
       await expect(form).toHaveCount(0);
@@ -152,8 +154,8 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
     await test.step(`Follow-up at ${width}`, async () => {
       await page.goto(`${root}/connect/follow-up`);
       await expect(page.locator("[data-follow-up-rows] li")).toHaveCount(2);
-      expect(await phoneListOrderProblems(page, { lead: false })).toEqual([]);
-      await expect(page.locator("[data-phone-count]").filter({ visible: true })).toHaveText("2 cases");
+      // Back leads to the ministry's Home, a page that exists.
+      await expect(page.getByRole("link", { name: "Back" }).filter({ visible: true })).toHaveAttribute("href", `${root}/home`);
       await checkScreen(page, "follow-up");
       await page.locator("[data-follow-up-rows] a").first().click();
       await expect(page).toHaveURL(/\/connect\/follow-up\/[0-9a-f-]{36}$/);
@@ -194,7 +196,7 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
     await page.keyboard.press("Escape");
     await checkScreen(page, "responses");
     await page.goto(`${root}/connect/follow-up`);
-    await expect(page.getByRole("table")).toBeVisible();
+    await expect(page.locator("[data-follow-up-rows] li")).toHaveCount(2);
     await checkScreen(page, "follow-up");
   });
 

@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { randomUUID } from "node:crypto";
 import { expect as check, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -39,8 +40,8 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
   const chat = `/communities/${slug}/chat`;
   const api = `/api/communities/${slug}/chat`;
   await owner.goto(edit);
-  await owner.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Channels/ }).click();
-  await owner.getByRole("button", { name: "New channel", exact: true }).click();
+  await openPart(owner, "channels");
+  await owner.getByRole("button", { name: "New chat", exact: true }).click();
   const create = owner.getByRole("dialog", { name: "New channel" });
   await create.getByLabel("Channel name").fill("Announcements");
   await create.getByLabel("Who can post").selectOption("hosts");
@@ -292,8 +293,8 @@ test("phone chat is full screen with a one-line composer and an admin can manage
       await name.click();
       const info = page.getByRole("dialog", { name: "Channel info" });
       await expect(info).toBeVisible();
-      for (const heading of ["Notifications", "Members", "Pinned messages", "Shared links", "Shared media", "Documents"]) await expect(info.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-      await expect(info.getByText("Photos and files are coming soon")).toHaveCount(2);
+      for (const heading of ["Notifications", "Members", "Pinned messages", "Shared links"]) await expect(info.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      await expect(info.getByText("Photos and files are coming soon")).toHaveCount(0);
       await expect(info.getByRole("button", { name: "Edit channel" })).toBeVisible();
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);

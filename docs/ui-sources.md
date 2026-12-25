@@ -1749,8 +1749,8 @@ Kit items (approved 17 Dec 2026 under the kit item approval gate; registry JSON 
 
 | Kit item | Harvest file | Used for | Identical lines |
 | --- | --- | --- | --- |
-| `kpi-card2` | `src/components/plan/usage-meter.tsx` | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
-| `pricing15` | `src/components/plan/plan-cards.tsx` | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
+| `kpi-card2` | removed 24 Dec 2026 (was `src/components/plan/usage-meter.tsx`) | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
+| `pricing15` | removed 24 Dec 2026 (was `src/components/plan/plan-cards.tsx`) | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
 | `dashboard-dropdown6` | `src/components/plan/plan-usage-menu.tsx` | Only the plan usage line and its upgrade action (a disabled menu item, Coming soon) in the owner's account menu | 4 of 34 (11%) |
 | `dashboard-modal10` | `src/components/plan/plan-limit-dialog.tsx` (also `src/components/events/check-in/conflict-dialog.tsx`, approved 9 Dec 2026) | "Limit reached" for a plan-limit refusal; See plans for owners | 8 of 27 (29%) |
 
@@ -2217,3 +2217,23 @@ The plan page (`src/components/onboarding/plan-step.tsx`, founder's yes on 24 De
 ## Events block and public event list (founder drawings, 24 Dec 2026)
 
 Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-events.tsx`, `event-block-fields.tsx`, `public-ministry/event-list.tsx`, and `pick-block-fields.tsx` (the "latest or choose" controls the Articles block already had, now shared). No kit item installed. The drawing's "Going" button is not used: the whole card opens the event, where answering already works.
+
+Pricing screens (founder approval of 24 Dec 2026, `docs/design/reference/pricing`): the onboarding plan page and Settings > Plan and usage (`src/components/plan/plan-panel.tsx`, `plan-price.tsx`, `plan-lines.ts`) use the installed shadcn Card, Button, Badge, Progress and ToggleGroup. No kit code.
+
+The Month / Year switch of the pricing screens is drawn as one joined pill in the founder's approved drawing of 24 December 2026: the one named exception to the 22 December rule against joined option rows (`src/components/plan/plan-price.tsx`, listed in `tests/unit/option-rows.test.ts`).
+
+The personal first day (`/account/welcome`) reuses `FirstStepsCard` with the shared `CalmCover` (dusk); "Show First steps" is `src/components/home/show-first-steps.tsx` in the ministry and account settings. No kit code.
+
+The ministry card's menu also holds "Change goal": the installed `DropdownMenu` check items (one goal checked at a time), with the first-run goal names (U09-05).
+
+## First steps by goal and ministry type (U09-04)
+
+No new piece: the same `FirstStepsCard`; the table is `src/lib/first-steps.ts`. A link may open a new project with its type shown as chosen (`campaigns/new?type=`).
+"Next steps" (U09-07) is the same card with another title, once, after the first list.
+Settings > General preferences keeps the goal with the shared `FieldCard` and `NativeSelect`.
+## Missing screens: the guest's side of events (founder's drawings, `docs/design/reference/missing-screens`, 24 December 2026)
+
+No new kit item. `my-registration.tsx` uses the shared phone detail header (now with an optional second line, in the shared grey band), `Card`, `AppTile`, `Button` and the check-in code of "My pass"; once a guest has answered, the public event page heads the visitor view's card with the answer (`Change` reopens the buttons) and shows the calendar as its own shared `Button`; `cancelled-event.tsx` uses the shared visitor event view; `join-online.tsx` and the waiting list use the shared `Button` and `AppTile`; the cancel message is the shared `Textarea` in the existing `ConfirmDialog` and series sheet. Events over several days read as their days, and the one address field shows as the place and the rest of the address.
+## Public sheet header (public page drawings, 24 Dec 2026)
+
+`src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.

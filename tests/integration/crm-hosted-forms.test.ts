@@ -8,13 +8,14 @@ import { buildForm, type FormDefinition } from "../../src/lib/crm-forms";
 import { mayContact } from "../../src/server/consent-gate";
 import { createConnectLink, transitionConnectLink } from "../../src/server/connect-links";
 import { createContact, eraseContact, getContact, listContacts } from "../../src/server/contacts";
-import { listCrmFormResponses, purgeCrmFormResponses, transitionCrmForm } from "../../src/server/crm-form-publication";
+import { exportCrmFormAnswers, getCrmFormAnswer, listCrmFormAnswers, listCrmFormResponses, purgeCrmFormResponses, transitionCrmForm } from "../../src/server/crm-form-publication";
 import { createCrmForm, getCrmForm, saveCrmForm } from "../../src/server/crm-forms";
 import { exportCount, exportRecords } from "../../src/server/crm-export";
 import { resolveListView } from "../../src/server/crm-list-view";
 import { sourceOptions } from "../../src/server/crm-sources";
 import { createView } from "../../src/server/crm-views";
 import { createPipeline } from "../../src/server/crm-deals";
+import { preview } from "../../src/lib/crm-form-answers";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { message } from "../../src/i18n/messages";
 import { saveBioDraft } from "../../src/server/link-in-bio";
@@ -313,6 +314,48 @@ it("accepts an account-less response once, scopes provenance, and exposes a pagi
       from (select public.crm_form_public_form('organization-form','peek',null)) as resolved`)).rows).toEqual([{ scope: "" }]);
   });
   expect((await fixture.pool.query("select * from crm_form_responses")).rows).toEqual([]);
+});
+
+it("shows the answers to whoever may manage forms, and writes them to a file that is safe to open", async () => {
+  const form = await draft(definition => { definition.title = "Answers screen"; });
+  await publish(form.id, "answers-screen", form.revision);
+  expect((await post("answers-screen", JSON.stringify(await body("answers-screen", { ...answers("answers@example.test"), company0: "=1+1" })))).status).toBeLessThan(300);
+
+  const list = await listCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id);
+  expect(list).toMatchObject({ title: "Answers screen", count: 1, nextCursor: null });
+  expect(list.answers).toEqual([expect.objectContaining({ contactName: "Synthetic Person", answers: expect.objectContaining({ choice00: "A" }) })]);
+  // The line under the name is the first thing written that is not how to reach them.
+  expect(preview(list.answers[0]!.blocks, list.answers[0]!.answers)).toBe("=1+1");
+  const id = list.answers[0]!.id;
+  expect(await getCrmFormAnswer(fixture.db, people.owner, people.tenant, form.id, id)).toMatchObject({ answer: { id, contactName: "Synthetic Person" } });
+
+  const file = await exportCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id);
+  const [header, line] = file.replace("\uFEFF", "").trim().split("\r\n");
+  expect(header).toContain("Submitted (UTC),Person,Name,Email,Phone,Organization,Choice");
+  expect(line).toContain("Synthetic Person");
+  expect(line).toContain("'=1+1");
+  const { rows } = await fixture.admin.query("select actor_id from audit_logs where tenant_id=$1 and target_id=$2 and action='crm.form.responses_export'", [people.tenant, form.id]);
+  expect(rows).toEqual([{ actor_id: people.admin }]);
+
+  for (const read of [
+    () => listCrmFormAnswers(fixture.db, people.member, people.tenant, form.id),
+    () => getCrmFormAnswer(fixture.db, people.member, people.tenant, form.id, id),
+    () => exportCrmFormAnswers(fixture.db, people.member, people.tenant, form.id),
+  ]) await expect(read()).rejects.toMatchObject({ status: 403 });
+  await expect(listCrmFormAnswers(fixture.db, people.outsider, people.other, form.id)).rejects.toMatchObject({ status: 404 });
+  // Search and "this week" run on the server over every kept answer, and a damaged cursor gives the first page.
+  expect((await post("answers-screen", JSON.stringify(await body("answers-screen", { ...answers("second@example.test"), company0: "Choir group" })))).status).toBeLessThan(300);
+  const found = async (options: { q?: string; week?: boolean; cursor?: string }) => (await listCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id, options)).answers.length;
+  expect(await found({ q: "choir" })).toBe(1);
+  expect(await found({ q: "synthetic person" })).toBe(2);
+  expect(await found({ q: "%" })).toBe(0);
+  expect(await found({ week: true })).toBe(2);
+  for (const cursor of ["nonsense", `2026-99-99T00:00:00.000000Z|${id}`, "2026-01-01T00:00:00.000000Z|------------------------------------"]) expect(await found({ cursor })).toBe(2);
+  // The file holds every answer however many batches it takes.
+  expect((await exportCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id, 1)).trim().split("\r\n")).toHaveLength(3);
+  // An answer is only found under its own form.
+  const another = await draft();
+  await expect(getCrmFormAnswer(fixture.db, people.admin, people.tenant, another.id, id)).rejects.toMatchObject({ status: 404 });
 });
 
 it("rejects malformed, oversized, cross-origin and spam requests, then applies a persistent quota", async () => {

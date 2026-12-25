@@ -65,8 +65,8 @@ for (const width of [1280, 1440]) {
     await expect(typed.getByLabel("Title")).toHaveValue("Typed before turning");
     // Same validation and the same save.
     const task = await open("task");
-    await task.getByRole("button", { name: "Create task" }).click();
-    await expect(task).toBeVisible();
+    // Grey until the title is there.
+    await expect(task.getByRole("button", { name: "Create task" })).toBeDisabled();
     await task.getByLabel("Title").fill("Book the hall");
     await task.getByRole("button", { name: "Create task" }).click();
     await expect(task).toBeHidden();

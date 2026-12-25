@@ -1,3 +1,4 @@
+import { editorSaved, openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -47,17 +48,17 @@ test("rules and questions, open join with answers, applications reviewed by the 
   const saveDraft = async () => {
     await Promise.all([
       waitForCommunityResponse(page, "PATCH", `/api${communityPath}`),
-      page.getByRole("button", { name: "Save draft", exact: true }).click(),
+      editorSaved(page),
     ]);
-    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   };
 
   // The owner builds rules and questions in the Joining step.
   await page.goto(editUrl);
-  const steps = page.getByRole("navigation", { name: "Community setup" });
-  await steps.getByRole("button", { name: /Joining/ }).click();
-  await page.getByLabel("Listed: appears in Discover", { exact: true }).click();
-  await page.getByLabel("Anyone can join", { exact: true }).click();
+  await openPart(page, "join");
+  await page.locator("label[for=community-visibility-listed]").click();
+  await page.locator("label[for=community-allowOpen]").click();
+  await editorSaved(page);
+  await openPart(page, "before");
   await page.getByLabel("Ask new members to agree", { exact: true }).click();
   await page.getByLabel("Rule 1", { exact: true }).fill("Be kind.");
   await page.getByRole("button", { name: "Add rule", exact: true }).click();
@@ -82,7 +83,7 @@ test("rules and questions, open join with answers, applications reviewed by the 
     header.getByRole("button", { name: "Publish", exact: true }).click(),
   ]);
   await expect(page.getByText("Published.", { exact: true })).toBeVisible();
-  await shoot(page, "editor-joining", async () => { await steps.getByRole("button", { name: /Joining/ }).click(); await expect(page.getByLabel("Rule 1", { exact: true })).toHaveValue("Be kind."); });
+  await shoot(page, "editor-joining", async () => { await openPart(page, "before"); await expect(page.getByLabel("Rule 1", { exact: true })).toHaveValue("Be kind."); });
 
   // Open join: questions, then rules, then 18+.
   const member = await person(browser);
@@ -108,15 +109,15 @@ test("rules and questions, open join with answers, applications reviewed by the 
 
   // Approval on: requests become applications.
   await page.goto(editUrl);
-  await steps.getByRole("button", { name: /Joining/ }).click();
-  await page.getByLabel("People apply first", { exact: true }).click();
+  await openPart(page, "join");
+  await page.locator("label[for=community-allowApply]").click();
   await saveDraft();
 
   const apply = async (city: string) => {
     const someone = await person(browser);
     someone.page.on("pageerror", (error) => errors.push(error.message));
     await someone.page.goto(`/communities/${slug}`);
-    await someone.page.getByRole("button", { name: "Apply", exact: true }).click();
+    await someone.page.getByRole("button", { name: "Ask to join", exact: true }).click();
     const dialog = someone.page.getByRole("dialog", { name: "Join Prayer Circle" });
     await dialog.getByLabel(/Your city/).fill(city);
     await dialog.getByLabel("No", { exact: true }).click();
@@ -138,13 +139,13 @@ test("rules and questions, open join with answers, applications reviewed by the 
     // The owner asks the first applicant for more information.
     const review = async (city: string) => {
       await page.goto(editUrl);
-      await steps.getByRole("button", { name: /People/ }).click();
+      await openPart(page, "members");
       const table = page.getByRole("table", { name: "Applications" });
       await table.getByRole("row").filter({ hasText: /Pending|More info requested/ }).first().waitFor();
       for (const row of await table.getByRole("row").all()) {
         if (!(await row.getByRole("button").count())) continue;
         await row.getByRole("button").click();
-        const sheet = page.getByRole("dialog");
+        const sheet = page.locator("[role=dialog]:not([data-editor-drawer])");
         if (await sheet.getByText(city, { exact: true }).count()) return sheet;
         await page.keyboard.press("Escape");
       }
@@ -183,7 +184,7 @@ test("rules and questions, open join with answers, applications reviewed by the 
     sheet = await review("Iasi, Sunday group");
     await expect(sheet.getByLabel("Private note", { exact: true })).toHaveValue("Knows the pastor");
     await shoot(page, "applications-review", async () => { await review("Iasi, Sunday group"); });
-    sheet = page.getByRole("dialog");
+    sheet = page.locator("[role=dialog]:not([data-editor-drawer])");
     await decide(sheet, "Approve");
     await applicant.page.goto(`/communities/${slug}/forum`);
     await expect(applicant.page.getByRole("heading", { name: "All posts", level: 2 })).toBeVisible();
@@ -192,6 +193,33 @@ test("rules and questions, open join with answers, applications reviewed by the 
     await decide(sheet, "Decline");
     await declined.page.goto("/account/communities");
     await expect(declined.page.getByText("Declined", { exact: true })).toBeVisible();
+
+    // A declined request: ask again where the rules allow it, or take it off the list. An invitation can be declined.
+    const email = ((await (await declined.page.request.get("/api/auth/get-session")).json()) as { user: { email: string } }).user.email;
+    expect((await page.request.post(`/api${communityPath}/invites`, { headers: { origin }, data: { email } })).ok()).toBe(true);
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+      await declined.page.setViewportSize({ width, height });
+      await declined.page.goto("/account/communities");
+      await expect(declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" })).toBeEnabled();
+      await settleForAxe(declined.page);
+      expect(await declined.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await declined.page.screenshot({ path: `audit-shots/community-declined-${width}.png`, fullPage: true });
+    }
+    // Nothing in a row leaves its card, from a tablet to a wide screen.
+    for (const width of [768, 1024, 1280, 1440]) {
+      await declined.page.setViewportSize({ width, height: 900 });
+      expect(await declined.page.evaluate(() => [...document.querySelectorAll("[data-request-row]")].flatMap((row) => {
+        const card = row.closest("[data-slot=card]")!.getBoundingClientRect();
+        return [...row.querySelectorAll("button, a, p")].filter((node) => { const box = node.getBoundingClientRect(); return box.width > 0 && (box.left < card.left - 0.5 || box.right > card.right + 0.5); }).map((node) => node.textContent);
+      })), `${width}px`).toEqual([]);
+    }
+    await expect(declined.page.getByRole("link", { name: "Apply again" })).toHaveAttribute("href", `/communities/${slug}`);
+    await declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" }).click();
+    await expect(declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" })).toHaveCount(0);
+    const invites = await (await page.request.get(`/api${communityPath}/invites`)).json() as { status: string }[];
+    expect(invites.map((invite) => invite.status)).toContain("declined");
+    await declined.page.getByRole("button", { name: "Remove Prayer Circle from your list" }).click();
+    await expect(declined.page.getByText("Declined", { exact: true })).toHaveCount(0);
 
     await withdrawing.page.goto("/account/communities");
     await Promise.all([
@@ -202,7 +230,7 @@ test("rules and questions, open join with answers, applications reviewed by the 
     await expect(withdrawing.page.getByRole("heading", { name: "No communities here yet" }).filter({ visible: true })).toHaveCount(1);
     await expect(withdrawing.page.getByRole("button", { name: "Withdraw", exact: true })).toHaveCount(0);
     await page.goto(editUrl);
-    await steps.getByRole("button", { name: /People/ }).click();
+    await openPart(page, "members");
     await expect(page.getByText("No applications waiting.", { exact: true })).toBeVisible();
   } finally { for (const p of [applicant, declined, withdrawing]) await p.context.close(); }
   expect(errors).toEqual([]);

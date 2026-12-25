@@ -28,10 +28,21 @@ export const campaignStarters: Record<typeof campaignTypes[number], readonly Sta
     milestone("outreach_day", "campaign_leadership", 0),
     starter("pick_location", "evangelistic_outreach", 21), starter("recruit_team", "volunteers", 14), starter("follow_up_plan", "discipleship_follow_up", 7),
   ],
-  // Types added with the project tools (U02-09) have no starters of their own yet: nothing is suggested, so nothing extra is made.
-  fundraiser: [],
-  church_planting: [],
-  course_launch: [],
+  fundraiser: [
+    milestone("goal_set", "campaign_leadership", 45), milestone("giving_page_ready", "finance_fundraising", 30),
+    starter("write_story", "marketing_media", 35), starter("partner_update", "marketing_media", 14), starter("track_expenses", "finance_fundraising", 7),
+    starter("progress_report", "campaign_leadership", 0),
+  ],
+  church_planting: [
+    milestone("core_team", "volunteers", 90), milestone("first_gathering", "campaign_leadership", 0),
+    starter("set_budget", "finance_fundraising", 75), starter("visit_area", "evangelistic_outreach", 60), starter("prayer_plan", "prayer_intercession", 45),
+    starter("invite_churches", "church_mobilization", 45), starter("follow_up_plan", "discipleship_follow_up", 14),
+  ],
+  course_launch: [
+    milestone("curriculum_ready", "campaign_leadership", 30), milestone("course_published", "marketing_media", 7),
+    starter("course_page", "marketing_media", 21), starter("announce_course", "marketing_media", 7), starter("start_discussion", "discipleship_follow_up", 3),
+    starter("welcome_students", "discipleship_follow_up", 0),
+  ],
   custom_project: [milestone("kickoff", "campaign_leadership", 0), starter("set_goals", "campaign_leadership", 14), starter("assign_roles", "campaign_leadership", 7)],
 };
 

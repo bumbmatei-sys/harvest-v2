@@ -24,12 +24,14 @@ type Block = { id: string; title: string; mode: "latest" | "chosen"; slugs: stri
 export type PickItem = { slug: string; title: string; /** The picture or date, then the title and its line. */ row: ReactNode };
 export type PickWords = { which: string; latest: string; pick: string; search: string; gone: string; add: (count: number) => string };
 const most = 3;
+// A line above every row but the first, set in from the card's sides as under "Latest 3".
+const insetTop = "before:absolute before:inset-x-3.5 before:top-0 before:border-t before:border-border";
 
 function Chosen({ item, slug, gone, onRemove }: { item: PickItem | undefined; slug: string; gone: string; onRemove: () => void }) {
   const t = useTranslations("LinkInBio.blocks");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: slug });
   const name = item?.title ?? gone;
-  return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-article-chosen={slug} className={cn("flex min-h-[76px] items-center gap-2 bg-muted pe-1", isDragging && "relative z-10 shadow-lg")}>
+  return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-article-chosen={slug} className={cn("relative flex min-h-[76px] items-center gap-2 bg-muted pe-1 not-first:before:absolute not-first:before:inset-x-3.5 not-first:before:top-0 not-first:before:border-t not-first:before:border-border", isDragging && "relative z-10 shadow-lg")}>
     <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("articleDrag", { title: name })}
       className="flex size-11 shrink-0 touch-none items-center justify-center text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>
     <span className="flex min-w-0 flex-1 items-center gap-3 py-1.5">{item ? item.row : <span className="text-sm text-muted-foreground">{name}</span>}</span>
@@ -91,7 +93,7 @@ export function PickBlockFields({ block, items, words, search, create, onChange,
         </button></li>;
       })}</ul>
       {newOne}
-      <Button type="button" className="min-h-[52px] w-full rounded-full bg-foreground text-base text-background hover:bg-foreground/85" onClick={() => { onChange({ slugs: picked }); setChoosing(false); }}>{words.add(picked.length)}</Button>
+      <Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base" onClick={() => { onChange({ slugs: picked }); setChoosing(false); }}>{words.add(picked.length)}</Button>
   </>;
 
   return <div className="grid gap-4 sm:col-span-2" data-article-block-fields="">
@@ -108,10 +110,10 @@ export function PickBlockFields({ block, items, words, search, create, onChange,
       {block.mode === "latest" ? <ul className="divide-y px-3.5">{items.slice(0, most).map((item) => <li key={item.slug} className="flex items-center gap-3 py-2.5" data-article-latest="">{item.row}</li>)}</ul>
         : <><DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={reorder}>
           <SortableContext items={block.slugs} strategy={verticalListSortingStrategy}>
-            <ul className="divide-y">{block.slugs.map((slug) => <Chosen key={slug} slug={slug} item={bySlug(slug)} gone={words.gone} onRemove={() => onChange({ slugs: block.slugs.filter((x) => x !== slug) })} />)}</ul>
+            <ul>{block.slugs.map((slug) => <Chosen key={slug} slug={slug} item={bySlug(slug)} gone={words.gone} onRemove={() => onChange({ slugs: block.slugs.filter((x) => x !== slug) })} />)}</ul>
           </SortableContext>
         </DndContext>
-        <div className="flex items-center justify-between gap-2 pe-3.5">
+        <div className={cn("relative flex items-center justify-between gap-2 pe-3.5", block.slugs.length > 0 && insetTop)}>
           <Button type="button" variant="ghost" className="min-h-[54px] justify-start px-3.5 text-base font-semibold text-primary" data-article-pick="" onClick={() => { setPicked(block.slugs); setQuery(""); setChoosing(true); }}><Plus aria-hidden="true" />{words.pick}</Button>
           <span className="text-[13px] text-muted-foreground">{t("articleCount", { count: block.slugs.length, max: most })}</span>
         </div></>}

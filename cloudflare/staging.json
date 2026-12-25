@@ -1,7 +1,7 @@
 {
   "CF07_STAGING_WORKER": "harvest-staging",
   "CF07_STAGING_ORIGIN": "https://staging.theharvestos.com",
-  "CF07_PRODUCTION_ORIGIN": "https://app.theharvestos.com",
+  "CF07_PRODUCTION_ORIGIN": "https://app.theharvest.io",
   "CF07_STAGING_HYPERDRIVE_ID": "2cf97de592ea4784b37f0e44f8cd8805",
   "CF07_PRODUCTION_HYPERDRIVE_ID": "00000000000000000000000000000000",
   "CF07_STAGING_DATABASE": "harvest",

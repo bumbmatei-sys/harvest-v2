@@ -111,7 +111,7 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await page.reload();
   await expect(page.locator("[data-saved-phone] [data-saved-row]")).toHaveCount(2);
 
-  // Desktop (1280px) has the phone's search and chips; a row opens a dialog, not a drawer.
+  // Desktop (1280px) has the phone's search and chips; a row opens a window in the middle of the screen, not the drawer at its foot.
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(rows).toHaveCount(2);
   await chips.getByRole("button", { name: "Prayers" }).click();
@@ -126,7 +126,7 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await expect(rows).toHaveCount(2);
   await screen.locator('[data-saved-row="prayer"]').click();
   await expect(sheet).toBeVisible();
-  await expect(page.locator('[data-slot="phone-sheet"]')).toHaveCount(0);
+  await expect.poll(async () => { const box = await sheet.boundingBox(); return !!box && box.x > 200 && box.x + box.width < 1080 && box.y > 40 && box.y + box.height < 760; }).toBe(true);
   await audit(page, "saved-desktop-dialog", "[data-saved-detail]");
   await sheet.getByRole("button", { name: "Remove from Saved" }).click();
   await expect(rows).toHaveCount(1);

@@ -114,7 +114,7 @@ owner's approval; the checked pages do not use it.
 
 ## Before any Cloudflare production resource exists (CF-08)
 
-`cloudflare/staging.json` sets `CF07_PRODUCTION_ORIGIN` to the planned production app origin (`https://app.theharvestos.com`,
+`cloudflare/staging.json` sets `CF07_PRODUCTION_ORIGIN` to the planned production app origin (`https://app.theharvest.io`,
 12 Dec) and `CF07_PRODUCTION_HYPERDRIVE_ID` to a placeholder, so the staging guards refuse the production address but
 compare against no real database yet. Replace the Hyperdrive ID with the real one before production is created, and give production its own token: the staging token can edit any Worker
 on the account.

@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { CopyButton } from "@/components/copy-button";
 import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,10 @@ const NEW = "new";
  * A person's "Invite to serve" and "Add to a project": choose the team (for a project, the project first) and send the usual serving invitation with
  * their email filled in, or asked for when People has none. They join the team only when they accept.
  */
-export function InvitePerson({ tenantId, contactId, person, email, link, pickProject, initialProject, onClose }: {
-  tenantId: string; contactId: string; person: string; email: string; /** Chosen already, after creating it. */ initialProject?: string; /** Where the invited person finds it. */ link: string; pickProject: boolean; onClose: () => void;
+export function InvitePerson({ tenantId, contactId, inquiryId, person, email = "", link, pickProject, initialProject, onClose }: {
+  tenantId: string; contactId?: string; /** A minister who accepted: invited by account, with no address shown. */ inquiryId?: string; person: string; email?: string; /** Chosen already, after creating it. */ initialProject?: string; /** Where the invited person finds it. */ link: string; pickProject: boolean; onClose: () => void;
 }) {
-  const t = useTranslations("Volunteers.invite"), n = useTranslations("NextStep.serve"), actions = useTranslations("NextStep.actions"), request = useRequest();
+  const t = useTranslations("Volunteers.invite"), n = useTranslations("NextStep.serve"), actions = useTranslations("NextStep.actions"), request = useRequest(), format = useFormatter();
   const [choices, setChoices] = useState<ServingChoices | null>(null), [project, setProject] = useState(initialProject ?? ""), [team, setTeam] = useState(""), [teamName, setTeamName] = useState(n("firstTeam"));
   const [address, setAddress] = useState(email), [busy, setBusy] = useState(false), [error, setError] = useState(""), [sent, setSent] = useState(false);
   useEffect(() => {
@@ -41,16 +41,16 @@ export function InvitePerson({ tenantId, contactId, person, email, link, pickPro
 
   async function send() {
     if (sent) return onClose();
-    if (!/^\S+@\S+\.\S+$/.test(address.trim())) return setError(t("badEmail"));
+    if (!inquiryId && !/^\S+@\S+\.\S+$/.test(address.trim())) return setError(t("badEmail"));
     setBusy(true); setError("");
     const to = first ? { newTeam: { projectId: chosenProject, name: teamName.trim() } } : { roleId: chosenTeam };
-    const result = await request(`/api/workspaces/${tenantId}/volunteers/invitations`, { method: "POST", body: { ...to, email: address.trim(), slotIds: [] } });
+    const result = await request(`/api/workspaces/${tenantId}/volunteers/invitations`, { method: "POST", body: { ...to, ...(inquiryId ? { inquiryId } : { email: address.trim() }), slotIds: [] } });
     setBusy(false);
-    if (!result.ok) return setError(result.error);
+    if (!result.ok) return setError(result.details?.againFrom ? t("againFrom", { date: format.dateTime(new Date(String(result.details.againFrom)), { day: "numeric", month: "short", timeZone: "UTC" }) }) : result.error);
     setSent(true);
   }
 
-  return <QuickSheet fit formId="serve" title={actions(pickProject ? "addToProject" : "inviteToServe")} context={person} busy={busy} busyLabel={t("open")} error={error} onClose={onClose}
+  return <QuickSheet fit formId="serve" title={actions(inquiryId ? "inviteToTeam" : pickProject ? "addToProject" : "inviteToServe")} context={person} busy={busy} busyLabel={t("open")} error={error} onClose={onClose}
     submitLabel={sent ? t("done") : t(SERVING_INVITATION_LIVE_DELIVERY ? "send" : "open")} submitDisabled={!sent && (starting || (first ? !teamName.trim() : !chosenTeam))} onSubmit={() => void send()}>
     {sent ? <div className="space-y-3" data-invite-shared="">
       <p className="text-sm">{t("invited")}</p>
@@ -66,7 +66,7 @@ export function InvitePerson({ tenantId, contactId, person, email, link, pickPro
         </NativeSelect></QuickField>}
         {first && <QuickField id="serve-first-team" label={n("team")}><Input id="serve-first-team" maxLength={120} value={teamName} onChange={(event) => setTeamName(event.target.value)} /></QuickField>}
         {!pickProject && choices && !offered.length && <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/volunteers?tab=teams`} prefetch={false}>{n("noTeams")}</Link></Button>}
-        <QuickField id="serve-email" label={t("email")}><Input id="serve-email" name="email" type="email" inputMode="email" autoComplete="off" maxLength={254} required value={address} onChange={(event) => setAddress(event.target.value)} /></QuickField>
+        {!inquiryId && <QuickField id="serve-email" label={t("email")}><Input id="serve-email" name="email" type="email" inputMode="email" autoComplete="off" maxLength={254} required value={address} onChange={(event) => setAddress(event.target.value)} /></QuickField>}
       </>}
     </>}
   </QuickSheet>;

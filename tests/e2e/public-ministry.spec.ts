@@ -148,6 +148,7 @@ test("public ministry page", async ({ page, browser }) => {
   await own.getByRole("button", { name: "Going", exact: true }).click();
   expect((await response).status()).toBe(200);
   await expect(own.getByText("You answered Going.")).toBeVisible();
+  await own.locator("[data-answer-row]").getByRole("button", { name: "Change" }).click();
   await own.getByRole("button", { name: "Not going", exact: true }).click();
   await expect(own.getByText("You answered Not going.")).toBeVisible();
   await own.close();

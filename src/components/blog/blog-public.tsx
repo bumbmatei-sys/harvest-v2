@@ -26,7 +26,7 @@ export async function BlogIndex({ view, pageAddress }: { view: BlogIndexView; /*
     {/* The page's name for a reader of the outline and for search; the bar above says Articles. */}
     <h1 className="sr-only">{view.title}</h1>
     {view.posts.length === 0 ? <div className="space-y-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">{view.intro && <p className="text-center text-sm text-muted-foreground" data-blog-intro>{view.intro}</p>}
-      <EmptyState icon={Newspaper} title={t("emptyTitle")} description={t("emptyBody")} headingLevel={2} solid /></div>
+      <EmptyState illustration="emptyFiles" icon={Newspaper} title={t("emptyTitle")} description={t("emptyBody")} headingLevel={2} solid /></div>
       : <BlogArticleList handle={view.handle} page={pageAddress} title={view.title} intro={view.intro} link={absoluteUrl(blogPath(view.handle)) ?? blogPath(view.handle)}
         posts={view.posts.map((card) => ({ slug: card.slug, title: card.title, excerpt: card.excerpt, publishedAt: card.publishedAt, coverId: card.coverId, minutes: card.readingMinutes }))} />}
     <p className="flex justify-end"><a href={`${blogPath(view.handle)}/rss.xml`} type="application/rss+xml" className="inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-[13px] text-muted-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"><Rss aria-hidden="true" className="size-4" />{t("rss")}</a></p>

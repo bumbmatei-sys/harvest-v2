@@ -26,7 +26,7 @@ export async function personalCalendar(db: Database, userId: string, raw: { from
   ]);
   return {
     reminders, prayers,
-    events: (events ?? []).flatMap(({ event, href }) => event.rsvp && event.rsvp !== "not_going" ? [{
+    events: (events ?? []).flatMap(({ event, href }) => event.status === "published" && event.rsvp && event.rsvp !== "not_going" ? [{
       id: event.id, title: event.title, startsAt: event.startsAt, endsAt: event.endsAt, timeZone: event.timeZone, location: event.location ?? null,
       href: href ?? undefined, rsvp: event.rsvp,
     }] : []).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),

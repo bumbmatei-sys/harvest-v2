@@ -4,10 +4,12 @@ import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, workspaces } from "../db/schema";
-import { withTenant, withUser } from "./tenancy";
+import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, workspaces, ministryFirstSteps, onboardingResume, planWishes } from "../db/schema";
+import { isMinistryClosing, withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
+import { lockSetup } from "./onboarding-resume";
+import type { WishInterval, WishPlan } from "../lib/onboarding-store";
 import { BRAND_THEMES } from "../lib/theme-registry";
 import { audiences, type Audience } from "../lib/audience";
 import { isValidTimeZone, timeZoneOrDefault, zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
@@ -111,10 +113,19 @@ export async function refuseSecondOwnedMinistry(tx: Transaction, userId: string,
 }
 
 /** `timeZone` is the creator's browser zone sent by the client; anything that is not a valid IANA name becomes UTC. */
-export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown) {
+export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown,
+  /** Given by the app's own create route (0348): the ministry gets its "First steps"; `setup` is the first-run onboarding, which answers with the ministry just made instead of a second one. */
+  start?: { goal: "connect" | "events" | "giving" | "community" | null; setup?: boolean; wish?: WishPlan; wishInterval?: WishInterval }) {
   const chosen = z.enum(audiences).nullable().parse(audience);
-  return withUser(db, userId, async (tx) => {
-    await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount"));
+  const result = await withUser(db, userId, async (tx) => {
+    // Locked first, so two "create" requests (and a late save of the unfinished answers) run one after the other.
+    if (start) await lockSetup(tx, userId);
+    try { await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount")); }
+    catch (refusal) {
+      if (!start?.setup || !(refusal instanceof AccessError)) throw refusal;
+      const [member] = await tx.select({ tenantId: workspaceMembers.tenantId }).from(workspaceMembers).where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.roleId, "owner"))).limit(1);
+      return { made: null, existing: member!.tenantId, refusal };
+    }
     const tenantId = randomUUID();
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
     const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId,
@@ -123,18 +134,33 @@ export async function createWorkspace(db: Database, userId: string, name: string
       peopleOrganizations: process.env.HARVEST_PEOPLE_FEATURES === "all", peoplePipelines: process.env.HARVEST_PEOPLE_FEATURES === "all" || chosen !== "church" }).returning();
     await tx.execute(sql`insert into workspace_members (tenant_id, user_id, role_id) values (${tenantId}::uuid, ${userId}, 'owner')`);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.create", targetId: tenantId });
-    return workspace;
+    if (start) {
+      await tx.insert(ministryFirstSteps).values({ tenantId, goal: start.goal });
+      // "Tell me when it opens", tapped before the ministry existed. Nothing is charged and nothing is sent.
+      if (start.wish) await tx.insert(planWishes).values({ tenantId, plan: start.wish, billingInterval: start.wishInterval, createdBy: userId });
+      await tx.delete(onboardingResume).where(eq(onboardingResume.userId, userId));
+    }
+    return { made: workspace!, existing: null, refusal: null };
   });
+  if (result.made) return result.made;
+  // The first run asked twice (or lost the answer): only the ministry this very run asked for is answered with, never another one.
+  const made = await withTenant(db, userId, result.existing, "workspace:read", async (tx, tenantId) =>
+    (await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId)))[0]);
+  if (made?.name !== name) throw result.refusal;
+  await withUser(db, userId, (tx) => tx.delete(onboardingResume).where(eq(onboardingResume.userId, userId)));
+  return made;
 }
 /** The person's ministries for the switcher. Shared within one page render like getWorkspace. */
 export const listWorkspaces = cache(async function listWorkspaces(db: Database, userId: string) {
   const memberships = await withUser(db, userId, (tx) => tx.select().from(workspaceMembers).where(eq(workspaceMembers.userId, userId)));
-  return Promise.all(memberships.map((m) => withTenant(db, userId, m.tenantId, "workspace:read", async (tx, tenantId) => {
+  // A closing ministry is left out: none of its screens opens.
+  const listed = await Promise.all(memberships.map((m) => withTenant(db, userId, m.tenantId, "workspace:read", async (tx, tenantId) => {
     const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId));
     // Explicit tenant filter, backed by row-level security on the tenant context set above.
     const [members] = await tx.select({ count: sql<number>`count(*)::int` }).from(workspaceMembers).where(eq(workspaceMembers.tenantId, tenantId));
     return { ...workspace, role: m.roleId, memberCount: members?.count ?? 0 };
-  })));
+  }).catch((error: unknown) => { if (isMinistryClosing(error)) return undefined; throw error; })));
+  return listed.filter((row) => row !== undefined);
 });
 /** Seed/test helper that adds or re-roles a signed-up person directly. No route uses it to add people (invitations are accepted by the invitee, see access.ts). */
 export function putMember(db: Database, actorId: string, workspaceHint: string, email: string, roleId: Exclude<Role, "collaborator" | "guest">) {

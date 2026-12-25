@@ -7,7 +7,7 @@ import { BookOpen, Bookmark, ChevronRight, Compass, NotebookPen, Search } from "
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Landscape } from "@/components/brand/landscape";
+import { CalmCover } from "@/components/cards/calm-cover";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { useListingHref } from "@/components/discover/item-href";
 import { personalItemHref } from "@/lib/personal-home";
@@ -95,7 +95,7 @@ export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpe
   return <div data-saved-phone="">
     <ToolScreen search={{ value: query, onChange: setQuery, label: t("searchLabel"), placeholder: t("searchPlaceholder") }} more={moreActions} moreTitle={t("heading")}>
       {entries.length === 0 && !resume && !hasPosts
-        ? <EmptyState icon={Bookmark} size="compact" headingLevel={2} title={t("empty")}
+        ? <EmptyState icon={Bookmark} illustration="emptySaved" headingLevel={2} title={t("empty")}
           action={discoverOpen ? <Button asChild className="min-h-11"><Link href="/discover" prefetch={false}>{t("explore")}</Link></Button> : undefined} />
         : <>
           {/* Desktop: the search the phone header offers. */}
@@ -106,7 +106,7 @@ export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpe
           <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />
           {featured && <Card className="relative isolate min-h-[172px] justify-between gap-6 overflow-hidden rounded-[18px] border-0 p-[17px] text-[var(--ob-cover-fg)]" data-saved-resume="">
             {/* The blue dusk of the mockup: the shade sits behind the words only and fades out to the right, so the sky and sun stay clear. */}
-            <Landscape kind={2} className="absolute inset-0 -z-20 size-full" />
+            <CalmCover seed={featured.title} className="absolute inset-0 -z-20" />
             <div aria-hidden="true" data-resume-shade="" className="absolute inset-0 -z-10 bg-linear-to-r from-[var(--ob-cover-shade)] from-0% via-[var(--ob-cover-shade)] via-40% to-transparent to-80%" />
             <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-[1.6px]"><BookOpen aria-hidden="true" className="size-4" />{t("continueLesson")}</p>
             <div className="max-w-[60%]"><p className="font-serif text-[26px] leading-[1.1] break-words">{featured.title}</p>
@@ -114,7 +114,7 @@ export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpe
             <Link href={`/courses/${encodeURIComponent(featured.slug)}/learn`} prefetch={false} className="flex min-h-11 items-center gap-1 self-start text-[13px] font-semibold outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-[3px] focus-visible:after:ring-inset focus-visible:after:ring-ring/50">{t("resume")}<ChevronRight aria-hidden="true" className="size-4" /></Link>
           </Card>}
           {active !== "post" && !postsOnly && <><h2 className={desktopHeading}>{heading}</h2><ToolGroup title={heading}>
-            {shown.length === 0 ? <div role="status"><EmptyState icon={Bookmark} size="compact" headingLevel={3} title={t(entries.length === 0 ? "empty" : "noMatch")} description={entries.length === 0 ? undefined : t("noMatchHint")} /></div>
+            {shown.length === 0 ? <div role="status"><EmptyState icon={Bookmark} {...(entries.length === 0 ? { illustration: "emptySaved" as const } : { size: "compact" as const })} headingLevel={3} title={t(entries.length === 0 ? "empty" : "noMatch")} description={entries.length === 0 ? undefined : t("noMatchHint")} /></div>
               : <ToolRows label={t("listLabel")}>{shown.map((entry) => <ToolRow key={entry.key} app={entry.kind === "bookmark" || entry.kind === "highlight" ? savedVerseTiles[entry.kind] : phoneAppPresentation(tiles[entry.kind])} title={entry.title} subtitle={entry.detail}
                 onOpen={() => { setError(false); setOpen(entry.key); }} data={{ "data-saved-row": entry.kind }} end={<Bookmark aria-hidden="true" className="size-4" />} />)}</ToolRows>}
             {more && <Button asChild variant="outline" className="mt-3 min-h-11 w-full rounded-full"><Link href="/discover?saved=1" prefetch={false}>{t("seeAll")}</Link></Button>}

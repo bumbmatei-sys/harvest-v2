@@ -93,7 +93,7 @@ export function AddWayPanel({ endpoint, method, onClose, onSaved, onRemoved }: {
     const issue = problem(issueKey);
     return <Field data-invalid={issue !== undefined}>
       <FieldLabel htmlFor={`giving-${key}`}>{label}</FieldLabel>
-      <Input id={`giving-${key}`} className="min-h-[52px] rounded-2xl border-0 bg-muted px-4 text-base" maxLength={max} value={draft![key]} aria-invalid={issue !== undefined}
+      <Input id={`giving-${key}`} className="min-h-[52px]! rounded-2xl border-0 bg-muted px-4 text-base" maxLength={max} value={draft![key]} aria-invalid={issue !== undefined}
         onChange={(event) => set({ [key]: event.target.value })} {...extra} />
       {issue && <FieldError>{t(`issues.${issue}`)}</FieldError>}
     </Field>;
