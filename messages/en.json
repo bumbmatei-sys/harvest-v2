@@ -740,7 +740,9 @@
       "connectWith": "Connect {provider}",
       "failed": "Connecting did not finish. Try again.",
       "refused": "Connecting is not available right now.",
-      "reconnectWith": "Reconnect {provider}"
+      "reconnectWith": "Reconnect {provider}",
+      "onlyYou": "Only you can use this connection.",
+      "learnMore": "Learn more"
     },
     "upload": {
       "open": "Upload",
@@ -1300,7 +1302,8 @@
     "pageUnlisted": "Your page is unlisted. Make it public first.",
     "eventAlreadyEnded": "This event has already ended. Change the date to publish it.",
     "servingInviteLimited": "Too many invitations today. Try again tomorrow.",
-    "takeTheTeamOffThisServiceFirst": "Take the team off this service first."
+    "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
+    "blogNamesQuestion": "Say whether this names or shows someone who did not agree"
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -2842,6 +2845,7 @@
     "wizardLinkLabel": "Evangelistic response QR"
   },
   "Campaigns": {
+    "placeTooLong": "The place can be up to 200 characters.",
     "phoneEmptyTitle": "No projects yet",
     "emptyCompleted": "No completed projects",
     "layout": "Layout",
@@ -4115,7 +4119,13 @@
       "community": "Community",
       "privateCommunity": "Private community",
       "unlisted": "Unlisted"
-    }
+    },
+    "applyAgain": "Apply again",
+    "removeDeclined": "Remove",
+    "removeNamed": "Remove {name} from your list",
+    "decline": "Decline",
+    "declineNamed": "Decline the invitation to {name}",
+    "accept": "Accept"
   },
   "CommunityInvites": {
     "invite": "Invite people",
@@ -4137,7 +4147,8 @@
       "pending": "Pending",
       "redeemed": "Accepted",
       "revoked": "Revoked",
-      "expired": "Expired"
+      "expired": "Expired",
+      "declined": "Declined"
     }
   },
   "Questions": {
@@ -4825,9 +4836,6 @@
     "sharedLinks": "Shared links",
     "noLinks": "No links yet",
     "linksLoadedOnly": "Covers the messages loaded so far.",
-    "sharedMedia": "Shared media",
-    "documents": "Documents",
-    "filesSoon": "Photos and files are coming soon",
     "deleteChannel": "Delete channel",
     "archiveChannelDescription": "{name}: members won’t see it. You can restore it from the community editor.",
     "deleteChannelDescription": "{name}: a channel with messages is archived instead. An empty channel is removed.",
@@ -5060,7 +5068,26 @@
       "approved": "Approved",
       "declined": "Declined"
     },
-    "formerMember": "Former member"
+    "formerMember": "Former member",
+    "dm": {
+      "title": "Private message",
+      "reviewFrom": "Review private message reported by {name}",
+      "close": "Close",
+      "loading": "Loading",
+      "messages": "Messages",
+      "reportedIt": "Reported it, {reason, select, spam {spam} harassment {harassment} inappropriate {inappropriate} other {another reason}}",
+      "choose": "What to do",
+      "warn": "Warn {name}",
+      "ban": "Remove from the community",
+      "messageTo": "Message to {name}",
+      "keep": "Nothing wrong here",
+      "mute": "Mute",
+      "muteFor": "Mute for",
+      "days": "{count, plural, one {# day} other {# days}}"
+    },
+    "reportedWhen": "{reason}, reported {when}",
+    "openCount": "Open, {count}",
+    "done": "Done"
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
@@ -5347,7 +5374,8 @@
         "message": "Chat"
       },
       "appealStates": "Appeal state",
-      "resolved": "Resolved"
+      "resolved": "Resolved",
+      "reportStates": "Show reports"
     }
   },
   "EventBuilder": {
@@ -5401,7 +5429,13 @@
     "unsaved": "Not saved yet",
     "published": "Published",
     "retry": "Try again",
-    "copyFailed": "Could not copy the link."
+    "copyFailed": "Could not copy the link.",
+    "showIn": "Show in communities",
+    "noCommunity": "Not in a community",
+    "newCommunity": "New community",
+    "communityName": "Community name",
+    "createCommunity": "Create community",
+    "members_count": "{count, plural, one {# member} other {# members}}"
   },
   "PublicEvent": {
     "free": "Free",
@@ -5686,11 +5720,8 @@
       "postType": "Post type",
       "types": {
         "post": "Post",
-        "article": "Article",
         "story": "Story"
       },
-      "articleNote": "Article: connect a blog to use this.",
-      "storyNote": "Story: none of your accounts supports stories.",
       "accounts": "Accounts",
       "text": "Post text",
       "emoji": "Add emoji",
@@ -6148,9 +6179,6 @@
     },
     "options": {
       "appliesTo": "Applies to",
-      "pickAccount": "Pick an account first.",
-      "unavailable": "Not available for the selected accounts.",
-      "linkNone": "Not available for the selected accounts. Links stay in the text.",
       "firstComment": "First comment",
       "repost": "Auto repost",
       "madeWithAi": "Made with AI",
@@ -6177,7 +6205,8 @@
       "autoDmFlagged": "Likely promotional wording: {words}.",
       "autoDmAttest": "This reply only answers the comment. It has no offers, sales or fundraising asks.",
       "autoDmNote": "A rule is created when the post is scheduled. Turn it on in Auto-DM once the post is live.",
-      "autoDmOpen": "Open Auto-DM"
+      "autoDmOpen": "Open Auto-DM",
+      "unused": "Not used for these accounts, but kept: {names}."
     },
     "phone": {
       "frame": "New post",
@@ -6213,7 +6242,6 @@
       "accountsPage": "Social accounts",
       "back": "Back",
       "settingsTitle": "Post settings",
-      "firstCommentSection": "First comment",
       "madeWithAiNote": "Adds the AI label where the platform supports it. Can't be removed after posting.",
       "appliesTo": "Applies to {platforms}",
       "accountSheet": "Select accounts",
@@ -6232,7 +6260,6 @@
       "saveDraft": "Save as draft",
       "publishNow": "Publish now",
       "confirm": "Schedule",
-      "mediaActions": "Move {name}",
       "authorLabel": "{action}: {accounts}",
       "titleCount": "{used}/{limit}",
       "labelFor": "{label} · {platform}",
@@ -6251,7 +6278,8 @@
       "threadCounter": "{part} · {count}",
       "write": "Write",
       "writeOrPreview": "Write or preview",
-      "threadPicture": "Add a picture to {label}"
+      "threadPicture": "Add a picture to {label}",
+      "connectForSettings": "Connect another account"
     },
     "thread": {
       "tooLong": "Too long for {platform}: {over} over",
@@ -6278,7 +6306,9 @@
       "writeOwn": "Write its own text",
       "usingShared": "Using the shared text.",
       "textFor": "Text for {platform}",
-      "useSharedShort": "Use shared text"
+      "useSharedShort": "Use shared text",
+      "ownPictures": "{platform} has its own pictures",
+      "useSharedPictures": "Use the shared pictures"
     },
     "count": {
       "of": "{used} of {limit}",
@@ -11239,7 +11269,8 @@
       "edit": "Edit details",
       "loading": "Loading",
       "failed": "Could not load the details.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "fromServices": "From your services"
     },
     "steps": {
       "profile": "Profile",
@@ -11381,9 +11412,7 @@
       "already": "Already added",
       "hiddenBadge": "Hidden",
       "messageTab": "Partnership",
-      "giving": "Ways to give",
-      "givingCount": "{count, plural, =0 {No methods shown yet.} one {# method shown.} other {# methods shown.}}",
-      "givingManage": "Manage ways to give",
+      "giving": "Give",
       "catalog": "Products and courses",
       "files": "PDFs and ebooks",
       "form": "Form",
@@ -11441,7 +11470,13 @@
       "textTitle": "Heading",
       "textBody": "Text",
       "link": "Link",
-      "tab": "Tab"
+      "tab": "Tab",
+      "giveLook": "Look",
+      "giveList": "List",
+      "giveTiles": "Tiles",
+      "giveShow": "Show",
+      "giveHeading": "Title",
+      "giveDone": "Done"
     },
     "design": {
       "heading": "Design",
@@ -12363,7 +12398,8 @@
       "author": "Author",
       "notSaved": "Not saved yet",
       "saveChanges": "Save changes",
-      "lessonCount": "{count, plural, one {# lesson} other {# lessons}}"
+      "lessonCount": "{count, plural, one {# lesson} other {# lessons}}",
+      "nextCourse": "Next course"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -12414,7 +12450,15 @@
       "retry": "Try again",
       "mine": "Shown as author",
       "stop": "Stop",
-      "stopNamed": "Stop showing me in {ministry}"
+      "stopNamed": "Stop showing me in {ministry}",
+      "onCatalog": "Courses and products",
+      "onArticles": "Articles",
+      "stopArticles": "Stop showing me on {ministry}'s articles"
+    },
+    "nextCourse": {
+      "title": "Next course",
+      "none": "None",
+      "done": "Done"
     }
   },
   "Ads": {
@@ -13736,7 +13780,9 @@
       "lesson": "Lesson",
       "video": "Video",
       "reading": "Reading"
-    }
+    },
+    "nextCourse": "Next course",
+    "reviewLessons": "Review lessons"
   },
   "CampaignInvitation": {
     "pageTitle": "Project invitation",
@@ -13952,6 +13998,7 @@
     "morePeople": "+{count}",
     "tasksDone": "Tasks done",
     "tasksProgressLong": "{done} of {total} tasks completed · {percent}%",
+    "noTasks": "No tasks yet",
     "viewTeam": "View team",
     "openTab": "Open {tab}",
     "options": "Project options",
@@ -13981,16 +14028,13 @@
     "noDescription": "No description yet.",
     "teamTitle": "Project team",
     "teamCount": "{count, plural, =0 {No people} one {# person} other {# people}}",
-    "managedIn": "Managed in Volunteers",
     "noTeam": "No one is on this team yet",
-    "leaderRole": "{department} · Leader",
-    "memberRole": "{department}",
-    "assignedTasks": "Assigned tasks",
+    "assignedTasks": "Tasks",
     "noAssigned": "No tasks assigned.",
-    "taskDone": "Completed",
+    "taskDone": "Done",
     "taskOpen": "To do",
     "taskProgress": "In progress",
-    "role": "Role",
+    "role": "Team",
     "aMember": "A member",
     "tileLabel": "{label}: {value}",
     "leadLine": "Project lead · {name}",
@@ -14001,7 +14045,50 @@
     "toolHasData": "Has data, stays shown",
     "openTasks": "{count, plural, one {# task} other {# tasks}}",
     "openFollowUps": "{count, plural, one {# follow-up} other {# follow-ups}}",
-    "stillOpen": "Still open: {what}."
+    "stillOpen": "Still open: {what}.",
+    "addSomeone": "Add someone",
+    "add": "Add",
+    "addNamed": "Add {name}",
+    "searchPeople": "Search people",
+    "inviteByEmail": "Invite by email",
+    "email": "Email",
+    "sendInvite": "Invite",
+    "inviteSaved": "Invited. No email is sent yet: share the link.",
+    "inviteSent": "Invitation sent",
+    "invited": "Invited",
+    "inviteActions": "Actions for {who}",
+    "sendAgain": "Send again",
+    "cancelInvite": "Cancel invitation",
+    "copyLink": "Copy link",
+    "linkCopied": "Copied",
+    "copyFailed": "Could not copy",
+    "leader": "Leader",
+    "leadsTeam": "Leads this team",
+    "removeFromTeam": "Remove from the team",
+    "done": "Done",
+    "teamMenu": "Team options",
+    "openVolunteers": "Volunteers",
+    "editProject": "Edit project",
+    "editName": "Name",
+    "editAbout": "About",
+    "optional": "optional",
+    "editStarts": "Starts",
+    "editEnds": "Ends",
+    "editPlace": "Place",
+    "editZone": "Time zone",
+    "editSave": "Save",
+    "dueLine": "Due {date}",
+    "invitedWhen": ", invited {when}",
+    "justNow": "just now",
+    "invitesFailed": "Invitations couldn't load.",
+    "tryAgain": "Try again",
+    "changedElsewhere": "Changed by someone else.",
+    "reload": "Reload",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member"
+    }
   },
   "CampaignDashboard": {
     "title": "Project setup",
@@ -14068,15 +14155,12 @@
     }
   },
   "WaysToGive": {
-    "chipRecent": "Recent",
     "title": "Ways to give",
-    "description": "Your ministry's own giving accounts, shown on your public pages.",
-    "add": "Add method",
+    "add": "Add a way to give",
     "addTitle": "Add a way to give",
-    "editTitle": "Edit way to give",
-    "limit": "Up to {max} methods.",
-    "emptyTitle": "No ways to give yet",
-    "emptyDescription": "Add the accounts people can give to, such as a giving platform link or bank details.",
+    "limit": "Up to {max} ways.",
+    "emptyTitle": "Let people give",
+    "emptyDescription": "Paste the links you already use. They show on your page.",
     "shown": "Shown",
     "hidden": "Hidden",
     "showLabel": "Show {label} on public pages",
@@ -14087,9 +14171,6 @@
     "save": "Save",
     "saving": "Saving…",
     "preview": "What visitors see",
-    "previewEmpty": "Nothing is shown yet",
-    "searchKinds": "Search types",
-    "noKinds": "No matching type.",
     "kinds": {
       "paypal": "PayPal",
       "wise": "Wise",
@@ -14114,37 +14195,17 @@
       "buy_me_a_coffee": "Buy Me a Coffee"
     },
     "fields": {
-      "kind": "Type",
-      "label": "Name shown",
-      "url": "Link (https)",
+      "url": "Your link",
       "iban": "IBAN",
-      "bic": "BIC (optional)",
+      "bic": "BIC",
       "accountHolder": "Account holder",
       "note": "Reference note",
-      "enabled": "Show on public pages"
-    },
-    "handleLabels": {
-      "paypal": "Handle",
-      "wise": "Handle",
-      "venmo": "Venmo username",
-      "zelle": "Zelle email or phone",
-      "revolut": "Revolut username",
-      "cash_app": "Cash App $cashtag",
-      "bank_transfer": "Handle",
-      "gofundme": "Handle",
-      "donorbox": "Handle",
-      "givebutter": "Handle",
-      "tithely": "Handle",
-      "pushpay": "Handle",
-      "planning_center": "Handle",
-      "subsplash": "Handle",
-      "givelify": "Handle",
-      "zeffy": "Handle",
-      "every_org": "Handle",
-      "justgiving": "Handle",
-      "patreon": "Handle",
-      "ko_fi": "Handle",
-      "buy_me_a_coffee": "Handle"
+      "linkOrName": "Your link or username",
+      "zelle": "Email or US phone",
+      "accountName": "Name on the account",
+      "buttonText": "Button text",
+      "line": "Line below",
+      "reference": "Reference"
     },
     "issues": {
       "required": "Required.",
@@ -14157,16 +14218,14 @@
       "invalid": "Use plain text only."
     },
     "public": {
-      "title": "Ways to give",
-      "give": "Give",
+      "title": "Give",
       "newTab": "(opens in a new tab)",
       "copy": "Copy {item}",
-      "handle": "Username",
       "iban": "IBAN",
       "bic": "BIC",
       "accountHolder": "Account holder",
       "reference": "Reference",
-      "notice": "Gifts go directly to {ministry}.",
+      "notice": "Gifts go straight to {ministry}.",
       "theMinistry": "the ministry",
       "kinds": {
         "paypal": "PayPal",
@@ -14191,9 +14250,20 @@
         "ko_fi": "Ko-fi",
         "buy_me_a_coffee": "Buy Me a Coffee"
       },
-      "methodName": "{platform}, {label}"
+      "methodName": "{platform}, {label}",
+      "giveWith": "Give with {platform}",
+      "zelleLine": "In your bank’s app",
+      "bankLine": "Account details to copy",
+      "email": "Email",
+      "phone": "Phone",
+      "name": "Name",
+      "zelleSteps": "Open your bank’s app, choose Zelle and send to:",
+      "bankSteps": "Use these details in your bank’s app.",
+      "copyAll": "Copy all",
+      "copyEmail": "Copy email",
+      "copyPhone": "Copy phone",
+      "give": "Give"
     },
-    "rowSummary": "{kind} · {detail}",
     "hiddenByStaff": "Hidden by Harvest staff",
     "hiddenReason": "Your giving details are not shown on any public page. Reason: {reason}",
     "hiddenNoReason": "Your giving details are not shown on any public page.",
@@ -14267,23 +14337,24 @@
       "signInAgain": "Sign in again",
       "openBadge": "{count, plural, one {# open report} other {# open reports}}"
     },
-    "liveCount": "{live} of {total} shown on your public pages.",
-    "actionsFor": "Actions for {label}",
-    "editItem": "Edit",
-    "moveUpItem": "Move up",
-    "moveDownItem": "Move down",
     "removeItem": "Remove",
-    "dialogDescription": "Shown on your public pages.",
-    "search": "Search ways to give",
-    "showFilter": "Show",
-    "chips": {
-      "all": "All",
-      "shown": "Shown",
-      "hidden": "Hidden"
-    },
-    "phoneCount": "{count, plural, =0 {No ways to give yet} one {# way to give · {live} shown} other {# ways to give · {live} shown}}",
-    "noMatches": "No ways to give match",
-    "resetFilters": "Reset filters"
+    "back": "Back",
+    "drag": "Move {label}",
+    "whereItShows": "Where it shows",
+    "yourPage": "Your page",
+    "giveBlock": "Give block",
+    "paste": "Paste your link",
+    "pasteButton": "Paste",
+    "next": "Next",
+    "orChoose": "Or choose",
+    "more": "More",
+    "bankShort": "Bank",
+    "unknownLink": "That link isn’t one we can use. These work: {services}.",
+    "buttonText": "Give with {platform}",
+    "recognized": "This is a {platform} link",
+    "howItLooks": "How it looks",
+    "optional": "(optional)",
+    "tab": "{name} tab"
   },
   "Fundraising": {
     "about": "About these figures",
@@ -14578,8 +14649,8 @@
       "saving": "Saving…",
       "cancel": "Cancel",
       "noRoles": "Choose a team",
-        "searchTeams": "Search teams",
-        "noTeamMatch": "No match",
+      "searchTeams": "Search teams",
+      "noTeamMatch": "No match",
       "issues": {
         "title": "Enter a title",
         "role": "Choose a team",
@@ -15460,7 +15531,12 @@
       "busy": "Too many requests. Try again in a minute.",
       "by": "{blog}",
       "published": "Published {date}",
-      "backToBlog": "Back to {blog}"
+      "backToBlog": "Back to {blog}",
+      "share": "Share",
+      "linkCopied": "Link copied",
+      "copyFailed": "Could not copy the link.",
+      "give": "Give",
+      "writerMinutes": "{writer}, {minutes}"
     },
     "planner": {
       "article": "Article",
@@ -15477,7 +15553,6 @@
     "external": {
       "title": "Also publish to",
       "empty": "No blogs connected",
-      "connect": "Connect a blog",
       "timing": "Timing",
       "at": "Date and time",
       "on": "on {blog}",
@@ -15516,11 +15591,22 @@
         "excerpt_optional": "The excerpt isn't sent",
         "featured_image_preserved": "The blog keeps its current cover"
       },
-      "planner": "{platform} copy"
+      "planner": "{platform} copy",
+      "connectOne": "Connect",
+      "notConnected": "Not connected",
+      "noBlog": "Connected. No blog found yet.",
+      "again": "Check again",
+      "finish": "Finish connecting",
+      "connected": "{blog} connected",
+      "notYet": "{blog} has not confirmed the sign-in yet.",
+      "cannotKeep": "This browser blocks storage, so the sign-in cannot be finished here.",
+      "startAgain": "Start again"
     },
     "phoneMore": "More actions",
     "phoneCount": "{count, plural, one {# article} other {# articles}}",
-    "phoneSearch": "Search website…"
+    "phoneSearch": "Search website…",
+    "addressUnavailable": "The address could not be made from the title. Try again.",
+    "byline": "Show my name on my articles"
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",
@@ -17872,7 +17958,9 @@
       "calendarSync": "Calendar sync",
       "activity": "Activity",
       "activityUnread": "{count, plural, one {# new} other {# new}}",
-      "profile": "Member profile"
+      "profile": "Member profile",
+      "moderation": "Moderation",
+      "toReview": "{count} to review"
     },
     "notifyOn": "Announcements and replies",
     "notifyOff": "Off",
@@ -18076,7 +18164,8 @@
       "noneFound": "Try another name.",
       "none": "Start one with the New button."
     },
-    "manageCommunity": "Manage community"
+    "manageCommunity": "Manage community",
+    "menuToReview": "Menu, something to review"
   },
   "PublicMinistry": {
     "linkCopied": "Link copied",
@@ -18141,31 +18230,8 @@
   "PublicGive": {
     "title": "Give",
     "givingTo": "Giving to",
-    "chooseGift": "Choose your gift",
-    "stepAmount": "1 of 2 · Amount",
-    "stepWays": "2 of 2 · Ways to give",
-    "frequency": "Frequency",
-    "oneTime": "One time",
-    "monthly": "Monthly",
-    "amounts": "Gift amounts",
-    "enterAmount": "Enter an amount",
-    "directTo": "Direct my gift to",
-    "whereNeeded": "Where needed most",
-    "giftIn": "Gift in {currency}",
-    "giftAmount": "Gift amount",
-    "continue": "Continue",
-    "amountError": "Enter an amount of at least 1.",
-    "oneTimeNote": "This is a one-time gift.",
-    "monthlyNote": "A monthly gift repeats until you stop it.",
-    "waysTitle": "Ways to give",
-    "waysIntro": "Complete your gift with the details below.",
-    "reference": "Use the reference: {fund}",
     "noWays": "This ministry has not added ways to give yet.",
-    "backToMinistry": "Back to ministry",
-    "back": "Back",
-    "editGift": "Change amount",
-    "perMonth": "{amount} / month",
-    "giveVia": "Choose how to give"
+    "share": "Share"
   },
   "Money": {
     "title": {
@@ -19314,14 +19380,24 @@
     "targets": {
       "social": "Social post",
       "newsletter": "Newsletter",
-      "lesson": "Lesson"
+      "lesson": "Lesson",
+      "article": "Article",
+      "workbook": "Workbook",
+      "report": "Report",
+      "discussion": "Community discussion"
     },
     "sources": {
       "article": "article",
       "event": "event",
       "doc": "document",
       "project": "project"
-    }
+    },
+    "made": {
+      "workbook": "{title} workbook",
+      "report": "{title} report",
+      "notes": "Your notes"
+    },
+    "discussionIn": "Discussion in {community}"
   },
   "LinkedRecords": {
     "title": "Linked",
@@ -19356,7 +19432,10 @@
       "form": "No forms yet",
       "person": "No people yet",
       "project": "No projects yet"
-    }
+    },
+    "partner": "Partner",
+    "markPartner": "Mark as partner",
+    "unmarkPartner": "Not a partner"
   },
   "ServingInvites": {
     "homeChurchAsk": "Set {name} as your home church?",
@@ -19546,9 +19625,25 @@
     "follow_up_plan": "Plan the follow-up",
     "kickoff": "Kick-off",
     "set_goals": "Set the goals",
-    "assign_roles": "Give everyone a role"
+    "assign_roles": "Give everyone a role",
+    "goal_set": "Goal set",
+    "giving_page_ready": "Giving page ready",
+    "write_story": "Write the story",
+    "track_expenses": "Record the expenses",
+    "progress_report": "Write the progress report",
+    "core_team": "Core team formed",
+    "first_gathering": "First gathering",
+    "set_budget": "Set the budget",
+    "visit_area": "Visit the area",
+    "curriculum_ready": "Lessons ready",
+    "course_published": "Course published",
+    "course_page": "Write the course page",
+    "announce_course": "Announce the course",
+    "start_discussion": "Start a discussion",
+    "welcome_students": "Welcome the learners"
   },
   "ProjectReport": {
+    "filesFull": "A report takes up to {count} files",
     "version": "Report {version}",
     "statuses": {
       "draft": "Draft",
@@ -19582,7 +19677,11 @@
     "stay": "Stay",
     "leave": "Leave",
     "finishedDate": "Finished {date}",
-    "more": "More"
+    "more": "More",
+    "evidence": "Files from this project",
+    "addFile": "Add a file",
+    "addingFile": "Adding the file",
+    "fileFailed": "The file could not be added"
   },
   "Services": {
     "title": "Services",
@@ -19740,6 +19839,8 @@
     "more": "More",
     "hide": "Hide First steps",
     "changeGoal": "Change goal",
+    "noGoal": "Not chosen",
+    "nextTitle": "Next steps",
     "done": "Done",
     "ministry": "Create your ministry",
     "show": "Show First steps",
@@ -19808,6 +19909,26 @@
       "partners": {
         "title": "Write to your partners",
         "hint": "Your first newsletter"
+      },
+      "times": {
+        "title": "Add your service times",
+        "hint": "So people know when to come"
+      },
+      "project": {
+        "title": "Start your first project",
+        "hint": "Tasks and people in one place"
+      },
+      "trip": {
+        "title": "Plan your first trip",
+        "hint": "Team, budget and tasks"
+      },
+      "replies": {
+        "title": "Share your form",
+        "hint": "Ticked by the first reply"
+      },
+      "secondPost": {
+        "title": "Write a second post",
+        "hint": "Keep the conversation going"
       }
     },
     "personal": {
@@ -19824,6 +19945,18 @@
       "community": {
         "title": "Join a community",
         "hint": "Talk and pray together"
+      },
+      "verse": {
+        "title": "Save a verse",
+        "hint": "Keep what speaks to you"
+      },
+      "note": {
+        "title": "Write a note",
+        "hint": "Only you can see it"
+      },
+      "event": {
+        "title": "Join an event",
+        "hint": "Meet people near you"
       }
     }
   },
@@ -19838,5 +19971,16 @@
     "title": "Questions for you",
     "saidNo": "Answered no",
     "undo": "Undo"
+  },
+  "NamesQuestion": {
+    "question": "Did everyone named or shown agree?",
+    "publish": "Yes, publish",
+    "post": "Yes, post",
+    "schedule": "Yes, schedule",
+    "keep": "Not yet, keep as draft",
+    "back": "Not yet, go back",
+    "discardTitle": "Discard this post?",
+    "discard": "Discard",
+    "keepWriting": "Keep writing"
   }
 }

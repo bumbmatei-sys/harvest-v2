@@ -2262,6 +2262,55 @@
       "when": 1798140918654,
       "tag": "0354_first_steps_goal",
       "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1798146944243,
+      "tag": "0355_next_steps",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1798146945243,
+      "tag": "0356_steps_done",
+      "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1798147015489,
+      "tag": "0357_community_missing_screens",
+      "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1798147357063,
+      "tag": "0358_giving_zelle_holder",
+      "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1798155745694,
+      "tag": "0359_campaign_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1798156057386,
+      "tag": "0360_u07_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1798156101502,
+      "tag": "0361_article_page",
+      "breakpoints": true
     }
   ]
 }

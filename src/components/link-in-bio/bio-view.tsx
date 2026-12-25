@@ -49,7 +49,7 @@ function runs(blocks: BioViewBlock[], feature?: string) {
  * one row of icons, main action), then the owner's tabs (swipeable on a phone, `SwipeTabs`) or a single page. Built from Harvest components and Tailwind; it sizes by its own container so the phone-framed preview and a real phone
  * stack the same way. `preview` makes every control inert (no navigation, no counting, no form posts) and takes the images from the editor.
  */
-export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false, reports = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** The ministry has a published give page. */ givePage?: boolean; /** Reports are accepted here (the server's switch), so the footer offers one. */ reports?: boolean;
+export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** The ministry has a published give page. */ givePage?: boolean;
   /** The editor's signed previews of gallery pictures, by id (the public page uses its own redirect). */
   galleryUrls?: Record<string, string | null> }) {
   const report = useTranslations("WaysToGive.report");
@@ -88,7 +88,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
         link={{ href: item.url, target: "_blank", rel: "nofollow noopener noreferrer ugc", ...inert, onClick: open(item.id) }} />;
       case "newsletter": return preview ? <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{t("newsletterPlaceholder")}</div> : <HostedSignup slug={item.slug} />;
       case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} />;
-      case "giving": return <div data-form-look="" data-accent-action="" data-bio-giving=""><WaysToGive methods={item.methods} title={item.title} ministryName={view.ministryName} inert={preview} /></div>;
+      case "giving": return <div data-form-look="" data-accent-action="" data-bio-giving=""><WaysToGive methods={item.methods} look={item.look} title={item.title} ministryName={view.ministryName} inert={preview} /></div>;
       case "catalog": return <BioCatalog title={item.title} items={item.items} preview={preview} onOpen={open(item.id)} />;
       case "files": return <BioFileList title={item.title} items={item.items} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "video": return <section aria-label={item.title || t("videoLabel")} className="overflow-hidden rounded-2xl bg-card shadow-soft" data-bio-video="" onClickCapture={preview ? (event) => event.preventDefault() : () => beacon(handle, item.id)}>
@@ -165,9 +165,9 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
             : view.tabs.map((x) => <div key={x.id} data-bio-tab={x.id}>{panel(x.blocks)}</div>)}
         </Body>
       </div>
-      <footer className="flex flex-wrap items-center justify-center gap-x-1.5 px-4 pb-6 text-center text-[13px] text-muted-foreground" data-bio-footer="">
-        <span>{t("madeWith")}</span>{reports && <><span aria-hidden="true" className="before:content-['·']" />
-        {preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />}</>}
+      <footer className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 px-5 pb-6 text-[13px] text-muted-foreground @3xl:px-8" data-bio-footer="">
+        <span>{t("madeWith")}</span>
+        {preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />}
       </footer>
     </div>
   </div>;

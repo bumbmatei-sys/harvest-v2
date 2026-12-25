@@ -86,7 +86,8 @@ for (const [device, size] of Object.entries(sizes)) test(`the older windows in t
   {
     await test.step(`new community, ${device}`, async () => {
       await ready(`${root}/communities?create=community`);
-      if (!await page.getByRole("dialog").count()) await press(/New community/);
+      // The address opens the window itself, a moment after the page is ready.
+      await expect(dialog).toBeVisible({ timeout: 30_000 });
       await formWindow(page, dialog, "community");
     });
     await test.step(`new folder, ${device}`, async () => {

@@ -2,8 +2,9 @@
 "use client";
 import { useRemembered } from "@/hooks/use-remembered";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { useBlogConnect } from "@/components/blog/use-blog-connect";
 import { useFormatter, useTranslations } from "next-intl";
 import { CalendarX2, Ellipsis, ExternalLink, Link2, MoreHorizontal, Newspaper, Pencil, Plus, Search, Settings2, Trash2, Undo2 } from "lucide-react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -53,6 +54,8 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
   const newRef = useRef<HTMLButtonElement>(null);
   useCreateIntent("article", () => { newRef.current?.scrollIntoView({ block: "center" }); newRef.current?.focus(); });
   const api = `/api/workspaces/${tenantId}/blog`, root = `/workspaces/${tenantId}/blog`;
+  // A blog's sign-in page sends the person back here: finish the connection and return them to their article.
+  useBlogConnect(tenantId, useCallback((back: string) => { if (back.startsWith(`${root}/`)) router.push(back); }, [root, router]));
   const counts = useMemo(() => ({ all: rows.length, draft: rows.filter((r) => r.status === "draft").length, scheduled: rows.filter((r) => r.status === "scheduled").length, published: rows.filter((r) => r.status === "published").length }), [rows]);
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();

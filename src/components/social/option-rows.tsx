@@ -8,6 +8,7 @@ import { sharedSupport, type DestinationOptions, type SharedOptions } from "@/li
 import type { DraftType, SocialPlatform } from "@/lib/social/platforms";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { supportsAutoDm, type ComposerAutoDm } from "@/lib/social/auto-dm-composer";
+import { unusedSettings } from "@/lib/social/phone-composer";
 import { promotionalFlags } from "@/lib/social/auto-dm-ui";
 import { StatusBadge } from "@/components/status-badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -48,9 +49,13 @@ export function OptionRows({ hideFirstComment = false, connections, type, mode, 
   const t = useTranslations("SocialPublish.options"), id = useId();
   const set = (patch: Partial<SharedOptions>) => onShared({ ...shared, ...patch });
   const who = (key: "firstComment" | "repost" | "madeWithAi" | "link") => connections.filter((connection) => sharedSupport(connection, type, mode)[key]).map((connection) => connection.platform);
-  const first = hideFirstComment ? [] : who("firstComment"), repost = who("repost"), ai = who("madeWithAi"), link = who("link");
+  const allFirst = who("firstComment");
+  const first = hideFirstComment ? [] : allFirst, repost = who("repost"), ai = who("madeWithAi"), link = who("link");
   const field = "min-h-11 lg:min-h-9";
+  const unused = unusedSettings(shared, { firstComment: allFirst.length > 0, repost: repost.length > 0, madeWithAi: ai.length > 0, link: link.length > 0,
+    autoDm: type === "post" && connections.some((connection) => supportsAutoDm(connection.platform)) }, autoDm);
   return <div className="divide-y empty:hidden" data-testid="option-rows">
+    {unused.length > 0 && <p className="py-2 text-sm text-muted-foreground" data-testid="unused-settings">{t("unused", { names: unused.map((key) => t(key)).join(", ") })}</p>}
     {first.length > 0 && <OptionRow id={`${id}-comment`} title={t("firstComment")} applies={first} checked={shared.firstCommentOn} onChecked={(firstCommentOn) => set({ firstCommentOn })}>
       <Textarea aria-label={t("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20 resize-none" />
     </OptionRow>}

@@ -194,6 +194,33 @@ test("rules and questions, open join with answers, applications reviewed by the 
     await declined.page.goto("/account/communities");
     await expect(declined.page.getByText("Declined", { exact: true })).toBeVisible();
 
+    // A declined request: ask again where the rules allow it, or take it off the list. An invitation can be declined.
+    const email = ((await (await declined.page.request.get("/api/auth/get-session")).json()) as { user: { email: string } }).user.email;
+    expect((await page.request.post(`/api${communityPath}/invites`, { headers: { origin }, data: { email } })).ok()).toBe(true);
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+      await declined.page.setViewportSize({ width, height });
+      await declined.page.goto("/account/communities");
+      await expect(declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" })).toBeEnabled();
+      await settleForAxe(declined.page);
+      expect(await declined.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await declined.page.screenshot({ path: `audit-shots/community-declined-${width}.png`, fullPage: true });
+    }
+    // Nothing in a row leaves its card, from a tablet to a wide screen.
+    for (const width of [768, 1024, 1280, 1440]) {
+      await declined.page.setViewportSize({ width, height: 900 });
+      expect(await declined.page.evaluate(() => [...document.querySelectorAll("[data-request-row]")].flatMap((row) => {
+        const card = row.closest("[data-slot=card]")!.getBoundingClientRect();
+        return [...row.querySelectorAll("button, a, p")].filter((node) => { const box = node.getBoundingClientRect(); return box.width > 0 && (box.left < card.left - 0.5 || box.right > card.right + 0.5); }).map((node) => node.textContent);
+      })), `${width}px`).toEqual([]);
+    }
+    await expect(declined.page.getByRole("link", { name: "Apply again" })).toHaveAttribute("href", `/communities/${slug}`);
+    await declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" }).click();
+    await expect(declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" })).toHaveCount(0);
+    const invites = await (await page.request.get(`/api${communityPath}/invites`)).json() as { status: string }[];
+    expect(invites.map((invite) => invite.status)).toContain("declined");
+    await declined.page.getByRole("button", { name: "Remove Prayer Circle from your list" }).click();
+    await expect(declined.page.getByText("Declined", { exact: true })).toHaveCount(0);
+
     await withdrawing.page.goto("/account/communities");
     await Promise.all([
       waitForCommunityResponse(withdrawing.page, "PATCH", ownApplicationPath),

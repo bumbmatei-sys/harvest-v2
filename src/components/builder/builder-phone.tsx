@@ -215,7 +215,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
 
     <PhoneSheet open={Boolean(current)} onOpenChange={(open) => { if (!open) close(); }}>
       {current && <PhoneSheetContent fit title={current.label} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-drawer="">
-        <div className={cn("flex flex-col gap-4", builderFields)}>{rows.fields(current.id)}</div></PhoneSheetContent>}
+        <div className={cn("flex shrink-0 flex-col gap-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]", builderFields)}>{rows.fields(current.id)}</div></PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(chosen)} onOpenChange={(open) => { if (!open) setMenuFor(null); }}>
@@ -238,7 +238,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
         {groups.map((group) => <section key={group} className="mb-3">
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">{group}</h3>
           {/* Three to a row, all the same size: only as high as the icon and the name. */}
-          <ul className="grid grid-cols-3 gap-2">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
             <button type="button" disabled={Boolean(option.disabled)} onClick={() => addOne(option)} data-builder-tile={option.key}
               className="relative flex h-full w-full flex-col items-center justify-start gap-1.5 rounded-[18px] bg-[var(--hv-field)] px-2 py-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
               <AppTile app={{ icon: option.icon, tone: option.tone }} className="size-8" />{option.name.replace(/-/g, "\u2011")}

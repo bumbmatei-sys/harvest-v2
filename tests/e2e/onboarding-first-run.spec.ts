@@ -434,7 +434,15 @@ test("answers left halfway are finished on another device; the new ministry show
   try {
     await toMinistryQuestions(first.page, email, "Rosa Lima");
     const kept = first.page.waitForResponse((response) => response.url().endsWith("/api/account/onboarding/resume") && response.request().postData()?.includes("Hope Chapel") === true);
-    await toName(first.page, "Hope Chapel");
+    // The first save from the name step is held back: the later one must still be the one that stays.
+    let held = false;
+    await first.page.route("**/api/account/onboarding/resume", async (route) => {
+      if (route.request().method() === "PUT" && !held && route.request().postData()?.includes("Hope Ch")) { held = true; await new Promise((done) => setTimeout(done, 3_000)); }
+      await route.continue();
+    });
+    await toName(first.page, "Hope Ch");
+    await first.page.waitForTimeout(800);
+    await first.page.getByLabel("Name").fill("Hope Chapel");
     expect((await kept).ok()).toBe(true);
     // Another device: sign in, Home offers to go on.
     await second.page.goto("/welcome");
@@ -472,6 +480,15 @@ test("answers left halfway are finished on another device; the new ministry show
     await second.page.screenshot({ path: `${shots}/first-steps-menu.png` });
     await second.page.getByRole("menuitemcheckbox", { name: "Organize church events" }).click();
     await expect(steps.locator('[data-first-step="event"]')).toBeVisible();
+    // A church's own step, and the trip link: the type is shown as chosen and nothing is made by opening it.
+    await expect(steps.locator('[data-first-step="times"]')).toBeVisible();
+    const writes: string[] = [];
+    second.page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/campaigns")) writes.push(request.url()); });
+    await second.page.goto(`/workspaces/${tenant}/campaigns/new?type=mission_trip`);
+    await expect(second.page.getByRole("radio", { checked: true })).toHaveCount(1);
+    await expect(second.page.getByRole("radio", { checked: true })).toContainText("Mission Trip");
+    expect(writes).toEqual([]);
+    await second.page.goto(`/workspaces/${tenant}/home`);
     await steps.getByRole("button", { name: "More" }).click();
     const hidden = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
     await second.page.getByRole("menuitem", { name: "Hide First steps" }).click();
@@ -480,6 +497,13 @@ test("answers left halfway are finished on another device; the new ministry show
     await second.page.reload();
     await expect(second.page.locator("[data-first-steps]")).toHaveCount(0);
     await second.page.goto(`/workspaces/${tenant}/home?settings=ministry/general`);
+    // The goal can be changed here too, so a card that has finished or is hidden never traps it.
+    const goalField = second.page.getByLabel("Change goal");
+    await expect(goalField).toHaveValue("events");
+    const chosen = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
+    await goalField.selectOption("connect");
+    expect((await chosen).ok()).toBe(true);
+    await second.page.screenshot({ path: `${shots}/first-steps-settings.png` });
     const show = second.page.getByRole("button", { name: "Show First steps" });
     const shown = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
     await show.click();

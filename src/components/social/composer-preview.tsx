@@ -4,10 +4,10 @@ import { nearLimit } from "@/lib/social/counts";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
-import { hasOwnText } from "@/lib/social/phone-composer";
+import { hasOwnMedia, hasOwnText } from "@/lib/social/phone-composer";
 import { partAttachments, rootAttachments, type Attachment, destinationMedia, destinationText, destinationThread, ringFor, type ComposerState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
-import { MediaThumb } from "@/components/social/media-strip";
+import { MediaThumb } from "@/components/social/media-card";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { useReason } from "@/components/social/use-reason";
 import { StatusBadge } from "@/components/status-badge";
@@ -28,7 +28,7 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
     {selected.length > 0 && <ToggleGroup type="single" value={current ? current.id : "all"} onValueChange={(value) => { if (value) setPicked(value); }} aria-label={t("tabs")} className="w-full justify-start">
       <ToggleGroupItem value="all" className="min-h-11 flex-none px-3 lg:min-h-8">{t("all")}</ToggleGroupItem>
       {selected.map((connection) => <ToggleGroupItem key={connection.id} value={connection.id} aria-label={platformLabels[connection.platform]} className="min-h-11 min-w-11 flex-none px-3 lg:min-h-8 lg:min-w-8">
-        <PlatformLogo colored platform={connection.platform} className="size-4" />{hasOwnText(state, connection.platform) && <span aria-hidden="true" className="ml-1 size-1.5 rounded-full bg-primary" data-testid="own-version-dot" />}</ToggleGroupItem>)}
+        <PlatformLogo colored platform={connection.platform} className="size-4" />{(hasOwnText(state, connection.platform) || hasOwnMedia(state, connection.platform)) && <span aria-hidden="true" className="ml-1 size-1.5 rounded-full bg-primary" data-testid="own-version-dot" />}</ToggleGroupItem>)}
     </ToggleGroup>}
     <div className="flex items-center justify-between text-xs text-muted-foreground">
       <span>{current ? t("previewOn", { platform: platformLabels[current.platform] }) : t("main")}</span>

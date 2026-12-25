@@ -2,17 +2,20 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { docPages, linkedDrafts } from "../db/schema";
+import { communities, communityMemberships, docPages, linkedDrafts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { draftPayload, formFromItem, newLesson } from "../lib/catalog";
 import { docText, sanitizeDocContent, type DocContent, type DocNode } from "../lib/docs";
 import { blankDocument } from "../lib/email/templates";
-import { asParagraphs, asText, draftSources, draftTargets, maxLines, oneLine, type DraftOrigin, type DraftSource, type DraftTarget, type Line, type MadeDraft, type NowLine, type SourceText } from "../lib/linked-drafts";
+import { asParagraphs, asText, draftSources, draftTargets, maxLines, oneLine, targetFits, type DraftOrigin, type DraftSource, type DraftTarget, type Line, type MadeDraft, type NowLine, type SourceText } from "../lib/linked-drafts";
+import { blogEnabled } from "./blog-mode";
 import { slugFromTitle } from "../lib/blog";
 import type { RichDoc } from "../lib/rich-text";
-import { getBlogPost } from "./blog";
+import { createBlogPost, getBlogPost } from "./blog";
+import { communitiesEnabled } from "./communities-mode";
 import { getCampaign } from "./campaigns";
-import { loadDoc, requireDocsEnabled } from "./docs-access";
+import { createDocInTenant } from "./docs";
+import { docsEnabled, loadDoc, requireDocsEnabled } from "./docs-access";
 import { getEvent } from "./events";
 import { createCatalogItem, getCatalogDraft, listCatalog, updateCatalogItem } from "./free-catalog";
 import { newsletterEnabled } from "./newsletter";
@@ -114,6 +117,24 @@ async function make(db: Database, user: string, tenant: string, target: DraftTar
     const campaign = await writeCampaign(db, user, tenant, { name, subject: oneLine(name, 150), selection: {}, content });
     return { id: campaign.id, part: null };
   }
+  if (target === "article") {
+    const post = await createBlogPost(db, user, tenant, { title: oneLine(source.title, 120) || "Draft", body: { type: "doc", content: asParagraphs(source, 24_000) } as DocContent, source: "linked" });
+    return { id: post.id, part: null };
+  }
+  if (target === "workbook" || target === "report") {
+    requireDocsEnabled();
+    const heading = (text: string) => ({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] });
+    const words = asParagraphs(source, 60_000);
+    // A report starts with the usual parts, the source's words under the first; a workbook is the teaching with room to write after it.
+    const content = target === "report"
+      ? [heading(message("AutomaticSteps.made.reportHeadings.happened")), ...words, ...(["people", "money", "next"] as const).flatMap((part) => [heading(message(`AutomaticSteps.made.reportHeadings.${part}`)), { type: "paragraph" }])]
+      : [...words, heading(message("LinkedDrafts.made.notes")), { type: "paragraph" }];
+    const title = message(`LinkedDrafts.made.${target}`, { title: oneLine(source.title, 120) || "Draft" }).slice(0, 200);
+    return withTenant(db, user, tenant, "docs:write", async (tx, tenantId) => {
+      const doc = await createDocInTenant(tx, user, tenantId, { title, content: { type: "doc", content } as DocContent });
+      return { id: doc.id, part: null };
+    });
+  }
   const body = { type: "doc", content: asParagraphs(source, 24_000) } as RichDoc;
   const title = oneLine(source.title, 120) || "Draft";
   if (!courseId) {
@@ -134,7 +155,8 @@ async function make(db: Database, user: string, tenant: string, target: DraftTar
   return { id: courseId, part: "lessons" in after ? after.lessons.find((lesson) => !before.has(lesson.id))?.id ?? null : null };
 }
 
-export const href = (tenant: string, target: DraftTarget, id: string) => `/workspaces/${tenant}/${target === "social" ? `social/compose?draft=${id}` : target === "newsletter" ? `newsletter/campaigns/${id}` : `products/${id}?step=content`}`;
+export const href = (tenant: string, target: DraftTarget, id: string) => `/workspaces/${tenant}/${{ social: `social/compose?draft=${id}`, newsletter: `newsletter/campaigns/${id}`, lesson: `products/${id}?step=content`,
+  article: `blog/${id}`, workbook: `docs/${id}`, report: `docs/${id}` }[target]}`;
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** A claim left behind by a request that never finished. */
@@ -143,6 +165,7 @@ const claimStaleAfter = 120_000;
 export async function createLinkedDraft(db: Database, user: string, workspace: string, raw: unknown) {
   const tenant = uuid.parse(workspace), input = createInput.parse(raw);
   const source: Source = { kind: input.source, id: input.sourceId };
+  if (!targetFits(source.kind, input.target)) throw missing();
   const text = await readSource(db, user, tenant, source);
   const inside = <T>(run: (tx: Transaction) => Promise<T>) => withTenant(db, user, tenant, "workspace:read", run);
   const request = and(eq(linkedDrafts.tenantId, tenant), eq(linkedDrafts.requestId, input.requestId));
@@ -168,7 +191,7 @@ export async function createLinkedDraft(db: Database, user: string, workspace: s
   return answer(input.target, made.id);
 }
 
-const targetPermission = { social: "social:schedule", newsletter: "newsletter:campaigns" } as const;
+const targetPermission = { social: "social:schedule", newsletter: "newsletter:campaigns", article: "blog:manage", workbook: "docs:write", report: "docs:write" } as const;
 /** What this person may make here, by each module's own switch and permission. Nobody who may make nothing learns anything about drafts. */
 export async function allowedTargets(db: Database, user: string, tenant: string): Promise<DraftTarget[]> {
   const probe = async (target: DraftTarget) => {
@@ -176,6 +199,8 @@ export async function allowedTargets(db: Database, user: string, tenant: string)
       if (target === "lesson") return await draftCourses(db, user, tenant) !== null ? target : null;
       if (target === "social" && !socialRouteDeps().enabled) return null;
       if (target === "newsletter" && !newsletterEnabled()) return null;
+      if (target === "article" && !blogEnabled()) return null;
+      if ((target === "workbook" || target === "report") && !docsEnabled()) return null;
       await withTenant(db, user, tenant, targetPermission[target], async () => null);
       return target;
     } catch (error) { if (closed(error)) return null; throw error; }
@@ -191,6 +216,11 @@ export async function draftOpens(db: Database, user: string, tenant: string, tar
   try {
     if (target === "social") await readDraft(db, user, tenant, id, socialRouteDeps());
     else if (target === "newsletter") await getNewsletter(db, user, tenant, id);
+    else if (target === "article") await getBlogPost(db, user, tenant, id);
+    else if (target === "workbook" || target === "report") {
+      requireDocsEnabled();
+      await withTenant(db, user, tenant, "docs:read", (tx, tenantId, role) => loadDoc(tx, tenantId, id, user, role));
+    }
     else {
       const item = await getCatalogDraft(db, user, tenant, id);
       if (!("lessons" in item) || (part && !item.lessons.some((lesson) => lesson.id === part))) return false;
@@ -208,12 +238,29 @@ async function draftCourses(db: Database, user: string, tenant: string) {
   } catch (error) { if (closed(error)) return null; throw error; }
 }
 
+/** The ministry's published communities this person belongs to: where a discussion can be started from a record. */
+async function ownCommunities(db: Database, user: string, tenant: string) {
+  if (!communitiesEnabled()) return [];
+  return withTenant(db, user, tenant, "workspace:read", (tx, tenantId) => tx.select({ slug: communities.slug, name: communities.name }).from(communities)
+    .innerJoin(communityMemberships, and(eq(communityMemberships.tenantId, communities.tenantId), eq(communityMemberships.communityId, communities.id)))
+    .where(and(eq(communities.tenantId, tenantId), eq(communities.status, "published"), eq(communityMemberships.userId, user), eq(communityMemberships.status, "active")))
+    .orderBy(asc(communities.name)).limit(20));
+}
+
+/** A record's words as the start of a community post, for a person who can read the record; null otherwise. */
+export async function discussionSeed(db: Database, user: string, tenant: string, source: Source) {
+  try {
+    const text = await readSource(db, user, tenant, source);
+    return { title: oneLine(text.title, 200), body: { type: "doc", content: asParagraphs(text, 16_000) } as RichDoc };
+  } catch (error) { if (closed(error)) return null; throw error; }
+}
+
 /** The drafts made from a source, for a person who can read that source: only those they can open. */
 export async function draftsFrom(db: Database, user: string, workspace: string, raw: unknown) {
   const tenant = uuid.parse(workspace);
   const input = z.object({ source: z.enum(draftSources), sourceId: uuid }).strict().parse(raw);
   const source: Source = { kind: input.source, id: input.sourceId };
-  const targets = await allowedTargets(db, user, tenant);
+  const targets = (await allowedTargets(db, user, tenant)).filter((target) => targetFits(source.kind, target));
   const text = await readSource(db, user, tenant, source), now = fingerprint(tenant, text);
   const rows = await withTenant(db, user, tenant, "workspace:read", (tx) => tx.select().from(linkedDrafts)
     .where(and(eq(linkedDrafts.tenantId, tenant), eq(linkedDrafts.sourceKind, source.kind), eq(linkedDrafts.sourceId, source.id), isNotNull(linkedDrafts.targetId)))
@@ -223,14 +270,15 @@ export async function draftsFrom(db: Database, user: string, workspace: string, 
     if (!await draftOpens(db, user, tenant, row.targetKind, row.targetId!, row.targetPart)) continue;
     drafts.push({ id: row.id, target: row.targetKind, href: href(tenant, row.targetKind, row.targetId!), createdAt: row.createdAt.toISOString(), changed: changedSince(row, now) });
   }
-  return { drafts, targets, placeHidden: !!text.placeHidden, courses: targets.includes("lesson") ? await draftCourses(db, user, tenant) ?? [] : [] };
+  return { drafts, targets, communities: await ownCommunities(db, user, tenant), placeHidden: !!text.placeHidden, courses: targets.includes("lesson") ? await draftCourses(db, user, tenant) ?? [] : [] };
 }
 
 /** Where a draft came from, for a person who can open it. A source they may not read, or that is gone, is left out without a name. */
 export async function draftOrigins(db: Database, user: string, workspace: string, raw: unknown) {
   const tenant = uuid.parse(workspace);
   const input = z.object({ target: z.enum(draftTargets), targetId: uuid }).strict().parse(raw);
-  await allowedTargets(db, user, tenant);
+  // Only for someone who may make this kind of draft here; anything else reads as not there.
+  if (!(await allowedTargets(db, user, tenant)).includes(input.target)) throw missing();
   const rows = await withTenant(db, user, tenant, "workspace:read", (tx) => tx.select().from(linkedDrafts)
     .where(and(eq(linkedDrafts.tenantId, tenant), eq(linkedDrafts.targetId, input.targetId), eq(linkedDrafts.targetKind, input.target)))
     .orderBy(desc(linkedDrafts.createdAt), desc(linkedDrafts.id)).limit(20));

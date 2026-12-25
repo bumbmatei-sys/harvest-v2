@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { hc13Fixture } from "./hc13-fixture";
 import { answerMinistryQuestion, askFollowUpOffer, followUpOffers, myMinistryQuestions } from "../../src/server/follow-up-offers";
-import { assignFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
+import { assignFollowUpCase, planFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
+import { setCampaignArchived } from "../../src/server/campaign-wizard";
 import { sql } from "drizzle-orm";
 import { withUser } from "../../src/server/tenancy";
 
@@ -110,11 +111,53 @@ it("shows an assigned member only the answers of their own cases", async () => {
   expect((await followUpOffers(db(), "d-owner", ctx.tenantA, other.caseId)).offers).toHaveLength(1);
 });
 
+it("keeps an open case workable after its project is archived (WF-01)", async () => {
+  const c = await ctx.seedCase();
+  const campaign = (await ctx.f.admin.query("select campaign_id from followup_cases where id = $1", [c.caseId])).rows[0].campaign_id as string;
+  await setCampaignArchived(db(), "d-owner", ctx.tenantA, campaign, { archived: true });
+  try {
+    await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "awaiting_assignment", version: 1 });
+    await assignFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { assigneeId: "d-member", version: 2 });
+    await planFollowUpCase(db(), "d-member", ctx.tenantA, c.caseId, { dueOn: "2027-02-01", nextAction: "meet", version: 3 });
+    expect((await ctx.caseRow(c.caseId))?.state).toBe("assigned");
+  } finally { await setCampaignArchived(db(), "d-owner", ctx.tenantA, campaign, { archived: false }); }
+});
+
+it("lets the newest consent decide: a fresh grant after a withdrawal allows questions again", async () => {
+  const c = await claimed("offer-person-6"), group = await community("Returning Fellowship");
+  const ask = (caseId: string) => askFollowUpOffer(db(), "d-owner", ctx.tenantA, caseId, { kind: "community", targetId: group });
+  const made = await ask(c.caseId);
+  await ctx.withdrawCrm(c.contactId);
+  expect(await status(ask(c.caseId))).toBe(409);
+  // The No was given some minutes ago; the fixture dates a response's consent one minute back.
+  await ctx.f.admin.query("alter table contact_consents disable trigger user");
+  try { await ctx.f.admin.query("update contact_consents set occurred_at = now() - interval '10 minutes' where contact_id = $1 and status = 'withdrawn'", [c.contactId]); }
+  finally { await ctx.f.admin.query("alter table contact_consents enable trigger user"); }
+  // A new verified response of the same account, with its own consent, given after the withdrawal.
+  const fresh = await claimed("offer-person-6");
+  const again = await ask(fresh.caseId);
+  expect(again.id).toBe(made.id);
+  expect(await myMinistryQuestions(db(), "offer-person-6")).toHaveLength(1);
+});
+
+it("keeps a No against an older yes that is written down afterwards", async () => {
+  const c = await claimed("offer-person-7"), group = await community("Older Answer Fellowship");
+  const ask = (caseId: string) => askFollowUpOffer(db(), "d-owner", ctx.tenantA, caseId, { kind: "community", targetId: group });
+  await ctx.withdrawCrm(c.contactId);
+  // A second record of the same account whose yes was given before the No and recorded after it, as claiming an older form answer does.
+  const older = await claimed("offer-person-7");
+  await ctx.f.admin.query("alter table contact_consents disable trigger user");
+  try { await ctx.f.admin.query("update contact_consents set occurred_at = now() - interval '2 days', recorded_at = clock_timestamp() where contact_id = $1 and status = 'granted'", [older.contactId]); }
+  finally { await ctx.f.admin.query("alter table contact_consents enable trigger user"); }
+  expect((await followUpOffers(db(), "d-owner", ctx.tenantA, older.caseId)).canAsk).toBe(false);
+  expect(await status(ask(older.caseId))).toBe(409);
+});
+
 it("is in the person's own copy, and goes with their account", async () => {
-  const c = await claimed("offer-person-6"), group = await community("Copy Fellowship");
+  const c = await claimed("offer-person-copy"), group = await community("Copy Fellowship");
   await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
-  const run = async (query: ReturnType<typeof sql>) => (await withUser(db(), "offer-person-6", (tx) => tx.execute<{ v: unknown }>(query))).rows[0].v;
+  const run = async (query: ReturnType<typeof sql>) => (await withUser(db(), "offer-person-copy", (tx) => tx.execute<{ v: unknown }>(query))).rows[0].v;
   expect(JSON.stringify(await run(sql`select public.account_export() as v`))).toContain("Copy Fellowship");
   expect(await run(sql`select public.account_delete('DELETE') as v`)).toMatchObject({ outcome: "deleted" });
-  expect((await ctx.f.admin.query("select count(*)::int as n from followup_offers where user_id = 'offer-person-6'")).rows[0].n).toBe(0);
+  expect((await ctx.f.admin.query("select count(*)::int as n from followup_offers where user_id = 'offer-person-copy'")).rows[0].n).toBe(0);
 });

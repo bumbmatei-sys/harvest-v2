@@ -23,7 +23,7 @@ import type { IntakeManifest } from "@/lib/connect-intake";
 import type { EditableLanding } from "@/server/connect-landing";
 import { SearchableSelect } from "@/components/searchable-select";
 import { NameSheet } from "@/components/quick-create/name-sheet";
-import { communitySlugPattern, suggestSlug } from "@/lib/community-editor";
+import { newCommunity as makeCommunity } from "@/lib/new-community";
 
 export function LandingEditor({ initial, endpoint, backHref, manifest, communityPicker = false }: { initial: EditableLanding; endpoint: string; backHref: string; manifest: IntakeManifest | null;
   /** C20: offer the "Recommended community" choice (communities are switched on). */
@@ -41,12 +41,9 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
   const [newCommunity, setNewCommunity] = useState<string | null>(null);
   const tenantBase = endpoint.split("/campaigns/")[0];
   async function createCommunity(name: string) {
-    const address = suggestSlug(name), slug = communitySlugPattern.test(address) ? address.slice(0, 42) : "community";
-    const make = (at: string) => request<{ id: string }>(`${tenantBase}/communities`, { method: "POST", body: { name, slug: at } });
-    let made = await make(slug);
-    if (!made.ok && made.status === 409) made = await make(`${slug}-${crypto.randomUUID().slice(0, 5)}`);
+    const made = await makeCommunity(request, `${tenantBase}/communities`, name);
     if (!made.ok) return made.error;
-    const id = made.data.id;
+    const id = made.data.id, slug = made.slug;
     setData((current) => ({ ...current, communities: [...current.communities, { id, slug, name, tagline: null, live: false }] }));
     setNotice(""); setCommunityId(id);
   }

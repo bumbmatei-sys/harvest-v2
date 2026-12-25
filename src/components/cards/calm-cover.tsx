@@ -23,7 +23,7 @@ const landOpacity = [0.75, 0.85, 1, 1];
  * The cover of something with no photo (a community, an event, a course): it fills its box, which sets the size and the corners. Decorative, so the name
  * of the thing belongs in text beside it. `seed` is the record's id; `variant` picks a landscape by hand.
  */
-export function CalmCover({ seed, variant, crop, className }: { seed: string; variant?: CalmCoverVariant; /** Set for a box of another shape that keeps the landscape's proportions: its top, or its middle (a wide band, so the land stays in it). Left out, the landscape fills the box. */ crop?: "top" | "middle"; className?: string }) {
+export function CalmCover({ seed, variant, crop, className }: { seed: string; variant?: CalmCoverVariant; /** Set for a box of another shape that keeps the landscape's proportions: its top, or its middle (a wide band, so the land stays in it). Left out, the landscape fills the box. */ crop?: "top" | "middle" | "fill"; className?: string }) {
   const chosen = variant ?? calmCoverVariant(seed), { sky, light, land: tones } = CALM_COVERS[chosen], id = `${useId()}${chosen}-`;
   return <svg viewBox="0 0 400 240" preserveAspectRatio={crop === "top" ? "xMidYMin slice" : crop === "middle" ? "xMidYMid slice" : "none"} aria-hidden="true" focusable="false" data-calm-cover={chosen} className={cn("block size-full", className)}>
     <defs>

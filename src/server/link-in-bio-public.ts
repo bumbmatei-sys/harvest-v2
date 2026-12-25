@@ -6,7 +6,6 @@ import { errorResponse, verifyOrigin } from "./http";
 import { readBoundedJson } from "./request-json";
 import { workerSettings } from "./worker-settings";
 import { submitBioGivingReport } from "./ways-to-give";
-import { waysToGiveEnabled } from "./ways-to-give-mode";
 import { z } from "zod";
 import { bioVisitorKey } from "./link-in-bio-visitor";
 
@@ -83,10 +82,10 @@ export async function respondToBioMessage(request: Request, context: Context) {
   }
 }
 
-/** POST /@:handle/report: a visitor reports the page's Ways to give block. Same origin, JSON, 4 KiB, honeypot, database rate limits; no account needed. */
+/** POST /@:handle/report: a visitor reports a public page. Same origin, JSON, 4 KiB, honeypot, database rate limits; no account needed. */
 export async function respondToBioGivingReport(request: Request, context: Context) {
   try {
-    if (!waysToGiveEnabled() || workerSettings.getStore()) return unavailable();
+    if (!linkInBioEnabled() || workerSettings.getStore()) return unavailable();
     const { handle } = await context.params;
     if (handleProblem(handle)) return unavailable();
     let originError: unknown;

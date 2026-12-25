@@ -29,7 +29,12 @@ export function CreateCommunityDialog({ tenantId }: { tenantId: string }) {
   return <PhoneSheet open={open} onOpenChange={setOpen}>
     <PhoneSheetTrigger asChild><Button className="min-h-11"><Plus aria-hidden="true" />{t("open")}</Button></PhoneSheetTrigger>
     {/* The shared drawer: at the bottom on a phone, a centred window on a computer. */}
-    <PhoneSheetContent fit busy={busy} title={t("title")} closeLabel={drawer("close")} className="overflow-y-auto" data-phone-form=""><form onSubmit={submit} className="space-y-5">
+    <PhoneSheetContent fit busy={busy} title={t("title")} closeLabel={drawer("close")} className="overflow-y-auto" data-phone-form="" onOpenAutoFocus={(event) => {
+      // The computer starts in the name; a phone starts nowhere, so no keyboard and no ring on the X.
+      event.preventDefault();
+      const sheet = event.currentTarget as HTMLElement;
+      (window.matchMedia("(min-width: 1024px)").matches ? sheet.querySelector<HTMLElement>("#new-community-name") : sheet)?.focus();
+    }}><form onSubmit={submit} className="space-y-5">
       <Field><FieldLabel htmlFor="new-community-name">{t("name")}</FieldLabel>
         <Input id="new-community-name" className="min-h-11" value={name} maxLength={80} required onChange={(e) => { setName(e.target.value); if (!edited) setSlug(suggestSlug(e.target.value)); }} /></Field>
       <Field><FieldLabel htmlFor="new-community-slug">{t("address")}</FieldLabel>

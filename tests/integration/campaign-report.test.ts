@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { users } from "../../src/db/schema";
 import { insertCampaign } from "../../src/server/campaigns";
 import { changeCampaignReport, getCampaignReport } from "../../src/server/campaign-report";
+import { changeCampaignLink } from "../../src/server/campaign-links";
 import { createCampaignTask } from "../../src/server/campaign-boards";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
@@ -69,4 +70,25 @@ it("counts every currency for a finisher without Giving rights, and shows the am
   const done = await changeCampaignReport(f.db, manager, tenant, raising, { action: "finish", revision: 2 });
   expect(done.finished[0].raised).toBeNull();
   expect((await getCampaignReport(f.db, owner, tenant, raising)).finished[0].raised).toEqual([{ currency: "EUR", raisedCents: "12300" }, { currency: "GBP", raisedCents: "500" }]);
+});
+
+it("takes the project's own files as evidence, keeps them on the finished version and shows them only to file readers (U07-05)", async () => {
+  const fileId = randomUUID(), other = randomUUID();
+  for (const [id, name] of [[fileId, "Signed list.pdf"], [other, "Not linked.pdf"]]) await f.admin.query(
+    "insert into files (id, tenant_id, owner_id, key, name, mime, size, checksum, status) values ($1,$2,$3,$4,$5,'application/pdf',10,repeat('a',64),'ready')",
+    [id, tenant, owner, `workspaces/${tenant}/files/${id}`, name]);
+  const proof = (await withTenant(f.db, owner, tenant, "campaigns:write", (tx, id) => insertCampaign(tx, owner, id, { name: "Evidence project", type: "custom_project" }, "evidence-project"))).id;
+  await changeCampaignLink(f.db, owner, tenant, proof, { kind: "file", targetId: fileId, linked: true });
+  const started = await changeCampaignReport(f.db, owner, tenant, proof, { action: "start" });
+  expect(started.files).toEqual([{ id: fileId, name: "Signed list.pdf" }]);
+  await expect(changeCampaignReport(f.db, owner, tenant, proof, { action: "save", revision: 1, evidence: [other] })).rejects.toMatchObject({ status: 404 });
+  const sent = await changeCampaignReport(f.db, owner, tenant, proof, { action: "submit", revision: 1, summary: "With proof.", evidence: [fileId] });
+  expect(sent.open?.evidence).toEqual([{ id: fileId, name: "Signed list.pdf" }]);
+  expect(sent.files).toEqual([]);
+  const done = await changeCampaignReport(f.db, owner, tenant, proof, { action: "finish", revision: 2 });
+  expect(done.finished[0].evidence).toEqual([{ id: fileId, name: "Signed list.pdf" }]);
+  expect((await changeCampaignReport(f.db, owner, tenant, proof, { action: "revise" })).open?.evidence).toHaveLength(1);
+  // Unlinked from the project, it is no longer named.
+  await changeCampaignLink(f.db, owner, tenant, proof, { kind: "file", targetId: fileId, linked: false });
+  expect((await getCampaignReport(f.db, owner, tenant, proof)).finished[0].evidence).toEqual([]);
 });

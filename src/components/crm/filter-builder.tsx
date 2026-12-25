@@ -74,7 +74,7 @@ export function FilterBuilder(props: FilterBuilderProps) {
   // The unified phone (founder's People reference): the filter button opens the "Sort & filter" bottom sheet, and "More filters" turns the same sheet into this builder (a full-height page, no popover).
   if (unified) return <div ref={setContainer} className="inline-flex [[data-unified-phone]_&]:hidden"><PhoneSheet open={menuOpen || props.open} onOpenChange={(value) => { setMenuOpen(value); if (!value) props.onOpenChange(false); }}>
     <PhoneSheetTrigger asChild><PhoneRoundButton plain label={t("filters")} data-active={active} data-list-filter=""><SlidersHorizontal aria-hidden="true" /></PhoneRoundButton></PhoneSheetTrigger>
-    <PhoneSheetContent title={props.open ? t("filters") : t("sortAndFilter")} closeLabel={shell("phoneBack")} data-sheet-tall={props.open ? "" : undefined} className={props.open ? "px-0 pb-0 [&>div:first-child]:mb-2" : undefined}>
+    <PhoneSheetContent title={props.open ? t("filters") : t("sortAndFilter")} closeLabel={shell("phoneBack")} data-sheet-tall={props.open ? "" : undefined} className={props.open ? "[&>div:first-child]:mb-2" : undefined}>
       {props.open ? <div className="flex min-h-0 flex-1 flex-col"><FilterSession {...props} inSheet session={session} onOpenChange={(value) => { if (!value) setMenuOpen(false); props.onOpenChange(value); }} /></div>
         : <div className="flex flex-col items-stretch">{props.phoneMenu}<button type="button" className={phoneSheetOption} onClick={() => props.onOpenChange(true)}><ListFilter aria-hidden="true" />{t("moreFiltersRow")}<ChevronRight aria-hidden="true" className="ms-auto !size-[18px] text-muted-foreground" /></button></div>}
     </PhoneSheetContent>
@@ -182,7 +182,7 @@ function FilterSession({ inSheet = false, session, fields, tenantId, sourceAcces
       {sourceAt !== null ? <SourceRuleEditor key={String(sourceAt)} resume={sourceDraft} onChange={setSourceDraft} initial={sourceAt === "new" ? undefined : draftSources[sourceAt]} options={sourceChoices.options} error={sourceChoices.error} onRetry={sourceChoices.retry}
         names={{ ...relatedNames, ...names }} submitLabel={t(sourceAt === "new" ? "sourceFilters.addRule" : "sourceFilters.updateRule")} onBack={() => { setSourceAt(null); setError(""); }} onStage={stageSource} />
       : !field ? <Command label={t("filterBy")}>
-        <CommandInput aria-label={t("searchFields")} placeholder={t("searchFields")} />
+        <CommandInput aria-label={t("searchFields")} placeholder={t("searchFields")} wrapperClassName={inSheet ? "h-12 rounded-[12px] border-0 bg-muted" : undefined} />
         <CommandList className="max-h-60"><CommandEmpty>{t("noFieldsFound")}</CommandEmpty>
           {groups.filter((group) => group.fields.length > 0).map((group) => <CommandGroup key={group.label} heading={group.label}>{group.fields.map((item) => <CommandItem className="min-h-11 gap-3 lg:min-h-9" key={item.key} value={`${item.label} ${item.key}`} disabled={draft.length >= MAX_FILTERS} onSelect={() => pick(item)}>
             <span className="min-w-0 flex-1 truncate">{item.label}</span>

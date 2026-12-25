@@ -101,7 +101,7 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await page.getByTestId("phone-author").click();
     const sheet = page.getByTestId("phone-account-sheet");
     await expect(sheet.getByRole("heading", { name: "Select accounts" })).toBeVisible();
-    await expect(sheet.getByRole("radio", { name: "Article" })).toBeDisabled();
+    await expect(sheet.getByRole("radio", { name: "Article" })).toHaveCount(0);
     for (const platform of ["facebook", "instagram", "twitter", "youtube"]) await sheet.locator(`[data-testid="phone-account-row"][data-platform="${platform}"]`).click();
     await expect(sheet.locator('[data-testid="phone-account-row"][aria-checked="true"]')).toHaveCount(4);
     await tapTargets(sheet, "account sheet");
@@ -189,7 +189,8 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await expect(card("First comment")).toHaveAttribute("data-state", "on");
     await expect(card("Made with AI")).toBeVisible();
     await expect(card("Auto repost")).toBeVisible();
-    await expect(card("Link")).toBeVisible();
+    // A setting none of the chosen accounts takes is not there.
+    await expect(card("Link")).toHaveCount(0);
     await expect(settings.getByTestId("option-row").filter({ hasText: "Auto-DM" })).toBeVisible();
     await tapTargets(settings, "post settings");
     await axe(page, `post settings ${scheme}`);

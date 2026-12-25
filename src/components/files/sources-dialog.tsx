@@ -43,7 +43,10 @@ export function SourcesDialog({ api, connections, notice, noticeVersion, onChang
       <PhoneRoundButton label={t("open")} className="hidden phone-list:inline-flex" data-testid="sources-open-phone" onClick={() => setOpen(true)}><Cable aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
     </>}
     <PhoneSheetContent fit title={t("title")} closeLabel={drawer("close")} className="gap-3 overflow-y-auto" data-phone-form="">
-      <p className="text-sm text-muted-foreground" data-testid="connect-notice">{notice}</p>
+      <div className="text-sm text-muted-foreground" data-testid="connect-notice">
+        <p>{t("onlyYou")}</p>
+        <details><summary className="flex min-h-11 w-fit cursor-pointer items-center font-medium text-foreground underline underline-offset-4">{t("learnMore")}</summary><p>{notice}</p></details>
+      </div>
       <ul className="space-y-2" aria-label={t("list")}>
         <li className="flex items-center gap-3 rounded-lg border p-3 min-h-11"><SourceLogo source="harvest" className="size-5" /><span className="flex-1 font-medium">{sourceNames.harvest}</span><StatusBadge tone="success" label={t("always")} /></li>
         {connections.map((connection) => {

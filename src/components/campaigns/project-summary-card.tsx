@@ -35,7 +35,7 @@ export function ProjectSummaryCard({ name, type, status, done, total, showProgre
       </div>
     </header>
     {progress && (showProgress || people.length > 0) && <div className="space-y-2 border-t px-4 py-4 sm:px-6">
-      {showProgress && <Progress value={percent} aria-label={progressLabel} />}
+      {showProgress && total > 0 && <Progress value={percent} aria-label={progressLabel} />}
       <div className="flex items-center justify-between gap-3">
         {showProgress ? <p className="min-w-0 text-xs text-muted-foreground tabular-nums">{progressLabel}</p> : <span />}
         {people.length > 0 && (teamEnabled

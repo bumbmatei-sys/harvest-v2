@@ -51,6 +51,15 @@ describe("Pin to Home (0318)", () => {
     expect((await f.admin.query("select count(*)::int as n from home_pins")).rows[0].n).toBe(maxHomePins + 1);
   }, 60_000);
 
+  it("counts inside the lock, so two pins sent together never pass the limit", async () => {
+    await f.admin.query("delete from home_pins");
+    for (let n = 0; n < maxHomePins - 1; n++) await pinToHome(f.db, people.member, people.tenant, { kind: "person", id: await person(`Synthetic near ${n}`) });
+    const both = [await person("Synthetic first"), await person("Synthetic second")];
+    const results = await Promise.allSettled(both.map((id) => pinToHome(f.db, people.member, people.tenant, { kind: "person", id })));
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await listHomePins(f.db, people.member, people.tenant)).toHaveLength(maxHomePins);
+  }, 60_000);
+
   it("puts the person's pins and Home choices in Download my data", async () => {
     await saveHomeFavorites(f.db, people.member, people.tenant, { hiddenGroups: ["recent"] });
     const data = await withUser(f.db, people.member, async (tx) => (await tx.execute<{ v: unknown }>(sql`select public.account_export() v`)).rows[0].v);
