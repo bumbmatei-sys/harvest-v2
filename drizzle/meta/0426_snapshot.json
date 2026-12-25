@@ -1,6 +1,6 @@
 {
-  "id": "8e2b742b-4ed4-42a0-ad20-0e5888adadfe",
-  "prevId": "22ac45a6-7d7c-4b1d-88e8-7744c828c82a",
+  "id": "4ed9df19-b9e9-4002-8f34-ea175e998c4c",
+  "prevId": "6e736bfc-4873-4969-9896-12cce0578d2c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12237,6 +12237,19 @@
         },
         "about_photo_id": {
           "name": "about_photo_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sample_file_ids": {
+          "name": "sample_file_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY[]::uuid[]"
+        },
+        "sample_source_id": {
+          "name": "sample_source_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -36589,6 +36602,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "page_count": {
+          "name": "page_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -36752,6 +36771,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "files_page_count": {
+          "name": "files_page_count",
+          "value": "\"files\".\"page_count\" between 1 and 100000"
+        },
         "files_size": {
           "name": "files_size",
           "value": "\"files\".\"size\" BETWEEN 1 AND (case when \"files\".\"social_upload\" then 4000000000 else 10485760 end)"
@@ -36762,7 +36785,7 @@
         },
         "files_status": {
           "name": "files_status",
-          "value": "\"files\".\"status\" IN ('pending', 'uploaded', 'quarantined', 'ready')"
+          "value": "\"files\".\"status\" IN ('pending', 'uploaded', 'quarantined', 'ready', 'sample')"
         },
         "files_visibility": {
           "name": "files_visibility",
@@ -47097,6 +47120,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "email_hint": {
+          "name": "email_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -52985,10 +53014,31 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {
+        "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk": {
+          "name": "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk",
+          "tableFrom": "service_shared_parts",
+          "tableTo": "files",
+          "columnsFrom": [
+            "tenant_id",
+            "file_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "service_shared_parts_tenant_id_service_id_services_tenant_id_id_fk": {
           "name": "service_shared_parts_tenant_id_service_id_services_tenant_id_id_fk",
           "tableFrom": "service_shared_parts",

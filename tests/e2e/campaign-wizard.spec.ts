@@ -516,11 +516,9 @@ test("teams and tools: invitations by member and by email are pending until acce
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(heading(page, "Project Features")).toBeVisible();
     await expect(page.getByText("Which tools would you like to enable?")).toBeVisible();
-    await expect(page.getByRole("switch")).toHaveCount(18);
+    await expect(page.getByRole("switch")).toHaveCount(17);
     await expect(page.getByRole("switch", { name: "Enable Tasks" })).toBeChecked();
-    await expect(page.getByRole("switch", { name: "Enable AI copilot" })).toBeDisabled();
-    await expect(page.getByRole("switch", { name: "Enable AI copilot" })).not.toBeChecked();
-    await expect(page.getByText("Coming later")).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Enable AI copilot" })).toHaveCount(0);
     await expect(page.getByText("Recommended")).toHaveCount(17);
     await shoot(page, "step-5-tools");
     await expectAccessible(page);

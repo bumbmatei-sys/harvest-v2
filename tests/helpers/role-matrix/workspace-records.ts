@@ -353,6 +353,8 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   row("/services", "POST", p("members:write", 403), 200, { title: "Synthetic matrix service", startsAt: "2027-01-03T09:00:00.000Z", from: null }),
   { ...row("/services/[serviceId]", "GET", p("members:write", 403), 200), prepare: service() } as MatrixCase<Records>,
   { ...row("/services/[serviceId]", "PUT", p("members:write", 403), 409), prepare: service({ title: "Synthetic", startsAt: "2027-01-03T09:00:00.000Z", arriveMinutes: 45, version: 999, parts: [] }) } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]/event", "GET", p("members:write", 403), 200), prepare: service() } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]/event", "PUT", p("members:write", 403), 200), prepare: service({ eventId: null }) } as MatrixCase<Records>,
   { ...row("/services/[serviceId]/share", "POST", p("members:write", 403), 409), prepare: service({ version: 999 }) } as MatrixCase<Records>,
   { ...row("/services/[serviceId]", "DELETE", p("members:write", 403), 200), prepare: service() } as MatrixCase<Records>,
   { ...row("/service-orders", "POST", p("members:write", 403), 200), prepare: async (fixture: MatrixFixture) => ({ body: { name: "Synthetic order", serviceId: await seedService(fixture) } }) } as MatrixCase<Records>,

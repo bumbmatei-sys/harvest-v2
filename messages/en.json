@@ -228,7 +228,7 @@
     "donations": "Donations",
     "fundraising": "Fundraising",
     "pledges": "Pledges",
-    "donors": "Donors",
+    "donors": "Givers",
     "funds": "Funds",
     "givingPage": "Giving page",
     "ads": "Ads",
@@ -236,7 +236,7 @@
     "courses": "Courses",
     "coaching": "Coaching",
     "coupons": "Coupons",
-    "newsletterCampaigns": "Campaigns",
+    "newsletterCampaigns": "Newsletter",
     "audience": "Audience",
     "signupForms": "Sign-up forms",
     "newsletterAnalytics": "Analytics",
@@ -306,7 +306,7 @@
       "fundraiser": "Set a fundraising goal",
       "expense": "Track ministry spending",
       "socialPost": "Prepare a post for your audience",
-      "newsletter": "Write an email campaign",
+      "newsletter": "Write an email newsletter",
       "automation": "Send emails automatically",
       "article": "Write and publish an article",
       "linkInBio": "Build your page",
@@ -361,7 +361,7 @@
     "pinUndo": "Undo",
     "pinFailed": "Could not change the pin. Try again.",
     "phoneActivity": "Activity",
-    "volunteersRota": "Rota",
+    "volunteersRota": "Volunteers",
     "volunteersTeams": "Teams",
     "volunteersRequests": "Requests",
     "volunteersAvailability": "Availability",
@@ -504,8 +504,8 @@
     "navPipelines": "Pipelines",
     "navYourListings": "Your listings",
     "services": "Services",
-    "privacyRequests": "Privacy requests",
-    "newsletters": "Newsletters"
+    "newsletters": "Newsletters",
+    "privacyRequests": "Privacy requests"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -995,11 +995,13 @@
       "unavailable": "Plan unavailable"
     },
     "dialog": {
-      "title": "Limit reached",
-      "description": "Your ministry’s plan allows {limit} {meter}.",
+      "title": "You've reached your limit",
       "seePlans": "See plans",
-      "notNow": "Not now",
-      "askOwner": "Ask a ministry owner to review the plan."
+      "askOwner": "Ask an owner",
+      "used": "{used} of {limit}",
+      "removeAccount": "Remove an account",
+      "removeMember": "Remove a member",
+      "close": "Close"
     },
     "pair": "{first} · {second}",
     "percent": "{value}%",
@@ -1018,7 +1020,9 @@
       "content": "{count, number} events, courses, forms and products",
       "contentUnlimited": "Unlimited events, courses and forms",
       "newsletter": "{count, number} newsletter emails a month",
-      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations"
+      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations",
+      "websiteSoon": "Website builder: Coming soon",
+      "domainSoon": "Custom domain: Coming soon"
     },
     "interval": {
       "label": "Billing",
@@ -1062,7 +1066,7 @@
     }
   },
   "Errors": {
-    "thisProjectIsArchived": "This project is archived. Restore it to make changes.",
+    "thisProjectIsArchived": "This list is archived. Bring it back to make changes.",
     "communityDraftLimit": "This ministry has reached its community limit.",
     "inviteInvalid": "This invitation isn't valid for your account.",
     "communityJoinUnavailable": "You can't join this community right now.",
@@ -1216,11 +1220,11 @@
     "thisNoteIsNotAvailable": "This note is not available.",
     "theAssigneeMustBeAWorkspaceMember": "The assignee must be a member of this ministry.",
     "checkTheTaskDetails": "Check the task details.",
-    "thisProjectIsNotAvailable": "This project is not available in this ministry.",
-    "restoreTheProjectToAddTasks": "This project is archived. Restore it to add or move tasks into it.",
-    "aProjectWithThisNameExists": "A project with this name already exists.",
-    "projectLimitReached": "A ministry can have up to 100 active projects. Archive one first.",
-    "checkTheProjectDetails": "Check the project name and color.",
+    "thisProjectIsNotAvailable": "This task list is not available in this ministry.",
+    "restoreTheProjectToAddTasks": "This list is archived. Bring it back to add or move tasks into it.",
+    "aProjectWithThisNameExists": "A list with this name already exists.",
+    "projectLimitReached": "A ministry can have up to 100 task lists. Archive one first.",
+    "checkTheProjectDetails": "Check the list name and color.",
     "theNextOccurrenceIsOpen": "The next occurrence of this repeating task is already open. Complete or archive it first.",
     "tooManySubtasks": "A task can have up to 50 subtasks.",
     "checkTheCalendarRange": "Choose a range of up to 62 days.",
@@ -1308,7 +1312,8 @@
     "closeMinistryName": "Type the ministry’s name exactly as shown.",
     "communityArchived": "This community is archived.",
     "inviteAgainLater": "This invitation cannot be sent again yet.",
-    "eventNotPutBack": "This event can’t be put back."
+    "eventNotPutBack": "This event can’t be put back.",
+    "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -2068,6 +2073,32 @@
     "removedStage": "Removed"
   },
   "Tasks": {
+    "lists": {
+      "title": "Task lists",
+      "new": "New list",
+      "newTitle": "New list",
+      "editTitle": "Edit list",
+      "edit": "Edit list",
+      "name": "Name",
+      "color": "Color",
+      "create": "Create",
+      "save": "Save",
+      "archive": "Archive list",
+      "restore": "Bring back",
+      "created": "List created",
+      "saved": "Saved",
+      "archivedDone": "List archived",
+      "restored": "List brought back",
+      "archived": "Archived",
+      "empty": "No task lists yet",
+      "openCount": "{count} open",
+      "doneCount": "{count} done",
+      "colors": {
+        "green": "Green",
+        "blue": "Blue",
+        "violet": "Violet"
+      }
+    },
     "subtasks": "Subtasks",
     "addSubtask": "Add subtask",
     "subtaskNumber": "Subtask {number}",
@@ -2698,7 +2729,28 @@
       "description": "Description",
       "people": "People",
       "sources": "Sources",
-      "kinds": "Kind of person"
+      "kinds": "Kind of person",
+      "project": "Project",
+      "projectStatus": "Project status",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "task": "Task",
+      "taskStatus": "Task status",
+      "priority": "Priority",
+      "due": "Due",
+      "assignee": "Assigned to",
+      "list": "List",
+      "event": "Event",
+      "starts": "Starts",
+      "ends": "Ends",
+      "eventStatus": "Event status",
+      "person": "Person",
+      "response": "Response",
+      "seat": "Seat",
+      "form": "Form",
+      "submitted": "Submitted",
+      "question": "Question",
+      "answer": "Answer"
     },
     "export": "Export",
     "exportTitle": "Export {list}",
@@ -2711,7 +2763,24 @@
     "safety": "Erased people are never included. A leading apostrophe is added before cells that start with =, +, - or @ (including the fullwidth versions ＝, ＋, － and ＠), even after leading whitespace, or that start with a tab or carriage return, so spreadsheets show them as text.",
     "download": "Download CSV",
     "close": "Close",
-    "sourcesIncluded": "The Sources column is included because it is shown in this view."
+    "sourcesIncluded": "The Sources column is included because it is shown in this view.",
+    "values": {
+      "project": {
+        "draft": "Draft",
+        "active": "Active",
+        "archived": "Archived"
+      },
+      "task": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "done": "Done"
+      },
+      "event": {
+        "draft": "Draft",
+        "published": "Published",
+        "cancelled": "Cancelled"
+      }
+    }
   },
   "Merge": {
     "merge": "Merge…",
@@ -2946,11 +3015,11 @@
       "newsletter": "Link newsletter sign-ups."
     },
     "status": {
-      "granted": "Opted in",
+      "granted": "Said yes",
       "withdrawn": "Withdrawn",
-      "none": "No opt-in"
+      "none": "Nothing recorded"
     },
-    "grantedOn": "Opted in {date} · {source}",
+    "grantedOn": "Said yes {date} · {source}",
     "withdrawnOn": "Withdrawn {date} · {source}",
     "unknownSource": "source not recorded",
     "recordOptIn": "Record permission",
@@ -2959,7 +3028,7 @@
     "recordWithdrawalFor": "Record no for {purpose}",
     "logActivity": "Log activity",
     "logActivityTitle": "Log activity for this person",
-    "logActivityDescription": "Link a message from a connected channel, a form or another touchpoint. It is saved only if the person opted in to the purpose you choose.",
+    "logActivityDescription": "Link a message from a connected channel, a form or another touchpoint. It is saved only if the person said yes to the purpose you choose.",
     "source": "Source",
     "kind": "What happened",
     "purpose": "Purpose",
@@ -2980,7 +3049,7 @@
       "visit": "Visit",
       "other": "Other"
     },
-    "purposeFieldHelp": "The opt-in this activity relies on.",
+    "purposeFieldHelp": "The permission this activity relies on.",
     "whenHelp": "{zone} time.",
     "chooseAValidTime": "Choose a time that exists in {zone}.",
     "summary": "Summary",
@@ -2992,10 +3061,11 @@
     "save": "Link activity",
     "saving": "Saving…",
     "notStored": {
-      "consent_missing": "Nothing was saved: this person has no {purpose} opt-in. Record their opt-in first.",
-      "consent_withdrawn": "Nothing was saved: this person withdrew their {purpose} opt-in.",
+      "consent_missing": "Nothing was saved: there is no yes from this person for {purpose}. Record their permission first.",
+      "consent_withdrawn": "Nothing was saved: this person said no to {purpose}.",
       "no_match": "Nothing was saved: no person matches these details."
-    }
+    },
+    "stillOff": "Still off: they said no{channel, select, email { by email} sms { by text message} social { by social message} other {}} on {date} · {source}"
   },
   "ConnectLinks": {
     "pageTitle": "QR codes and short links",
@@ -3641,13 +3711,13 @@
       "samplePhone": "+1 555 0100"
     },
     "permission": {
-      "granted": "Opted in",
+      "granted": "Said yes",
       "withdrawn": "Withdrawn",
-      "none": "No opt-in",
+      "none": "Nothing recorded",
       "labelGranted": "Example purpose, granted",
       "labelWithdrawn": "Example purpose, withdrawn",
       "labelNone": "Example purpose, nothing recorded",
-      "meta": "Opted in 1 Jan 2026 · example source",
+      "meta": "Said yes 1 Jan 2026 · example source",
       "action": "Record withdrawal",
       "actionLabel": "Record withdrawal for the example purpose",
       "help": "One line of help text.",
@@ -5096,7 +5166,8 @@
     },
     "reportedWhen": "{reason}, reported {when}",
     "openCount": "Open, {count}",
-    "done": "Done"
+    "done": "Done",
+    "emptyDone": "Nothing decided yet"
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
@@ -5533,7 +5604,8 @@
     "hoursBefore": "{count, plural, one {# hour before} other {# hours before}}",
     "minutesBefore": "{count, plural, one {# minute before} other {# minutes before}}",
     "calendar": "Calendar",
-    "change": "Change answer"
+    "change": "Change answer",
+    "from": "From {name}"
   },
   "PublicEvent": {
     "free": "Free",
@@ -5900,7 +5972,8 @@
       "chooseATime": "Choose a time",
       "saveFailed": "Couldn't save",
       "tryAgain": "Try again",
-      "timePassed": "That time has passed"
+      "timePassed": "That time has passed",
+      "sentForApproval": "Sent for approval."
     },
     "destination": {
       "unavailableOn": "Not available on {platform}",
@@ -6163,7 +6236,11 @@
       "accounts": "Social accounts",
       "scheduleFilter": "Posting schedule",
       "allSchedules": "All schedules",
-      "back": "Back"
+      "back": "Back",
+      "noTime": "No time yet",
+      "notWaiting": "That post is no longer waiting.",
+      "nothingWaiting": "Nothing is waiting.",
+      "showMore": "Show more"
     },
     "accounts": {
       "title": "Social accounts",
@@ -6286,7 +6363,8 @@
       "PROVIDER_AUTH": "The account needs to be reconnected.",
       "INVALID_PLANNER_RANGE": "That date range is not available.",
       "MEDIA_UPLOAD_NOT_AVAILABLE": "The upload could not be checked.",
-      "MEDIA_INSPECTOR_UNAVAILABLE": "Media checking is not available yet."
+      "MEDIA_INSPECTOR_UNAVAILABLE": "Media checking is not available yet.",
+      "APPROVAL_REQUIRED": "This post needs approval first."
     },
     "options": {
       "appliesTo": "Applies to",
@@ -6424,6 +6502,16 @@
     "count": {
       "of": "{used} of {limit}",
       "over": "{over} too long"
+    },
+    "approval": {
+      "send": "Send for approval",
+      "canApprove": "Can approve",
+      "teammate": "Teammate",
+      "waits": "The post waits until one of them says yes.",
+      "nobody": "Ask an owner to choose who can approve.",
+      "setting": "Posts need approval",
+      "settingFailed": "Could not save. Try again.",
+      "waitsOne": "The post waits until {name} says yes."
     }
   },
   "SocialAutoDm": {
@@ -7401,7 +7489,9 @@
       "transferBody": "{name} must accept before ownership changes.",
       "transferConfirm": "Send request",
       "sent": "Transfer request sent",
-      "ownershipNote": "The current owner keeps control until the recipient accepts."
+      "ownershipNote": "The current owner keeps control until the recipient accepts.",
+      "reauth": "For your security, sign in again before handing over the ministry.",
+      "signInAgain": "Sign in again"
     },
     "ministry": {
       "loadFailed": "Could not load the ministry profile.",
@@ -7725,7 +7815,9 @@
       "modules/files": "Files",
       "modules/website": "Website",
       "ministry/church": "Church profile",
-      "ministry/automatic": "Automatic steps"
+      "ministry/automatic": "Automatic steps",
+      "privacy/blocked": "Blocked people",
+      "security/devices": "Signed-in devices"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -7906,7 +7998,9 @@
         "data/danger": "danger zone transfer ownership export delete",
         "help/soon": "coming soon",
         "ministry/church": "church profile pastor services denomination public",
-        "ministry/automatic": "automatic steps automation follow-up task report draft stop"
+        "ministry/automatic": "automatic steps automation follow-up task report draft stop",
+        "privacy/blocked": "blocked people unblock messages",
+        "security/devices": "signed in devices sessions browser phone computer sign out"
       },
       "results": "Matching settings"
     },
@@ -7965,7 +8059,10 @@
         "payments": "Payments",
         "accounts": "Accounts",
         "identity": "Identity"
-      }
+      },
+      "exportProjects": "Export projects",
+      "exportEvents": "Export events",
+      "exportAnswers": "Export form answers"
     },
     "rootRows": {
       "ministry": "Ministry details",
@@ -8073,7 +8170,6 @@
       "profileVisibility": "Personal profile visibility",
       "whoMessages": "Who can message you",
       "sessions": "Active sessions",
-      "exportMinistry": "Export ministry data",
       "recentlyDeleted": "Recently deleted",
       "flagInactive": "Flag inactive CRM records",
       "servingProfile": "Serving profile",
@@ -8206,6 +8302,25 @@
       "harvestBranding": "Show Harvest branding",
       "publicIdentity": "Public identity",
       "branding": "Branding"
+    },
+    "blocked": {
+      "empty": "You haven't blocked anyone.",
+      "unblock": "Unblock",
+      "unblockName": "Unblock {name} in {community}"
+    },
+    "devices": {
+      "thisDevice": "This device",
+      "otherDevices": "Other devices",
+      "activeNow": "Active now",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "unknown": "Unknown device",
+      "signOut": "Sign out",
+      "signOutName": "Sign out {device}",
+      "signOutOthers": "Sign out everywhere else",
+      "confirmTitle": "Sign out everywhere else?",
+      "confirm": "Sign out",
+      "cancel": "Cancel"
     }
   },
   "MembersSettings": {
@@ -10146,13 +10261,13 @@
     "templatesNeedEditor": "Only people who can edit this document can add a template."
   },
   "NewsletterCampaigns": {
-    "pageTitle": "Campaigns",
-    "heading": "Campaigns",
-    "newCampaign": "New campaign",
+    "pageTitle": "Newsletter",
+    "heading": "Newsletter",
+    "newCampaign": "New newsletter",
     "startFromTemplate": "Start from a template",
     "blank": "Blank",
     "blankHint": "Start with an empty email.",
-    "search": "Search campaigns",
+    "search": "Search newsletters",
     "sort": "Sort",
     "sortName": "Name",
     "sortStatus": "Status",
@@ -10166,10 +10281,10 @@
     "duplicate": "Duplicate",
     "menu": "Actions for {name}",
     "notScheduled": "Not scheduled",
-    "emptyTitle": "No campaigns yet",
+    "emptyTitle": "No newsletters yet",
     "emptyBody": "Pick a template above to write your first email.",
-    "noMatch": "No campaigns match your search",
-    "createFailed": "Could not create the campaign.",
+    "noMatch": "No newsletters match your search",
+    "createFailed": "Could not create the newsletter.",
     "pickTemplate": "Choose a template",
     "pickTemplateReplace": "Replace the email with this template? Your current blocks will be lost.",
     "useTemplate": "Use {name}",
@@ -10238,12 +10353,12 @@
       "cover": "Cover image"
     },
     "editor": {
-      "breadcrumb": "Campaigns",
+      "breadcrumb": "Newsletter",
       "write": "Write",
       "send": "Send",
-      "steps": "Campaign steps",
+      "steps": "Newsletter steps",
       "preview": "Preview",
-      "name": "Campaign name",
+      "name": "Newsletter name",
       "subject": "Subject",
       "previewText": "Preview text",
       "saving": "Saving",
@@ -10281,7 +10396,7 @@
       "dndOver": "{label} is over position {position} of {total}.",
       "dndEnd": "{label} dropped at position {position} of {total}.",
       "dndCancel": "Cancelled. {label} stays where it was.",
-      "back": "Back to campaigns",
+      "back": "Back to newsletters",
       "draft": "Draft",
       "insertField": "Insert {field}",
       "coverTitle": "Cover image",
@@ -10354,7 +10469,7 @@
       "linkOne": "Website",
       "linkTwo": "Watch",
       "note": "With gratitude,\n'{{ministryName}}'",
-      "name": "Untitled campaign",
+      "name": "Untitled newsletter",
       "subject": "Subject"
     },
     "design": {
@@ -10455,7 +10570,7 @@
     "preview": {
       "firstName": "Ana"
     },
-    "viewOnly": "Only owners and admins can write campaigns.",
+    "viewOnly": "Only owners and admins can write newsletters.",
     "analytics": "Analytics",
     "images": {
       "label": "Image",
@@ -10642,15 +10757,16 @@
     },
     "phone": {
       "more": "More actions",
-      "show": "Show campaigns",
+      "show": "Show newsletters",
       "chips": {
         "all": "All",
         "draft": "Draft",
         "scheduled": "Scheduled",
-        "sent": "Sent"
+        "sent": "Sent",
+        "drafts": "Drafts"
       },
-      "count": "{count, plural, one {# campaign} other {# campaigns}}",
-      "search": "Search newsletter…"
+      "count": "{count, plural, one {# newsletter} other {# newsletters}}",
+      "search": "Search newsletters"
     },
     "one": {
       "title": "Newsletter",
@@ -10901,7 +11017,7 @@
     "noAccess": "Only ministry owners and admins can see newsletter analytics.",
     "rateOfSent": "{rate}% of sent",
     "tiles": {
-      "campaigns": "Campaigns",
+      "campaigns": "Newsletters",
       "sent": "Sent",
       "delivered": "Delivered",
       "bounced": "Bounced",
@@ -10912,7 +11028,8 @@
     },
     "empty": {
       "title": "No sends yet",
-      "description": "Sending is off, so there is nothing to report. Figures appear here after the first campaign goes out."
+      "description": "Nothing was sent in this period.",
+      "action": "New newsletter"
     },
     "daily": {
       "title": "Daily activity",
@@ -10920,10 +11037,10 @@
       "day": "Day"
     },
     "table": {
-      "title": "Campaigns",
-      "campaign": "Campaign",
+      "title": "Newsletters",
+      "campaign": "Newsletter",
       "status": "Status",
-      "truncated": "Showing the {count} most recent campaigns."
+      "truncated": "Showing the {count} most recent newsletters."
     },
     "audience": {
       "title": "Audience now",
@@ -10942,15 +11059,15 @@
     },
     "footer": "Last {days} days, {start} to {end}, UTC. Figures are indicative: they come from mail provider reports and can arrive late. {clicks} Groups under 5 are not shown.",
     "back": "Analytics",
-    "openCampaign": "Open campaign",
+    "openCampaign": "Open newsletter",
     "notSent": {
       "title": "Not sent yet",
-      "description": "This campaign has not been sent, so there is nothing to report."
+      "description": "This newsletter has not been sent, so there is nothing to report."
     },
     "campaign": {
       "sinceSend": "Since send",
       "outcomeDay": "Each outcome on the day it was recorded.",
-      "outcomeCaption": "Campaign outcomes by the day they were recorded (UTC)",
+      "outcomeCaption": "Newsletter outcomes by the day they were recorded (UTC)",
       "archivedNote": "Each outcome on the day it was recorded. Records older than 90 days keep only totals, so their outcomes are not in this chart.",
       "statusTitle": "Delivery status",
       "statusCaption": "Delivery status counts",
@@ -11078,6 +11195,22 @@
       "subject": "Confirm your sign-up to {ministry}",
       "body": "Confirm your sign-up to {ministry} ({form}) with this link: {link}",
       "fallbackMinistry": "the ministry"
+    },
+    "unsubscribe": {
+      "pageTitle": "Stop emails",
+      "title": "Stop these emails?",
+      "thisList": "This newsletter",
+      "everything": "Everything from {ministry}",
+      "button": "Unsubscribe",
+      "doneTitle": "You're unsubscribed",
+      "doneList": "You won't get {list} any more.",
+      "doneAll": "You won't get emails from {ministry} any more.",
+      "visit": "Visit {ministry}",
+      "again": "Subscribe again",
+      "failed": "Could not unsubscribe. Try again.",
+      "goneTitle": "This link no longer works",
+      "goneBody": "It was already used or is too old. Use the link in a newer email.",
+      "home": "Go to the home page"
     }
   },
   "ComponentsTimeZoneCombobox": {
@@ -11359,7 +11492,6 @@
     },
     "tools": {
       "recommended": "Recommended",
-      "comingLater": "Coming later",
       "toggle": "Enable {name}"
     },
     "review": {
@@ -11729,7 +11861,16 @@
       "courseNew": "New course",
       "courseGone": "No longer open to visitors",
       "courseAdd": "{count, plural, =0 {Done} one {Add # item} other {Add # items}}",
-      "stream": "Livestream"
+      "stream": "Livestream",
+      "pdfs": "Public PDFs",
+      "pdfWhich": "Which PDFs",
+      "pdfPick": "Choose PDFs",
+      "pdfSearch": "Search PDFs",
+      "pdfNew": "Upload PDF",
+      "pdfGone": "No longer public",
+      "pdfAdd": "{count, plural, =0 {Done} one {Add # PDF} other {Add # PDFs}}",
+      "pdfOnPage": "PDFs on your page",
+      "pdfAddFile": "Add a PDF"
     },
     "design": {
       "heading": "Design",
@@ -11899,7 +12040,11 @@
       "join": "Join",
       "liveNow": "Live now",
       "watch": "Watch",
-      "streamLabel": "Livestream"
+      "streamLabel": "Livestream",
+      "pdfLine": "PDF · {size}",
+      "noPdfs": "Nothing to show yet.",
+      "pdfsTitle": "PDFs and ebooks",
+      "pdfPages": "PDF · {count, plural, one {# page} other {# pages}}"
     },
     "mode": {
       "unavailable": "Your page is not available in this environment."
@@ -12207,7 +12352,7 @@
   },
   "WebsiteHub": {
     "searchPages": "Search pages…",
-    "givingPages": "Giving pages",
+    "givingPages": "Fundraiser pages",
     "eventPages": "Event pages",
     "qrPages": "QR landing pages",
     "pageCount": "{count, plural, one {# published page} other {# published pages}}",
@@ -12219,7 +12364,8 @@
     "viewPage": "View public page",
     "views": "Website views",
     "noMatch": "Nothing matches",
-    "more": "More actions"
+    "more": "More actions",
+    "givePage": "Your giving page"
   },
   "ContentList": {
     "title": "Content",
@@ -12500,7 +12646,13 @@
         "showNamed": "Show review by {name}",
         "hidden": "Hidden",
         "visible": "Visible",
-        "learner": "Learner"
+        "learner": "Learner",
+        "lookInside": "Look inside",
+        "lookInsideChanged": "Turned off because the file changed.",
+        "lookInsideFailed": "The pages could not be made. Try again.",
+        "lookInsidePage": "Page {page}",
+        "lookInsideShow": "{count, plural, one {Show this page} other {Show these # pages}}",
+        "lookInsideShort": "This file needs at least 3 pages."
       },
       "imagesTitle": "Images",
       "statusTitle": "Status",
@@ -12820,7 +12972,7 @@
     },
     "empty": {
       "noAccountsTitle": "No ad accounts yet",
-      "noAccounts": "Find the ad accounts reachable through your connected social accounts.",
+      "noAccounts": "Connect an account to start.",
       "find": "Find ad accounts",
       "finding": "Looking",
       "connect": "Connect social accounts",
@@ -14828,15 +14980,17 @@
     "characterCount": "{count}/{max}",
     "moreActions": "More actions",
     "phoneAll": "All",
-    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
+    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
+    "pledges": "Pledges"
   },
   "Volunteers": {
     "title": "Volunteers",
     "tabsLabel": "Volunteer views",
     "tabs": {
-      "rota": "Rota",
+      "rota": "Shifts",
       "teams": "Teams",
       "requests": "Requests",
+      "requestsCount": "Requests, {count}",
       "availability": "Away"
     },
     "newShift": "New shift",
@@ -14909,6 +15063,7 @@
       "remind": "Send a reminder",
       "reminderSent": "Reminder sent",
       "coming": "Coming",
+      "missing": "{count} missing",
       "asked": "Asked",
       "cannot": "Can't serve",
       "personActions": "{name}, actions",
@@ -16319,7 +16474,8 @@
       "learner": "Learner",
       "ratingOf": "{value} out of {max}",
       "noRating": "No rating selected",
-      "loadMore": "Load more"
+      "loadMore": "Load more",
+      "helps": "Helps others decide"
     },
     "about": {
       "eyebrow": "About the creator",
@@ -16345,7 +16501,9 @@
       "show": "Show image {index} of {count}",
       "cover": "Cover",
       "photo": "Photo of the creator"
-    }
+    },
+    "lookInside": "Look inside",
+    "lookInsidePage": "Page {page}"
   },
   "Carousel": {
     "previous": "Previous slide",
@@ -17064,6 +17222,13 @@
     "anonymous": "Anonymous",
     "showList": "Show",
     "chipAll": "All",
+    "chipMonth": "This month",
+    "chipRecurring": "Recurring",
+    "totals": {
+      "thisMonth": "This month",
+      "thisYear": "This year",
+      "everyMonth": "Every month"
+    },
     "chipRecent": "Recent",
     "phoneSearch": "Search giving…",
     "export": {
@@ -17092,8 +17257,7 @@
       "amount": "Amount",
       "status": "Status",
       "actions": "Actions",
-      "donor": "Donor",
-      "method": "Method"
+      "donor": "Donor"
     },
     "general": "General",
     "fundraisingGift": "Fundraising campaign",
@@ -17339,7 +17503,12 @@
       "recordGift": "Record gift",
       "withDate": " · {date}"
     },
-    "receiptAction": "Receipt"
+    "receiptAction": "Receipt",
+    "voided": "Voided",
+    "sort": "Sort",
+    "sortDate": "By gift date",
+    "sortAdded": "Last added",
+    "givers": "Givers"
   },
   "CommunityLive": {
     "back": "Back",
@@ -17756,11 +17925,11 @@
       "noChange": "No change yet",
       "lastDays": "Last {days} days",
       "growth": "Audience growth",
-      "recent": "Recent campaigns",
+      "recent": "Recent newsletters",
       "seeAll": "See all",
       "noneTitle": "Nothing sent yet",
-      "none": "Sent campaigns show up here.",
-      "write": "Write a campaign",
+      "none": "Sent newsletters show up here.",
+      "write": "Write a newsletter",
       "recentMeta": "{sent} sent · {clicks} clicks",
       "hidden": "Fewer than 5",
       "noGrowth": "No audience figures for this range yet."
@@ -18411,6 +18580,7 @@
       "comments": "{count, plural, one {# comment} other {# comments}}"
     },
     "products": {
+      "empty": "No products yet",
       "title": "Products",
       "manage": "Manage",
       "subtitle": "Learn and grow with {name}.",
@@ -19044,6 +19214,8 @@
     "capacity": "Capacity",
     "project": "Project",
     "noProject": "No project",
+    "list": "List",
+    "noList": "No list",
     "communityTitle": "New community",
     "whoCanJoin": "Who can join",
     "join": {
@@ -19822,7 +19994,8 @@
     "others": "{count, plural, one {# other} other {# others}}",
     "inKey": "in {key}",
     "minutes": "{count} min",
-    "change": "Change"
+    "change": "Change",
+    "openFile": "Open {name}"
   },
   "Accessibility": {
     "step_free": "Step-free entrance",
@@ -20079,7 +20252,7 @@
     "noTeam": "No team",
     "songKey": "Key",
     "note": "Note",
-    "teamCanSee": "Team can see this",
+    "teamCanSee": "Team can see the note",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "removePart": "Remove",
@@ -20134,7 +20307,15 @@
     "reachNotice": "Get a notice",
     "reachServing": "See it under Serving",
     "reachNone": "Can't see it (no account)",
-    "reachNobody": "Nobody has been asked yet."
+    "reachNobody": "Nobody has been asked yet.",
+    "file": "File",
+    "addFile": "Add a file",
+    "removeFile": "Remove the file",
+    "linkEvent": "Link an event",
+    "eventLine": "Event: {title}, {day}",
+    "eventChoice": "{title}, {day}",
+    "noEvent": "No event",
+    "linkedServices": "Services"
   },
   "HostedForm": {
     "pageTitle": "Form",
@@ -20386,6 +20567,62 @@
     "open": "Open community",
     "memberNotice": "This community is archived. You can read it, but nobody can post."
   },
+  "GivingPeople": {
+    "pledges": {
+      "title": "Pledges",
+      "back": "Fundraising",
+      "new": "New pledge",
+      "empty": "No pledges yet",
+      "stillOpen": "Still open",
+      "received": "{received} of {promised} received",
+      "show": "Show",
+      "open": "Open",
+      "late": "Late",
+      "lateCount": "Late, {count}",
+      "done": "Done",
+      "none": "Nothing here",
+      "noName": "No name",
+      "lineDue": "{fundraising}, by {date}",
+      "lineLate": "{fundraising}, {days, plural, one {# day} other {# days}} late",
+      "left": "{amount} left",
+      "paid": "Given",
+      "cancelled": "Cancelled",
+      "pledged": "Pledged",
+      "given": "Given",
+      "openFundraising": "Open fundraiser",
+      "openPerson": "Open person",
+      "accept": "Accept pledge",
+      "cancel": "Cancel pledge",
+      "fundraising": "Fundraiser",
+      "person": "Person",
+      "choosePerson": "Choose a person",
+      "searchPeople": "Search people",
+      "noneFound": "Nobody found",
+      "orName": "Or type a name",
+      "amount": "Amount",
+      "by": "Expected by",
+      "checkAmount": "Check the amount.",
+      "add": "Add",
+      "newFundraiser": "New fundraiser",
+      "clearPerson": "Clear person"
+    },
+    "givers": {
+      "title": "Givers",
+      "back": "Gifts",
+      "empty": "No givers this year",
+      "search": "Search givers",
+      "show": "Show",
+      "all": "All",
+      "recurring": "Recurring",
+      "first": "First gift",
+      "noMatch": "No givers match",
+      "noName": "No name",
+      "everyMonth": "Every month",
+      "firstGift": "First gift on {date}",
+      "gifts": "{count, plural, one {# gift} other {# gifts}}, last on {date}",
+      "recordGift": "Record gift"
+    }
+  },
   "Privacy": {
     "title": "Privacy requests",
     "back": "Back to People",
@@ -20487,13 +20724,33 @@
       "plan": "At the plan"
     },
     "created": "Ministries created",
-    "firstDone": "Reached Next steps",
-    "nextDone": "Finished Next steps",
     "hid": "Hid the list",
     "steps": "Steps done",
     "people": "People",
     "accounts": "Accounts",
     "finished": "Profile finished",
     "skipped": "Profile skipped"
+  },
+  "ProductPage": {
+    "ebook": "Ebook",
+    "resource": "Resource",
+    "ebookBy": "Ebook by {name}",
+    "by": "By {name}",
+    "author": "By",
+    "about": "About this",
+    "shareTitle": "Share this page",
+    "type": "{mime, select, pdf {PDF} image {Picture} other {Text}}",
+    "files": "files",
+    "fileCount": "{count, plural, one {# file} other {# files}}",
+    "checkReader": "Read it in Harvest",
+    "checkOffline": "Keep it for offline reading",
+    "get": "Get it for free",
+    "signIn": "Sign in to get it for free",
+    "inLibrary": "It is in your Library",
+    "yours": "Yours to keep",
+    "readNow": "Read now",
+    "samePeople": "From the same people",
+    "share": "Share",
+    "savedLine": "{line}, saved offline"
   }
 }

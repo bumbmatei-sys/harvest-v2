@@ -2,8 +2,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations, useFormatter } from "next-intl";
-import { Bell, Check, ChevronDown } from "lucide-react";
-import { usePlanLines } from "@/components/plan/plan-lines";
+import { Bell, Check, ChevronDown, Clock } from "lucide-react";
+import { usePlanLines, useSoonLine } from "@/components/plan/plan-lines";
 import { IntervalSwitch, useDollars, usePlanPrice } from "@/components/plan/plan-price";
 import { usePlanUsage } from "@/components/plan/use-plan-usage";
 import { useAmount } from "@/components/plan/use-allowance";
@@ -87,6 +87,7 @@ function Meter({ usage }: { usage: MeterUsageView }) {
 
 function Plans({ tenantId, current, interval, onInterval }: { tenantId: string; current: PlanId; interval: BillingInterval; onInterval: (interval: BillingInterval) => void }) {
   const t = useTranslations("Plans"), forPlan = useTranslations("Plans.for"), lines = usePlanLines(), price = usePlanPrice(interval), request = useRequest();
+  const soon = useSoonLine();
   const [open, setOpen] = useState<PlanId | null>(null), [wish, setWish] = useState<PaidPlanId | null>(null);
   // Once someone has tapped, the answer to the first read is older than what is on screen.
   const tapped = useRef(false);
@@ -134,7 +135,9 @@ function Plans({ tenantId, current, interval, onInterval }: { tenantId: string; 
           </button>
           {expanded && <div id={`plan-${id}`} className="px-4 pb-4 sm:ps-[70px]">
             <p className="mb-2.5 text-sm text-muted-foreground">{forPlan(id)}</p>
-            <ul className="m-0 grid list-none gap-1.5 p-0 text-sm sm:grid-cols-2">{lines(id).map((line) => <li key={line} className="flex gap-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{line}</li>)}</ul>
+            <ul className="m-0 grid list-none gap-1.5 p-0 text-sm sm:grid-cols-2">{lines(id).map((line) => soon(line)
+              ? <li key={line} className="flex gap-2 text-muted-foreground" data-plan-soon=""><Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />{line}</li>
+              : <li key={line} className="flex gap-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{line}</li>)}</ul>
             {isWish(id) && id !== current && <Button type="button" variant="secondary" aria-pressed={wish === id} onClick={() => void tell(id)}
               className={cn("mt-3.5 min-h-11 w-full rounded-full font-semibold sm:w-auto", best && "bg-card")}>
               {wish === id ? <Check aria-hidden="true" /> : <Bell aria-hidden="true" />}{t(wish === id ? "wished" : "wish")}</Button>}

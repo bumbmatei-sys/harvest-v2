@@ -56,7 +56,7 @@ describe("the website address", () => {
 // Every page and route under /@handle is decided here, so a new one cannot be forgotten: it is either served on the website address or named as not.
 const onWebsite: Record<string, "GET" | "POST" | "both"> = {
   "": "GET", ministry: "GET", give: "GET", events: "GET", courses: "GET", photo: "GET", banner: "GET", qr: "GET", message: "both", click: "POST", report: "POST",
-  "events/[slug]": "GET", "events/[slug]/cover": "GET", "gallery/[fileId]": "GET", "live/[event]": "GET", "signup/[slug]": "GET", "signup/[slug]/submit": "POST",
+  "events/[slug]": "GET", "events/[slug]/cover": "GET", "gallery/[fileId]": "GET", "live/[event]": "GET", pdfs: "GET", "pdf/[file]": "GET", "pdf/[file]/grant": "GET", "signup/[slug]": "GET", "signup/[slug]/submit": "POST",
 };
 /** Answers about a signed-in person: the website address has none, and the page sends those to the app. */
 const appOnly = ["events/[slug]/rsvp", "events/[slug]/link"];

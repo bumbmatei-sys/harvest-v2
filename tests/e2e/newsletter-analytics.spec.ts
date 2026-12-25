@@ -58,13 +58,14 @@ test("analytics: empty state, aggregate figures, period, sort, small groups and 
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const base = `/workspaces/${tenant}/newsletter/analytics`;
 
-  // Empty: sending is off, so there is nothing to report. Tiles read zero and the empty state says why.
+  // Nothing sent yet: only the drawing and the way to write one; the figures come with the first sent newsletter.
   await page.goto(base);
   await expect(page.getByRole("heading", { name: "Analytics", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No sends yet" })).toBeVisible();
-  await expect(page.getByTestId("report-stat")).toHaveCount(7);
+  await expect(page.getByRole("link", { name: "New newsletter" })).toHaveAttribute("href", `/workspaces/${tenant}/newsletter/campaigns`);
+  await expect(page.getByTestId("report-stat")).toHaveCount(0);
   await expect(page.getByTestId("report-chart-daily")).toHaveCount(0);
-  await expect(page.getByTestId("analytics-footer")).toContainText("Link clicks are counted only when the owner turns it on");
+  await expect(page.getByTestId("analytics-footer")).toHaveCount(0);
   await page.screenshot({ path: `${evidence}/empty-desktop-light.png`, fullPage: true });
 
   // Nav: Analytics is the first Newsletter entry and is current; the Operations Campaigns entry (/campaigns) is not highlighted.
@@ -79,7 +80,7 @@ test("analytics: empty state, aggregate figures, period, sort, small groups and 
     const links = sidebar.locator(`a[href^="/workspaces/${tenant}/newsletter/"]`);
     await expect(links.first()).toHaveText("Analytics");
     await expect(links.first()).toHaveAttribute("aria-current", "page");
-    await expect(links.nth(1)).toHaveText("Campaigns");
+    await expect(links.nth(1)).toHaveText("Newsletter");
     await expect(links.nth(1)).not.toHaveAttribute("aria-current", "page");
     await page.getByRole("tab", { name: "Operations", exact: true }).click();
     const operations = sidebar.locator(`a[href="/workspaces/${tenant}/campaigns"]`);
@@ -116,9 +117,9 @@ test("analytics: empty state, aggregate figures, period, sort, small groups and 
   // Sort: Sent descending by default (Christmas Eve 75 first); a click on Campaign sorts by name.
   const first = () => table.locator("tbody tr").first();
   await expect(first()).toContainText("Christmas Eve service");
-  await table.getByRole("button", { name: "Campaign", exact: true }).click();
+  await table.getByRole("button", { name: "Newsletter", exact: true }).click();
   await expect(first()).toContainText("Advent letter");
-  await table.getByRole("button", { name: "Campaign", exact: true }).click();
+  await table.getByRole("button", { name: "Newsletter", exact: true }).click();
   await expect(first()).toContainText("Christmas Eve service");
 
   // Detail: a row opens that campaign's analytics; the nav stays on Analytics; a draft is an honest not-sent state.
