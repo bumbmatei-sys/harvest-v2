@@ -78,6 +78,30 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
     (opener.props as { onClick?: (event: React.MouseEvent) => void }).onClick?.(event);
     setPhoneSheet(document.querySelector("[data-unified-phone]") !== null && window.matchMedia("(max-width: 1023.98px)").matches);
   } }) : opener;
+  const list = <>
+      {/* tables12's search InputGroup (as in the fundraising list), 44px on phones. */}
+      <div className="px-4">
+        <InputGroup className="w-full min-h-11">
+          <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+          <InputGroupInput type="search" aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+        </InputGroup>
+      </div>
+      <div className="flex flex-col gap-4 px-4 pb-4">
+        {shown.length ? shown.map((group) => <section key={group.id} aria-labelledby={`${id}-${group.id}`} data-create-group={group.id}>
+          <h3 id={`${id}-${group.id}`} className="mb-2 px-0.5 text-xs font-medium text-muted-foreground">{t(group.label)}</h3>
+          <ul className="grid grid-cols-2 gap-2">
+            {group.items.map(({ id: kind, href, label, text, icon: Icon, tone, quick: draft }) => <li key={kind} className="min-w-0">
+              {/* button-group15's outline round button (the + trigger's own styling), stretched into a 44px pill like the prototype. */}
+              <Button asChild variant="outline" className="h-auto min-h-11 w-full min-w-0 justify-start gap-2 whitespace-normal rounded-full bg-card px-3 py-2 text-start">
+                <Link href={href} onClick={(event) => { setOpen(false); if (draft) { event.preventDefault(); setQuick(draft); } }} data-create-kind={kind}>
+                  <Icon aria-hidden="true" className={`size-[15px] shrink-0 ${toneClass[tone]}`} /><span className="min-w-0 [overflow-wrap:anywhere]">{text ?? t(label)}</span>
+                </Link>
+              </Button>
+            </li>)}
+          </ul>
+        </section>) : <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>}
+      </div>
+  </>;
   return <>
   {!shared && <QuickCreateHost create={quick} ministryName={ministryName} onClose={() => setOwnQuick(null)} />}
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
@@ -106,31 +130,16 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
   <Sheet open={open && !phoneSheet} onOpenChange={close}>
     <EarlyTap><SheetTrigger asChild>{phoneOpener}</SheetTrigger></EarlyTap>
     {/* Focus lands on the sheet, not the search field, so the phone keyboard does not cover the list when it opens. */}
-    <SheetContent side={side} aria-describedby={undefined} data-phone-create-menu className={side === "left" ? "overflow-y-auto" : undefined} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
-      <SheetHeader className="pb-0"><SheetTitle>{t("phoneCreate")}</SheetTitle></SheetHeader>
-      {/* tables12's search InputGroup (as in the fundraising list), 44px on phones. */}
-      <div className="px-4">
-        <InputGroup className="w-full min-h-11">
-          <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
-        </InputGroup>
-      </div>
-      <div className="flex flex-col gap-4 px-4 pb-4">
-        {shown.length ? shown.map((group) => <section key={group.id} aria-labelledby={`${id}-${group.id}`} data-create-group={group.id}>
-          <h3 id={`${id}-${group.id}`} className="mb-2 px-0.5 text-xs font-medium text-muted-foreground">{t(group.label)}</h3>
-          <ul className="grid grid-cols-2 gap-2">
-            {group.items.map(({ id: kind, href, label, text, icon: Icon, tone, quick: draft }) => <li key={kind} className="min-w-0">
-              {/* button-group15's outline round button (the + trigger's own styling), stretched into a 44px pill like the prototype. */}
-              <Button asChild variant="outline" className="h-auto min-h-11 w-full min-w-0 justify-start gap-2 whitespace-normal rounded-full bg-card px-3 py-2 text-start">
-                <Link href={href} onClick={(event) => { setOpen(false); if (draft) { event.preventDefault(); setQuick(draft); } }} data-create-kind={kind}>
-                  <Icon aria-hidden="true" className={`size-[15px] shrink-0 ${toneClass[tone]}`} /><span className="min-w-0 [overflow-wrap:anywhere]">{text ?? t(label)}</span>
-                </Link>
-              </Button>
-            </li>)}
-          </ul>
-        </section>) : <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>}
-      </div>
-    </SheetContent>
+    {/* Beside the sidebar it is the same centred window as every other create window, with its round close (founder, 24 Dec 2026).
+        Focus lands on the sheet, not the search field, so the phone keyboard does not cover the list when it opens. */}
+    {side === "left"
+      ? <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} data-phone-create-menu onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
+        <div className="-mx-4 flex flex-col gap-4">{list}</div>
+      </PhoneSheetContent>
+      : <SheetContent side={side} aria-describedby={undefined} data-phone-create-menu onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
+        <SheetHeader className="pb-0"><SheetTitle>{t("phoneCreate")}</SheetTitle></SheetHeader>
+        {list}
+      </SheetContent>}
   </Sheet>
   </>;
 }

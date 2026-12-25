@@ -43,6 +43,8 @@ export const userProfiles = pgTable("user_profiles", {
   personalWelcomeClosedAt: timestamp("personal_welcome_closed_at", { withTimezone: true }),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
+  /** 0350: the personal Home's "First steps". Null for accounts from before it. */
+  firstSteps: text("first_steps").$type<"shown" | "hidden">(),
   communityCalendarHash: text("community_calendar_hash"),
   communityCalendarCreatedAt: timestamp("community_calendar_created_at", { withTimezone: true }),
   // Settings rework: the person's own photo, a small re-encoded WebP kept on the profile row so it is deleted and exported with it. The app role
@@ -52,6 +54,7 @@ export const userProfiles = pgTable("user_profiles", {
   photoHash: text("photo_hash"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("user_profiles_community_calendar_hash_idx").on(t.communityCalendarHash).where(sql`${t.communityCalendarHash} is not null`),
+  check("user_profile_first_steps", sql`${t.firstSteps} is null or ${t.firstSteps} in ('shown', 'hidden')`),
   check("user_profile_community_calendar", sql`(${t.communityCalendarHash} is null and ${t.communityCalendarCreatedAt} is null)
     or (${t.communityCalendarHash} is not null and ${t.communityCalendarCreatedAt} is not null and ${t.communityCalendarHash} ~ '^[0-9a-f]{64}$')`),
   check("user_profile_bio", sql`length(${t.bio}) between 1 and 500`),
@@ -2614,7 +2617,8 @@ export const officeConnections = pgTable("office_connections", {
   unique("office_connection_owner_key").on(t.tenantId, t.ownerUserId, t.id),
   uniqueIndex("office_connection_personal_kind_idx").on(t.tenantId, t.ownerUserId, t.kind).where(sql`${t.platform} is not null and ${t.kind} <> 'files'`),
   uniqueIndex("office_connection_personal_files_platform_idx").on(t.tenantId, t.ownerUserId, t.kind, t.platform).where(sql`${t.platform} is not null and ${t.kind} = 'files'`),
-  uniqueIndex("office_connection_provider_account_idx").on(t.provider, t.externalAccountRef).where(sql`${t.platform} is not null`),
+  // One account serves several uses of one person in one ministry, so this is no unique index: a trigger (office_one_account) keeps an account to its person.
+  index("office_connection_provider_account_idx").on(t.provider, t.externalAccountRef).where(sql`${t.platform} is not null`),
   foreignKey({ name: "office_connection_member_fk", columns: [t.tenantId, t.ownerUserId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   check("office_connection_kind", sql`${t.kind} in ('mail', 'calendar', 'files')`),
   check("office_connection_provider", sql`${t.provider} in ('fake', 'zernio')`),
@@ -2625,6 +2629,29 @@ export const officeConnections = pgTable("office_connections", {
     and ((${t.platform} is null and ${t.profileRef} is null and ${t.noticeVersion} is null and ${t.grants} = 0 and ${t.health} = 'reconnect_needed')
       or (${t.platform} is not null and ${t.platform} in ('google','microsoft') and ${t.profileRef} is not null and length(${t.profileRef}) between 1 and 200 and ${t.noticeVersion} is not null and ${t.noticeVersion} > 0))
     and (${t.health} <> 'healthy' or ${t.grants} <> 0)`),
+]);
+
+/** Accounts still to be disconnected at the provider. It outlives the membership and the ministry rows, so it has no foreign keys. Written by database
+ * triggers and read through definer functions only (office_release_claim and friends). */
+export const officeReleases = pgTable("office_releases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  ownerUserId: text("owner_user_id").notNull(),
+  provider: text("provider").$type<"fake" | "zernio">().notNull(),
+  platform: text("platform").$type<"google" | "microsoft">().notNull(),
+  profileRef: text("profile_ref").notNull(),
+  kind: text("kind").$type<"mail" | "calendar" | "files">().notNull(),
+  /** Null while only an unfinished handoff is known. */
+  externalAccountRef: text("external_account_ref"),
+  handoffRef: text("handoff_ref"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  nextTryAt: timestamp("next_try_at", { withTimezone: true }).notNull().defaultNow(),
+  tries: integer("tries").notNull().default(0),
+}, t => [
+  uniqueIndex("office_release_account_idx").on(t.provider, t.externalAccountRef).where(sql`${t.externalAccountRef} is not null`),
+  index("office_release_due_idx").on(t.nextTryAt),
+  check("office_release_shape", sql`${t.externalAccountRef} is not null or ${t.handoffRef} is not null`),
 ]);
 
 // Events created in Harvest, so only those can be edited or deleted. References and a time only: no title, notes or attendees, and no link to a contact.
@@ -4330,6 +4357,35 @@ export const docShares = pgTable("doc_shares", {
   role: text("role").$type<"view" | "comment" | "edit">().notNull(), createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.docId, t.userId] }), foreignKey({ name: "doc_shares_doc_fk", columns: [t.tenantId, t.docId], foreignColumns: [docs.tenantId, docs.id] }).onDelete("cascade"), foreignKey({ name: "doc_shares_owner_fk", columns: [t.docId, t.ownerId], foreignColumns: [docs.id, docs.ownerId] }).onDelete("cascade"), check("doc_shares_role_known", sql`${t.role} in ('view','comment','edit')`)]);
+/** 0348: the unfinished onboarding answers of one person (own row only). Lists match src/lib/onboarding-store.ts. */
+export const onboardingResume = pgTable("onboarding_resume", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  audience: text("audience").$type<Audience>(), goal: text("goal").$type<"connect" | "events" | "giving" | "community">(), ministryName: text("ministry_name"),
+  step: text("step").$type<"type" | "goal" | "name" | "plan">().notNull(),
+  wishPlan: text("wish_plan").$type<"starter" | "pro" | "organization">(), wishInterval: text("wish_interval").$type<"month" | "year">(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("onboarding_resume_audience", sql`${t.audience} is null or ${t.audience} in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')`),
+  check("onboarding_resume_goal", sql`${t.goal} is null or ${t.goal} in ('connect', 'events', 'giving', 'community')`),
+  check("onboarding_resume_name", sql`${t.ministryName} is null or (length(${t.ministryName}) between 1 and 120 and ${t.ministryName} = btrim(${t.ministryName}) and ${t.ministryName} !~ '[[:cntrl:]]')`),
+  check("onboarding_resume_step", sql`${t.step} in ('type', 'goal', 'name', 'plan')`),
+  check("onboarding_resume_wish_plan", sql`${t.wishPlan} is null or ${t.wishPlan} in ('starter', 'pro', 'organization')`),
+  check("onboarding_resume_wish_interval", sql`${t.wishInterval} is null or ${t.wishInterval} in ('month', 'year')`),
+]);
+/** 0348: "I want Starter", one per ministry, read and written by its current owner only. */
+export const planWishes = pgTable("plan_wishes", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  plan: text("plan").$type<"starter" | "pro" | "organization">().notNull(), createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  billingInterval: text("billing_interval").$type<"month" | "year">(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("plan_wishes_plan", sql`${t.plan} in ('starter', 'pro', 'organization')`),
+  check("plan_wishes_interval", sql`${t.billingInterval} is null or ${t.billingInterval} in ('month', 'year')`),
+]);
+/** 0348: the goal chosen at the start and whether "First steps" was hidden. Owners and admins only; ministries from before have no row. */
+export const ministryFirstSteps = pgTable("ministry_first_steps", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  goal: text("goal").$type<"connect" | "events" | "giving" | "community">(), hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+}, (t) => [check("ministry_first_steps_goal", sql`${t.goal} is null or ${t.goal} in ('connect', 'events', 'giving', 'community')`)]);
+
 /** "Share this page": one person gets view, comment or edit on one page of a doc, and no access to the rest of it. Same denormalised owner as `doc_shares`, for the same reason. */
 export const docPageShares = pgTable("doc_page_shares", {
   tenantId: uuid("tenant_id").notNull(), docId: uuid("doc_id").notNull(), pageId: uuid("page_id").notNull(),

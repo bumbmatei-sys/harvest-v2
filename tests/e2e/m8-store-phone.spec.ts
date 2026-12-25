@@ -1,3 +1,4 @@
+import { closePart, openPart } from "./helpers/community-editor";
 import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -190,19 +191,19 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await audit(phone, "communities-390-new");
     await phone.goto(`${root}/communities/${circle}/edit`);
     await hydrated(phone);
-    const pills = phone.locator("[data-editor-phone-steps] [data-phone-pages]");
-    await expect(pills).toBeVisible();
-    await expect(phone.locator("main [data-slot=breadcrumb]")).toBeHidden();
-    await pills.getByRole("button", { name: "Joining" }).click();
-    await expect(pills.getByRole("button", { name: "Joining" })).toHaveAttribute("aria-current", "step");
+    // One screen: no step list and no breadcrumb, and each row opens its drawer.
+    await expect(phone.locator("[data-editor-row=join]")).toBeVisible();
+    await expect(phone.locator("main [data-slot=breadcrumb]")).toHaveCount(0);
+    await openPart(phone, "join");
     await audit(phone, "community-390-joining");
+    await closePart(phone);
     await phone.getByRole("button", { name: "More actions" }).click();
     await expect(phone.getByRole("menuitem", { name: "Points" })).toBeVisible();
     await expect(phone.getByRole("menuitem", { name: "Moderation" })).toBeVisible();
     await phone.screenshot({ path: `${dir}/community-390-more.png` });
     await phone.keyboard.press("Escape");
     await phone.setViewportSize({ width: 360, height: 844 });
-    await pills.getByRole("button", { name: "People" }).click();
+    await openPart(phone, "members");
     await audit(phone, "community-360-people");
     await phone.context().close();
 
@@ -218,8 +219,7 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await expect(page.getByRole("table")).toBeVisible();
     await audit(page, "communities-1440", false);
     await page.goto(`${root}/communities/${circle}/edit`);
-    await expect(page.locator("main [data-slot=breadcrumb]").or(page.locator("[data-editor-hosted]")).first()).toBeVisible();
-    await expect(page.locator("[data-editor-phone-steps]")).toBeHidden();
+    await expect(page.locator("[data-community-preview]")).toBeVisible();
     await audit(page, "community-1440", false);
 
     // A member reads their own Your access (empty here) and cannot open Analytics.

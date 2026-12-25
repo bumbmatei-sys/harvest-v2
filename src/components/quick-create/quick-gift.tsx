@@ -11,33 +11,39 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
-import { fundraisingCurrencies, looksLikeAccountNumber, parseCents } from "@/lib/fundraising";
+import { centsText, fundraisingCurrencies, looksLikeAccountNumber, parseCents } from "@/lib/fundraising";
 import { notify } from "@/lib/toast";
 import { DatePicker } from "@/components/date-field";
-import { QuickField, QuickSheet } from "./quick-form";
 import { useMinistryToday } from "@/components/crm/ministry-time-zone";
+import { QuickField, QuickSheet } from "./quick-form";
 
 const methods = ["cash", "transfer", "check", "card"] as const;
 type Method = (typeof methods)[number] | "other";
+/** What a screen already knows about the gift: a recurring gift's due date, or a person's page. */
+export type GiftDefaults = { person?: PickerItem | null; supporterName?: string | null; amountCents?: string; currency?: string; giftDate?: string };
 
 /**
+ * The one "record gift" window (founder, 24 Dec 2026): Create > Record gift, the Gifts screen, a person's page and a recurring gift's due date all open it.
+ *
  * Record gift (navigation reference `form()`): the short sheet over the Gifts service (`POST .../giving/gifts`), with that screen's rules: a valid amount and date,
  * a campaign or a fund name (not both), no account numbers, the ministry's own confirmation, and one idempotency key per sheet. Rarely used fields sit under
- * "More details". The Gifts screen keeps its full form.
+ * "More details".
  */
-export function QuickGift({ tenantId, ministryName, person: preset, onClose }: { tenantId: string; ministryName?: string; /** The person page's Record gift fills the donor in. */ person?: PickerItem; onClose: () => void }) {
+export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose }: {
+  tenantId: string; /** The person page's Record gift fills the donor in. */ person?: PickerItem; defaults?: GiftDefaults; /** For a list kept in the browser, which a server refresh does not reload. */ onSaved?: () => void; onClose: () => void;
+}) {
   const t = useTranslations("QuickCreate"), f = useTranslations("Fundraising"), giving = useTranslations("ManualGiving"), request = useRequest(), router = useRouter();
   const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]);
-  const [person, setPerson] = useState<PickerItem | null>(preset ?? null), [agreed, setAgreed] = useState(false), [more, setMore] = useState(false);
+  const [person, setPerson] = useState<PickerItem | null>(preset ?? defaults?.person ?? null), [agreed, setAgreed] = useState(false), [more, setMore] = useState(Boolean(defaults?.supporterName && !defaults.person));
   // The currency is the newest gift's (as on the Gifts screen). Until that is known the field is empty and nothing can be saved, so no other currency
   // is ever shown first; a choice the person makes stays. With no gift yet it is USD; if the read fails, the person chooses.
-  const [currency, setCurrency] = useState(""), chosen = useRef(false);
+  const [currency, setCurrency] = useState(defaults?.currency ?? ""), chosen = useRef(Boolean(defaults?.currency));
   const [fund, setFund] = useState(""), [check, setCheck] = useState(false);
   // Which field is on top is settled by whether the project list had arrived when the person first typed there, so it never changes under their fingers.
   const [typedFund, setTypedFund] = useState(false), projectsOnTop = campaigns.length > 0 && !typedFund;
   // The service stores the method as free text: the usual four are offered, anything else is typed under Other.
   const [method, setMethod] = useState<Method>("cash"), [otherMethod, setOtherMethod] = useState("");
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(useMinistryToday()), key = useRef(crypto.randomUUID());
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), today = useMinistryToday(), [date] = useState(defaults?.giftDate ?? today), key = useRef(crypto.randomUUID());
   useEffect(() => {
     let live = true;
     // The campaign picker is optional: a member without campaigns:read, or a failed read, simply names the fund by hand.
@@ -69,14 +75,14 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
       setCheck(lost || result.status === 409);
       return setError(lost ? t("giftMaybeRecorded") : result.error);
     }
-    notify.success(t("giftSaved")); onClose(); router.refresh();
+    notify.success(t("giftSaved")); onClose(); onSaved?.(); router.refresh();
   }
   const currencyField = <QuickField id="qg-currency" label={f("fields.currency")}><NativeSelect id="qg-currency" value={currency} className="w-full" onChange={(event) => { chosen.current = true; setCurrency(event.target.value); }}>
     {!currency && <NativeSelectOption value="" disabled>{t("chooseCurrency")}</NativeSelectOption>}
     {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
   </NativeSelect></QuickField>;
-  return <QuickSheet formId="gift" title={t("giftSheetTitle")} context={ministryName && t("giftContext", { name: ministryName })} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} submitDisabled={!currency} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
-    <QuickField id="qg-amount" label={currency ? t("amountIn", { currency }) : f("fields.amount")}><Input id="qg-amount" name="amount" inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="!h-[70px] text-[29px] font-semibold" /></QuickField>
+  return <QuickSheet formId="gift" title={t("giftSheetTitle")} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} submitDisabled={!currency || !agreed} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+    <QuickField id="qg-amount" label={currency ? t("amountIn", { currency }) : f("fields.amount")}><Input id="qg-amount" name="amount" required defaultValue={defaults?.amountCents ? centsText(defaults.amountCents) : undefined} inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="!h-[70px] text-[29px] font-semibold" /></QuickField>
     {/* Always in the same place, so nothing moves when the ministry's currency arrives. */}
     {currencyField}
     <QuickField id="qg-donor" label={t("donor")}>
@@ -110,7 +116,7 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
     </Button>
     {/* Hidden rather than removed, so what was typed here still goes with the gift. */}
     <div hidden={!more} className="flex flex-col gap-[15px]">
-      {!person && <QuickField id="qg-name" label={giving("fields.supporterName")}><Input id="qg-name" name="supporterName" maxLength={120} autoComplete="off" /></QuickField>}
+      {!person && <QuickField id="qg-name" label={giving("fields.supporterName")}><Input id="qg-name" name="supporterName" defaultValue={defaults?.supporterName ?? undefined} maxLength={120} autoComplete="off" /></QuickField>}
       {projectsOnTop && <QuickField id="qg-other-fund" label={giving("fields.fund")}><Input id="qg-other-fund" name="fundName" value={fund} onChange={(event) => setFund(event.target.value)} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
     </div>
     {check && <Link href={`/workspaces/${tenantId}/giving/gifts`} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{t("openGifts")}</Link>}

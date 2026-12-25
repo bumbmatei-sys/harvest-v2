@@ -52,7 +52,9 @@ export function JoinDialog({ slug, name, rules, rulesVersion, questions, questio
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [applied, setApplied] = useState(false);
   const invited = Boolean(invite || inviteId);
   const action = t(kind ?? (invited ? "accept" : apply ? "apply" : "join"));
-  if (!signedIn) return <Button asChild className="min-h-11 w-full"><Link href={signInHref} prefetch={false}>{action}</Link></Button>;
+  // What opens the form says what happens: an application is a request to join.
+  const opener = apply && !invite ? t("askToJoin") : action;
+  if (!signedIn) return <Button asChild className="min-h-11 w-full"><Link href={signInHref} prefetch={false}>{opener}</Link></Button>;
   const ready = adult && (rules.length === 0 || rulesOk) && answersComplete(questions, answers) && !busy;
   async function submit() {
     setBusy(true); setError("");
@@ -67,7 +69,7 @@ export function JoinDialog({ slug, name, rules, rulesVersion, questions, questio
     if ([sharedMessage("Errors.communityRulesChanged"), sharedMessage("Errors.communityQuestionsChanged")].includes(result.error)) { setRulesOk(false); router.refresh(); }
   }
   return <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setError(""); }}>
-    <DialogTrigger asChild><Button className="min-h-11 w-full">{action}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button className="min-h-11 w-full">{opener}</Button></DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle>{t("title", { name })}</DialogTitle></DialogHeader>
       {applied

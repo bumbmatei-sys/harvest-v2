@@ -35,6 +35,9 @@ import { HomeEmptyCard, HomeFocus, type FocusRow } from "@/components/home/home-
 import { HomeNotifications } from "@/components/home/home-notifications";
 import { HomeRecent, type RecentRow } from "@/components/home/home-recent";
 import { listRecentItems } from "@/server/recent-items";
+import { firstSteps } from "@/server/first-steps";
+import { FirstStepsCard } from "@/components/home/first-steps-card";
+import { goalIds } from "@/lib/first-run";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { TrendPoint } from "@/components/crm/reports/report-trend-card";
 import { listHomePins } from "@/server/home-pins";
@@ -74,6 +77,11 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
+  const gettingStarted = await firstSteps(getDb(), session.user.id, tenantId).catch(() => null);
+  const words = await getTranslations("FirstSteps"), goalWords = await getTranslations("Onboarding");
+  const firstCard = gettingStarted ? <FirstStepsCard seed={tenantId} variant="sea" saveUrl={`/api/workspaces/${tenantId}/first-steps`} doneTitle={words("ministry")}
+    goals={{ title: words("changeGoal"), current: gettingStarted.goal, options: goalIds.map((id) => ({ id, label: goalWords(`goal.goals.${id}`) })) }}
+    steps={gettingStarted.steps.map((step) => ({ ...step, title: words(`steps.${step.id}.title`), hint: words(`steps.${step.id}.hint`) }))} /> : null;
   const [home, recentItems, dash, workspace, savedLayout, body, pins] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
     listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId, new Date(), homePageParts).catch(denied),
     getWorkspace(getDb(), session.user.id, tenantId).catch(denied), getHomeLayout(getDb(), session.user.id, tenantId).catch(denied),
@@ -169,7 +177,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
       overdue: row.overdue, href: row.href }));
     const projects = body.projects?.map((project) => ({ id: project.id, name: project.name, percent: project.total === 0 ? 0 : Math.round((project.done / project.total) * 100), href: `${root}/campaigns/${project.id}`,
       subtitle: project.tasks === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: project.tasks }) })) ?? null;
-    homeBody = <MinistryHomeBody attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} order={homeGroupOrder(layout.groupOrder)} hidden={layout.hiddenGroups}
+    homeBody = <MinistryHomeBody first={firstCard} attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} order={homeGroupOrder(layout.groupOrder)} hidden={layout.hiddenGroups}
       defaults={defaultFavorites(workspace.audience).filter((id) => apps.some((app) => app.id === id))} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
       // One Pinned list: pinned records (read live with this member's rights), then documents pinned through their favourite.
@@ -258,6 +266,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   </div> });
   // Desktop shows the same body above its charts; Recent is in it, so its desktop block steps aside.
   if (homeBody) placed = [{ id: "home-body", on: "both", label: t("pageTitle"), node: homeBody }, ...placed.filter((block) => block.id !== "recent")];
+  if (!homeBody && firstCard) placed.unshift({ id: "first-steps", on: "both", label: t("pageTitle"), node: firstCard });
   // The first run could not save the address or the logo: one line says so.
   if ((await searchParams).setup === "missed") placed = [{ id: "setup-missed", on: "both", label: t("pageTitle"), node: <Alert data-setup-missed=""><AlertDescription>{t("setupMissed")}</AlertDescription></Alert> }, ...placed];
   return <HomeDashboard title={t("pageTitle")} action={homeBody ? <CustomizeHomeButton label={(await getTranslations("MinistryHome.body"))("customizeHome")} /> : undefined} blocks={placed} />;

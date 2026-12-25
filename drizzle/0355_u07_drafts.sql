@@ -49,8 +49,9 @@ BEGIN
 END $$;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.followup_offer_create(p_tenant uuid, p_case uuid, p_kind text, p_target uuid, p_title text, p_path text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE actor text := nullif(current_setting('app.user_id', true), ''); c public.followup_cases; person text; made uuid;
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); c public.followup_cases; person text; made uuid; prior_flag text := coalesce(current_setting('app.followup_offer', true), '');
 BEGIN
+  PERFORM set_config('app.followup_offer', 'on', true);
   c := public.followup_offer_case(p_tenant, p_case);
   SELECT s.user_id INTO person FROM public.connect_response_subjects s WHERE s.tenant_id = p_tenant AND s.response_id = c.response_id;
   IF c.state IN ('closed', 'withdrawn') OR NOT public.followup_consent_effective(p_tenant, c.response_id)
@@ -66,12 +67,14 @@ BEGIN
   IF made IS NULL THEN RAISE EXCEPTION 'already asked' USING ERRCODE = '23505'; END IF;
   INSERT INTO public.audit_logs (tenant_id, actor_id, action, target_id, metadata) VALUES (p_tenant, actor, 'followup.offer.ask', p_case::text,
     jsonb_build_object('kind', p_kind, 'target', p_target));
+  PERFORM set_config('app.followup_offer', prior_flag, true);
   RETURN made;
 END $$;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.followup_offers_for_case(p_tenant uuid, p_case uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE actor text := nullif(current_setting('app.user_id', true), ''); c public.followup_cases; person text; open boolean; manager boolean;
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); c public.followup_cases; person text; open boolean; manager boolean; answer jsonb; prior_flag text := coalesce(current_setting('app.followup_offer', true), '');
 BEGIN
+  PERFORM set_config('app.followup_offer', 'on', true);
   c := public.followup_offer_case(p_tenant, p_case);
   manager := public.followup_actor_role(p_tenant) IN ('owner', 'admin');
   SELECT s.user_id INTO person FROM public.connect_response_subjects s WHERE s.tenant_id = p_tenant AND s.response_id = c.response_id;
@@ -79,13 +82,15 @@ BEGIN
     AND NOT public.followup_offer_refused(p_tenant, person);
   -- Each thing is asked once per person, so what was asked from any case is left out of what can be asked. The answers shown are those of the cases
   -- this person may see: all of them for an owner or admin, only their own assigned cases for a member.
-  RETURN jsonb_build_object('canAsk', open,
+  answer := jsonb_build_object('canAsk', open,
     'taken', coalesce((SELECT jsonb_agg(o.kind || ':' || o.target_id::text) FROM public.followup_offers o WHERE o.tenant_id = p_tenant AND o.user_id = person AND o.status <> 'withdrawn'), '[]'::jsonb),
     'offers', coalesce((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'kind', o.kind, 'targetId', o.target_id, 'title', o.title,
       'status', CASE WHEN o.status = 'waiting' AND public.followup_offer_path(o.tenant_id, o.kind, o.target_id) IS NULL THEN 'unavailable' ELSE o.status END)
       ORDER BY o.created_at, o.id)
     FROM public.followup_offers o WHERE o.tenant_id = p_tenant AND o.user_id = person
       AND (manager OR EXISTS (SELECT FROM public.followup_cases own WHERE own.tenant_id = p_tenant AND own.id = o.case_id AND own.assignee_id = actor))), '[]'::jsonb));
+  PERFORM set_config('app.followup_offer', prior_flag, true);
+  RETURN answer;
 END $$;--> statement-breakpoint
 -- Whoever may run the volunteer teams sees a minister by their profile name until they accept, never by the account name.
 CREATE OR REPLACE FUNCTION public.inquiry_minister_names(p_tenant uuid) RETURNS TABLE(account_id text, display_name text)

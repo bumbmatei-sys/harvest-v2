@@ -90,9 +90,9 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
       <h3 className="text-sm font-semibold">{t("title")}</h3>
       <ul className="divide-y">{waiting.map((row) => {
         const who = row.name || row.email || format.dateTime(new Date(row.createdAt), { day: "numeric", month: "short" });
-        return <li key={row.id}><PersonRow name={who} mark={row.name || row.email ? undefined : <Mail aria-hidden="true" className="size-4" />}>
-          {row.againFrom && <span className="ms-auto shrink-0 text-xs text-muted-foreground" data-invite-wait="">{t("againFrom", { date: day(row.againFrom) })}</span>}
-          <Badge variant={row.state === "pending" ? "secondary" : "outline"} className={row.againFrom ? "shrink-0" : "ms-auto shrink-0"}>{t(row.state)}</Badge>
+        return <li key={row.id}><PersonRow name={who} mark={row.name || row.email ? undefined : <Mail aria-hidden="true" className="size-4" />}
+          note={row.againFrom && <span className="block text-xs text-muted-foreground" data-invite-wait="">{t("againFrom", { date: day(row.againFrom) })}</span>}>
+          <Badge variant={row.state === "pending" ? "secondary" : "outline"} className="ms-auto shrink-0">{t(row.state)}</Badge>
           {row.state === "pending" && <DropdownMenu>
             <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("actions", { name: who })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">

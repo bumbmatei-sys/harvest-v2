@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 954 |
-| Role matrix | 841 |
+| Explicit API methods | 962 |
+| Role matrix | 849 |
 | Not covered by ministry roles | 113 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -121,6 +121,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/email` | POST, PUT | — |
 | `/api/account/events` | GET | GET |
 | `/api/account/events/[tenantId]/[eventId]/calendar` | GET | GET |
+| `/api/account/first-steps` | GET, PUT | GET, PUT |
 | `/api/account/following` | GET, POST | GET, POST |
 | `/api/account/home-church` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/account/home-prefs` | GET, PUT | GET, PUT |
@@ -139,6 +140,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/notifications/kinds` | GET, PUT | GET, PUT |
 | `/api/account/notifications/unread` | GET | GET |
 | `/api/account/onboarding` | POST | POST |
+| `/api/account/onboarding/resume` | PUT, DELETE | PUT, DELETE |
 | `/api/account/photo` | PUT, DELETE | — |
 | `/api/account/photo/[userId]` | GET | — |
 | `/api/account/pins` | GET, POST, DELETE | GET, POST, DELETE |
@@ -577,6 +579,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/files/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/files/[fileId]/download` | GET | GET |
 | `/api/workspaces/[tenantId]/files/[fileId]/picture` | GET | GET |
+| `/api/workspaces/[tenantId]/first-steps` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/followup-cases` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/followup-cases/[caseId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/followup-cases/[caseId]/offers` | POST | POST |
@@ -719,6 +722,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/payments/ledger` | GET | GET |
 | `/api/workspaces/[tenantId]/people-features` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/plan` | GET | GET |
+| `/api/workspaces/[tenantId]/plan-wish` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/profile` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/profile/images/[field]` | GET | GET |
 | `/api/workspaces/[tenantId]/reading-plans` | GET, POST | GET, POST |

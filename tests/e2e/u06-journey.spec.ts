@@ -84,7 +84,7 @@ test("a church is listed, found, written to and answered, and invites a minister
     await filters.getByLabel("Service day").selectOption("3");
     await filters.getByLabel("Language").selectOption("ro");
     await filters.getByRole("checkbox", { name: "Step-free entrance" }).click();
-    await filters.getByRole("button", { name: "Done" }).click();
+    await filters.getByRole("button", { name: "Show results" }).click();
     await expect(row).toHaveCount(1);
     await person.page.keyboard.press("Escape");
     await map.getByRole("button", { name: "Zoom in" }).click();

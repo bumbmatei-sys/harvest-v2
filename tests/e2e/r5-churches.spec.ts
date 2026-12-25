@@ -164,7 +164,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await filters.getByLabel("Denomination").selectOption("Baptist");
     await filters.getByLabel("Service day").selectOption("3");
     await audit(page, "churches-filters", "[data-church-filters]");
-    await filters.getByRole("button", { name: "Done" }).click();
+    await filters.getByRole("button", { name: "Show results" }).click();
     await expect(grace).toHaveCount(1);
     await expect(hope).toHaveCount(0);
     await expect(farRow).toHaveCount(0);
@@ -179,25 +179,25 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(page.getByText("Could not filter the churches")).toBeVisible();
     await expect(filters.getByLabel("Service day")).toHaveValue("3");
     await page.unroute("**/api/public/churches/nearby");
-    await filters.getByRole("button", { name: "Done" }).click();
+    await filters.getByRole("button", { name: "Show results" }).click();
     await expect(grace).toHaveCount(1);
     await expect(hope).toHaveCount(0);
     await chips.getByRole("button", { name: "Filters 2" }).click();
-    await filters.getByRole("button", { name: "Reset" }).click();
+    await filters.getByRole("button", { name: "Clear" }).click();
     // Language and access narrow the same way; every chosen thing must be offered.
     await filters.getByLabel("Language").selectOption("ro");
     await filters.getByRole("checkbox", { name: "Step-free entrance" }).click();
-    await filters.getByRole("button", { name: "Done" }).click();
+    await filters.getByRole("button", { name: "Show results" }).click();
     await expect(grace).toHaveCount(1);
     await expect(hope).toHaveCount(0);
         await chips.getByRole("button", { name: "Filters 2" }).click();
     await filters.getByRole("checkbox", { name: "Hearing support" }).click();
-    await filters.getByRole("button", { name: "Done" }).click();
+    await filters.getByRole("button", { name: "Show results" }).click();
     await expect(grace).toHaveCount(0);
     // Every choice counts: a language and two facts are three.
     await chips.getByRole("button", { name: "Filters 3" }).click();
-    await filters.getByRole("button", { name: "Reset" }).click();
-    await filters.getByRole("button", { name: "Done" }).click();
+    await filters.getByRole("button", { name: "Clear" }).click();
+    await filters.getByRole("button", { name: "Show results" }).click();
     await expect(farRow).toHaveCount(1);
     await page.keyboard.press("Escape");
 
@@ -351,7 +351,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       expect.soft((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations, `church filters 1440 ${mode}`).toEqual([]);
       await page.screenshot({ path: `${dir}/churches-filters-1440-${mode}.png` });
     }
-    await page.locator("[data-church-filters]").getByRole("button", { name: "Done" }).click();
+    await page.locator("[data-church-filters]").getByRole("button", { name: "Show results" }).click();
     for (const mode of ["light", "dark"] as const) {
       await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
       await page.waitForTimeout(800);
@@ -411,7 +411,7 @@ test("a filtered list that does not fit says so: Show more goes on until there a
   await expect(more).toHaveCount(0);
   await list.getByRole("button", { name: "Filters" }).click();
   await page.locator("[data-church-filters]").getByLabel("Service day").selectOption("7");
-  await page.locator("[data-church-filters]").getByRole("button", { name: "Done" }).click();
+  await page.locator("[data-church-filters]").getByRole("button", { name: "Show results" }).click();
   await expect(rows.filter({ hasText: "Paged Church" })).toHaveCount(4);
   await more.click();
   await expect(rows.filter({ hasText: "Paged Church" })).toHaveCount(5);

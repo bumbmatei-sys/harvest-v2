@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { message } from "../i18n/messages";
 import type { Database, Transaction } from "../db/client";
+import { newsletterLateMs } from "../lib/newsletter-late";
 import { contentSources, contentStatuses, type ContentItem, type ContentPage, type ContentSource, type ContentState } from "../lib/content-list";
 import { blogEnabled } from "./blog-mode";
 import { newsletterEnabled } from "./newsletter";
@@ -29,7 +30,7 @@ const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 type Row = { id: string; title: string; state: ContentState; at: string | Date; ref: string | null };
 type Read = { tenant: string; status: z.infer<typeof query>["status"]; q: string; after: z.infer<typeof position> | undefined; limit: number };
 const page = (read: Read, entries: SQL) => sql`select * from (${entries}) as e where true
-  ${read.status === "all" ? sql`` : read.status === "drafts" ? sql`and state = 'draft'` : read.status === "scheduled" ? sql`and state in ('scheduled', 'sending')` : sql`and state in ('published', 'partial')`}
+  ${read.status === "all" ? sql`` : read.status === "drafts" ? sql`and state in ('draft', 'missed')` : read.status === "scheduled" ? sql`and state in ('scheduled', 'sending')` : sql`and state in ('published', 'partial')`}
   ${read.after ? sql`and (at, id) < (${read.after[0]}::timestamptz, ${read.after[1]}::uuid)` : sql``}
   order by at desc, id desc limit ${read.limit}`;
 
@@ -44,7 +45,8 @@ const sources: Record<ContentSource, { permission: Permission; enabled: () => bo
     select d.id, left(d.document->>'content', 200), 'draft', date_trunc('milliseconds', d.updated_at), d.id::text
     from public.social_drafts d where d.tenant_id = ${tenant} and d.status = 'draft' ${q ? sql`and d.document->>'content' ilike ${like(q)}` : sql``}` },
   email: { permission: "newsletter:campaigns", enabled: () => newsletterEnabled(), entries: ({ tenant, q }) => sql`
-    select c.id, c.name as title, case c.state when 'reviewed' then 'draft' when 'sent' then 'published' else c.state end as state,
+    select c.id, c.name as title, case when c.state = 'scheduled' and c.scheduled_at <= now() - make_interval(secs => ${newsletterLateMs / 1000}) then 'missed'
+        when c.state = 'reviewed' then 'draft' when c.state = 'sent' then 'published' else c.state end as state,
       date_trunc('milliseconds', coalesce(c.scheduled_at, c.frozen_at, edits.at, 'epoch'::timestamptz)) as at, null::text as ref
     from public.newsletter_campaigns c join public.newsletter_campaign_revisions r on (r.tenant_id, r.campaign_id, r.revision) = (c.tenant_id, c.id, c.revision)
     -- A campaign keeps no edit time of its own: its last change is the last one the audit log has for it.

@@ -38,7 +38,6 @@ export function CalendarScreen() {
   }
   async function copy() { if (url && (await copyText(url)) === "copied") notify.success(t("copied")); else notify.error(t("copyFailed")); }
   return <div className="max-w-xl" data-settings-screen="calendar" data-calendar-sync={url ? "link" : active ? "on" : "off"}>
-    <p className="st-intro">{s("intro")}</p>
     <SettingsList groups={[{ id: "subscription", label: s("subscription"),
       rows: [{ id: "sync", kind: "switch", icon: CalendarSync, plain: true, label: s("sync"), detail: s("syncDetail"), checked: active, disabled: busy, onCheckedChange: (value) => { if (value) void turnOn(); else setConfirm("off"); } }],
       footer: url ? <div className="st-linkbox"><span data-calendar-url={url} className="break-all">{url.replace(/^https?:\/\//, "")}</span>

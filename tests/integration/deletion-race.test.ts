@@ -217,7 +217,7 @@ const unguarded: Record<string, string> = {
   community_view_presence: "goes with the community membership", crm_contact_stars: "goes with the ministry membership", crm_tasks: "the ministry's record; the assignee is a member",
   event_checkin_actions: "goes with the event answer", giving_reminders: "goes with the ministry membership", home_layouts: "goes with the ministry membership",
   office_bookmarks: "goes with the ministry membership", office_browser_settings: "goes with the ministry membership", office_calendar_events: "goes with the mail connection",
-  office_connect_attempts: "goes with the ministry membership", office_contact_references: "goes with the mail connection", office_thread_markers: "goes with the mail connection",
+  office_connect_attempts: "goes with the ministry membership", office_releases: "outlives the account until the provider confirms the disconnect, then removed", office_contact_references: "goes with the mail connection", office_thread_markers: "goes with the mail connection",
   opportunities: "the ministry's record; the owner is a member", recent_items: "goes with the ministry membership", social_calendar_feeds: "goes with the ministry membership",
   volunteer_assignments: "goes with the ministry membership", volunteer_availability: "goes with the ministry membership", volunteer_requests: "goes with the ministry membership",
   volunteers: "goes with the ministry membership", workspace_member_access: "goes with the ministry membership", workspace_ownership_offers: "history of the ministry's ownership",

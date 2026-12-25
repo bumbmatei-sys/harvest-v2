@@ -3,6 +3,8 @@ import { hc13Fixture } from "./hc13-fixture";
 import { answerMinistryQuestion, askFollowUpOffer, followUpOffers, myMinistryQuestions } from "../../src/server/follow-up-offers";
 import { assignFollowUpCase, planFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
 import { setCampaignArchived } from "../../src/server/campaign-wizard";
+import { sql } from "drizzle-orm";
+import { withUser } from "../../src/server/tenancy";
 
 vi.mock("server-only", () => ({}));
 let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
@@ -149,4 +151,13 @@ it("keeps a No against an older yes that is written down afterwards", async () =
   finally { await ctx.f.admin.query("alter table contact_consents enable trigger user"); }
   expect((await followUpOffers(db(), "d-owner", ctx.tenantA, older.caseId)).canAsk).toBe(false);
   expect(await status(ask(older.caseId))).toBe(409);
+});
+
+it("is in the person's own copy, and goes with their account", async () => {
+  const c = await claimed("offer-person-copy"), group = await community("Copy Fellowship");
+  await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  const run = async (query: ReturnType<typeof sql>) => (await withUser(db(), "offer-person-copy", (tx) => tx.execute<{ v: unknown }>(query))).rows[0].v;
+  expect(JSON.stringify(await run(sql`select public.account_export() as v`))).toContain("Copy Fellowship");
+  expect(await run(sql`select public.account_delete('DELETE') as v`)).toMatchObject({ outcome: "deleted" });
+  expect((await ctx.f.admin.query("select count(*)::int as n from followup_offers where user_id = 'offer-person-copy'")).rows[0].n).toBe(0);
 });
