@@ -64,7 +64,7 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
   const body = <>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {imagesOnly && <>
-      <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => input.current?.click()} data-picture-upload="">
+      <Button type="button" variant="outline" className="h-12 w-full rounded-full" disabled={busy} onClick={() => input.current?.click()} data-picture-upload="">
         {busy ? <Spinner decorative size="sm" /> : <Upload aria-hidden="true" />}{t(busy ? "uploading" : "upload")}</Button>
       <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={t("upload")} accept={coverMimes.join(",")} disabled={busy}
         onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />

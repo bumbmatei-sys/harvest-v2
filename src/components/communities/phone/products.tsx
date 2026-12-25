@@ -1,5 +1,8 @@
 "use client";
 /** Products on the community phone screens (founder mockup): art, cards, rows, the Products tab and the product and manage sheets. Courses and downloads only. */
+import { MemberFileViewer } from "@/components/files/member-file-viewer";
+import { SaveOffline, useSavedCopy } from "@/components/files/saved-copy";
+import { plainName } from "@/lib/my-resources";
 import { Switch } from "@/components/ui/switch";
 import * as React from "react";
 import Link from "next/link";
@@ -88,11 +91,21 @@ export function ProductsScreen({ name }: { name: string }) {
 
 type Content = { lessons?: { id: string; title: string; durationMinutes?: number | null }[]; files?: { id: string; name: string }[]; completed?: string[] };
 
+/** A product's file: its row opens the shared reader, and the icon beside it keeps a copy inside Harvest. */
+function ProductFile({ slug, file, onOpen }: { slug: string; file: { id: string; name: string }; onOpen: () => void }) {
+  const t = useTranslations("CommunityPhone.product"), state = useSavedCopy({ source: "product", slug, fileId: file.id, lessonId: null });
+  return <div className="flex items-center gap-1">
+    <button type="button" className="cp-item cp-btn min-w-0 flex-1" aria-label={t("openNamed", { name: file.name })} onClick={onOpen}><Ic name="right" /><span className="cp-grow"><strong>{plainName(file.name)}</strong></span></button>
+    <SaveOffline state={state} name={file.name} variant="row" />
+  </div>;
+}
+
 /** The product sheet: art, price, summary, the access step, and for an enrolled member the curriculum or the files. No checkout: paid items open their detail page. */
 export function ProductSheet({ id, setSheet }: { id: string; setSheet: (sheet: SheetName | null) => void }) {
   const t = useTranslations("CommunityPhone.product"), text = useProductText(), phone = useCommunityPhone(), router = useRouter();
   const item = phone?.products.find((product) => product.id === id);
   const [content, setContent] = React.useState<Content | null>(null), [busy, setBusy] = React.useState(false), [error, setError] = React.useState(false);
+  const [viewing, setViewing] = React.useState<{ id: string; name: string } | null>(null);
   const enrolled = Boolean(item?.enrolled), slug = item?.slug;
   React.useEffect(() => {
     if (!enrolled || !slug) return;
@@ -108,11 +121,6 @@ export function ProductSheet({ id, setSheet }: { id: string; setSheet: (sheet: S
     setBusy(false);
     if (!response?.ok) { setError(true); return; }
     if (course) router.push(`${page}/learn`); else { router.refresh(); notify.success(t("added")); }
-  }
-  async function open(fileId: string) {
-    const response = await fetch(`/api/catalog/${item!.slug}/files/${fileId}`, { cache: "no-store" }).catch(() => null);
-    if (!response?.ok) { notify.error(t("openFailed")); return; }
-    window.location.assign(((await response.json()) as { url: string }).url);
   }
   return <>
     <ProductArt item={item} size="big" />
@@ -132,7 +140,8 @@ export function ProductSheet({ id, setSheet }: { id: string; setSheet: (sheet: S
     </>}
     {item.enrolled && !course && content?.files && <>
       <Section title={t("files")} />
-      {content.files.map((file) => <button key={file.id} type="button" className="cp-item cp-btn" aria-label={t("downloadNamed", { name: file.name })} onClick={() => void open(file.id)}><Ic name="download" /><span className="cp-grow"><strong>{file.name}</strong></span><Ic name="right" /></button>)}
+      {content.files.map((file) => <ProductFile key={file.id} slug={item.slug} file={file} onOpen={() => setViewing(file)} />)}
+      {viewing && <MemberFileViewer file={{ source: "product", slug: item.slug, fileId: viewing.id, lessonId: null, name: viewing.name, mime: null }} onClose={() => setViewing(null)} />}
     </>}
     <button type="button" className="cp-btn cp-secondary cp-full" onClick={() => setSheet(null)}>{t("done")}</button>
   </>;

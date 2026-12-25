@@ -94,6 +94,9 @@ test("public community picture: the public page and the Discover card, a letter 
     await expect(page.getByTestId("cover-zone").first()).toBeVisible();
     await page.getByTestId("cover-input").first().setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
     await expect(page.getByTestId("cover-image").first()).toBeVisible({ timeout: 60_000 });
+    // And the wide cover, the second picker in the same drawer: visitors of a public community see it too.
+    await page.getByTestId("cover-input").nth(1).setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png() });
+    await expect(page.getByTestId("cover-image").nth(1)).toBeVisible({ timeout: 60_000 });
   });
   // The picture is a reviewed Discover field: the platform approves both listings for their current fields (picture included) after it is set.
   { const admin = await discoverAdmin(); for (const { id } of made) await admin.decide("community", id, "approve"); await admin.end(); }
@@ -107,6 +110,7 @@ test("public community picture: the public page and the Discover card, a letter 
       await guest.goto(`/communities/${withPicture.slug}`);
       await expect(guest.getByRole("heading", { level: 1, name: "Harvest Youth" })).toBeVisible();
       if (!before) await decoded(guest, "[data-community-picture]");
+      if (!before) await decoded(guest, "[data-community-cover]");
     });
     if (!before) {
       await guest.setViewportSize({ width: 390, height: 844 });
@@ -119,6 +123,8 @@ test("public community picture: the public page and the Discover card, a letter 
       expect(await guest.content()).not.toContain(`workspaces/${tenant}/communities`);
       expect((await guest.request.get(`/communities/${without.slug}/picture`, { maxRedirects: 0 })).status()).toBe(404);
       expect((await guest.request.get(`/communities/${withPicture.slug}/picture`, { maxRedirects: 0 })).status()).toBe(302);
+      expect((await guest.request.get(`/communities/${withPicture.slug}/cover`, { maxRedirects: 0 })).status()).toBe(302);
+      expect((await guest.request.get(`/communities/${without.slug}/cover`, { maxRedirects: 0 })).status()).not.toBe(302);
     }
   });
 

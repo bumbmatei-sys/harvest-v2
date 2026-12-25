@@ -28,6 +28,8 @@ const joinedRows = (page: Page) => page.evaluate(() => {
   const found: string[] = [];
   let checked = 0;
   for (const group of groups) {
+    // Drawn as one joined switch (founder's Volunteers drawings "tvol" and "vol", docs/design/reference/missing-screens), so not a row of chips.
+    if (group.getAttribute("aria-label") === "Volunteer views") continue;
     const options = [...group.querySelectorAll<HTMLElement>('button, a, [role="tab"], [role="radio"]')].map((node) => node.getBoundingClientRect()).filter((box) => box.width > 0 && box.height > 0);
     if (options.length < 2) continue;
     checked += 1;

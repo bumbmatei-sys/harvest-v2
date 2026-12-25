@@ -58,10 +58,10 @@ it("lists the caller's course resources on published lessons and owned download 
   const mine = await listMyResources(f.db, learner);
   expect(mine).toEqual([
     { key: `lesson:mr-course:${mine[0].lessonId}:${ids.workbook}`, source: "lesson", slug: "mr-course", itemTitle: "Foundations", lessonId: mine[0].lessonId,
-      lessonTitle: "Welcome", fileId: ids.workbook, name: "workbook.pdf", mime: "application/pdf", size: 3072 },
+      lessonTitle: "Welcome", fileId: ids.workbook, name: "workbook.pdf", mime: "application/pdf", size: 3072, title: "workbook", ministry: "Resources Ministry", hasCover: false },
     expect.objectContaining({ source: "lesson", fileId: ids.photo, name: "map.png", mime: "image/png" }),
     { key: `product:mr-guide:${ids.guide}`, source: "product", slug: "mr-guide", itemTitle: "Study guide", lessonId: null, lessonTitle: null,
-      fileId: ids.guide, name: "guide.pdf", mime: "application/pdf", size: 2048 },
+      fileId: ids.guide, name: "guide.pdf", mime: "application/pdf", size: 2048, title: "Study guide", ministry: "Resources Ministry", hasCover: false },
   ]);
   // The unpublished lesson's file and the course they are not enrolled in never appear.
   expect(mine.map((row) => row.fileId)).not.toContain(ids.hidden);

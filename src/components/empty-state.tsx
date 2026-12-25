@@ -26,7 +26,7 @@ export function EmptyState({ icon: Icon, illustration, drawing, title, descripti
   /** `compact` fits inside a card or tab; `standard` fills a page section. */
   size?: "compact" | "standard";
   /** Exposes the title as a heading of this level; leave unset when a heading would break the page outline. */
-  headingLevel?: 2 | 3 | 4;
+  headingLevel?: 1 | 2 | 3 | 4;
   /** Solid card surface instead of the default dashed outline, from 1024px; a phone draws no box around an empty page. */
   solid?: boolean;
   /** The coloured app tile at every width, as the phone draws it (the personal tools on a computer). */

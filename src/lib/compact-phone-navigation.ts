@@ -11,7 +11,7 @@ const ministry = {
     "volunteersAvailability", "services", "ministers", "imports", "newsletterAudience", "connectLinks", "responses", "followUp", "waiting", "referrals"],
   projects: ["campaigns"], tasks: ["tasks"], calendar: ["calendar"],
   finance: ["ledger", "ledgerBudget"],
-  giving: ["fundraising", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"],
+  giving: ["fundraising", "gifts", "recurringGifts", "pledges", "donors", "givingImport", "receiptSettings", "waysToGive"],
   social: ["socialPublish", "planner", "ads", "autoDm", "content"],
   newsletter: ["newsletterCampaigns", "newsletterSender", "newsletterAutomations"],
   forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"], readingPlans: ["readingPlans"],

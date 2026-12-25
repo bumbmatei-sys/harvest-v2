@@ -1,13 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { newsletterFormSignups, users, volunteerAssignments } from "../../src/db/schema";
 import { partTimes } from "../../src/lib/service-order";
 import { serviceTeam } from "../../src/lib/service-team";
 import { deleteMyAccount } from "../../src/server/account-deletion";
-import { createService, deleteService, shareService, getService, listServices, saveService, saveServiceOrder } from "../../src/server/services";
+import { createService, deleteService, linkServiceEvent, serviceEventLink, shareService, getService, listServices, saveService, saveServiceOrder } from "../../src/server/services";
 import { changeVolunteerRoster, getVolunteerRoster } from "../../src/server/volunteer-roster";
 import { changeMemberAccess } from "../../src/server/access";
 import { putMember } from "../../src/server/workspaces";
-import { changeOwnServing, inviteToServe, respondToServing, serviceForVolunteer, servingMine } from "../../src/server/serving";
+import { changeOwnServing, inviteToServe, openServiceFile, respondToServing, serviceForVolunteer, servingMine } from "../../src/server/serving";
 import { exportMyData } from "../../src/server/your-data";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
@@ -279,4 +280,38 @@ it("reads both tables with the columns they have", async () => {
   const { drizzle } = await import("drizzle-orm/node-postgres");
   await expect(drizzle(f.admin).select().from(newsletterFormSignups)).resolves.toBeInstanceOf(Array);
   expect((await drizzle(f.admin).select().from(volunteerAssignments))[0]).toHaveProperty("answerOutdatedAt");
+});
+
+it("opens a part's file to the service's team only after sharing, and links an event without touching the order", async () => {
+  const fileId = randomUUID();
+  await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'sheet.pdf','application/pdf',8,repeat('a',64),'ready')`, [fileId, people.tenant, people.owner]);
+  const { id } = await createService(f.db, people.owner, people.tenant, { title: "With a sheet", startsAt: start(), from: null });
+  const team = await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "role", name: "Band", description: "" }) as { id: string };
+  const fields = { title: "With a sheet", startsAt: start(), arriveMinutes: 45 };
+  const part = { ...song("Amazing grace", 5), roleId: team.id, fileId };
+  await expect(saveService(f.db, people.owner, people.tenant, id, { ...fields, version: 1, parts: [{ ...part, fileId: randomUUID() }] })).rejects.toMatchObject({ status: 404 });
+  await saveService(f.db, people.owner, people.tenant, id, { ...fields, version: 1, parts: [part] });
+  expect((await getService(f.db, people.owner, people.tenant, id)).files).toEqual([{ id: fileId, name: "sheet.pdf" }]);
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "volunteer", roleId: team.id, userId: people.member, startDate: "2026-01-01" });
+  const day = new Date(Date.now() + 3 * 86_400_000);
+  const slot = await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "slot", roleId: team.id, serviceId: id, title: "With a sheet", startsAt: day.toISOString(), endsAt: new Date(day.getTime() + 3_600_000).toISOString(), needed: 1 }) as { id: string };
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "assign", slotId: slot.id, userId: people.member });
+  const opened: string[] = [];
+  const open = (user: string, position = 0) => openServiceFile(f.db, user, people.tenant, id, position, async (key) => { opened.push(key); return new Response("sheet").body; });
+  // Before Share nobody on the team has it.
+  await expect(open(people.member)).rejects.toMatchObject({ status: 404 });
+  await shareService(f.db, people.owner, people.tenant, id, { version: 2 });
+  expect((await serviceForVolunteer(f.db, people.member, people.tenant, id)).parts[0].file).toEqual({ name: "sheet.pdf", mime: "application/pdf", position: 0 });
+  const answer = await open(people.member);
+  expect([answer.headers.get("content-disposition"), answer.headers.get("cache-control"), await answer.text()]).toEqual(["inline", "private, no-store", "sheet"]);
+  // Never for others, and nothing at another position.
+  for (const user of [people.viewer, people.outsider]) await expect(open(user)).rejects.toMatchObject({ status: 404 });
+  await expect(open(people.member, 1)).rejects.toMatchObject({ status: 404 });
+  expect(opened).toHaveLength(1);
+  // Linking and unlinking an event leaves the order's version alone; an event that is not the ministry's is refused.
+  await expect(linkServiceEvent(f.db, people.owner, people.tenant, id, { eventId: randomUUID() })).rejects.toMatchObject({ status: 404 });
+  await linkServiceEvent(f.db, people.owner, people.tenant, id, { eventId: null });
+  expect((await serviceEventLink(f.db, people.owner, people.tenant, id)).event).toBeNull();
+  await expect(linkServiceEvent(f.db, people.member, people.tenant, id, { eventId: null })).rejects.toMatchObject({ status: 403 });
+  expect((await getService(f.db, people.owner, people.tenant, id)).service.version).toBe(2);
 });

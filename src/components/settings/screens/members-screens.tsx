@@ -5,7 +5,9 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Church, KeyRound, LogOut, Mail, Plus, UserRound, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useRequest } from "@/hooks/use-request";
+import { request as sendRequest, useRequest } from "@/hooks/use-request";
+import { signOut as signOutDevice } from "@/lib/sign-out";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { AccessGrants } from "@/lib/access-areas";
 import { areaRows, assignableRoles, filterMembers, grantsPayload, inviteLink, setGrant, openInvitations, roleFilters, sortMembers, type GrantChoice, type Invitation, type MemberAccess, type RoleFilter } from "@/lib/member-access-ui";
 import { notify } from "@/lib/toast";
@@ -205,8 +207,12 @@ function InvitationsScreen({ ministry, loaded, reload }: { ministry: MembersShel
 }
 
 function OwnershipScreen({ ministry, loaded, reload }: { ministry: MembersShell; loaded: Loaded; reload: () => void }) {
-  const t = useTranslations("SettingsScreens.members"), m = useTranslations("MembersSettings"), format = useFormatter(), request = useRequest(), router = useRouter();
-  const [target, setTarget] = useState<MemberAccess | null>(null), [cancelling, setCancelling] = useState(false), [error, setError] = useState("");
+  const t = useTranslations("SettingsScreens.members"), m = useTranslations("MembersSettings"), format = useFormatter(), router = useRouter();
+  const [target, setTarget] = useState<MemberAccess | null>(null), [cancelling, setCancelling] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false);
+  async function signInAgain() {
+    if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return;
+    window.location.replace(`/sign-in?next=${encodeURIComponent(`/workspaces/${ministry.tenantId}/crm/people?settings=members/ownership`)}`);
+  }
   const me = loaded.members.find((entry) => entry.email.toLowerCase() === ministry.email.toLowerCase()) ?? null;
   const ownerMember = loaded.members.find((entry) => entry.role === "owner") ?? null, offer = loaded.offer?.outcome === "pending" ? loaded.offer : null;
   const nameOf = (id?: string) => { const found = loaded.members.find((entry) => entry.userId === id); return found ? (found.name || found.email) : ""; };
@@ -214,12 +220,16 @@ function OwnershipScreen({ ministry, loaded, reload }: { ministry: MembersShell;
   const eligible = loaded.members.filter((entry) => entry.role === "admin");
   async function act(body: object, done: string, after?: () => void) {
     setError("");
-    const result = await request(`/api/workspaces/${ministry.tenantId}/ownership-transfer`, { method: "POST", body });
+    // Not useRequest: an older sign-in is asked to sign in again here, not sent away at once.
+    const result = await sendRequest(`/api/workspaces/${ministry.tenantId}/ownership-transfer`, { method: "POST", body });
+    if (!result.ok && result.details?.code === "REAUTH_REQUIRED") { setStale(true); return; }
+    if (!result.ok && result.status === 401) { router.replace("/sign-in"); return; }
     if (!result.ok) { setError(result.error); return result.error; }
     notify.success(done, { id: "ownership-transfer" }); reload(); after?.();
   }
   return <div>
     {error && <p className="st-note" role="alert">{error}</p>}
+    {stale && <Alert role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" className="min-h-11" onClick={() => void signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>}
     <SettingsList groups={[{ id: "current", label: t("currentOwner"), rows: [
       { id: "owner", kind: "value", icon: KeyRound, label: t("ownerLabel"), value: ownerMember ? (ownerMember.name || ownerMember.email) : undefined },
       { id: "ministry", kind: "value", icon: Church, label: t("ministryLabel"), value: ministry.ministryName },

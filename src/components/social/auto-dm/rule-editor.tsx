@@ -9,8 +9,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/status-badge";
 import { Stepper } from "@/components/stepper";
 import { PhoneDrawer } from "@/components/phone-drawer";
-import { FlaskConical } from "lucide-react";
 import { StickySaveBar } from "@/components/sticky-save-bar";
+import { ResponsivePanel } from "@/components/responsive-panel";
+import { HardOffNotice } from "@/components/social/auto-dm/hard-off-notice";
+import { RulePhone, type RulePart } from "@/components/social/auto-dm/rule-phone";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { navigationBlocked, useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { DmPreview } from "@/components/social/auto-dm/dm-preview";
 import { StepCard } from "@/components/social/auto-dm/editor-parts";
 import { LimitsStep, MatchStep, ResponseStep, TriggerStep } from "@/components/social/auto-dm/editor-steps";
@@ -37,8 +41,10 @@ const mediaTypes: Record<string, number> = { "image/jpeg": 8_000_000, "image/png
  * The single-page rule editor: Trigger, Match, Response, Limits and hours, Review, with the live preview and test mode beside it. A rule is saved off; turning it on
  * is its own step (the enable review). The service-only confirmation is stored with the rule and drops when a template changes.
  */
-export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
+export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view }: {
   tenantId: string; you: { id: string; name: string }; existing: AutoDmRuleView | null; accounts: readonly AutoDmAccountView[]; onChanged: (rule: AutoDmRuleView) => void;
+  /** Phones: which part of a saved rule is shown, and its activity list. The editor stays mounted, so unsaved work is kept while looking. */
+  view?: { tab: "settings" | "activity"; setTab: (tab: string) => void; activity: React.ReactNode };
 }) {
   const t = useTranslations("SocialAutoDm"), labels = useRuleLabels(), reason = useAutoDmReason(), router = useRouter(), api = useMemo(() => autoDmApi(tenantId), [tenantId]);
   const [initial, setInitial] = useState<{ rule: AutoDmRule; connectionId: string }>(() => ({ rule: existing ? ruleOf(existing) : blankRule(), connectionId: existing?.connectionId ?? accounts[0]?.id ?? "" }));
@@ -61,6 +67,12 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
   const dirty = JSON.stringify(effective) !== JSON.stringify(initial.rule) || connectionId !== initial.connectionId;
   const update = useCallback((change: (rule: AutoDmRule) => AutoDmRule) => setRule(change), []);
   const flagged = ruleFlags(effective);
+  const phone = useIsMobile();
+  const linked = typeof window === "undefined" ? "" : window.location.hash.slice(1);
+  // A link to one part (the Templates tab), or coming back from writing a post, opens that part's sheet.
+  const [part, setPart] = useState<RulePart | null>(() => params.get("post") ? "trigger" : ["trigger", "match", "response", "limits"].includes(linked) ? linked as RulePart : null);
+  const guard = useUnsavedChangesGuard(phone && (dirty || busy));
+  const [tried, setTried] = useState(false);
 
   useEffect(() => { // Opening a step by its link (Templates tab) scrolls to it.
     const id = window.location.hash.slice(1);
@@ -97,7 +109,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
       const nextRule = ruleOf(done.rule);
       setBasedOn(null); setInitial({ rule: nextRule, connectionId }); setRule(nextRule); setAttestedFor(nextRule.serviceOnly ? templateKey(nextRule) : null);
       onChanged(done.rule);
-      notify.success(existing ? (wasOn ? t("editor.savedOff") : t("editor.saved")) : t("editor.created"));
+      notify.success(existing ? (wasOn ? t("editor.savedOff") : t("editor.saved")) : t(phone ? "phone.created" : "editor.created"));
       if (!existing) router.push(`/workspaces/${tenantId}/social/auto-dm/${done.rule.id}`);
     } catch (cause) { setError(reason(cause)); } finally { setBusy(false); }
   }
@@ -107,19 +119,60 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
   }
   const saveRef = useRef(save); useEffect(() => { saveRef.current = save; });
 
+  const discard = () => { setRule(initial.rule); setConnectionId(initial.connectionId); setAttestedFor(initial.rule.serviceOnly ? templateKey(initial.rule) : null); setError(""); };
   const stepperSteps = steps.map((step) => ({ id: step, label: t(`steps.${step}`), done: step === "review" ? complete && !dirty && !!existing : issues[step].length === 0 }));
   const platform = account?.platform ?? "instagram", accountName = account ? account.name ?? platformLabels[account.platform] : "";
   const card = (id: StepId, index: number, body: React.ReactNode) => <StepCard id={id} index={index} title={t(`steps.${id}`)} issues={issues[id].length} active={current === id} onFocus={() => setCurrent(id)}>{body}</StepCard>;
+  const listHref = `/workspaces/${tenantId}/social/auto-dm`;
+  const overlays = <>
+    <HoursSheet tenantId={tenantId} account={account} open={hoursOpen} onOpenChange={setHoursOpen} />
+    <EnableReview tenantId={tenantId} rule={existing} account={account} open={reviewing} onOpenChange={setReviewing} onEnabled={(done) => { onChanged(done); notify.success(t("list.enabledToast", { name: done.name })); }} />
+  </>;
+  const errorAlert = error && <Alert variant="destructive" role="alert" data-testid="editor-error"><AlertDescription>{error}</AlertDescription></Alert>;
+  const trigger = <TriggerStep rule={rule} update={update} accounts={accounts} connectionId={connectionId} onConnection={changeConnection} locked={!!existing} posts={posts} issues={issues.trigger} onNewPost={writePost} nameLabel={phone ? t("phone.name") : undefined} />;
+  const match = <MatchStep rule={rule} update={update} issues={issues.match} />;
+  const response = <ResponseStep rule={rule} update={update} issues={issues.response} attested={effective.serviceOnly} onAttest={(value) => setAttestedFor(value ? templateKey(rule) : null)}
+    mediaName={mediaName} onMedia={(file) => void attach(file)} uploading={uploading} mediaError={mediaError} />;
+  const limits = <LimitsStep rule={rule} update={update} account={account} you={you} onEditHours={() => { if (phone) setPart(null); setHoursOpen(true); }} issues={issues.limits} />;
+  const testDrawer = <PhoneDrawer open={testing} onOpenChange={setTesting} title={t("test.open")} bodyClassName="p-4" data-testid="test-mode-drawer">
+    <TestMode tenantId={tenantId} platform={platform} rule={effective} ready={complete} />
+  </PhoneDrawer>;
+
+  if (phone) {
+    const on = existing?.enabled ?? false, activity = view?.tab === "activity" ? view.activity : null;
+    const main = !existing || dirty ? { label: existing ? t("phone.save") : t("phone.create"), onPress: () => { if (complete) void save(); else setTried(true); }, disabled: !complete, busy, testId: "save-rule", note: on ? t("editor.afterSaveExisting") : undefined }
+      : on ? { label: t("editor.turnOff"), onPress: () => void turnOff(), disabled: false, busy, outline: true, testId: "turn-off" }
+      : { label: t("phone.turnOn"), onPress: () => { if (complete) setReviewing(true); }, disabled: !complete, busy, testId: "start-review" };
+    const menu = [
+      { id: "test", label: t("phone.tryOpen"), onSelect: () => setTesting(true) },
+      ...(existing && view ? [view.tab === "activity" ? { id: "settings", label: t("rule.settings"), onSelect: () => view.setTab("settings") } : { id: "activity", label: t("rule.activity"), onSelect: () => view.setTab("activity") }] : []),
+      ...(dirty ? [{ id: "discard", label: t("phone.discard"), onSelect: discard }] : []),
+      ...(on && dirty ? [{ id: "off", label: t("editor.turnOff"), onSelect: () => void turnOff() }] : []),
+    ];
+    const sheets: Record<RulePart, React.ReactNode> = { trigger, match, response, limits };
+    const titles: Record<RulePart, string> = { trigger: t("phone.when"), match: t("phone.words"), response: t("phone.reply"), limits: t("phone.limits") };
+    return <>
+      <RulePhone title={existing ? existing.name : t("phone.newTitle")} state={t(`phone.state.${!existing ? "new" : on ? (dirty ? "onUnsaved" : "on") : dirty ? "offUnsaved" : "offSaved"}`)} menu={menu}
+        notice={<><HardOffNotice />{errorAlert}</>} activity={activity} rule={effective} issues={issues} showIssues={!!existing || tried} onPart={setPart} onTry={() => setTesting(true)} main={main}
+        leave={{ onBack: () => { if (!navigationBlocked(listHref)) router.push(listHref); }, open: guard.destination !== null, setOpen: (open) => { if (!open) guard.setDestination(null); }, confirm: guard.leave }} />
+      <ResponsivePanel open={part !== null} onOpenChange={(open) => { if (!open) setPart(null); }} title={part ? titles[part] : ""} name="data-rule-panel"
+        footer={<Button type="button" data-round="" className="min-h-12 w-full rounded-full font-semibold" onClick={() => setPart(null)}>{t("phone.done")}</Button>}>
+        {part && <div className="space-y-4 [&_[data-slot=native-select-wrapper]]:w-full" data-testid={`step-${part}`}>{sheets[part]}</div>}
+      </ResponsivePanel>
+      {testDrawer}
+      {overlays}
+    </>;
+  }
+
   return <div className="min-w-0 space-y-4" data-testid="rule-editor">
     <Stepper steps={stepperSteps} current={current} label={t("steps.label")} linear={false} compact="phone" />
-    {error && <Alert variant="destructive" role="alert" data-testid="editor-error"><AlertDescription>{error}</AlertDescription></Alert>}
+    {errorAlert}
     <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-4">
-        {card("trigger", 1, <TriggerStep rule={rule} update={update} accounts={accounts} connectionId={connectionId} onConnection={changeConnection} locked={!!existing} posts={posts} issues={issues.trigger} onNewPost={writePost} />)}
-        {card("match", 2, <MatchStep rule={rule} update={update} issues={issues.match} />)}
-        {card("response", 3, <ResponseStep rule={rule} update={update} issues={issues.response} attested={effective.serviceOnly} onAttest={(value) => setAttestedFor(value ? templateKey(rule) : null)}
-          mediaName={mediaName} onMedia={(file) => void attach(file)} uploading={uploading} mediaError={mediaError} />)}
-        {card("limits", 4, <LimitsStep rule={rule} update={update} account={account} you={you} onEditHours={() => setHoursOpen(true)} issues={issues.limits} />)}
+        {card("trigger", 1, trigger)}
+        {card("match", 2, match)}
+        {card("response", 3, response)}
+        {card("limits", 4, limits)}
         <StepCard id="review" index={5} title={t("steps.review")} issues={0} active={current === "review"} onFocus={() => setCurrent("review")}>
           {complete ? <p className="text-sm text-muted-foreground" data-testid="review-ready">{t("editor.ready")}</p>
             : <ul className="space-y-1 text-sm" data-testid="review-missing">{missing.map((step) => <li key={step}><a href={`#${step}`} className="underline-offset-2 hover:underline">{t("editor.missing", { step: t(`steps.${step}`), count: issues[step].length })}</a></li>)}</ul>}
@@ -139,17 +192,11 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
       </div>
       <aside className="min-w-0 space-y-4 xl:sticky xl:top-4" aria-label={t("preview.title")}>
         <DmPreview platform={platform} accountName={accountName} rule={effective} mediaName={effective.response.fileId ? mediaName ?? t("response.mediaAttached") : null} />
-        <div className="max-lg:hidden"><TestMode tenantId={tenantId} platform={platform} rule={effective} ready={complete} /></div>
-        {/* Phones (drawer1 through PhoneDrawer): test mode opens in the bottom drawer under the preview. */}
-        <Button type="button" variant="outline" size="responsive" className="w-full lg:hidden" onClick={() => setTesting(true)} data-testid="open-test-mode"><FlaskConical aria-hidden="true" />{t("test.open")}</Button>
-      </aside>
-      <PhoneDrawer open={testing} onOpenChange={setTesting} title={t("test.open")} bodyClassName="p-4" data-testid="test-mode-drawer">
         <TestMode tenantId={tenantId} platform={platform} rule={effective} ready={complete} />
-      </PhoneDrawer>
+      </aside>
     </div>
-    <StickySaveBar dirty={dirty} busy={busy} saveDisabled={!complete} onSave={() => void saveRef.current()} onDiscard={() => { setRule(initial.rule); setConnectionId(initial.connectionId); setAttestedFor(initial.rule.serviceOnly ? templateKey(initial.rule) : null); setError(""); }}
+    <StickySaveBar dirty={dirty} busy={busy} saveDisabled={!complete} onSave={() => void saveRef.current()} onDiscard={discard}
       saveLabel={existing ? t("editor.save") : t("editor.create")} savingLabel={t("editor.saving")} />
-    <HoursSheet tenantId={tenantId} account={account} open={hoursOpen} onOpenChange={setHoursOpen} />
-    <EnableReview tenantId={tenantId} rule={existing} account={account} open={reviewing} onOpenChange={setReviewing} onEnabled={(done) => { onChanged(done); notify.success(t("list.enabledToast", { name: done.name })); }} />
+    {overlays}
   </div>;
 }

@@ -43,7 +43,7 @@
   --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground); --color-segment-track: var(--segment-track);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-overlay: var(--overlay);
-  --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground); --color-selected: var(--selected);
+  --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground); --color-danger-fill: var(--danger-fill); --color-danger-fill-foreground: var(--danger-fill-foreground); --color-selected: var(--selected);
   --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3); --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
   --color-control: var(--control-surface); --color-control-border: var(--control-border); --color-control-selected: var(--control-selected);
   --color-control-ring: var(--control-ring); --color-control-foreground: var(--control-fg); --color-control-muted: var(--control-muted);
@@ -95,7 +95,7 @@
   .dark :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="outline"]::before { background: color-mix(in srgb, var(--input) 30%, transparent); border-color: var(--input); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *):is([data-variant="outline"], [data-variant="ghost"]):hover::before { background: var(--accent); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="secondary"]::before { background: var(--secondary); }
-  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="destructive"]::before { background: var(--destructive); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="destructive"]::before { background: var(--danger-fill); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-active="true"]::before { border-color: var(--primary); background: var(--accent); }
 }
 /* Phone header (founder, 3 Dec 2026), with the phone menu on, below lg. Founder decision of 4 Dec 2026 (replacing the page-name pill and the title
@@ -292,6 +292,17 @@
 @media (width >= 1024px) {
   [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
   [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
+}
+/* Lists from 768px (drawn, missing screens "tnews": the pattern for every list on a tablet, and the rows of the newsletter list on a computer). The rows
+   sit in one card; below 1024px the search and the chips share a row. Phones keep their own rows and header. */
+@media (width >= 48rem) {
+  [data-phone-list-head] [data-tool-rows][data-tool-rows][data-tool-rows][data-tool-rows] { padding-inline: 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); box-shadow: var(--shadow-soft); }
+  [data-phone-list-head] [data-tool-rows] [data-slot="item"] { min-height: 72px; }
+}
+@media (48rem <= width < 64rem) {
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="lead"]):has([data-phone-slot="chips"]):not(:has([data-phone-slot="chips-end"])) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="lead"]):not(:has([data-phone-slot="chips-end"])) [data-phone-slot="chips"] { grid-column: 2; grid-row: 1; align-self: start; min-height: 45px; display: flex; align-items: center; margin: -6px 0 32px; padding-right: 0; position: sticky; top: calc(var(--phone-list-top, 0px) + 10px); z-index: 6; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="chips"]):not(:has([data-phone-slot="chips-end"])) [data-phone-slot="actions"] { grid-column: 3; }
 }
 /* With the earlier menus the reader's buttons stay separate on phones too. */
 :root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
@@ -606,10 +617,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   :root:has([data-builder-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
 }
 /* A screen with its own header below a computer's width (missing screens, tablet pattern): never a second header. Two kinds, one rule: a "list" keeps the
-   bottom bar on a tablet, with its own bottom button lifted above it; an "editor" hides the bar, as on a phone. */
+   bottom bar on a tablet, with its own bottom button lifted above it; an "editor" (or one with no kind) hides the bar, as on a phone. */
 @media (max-width: 1023px) {
   :root:has([data-tablet-screen]) [data-shell-header] { display: none; }
-  :root:has([data-tablet-screen="editor"]) :is([data-phone-dock], [data-phone-dock-fade]) { display: none; }
+  :root:has([data-tablet-screen]:not([data-tablet-screen="list"])) :is([data-phone-dock], [data-phone-dock-fade]) { display: none; }
 }
 @media (48rem <= width < 64rem) {
   [data-tablet-screen="list"] .fixed.bottom-0 { bottom: calc(5.75rem + env(safe-area-inset-bottom)); padding-bottom: 12px; }

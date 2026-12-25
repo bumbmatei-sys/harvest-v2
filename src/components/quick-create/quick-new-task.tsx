@@ -26,7 +26,8 @@ export type TaskLinks = { contact?: PickerItem | null; company?: PickerItem | nu
  * New task: `POST .../crm/tasks`. The one form for adding a task, from Create, the Tasks page and a record's tasks: what most tasks need first, the rest
  * under More details. Editing an existing task keeps its own form (crm/tasks/task-dialog).
  */
-export function QuickNewTask({ tenantId, links, onClose }: { tenantId: string; links?: TaskLinks; onClose: () => void }) {
+export function QuickNewTask({ tenantId, links, listId, onClose }: { tenantId: string; links?: TaskLinks; /** The list the task starts in. */ listId?: string; onClose: () => void }) {
+  const [list, setList] = useState(listId ?? "");
   const organizations = useOrganizationsOn();
   const [contact, setContact] = useState<PickerItem | null>(links?.contact ?? null), [company, setCompany] = useState<PickerItem | null>(links?.company ?? null), [deal, setDeal] = useState<PickerItem | null>(links?.deal ?? null);
   const [subtasks, setSubtasks] = useState<Subtask[]>([]), [repeat, setRepeat] = useState<TaskRepeat>("none");
@@ -48,7 +49,7 @@ export function QuickNewTask({ tenantId, links, onClose }: { tenantId: string; l
     const date = value("date");
     void state.save(() => request<{ id: string; version: number }>(`${base}/tasks`, { method: "POST", body: {
       title: value("title"), body: value("notes"), priority: value("priority") || "none", dueAt: date ? `${date}T${value("time") || "09:00"}` : null,
-      assigneeUserId: value("owner") || null, projectId: value("project") || null, contactId: contact?.id ?? null, companyId: company?.id ?? null, opportunityId: deal?.id ?? null,
+      assigneeUserId: value("owner") || null, projectId: list || null, contactId: contact?.id ?? null, companyId: company?.id ?? null, opportunityId: deal?.id ?? null,
       ...(repeat === "none" ? {} : { repeat }), ...(subtasks.some((item) => item.title.trim()) ? { subtasks: subtasks.map((item) => item.title.trim()).filter(Boolean) } : {}) } }), [], false);
   }
   // A linked record: its name with a remove button, or the search for one. Organizations are offered only where the ministry uses them.
@@ -87,8 +88,8 @@ export function QuickNewTask({ tenantId, links, onClose }: { tenantId: string; l
     </QuickField>
     {fromRecord && records}
     <QuickMore>
-      {projects.length > 0 && <QuickField id="qn-task-project" label={t("project")}><NativeSelect id="qn-task-project" name="project" defaultValue="" className="w-full">
-        <NativeSelectOption value="">{t("noProject")}</NativeSelectOption>{projects.map((project) => <NativeSelectOption key={project.id} value={project.id}>{project.name}</NativeSelectOption>)}
+      {projects.length > 0 && <QuickField id="qn-task-project" label={t("list")}><NativeSelect id="qn-task-project" value={list} onChange={(event) => setList(event.target.value)} className="w-full">
+        <NativeSelectOption value="">{t("noList")}</NativeSelectOption>{projects.map((project) => <NativeSelectOption key={project.id} value={project.id}>{project.name}</NativeSelectOption>)}
       </NativeSelect></QuickField>}
       <QuickField id="qn-task-priority" label={t("priority")}><NativeSelect id="qn-task-priority" name="priority" defaultValue="none" className="w-full">
         {priorities.map((value) => <NativeSelectOption key={value} value={value}>{t(`priorities.${value}`)}</NativeSelectOption>)}
