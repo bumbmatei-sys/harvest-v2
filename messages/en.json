@@ -4430,6 +4430,7 @@
     "title": "Points",
     "sections": "Points sections",
     "tabs": {
+      "overview": "Overview",
       "leaderboard": "Leaderboard",
       "challenges": "Challenges"
     },
@@ -4593,7 +4594,21 @@
     "howItWorks": "How points work",
     "visibility": {
       "label": "Show me on the leaderboard",
-      "hostHidden": "Hidden by a host"
+      "hostHidden": "Hidden by a host",
+      "listLabel": "Show me in this list",
+      "membersOnly": "Only members see it"
+    },
+    "overview": {
+      "toNext": "{count, number} more to level {level}",
+      "challenge": "Your challenge",
+      "ends": "Ends {day}",
+      "progress": {
+        "post": "{progress} of {target, plural, one {# post} other {# posts}}",
+        "reply": "{progress} of {target, plural, one {# reply} other {# replies}}",
+        "lesson": "{progress} of {target, plural, one {# lesson} other {# lessons}}",
+        "event": "{progress} of {target, plural, one {# event} other {# events}}"
+      },
+      "earnTitle": "How you earn"
     }
   },
   "FreeShell": {

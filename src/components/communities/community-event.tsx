@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, Share2 } from "lucide-react";
-import { CoverArt, VisitorEvent } from "@/components/events/visitor-event";
+import { CoverArt, VisitorEvent, type VisitorDate } from "@/components/events/visitor-event";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { mapsHref } from "@/lib/link-in-bio";
 import type { EventItem } from "@/lib/event-view";
 import { notify } from "@/lib/toast";
 
-export function CommunityEvent({ event, tenantId, back, ministry, calendarHref, ended, children }: {
-  event: EventItem; tenantId: string; /** The community's Events page. */ back: string; ministry: string; calendarHref: string; ended: boolean; children: React.ReactNode;
+export function CommunityEvent({ dates, event, tenantId, back, ministry, calendarHref, ended, children }: {
+  /** Every date of a repeating event, this one marked. */ dates: VisitorDate[]; event: EventItem; tenantId: string; /** The community's Events page. */ back: string; ministry: string; calendarHref: string; ended: boolean; children: React.ReactNode;
 }) {
   const t = useTranslations("Events"), page = useTranslations("PublicMinistry"), locale = useLocale();
   const cover = useEventCoverUrl(`/api/workspaces/${tenantId}/events/${event.id}`, event.coverFileId ?? null);
@@ -27,7 +27,8 @@ export function CommunityEvent({ event, tenantId, back, ministry, calendarHref, 
     </div>
     <VisitorEvent wide cover={<CoverArt seed={event.id} url={cover.url} onError={cover.failed} className="h-56 lg:h-80" />} title={event.title} ministry={{ name: ministry, logoUrl: null }}
       startsAt={event.startsAt} endsAt={event.endsAt} timeZone={event.timeZone} place={event.location ?? null} directionsHref={event.location ? mapsHref(event.location) : undefined}
-      calendarHref={ended || event.status !== "published" ? undefined : calendarHref} description={event.description}>
+      calendarHref={ended || event.status !== "published" ? undefined : calendarHref} description={event.description}
+      dates={dates} repeats={event.series ? page("repeats", { frequency: event.series.frequency }) : undefined}>
       {children}
     </VisitorEvent>
   </article>;

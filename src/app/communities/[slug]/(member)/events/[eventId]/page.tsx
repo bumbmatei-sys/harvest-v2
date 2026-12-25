@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getDb } from "@/db/client";
 import { forumContext } from "@/server/community-forum";
-import { getEvent } from "@/server/events";
+import { getEvent, listComingEvents } from "@/server/events";
 import { communityReplay } from "@/server/community-extras";
 import { AccessError } from "@/server/permissions";
 import { EventReplay } from "@/components/communities/event-replay";
@@ -35,7 +35,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const replay = ended ? await communityReplay(getDb(), session.user.id, ctx.slug, event.id).then((answer) => answer.replay, (error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
   // The host line names the ministry; a community without a public page names itself.
   const ministry = (await getPublicCommunity(getDb(), ctx.slug).catch(() => null))?.hostName ?? ctx.name;
-  return <CommunityEvent event={event} tenantId={ctx.tenantId} back={`/communities/${ctx.slug}/events`} ministry={ministry} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} ended={ended}>
+  // A repeating event shows its other dates: the ones of the same series this member can see, from today on.
+  const coming = event.series ? (await listComingEvents(getDb(), session.user.id, ctx.tenantId, now) as EventItem[]).filter((date) => date.series?.root === event.series!.root) : [];
+  const dates = (coming.some((date) => date.id === event.id) || !event.series ? coming : [event, ...coming]).toSorted((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+    .map((date) => ({ key: date.id, startsAt: date.startsAt, cancelled: date.status === "cancelled", current: date.id === event.id, href: date.status === "cancelled" ? undefined : `/communities/${ctx.slug}/events/${date.id}` }));
+  return <CommunityEvent dates={dates} event={event} tenantId={ctx.tenantId} back={`/communities/${ctx.slug}/events`} ministry={ministry} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} ended={ended}>
     <EventBadges event={event} now={now} />
     <EventActions drawn tenantId={ctx.tenantId} initial={event} way={way} now={now} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} passes={eventCheckInEnabled() && !registered} />
     {ended && <EventReplay slug={ctx.slug} eventId={event.id} title={event.title} initial={replay} canEdit={ctx.canModerate} />}

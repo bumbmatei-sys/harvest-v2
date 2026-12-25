@@ -155,29 +155,34 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect(board.getByText("Samuel Cole").filter({ visible: true })).toBeVisible();
     await scene(ruth, "leaderboard-7-days", true);
 
-    // Phone: the level card keeps the badge, figures and next-level bar; the rest opens from "How points work" as a full-screen sheet, so the
-    // Leaderboard and Challenges pills and the list start on the first screen.
+    // Phone, as drawn: Overview (level ring, how you earn), Leaderboard and Challenges. The ring card opens the community's levels.
     await ruth.goto(`/communities/${slug}/points`);
     await ruth.setViewportSize({ width: 390, height: 844 });
-    await expect(ruth.getByTestId("next-level")).toContainText("2 of 10");
-    await expect(level.getByTestId("level-ladder")).toBeHidden();
-    expect((await board.boundingBox())!.y).toBeLessThan(844);
-    expect((await ruth.getByRole("link", { name: "Challenges", exact: true }).boundingBox())!.y).toBeLessThan(844 - 60);
-    await level.getByRole("button", { name: "How points work" }).click();
+    const overview = ruth.locator("[data-points-overview]");
+    await expect(overview.locator("[data-stat=level]")).toContainText("1");
+    await expect(overview.locator("[data-stat=points]")).toHaveText("2 points");
+    await expect(overview.locator("[data-stat=next]")).toHaveText("8 more to level 2");
+    await expect(overview.locator("[data-earn=post]")).toContainText("5 points");
+    await expect(overview.locator("[data-earn=event]")).toContainText("—");
+    await expect(level).toBeHidden();
+    await expect(board).toBeHidden();
+    await overview.getByRole("button", { name: "How points work" }).click();
     const how = ruth.getByRole("dialog", { name: "How points work" });
     await expect(how.getByTestId("level-ladder-phone").locator("li")).toHaveCount(4);
-    await expect(how.locator("[data-earn=event] dd")).toHaveText("—");
-    await expect(how.getByRole("switch", { name: "Show me on the leaderboard" })).toBeChecked();
     for (const scheme of ["light", "dark"] as const) {
       await ruth.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await ruth.evaluate(mode => { document.documentElement.dataset.theme = mode; document.documentElement.classList.toggle("dark", mode === "dark"); }, scheme);
       await audit(ruth);
-      const switchRow = (await how.getByTestId("leaderboard-visibility").boundingBox())!;
-      expect(switchRow.height).toBeGreaterThanOrEqual(44);
       if (shots) await ruth.screenshot({ path: `${shots}/how-points-work-phone-${scheme}.png`, animations: "disabled" });
     }
     await how.getByRole("button", { name: "Back" }).click();
     await expect(how).toBeHidden();
+    await ruth.getByRole("link", { name: "Leaderboard", exact: true }).click();
+    await expect(board.getByRole("link", { name: "View profile of Samuel Cole" })).toBeVisible();
+    await expect(board.getByRole("radio", { name: "All time" })).toBeHidden();
+    const listed = ruth.getByRole("switch", { name: "Show me in this list" });
+    await expect(listed).toBeChecked();
+    expect((await ruth.getByTestId("leaderboard-visibility").filter({ visible: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await ruth.setViewportSize({ width: 1280, height: 900 });
 
     // Leaderboard opt-out (0198, founder decision 5 Dec 2026): Ruth hides herself and drops out of Samuel's view, then comes back.
@@ -239,11 +244,11 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     });
     expect(pill).toEqual({ hit: 44, height: 38, round: true });
     // The filter chips and the section pills are the shared compact chip of the other phone lists: a 32px pill on a 44px tap target.
-    const chips = await ruth.locator("[data-density=compact] [data-chip]").evaluateAll((all) => all.map((chip) => {
+    const chips = await ruth.locator("[data-density=compact] [data-chip]").filter({ visible: true }).evaluateAll((all) => all.map((chip) => {
       const before = getComputedStyle(chip, "::before"), hit = chip.getBoundingClientRect().height;
       return { hit, height: Math.round(hit - parseFloat(before.top) - parseFloat(before.bottom)) };
     }));
-    expect(chips.length).toBe(7);
+    expect(chips.length).toBe(8);
     for (const chip of chips) expect(chip).toEqual({ hit: 44, height: 32 });
     await ruth.setViewportSize({ width: 1280, height: 900 });
     await scene(ruth, "challenges-member", true);

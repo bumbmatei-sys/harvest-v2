@@ -7,6 +7,9 @@ import { ChallengeList } from "@/components/communities/challenge-list";
 import { PointsLeaderboard } from "@/components/communities/points-leaderboard";
 import { leaderboardPeriods } from "@/lib/community-points-view";
 import { PointsLevelCard } from "@/components/communities/points-level-card";
+import { PointsOverview } from "@/components/communities/points-overview";
+import { LeaderboardVisibilitySwitch } from "@/components/communities/leaderboard-visibility";
+import { cn } from "@/lib/utils";
 import { PointsSettingsDialog } from "@/components/communities/points-host-dialogs";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
@@ -27,7 +30,8 @@ export default async function PointsPage({ params, searchParams }: { params: Pro
   const session = await pageSession("personal"), { slug } = await params, query = await searchParams, db = getDb(), me = session.user.id;
   const ctx = await forumContext(db, me, slug);
   if (!ctx) return notFound();
-  const tab = query.tab === "challenges" ? "challenges" : "leaderboard", period = leaderboardPeriods.find((value) => value === query.period) ?? "all";
+  // With no tab, phones open the overview (as drawn) and wide screens, where the level card is always beside, the leaderboard.
+  const tab = query.tab === "challenges" || query.tab === "leaderboard" ? query.tab : query.period ? "leaderboard" : "overview", period = leaderboardPeriods.find((value) => value === query.period) ?? "all";
   const report = await readCommunityPoints(db, me, ctx.tenantId, ctx.id, period).catch(orPublicPage(slug));
   const t = await getTranslations("CommunityPoints"), target = { tenantId: ctx.tenantId, communityId: ctx.id }, host = ["owner", "admin", "moderator"].includes(ctx.role);
   const base = `/communities/${slug}/points`;
@@ -47,16 +51,21 @@ export default async function PointsPage({ params, searchParams }: { params: Pro
   const names = new Map(directory.members.map((member) => [member.userId, member.name]));
   const entries = report.leaderboard.map((row) => ({ ...row, name: names.get(row.userId) ?? "", self: row.userId === me, href: `/communities/${slug}/members/${encodeURIComponent(row.userId)}` }));
   const stamp = new Date().toISOString(), today = stamp.slice(0, 10), now = Date.parse(stamp);
-  // Desktop: the host's heat map across the top, then the level card beside the leaderboard or challenges. Phone: one column, the level card first.
+  // Wide screens: the host's heat map across the top, then the level card beside the leaderboard or challenges. Phones: the drawn three tabs.
   return <section className="min-w-0 space-y-4 p-4 lg:space-y-6 lg:p-6">
     {heading}
-    {days && <ActivityHeatmap days={days.days} today={today} scope="community" />}
+    {days && <div className="max-lg:hidden"><ActivityHeatmap days={days.days} today={today} scope="community" /></div>}
     <div className="grid items-start gap-4 lg:gap-6 xl:grid-cols-3">
-      <div className="min-w-0 xl:col-span-1"><PointsLevelCard summary={summary} rates={report.settings} visibility={report.leaderboardVisibility} target={target} /></div>
+      <div className="min-w-0 max-lg:hidden xl:col-span-1"><PointsLevelCard summary={summary} rates={report.settings} visibility={report.leaderboardVisibility} target={target} /></div>
       <div className="min-w-0 space-y-4 xl:col-span-2">
-        <div data-density="compact"><ChipRow label={t("sections")} labelHidden chips={(["leaderboard", "challenges"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: tab === id, href: `${base}?tab=${id}` }))} /></div>
-        {tab === "leaderboard" ? <PointsLeaderboard entries={entries} period={period} periodHref={`${base}?tab=leaderboard&period=`} />
-          : <ChallengeList base={base} challenges={report.challenges} now={now} host={host} target={target} settings={report.settings} />}
+        <div data-density="compact" className="max-lg:hidden"><ChipRow label={t("sections")} labelHidden chips={(["leaderboard", "challenges"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: (tab === "challenges") === (id === "challenges"), href: `${base}?tab=${id}` }))} /></div>
+        <div data-density="compact" className="lg:hidden"><ChipRow label={t("sections")} labelHidden chips={(["overview", "leaderboard", "challenges"] as const).map((id) => ({ id, label: t(`tabs.${id}`), active: tab === id, href: `${base}?tab=${id}` }))} /></div>
+        {tab === "overview" && <div className="lg:hidden"><PointsOverview summary={summary} rates={report.settings} challenges={report.challenges} base={base} now={now} /></div>}
+        {tab === "challenges" ? <ChallengeList base={base} challenges={report.challenges} now={now} host={host} target={target} settings={report.settings} />
+          : <div className={cn("space-y-3", tab === "overview" && "max-lg:hidden")}>
+            <PointsLeaderboard entries={entries} period={period} periodHref={`${base}?tab=leaderboard&period=`} />
+            <div className="lg:hidden"><LeaderboardVisibilitySwitch drawn target={target} visibility={report.leaderboardVisibility} /></div>
+          </div>}
       </div>
     </div>
   </section>;
