@@ -136,7 +136,8 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         await tabs.getByRole("tab", { name: label, exact: true }).click();
         await expect(tabs.getByRole("tab", { name: label, exact: true })).toHaveAttribute("aria-selected", "true");
         const panel = page.locator(`[data-project-panel=${label.toLowerCase()}]`);
-        await expect(panel).toBeVisible();
+        // On a phone the team is a screen of its own over the page, which leaves its tab panel with no size of its own.
+        await expect(label === "Team" && size.width < 1024 ? panel.locator("[data-project-team]") : panel).toBeVisible();
         await expect(page.locator("[data-project-panel=overview]")).toBeHidden();
         if (label === "Tasks") await expect(panel).toContainText("Plan the prayer walk");
         // On a phone the board picker has its own row, so the board's name is not cut.

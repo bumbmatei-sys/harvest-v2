@@ -154,7 +154,8 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
     await test.step(`Follow-up at ${width}`, async () => {
       await page.goto(`${root}/connect/follow-up`);
       await expect(page.locator("[data-follow-up-rows] li")).toHaveCount(2);
-      expect(await phoneListOrderProblems(page, { lead: false })).toEqual([]);
+      // No search on this list: the state chips stand in its row.
+      expect(await phoneListOrderProblems(page, { chips: false })).toEqual([]);
       await expect(page.locator("[data-phone-count]").filter({ visible: true })).toHaveText("2 cases");
       await checkScreen(page, "follow-up");
       await page.locator("[data-follow-up-rows] a").first().click();
