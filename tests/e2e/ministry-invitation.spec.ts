@@ -85,10 +85,10 @@ test("an invitee opens the link, accepts and joins; an expired link says so", as
     const ministries = await (await invitee.page.request.get("/api/workspaces")).json() as { tenantId: string }[];
     expect(ministries.map((w) => w.tenantId)).toContain(tenant);
 
-    // The same link again: already used, with the way into the ministry and no second join.
+    // The same link again: one neutral page, with a way on and no second join.
     await invitee.page.goto(first.acceptUrl);
-    await expect(invitee.page.getByRole("heading", { name: "Invitation already used" })).toBeVisible();
-    await expect(invitee.page.getByRole("link", { name: "Open ministry" })).toBeVisible();
+    await expect(invitee.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
+    await expect(invitee.page.getByRole("link", { name: "Go to Harvest" })).toBeVisible();
 
     // An expired invitation.
     const second = await invite();
@@ -98,7 +98,7 @@ test("an invitee opens the link, accepts and joins; an expired link says so", as
       await admin.query("update workspace_invitations set created_at = created_at - interval '15 days', expires_at = expires_at - interval '15 days' where id=$1", [second.id]);
     } finally { await admin.end(); }
     await invitee.page.goto(second.acceptUrl);
-    await expect(invitee.page.getByRole("heading", { name: "Invitation expired" })).toBeVisible();
+    await expect(invitee.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
     await expect(invitee.page.getByText("Grace Community Church")).toHaveCount(0);
     await expect(invitee.page.getByRole("link", { name: "Go to Harvest" })).toBeVisible();
     await verify(invitee.page, "expired");
@@ -107,7 +107,7 @@ test("an invitee opens the link, accepts and joins; an expired link says so", as
     const third = await invite();
     expect((await page.request.delete(`/api/workspaces/${tenant}/invitations/${third.id}`, { headers })).ok()).toBe(true);
     await invitee.page.goto(third.acceptUrl);
-    await expect(invitee.page.getByRole("heading", { name: "Invitation withdrawn" })).toBeVisible();
+    await expect(invitee.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
     await expect(invitee.page.getByText("Grace Community Church")).toHaveCount(0);
     const fourth = await invite();
     // Someone else holding the link sees only the masked address.
@@ -122,8 +122,11 @@ test("an invitee opens the link, accepts and joins; an expired link says so", as
     await invitee.page.goto(fourth.acceptUrl);
     await invitee.page.getByRole("button", { name: "No, thank you" }).click();
     await expect(invitee.page.getByRole("heading", { name: "You said no" })).toBeVisible();
+    // The team sees "Said no", not "Revoked", and may invite again.
+    const listed = await (await page.request.get(`/api/workspaces/${tenant}/invitations`)).json() as { id: string; status: string }[];
+    expect(listed.find((entry) => entry.id === fourth.id)?.status).toBe("declined");
     await invitee.page.goto(fourth.acceptUrl);
-    await expect(invitee.page.getByRole("heading", { name: "Invitation withdrawn" })).toBeVisible();
+    await expect(invitee.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
     expect(errors).toEqual([]);
   } finally { await invitee.context.close(); }
 });

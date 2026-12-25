@@ -155,26 +155,29 @@ it("previews the invitation for the invited account only, and names no ministry 
   expect(mine).toMatchObject({ state: "ready", ministry: "Synthetic ministry", role: "member", email: "l•••@example.invalid" });
   const other = await (await ask(preview, member, token)).json();
   expect(other).toEqual({ state: "other", email: "l•••@example.invalid" });
-  expect((await (await ask(preview, decliner, "B".repeat(43))).json())).toEqual({ state: "missing" });
+  expect((await (await ask(preview, decliner, "B".repeat(43))).json())).toEqual({ state: "closed" });
 
   // Only the invited account can decline; after that the link says nothing about the ministry and cannot be used.
   expect((await ask(decline, member, token)).status).toBe(404);
   expect((await ask(decline, decliner, token)).status).toBe(200);
-  expect((await ask(decline, decliner, token)).status).toBe(404);
-  expect(await (await ask(preview, decliner, token)).json()).toEqual({ state: "withdrawn" });
+  // Pressing it twice is fine; the team sees "declined", not "revoked".
+  expect((await ask(decline, decliner, token)).status).toBe(200);
+  expect(await (await ask(preview, decliner, token)).json()).toEqual({ state: "closed" });
+  expect((await fixture.admin.query("select status from workspace_invitations where id=$1", [created.id])).rows[0].status).toBe("declined");
   expect(await (await response()).json()).toMatchObject({ details: { reason: "closed" } });
   const audit = await fixture.admin.query("select action, actor_id from audit_logs where tenant_id=$1 and target_id=$2 and action='invitation.decline'", [tenantId, created.id]);
   expect(audit.rows).toEqual([{ action: "invitation.decline", actor_id: decliner }]);
 });
 
-it("says used or expired without naming the ministry to anyone else", async () => {
+it("gives one neutral answer for used and expired links, and may invite again after a no", async () => {
   const late = await invite(email("late"));
   const lateToken = acceptLink(member, late.acceptUrl).token;
   await fixture.admin.query("update workspace_invitations set created_at = created_at - interval '15 days', expires_at = expires_at - interval '15 days' where id=$1", [late.id]);
-  expect(await (await ask(preview, member, lateToken)).json()).toEqual({ state: "expired" });
+  expect(await (await ask(preview, member, lateToken)).json()).toEqual({ state: "closed" });
   const used = await invite(email(rotatedRecipient), "member");
   const link = acceptLink(rotatedRecipient, used.acceptUrl);
   await link.response();
-  expect(await (await ask(preview, rotatedRecipient, link.token)).json()).toEqual({ state: "used", tenantId });
-  expect(await (await ask(preview, member, link.token)).json()).toEqual({ state: "used" });
+  for (const person of [rotatedRecipient, member]) expect(await (await ask(preview, person, link.token)).json()).toEqual({ state: "closed" });
+  const again = await invite(email(decliner));
+  expect(await (await ask(preview, decliner, acceptLink(decliner, again.acceptUrl).token)).json()).toMatchObject({ state: "ready" });
 });

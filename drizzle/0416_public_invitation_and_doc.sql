@@ -13,17 +13,14 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); actor_email text; inv public.workspace_invitations; inviter text; inviter_role text; inviter_flag boolean; ministry text; result jsonb;
   previous_token text := coalesce(current_setting('app.access_token', true), ''); previous_access text := coalesce(current_setting('app.access_tenant', true), ''); previous_tenant text := coalesce(current_setting('app.tenant_id', true), '');
 BEGIN
-  IF actor IS NULL OR p_hash IS NULL OR p_hash !~ '^[a-f0-9]{64}$' THEN RETURN '{"state":"missing"}'::jsonb; END IF;
+  IF actor IS NULL OR p_hash IS NULL OR p_hash !~ '^[a-f0-9]{64}$' THEN RETURN '{"state":"closed"}'::jsonb; END IF;
   SELECT lower(btrim(u.email)) INTO actor_email FROM public.users u WHERE u.id = actor;
   PERFORM set_config('app.access_token', p_hash, true);
   SELECT * INTO inv FROM public.workspace_invitations WHERE token_hash = p_hash;
-  IF NOT FOUND THEN PERFORM set_config('app.access_token', previous_token, true); RETURN '{"state":"missing"}'::jsonb; END IF;
+  IF NOT FOUND THEN PERFORM set_config('app.access_token', previous_token, true); RETURN '{"state":"closed"}'::jsonb; END IF;
   PERFORM set_config('app.access_tenant', inv.tenant_id::text, true);
-  -- A link that no longer works names no ministry.
-  IF inv.status = 'accepted' THEN
-    result := jsonb_build_object('state', 'used') || CASE WHEN inv.accepted_by = actor THEN jsonb_build_object('tenantId', inv.tenant_id) ELSE '{}'::jsonb END;
-  ELSIF inv.status <> 'pending' THEN result := '{"state":"withdrawn"}'::jsonb;
-  ELSIF inv.expires_at <= clock_timestamp() THEN result := '{"state":"expired"}'::jsonb;
+  -- A link that no longer works (used, withdrawn, declined, expired or unknown) gets one neutral answer and names no ministry.
+  IF inv.status <> 'pending' OR inv.expires_at <= clock_timestamp() THEN result := '{"state":"closed"}'::jsonb;
   ELSIF inv.email IS DISTINCT FROM actor_email THEN
     result := jsonb_build_object('state', 'other', 'email', inv.email);
   ELSE
@@ -35,7 +32,7 @@ BEGIN
     PERFORM set_config('app.public_page', '', true);
     SELECT u.name INTO inviter FROM public.users u WHERE u.id = inv.created_by;
     IF ministry IS NULL OR inviter_role IS NULL OR inviter_role NOT IN ('owner', 'admin') OR (inv.role = 'admin' AND NOT (inviter_role = 'owner' OR coalesce(inviter_flag, false))) THEN
-      result := '{"state":"withdrawn"}'::jsonb;
+      result := '{"state":"closed"}'::jsonb;
     ELSE
       result := jsonb_build_object('state', 'ready', 'ministry', ministry, 'inviter', coalesce(inviter, ''), 'role', inv.role, 'grants', inv.grants, 'email', inv.email, 'expiresAt', inv.expires_at);
     END IF;
@@ -44,12 +41,14 @@ BEGIN
   PERFORM set_config('app.access_tenant', previous_access, true);
   RETURN result;
 END $$;--> statement-breakpoint
+ALTER TABLE public.workspace_invitations DROP CONSTRAINT workspace_invitation_status, ADD CONSTRAINT workspace_invitation_status
+  CHECK (status IN ('pending','accepted','revoked','declined') AND ((status = 'pending') = (responded_at IS NULL)) AND ((status = 'accepted') = (accepted_by IS NOT NULL)));--> statement-breakpoint
 -- The audit trail takes the new action beside the other invitation ones.
 ALTER POLICY access_definer_audit ON public.audit_logs WITH CHECK (
   current_user <> 'harvest_app' AND tenant_id = nullif(current_setting('app.access_tenant', true), '')::uuid
   AND action IN ('member.access_change', 'invitation.create', 'invitation.accept', 'invitation.revoke', 'invitation.reissue', 'member.remove', 'member.leave', 'invitation.decline')
 );--> statement-breakpoint
--- Declining: the invited account closes its own waiting invitation. The team sees it as closed, like one taken back.
+-- Declining: the invited account says no to its own waiting invitation. It is its own state (the team sees "Said no"), and saying it twice is fine.
 CREATE FUNCTION public.workspace_invitation_decline(p_hash text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); actor_email text; inv public.workspace_invitations; result jsonb := '{"outcome":"not_found"}';
@@ -61,8 +60,9 @@ BEGIN
   SELECT * INTO inv FROM public.workspace_invitations WHERE token_hash = p_hash FOR UPDATE;
   IF FOUND THEN
     PERFORM set_config('app.access_tenant', inv.tenant_id::text, true);
-    IF inv.email = actor_email AND inv.status = 'pending' AND inv.expires_at > clock_timestamp() THEN
-      UPDATE public.workspace_invitations SET status = 'revoked', responded_at = clock_timestamp() WHERE tenant_id = inv.tenant_id AND id = inv.id;
+    IF inv.email = actor_email AND inv.status = 'declined' THEN result := '{"outcome":"ok"}';
+    ELSIF inv.email = actor_email AND inv.status = 'pending' AND inv.expires_at > clock_timestamp() THEN
+      UPDATE public.workspace_invitations SET status = 'declined', responded_at = clock_timestamp() WHERE tenant_id = inv.tenant_id AND id = inv.id;
       INSERT INTO public.audit_logs (tenant_id, actor_id, action, target_id) VALUES (inv.tenant_id, actor, 'invitation.decline', inv.id::text);
       result := '{"outcome":"ok"}';
     END IF;

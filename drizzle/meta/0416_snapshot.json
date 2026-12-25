@@ -59719,7 +59719,7 @@
         },
         "workspace_invitation_status": {
           "name": "workspace_invitation_status",
-          "value": "\"workspace_invitations\".\"status\" in ('pending','accepted','revoked') and ((\"workspace_invitations\".\"status\" = 'pending') = (\"workspace_invitations\".\"responded_at\" is null)) and ((\"workspace_invitations\".\"status\" = 'accepted') = (\"workspace_invitations\".\"accepted_by\" is not null))"
+          "value": "\"workspace_invitations\".\"status\" in ('pending','accepted','revoked','declined') and ((\"workspace_invitations\".\"status\" = 'pending') = (\"workspace_invitations\".\"responded_at\" is null)) and ((\"workspace_invitations\".\"status\" = 'accepted') = (\"workspace_invitations\".\"accepted_by\" is not null))"
         },
         "workspace_invitation_expiry": {
           "name": "workspace_invitation_expiry",

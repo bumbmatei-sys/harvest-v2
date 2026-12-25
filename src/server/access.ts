@@ -114,7 +114,7 @@ export function listInvitations(db: Database, actorId: string, workspace: string
 }
 export type InvitationPreview =
   | { state: "ready"; ministry: string; inviter: string; role: typeof workspaceInvitations.$inferSelect.role; grants: AccessGrants; email: string; expiresAt: string }
-  | { state: "other"; email: string } | { state: "used"; tenantId?: string } | { state: "withdrawn" | "expired" | "missing" };
+  | { state: "other"; email: string } | /** Used, withdrawn, declined, expired or unknown: one neutral answer. */ { state: "closed" };
 /** "a•••@example.org": enough for the invited person to know their address, not enough to read it off a forwarded link. */
 export const maskEmail = (email: string) => `${email.slice(0, 1)}•••${email.slice(email.lastIndexOf("@"))}`;
 const tokenInput = z.string().min(16).max(200);

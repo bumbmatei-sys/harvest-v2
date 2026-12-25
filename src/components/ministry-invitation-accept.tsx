@@ -35,7 +35,7 @@ export function InvitationAccept({ email }: { email: string | null }) {
   const [view, setView] = useState<State>({ state: "loading" }), [busy, setBusy] = useState<"" | "join" | "decline">("");
 
   async function read() {
-    if (!token.current) { setView({ state: "missing" }); return; }
+    if (!token.current) { setView({ state: "closed" }); return; }
     const result = await request<InvitationPreview>("/api/workspace-invitations/preview", { method: "POST", body: { token: token.current } });
     if (result.ok) { setView(result.data); return; }
     if (result.status === 401) { setView({ state: "signedOut" }); return; }
@@ -49,7 +49,7 @@ export function InvitationAccept({ email }: { email: string | null }) {
     token.current ??= fromHash ?? held;
     if (!email) {
       if (token.current) holdInvitationToken(storage(), token.current);
-      setView({ state: token.current ? "signedOut" : "missing" });
+      setView({ state: token.current ? "signedOut" : "closed" });
       return;
     }
     void read();
@@ -126,8 +126,7 @@ export function InvitationAccept({ email }: { email: string | null }) {
             {view.state === "signedOut" && <Button asChild className={big}><a href={signIn}>{t("signIn")}</a></Button>}
             {view.state === "other" && <>{home}<Button type="button" className={big} onClick={() => void switchAccount()}>{t("switch")}</Button></>}
             {view.state === "accepted" && view.tenantId && open(view.tenantId)}
-            {view.state === "used" && (view.tenantId ? open(view.tenantId) : home)}
-            {(view.state === "declined" || view.state === "expired" || view.state === "withdrawn" || view.state === "missing") && home}
+            {(view.state === "declined" || view.state === "closed") && home}
           </div>
           {email && view.state !== "signedOut" && <p className="pt-3 text-center text-xs text-muted-foreground">{t("signedInAs", { email })}</p>}
         </>}

@@ -7284,6 +7284,8 @@
       "leaveBody": "You will lose access to {ministry}. Your personal account remains available.",
       "leaveConfirm": "Leave",
       "pendingInvitations": "Pending invitations",
+      "saidNo": "Said no",
+      "declinedInvitations": "Declined",
       "noInvitations": "No pending invitations",
       "noInvitationsBody": "Invite someone to work with you.",
       "manageInvitation": "Manage invitation",
@@ -14036,18 +14038,12 @@
     "signedOutBody": "Use the email address the invitation was sent to.",
     "otherTitle": "This invitation is for another account",
     "otherBody": "It was sent to {email}.",
-    "usedTitle": "Invitation already used",
-    "usedBody": "It can be used only once.",
-    "withdrawnTitle": "Invitation withdrawn",
-    "withdrawnBody": "Ask the ministry for a new invitation.",
-    "expiredTitle": "Invitation expired",
-    "expiredBody": "Ask the ministry for a new invitation.",
-    "missingTitle": "Invitation not found",
-    "missingBody": "Open the whole link from your invitation.",
     "acceptedTitle": "You joined",
     "acceptedBody": "You are now part of this ministry.",
     "declinedTitle": "You said no",
-    "declinedBody": "The invitation is closed."
+    "declinedBody": "The invitation is closed.",
+    "closedTitle": "This invitation can't be used",
+    "closedBody": "Ask the ministry for a new one."
   },
   "CampaignBoards": {
     "dashboard": {

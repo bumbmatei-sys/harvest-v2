@@ -4907,7 +4907,7 @@ export const workspaceInvitations = pgTable("workspace_invitations", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   email: text("email").notNull(), role: text("role").$type<typeof workspaceInvitationRoles[number]>().notNull(), grants: jsonb("grants").$type<AccessGrants>().notNull().default({}),
   canManageAdmins: boolean("can_manage_admins").notNull().default(false),
-  tokenHash: text("token_hash").notNull(), status: text("status").$type<"pending" | "accepted" | "revoked">().notNull().default("pending"),
+  tokenHash: text("token_hash").notNull(), status: text("status").$type<"pending" | "accepted" | "revoked" | "declined">().notNull().default("pending"),
   createdBy: text("created_by").notNull().references(() => users.id), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull().default(sql`now() + interval '14 days'`),
   respondedAt: timestamp("responded_at", { withTimezone: true }), acceptedBy: text("accepted_by").references(() => users.id),
@@ -4919,7 +4919,7 @@ export const workspaceInvitations = pgTable("workspace_invitations", {
   check("workspace_invitation_admins_flag", sql`${t.canManageAdmins} = false or ${t.role} = 'admin'`),
   check("workspace_invitation_email", sql`${t.email} = lower(btrim(${t.email})) and length(${t.email}) between 3 and 320`),
   check("workspace_invitation_token", sql`${t.tokenHash} ~ '^[a-f0-9]{64}$'`),
-  check("workspace_invitation_status", sql`${t.status} in ('pending','accepted','revoked') and ((${t.status} = 'pending') = (${t.respondedAt} is null)) and ((${t.status} = 'accepted') = (${t.acceptedBy} is not null))`),
+  check("workspace_invitation_status", sql`${t.status} in ('pending','accepted','revoked','declined') and ((${t.status} = 'pending') = (${t.respondedAt} is null)) and ((${t.status} = 'accepted') = (${t.acceptedBy} is not null))`),
   check("workspace_invitation_expiry", sql`${t.expiresAt} = ${t.createdAt} + interval '14 days'`)]);
 
 // Ways to give (CW-10, migration 0119): the ministry's own giving accounts, in order. Owners and admins (and a collaborator with Giving at manage) manage them through
