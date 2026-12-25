@@ -993,7 +993,7 @@ export const files = pgTable("files", {
   ownerId: text("owner_id").notNull(),
   key: text("key").notNull(), name: text("name").notNull(), mime: text("mime").notNull(),
   size: bigint("size", { mode: "number" }).notNull(), checksum: text("checksum").notNull(),
-  // 0402: a public PDF's pages, read on the server at upload.
+  // 0379: a public PDF's pages, read on the server at upload.
   pageCount: integer("page_count"),
   // "sample": a "Look inside" page picture, set by the server only; it is in no picker or file list and no file address serves it.
   status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready", "sample"] }).notNull().default("pending"),

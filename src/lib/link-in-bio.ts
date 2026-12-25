@@ -142,7 +142,7 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("location"), id: blockId, hidden: z.boolean(), tab, label: plain(bioLimits.label).transform((value) => value.trim()), address: trimmed(bioLimits.address) }).strict(),
   // Live now: a link the owner switches on by hand; visitors see it, with a LIVE badge, only while it is on.
   z.object({ type: z.literal("live"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.label), url: httpsUrl, on: z.boolean() }).strict(),
-  // PDFs (0402): the newest three public PDFs of the ministry, or up to three chosen ones, opened in Harvest's reader.
+  // PDFs (0379): the newest three public PDFs of the ministry, or up to three chosen ones, opened in Harvest's reader.
   z.object({ type: z.literal("pdfs"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()), mode: z.enum(["latest", "chosen"]),
     // "added" is the page editor's own yes for each file: only these can be shown. "fileIds" are the chosen three among them.
     added: z.array(z.uuid()).max(60).refine((list) => new Set(list).size === list.length).default([]),

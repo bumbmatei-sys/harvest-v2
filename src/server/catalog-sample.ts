@@ -4,7 +4,7 @@ import type { Transaction } from "../db/client";
 import { catalogLandings, files } from "../db/schema";
 import { createStorageDeleter } from "./storage/s3-connection";
 
-// "Look inside" (0401): the limits the server holds to, and removing the pictures when they are no longer shown.
+// "Look inside" (0378): the limits the server holds to, and removing the pictures when they are no longer shown.
 export const sampleLimits = { pages: 3, bytes: 600_000 } as const;
 /** At most three pages and never more than a third of the file, so a file under three pages has none. */
 export const sampleAllowance = (pages: number) => Math.min(sampleLimits.pages, Math.floor(pages / 3));
