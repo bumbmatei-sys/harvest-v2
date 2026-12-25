@@ -94,6 +94,10 @@ test("audience: lens counts, filters, lists, saved groups, consent rules and the
   await page.getByLabel("List name").fill("Weekly news");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("link", { name: /^Weekly news/ })).toBeVisible();
+  // Removing stays reachable on the phone and tablet rows, not only in the computer table.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: "Remove Ben Ready from this list" })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "Remove Ben Ready from this list" }).click();
   await expect(page.getByRole("grid").getByText("Removed")).toBeVisible();
 
