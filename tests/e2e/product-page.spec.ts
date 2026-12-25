@@ -53,11 +53,16 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     await mkdir(shots, { recursive: true });
     await signIn(owner);
     const tenant = (await send(owner, "post", "/api/workspaces", { name: "Grace Church", audience: "church" })).tenantId as string;
-    const api = `/api/workspaces/${tenant}`, data = pdf(), slug = `guide-${randomUUID().slice(0, 8)}`;
-    const created = await send(owner, "post", `${api}/files`, { name: "family-prayer-guide.pdf", mime: "application/pdf", size: data.length, checksum: createHash("sha256").update(data).digest("hex"), visibility: "private" });
-    expect((await owner.request.put(created.upload.url, { headers: created.upload.headers, data })).ok()).toBe(true);
-    await send(owner, "post", `${api}/files/${created.file.id}/confirm`);
-    const item = await send(owner, "post", `${api}/catalog`, { kind: "download", slug, title: "Family prayer guide", summary: "One page for every evening.", visibility: "public", fileIds: [created.file.id] });
+    const api = `/api/workspaces/${tenant}`, slug = `guide-${randomUUID().slice(0, 8)}`, ids: string[] = [];
+    for (const name of ["family-prayer-guide", "cards-to-print", "evening-prayers"]) {
+      const data = pdf();
+      const created = await send(owner, "post", `${api}/files`, { name: `${name}.pdf`, mime: "application/pdf", size: data.length, checksum: createHash("sha256").update(data).digest("hex"), visibility: "private" });
+      expect((await owner.request.put(created.upload.url, { headers: created.upload.headers, data })).ok()).toBe(true);
+      await send(owner, "post", `${api}/files/${created.file.id}/confirm`);
+      ids.push(created.file.id);
+    }
+    const item = await send(owner, "post", `${api}/catalog`, { kind: "download", slug, title: "Family prayer guide", visibility: "public", fileIds: ids,
+      summary: "One page for every evening: a short reading, one question and a prayer your children can say with you. Print the cards, or read along on a phone." });
     await send(owner, "put", `${api}/catalog/${item.id}/state`, { version: item.version, state: "published" });
 
     const page = await person(browser, width, mode), context = page.context();
@@ -68,11 +73,12 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     await expect(root.getByRole("heading", { name: "Family prayer guide", level: 1 })).toBeVisible();
     if (phone) {
       await expect(page.locator("[data-product-by]")).toHaveText("Ebook by Grace Church");
-      await expect(page.locator("[data-product-facts] li")).toHaveCount(1);
-      await expect(page.locator("[data-product-facts] li")).toContainText("PDF");
+      await expect(page.locator("[data-product-facts] li")).toContainText(["3", "kB"]);
     }
     await expect(page.getByRole("link", { name: "Sign in to get it" }).filter({ visible: true })).toBeVisible();
     await expect(root.getByText(/download/i)).toHaveCount(0);
+    // Nobody has reviewed yet: a visitor sees no Reviews part.
+    await expect(root.getByRole("heading", { name: "Reviews" })).toHaveCount(0);
     await check(page, `visitor-${width}-${mode}`);
 
     // Signed in: one tap gets it and opens it in Harvest's reader.
@@ -87,8 +93,13 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     expect(new URL(page.url()).search).toBe("");
     // After getting it: in the Library, read now, and kept offline from its row.
     await expect(phone ? page.getByRole("status").filter({ hasText: "It is in your Library" }) : page.locator("[data-product-card]").getByText("It is in your Library")).toBeVisible();
-    await page.getByRole("button", { name: "Save family-prayer-guide.pdf offline" }).click();
-    await expect(page.getByRole("button", { name: "Remove family-prayer-guide.pdf from this device" })).toBeVisible();
+    await expect(page.locator("[data-file-line]").first()).not.toContainText("saved offline");
+    if (phone) { await page.locator("[data-product-more]").click(); await page.getByRole("menuitem", { name: "Save offline" }).click(); }
+    else await page.locator("[data-product-save]").click();
+    await expect(page.locator("[data-file-line]").filter({ hasText: "saved offline" })).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Open Cards to print" })).toBeVisible();
+    await expect(page.locator("[data-product-ministry]")).toContainText("Grace Church");
+    await expect(page.locator("[data-review-row]")).toBeVisible();
     await expect(root.getByText(/download/i)).toHaveCount(0);
     await check(page, `owned-${width}-${mode}`);
     await button("Read now").click();

@@ -1,4 +1,4 @@
--- The product page's facts cards: the type and size of each file of a published product, to whoever may read its page. No names, ids or storage keys.
+-- The product page's facts cards: the type and size of each file of a published, free product, to whoever may read its page. No names, ids or storage keys.
 -- Same files and order as the person's own list (catalog_access 'content').
 CREATE FUNCTION public.catalog_landing_files(p_slug text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -10,6 +10,11 @@ BEGIN
   PERFORM set_config('app.catalog_slug', '', true);
   IF item.id IS NULL THEN RETURN '[]'::jsonb; END IF;
   PERFORM set_config('app.catalog_tenant', item.tenant_id::text, true);
+  -- Free only: a product with a stored price answers nothing.
+  IF EXISTS (SELECT FROM public.catalog_landings g WHERE g.tenant_id = item.tenant_id AND g.item_id = item.id AND g.price_cents IS NOT NULL) THEN
+    PERFORM set_config('app.catalog_tenant', '', true);
+    RETURN '[]'::jsonb;
+  END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object('mime', f.mime, 'size', f.size) ORDER BY c.position), '[]'::jsonb) INTO result
     FROM public.catalog_files c JOIN public.files f ON f.tenant_id = c.tenant_id AND f.id = c.file_id
     WHERE c.tenant_id = item.tenant_id AND c.item_id = item.id AND f.visibility = 'private' AND f.status = 'ready';

@@ -92,7 +92,7 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   await learner.getByRole("dialog").getByRole("button", { name: "Back", exact: true }).click();
   await expect(learner.getByRole("dialog")).toHaveCount(0);
   const list = learner.getByRole("list", { name: "Files" });
-  await expect(list.getByText("welcome-guide")).toBeVisible();
+  await expect(list.getByText("Welcome guide", { exact: true })).toBeVisible();
 
   const link = await learner.request.get(fileRoute);
   expect(link.status()).toBe(200);
@@ -100,7 +100,7 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   // It opens in Harvest's reader from the same authorised stream: never a page of its own and never a named file.
   const [response] = await Promise.all([
     learner.waitForResponse((candidate) => candidate.url() === inlineUrl),
-    list.getByRole("button", { name: "Open welcome-guide.txt" }).click(),
+    list.getByRole("button", { name: "Open Welcome guide" }).click(),
   ]);
   expect(response.status()).toBe(200);
   expect(response.request().isNavigationRequest()).toBe(false);
@@ -125,7 +125,7 @@ test("public and learner screens: axe, no sideways scroll and screenshots at 360
       if (learner.viewportSize()!.width < 1024) await expect(async () => { await learner.locator("[data-phone-course] [data-lesson-row]").first().click({ timeout: 3_000 }); await learner.waitForURL(/lesson=/, { timeout: 3_000 }); }).toPass({ timeout: 30_000 });
       await expect(learner.locator("p:visible", { hasText: "Lesson 1 of 2" }).first()).toBeVisible();
     }],
-    ["learner-download", learner, `/products/${downloadSlug}`, async () => { await expect(learner.getByRole("list", { name: "Files" }).getByText("welcome-guide", { exact: true })).toBeVisible(); }],
+    ["learner-download", learner, `/products/${downloadSlug}`, async () => { await expect(learner.getByRole("list", { name: "Files" }).getByText("Welcome guide", { exact: true })).toBeVisible(); }],
     ["discover-courses", visitor, "/discover?type=course", async () => { await expect(visitor.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible(); }],
   ];
   for (const scheme of ["light", "dark"] as const) {

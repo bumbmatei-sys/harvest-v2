@@ -258,4 +258,12 @@ it("tells a published product's file types and sizes, and nothing else about the
   expect(await landingFiles(f.db, "facts-guide")).toEqual([{ mime: "application/pdf", size: 2048 }]);
   expect(await landingFiles(f.db, "pray-daily")).toEqual([]);
   expect(await landingFiles(f.db, "no-such-product")).toEqual([]);
+  // A hidden product (only a community's members reach it) answers nothing to anyone else.
+  await f.admin.query("update catalog_items set visibility = 'hidden' where id = $1", [item.id]);
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
+  await f.admin.query("update catalog_items set visibility = 'unlisted' where id = $1", [item.id]);
+  expect(await landingFiles(f.db, "facts-guide")).toHaveLength(1);
+  // Nor one with a price.
+  await saveLanding(f.db, owner, tenant, item.id, landing(0, { price: { cents: 900, currency: "EUR" } }));
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
 });

@@ -14,7 +14,7 @@ import type { PublicLanding } from "@/lib/catalog-landing";
 import { fileSizeFormat, publicCoverSrc } from "@/lib/catalog";
 import type { DiscoverCard } from "@/server/discover/public";
 import { GetProduct } from "./get-product";
-import { OwnedFiles, OwnedReader, ReadNow } from "./owned-files";
+import { OwnedFiles, OwnedMenu, OwnedReader, OwnedSave, ReadNow } from "./owned-files";
 import { ProductBook } from "./product-book";
 
 export type ProductPageProps = {
@@ -51,25 +51,25 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
   const files = owned?.map((file, index) => ({ ...file, mime: facts[index]?.mime ?? null, size: facts[index]?.size ?? null })) ?? null;
   const action = files ? files[0] ? <ReadNow file={files[0]} /> : null : <GetProduct slug={slug} signedIn={signedIn} signInHref={signInHref} />;
   const intro = landing.subtitle || landing.summary;
+  const ministry = <><Avatar aria-hidden="true" className="size-11"><AvatarFallback className={noPhoto}>{initials(landing.host)}</AvatarFallback></Avatar><span className="min-w-0 flex-1 truncate font-medium">{landing.host}</span></>;
 
   const page = <div className="min-w-0 pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-0" data-slot="catalog-landing" data-product-page={files ? "owned" : "get"}>
     <ScrollHeader title={landing.title} back={c("back")} share={c("share")} shareTitle={t("shareTitle")} link={link} fallback={backHref} />
     {/* Phones: before getting it, the book stands on the header's grey band; after, the band is the title bar and the book is on the sheet. */}
     <div className={`relative bg-[var(--hv-header)] pt-[calc(0.75rem+env(safe-area-inset-top))] max-lg:-mx-4 max-lg:-mt-[calc(0.25rem+env(safe-area-inset-top))] lg:hidden ${files ? "pb-9" : "pb-12"}`}>
-      <div className="relative z-10 flex items-center gap-3 px-4">
+      {/* The shared header buttons' own shade in dark, so they stand off the band. */}
+      <div className="relative z-10 flex items-center gap-3 px-4 dark:[--hv-segment:color-mix(in_srgb,var(--foreground)_9%,var(--hv-header))]">
         <CourseBackButton label={c("back")} fallback={backHref} />
         <p className="min-w-0 flex-1 truncate text-center font-semibold">{files ? landing.title : null}</p>
-        <CourseShareButton round link={link} title={t("shareTitle")} label={c("share")} />
+        {files ? <OwnedMenu link={link} shareTitle={t("shareTitle")} /> : <CourseShareButton round link={link} title={t("shareTitle")} label={c("share")} />}
       </div>
       {!files && <div className="-mt-7"><ProductBook slug={slug} title={landing.title} cover={cover} /></div>}
     </div>
     <div className="relative z-10 grid min-w-0 gap-8 max-lg:-mx-4 max-lg:-mt-6 max-lg:rounded-t-3xl max-lg:bg-background max-lg:px-4 max-lg:pt-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:px-10 lg:pt-8">
       <div className="min-w-0 space-y-8">
         <header className="space-y-3">
-          <div className="hidden items-center gap-3 lg:flex">
-            <Avatar aria-hidden="true" className="size-11"><AvatarFallback className={noPhoto}>{initials(landing.host)}</AvatarFallback></Avatar>
-            <div><p className="text-sm font-semibold">{ministryHref ? <Link href={ministryHref} prefetch={false} className={ministryLink}>{landing.host}</Link> : landing.host}</p><p className="text-xs text-muted-foreground">{ebook ? t("ebook") : t("resource")}</p></div>
-          </div>
+          {/* The ministry's name is in the page's own header on a computer. */}
+          <p className="hidden text-sm text-muted-foreground lg:block">{ebook ? t("ebook") : t("resource")}</p>
           {files && <div className="space-y-4 pb-1 text-center lg:hidden">
             <ProductBook small slug={slug} title={landing.title} cover={cover} />
             <div><p className="text-xl font-semibold" role="status">{t("inLibrary")}</p><p className="text-muted-foreground">{t("yours")}</p></div>
@@ -84,17 +84,16 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
           </ul>}
           {!files && intro && <p className="leading-relaxed text-pretty">{intro}</p>}
         </header>
-        {files && <OwnedFiles slug={slug} files={files} label={p("files")} />}
+        {files && <OwnedFiles files={files} label={p("files")} />}
         {!files && landing.body && <section aria-label={t("about")} className="min-w-0"><RichTextView format="doc" doc={landing.body} className="min-h-0! text-base" /></section>}
         {!files && lookInside}
-        {files && ministryHref && <section aria-labelledby="product-ministry" className="space-y-2">
+        {files && <section aria-labelledby="product-ministry" className="space-y-2">
           <h2 id="product-ministry" className="text-sm font-semibold text-muted-foreground">{t("samePeople")}</h2>
-          <Link href={ministryHref} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-product-ministry="">
-            <Avatar aria-hidden="true" className="size-11"><AvatarFallback className={noPhoto}>{initials(landing.host)}</AvatarFallback></Avatar>
-            <span className="min-w-0 flex-1 truncate font-medium">{landing.host}</span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          </Link>
+          {ministryHref ? <Link href={ministryHref} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-product-ministry="">
+            {ministry}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          </Link> : <div className={`${card} flex min-h-16 items-center gap-3 p-4`} data-product-ministry="">{ministry}</div>}
         </section>}
-        <PageSections slug={slug} landing={landing} more={more} reviewForm={reviewForm} aboutPhoto teacher={{ heading: t("author"), line: landing.host }} />
+        <PageSections slug={slug} landing={landing} more={more} reviewForm={reviewForm} aboutPhoto teacher={{ heading: t("author"), line: landing.host }} quietReviews />
       </div>
       <aside className="hidden lg:block">
         <div className={`${card} sticky top-6 space-y-4 p-5`} data-product-card="">
@@ -102,6 +101,7 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
           <p className="text-2xl font-semibold">{files ? t("inLibrary") : c("free")}</p>
           <ul className="space-y-2">{checks.map((item) => <li key={item} className="flex items-start gap-2 text-sm"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item}</li>)}</ul>
           {action}
+          {files && <OwnedSave />}
           <div className={save ? "grid grid-cols-2 gap-3" : ""}>
             <CourseShareButton link={link} title={t("shareTitle")} label={c("share")} />
             {save}
@@ -111,5 +111,5 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
     </div>
     {action && <div className="fixed inset-x-0 bottom-0 z-30 bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" data-product-footer="">{action}</div>}
   </div>;
-  return files ? <OwnedReader slug={slug} files={files}>{page}</OwnedReader> : page;
+  return files ? <OwnedReader slug={slug} title={landing.title} files={files}>{page}</OwnedReader> : page;
 }

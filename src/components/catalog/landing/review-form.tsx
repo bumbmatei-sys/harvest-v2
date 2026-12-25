@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
-import { CirclePlusIcon, PencilIcon } from "lucide-react";
+import { ChevronRightIcon, CirclePlusIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -26,7 +26,7 @@ import React from "react";
  * Write or edit the caller's one review (1 to 5 stars, up to 1,000 characters) in the kit's review dialog, full screen on phones. Shown only to someone who has
  * the item; the server checks that again. Signed out, a sign-in link that returns here. No name or email fields: the review is the signed-in person's.
  */
-export function ReviewForm({ slug, initial, signInHref }: { slug: string; initial: { rating: number; body: string; hidden: boolean } | null; signInHref: string | null }) {
+export function ReviewForm({ slug, initial, signInHref, row }: { slug: string; initial: { rating: number; body: string; hidden: boolean } | null; signInHref: string | null; /** One row of a card (the product page before anyone has reviewed). */ row?: boolean }) {
   const t = useTranslations("CatalogLanding.reviews"), request = useRequest(), router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [rating, setRating] = React.useState(initial?.rating ?? 0), [body, setBody] = React.useState(initial?.body ?? "");
@@ -44,9 +44,13 @@ export function ReviewForm({ slug, initial, signInHref }: { slug: string; initia
     <div className="space-y-2">
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (next) setStatus(""); }}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="min-h-11 rounded-full">
+        {row ? <button type="button" data-review-row="" className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-card px-4 py-2.5 text-start shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--hv-tile-violet)] text-[var(--hv-tile-fg)]"><PencilIcon className="size-4" /></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t(initial ? "edit" : "write")}</span><span className="block text-xs text-muted-foreground">{t("helps")}</span></span>
+          <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        </button> : <Button variant="outline" className="min-h-11 rounded-full">
           {initial ? <PencilIcon aria-hidden="true" /> : <CirclePlusIcon aria-hidden="true" />} {t(initial ? "edit" : "write")}
-        </Button>
+        </Button>}
       </DialogTrigger>
       <DialogContent className="w-full sm:max-w-md max-sm:h-dvh max-sm:max-w-none max-sm:content-start max-sm:rounded-none max-sm:border-0">
         <DialogHeader>

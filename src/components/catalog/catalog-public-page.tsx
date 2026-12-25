@@ -173,11 +173,11 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       }
     }
     const product = <ProductPage slug={slug} landing={landing} hasCover={Boolean(item.hasCover)} more={others?.items ?? []} link={`${appOrigin()}${here}`} backHref={base ?? "/discover"}
-      reviewForm={reviewForm} signedIn={Boolean(session)} signInHref={signIn} facts={facts} owned={content ? content.files : null} save={save} />;
+      reviewForm={landing.reviews.length ? reviewForm : content ? <ReviewForm row slug={slug} initial={landing.viewer.review} signInHref={null} /> : undefined} signedIn={Boolean(session)} signInHref={signIn} facts={facts} owned={content ? content.files : null} save={save} />;
     if (base) return <div className="min-w-0" data-catalog-ministry="">{product}</div>;
     return <DiscoverFrame signedIn={Boolean(session)} tab={content ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
       headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8" footerClassName="max-lg:hidden"
-      footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("byHost", { host: landing.host })}</p></div>}>
+      footer={<p>{l("byHost", { host: landing.host })}</p>}>
       {product}
     </DiscoverFrame>;
   }

@@ -36,7 +36,7 @@ export function Heading({ id, children }: { id: string; children: React.ReactNod
 }
 
 /** What follows the thing itself on a course's and a product's page: the author, about, included, reviews, questions, the closing words and more from them. */
-export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teacher }: { slug: string; landing: PublicLanding; more: DiscoverCard[]; reviewForm?: React.ReactNode;
+export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teacher, quietReviews }: { /** Until someone has reviewed, no Reviews part: only the form, for who may write one. */ quietReviews?: boolean; slug: string; landing: PublicLanding; more: DiscoverCard[]; reviewForm?: React.ReactNode;
   /** The about card shows its photo (not when the cover already swipes to it). */ aboutPhoto: boolean; /** The heading over the chosen author; a course calls them its teacher. */ teacher?: { heading: string; line: string } }) {
   const t = useTranslations("CoursePage"), l = useTranslations("CatalogLanding");
   const author = landing.shownAuthor ?? null, about = landing.about, hasAbout = Boolean(about.heading || about.body || about.photo);
@@ -59,7 +59,7 @@ export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teac
           <Heading id="course-included">{t("included")}</Heading>
           <ul className={`${card} space-y-3 p-4`}>{landing.included.map((item, index) => <li key={index} className="flex items-start gap-3 text-sm"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" /><span className="min-w-0 break-words">{item}</span></li>)}</ul>
         </section>}
-        <LandingReviews compact reviews={landing.reviews} rating={landing.rating} form={reviewForm} />
+        {quietReviews && landing.reviews.length === 0 ? reviewForm : <LandingReviews compact reviews={landing.reviews} rating={landing.rating} form={reviewForm} />}
         {landing.faq.length > 0 && <section aria-labelledby="course-questions">
           <Heading id="course-questions">{l("faq.title")}</Heading>
           <Accordion type="single" collapsible defaultValue="q-0" className={`${card} px-4`}>

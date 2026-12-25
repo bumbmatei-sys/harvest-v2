@@ -16187,7 +16187,8 @@
       "learner": "Learner",
       "ratingOf": "{value} out of {max}",
       "noRating": "No rating selected",
-      "loadMore": "Load more"
+      "loadMore": "Load more",
+      "helps": "Helps others decide"
     },
     "about": {
       "eyebrow": "About the creator",
@@ -20263,6 +20264,8 @@
     "inLibrary": "It is in your Library",
     "yours": "Yours to keep",
     "readNow": "Read now",
-    "samePeople": "From the same people"
+    "samePeople": "From the same people",
+    "share": "Share",
+    "savedLine": "{line}, saved offline"
   }
 }

@@ -9,7 +9,7 @@ export function ProductBook({ slug, title, cover, small }: { slug: string; title
     {cover ? <CoverImage seed={slug} src={cover} data-catalog-cover-image="" className="absolute inset-0 size-full object-cover" /> : <>
       <CalmCover seed={slug} className="absolute inset-0" />
       {/* In the landscape's own darkest tone on its pale sky, the same in light and dark. */}
-      <span aria-hidden="true" style={{ color: CALM_COVERS[calmCoverVariant(slug)].land[3][1] }} className={cn("absolute inset-x-0 top-0 line-clamp-3 px-5 pt-5 leading-tight font-bold break-words", small ? "text-base" : "text-xl")}>{title}</span>
+      <span aria-hidden="true" style={{ color: CALM_COVERS[calmCoverVariant(slug)].land[3][1] }} className={cn("absolute inset-x-0 top-0 line-clamp-3 text-left px-5 pt-5 leading-tight font-bold break-words", small ? "text-base" : "text-xl")}>{title}</span>
     </>}
     <span aria-hidden="true" className="absolute inset-y-0 left-0 w-2.5 opacity-30" style={{ background: `linear-gradient(to right, ${ON_PICTURE.shade}, transparent)` }} />
   </div>;
