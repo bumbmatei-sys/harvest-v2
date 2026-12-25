@@ -3,7 +3,6 @@
 import { useSyncExternalStore } from "react";
 import { useFormatter } from "next-intl";
 import { FileAudio, FileImage, FileText, FileVideo } from "lucide-react";
-import { useRequest } from "@/hooks/use-request";
 import { fileSizeFormat } from "@/lib/catalog";
 import type { MyResource } from "@/lib/my-resources";
 import { offlineSupported } from "@/lib/offline-files";
@@ -20,23 +19,6 @@ export function ResourceIcon({ resource, className }: { resource: Pick<MyResourc
 export function useSizeText() {
   const format = useFormatter();
   return (size: number) => format.number(...fileSizeFormat(size));
-}
-
-/**
- * The file's bytes for the signed-in person, through the existing authorised routes: a course resource from its lesson attachment link (signed for 60
- * seconds, read fresh each time), a product file from the address the files route hands out after it checks the grant. Null when refused or offline.
- */
-export function useResourceAddress() {
-  const request = useRequest();
-  return async (resource: MyResource): Promise<string | null> => {
-    if (resource.source === "lesson") {
-      const result = await request<{ items: { lessonId: string; fileId: string; downloadHref: string }[] }>(`/api/catalog/${encodeURIComponent(resource.slug)}/resources`, { method: "GET" });
-      if (!result.ok) return null;
-      return result.data.items.find((item) => item.lessonId === resource.lessonId && item.fileId === resource.fileId)?.downloadHref ?? null;
-    }
-    const result = await request<{ url: string }>(`/api/catalog/${encodeURIComponent(resource.slug)}/files/${encodeURIComponent(resource.fileId)}`, { method: "GET" });
-    return result.ok ? result.data.url : null;
-  };
 }
 
 const noSubscription = () => () => {};

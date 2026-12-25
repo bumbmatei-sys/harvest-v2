@@ -120,7 +120,9 @@ it("exposes only published attachments to an entitled learner and checks signed 
     expect(validCatalogResourceGrant(process.env.BETTER_AUTH_SECRET!, member, "member-course", lessonId, fileId, nodeToken, issued)).toBe(false);
   } finally { vi.unstubAllEnvs(); }
   const stream = await downloadCourseResource(f.db, member, "member-course", lessonId, fileId, token, open, secret, now + 59);
-  expect(stream.headers.get("content-disposition")).toContain(filename);
+  // Attachments open in Harvest's reader: never handed over as a named file.
+  expect(stream.headers.get("content-disposition")).toBe("inline");
+  expect(stream.headers.get("cache-control")).toContain("no-store");
   expect(await stream.text()).toBe("12345678");
   await expect(downloadCourseResource(f.db, member, "member-course", lessonId, fileId, token, open, secret, now + 60)).rejects.toMatchObject(missing);
   await expect(downloadCourseResource(f.db, nonmember, "member-course", lessonId, fileId, token, open, secret, now)).rejects.toMatchObject(missing);
