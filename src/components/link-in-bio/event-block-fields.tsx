@@ -18,7 +18,7 @@ export function EventBlockFields({ block, tenantId, events, canCreate, onChange,
   const current = (slug: string) => events.find((event) => event.was?.includes(slug))?.slug ?? slug;
   return <PickBlockFields block={{ ...block, slugs: [...new Set(block.slugs.map(current))] }} items={events.map(item)} onChange={onChange}
     create={canCreate ? { label: t("eventNew"), run: async () => {
-      const href = `/workspaces/${tenantId}/events`;
+      const href = `/workspaces/${tenantId}/events/new`;
       if (!await beforeLeaving(href)) return undefined;
       router.push(href);
       return null;

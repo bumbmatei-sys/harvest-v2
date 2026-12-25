@@ -16,15 +16,15 @@ const unavailable = () => Response.json({ error: message("CrmForms.errors.notFou
 
 class BodyTooLarge extends Error {}
 
-export async function respondToCrmForm(request: Request, context: CrmFormContext, submit: boolean) {
-  const result = await handleCrmForm(request, context, submit);
+export async function respondToCrmForm(request: Request, context: CrmFormContext, submit: boolean, checkOrigin: (request: Request) => void = verifyOrigin) {
+  const result = await handleCrmForm(request, context, submit, checkOrigin);
   result.headers.set("Cache-Control", "no-store");
   result.headers.set("Referrer-Policy", "no-referrer");
   result.headers.set("X-Content-Type-Options", "nosniff");
   return result;
 }
 
-async function handleCrmForm(request: Request, context: CrmFormContext, submit: boolean) {
+async function handleCrmForm(request: Request, context: CrmFormContext, submit: boolean, checkOrigin: (request: Request) => void) {
   if (workerSettings.getStore()) return unavailable();
   const key = syntheticCrmFormsKey();
   if (!key) return unavailable();
@@ -33,7 +33,7 @@ async function handleCrmForm(request: Request, context: CrmFormContext, submit: 
     if (!/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug)) return unavailable();
     let originError: unknown;
     if (submit) {
-      try { verifyOrigin(request); } catch (error) { originError = error; }
+      try { checkOrigin(request); } catch (error) { originError = error; }
     }
     const db = getDb();
     // Every missing, retired or disabled form returns exactly the same response,

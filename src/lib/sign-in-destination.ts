@@ -11,12 +11,15 @@ export const invitationReturn=/^\/invitations\/accept$/;
 // `?save=1` is a course's Save pressed by a visitor: the page saves it once they are back, and nothing else may follow the address.
 export const catalogReturn=/^\/(?:courses\/[a-z0-9][a-z0-9-]{1,58}[a-z0-9](?:\/learn|\?save=1)?|products\/[a-z0-9][a-z0-9-]{1,58}[a-z0-9](?:\/learn)?)$/;
 
+// A church profile link someone was sent: the page only shows; choosing or following stays the person's own press.
+export const churchReturn=/^\/account\/churches\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 // The Bible: the reader (optionally at one passage), saved verses, the plans and one plan. Exact shapes only.
 export const bibleReturn=/^\/(?:bible(?:\?(?:v=[A-Z0-9]{2,12}&)?ref=[1-3]?[A-Z]{2,3}\.\d{1,3}(?:&verse=\d{1,3})?)?|bible\/plans(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:start|overview))?)?|account\/bible\/saved)$/;
 
-/** A safe `next` path: an invitation, a community, Discover, a catalogue page, account deletion or the Bible. Anything else is ignored. */
+/** A safe `next` path: an invitation, a community, Discover, a catalogue page, a church profile, account deletion or the Bible. Anything else is ignored. */
 export function isSafeSignInReturn(next: string) {
-  return communityReturn.test(next) || discoverReturn.test(next) || catalogReturn.test(next) || accountReturn.test(next) || invitationReturn.test(next) || bibleReturn.test(next);
+  return communityReturn.test(next) || discoverReturn.test(next) || catalogReturn.test(next) || accountReturn.test(next) || invitationReturn.test(next) || bibleReturn.test(next) || churchReturn.test(next);
 }
 
 /**

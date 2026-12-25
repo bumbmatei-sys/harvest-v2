@@ -2245,3 +2245,9 @@ The shift panel was redrawn to the same page (25 December, orchestrator review):
 ## Missing screens: Volunteers (founder's drawings "tvol" and "vol", `docs/design/reference/missing-screens`, 25 December 2026)
 
 No new kit item. The rota is a day grid of the shared `Card`, with `InitialsCircle` stacks and `StatusBadge` tags (Full, how many are missing, Cancelled); the joined switch is the shared `Tabs` with `SegmentedTabsList`. On a phone the page has the shared page header (Back, title, menu). The week grid and its List or Week toggle, and the My shifts card, are no longer on this page (a person's own shifts are in Serving).
+
+## Courses and products block, community card (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
+
+The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.

@@ -6,24 +6,20 @@ import { timeZoneOrDefault } from "../lib/time-zone";
 import { message } from "../i18n/messages";
 import { communitySlug } from "./communities";
 import { communityRoute } from "./community-route";
-import { communitiesEnabled } from "./communities-mode";
+import { communityLiveEnabled } from "./community-live-mode";
 import { requireDocsEnabled } from "./docs-access";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
-import { screensOpen } from "./staging-screens";
 
 export type LiveEventRecord = {
   id: string; community_id: string; title: string; provider_video_id: string;
   scheduled_start: string; scheduled_end: string | null; state: typeof liveStates[number];
   comments_mode: typeof liveCommentsModes[number]; started_at: string | null; ended_at: string | null;
   donation_link?: string; cover_file_id: string | null; prayers_enabled: boolean; reminder_minutes: number | null;
-  version: number; created_at: string; updated_at: string;
+  version: number; created_at: string; updated_at: string; public_page: boolean;
 };
 
-/** L1 is synthetic/local only; the existing community enable flag cannot activate Live in production. */
-export function communityLiveEnabled(env: Record<string, string | undefined> = process.env) {
-  return screensOpen(env) && communitiesEnabled(env);
-}
+export { communityLiveEnabled };
 function enabled() { if (!communityLiveEnabled()) throw new AccessError(404, message("Errors.communityNotFound")); }
 export const liveEventInput = z.object({
   title: z.string().trim().min(1).max(120),
@@ -32,6 +28,8 @@ export const liveEventInput = z.object({
   state: z.enum(liveStates).default("draft"), commentsMode: z.enum(liveCommentsModes).default("held"),
   version: z.number().int().min(0),
   notesDocId: z.uuid().nullable().optional(),
+  // "Show on your public page" (0389), sent only when changed.
+  publicPage: z.boolean().optional(),
   // The set-up screen's own settings (0327), saved in the same transaction when sent.
   options: z.strictObject({ coverFileId: z.uuid().nullable(), prayersEnabled: z.boolean(), reminderMinutes: z.union([z.literal(15), z.literal(60), z.literal(1440)]).nullable() }).optional(),
 }).strict().refine((v) => !v.scheduledEnd || new Date(v.scheduledEnd) > new Date(v.scheduledStart));
@@ -52,6 +50,10 @@ export async function saveLiveEvent(db: Database, userId: string, slug: string, 
         await liveNotesTx(tx, parsed, event.id, "select", input.notesDocId);
         // No document means members read nothing: the published copy goes with it.
         if (input.notesDocId === null) await liveNotesTx(tx, parsed, event.id, "unpublish", null);
+      }
+      if (input.publicPage !== undefined) {
+        await tx.execute(sql`select public.community_live_public_set(${parsed},${event.id}::uuid,${input.publicPage})`);
+        event.public_page = input.publicPage;
       }
       if (input.options) {
         const { rows: [{ saved }] } = await tx.execute<{ saved: LiveEventRecord }>(sql`select public.community_live_options(
@@ -75,6 +77,11 @@ export function listLiveEvents(db: Database, userId: string, slug: string, event
     if (id && !rows.length) throw new AccessError(404,message("Errors.communityNotFound"));
     return rows;
   });
+}
+/** Whether the community has a public page a stream can be shown with (published, not hidden, so not archived, and not paused). */
+export async function liveCommunityIsPublic(db: Database, slug: string): Promise<boolean> {
+  enabled(); const parsed = communitySlug.parse(slug);
+  return db.transaction(async (tx) => (await tx.execute<{ open: boolean }>(sql`select public.community_public(${parsed}, null) is not null as open`)).rows[0].open);
 }
 /** The ministry's time zone for the community's livestream screens (UTC when the person may not see them). */
 export function liveTimeZone(db: Database, userId: string, slug: string) {
