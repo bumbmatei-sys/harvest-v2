@@ -504,6 +504,7 @@
     "navPipelines": "Pipelines",
     "navYourListings": "Your listings",
     "services": "Services",
+    "privacyRequests": "Privacy requests",
     "newsletters": "Newsletters"
   },
   "ComponentsAppearanceForm": {
@@ -1371,14 +1372,14 @@
     "withdrawn": "Withdrawn",
     "unknown": "Unknown",
     "marketing": "Marketing",
-    "outreach_follow_up": "Outreach follow-up",
+    "outreach_follow_up": "Follow-up after an event or outreach",
     "event_administration": "Event administration",
     "account_communications": "Account communications",
     "notice-v1": "Notice version 1",
     "legacy_unspecified": "Legacy purpose unavailable",
     "legacy-unversioned": "Legacy wording unavailable",
-    "messaging": "Messaging",
-    "form_follow_up": "Form follow-up",
+    "messaging": "Messages",
+    "form_follow_up": "Follow-up after a form",
     "newsletter": "Newsletter",
     "connect-immutable": "Immutable response notice",
     "subject-withdrawal": "Response evidence erased; withdrawal retained",
@@ -2444,8 +2445,8 @@
       "other": "an activity"
     },
     "associationPurposes": {
-      "messaging": "Messaging",
-      "form_follow_up": "Form follow-up",
+      "messaging": "Messages",
+      "form_follow_up": "Follow-up after a form",
       "newsletter": "Newsletter"
     },
     "ctrl": "Ctrl",
@@ -2930,10 +2931,10 @@
   },
   "Associations": {
     "permissionsTitle": "Contact permissions",
-    "permissionsDescription": "Each purpose is a separate opt-in. Activity is only linked to this person for a purpose they agreed to, and an unsubscribe always wins.",
+    "permissionsDescription": "Each yes is separate. A no always wins.",
     "purposes": {
-      "messaging": "Messaging",
-      "form_follow_up": "Form follow-up",
+      "messaging": "Messages",
+      "form_follow_up": "Follow-up after a form",
       "newsletter": "Newsletter"
     },
     "purposeHelp": {
@@ -2949,10 +2950,10 @@
     "grantedOn": "Opted in {date} · {source}",
     "withdrawnOn": "Withdrawn {date} · {source}",
     "unknownSource": "source not recorded",
-    "recordOptIn": "Record opt-in",
-    "recordWithdrawal": "Record withdrawal",
-    "recordOptInFor": "Record opt-in for {purpose}",
-    "recordWithdrawalFor": "Record withdrawal for {purpose}",
+    "recordOptIn": "Record permission",
+    "recordWithdrawal": "Record no",
+    "recordOptInFor": "Record permission for {purpose}",
+    "recordWithdrawalFor": "Record no for {purpose}",
     "logActivity": "Log activity",
     "logActivityTitle": "Log activity for this person",
     "logActivityDescription": "Link a message from a connected channel, a form or another touchpoint. It is saved only if the person opted in to the purpose you choose.",
@@ -20282,6 +20283,8 @@
     "reallyPerson": "It is really them",
     "checked": "Checked",
     "notChecked": "Not checked yet",
+    "deleteData": "Delete their data",
+    "notDeleted": "Nothing has been deleted: their record is still in People. “Mark as done” only closes the request.",
     "download": "Download the copy",
     "downloadFailed": "The copy could not be made. Try again.",
     "markDone": "Mark as done",
@@ -20306,6 +20309,14 @@
     "received": "Received",
     "add": "Add",
     "consent": {
+      "kinds": {
+        "newsletter": "Newsletter",
+        "messaging": "Messages",
+        "form_follow_up": "Follow-up after a form",
+        "outreach_follow_up": "Follow-up after an event or outreach",
+        "marketing": "Marketing"
+      },
+      "saidNo": "They said no on {date}. A yes dated before that, or given another way, would not count.",
       "title": "Record permission",
       "saidYes": "{name} said yes to",
       "by": "By",
@@ -20330,7 +20341,7 @@
     },
     "doNotContact": {
       "title": "Do not contact",
-      "hint": "Nothing is sent to this person"
+      "hint": "No newsletters or automatic messages"
     }
   }
 }

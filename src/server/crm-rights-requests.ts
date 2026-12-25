@@ -44,7 +44,8 @@ export function listRightsRequests(db: Database, user: string, workspace: string
     const rows = await tx.select({ ...getTableColumns(crmRightsRequests), contactName: contacts.name }).from(crmRightsRequests)
       .leftJoin(contacts, and(eq(contacts.tenantId, crmRightsRequests.tenantId), eq(contacts.id, crmRightsRequests.contactId), isNull(contacts.erasedAt)))
       .where(eq(crmRightsRequests.tenantId, tenant))
-      .orderBy(desc(crmRightsRequests.receivedAt), desc(crmRightsRequests.id)).limit(51).offset(offset);
+      // Open ones first, the most urgent on top, across every page; then the closed ones, newest first.
+      .orderBy(sql`${crmRightsRequests.outcome} is not null`, sql`case when ${crmRightsRequests.outcome} is null then ${crmRightsRequests.deadline} end`, desc(crmRightsRequests.receivedAt), desc(crmRightsRequests.id)).limit(51).offset(offset);
     return { requests: rows.slice(0, 50), hasMore: rows.length > 50 };
   });
 }

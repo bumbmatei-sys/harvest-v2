@@ -37,10 +37,11 @@ test("privacy requests, record permission and do not contact: owners have them, 
   const api = `/api/workspaces/${tenant}`;
   const ids: Record<string, string> = {};
   for (const name of ["Paul Stone", "Lena Koch", "James Turner", "Maria Ochoa"]) ids[name] = (await (await page.request.post(`${api}/contacts`, { headers: { origin }, data: { name, email: `${name.split(" ")[0]!.toLowerCase()}@example.test` } })).json()).id as string;
-  const made = async (name: string, kind: string) => (await (await page.request.post(`${api}/rights-requests`, { headers: { origin }, data: { kind, contactId: ids[name] } })).json()) as { id: string; version: number };
+  const made = async (name: string, kind: string, daysAgo = 0) => (await (await page.request.post(`${api}/rights-requests`, { headers: { origin }, data: { kind, contactId: ids[name], ...(daysAgo ? { receivedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString() } : {}) } })).json()) as { id: string; version: number };
   const done = await made("James Turner", "correction");
   expect((await page.request.patch(`${api}/rights-requests`, { headers: { origin }, data: { id: done.id, version: done.version, verification: "verified", outcome: "fulfilled" } })).ok()).toBe(true);
-  await made("Paul Stone", "erasure");
+  // Due in a few days, so the urgent label is in the pictures.
+  await made("Paul Stone", "erasure", 27);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const screen = page.locator("[data-privacy-requests]"), drawer = page.locator("[data-privacy-drawer]");
@@ -75,6 +76,18 @@ test("privacy requests, record permission and do not contact: owners have them, 
   await expect(drawer.getByRole("button", { name: "Mark as done" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(screen.getByRole("region", { name: "Done" })).toContainText("Lena Koch");
+  // The most urgent is on top.
+  await expect(screen.getByRole("region", { name: "Open" }).locator("[data-privacy-request]").first()).toContainText("Paul Stone");
+  await screen.locator('[data-privacy-request="Paul Stone"]').click();
+  // Closing a deletion request deletes nothing, and the screen says so; the button leads to the erase question.
+  await expect(drawer).toContainText("Nothing has been deleted");
+  await expect(drawer.getByRole("button", { name: "Delete their data" })).toBeDisabled();
+  await drawer.getByRole("switch").click();
+  await drawer.getByRole("link", { name: "Delete their data" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("permanently", { timeout: 30000 });
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await page.goto(`/workspaces/${tenant}/crm/privacy-requests`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await screen.locator('[data-privacy-request="Paul Stone"]').click();
   await drawer.getByRole("button", { name: "Can’t do this" }).click();
   await drawer.getByRole("button", { name: "A legal exception applies" }).click();
@@ -86,7 +99,7 @@ test("privacy requests, record permission and do not contact: owners have them, 
   await page.goto(person);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const openPermission = async () => {
-    await page.getByRole("button", { name: "Record opt-in for Newsletter" }).filter({ visible: true }).click();
+    await page.getByRole("button", { name: "Record permission for Newsletter" }).filter({ visible: true }).click();
     await expect(permission).toBeVisible();
   };
   await openPermission();
@@ -98,6 +111,28 @@ test("privacy requests, record permission and do not contact: owners have them, 
   await expect(permission).toHaveCount(0);
   const stored = (await (await page.request.get(`${api}/contacts/${ids["Maria Ochoa"]}`)).json()) as { consents: { purpose: string; status: string; channel: string; source?: string; evidence?: string }[] };
   expect(stored.consents).toEqual([expect.objectContaining({ purpose: "newsletter", status: "granted", channel: "email", source: "In person", evidence: "Said yes after the service" })]);
+
+  // A yes dated before a "no" is not saved, and the drawer says why.
+  expect((await page.request.post(`${api}/contacts/${ids["Maria Ochoa"]}/consents`, { headers: { origin }, data: { channel: "email", status: "withdrawn", purpose: "newsletter", noticeVersion: "notice-v1", source: "Phone", evidence: "Said no" } })).status()).toBe(201);
+  await page.reload();
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await openPermission();
+  await expect(permission).not.toContainText("They said no");
+  await permission.locator("#permission-when").click();
+  await expect(page.locator('[data-slot="calendar"]')).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await expect(permission).toContainText("They said no");
+  await expect(permission.getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  // The way here from the People list names it, and People stays marked.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/workspaces/${tenant}/crm/privacy-requests`);
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(/Connect\s*\/\s*People\s*\/\s*Privacy requests/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(person);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
 
   // Do not contact: the switch holds after a reload.
   const flag = page.locator("[data-do-not-contact]").getByRole("switch", { name: "Do not contact" }).filter({ visible: true });

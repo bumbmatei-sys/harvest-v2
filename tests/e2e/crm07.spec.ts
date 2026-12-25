@@ -77,14 +77,14 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   await dialog.getByLabel("Summary").fill("Synthetic: asked about the youth trip");
   await dialog.getByRole("button", { name: "Link activity" }).focus();
   await page.keyboard.press("Enter");
-  await expect(dialog.getByText("Nothing was saved: this person has no Messaging opt-in. Record their opt-in first.")).toBeVisible();
+  await expect(dialog.getByText("Nothing was saved: this person has no Messages opt-in. Record their opt-in first.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("list", { name: "Timeline" }).getByText("asked about the youth trip")).toHaveCount(0);
 
   // Record the messaging opt-in from its own row: "Record permission" opens with that kind chosen.
-  await permissions.getByRole("button", { name: "Record opt-in for Messaging" }).click();
+  await permissions.getByRole("button", { name: "Record permission for Messages" }).click();
   const consentDialog = page.getByRole("dialog", { name: "Record permission" });
-  await expect(consentDialog.getByRole("radio", { name: "Messaging" })).toBeChecked();
+  await expect(consentDialog.getByRole("radio", { name: "Messages" })).toBeChecked();
   await consentDialog.getByLabel("How").selectOption("form");
   await consentDialog.getByLabel(/What was said/).fill("Replied YES to the opt-in message");
   await consentDialog.getByRole("button", { name: "Save" }).click();
@@ -101,7 +101,7 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   const timeline = page.getByRole("list", { name: "Timeline" });
   await expect(timeline.getByText("recorded a message from a connected channel")).toBeVisible();
   await expect(timeline.getByText("Synthetic: asked about the youth trip")).toBeVisible();
-  await expect(timeline.getByText("Messaging", { exact: true })).toBeVisible();
+  await expect(timeline.getByText("Messages", { exact: true })).toBeVisible();
   // A form sign-up linked to the company through the API (as an adapter would) needs its own opt-in.
   expect((await api(page, "post", `${apiRoot}/crm/associations`, { source: "form", kind: "signup", purpose: "newsletter", identifiers: { email: "ANA@example.test" }, companyId: company, summary: "Newsletter form" })).body)
     .toMatchObject({ stored: false, reason: "consent_missing" });

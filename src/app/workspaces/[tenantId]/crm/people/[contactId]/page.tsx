@@ -67,7 +67,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("pageTitle", { page: t("person") }) };
 }
 
-export default async function PersonPage({ params, searchParams }: { params: Promise<{ tenantId: string; contactId: string }>; searchParams?: Promise<{ from?: string; /** A project just created for this person. */ add?: string }> }) {
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ tenantId: string; contactId: string }>; searchParams?: Promise<{ from?: string; /** A project just created for this person. */ add?: string; /** From a deletion request. */ erase?: string }> }) {
   const t = await getTranslations("Crm");
   const old = await getTranslations("AppWorkspacesContactsPage");
   const labels = await getTranslations("ConsentLabels");
@@ -164,7 +164,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             <CardContent className="space-y-3"><ItemGroup className="gap-3">{(["email", "sms", "social"] as const).map((channel) => { const latest = contact.effectiveConsents.find((row) => row.channel === channel && row.purpose === "marketing"); return <Item role="listitem" key={channel} size="sm" className="justify-between p-0"><ItemTitle className="text-xs">{labels(channel as ConsentLabel)}</ItemTitle><StatusBadge tone={consentTone(latest?.status ?? "none")} label={latest ? labels(latest.status as ConsentLabel) : old("notRecorded")} /></Item>; })}</ItemGroup>
               <p className="pt-2 text-xs leading-relaxed text-muted-foreground">{old("aContactRecordDoesNotImplyPermissionTo")}</p></CardContent></Card>
           {restriction && <DoNotContact tenantId={tenantId} contactId={contactId} restricted={restriction.restricted} />}
-          <ContactPermissions personName={contact.name} tenantId={tenantId} contactId={contactId} permissions={permissions.purposes} canGrant={controls.canGrant} canWithdraw={controls.canWithdraw} />
+          <ContactPermissions personName={contact.name} refused={contact.effectiveConsents.filter((event) => event.status === "withdrawn").map((event) => ({ purpose: event.purpose, channel: event.channel, at: new Date(event.occurredAt).toISOString() }))} tenantId={tenantId} contactId={contactId} permissions={permissions.purposes} canGrant={controls.canGrant} canWithdraw={controls.canWithdraw} />
         </>}
         history={<>
           <RecordHistoryTabs tabs={[{ ...tabs[1]!, content: <Card><CardContent className="space-y-5">
@@ -178,7 +178,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             ...(giving ? [{ ...tabs[3]!, content: <DonorGivingCard tenantId={tenantId} contact={{ id: contact.id, name: contact.name }} history={giving[0]}
               names={{ campaigns: giving[1].campaigns, fundraising: giving[1].fundraising }} /> }] : [])]} />
         </>} />
-      {can(workspace.role, "contacts:erase") && <div data-record-overview className="flex justify-end"><EraseContact tenantId={tenantId} contactId={contactId} /></div>}
+      {can(workspace.role, "contacts:erase") && <div data-record-overview className="flex justify-end"><EraseContact tenantId={tenantId} contactId={contactId} asked={(await searchParams)?.erase === "1"} /></div>}
     </RecordPhoneTabs>
   </RecordProvider>;
 }

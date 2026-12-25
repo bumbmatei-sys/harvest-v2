@@ -39,7 +39,7 @@ export function PrivacyRequests({ tenantId, requests, page, hasMore }: { tenantI
   const t = useTranslations("Privacy"), common = useTranslations("ComponentsAppShell");
   const [openId, setOpenId] = useState<string | null>(null), [adding, setAdding] = useState(false);
   const people = `/workspaces/${tenantId}/crm/people`, base = `/workspaces/${tenantId}/crm/privacy-requests`;
-  const open = requests.filter((item) => !item.outcome).sort((a, b) => a.daysLeft - b.daysLeft), done = requests.filter((item) => item.outcome);
+  const open = requests.filter((item) => !item.outcome), done = requests.filter((item) => item.outcome);
   const current = requests.find((item) => item.id === openId);
   const who = (item: PrivacyRequest) => item.name ?? t("noPerson");
 
@@ -121,6 +121,12 @@ function One({ tenantId, request: item }: { tenantId: string; request: PrivacyRe
         <Switch id="privacy-verified" checked={verified} disabled={busy || Boolean(item.outcome)} onCheckedChange={(value) => void change({ verification: value ? "verified" : "pending" })} /></div>
     </div>
     {!item.outcome && <>
+      {/* Deleting is the person's own erase flow; closing the request deletes nothing. */}
+      {item.kind === "erasure" && item.contactId && <>
+        {verified ? <Button asChild className={cn(builderMainButton, dark)}><Link href={`/workspaces/${tenantId}/crm/people/${item.contactId}?erase=1`} prefetch={false} data-privacy-erase=""><Trash2 aria-hidden="true" />{t("deleteData")}</Link></Button>
+          : <Button type="button" className={cn(builderMainButton, dark)} disabled><Trash2 aria-hidden="true" />{t("deleteData")}</Button>}
+        <p className="text-center text-sm text-muted-foreground" data-privacy-not-deleted="">{t("notDeleted")}</p>
+      </>}
       {copy && <Button type="button" className={cn(builderMainButton, dark)} disabled={busy || !verified} onClick={() => void download()}><Download aria-hidden="true" />{t("download")}</Button>}
       <Button type="button" variant="secondary" data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy || !verified} onClick={() => void change({ outcome: "fulfilled" })}>{t("markDone")}</Button>
       {!refusing ? <Button type="button" variant="secondary" data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy} onClick={() => setRefusing(true)}>{t("cantDo")}</Button>
