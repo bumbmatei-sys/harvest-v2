@@ -42,6 +42,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const sch
     // On a phone publishing starts with "Next" under the text; the "..." menu has no second way in.
     if (width === 390) {
       await expect(page.locator("[data-blog-next]")).toBeVisible({ timeout: 180_000 });
+      // A 44px tap target: the compact phone rule must not shrink it.
+      expect((await page.locator("[data-blog-next]").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
       await expect(page.locator("[data-blog-body] .docs-prose")).toBeVisible({ timeout: 180_000 });
       await check("editor");
       await page.locator("[data-blog-phone-menu]").click();

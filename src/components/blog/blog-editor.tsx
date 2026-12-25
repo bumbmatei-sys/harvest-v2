@@ -182,7 +182,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
       </>}
     </WizardLayout>}
     {/* On a phone publishing starts here, under the text (the drawing's "Next"); the computer has it in the header. */}
-    <Button type="button" className="h-12 w-full rounded-full text-base lg:hidden" disabled={busy} onClick={() => { setError(""); setPublishing(true); }} data-blog-next="">{t("next")}</Button>
+    <Button type="button" data-round="" className="h-12 w-full rounded-full text-base lg:hidden" disabled={busy} onClick={() => { setError(""); setPublishing(true); }} data-blog-next="">{t("next")}</Button>
     <StickySaveBar dirty={dirty} busy={busy && dirty} onSave={() => void saveOnly()} onDiscard={discard} saveLabel={t("save")} savingLabel={t("saving")} />
     <FilePicker open={dialog === "picture"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("choosePicture")} imagesOnly
       onPick={(file) => { surface.current?.insertContent({ type: "blogImage", attrs: { fileId: file.id, alt: "" } }); }} />
