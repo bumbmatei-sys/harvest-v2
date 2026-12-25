@@ -82,6 +82,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); prior text := coalesce(current_setting('app.events_tenant', true), '');
   ids jsonb; missing jsonb := '{"outcome":"not_found"}';
 BEGIN
+  PERFORM public.community_definer_reset();
   IF actor IS NULL OR p_tenant IS NULL OR p_event IS NULL THEN RETURN missing; END IF;
   PERFORM set_config('app.events_tenant', p_tenant::text, true);
   IF NOT public.events_is_manager(p_tenant, actor)
