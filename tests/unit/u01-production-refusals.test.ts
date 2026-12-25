@@ -121,5 +121,7 @@ describe("test-only doors are shut on a production build", () => {
     vi.stubEnv("NODE_ENV", "test");
     vi.stubEnv("HARVEST_ENV", "staging");
     expect(syntheticMinistryPayments()).toBe(false);
+    vi.stubEnv("HARVEST_ENV", "production");
+    expect(syntheticMinistryPayments()).toBe(false);
   });
 });

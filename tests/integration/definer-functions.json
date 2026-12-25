@@ -453,9 +453,7 @@
   "service_share": "service-planning.test.ts via shareService",
   "serving_change": "service-planning.test.ts via changeOwnServing",
   "serving_confirm": "service-planning.test.ts via changeOwnServing",
-  "serving_forget": {
-    "none": "No check of its own: clears the resend key of invitations whose key is named; keys are server-made digests, never shown."
-  },
+  "serving_forget": "serving-invitations.test.ts",
   "serving_mail_blocked": "definer-foreign-callers.test.ts",
   "serving_mine": "inquiries.test.ts via servingMine",
   "serving_notices": {
