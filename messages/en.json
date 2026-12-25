@@ -11150,6 +11150,22 @@
       "subject": "Confirm your sign-up to {ministry}",
       "body": "Confirm your sign-up to {ministry} ({form}) with this link: {link}",
       "fallbackMinistry": "the ministry"
+    },
+    "unsubscribe": {
+      "pageTitle": "Stop emails",
+      "title": "Stop these emails?",
+      "thisList": "This newsletter",
+      "everything": "Everything from {ministry}",
+      "button": "Unsubscribe",
+      "doneTitle": "You're unsubscribed",
+      "doneList": "You won't get {list} any more.",
+      "doneAll": "You won't get emails from {ministry} any more.",
+      "visit": "Visit {ministry}",
+      "again": "Subscribe again",
+      "failed": "Could not unsubscribe. Try again.",
+      "goneTitle": "This link no longer works",
+      "goneBody": "It was already used or is too old. Use the link in a newer email.",
+      "home": "Go to the home page"
     }
   },
   "ComponentsTimeZoneCombobox": {
