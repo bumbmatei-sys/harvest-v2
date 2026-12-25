@@ -5,7 +5,7 @@ Approved by the founder on 25 December 2026 ("Yes, I approve the newsletter desi
 - `weekly-*`, `invite-*`, `report-*`: a weekly update, an invitation and a mission report. `phone` is 390 wide, `desk` is 640 wide; light and dark.
 - The landscapes stand in for the ministry's own photos.
 
-- `prayer-*`, `sermon-*`, `giving-*`, `welcome-*`, `season-*`, `brief-*`: the other six templates in the same look, drawn on 25 December 2026. **Waiting for the founder's approval.**
+- `prayer-*`, `sermon-*`, `giving-*`, `welcome-*`, `season-*`, `brief-*`: the other six templates in the same look, drawn on 25 December 2026. Approved by the founder on 25 December 2026 ("Yes, I approve the six newsletter drawings, build them").
 
 ## Blocks
 The blocks are built from these drawings; templates are composed only from them, and the editor offers the same ones: header, picture card (left or centered, with a small line above, with a play mark and length for a video), open picture with title and lead, letter with sign-off, section title, event rows, fact rows with a colored tile and icon (with or without an arrow), verse on a landscape, article rows, giving goal, photo grid, tinted quote, plain rows (prayer, points), main button, footer.
