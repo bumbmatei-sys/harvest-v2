@@ -88,7 +88,7 @@ test("stop newsletter emails with real answers", async ({ page }) => {
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
   const api = `/api/workspaces/${tenant}`;
-  const ok = async (response: Awaited<ReturnType<typeof page.request.post>>) => { expect(response.ok(), await response.text()).toBe(true); return response.json(); };
+  const ok = async (response: Awaited<ReturnType<typeof page.request.post>>) => { expect(response.ok(), await response.text()).toBe(true); return response.json() as Promise<{ id: string; tenantId: string; definition: { revision: number } }>; };
   const audience = (await ok(await page.request.post(`${api}/newsletter/audiences`, { headers, data: { name: "Congregation" } }))).id as string;
   const list = (await ok(await page.request.post(`${api}/newsletter/lists`, { headers, data: { audienceId: audience, name: "Weekly news" } }))).id as string;
   const contact = (await ok(await page.request.post(`${api}/contacts`, { headers, data: { name: "Maria Example", email: "maria@example.test", notes: "" } }))).id as string;
