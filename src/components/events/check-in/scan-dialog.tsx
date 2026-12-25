@@ -88,10 +88,10 @@ function ScanPanel({ onCode }: { onCode: (code: string) => Promise<ActResult> })
       <form className="flex items-end gap-2" onSubmit={(event) => { event.preventDefault(); void submit(code); }}>
         <Field className="min-w-0 flex-1">
           <FieldLabel htmlFor="checkin-pass-code">{t("code")}</FieldLabel>
-          <Input id="checkin-pass-code" value={code} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={2048} className="max-lg:h-11"
+          <Input id="checkin-pass-code" value={code} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={2048} className="h-11"
             aria-invalid={result?.tone === "error" || undefined} aria-describedby={result ? "checkin-scan-result" : undefined} onChange={(event) => setCode(event.target.value)} />
         </Field>
-        <Button type="submit" className="max-lg:min-h-11" disabled={busy || !code.trim()}>{t("codeSubmit")}</Button>
+        <Button type="submit" className="h-11 rounded-full" disabled={busy || !code.trim()}>{t("codeSubmit")}</Button>
       </form>
       <p id="checkin-scan-result" role={result?.tone === "error" ? "alert" : "status"} aria-live="polite" className={result ? (result.tone === "error" ? "text-sm text-destructive" : "text-sm") : "sr-only"}>{result?.text}</p>
   </>;

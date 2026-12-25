@@ -229,7 +229,7 @@ function OwnershipScreen({ ministry, loaded, reload }: { ministry: MembersShell;
   }
   return <div>
     {error && <p className="st-note" role="alert">{error}</p>}
-    {stale && <Alert role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" className="min-h-11" onClick={() => void signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>}
+    {stale && <Alert role="alert" className="mb-[21px]"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" className="min-h-11 w-full rounded-full lg:w-auto" onClick={() => void signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>}
     <SettingsList groups={[{ id: "current", label: t("currentOwner"), rows: [
       { id: "owner", kind: "value", icon: KeyRound, label: t("ownerLabel"), value: ownerMember ? (ownerMember.name || ownerMember.email) : undefined },
       { id: "ministry", kind: "value", icon: Church, label: t("ministryLabel"), value: ministry.ministryName },
@@ -243,7 +243,7 @@ function OwnershipScreen({ ministry, loaded, reload }: { ministry: MembersShell;
       ] }]} />
       {incoming && <div className="st-stack" data-ownership-request="">
         <p className="st-note">{t("incomingBody", { name: nameOf(offer.fromUserId), ministry: ministry.ministryName })}</p>
-        <button type="button" className="st-button" onClick={() => void act({ action: "accept", offerId: offer.id }, t("accepted"), () => router.refresh())}>{t("accept")}</button>
+        <button type="button" className="st-button max-lg:rounded-full!" onClick={() => void act({ action: "accept", offerId: offer.id }, t("accepted"), () => router.refresh())}>{t("accept")}</button>
         <button type="button" className="st-textbtn st-danger" onClick={() => void act({ action: "decline", offerId: offer.id }, t("declined"))}>{t("decline")}</button>
       </div>}
     </>}

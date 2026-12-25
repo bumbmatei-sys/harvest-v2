@@ -7312,7 +7312,7 @@
       "transferConfirm": "Send request",
       "sent": "Transfer request sent",
       "ownershipNote": "The current owner keeps control until the recipient accepts.",
-      "reauth": "For your security, sign in again before handing over the ministry.",
+      "reauth": "Sign in again before the owner changes.",
       "signInAgain": "Sign in again"
     },
     "ministry": {
@@ -16930,7 +16930,8 @@
     "choose": "Choose",
     "chooseName": "Choose a version for {name}",
     "offlineWaiting": "Offline · {count, plural, one {# waiting to send} other {# waiting to send}}",
-    "actionAt": "{action} · {time}"
+    "actionAt": "{action} · {time}",
+    "close": "Close"
   },
   "SignOutConfirm": {
     "title": "{count, plural, one {# check-in hasn't been sent yet. Sign out anyway?} other {# check-ins haven't been sent yet. Sign out anyway?}}",
