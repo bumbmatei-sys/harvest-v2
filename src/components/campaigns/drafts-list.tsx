@@ -20,15 +20,13 @@ import type { campaignTypes } from "@/lib/campaigns";
 export type DraftRow = { id: string; createdBy: string; name: string | null; type: typeof campaignTypes[number] | null; currentStep: number; version: number; updatedAt: string };
 
 /**
- * Drafts, both kinds in one list: unfinished new projects (their own, or every one in the ministry for an owner or admin), which open the wizard, and
- * projects still in Planning, which open the project. Discarding asks first and closes the unfinished one; it never deletes the row.
+ * The drafts a person can see: their own, or every draft in the ministry for an owner or admin. Each row opens the wizard (the creator continues,
+ * anyone else reads). Discarding asks first and closes the draft; it never deletes the row.
  */
-export type PlanningProject = { id: string; name: string; type: typeof campaignTypes[number] };
-
-export function DraftsList({ tenantId, rows, projects, viewerId, role, creators, canStart }: {
-  tenantId: string; rows: DraftRow[]; /** Projects already made that are still being planned. */ projects: PlanningProject[]; viewerId: string; role: string; creators: Record<string, string>; canStart: boolean;
+export function DraftsList({ tenantId, rows, viewerId, role, creators, canStart }: {
+  tenantId: string; rows: DraftRow[]; viewerId: string; role: string; creators: Record<string, string>; canStart: boolean;
 }) {
-  const statuses = useTranslations("Campaigns.statuses"), t = useTranslations("CampaignWizard"), types = useTranslations("CampaignWizard.types"), format = useFormatter(), request = useRequest(), router = useRouter();
+  const t = useTranslations("CampaignWizard"), types = useTranslations("CampaignWizard.types"), format = useFormatter(), request = useRequest(), router = useRouter();
   const [pending, setPending] = useState<DraftRow | null>(null), [notice, setNotice] = useState(""), [error, setError] = useState("");
   const root = `/workspaces/${tenantId}/campaigns`;
   async function discard(row: DraftRow) {
@@ -39,7 +37,7 @@ export function DraftsList({ tenantId, rows, projects, viewerId, role, creators,
   return <div className="space-y-4">
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {rows.length || projects.length ? <ItemGroup aria-label={t("draftsTitle")} className="gap-2">
+    {rows.length ? <ItemGroup aria-label={t("draftsTitle")} className="gap-2">
       {rows.map((row) => {
         const actions = draftActions(row, viewerId, role), by = row.createdBy === viewerId ? t("you") : (creators[row.createdBy] || t("aMember"));
         return <div key={row.id} role="listitem" className="flex flex-wrap items-center gap-2">
@@ -56,15 +54,6 @@ export function DraftsList({ tenantId, rows, projects, viewerId, role, creators,
           {actions.discard && <Button variant="outline" className="min-h-11" onClick={() => setPending(row)} aria-label={t("discardNamed", { name: row.name?.trim() || t("untitled") })}>{t("discard")}</Button>}
         </div>;
       })}
-      {projects.map((project) => <div key={project.id} role="listitem" className="flex" data-planning-project={project.name}>
-        <Item variant="outline" asChild className="min-w-0 flex-1">
-          <Link href={`${root}/${project.id}`} className="bg-card">
-            <ItemMedia className="max-sm:hidden"><CampaignCoverPlaceholder type={project.type} className="aspect-[4/3] w-20 rounded-md" /></ItemMedia>
-            <ItemContent className="min-w-0"><ItemTitle className="max-w-full break-words">{project.name}</ItemTitle><ItemDescription>{types(`${project.type}.label`)}</ItemDescription></ItemContent>
-            <Badge variant="secondary">{statuses("draft")}</Badge><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Link>
-        </Item>
-      </div>)}
     </ItemGroup> : <Empty className="py-16">
       <EmptyHeader><EmptyMedia><AccentIcon icon={Flag} accent="primary" size="lg" /></EmptyMedia><EmptyTitle><h2>{t("draftsEmpty")}</h2></EmptyTitle><EmptyDescription>{t("draftsEmptyDescription")}</EmptyDescription></EmptyHeader>
       {canStart && <EmptyContent><Button asChild className="min-h-11"><Link href={`${root}/new`}>{t("newCampaign")}</Link></Button></EmptyContent>}

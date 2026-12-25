@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { PhoneLinksSheet } from "@/components/phone-nav/phone-links-sheet";
 import { getTranslations } from "next-intl/server";
 import { Ellipsis, FileText, LockKeyhole, Plus } from "lucide-react";
@@ -28,14 +28,12 @@ export default async function CampaignsPage({ params, searchParams }: {
 }) {
   const t = await getTranslations("Campaigns"), wizard = await getTranslations("CampaignWizard"), session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) notFound();
-  const query = await searchParams, completed = query.status === "completed", archived = query.status === "archived";
-  // Projects in Planning are listed under Drafts, with the unfinished ones; the old address goes there.
-  if (query.status === "planning") redirect(`/workspaces/${tenantId}/campaigns/drafts`);
+  const query = await searchParams, completed = query.status === "completed", planning = query.status === "planning", archived = query.status === "archived";
   const page = campaignPage.safeParse(query.page);
   const read = (options: { completed?: boolean; ongoing?: boolean; planning?: boolean; archived?: boolean }) => listCampaigns(getDb(), session.user.id, tenantId, page.success ? page.data : 1, options)
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   // All leaves ended campaigns out (they are under Completed), on phones and wide screens alike; archived ones are under Archived only.
-  const result = await read(completed ? { completed } : archived ? { archived } : { ongoing: true });
+  const result = await read(completed ? { completed } : archived ? { archived } : { ongoing: true, planning });
   if (!result) notFound();
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   const canStart = workspace ? can(workspace.role, "campaigns:write") : false;
@@ -54,19 +52,19 @@ export default async function CampaignsPage({ params, searchParams }: {
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex flex-wrap items-center gap-1 lg:gap-2">
         <div className="contents max-lg:hidden">
         <Badge variant="secondary">{t("count", { count: result.total })}</Badge>
-        <Button variant="outline" asChild className="min-h-11"><Link href={`${root}/drafts`}>{wizard("drafts")}</Link></Button>
+        {canStart && <Button variant="outline" asChild className="min-h-11"><Link href={`${root}/drafts`}>{wizard("drafts")}</Link></Button>}
         {canStart && <Button asChild className="min-h-11"><Link href={`${root}/new`}>{wizard("newCampaign")}</Link></Button>}
         </div>
-        <PhoneLinksSheet title={t("phoneTitle")} label={t("moreActions")} links={[{ id: "drafts", label: wizard("drafts"), href: `${root}/drafts` }]} />
-        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden" data-campaigns-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        {canStart && <PhoneLinksSheet title={t("phoneTitle")} label={t("moreActions")} links={[{ id: "planning", label: t("statuses.draft"), href: `${root}?status=planning` }, { id: "drafts", label: wizard("drafts"), href: `${root}/drafts` }]} />}
+        {canStart && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden" data-campaigns-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuItem asChild className="min-h-11"><Link href={`${root}/drafts`}><FileText aria-hidden="true" />{wizard("drafts")}</Link></DropdownMenuItem>
-          </DropdownMenuContent></DropdownMenu>
+          </DropdownMenuContent></DropdownMenu>}
         {canStart && <PhoneRoundButton asChild label={wizard("newCampaign")} data-list-add className="lg:hidden"><Link href={`${root}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       </div>
     </div>
-    <CampaignPhoneList create={canStart ? { href: `${root}/new`, label: wizard("newCampaign") } : null} rows={phoneRows} root={root} total={result.total} completed={completed} archived={archived} />
-    {pager(result, archived ? "&status=archived" : completed ? "&status=completed" : "")}
+    <CampaignPhoneList create={canStart ? { href: `${root}/new`, label: wizard("newCampaign") } : null} rows={phoneRows} root={root} total={result.total} completed={completed} archived={archived} planning={planning} />
+    {pager(result, archived ? "&status=archived" : completed ? "&status=completed" : planning ? "&status=planning" : "")}
     <p className="flex items-center gap-1.5 text-xs text-muted-foreground [[data-unified-phone]_&]:max-lg:hidden"><LockKeyhole className="size-3.5" aria-hidden="true" />{t("private")}</p>
   </PhoneListHead>;
 }

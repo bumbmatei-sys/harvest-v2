@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { deflateSync, crc32 } from "node:zlib";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
@@ -854,27 +853,4 @@ test("step 6: exactly five fields, fundraising gates the goal and online donatio
     await shoot(page, `step-6-budget-${label}-${scheme}`);
   }
   expect(errors).toEqual([]);
-});
-
-test("new project header: Saved and Discard in the header, Discard in the ••• on a phone, and it asks first", async ({ page }) => {
-  test.setTimeout(240_000);
-  await mkdir(evidence, { recursive: true });
-  await signIn(page);
-  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  const draft = (await (await page.request.post(`/api/workspaces/${tenant}/campaigns/drafts`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { type: "conference" } })).json()).id as string;
-  const header = page.locator("[data-shell-header-page-actions]");
-  for (const [label, width, height] of [["phone", 390, 844], ["computer", 1440, 900]] as const) {
-    await page.setViewportSize({ width, height });
-    await page.goto(`/workspaces/${tenant}/campaigns/drafts/${draft}`);
-    await hydrated(page);
-    await expect(header.locator('[data-save-state="saved"]')).toBeVisible();
-    await shoot(page, `header-${label}`);
-    await expect(page.getByRole("button", { name: "Discard", exact: true })).toHaveCount(label === "phone" ? 0 : 1);
-  }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await header.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Discard" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("Discard this draft?");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Keep draft" }).click();
-  await expect(header.locator('[data-save-state="saved"]')).toBeVisible();
 });

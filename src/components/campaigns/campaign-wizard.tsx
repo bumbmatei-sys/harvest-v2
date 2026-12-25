@@ -1,15 +1,16 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Blocks, Check, CircleAlert, ClipboardCheck, FileText, MapPin, QrCode, Shapes, Users, Wallet, type LucideIcon, Ellipsis, Trash2 } from "lucide-react";
+import { Blocks, Check, CircleAlert, ClipboardCheck, FileText, MapPin, QrCode, Shapes, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { WizardLayout } from "@/components/wizard-layout";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
@@ -180,17 +181,14 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
     budget: <BudgetStep form={form} set={set} disabled={disabled} problems={problems} onEdit={(id) => setStep(id)} />,
     connect: <ConnectStep form={form} set={set} disabled={disabled} onEdit={(id) => setStep(id)} />,
   }[step] : null;
+  const breadcrumb = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{t("draftBack")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator />
+    <BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: "draft" as const, label: t("status.draft") }, back: { href: listHref, label: t("draftBack") }, dirty: saveState !== "saved" };
-  // The header bar holds the save state and Discard (in the ••• on a phone); either way it asks first.
-  const actions = <><SaveStatus state={saveState} />{canDiscard && <>
-    <Button variant="outline" className="min-h-11 max-lg:hidden" onClick={() => setDiscarding(true)}>{t("discard")}</Button>
-    <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 rounded-full lg:hidden" aria-label={t("more")}><Ellipsis aria-hidden="true" className="size-5" /></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end"><DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => setDiscarding(true)}><Trash2 aria-hidden="true" />{t("discard")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-    <ConfirmDialog tone="destructive" open={discarding} onOpenChange={setDiscarding} title={t("discardTitle")} description={t("discardBody")} cancelLabel={t("discardCancel")} confirmLabel={t("discardConfirm")} onConfirm={discard} />
-  </>}</>;
+  const actions = canDiscard && <ConfirmDialog tone="destructive" open={discarding} onOpenChange={setDiscarding} title={t("discardTitle")} description={t("discardBody")} cancelLabel={t("discardCancel")} confirmLabel={t("discardConfirm")}
+    trigger={<Button variant="outline" className="min-h-11">{t("discard")}</Button>} onConfirm={discard} />;
 
   // The palette's primary accent (Original: sage) carries the wizard's highlights: the step chips, the accent line on the step card and the phone progress bar.
-  return <div className="contents" data-campaign-accent="primary" style={accentVars("primary")}><EditorShell headerInShell title={title} status={<Badge variant="secondary">{t("status.draft")}</Badge>} actions={actions}
+  return <div className="contents" data-campaign-accent="primary" style={accentVars("primary")}><EditorShell breadcrumb={breadcrumb} title={title} status={<><Badge variant="secondary">{t("status.draft")}</Badge><SaveStatus state={saveState} /></>} actions={actions}
     steps={shellSteps} current={step} onStep={(id) => setStep(id as WizardStep)} stepsLabel={t("stepsLabel")} previewLabel={t("stepsLabel")} sidebar={sidebar}>
     {conflict && <Alert variant="destructive" role="alert"><AlertTitle>{t("conflictTitle")}</AlertTitle>
       <AlertDescription className="flex flex-wrap items-center gap-3">{t("conflictBody")}<Button variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button></AlertDescription></Alert>}

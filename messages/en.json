@@ -11357,8 +11357,7 @@
       "toolMissing": "Fundraising needs Fundraising turned on in Project Features.",
       "goToTools": "Go to Project Features",
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
-    },
-    "more": "More actions"
+    }
   },
   "Builder": {
     "back": "Back",
