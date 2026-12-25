@@ -1,11 +1,10 @@
-/** Harvest-owned composition, no kit code of its own: the CRM import screens' pattern (shared Stepper, Card, the column mapping Table with one NativeSelect per column, the outcome chips) and the shared DataTable (tables14 reference) with row selection for the review. Notes: docs/ui-sources.md. */
+/** Harvest-owned: matching a bank statement as drawn (docs/design/reference/ministry-tools/import-statement-*.html). No kit code; composed from the shared drawn-screen pieces, phone drawer, quick window and installed shadcn parts (notes in docs/ui-sources.md). */
 "use client";
 import { useCallback, useState } from "react";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { Check, FileText, Table2, Trash2, Upload, UserRoundPen } from "lucide-react";
 import { printableDay } from "@/lib/calendar-day";
-import { Check, FileUp, Trash2, Upload, UserRoundPen } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { requestError, sharedMessage } from "@/i18n/errors";
 import { CSV_MAX_BYTES } from "@/lib/csv";
@@ -16,21 +15,24 @@ import {
   type StatementChoice, type StatementField, type StatementMapping, type StatementPage, type StatementRow,
 } from "@/lib/manual-giving";
 import { StatementMatchDialog } from "@/components/fundraising/giving-dialogs";
-import { Stepper } from "@/components/stepper";
-import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
-import { EmptyState } from "@/components/empty-state";
-import { StatusBadge } from "@/components/status-badge";
+import { builderMainButton } from "@/components/builder/builder-phone";
+import { fullScreen } from "@/components/builder/full-screen";
+import { ScreenBar, ScreenDock } from "@/components/builder/screen-bar";
+import { CountTiles, screenCard, ScreenColumns, screenRow, SetupRow, type CountTile } from "@/components/builder/screen-parts";
+import { DropZone } from "@/components/forms/kit-drop-zone";
+import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { QuickSheet } from "@/components/quick-create/quick-form";
+import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
-type Step = "upload" | "map" | "review";
-type Upload = { file: File; headers: string[]; samples: string[][] };
+type Upload = { file: File; headers: string[]; samples: string[][]; lines: number };
 type Result = { staged: number; dropped: number; duplicates: number };
 
 /** The upload is multipart (the server reads the file itself); errors go through the message catalogue like every other request. */
@@ -46,35 +48,35 @@ async function sendStatement(endpoint: string, file: File, action: "inspect" | "
   } catch { return { ok: false as const, status: 0, error: sharedMessage("Errors.couldNotConnectPleaseTryAgain") }; }
 }
 
+/** The date the drawing shows for each format, so the choice reads as a day. */
+const dateExample = { iso: "2026-12-31", dmy: "31/12/2026", mdy: "12/31/2026" } as const;
+const selectShape = "h-11 max-w-[11rem] rounded-full border-0 bg-[var(--hv-field)] ps-4 font-semibold";
+
 /**
- * Giving > Import statement (the CRM import flow for a bank statement CSV): Upload → Map columns (one select per column, Date, Amount, Currency,
- * Reference and Payer name each once; the ministry's last mapping for the same header row comes back) → Review. Review lists the staged incoming
- * payments with the server's suggestion (a recurring gift's due date, a person with that name, or a new gift); each row or a selection is confirmed
- * (recorded as a gift) or discarded. Outgoing payments are left out; a payment already recorded is never staged again. Change match confirms one
- * row with a person staff choose (any live person in the ministry) and, optionally, one of that person's live recurring gifts in the payment's currency.
+ * Giving > Import statement as drawn: the statement and its columns on top, the counts, every payment with whether it is matched, and one button that
+ * records the matched ones. Choosing a file opens "Columns and dates" (the ministry's last mapping for the same header row comes back). A payment opens a
+ * drawer: record it, change who gave it (any live person, optionally one of their recurring gifts) or discard it. Outgoing payments are left out and a
+ * payment already recorded is never staged again; the server owns all of that.
  */
 export function StatementImport({ tenantId, initial }: { tenantId: string; initial: StatementPage }) {
-  const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter();
+  const t = useTranslations("ManualGiving"), s = useTranslations("ManualGiving.import.screen"), format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter();
   const endpoint = `/api/workspaces/${tenantId}/giving/statements`;
-  const [step, setStep] = useState<Step>(initial.rows.length ? "review" : "upload");
-  const [upload, setUpload] = useState<Upload | null>(null), [file, setFile] = useState<File | null>(null);
+  const [upload, setUpload] = useState<Upload | null>(null), [imported, setImported] = useState<(Result & { fileName: string; lines: number }) | null>(null);
   const [columns, setColumns] = useState<(StatementField | null)[]>([]);
   const [formats, setFormats] = useState<Pick<StatementMapping, "dateFormat" | "decimalSeparator">>({ dateFormat: "iso", decimalSeparator: "auto" });
-  const [page, setPage] = useState(initial), [selected, setSelected] = useState<string[]>([]);
-  const [changing, setChanging] = useState<StatementRow | null>(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [result, setResult] = useState<Result | null>(null), [notice, setNotice] = useState("");
+  const [page, setPage] = useState(initial), [changing, setChanging] = useState<StatementRow | null>(null), [chosen, setChosen] = useState<StatementRow | null>(null);
+  const [sheet, setSheet] = useState<"file" | "columns" | "menu" | null>(null), [discarding, setDiscarding] = useState(false), [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const mapping = statementMappingFrom(columns, formats);
-  // Selection (Confirm or Discard several) from 1024px; a phone confirms or discards row by row with 44px buttons.
-  const wide = useMediaQuery("(min-width: 1024px)");
 
   const reload = useCallback(async () => {
     const next = await request<StatementPage>(`${endpoint}?page=1`, { method: "GET" });
     if (!next.ok) { setError(next.error); return; }
-    setPage(next.data); setSelected((current) => current.filter((id) => next.data.rows.some((row) => row.id === id)));
+    setPage(next.data);
   }, [endpoint, request]);
 
-  async function inspect(event: React.FormEvent) {
-    event.preventDefault(); setError(""); setNotice("");
+  async function inspect() {
+    setError(""); setNotice("");
     if (!file) { setError(t("import.chooseFile")); return; }
     if (file.size > CSV_MAX_BYTES) { setError(sharedMessage("Errors.theFileIsLargerThan5Mb")); return; }
     setBusy(true);
@@ -82,10 +84,14 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     setBusy(false);
     if (!answer.ok) { setError(answer.error); return; }
     const data = answer.data as { headers: string[]; mapping: StatementMapping | null };
-    setUpload({ file, headers: data.headers, samples: csvSample(await file.text()) });
+    const text = await file.text();
+    // Lines of the file without its header row, as a reader sees them; the server reads the file itself.
+    setUpload({ file, headers: data.headers, samples: csvSample(text), lines: Math.max(0, text.split(/\r\n|\r|\n/).filter((line) => line.trim()).length - 1) });
+    setImported(null);
     setColumns(statementColumns(data.headers, data.mapping));
     if (data.mapping) setFormats({ dateFormat: data.mapping.dateFormat, decimalSeparator: data.mapping.decimalSeparator });
-    setStep("map");
+    setFile(null);
+    setSheet("columns");
   }
   async function importRows() {
     if (!upload || !mapping) return;
@@ -93,9 +99,9 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     const answer = await sendStatement(endpoint, upload.file, "import", mapping);
     setBusy(false);
     if (!answer.ok) { setError(answer.error); return; }
-    setResult(answer.data as Result);
+    setImported({ ...(answer.data as Result), fileName: upload.file.name, lines: upload.lines });
+    setSheet(null);
     await reload();
-    setStep("review");
   }
   async function review(rows: StatementRow[], action: "confirm" | "reject") {
     if (!rows.length) return;
@@ -119,117 +125,110 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     router.refresh();
     return null;
   }
-  const restart = () => { setStep("upload"); setUpload(null); setFile(null); setResult(null); setError(""); setNotice(""); };
 
-  const match = (row: StatementRow) => {
-    const suggestion = row.suggestion;
-    const text = suggestion.kind === "new_gift" ? t("import.matches.new_gift") : t(`import.matches.${suggestion.kind}`, { name: suggestion.name ?? t("import.unnamed") });
-    return <div className="flex min-w-0 flex-col gap-1">
-      <span className="truncate text-sm">{text}</span>
-      <StatusBadge tone={suggestion.confidence === "high" ? "success" : suggestion.confidence === "medium" ? "info" : "neutral"} label={t(`import.confidence.${suggestion.confidence}`)} dot />
-    </div>;
-  };
-  const reviewColumns: DataTableColumn[] = [
-    { id: "payer", header: t("import.columns.payer"), card: "title" },
-    { id: "date", header: t("import.columns.date") },
-    { id: "amount", header: t("import.columns.amount"), align: "end" },
-    { id: "match", header: t("import.columns.match"), showFrom: "@md" },
-    { id: "actions", header: t("import.columns.actions"), srOnlyHeader: true, align: "end", card: "actions" },
+  const name = (row: StatementRow) => row.counterpartyName ?? t("import.unnamed");
+  const known = (row: StatementRow) => row.suggestion.kind !== "new_gift";
+  // Newest first, as drawn (the server's order is its paging order).
+  const rows = [...page.rows].sort((a, b) => b.giftDate.localeCompare(a.giftDate));
+  const matched = rows.filter(known);
+  // One sum per currency of what the button would record.
+  const sums = [...Map.groupBy(matched, (row) => row.currency)].map(([currency, rows]) => formatCents(rows.reduce((total, row) => total + BigInt(row.amountCents), 0n).toString(), currency, locale));
+  const counts: CountTile[] = [
+    { key: "new", label: s("new"), value: format.number(page.total) },
+    // Only an upload says what it left out, so these show after one.
+    ...(imported ? [{ key: "recorded", label: s("recorded"), value: format.number(imported.duplicates) }, { key: "out", label: s("goingOut"), value: format.number(imported.dropped) }] : []),
   ];
-  const reviewRows: DataTableRow[] = page.rows.map((row) => ({
-    id: row.id, label: row.counterpartyName ?? t("import.unnamed"),
-    cells: {
-      payer: <div className="flex min-w-0 flex-col" data-statement-row={row.id}>
-        <span className="truncate font-medium">{row.counterpartyName ?? t("import.unnamed")}</span>
-        {row.reference && <span className="text-muted-foreground truncate text-xs">{row.reference}</span>}
-        <span className="text-muted-foreground truncate text-xs @md:hidden">{row.suggestion.kind === "new_gift" ? t("import.matches.new_gift") : t(`import.matches.${row.suggestion.kind}`, { name: row.suggestion.name ?? t("import.unnamed") })}</span>
-      </div>,
-      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(row.giftDate)), { dateStyle: "medium" })}</span>,
-      amount: <span className="text-success font-medium tabular-nums">{formatCents(row.amountCents, row.currency, locale)}</span>,
-      match: match(row),
-      actions: <div className="flex justify-end gap-1">
-        <Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" disabled={busy} onClick={() => void review([row], "confirm")}
-          aria-label={`${t("import.confirm")} ${row.counterpartyName ?? t("import.unnamed")}`}><Check aria-hidden="true" /><span className="max-sm:sr-only">{t("import.confirm")}</span></Button>
-        <Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" disabled={busy} onClick={() => setChanging(row)} data-statement-change=""
-          aria-label={`${t("import.change")} ${row.counterpartyName ?? t("import.unnamed")}`}><UserRoundPen aria-hidden="true" /><span className="max-sm:sr-only">{t("import.change")}</span></Button>
-        <Button type="button" size="sm" variant="ghost" className="max-lg:min-h-11" disabled={busy} onClick={() => void review([row], "reject")}
-          aria-label={`${t("import.discard")} ${row.counterpartyName ?? t("import.unnamed")}`}><Trash2 aria-hidden="true" /><span className="max-sm:sr-only">{t("import.discard")}</span></Button>
-      </div>,
-    },
-  }));
-  const chosen = page.rows.filter((row) => selected.includes(row.id));
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { day: "numeric", month: "short" });
+  const mapped = columns.filter(Boolean).length;
+  const columnsSummary = mapping ? s("columnsSummary", { matched: mapped, date: dateExample[formats.dateFormat] }) : t("import.mapProblem");
+  const main = (className: string) => upload && !imported
+    ? <Button type="button" className={className} disabled={busy} onClick={() => (mapping ? void importRows() : setSheet("columns"))}>{busy ? t("import.importing") : s("check", { count: upload.lines })}</Button>
+    : !page.rows.length ? <Button type="button" className={className} onClick={() => setSheet("file")}>{s("choose")}</Button>
+      : <Button type="button" className={className} disabled={busy || !matched.length} onClick={() => void review(matched, "confirm")}>{matched.length ? s("record", { count: matched.length, sum: sums.join(" + ") }) : s("nothingMatched")}</Button>;
 
-  return <div className="space-y-4" data-statement-import={step}>
-    <h1 className="text-page-title font-semibold tracking-tight">{t("import.title")}</h1>
-    <Stepper label={t("import.steps.label")} compact="never" current={step} steps={(["upload", "map", "review"] as const).map((id) => ({ id, label: t(`import.steps.${id}`) }))} />
-    {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+  return <div className="flex min-w-0 flex-col gap-4 max-lg:pb-28" {...fullScreen} data-statement-import="">
+    <ScreenBar title={s("title")} note={notice ? undefined : s("nothingSaved")} backHref={`/workspaces/${tenantId}/giving/gifts`} onMenu={page.rows.length || upload ? () => setSheet("menu") : undefined} action={main("h-11 rounded-full px-5 text-sm font-semibold")} />
+    <ScreenColumns side={<>
+      {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+      <ul className={cn(screenCard, "px-4")}>
+        <SetupRow icon={FileText} tone="green" title={upload ? upload.file.name.replace(/\.csv$/i, "") : s("statement")} summary={upload ? s("lines", { count: upload.lines }) : s("chooseCsv")} onClick={() => setSheet("file")} />
+        {upload && <SetupRow icon={Table2} tone="blue" title={s("columns")} summary={columnsSummary} problem={!mapping} onClick={imported ? undefined : () => setSheet("columns")} />}
+      </ul>
+    </>}>
+      {notice && <p role="status" className="text-sm text-muted-foreground" data-statement-notice="">{notice}</p>}
+      {(page.total > 0 || imported) && <CountTiles items={counts} />}
+      {!page.rows.length ? <p className={cn(screenCard, "px-4 py-6 text-center text-sm text-muted-foreground")}>{t("import.nothing")}</p>
+        : <ul className={cn(screenCard, "px-4")} aria-label={t("import.reviewLabel")} data-statement-rows="">{rows.map((row) => <li key={row.id} className={screenRow}>
+          <button type="button" data-statement-row={row.id} onClick={() => setChosen(row)} className="flex min-h-[62px] w-full items-center gap-3 py-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <UserAvatar name={name(row)} colored className="size-[38px]" />
+            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{name(row)}</span><span className="block truncate text-[13px] text-muted-foreground">{s("bankLine", { date: day(row.giftDate) })}</span></span>
+            <span className="flex shrink-0 flex-col items-end gap-1"><span className="text-[15px] font-semibold tabular-nums">{formatCents(row.amountCents, row.currency, locale)}</span>
+              <Badge variant="secondary" className={cn("rounded-lg px-2 py-0.5 text-xs font-semibold", known(row) ? "bg-success-tint text-success" : "bg-warning-tint text-warning")}>{known(row) ? s("matched") : s("who")}</Badge></span>
+          </button>
+        </li>)}</ul>}
+    </ScreenColumns>
+    <ScreenDock>{main(builderMainButton)}</ScreenDock>
 
-    {step === "upload" && <Card className="gap-4"><CardHeader><CardTitle><h2 className="text-base">{t("import.steps.upload")}</h2></CardTitle></CardHeader>
-      <CardContent><form onSubmit={(event) => void inspect(event)} className="space-y-4">
-        <Field className="gap-2"><FieldLabel htmlFor="statement-file">{t("import.file")}</FieldLabel>
-          <Input className="min-h-11" id="statement-file" type="file" accept=".csv,text/csv" onChange={(event) => { setFile(event.currentTarget.files?.[0] ?? null); setError(""); }} /></Field>
-        <div className="flex flex-wrap gap-2">
-          <Button className="min-h-11" disabled={busy}>{busy ? <Spinner decorative /> : <Upload aria-hidden="true" />}{busy ? t("import.uploading") : t("import.upload")}</Button>
-          {page.rows.length > 0 && <Button type="button" variant="outline" className="min-h-11" onClick={() => setStep("review")}>{t("import.steps.review")}</Button>}
-        </div>
-      </form></CardContent></Card>}
-
-    {step === "map" && upload && <Card className="gap-4"><CardHeader><CardTitle><h2 className="text-base">{t("import.mapTitle")}</h2></CardTitle></CardHeader>
-      <CardContent className="space-y-5">
-        <div className="rounded-lg border">
-          <Table className="table-fixed w-full" aria-label={t("import.mapTitle")}>
-            <TableHeader><TableRow><TableHead>{t("import.column")}</TableHead><TableHead className="hidden md:table-cell">{t("import.samples")}</TableHead><TableHead className="w-[45%] sm:w-64">{t("import.field")}</TableHead></TableRow></TableHeader>
-            <TableBody>{upload.headers.map((header, index) => {
-              const examples = upload.samples.map((row) => row[index] ?? "").filter(Boolean).slice(0, 3);
-              return <TableRow key={`${index}-${header}`}>
-                <TableCell className="w-full max-w-0 whitespace-normal align-top md:w-auto md:max-w-[12rem]"><span className="block truncate font-medium" title={header}>{header}</span>
-                  <span className="block truncate text-xs text-muted-foreground md:hidden">{examples.join(" · ")}</span></TableCell>
-                <TableCell className="hidden max-w-[22rem] align-top text-xs text-muted-foreground md:table-cell"><span className="block truncate" title={examples.join(" · ")}>{examples.join(" · ")}</span></TableCell>
-                <TableCell className="align-top">
-                  <NativeSelect aria-label={t("import.fieldFor", { column: header })} value={columns[index] ?? ""} className="h-11 w-full"
-                    onChange={(event) => { const value = (event.target.value || null) as StatementField | null; setColumns((current) => current.map((item, position) => position === index ? value : item === value && value ? null : item)); }}>
-                    <NativeSelectOption value="">{t("import.dontImport")}</NativeSelectOption>
-                    {statementFields.map((field) => <NativeSelectOption key={field} value={field}>{t(`import.fields.${field}`)}</NativeSelectOption>)}
-                  </NativeSelect>
-                </TableCell>
-              </TableRow>;
-            })}</TableBody>
-          </Table>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field><FieldLabel htmlFor="statement-date-format">{t("import.dateFormat")}</FieldLabel>
-            <NativeSelect id="statement-date-format" className="h-11 w-full" value={formats.dateFormat} onChange={(event) => setFormats((current) => ({ ...current, dateFormat: event.target.value as StatementMapping["dateFormat"] }))}>
+    {sheet === "file" && <QuickSheet formId="statement" title={s("choose")} submitLabel={t("import.upload")} busyLabel={t("import.uploading")} busy={busy} submitDisabled={!file} error={error} onClose={() => { setSheet(null); setFile(null); setError(""); }} onSubmit={() => void inspect()} marker={{ "data-new-statement": "" }}>
+      <Field className="gap-2"><FieldLabel htmlFor="statement-file">{t("import.file")}</FieldLabel>
+        <Input className="sr-only" id="statement-file" type="file" accept=".csv,text/csv" aria-describedby="statement-file-help" onChange={(event) => { setFile(event.currentTarget.files?.[0] ?? null); setError(""); }} />
+        <DropZone htmlFor="statement-file" title={file ? file.name : s("chooseCsv")} hint={s("fileHelp")} />
+        <FieldDescription id="statement-file-help" className="sr-only">{s("fileHelp")}</FieldDescription></Field>
+    </QuickSheet>}
+    <PhoneSheet open={sheet === "columns"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
+      {sheet === "columns" && upload && <PhoneSheetContent fit title={s("columns")} closeLabel={s("close")} className="max-h-[92dvh] overflow-y-auto" data-statement-columns="">
+        {error && <Alert variant="destructive" role="alert" className="mb-2"><AlertDescription>{error}</AlertDescription></Alert>}
+        <ul>{upload.headers.map((header, index) => {
+          const examples = upload.samples.slice(1).map((row) => row[index] ?? "").filter(Boolean).slice(0, 2).join(", ");
+          return <li key={`${index}-${header}`} className={cn(screenRow, "flex min-h-[62px] items-center gap-3 py-2")}>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{header}</span><span className="block truncate text-[13px] text-muted-foreground">{examples}</span></span>
+            <NativeSelect aria-label={t("import.fieldFor", { column: header })} value={columns[index] ?? ""} className={cn(selectShape, !columns[index] && "text-muted-foreground")}
+              onChange={(event) => { const value = (event.target.value || null) as StatementField | null; setColumns((current) => current.map((item, position) => position === index ? value : item === value && value ? null : item)); }}>
+              <NativeSelectOption value="">{t("import.dontImport")}</NativeSelectOption>
+              {statementFields.map((field) => <NativeSelectOption key={field} value={field}>{t(`import.fields.${field}`)}</NativeSelectOption>)}
+            </NativeSelect>
+          </li>;
+        })}
+          <li className={cn(screenRow, "flex min-h-[62px] items-center gap-3 py-2")}><label htmlFor="statement-date-format" className="min-w-0 flex-1 text-[15px] font-medium">{t("import.dateFormat")}</label>
+            <NativeSelect id="statement-date-format" className={selectShape} value={formats.dateFormat} onChange={(event) => setFormats((current) => ({ ...current, dateFormat: event.target.value as StatementMapping["dateFormat"] }))}>
               {statementDateFormats.map((value) => <NativeSelectOption key={value} value={value}>{t(`import.dateFormats.${value}`)}</NativeSelectOption>)}
-            </NativeSelect></Field>
-          <Field><FieldLabel htmlFor="statement-decimal">{t("import.decimalSeparator")}</FieldLabel>
-            <NativeSelect id="statement-decimal" className="h-11 w-full" value={formats.decimalSeparator} onChange={(event) => setFormats((current) => ({ ...current, decimalSeparator: event.target.value as StatementMapping["decimalSeparator"] }))}>
+            </NativeSelect></li>
+          <li className={cn(screenRow, "flex min-h-[62px] items-center gap-3 py-2")}><label htmlFor="statement-decimal" className="min-w-0 flex-1 text-[15px] font-medium">{t("import.decimalSeparator")}</label>
+            <NativeSelect id="statement-decimal" className={selectShape} value={formats.decimalSeparator} onChange={(event) => setFormats((current) => ({ ...current, decimalSeparator: event.target.value as StatementMapping["decimalSeparator"] }))}>
               {statementDecimalSeparators.map((value) => <NativeSelectOption key={value} value={value}>{t(`import.decimals.${value === "." ? "dot" : value === "," ? "comma" : "auto"}`)}</NativeSelectOption>)}
-            </NativeSelect></Field>
+            </NativeSelect></li>
+        </ul>
+        {!mapping && <Alert className="mt-2"><AlertDescription>{t("import.mapProblem")}</AlertDescription></Alert>}
+        <Button type="button" className={cn(builderMainButton, "mt-3")} disabled={busy || !mapping} onClick={() => void importRows()}>{busy ? t("import.importing") : s("done")}</Button>
+      </PhoneSheetContent>}
+    </PhoneSheet>
+    <PhoneSheet open={chosen !== null} onOpenChange={(open) => { if (!open) setChosen(null); }}>
+      {chosen && <PhoneSheetContent fit title={name(chosen)} closeLabel={s("close")} data-statement-payment="">
+        <p className="text-center text-sm text-muted-foreground">{[formatCents(chosen.amountCents, chosen.currency, locale), s("bankLine", { date: day(chosen.giftDate) }), chosen.reference].filter(Boolean).join(" · ")}</p>
+        <p className="mb-2 text-center text-sm font-medium">{chosen.suggestion.kind === "new_gift" ? t("import.matches.new_gift") : t(`import.matches.${chosen.suggestion.kind}`, { name: chosen.suggestion.name ?? t("import.unnamed") })}</p>
+        <div className="flex flex-col">
+          <button type="button" className={phoneSheetOption} disabled={busy} onClick={() => { const row = chosen; setChosen(null); void review([row], "confirm"); }}><Check aria-hidden="true" />{known(chosen) ? t("import.confirm") : s("recordUnmatched")}</button>
+          <button type="button" className={phoneSheetOption} data-statement-change="" onClick={() => { setChanging(chosen); setChosen(null); }}><UserRoundPen aria-hidden="true" />{t("import.change")}</button>
+          <button type="button" className={cn(phoneSheetOption, "text-destructive")} disabled={busy} onClick={() => { const row = chosen; setChosen(null); void review([row], "reject"); }}><Trash2 aria-hidden="true" />{t("import.discard")}</button>
         </div>
-        {!mapping && <Alert><AlertDescription>{t("import.mapProblem")}</AlertDescription></Alert>}
-        <div className="flex flex-wrap gap-2">
-          <Button className="min-h-11" disabled={busy || !mapping} onClick={() => void importRows()}>{busy ? <Spinner decorative /> : <FileUp aria-hidden="true" />}{busy ? t("import.importing") : t("import.importRows")}</Button>
-          <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={restart}>{t("import.back")}</Button>
+      </PhoneSheetContent>}
+    </PhoneSheet>
+    <PhoneSheet open={sheet === "menu"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
+      {sheet === "menu" && <PhoneSheetContent fit title={s("title")} closeLabel={s("close")}>
+        <div className="flex flex-col">
+          <button type="button" className={phoneSheetOption} onClick={() => setSheet("file")}><Upload aria-hidden="true" />{t("import.newUpload")}</button>
+          {page.rows.length > 0 && <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => { setSheet(null); setDiscarding(true); }}><Trash2 aria-hidden="true" />{s("discardAll")}</button>}
         </div>
-      </CardContent></Card>}
-
-    {step === "review" && <Card className="gap-4"><CardHeader><CardTitle><h2 className="text-base">{t("import.reviewTitle")}</h2></CardTitle></CardHeader>
-      <CardContent className="space-y-4">
-        {result && <Alert role="status" data-statement-result=""><AlertDescription>{t("import.result", result)}</AlertDescription></Alert>}
-        {notice && <p role="status" className="text-sm text-muted-foreground" data-statement-notice="">{notice}</p>}
-        <DataTable label={t("import.reviewLabel")} columns={reviewColumns} rows={reviewRows}
-          selection={wide ? { selected, onChange: setSelected } : undefined}
-          bulk={!wide ? undefined : { label: t("import.selected", { count: chosen.length }), actions: <>
-            <Button type="button" size="sm" className="max-lg:min-h-11" disabled={busy} onClick={() => void review(chosen, "confirm")}><Check aria-hidden="true" />{t("import.confirmSelected")}</Button>
-            <Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" disabled={busy} onClick={() => void review(chosen, "reject")}><Trash2 aria-hidden="true" />{t("import.discardSelected")}</Button>
-          </> }}
-          empty={<EmptyState icon={Check} title={t("import.nothing")} size="compact" />} />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" className="min-h-11" onClick={restart}><Upload aria-hidden="true" />{t("import.newUpload")}</Button>
-        </div>
-      </CardContent></Card>}
+      </PhoneSheetContent>}
+    </PhoneSheet>
+    <AlertDialog open={discarding} onOpenChange={setDiscarding}>
+      <AlertDialogContent>
+        <AlertDialogHeader><AlertDialogTitle>{s("discardTitle", { count: page.rows.length })}</AlertDialogTitle><AlertDialogDescription>{s("discardDescription")}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{s("keep")}</AlertDialogCancel><AlertDialogAction className="min-h-11" onClick={() => void review(page.rows, "reject")}>{s("discardAll")}</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     {changing && <StatementMatchDialog key={changing.id} tenantId={tenantId} open onOpenChange={(value) => { if (!value) setChanging(null); }}
-      payment={{ label: changing.counterpartyName ?? t("import.unnamed"), amountCents: changing.amountCents, currency: changing.currency, giftDate: changing.giftDate }}
+      payment={{ label: name(changing), amountCents: changing.amountCents, currency: changing.currency, giftDate: changing.giftDate }}
       initial={changing.suggestion.kind !== "new_gift" && changing.suggestion.contactId ? { id: changing.suggestion.contactId, label: changing.suggestion.name ?? t("import.unnamed") } : null}
       onConfirm={(choice) => confirmChosen(changing, choice)} />}
   </div>;

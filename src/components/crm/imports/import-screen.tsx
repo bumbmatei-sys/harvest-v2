@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { ChevronRight, Download, FileText, History, Table2, Undo2, Users } from "lucide-react";
+import { Download, FileText, History, Table2, Undo2, Users } from "lucide-react";
 import { BuilderChoices, builderMainButton } from "@/components/builder/builder-phone";
 import { fullScreen } from "@/components/builder/full-screen";
 import { ScreenBar, ScreenDock } from "@/components/builder/screen-bar";
-import { AppTile } from "@/components/phone-nav/app-dock";
+import { CountTiles, screenCard, ScreenColumns, screenRow, SetupRow } from "@/components/builder/screen-parts";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import UserAvatar from "@/components/user-avatar";
 import { NewImportDialog } from "@/components/crm/imports/new-import-dialog";
@@ -29,19 +29,7 @@ export type ImportScreenData = {
   counts: { key: string; label: string; value: number; outcome?: string }[]; ready: number; remaining: number; failed: number;
 };
 
-const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 const badgeTone = { new: "bg-success-tint text-success", changed: "bg-muted text-foreground", skipped: "bg-muted text-muted-foreground", problem: "bg-warning-tint text-warning" } as const;
-
-/** One row of the set-up card: its tile, name and what it holds now. */
-function SetupRow({ icon, tone, title, summary, onClick, problem }: { icon: typeof FileText; tone: "green" | "blue" | "violet"; title: string; summary: string; onClick?: () => void; problem?: boolean }) {
-  const body = <><AppTile app={{ icon, tone }} className="size-[38px] rounded-[11px]" />
-    <span className="min-w-0 flex-1 text-start"><span className="block truncate text-[15px] font-medium">{title}</span><span className={cn("block truncate text-[13px]", problem ? "text-warning" : "text-muted-foreground")}>{summary}</span></span>
-    {onClick && <ChevronRight aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground rtl:rotate-180" />}</>;
-  const shape = "flex min-h-[62px] w-full items-center gap-3 py-2";
-  return <li className="border-b border-[var(--hv-row-line)] last:border-b-0">{onClick
-    ? <button type="button" onClick={onClick} className={cn(shape, "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>{body}</button>
-    : <div className={shape}>{body}</div>}</li>;
-}
 
 export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagnostics, canRollBack, note, openColumns = false }: {
   tenantId: string; data: ImportScreenData; rows: ImportScreenRow[]; outcome: string; pagination?: React.ReactNode; diagnostics: boolean; canRollBack: boolean;
@@ -121,41 +109,32 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
 
   return <div className="flex min-w-0 flex-col gap-4 max-lg:pb-28" {...fullScreen} data-import-screen={status}>
     <ScreenBar title={title} note={state} backHref={`${root}/imports`} onMenu={menu ? () => setSheet("menu") : undefined} action={main("h-11 rounded-full px-5 text-sm font-semibold")} />
-    <div className="mx-auto grid w-full min-w-0 max-w-xl gap-4 lg:max-w-none lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-start xl:grid-cols-[minmax(0,480px)_minmax(0,1fr)]">
-      <div className="grid min-w-0 gap-4">
+    <ScreenColumns side={<>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         {note && <Alert><AlertDescription>{note}</AlertDescription></Alert>}
-        <ul className={cn(card, "px-4")}>
+        <ul className={cn(screenCard, "px-4")}>
           <SetupRow icon={FileText} tone="green" title={data.fileName} summary={s("rows", { count: data.rowCount })} onClick={editable ? () => setFileOpen(true) : undefined} />
           <SetupRow icon={Table2} tone="blue" title={s("columns")} summary={problems.length ? t(`mappingProblems.${problems[0] as "name_required"}`) : s("columnsSummary", { matched, left: data.headers.length - matched })}
             problem={problems.length > 0} onClick={editable ? () => setSheet("columns") : undefined} />
           <SetupRow icon={Users} tone="violet" title={s(entity === "person" ? "alreadyPeople" : "alreadyOrganizations")} summary={s(data.onMatch === "fill" ? "fill" : "skipThem")} onClick={editable ? () => setSheet("match") : undefined} />
         </ul>
-      </div>
-      <div className="grid min-w-0 content-start gap-3 lg:rounded-tl-[22px] lg:bg-muted/50 lg:p-6">
-        <div className="mx-auto grid w-full min-w-0 max-w-[700px] gap-3">
+      </>}>
           {(status === "running" || (busy && status === "preview" && done !== null)) && <div className="grid gap-1.5"><Progress value={data.ready ? Math.round((progress / data.ready) * 100) : 0} aria-label={t("progressLabel")} />
             <p className="text-xs text-muted-foreground" aria-live="polite">{t("progress", { done: format.number(progress), total: format.number(data.ready) })}</p></div>}
-          {status !== "draft" && <ul className="grid grid-cols-4 gap-2 lg:gap-2.5" data-import-counts="">{data.counts.map((item) => {
-            const on = item.outcome !== undefined && item.outcome === outcome;
-            const inner = <><span className="block text-[22px] leading-tight font-bold tabular-nums">{format.number(item.value)}</span><span className="block truncate text-xs text-muted-foreground">{item.label}</span></>;
-            const shape = cn(card, "flex min-h-[66px] flex-col items-center justify-center px-1 text-center", on && "border-foreground/40 bg-selected");
+          {status !== "draft" && <CountTiles items={data.counts.map((item) => ({ key: item.key, label: item.label, value: format.number(item.value), current: item.outcome !== undefined && item.outcome === outcome,
             // A count with a filter behind it shows just those rows; the same tap again shows all.
-            return <li key={item.key} className="min-w-0">{item.outcome ? <Link href={on ? base : `${base}?outcome=${item.outcome}`} aria-current={on ? "page" : undefined} className={cn(shape, "w-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>{inner}</Link> : <div className={shape}>{inner}</div>}</li>;
-          })}</ul>}
+            href: item.outcome ? item.outcome === outcome ? base : `${base}?outcome=${item.outcome}` : undefined }))} />}
           {status === "draft" ? problems.length === 0 && !error && <p role="status" className="py-6 text-center text-sm text-muted-foreground">{s("checking")}</p>
-            : rows.length === 0 ? <p className={cn(card, "px-4 py-6 text-center text-sm text-muted-foreground")}>{t("noRowsHere")}</p>
-            : <ul className={cn(card, "px-4")} aria-label={t("rowsLabel", { file: data.fileName })} data-import-rows="">{rows.map((row) => {
+            : rows.length === 0 ? <p className={cn(screenCard, "px-4 py-6 text-center text-sm text-muted-foreground")}>{t("noRowsHere")}</p>
+            : <ul className={cn(screenCard, "px-4")} aria-label={t("rowsLabel", { file: data.fileName })} data-import-rows="">{rows.map((row) => {
               const inner = <><UserAvatar name={row.name} colored className="size-[38px]" />
                 <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{row.name}</span><span className={cn("block text-[13px] text-muted-foreground", row.badge !== "problem" && "truncate")}>{row.detail}</span></span>
                 <Badge variant="secondary" className={cn("shrink-0 rounded-lg px-2 py-1 text-xs font-semibold", badgeTone[row.badge])}>{row.label}</Badge></>;
               const shape = "flex min-h-[62px] w-full items-center gap-3 py-2";
-              return <li key={row.key} className="border-b border-[var(--hv-row-line)] last:border-b-0">{row.href ? <Link href={row.href} className={cn(shape, "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>{inner}</Link> : <div className={shape}>{inner}</div>}</li>;
+              return <li key={row.key} className={screenRow}>{row.href ? <Link href={row.href} className={cn(shape, "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>{inner}</Link> : <div className={shape}>{inner}</div>}</li>;
             })}</ul>}
           {status !== "draft" && pagination}
-        </div>
-      </div>
-    </div>
+    </ScreenColumns>
     <ScreenDock>{main(builderMainButton)}</ScreenDock>
 
     <PhoneSheet open={sheet === "columns"} onOpenChange={(open) => { if (!open) void closeColumns(); }}>

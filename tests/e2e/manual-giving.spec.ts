@@ -305,36 +305,45 @@ test("recurring gifts: add, not recorded yet, settle by recording, the bell; sta
     `${isoDaysAgo(2)},-40.00,USD,Rent,Hall Landlord`,
   ].join("\n"));
   const upload = async (target: Page) => {
+    await target.getByRole("button", { name: "Choose a statement" }).filter({ visible: true }).click();
     await target.locator("#statement-file").setInputFiles({ name: "statement.csv", mimeType: "text/csv", buffer: csv });
     await target.getByRole("button", { name: "Upload", exact: true }).click();
-    await expect(target.getByRole("table", { name: "Map columns" })).toBeVisible();
+    await expect(target.getByRole("dialog", { name: "Columns and dates" })).toBeVisible();
   };
   await page.goto(`/workspaces/${tenant}/giving/import`);
-  await expect(page.getByRole("heading", { name: "Import bank statement", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bank statement", level: 1 })).toBeVisible();
   await hydrated(page);
   await audit(page, "import-1440-upload", false);
   await upload(page);
-  await expect(page.getByLabel("Field for Payer name")).toHaveValue("counterpartyName");
+  const columns = page.getByRole("dialog", { name: "Columns and dates" });
+  await expect(columns.getByLabel("Field for Payer name")).toHaveValue("counterpartyName");
   await audit(page, "import-1440-map", false);
-  await page.getByRole("button", { name: "Import rows" }).click();
-  await expect(page.locator("[data-statement-result]")).toContainText("2 payments to review · 0 already recorded · 1 outgoing left out");
-  const review = page.getByRole("table", { name: "Payments to review" });
-  await expect(review.getByRole("row").filter({ hasText: "Maria Ionescu" })).toContainText("Person · Maria Ionescu");
-  await expect(review.getByRole("row").filter({ hasText: "Unknown Synthetic Payer" })).toContainText("New gift");
+  await columns.getByRole("button", { name: "Done" }).click();
+  const counts = page.locator("[data-screen-counts]");
+  await expect(counts).toContainText("2New");
+  await expect(counts).toContainText("0Recorded");
+  await expect(counts).toContainText("1Going out");
+  const review = page.getByRole("list", { name: "Payments to review" });
+  await expect(review.getByRole("listitem").filter({ hasText: "Maria Ionescu" })).toContainText("Matched");
+  await expect(review.getByRole("listitem").filter({ hasText: "Unknown Synthetic Payer" })).toContainText("Who is this?");
   await audit(page, "import-1440-review", false);
-  await review.getByRole("button", { name: "Confirm Maria Ionescu" }).click();
+  // The one button records what is matched; the other payment stays.
+  await page.getByRole("button", { name: /^Record 1 gift, / }).filter({ visible: true }).click();
   await expect(page.locator("[data-statement-notice]")).toHaveText("1 gift recorded");
-  await review.getByRole("checkbox", { name: /Unknown Synthetic Payer/ }).check();
-  await page.getByRole("button", { name: "Discard selected" }).click();
+  await review.getByRole("button", { name: /Unknown Synthetic Payer/ }).click();
+  await page.getByRole("dialog", { name: "Unknown Synthetic Payer" }).getByRole("button", { name: "Discard" }).click();
   await expect(page.locator("[data-statement-notice]")).toHaveText("1 payment discarded");
   await expect(page.getByText("Nothing to review").locator("visible=true")).toBeVisible();
 
   // The same file again: the mapping comes back, Maria's recorded payment is not staged again (the discarded one is).
+  await page.locator("[data-screen-menu]").filter({ visible: true }).click();
   await page.getByRole("button", { name: "Upload another statement" }).click();
-  await upload(page);
-  await page.getByRole("button", { name: "Import rows" }).click();
-  await expect(page.locator("[data-statement-result]")).toContainText("1 payment to review · 1 already recorded · 1 outgoing left out");
-  await expect(review.getByRole("row").filter({ hasText: "Maria Ionescu" })).toHaveCount(0);
+  await page.locator("#statement-file").setInputFiles({ name: "statement.csv", mimeType: "text/csv", buffer: csv });
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await columns.getByRole("button", { name: "Done" }).click();
+  await expect(counts).toContainText("1New");
+  await expect(counts).toContainText("1Recorded");
+  await expect(review.getByRole("listitem").filter({ hasText: "Maria Ionescu" })).toHaveCount(0);
   // Maria's gift is on her Giving tab.
   const history = await (await page.request.get(`${giving}/donors/${maria}/history`)).json();
   expect(history.count).toBe(1);

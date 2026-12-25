@@ -841,5 +841,5 @@ export const importScreenReference = {
   registry: "founder-mockup",
   approvedBy: "founder",
   approvedOn: "2026-12-23",
-  files: ["src/components/builder/screen-bar.tsx", "src/components/builder/full-screen.ts", "src/components/crm/imports/import-screen.tsx"],
+  files: ["src/components/builder/screen-bar.tsx", "src/components/builder/full-screen.ts", "src/components/crm/imports/import-screen.tsx", "src/components/builder/screen-parts.tsx", "src/components/giving/statement-import.tsx"],
 } as const;

@@ -17282,20 +17282,10 @@
     },
     "import": {
       "title": "Import bank statement",
-      "steps": {
-        "label": "Import steps",
-        "upload": "Upload",
-        "map": "Map columns",
-        "review": "Review"
-      },
       "file": "Statement file (CSV)",
       "upload": "Upload",
       "uploading": "Uploading…",
       "chooseFile": "Choose a CSV file.",
-      "mapTitle": "Map columns",
-      "column": "Column",
-      "samples": "Samples",
-      "field": "Field",
       "fieldFor": "Field for {column}",
       "dontImport": "Don't import",
       "fields": {
@@ -17318,34 +17308,15 @@
         "comma": "1.234,50"
       },
       "mapProblem": "Map each of Date, Amount, Currency, Reference and Payer name to one column.",
-      "importRows": "Import rows",
       "importing": "Importing…",
-      "back": "Back",
-      "result": "{staged, plural, one {# payment to review} other {# payments to review}} · {duplicates, plural, one {# already recorded} other {# already recorded}} · {dropped, plural, one {# outgoing left out} other {# outgoing left out}}",
-      "reviewTitle": "Review payments",
       "reviewLabel": "Payments to review",
-      "columns": {
-        "date": "Date",
-        "payer": "Payer",
-        "amount": "Amount",
-        "match": "Match",
-        "actions": "Actions"
-      },
       "matches": {
         "recurring": "Recurring gift · {name}",
         "person": "Person · {name}",
         "new_gift": "New gift"
       },
-      "confidence": {
-        "high": "Strong match",
-        "medium": "Likely match",
-        "low": "No match"
-      },
       "confirm": "Confirm",
       "discard": "Discard",
-      "confirmSelected": "Confirm selected",
-      "discardSelected": "Discard selected",
-      "selected": "{count, plural, one {# selected} other {# selected}}",
       "confirmedCount": "{count, plural, one {# gift recorded} other {# gifts recorded}}",
       "discardedCount": "{count, plural, one {# payment discarded} other {# payments discarded}}",
       "nothing": "Nothing to review",
@@ -17359,7 +17330,34 @@
       "choosePersonFirst": "Choose a person.",
       "schedule": "Recurring gift",
       "noSchedule": "No recurring gift",
-      "scheduleLine": "{amount} · {frequency} · since {since}"
+      "scheduleLine": "{amount} · {frequency} · since {since}",
+      "screen": {
+        "title": "Bank statement",
+        "nothingSaved": "Nothing is saved yet",
+        "statement": "New statement",
+        "chooseCsv": "Choose a CSV file",
+        "fileHelp": "Comma, semicolon or tab separated, UTF-8.",
+        "choose": "Choose a statement",
+        "lines": "{count, plural, one {# line} other {# lines}}",
+        "columns": "Columns and dates",
+        "columnsSummary": "{matched} matched, {date}",
+        "done": "Done",
+        "close": "Close",
+        "new": "New",
+        "recorded": "Recorded",
+        "goingOut": "Going out",
+        "bankLine": "{date}, bank transfer",
+        "matched": "Matched",
+        "who": "Who is this?",
+        "record": "{count, plural, one {Record # gift} other {Record # gifts}}, {sum}",
+        "nothingMatched": "Nothing matched yet",
+        "check": "{count, plural, one {Check # line} other {Check # lines}}",
+        "recordUnmatched": "Record without a person",
+        "discardAll": "Discard all",
+        "discardTitle": "{count, plural, one {Discard # payment?} other {Discard # payments?}}",
+        "discardDescription": "Nothing was recorded for these. You can upload the statement again.",
+        "keep": "Keep them"
+      }
     },
     "settings": {
       "title": "Receipts",

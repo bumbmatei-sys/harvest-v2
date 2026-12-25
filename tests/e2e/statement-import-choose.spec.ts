@@ -52,17 +52,19 @@ test("statement import: change the match to another person and schedule, confirm
   const csv = Buffer.from(["Booked on,Amount,Currency,Description,Payer name", `${isoDaysAgo(3)},25.00,EUR,Monthly gift,Unknown Synthetic Payer`,
     `${isoDaysAgo(2)},10.00,EUR,Gift,Maria Ionescu`].join("\n"));
   await page.goto(`/workspaces/${tenant}/giving/import`);
+  await page.getByRole("button", { name: "Choose a statement" }).filter({ visible: true }).click();
   await page.locator("#statement-file").setInputFiles({ name: "statement.csv", mimeType: "text/csv", buffer: csv });
   await page.getByRole("button", { name: "Upload", exact: true }).click();
-  await page.getByRole("button", { name: "Import rows" }).click();
-  await expect(page.locator("[data-statement-result]")).toContainText("2 payments to review");
-  const review = page.getByRole("table", { name: "Payments to review" });
-  await expect(review.getByRole("row").filter({ hasText: "Unknown Synthetic Payer" })).toContainText("New gift");
+  await page.getByRole("dialog", { name: "Columns and dates" }).getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("[data-screen-counts]")).toContainText("2New");
+  const review = page.getByRole("list", { name: "Payments to review" });
+  await expect(review.getByRole("listitem").filter({ hasText: "Unknown Synthetic Payer" })).toContainText("Who is this?");
   const rows = (await (await page.request.get(`${giving}/statements?page=1`)).json()).rows as { id: string; counterpartyName: string }[];
   const unknownRow = rows.find((row) => row.counterpartyName === "Unknown Synthetic Payer")!.id, mariaRow = rows.find((row) => row.counterpartyName === "Maria Ionescu")!.id;
 
   // ---- 1440: Change match → Ana → her live EUR schedule (the ended one and the USD one are not offered) → Confirm.
-  await review.getByRole("button", { name: "Change match Unknown Synthetic Payer" }).click();
+  await review.getByRole("button", { name: /Unknown Synthetic Payer/ }).click();
+  await page.getByRole("dialog", { name: "Unknown Synthetic Payer" }).getByRole("button", { name: "Change match" }).click();
   const dialog = page.getByRole("dialog", { name: "Change match" });
   await expect(dialog.locator("[data-statement-schedules]")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Choose person" }).click();
@@ -77,7 +79,7 @@ test("statement import: change the match to another person and schedule, confirm
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator("[data-statement-notice]")).toHaveText("1 gift recorded");
-  await expect(review.getByRole("row").filter({ hasText: "Unknown Synthetic Payer" })).toHaveCount(0);
+  await expect(review.getByRole("listitem").filter({ hasText: "Unknown Synthetic Payer" })).toHaveCount(0);
   // The gift is Ana's and settles her schedule's due date; confirming again (even with another pick) records nothing new.
   const anaHistory = async () => (await (await page.request.get(`${giving}/donors/${ana}/history`)).json()) as { count: number };
   expect((await anaHistory()).count).toBe(1);
@@ -96,7 +98,8 @@ test("statement import: change the match to another person and schedule, confirm
   await phone.goto(`/workspaces/${tenant}/giving/import`);
   await expect(phone.locator(`[data-statement-row="${mariaRow}"]`)).toBeVisible();
   await audit(phone, "review-390", true, "[data-shell-content]");
-  await phone.getByRole("button", { name: "Change match Maria Ionescu" }).click();
+  await phone.locator(`[data-statement-row="${mariaRow}"]`).click();
+  await phone.getByRole("dialog", { name: "Maria Ionescu" }).getByRole("button", { name: "Change match" }).click();
   const sheet = phone.getByRole("dialog", { name: "Change match" });
   // The suggestion's person comes in first; staff change it.
   await expect(sheet.locator("[data-gift-person]")).toHaveText("Maria Ionescu");
