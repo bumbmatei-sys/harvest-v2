@@ -10,3 +10,15 @@ Drawn on 25 December 2026 after the founder's request: "Make sure to design the 
 - `design`: color, letters, corners and background for the whole newsletter; "Use this for every new newsletter" keeps it as the ministry's own. Text on the color keeps a contrast of at least 4.5:1.
 - `computer`: options on the left, the email on the right. The computer and phone view buttons stand in the header beside undo and redo (founder, 25 December), so the preview starts at the top, level with the panel. With no block chosen the panel shows who gets it, subject, when, Add a block, Design and Templates, as today.
 - Phone: drawers, blue "Done". Tap targets 44px.
+
+## Sixteen more blocks (`more-blocks-1`, `more-blocks-2`)
+
+Drawn on 25 December 2026 after "more if you have more ideas". **Waiting for the founder's approval.** Built after the first sixteen, as their own pull request.
+
+- **From the app:** Are you coming?, Save the date, Watch live, Course, PDF or ebook, Community, Bible readings, Serve and Place are picked from what the ministry already has, with "New ..." as the first row of the picker. Only published things that the reader can open. Nothing private: no member names, no number of people coming, no private address, no meeting link.
+- **Written by hand:** Side by side, Before and after, In numbers, Steps, Notice, Team, Question.
+- An email can't be changed after sending. Places left, counts that move and countdowns are not shown. Dates are always written out.
+- Are you coming? and Question: a tap opens Harvest with that answer chosen, and the person confirms there. Opening a link alone never answers, because mail programs open links by themselves. Question belongs to a form of the ministry and follows its rules; both stay behind the switches of real collection.
+- Place shows a picture of the map made by the app, with the "© OpenStreetMap" credit. Without the map there is a card with the address only. Directions opens the reader's own map app.
+- Team names only people who agreed to be shown. Pictures with people keep the question "Did everyone named or shown agree?" before sending.
+- PDF or ebook opens in Harvest and is never attached to the email. Bible text is King James Version.
