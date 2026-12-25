@@ -86,7 +86,11 @@ test("the reference's other rows: IDs that copy, and the church's discovery grou
   await go(page, tenant, "account");
   await rowOf(page, "account-id").getByRole("button", { name: "Copy Account ID" }).click();
   expect(await copied()).toMatch(/^[\w-]{8,}$/);
-  await go(page, tenant, "ministry/public"); await soon(page, ["churchDirectory"]);
+  // Listing in the church directory works, so its row opens the church profile instead of saying Coming soon.
+  await go(page, tenant, "ministry/public");
+  await rowOf(page, "churchDirectory").click();
+  await expect(page).toHaveURL(/settings=ministry(%2F|\/)church/);
+  await go(page, tenant, "ministry/public");
   await rowOf(page, "locations").click();
   await expect(page).toHaveURL(/settings=ministry(%2F|\/)locations/);
 });
@@ -100,7 +104,8 @@ test("Coming soon formats, notification and referral choices", async ({ page }) 
 test("module setup lists every module, and the finance, payment, legal and about pages list their rows", async ({ page }) => {
   const tenant = await church(page);
   await go(page, tenant, "modules");
-  await expect(content(page).locator('[data-settings-group="tools"] button')).toHaveCount(16);
+  // Only the modules with something behind a row are listed; the others come back when they have it.
+  await expect(content(page).locator('[data-settings-group="tools"] button')).toHaveCount(7);
   await go(page, tenant, "modules/finance"); await soon(page, ["currency", "fiscalYear", "expenseCategories"]);
   await rowOf(page, "financialPreferences").click();
   await soon(page, ["defaultCurrency", "fiscalYear", "defaultFund", "emailReceipts"]);

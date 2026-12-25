@@ -208,7 +208,7 @@ export function FundraisingFormDialog({ endpoint, trigger, open, onOpenChange, r
           options={[{ value: NONE, label: t("fields.noCampaign") }, ...campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name }))]} />}
         <Field className="sm:col-span-2">
           <div className="flex items-center justify-between gap-2">
-            <FieldLabel htmlFor={`${id}-summary`} className="text-xs font-medium text-muted-foreground">{t("fields.summary")}</FieldLabel>
+            <FieldLabel htmlFor={`${id}-summary`}>{t("fields.summary")}</FieldLabel>
             <span
               className={cn(
                 "text-muted-foreground text-xs tabular-nums",

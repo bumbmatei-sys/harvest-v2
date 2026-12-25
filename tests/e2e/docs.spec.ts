@@ -638,7 +638,11 @@ test("editor: closing with a change too large to send while leaving asks first, 
   await page.keyboard.insertText("Short and saved.");
   await saved(page);
   expect(await asks()).toBe(false);
-  await page.keyboard.insertText(" Grace and peace.".repeat(2500));
+  // Larger than what can go with a closing page (32 KiB), in paragraphs under the 20,000 characters one may hold.
+  for (let paragraph = 0; paragraph < 3; paragraph++) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("Grace and peace. ".repeat(1000));
+  }
   expect(await asks()).toBe(true);
   await saved(page);
   expect(await asks()).toBe(false);
