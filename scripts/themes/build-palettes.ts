@@ -156,6 +156,8 @@ export function harvestTokens(palette: SourcePalette, mode: Mode): Record<string
     "--radius": constants["--radius"], "--ds-radius-card": constants["--ds-radius-card"], "--radius-chip": constants["--radius-chip"], "--font-ui": constants["--font-ui"],
     "--ds-sh-md": constants["--ds-sh-md"], "--ds-sh-lg": constants["--ds-sh-lg"], "--shadow-popover": constants["--shadow-popover"],
     "--destructive": danger, "--destructive-foreground": readable(dark ? page : "#ffffff", [danger]),
+    // The filled red of delete and cancel buttons (drawn, 25 Dec 2026): the same in every theme and mode. --destructive stays the red of words.
+    "--danger-fill": "#b42335", "--danger-fill-foreground": "#ffffff",
     "--category-green-tint": hv["--hv-success-soft"], "--category-green-ink": success, "--success": success,
     "--category-amber-tint": hv["--hv-warning-soft"], "--category-amber-ink": warning,
     "--overlay": hv["--hv-scrim"], "--action-hover": awayFrom(actionFill, actionFillForeground, 0.1), "--ring": fill ?? brand, "--shadow-color": constants["--shadow-color"],
