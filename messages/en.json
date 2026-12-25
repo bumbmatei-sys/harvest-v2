@@ -1305,7 +1305,8 @@
     "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
     "ministryClosing": "This ministry is closing.",
     "communityArchived": "This community is archived.",
-    "inviteAgainLater": "This invitation cannot be sent again yet."
+    "inviteAgainLater": "This invitation cannot be sent again yet.",
+    "helpLimit": "That is the most for today. Try again tomorrow."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"

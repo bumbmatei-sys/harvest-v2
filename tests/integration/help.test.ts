@@ -2,6 +2,8 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { withUser } from "../../src/server/tenancy";
+import { addPicture, myPicture, myReport, sendReport } from "../../src/server/help";
+import { staffPublish, staffReport } from "../../src/server/help-staff";
 import { seedPeople, noNetwork } from "./social-layer-fixture";
 
 // Help (0421): only the sender and Harvest staff reach a report; the database counts the limits and writes the notices.
@@ -80,4 +82,20 @@ it("goes into the download and leaves with the account; fixed reports leave afte
   await f.admin.query("update help_reports set state='fixed', last_message_at=now()-interval '13 months' where user_id=$1", [p.owner]);
   expect((await f.admin.query("select help_purge() as n")).rows[0].n).toBe(1);
   expect((await f.admin.query("select count(*)::int as n from help_reports where user_id=$1", [p.owner])).rows[0].n).toBe(0);
+});
+
+it("answers the app plainly: own reports only, a picture that is not a plain WebP refused, and 404 for those who are not staff", async () => {
+  const status = (promise: Promise<unknown>) => promise.then(() => 200, (error: { status?: number; name?: string }) => error.status ?? (error.name === "ZodError" ? 400 : 500));
+  const input = { clientKey: crypto.randomUUID(), kind: "idea", text: "A darker evening theme" };
+  const { id } = await sendReport(f.db, admin, input);
+  expect((await sendReport(f.db, admin, input)).id).toBe(id);
+  expect((await myReport(f.db, admin, id)).text).toBe("A darker evening theme");
+  expect(await status(myReport(f.db, p.owner, id))).toBe(404);
+  expect(await status(addPicture(f.db, admin, id, Buffer.from("not a picture")))).toBe(400);
+  expect(await status(addPicture(f.db, p.owner, id, Buffer.from("not a picture")))).toBe(400);
+  expect(await status(myPicture(f.db, p.owner, crypto.randomUUID()))).toBe(404);
+  // No ids or addresses ride along in "Details we add".
+  expect(await status(sendReport(f.db, admin, { ...input, clientKey: crypto.randomUUID(), details: { screen: "/workspaces/7b0c1f7e-1111-4222-8333-944455556666", version: "1", device: "Phone", browser: "Safari", time: new Date().toISOString() } }))).toBe(400);
+  expect(await status(staffReport(f.db, p.member, id))).toBe(404);
+  expect(await status(staffPublish(f.db, staff, { kind: "news", title: "Not mine to publish", published: true }))).toBe(404);
 });

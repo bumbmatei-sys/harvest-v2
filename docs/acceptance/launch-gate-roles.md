@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 972 |
+| Explicit API methods | 990 |
 | Role matrix | 859 |
-| Not covered by ministry roles | 113 |
+| Not covered by ministry roles | 131 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -289,6 +289,13 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/feeds/social/[file]` | GET | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
 | `/api/health` | GET | — |
+| `/api/help/issues` | GET | — |
+| `/api/help/issues/[issueId]/me-too` | PUT, DELETE | — |
+| `/api/help/news` | GET | — |
+| `/api/help/pictures/[pictureId]` | GET | — |
+| `/api/help/reports` | GET, POST | — |
+| `/api/help/reports/[reportId]` | GET, POST | — |
+| `/api/help/reports/[reportId]/pictures` | POST | — |
 | `/api/integrations/ads/webhook/[provider]` | POST | — |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | — |
 | `/api/integrations/social/posting-media/[token]` | GET, HEAD | — |
@@ -317,6 +324,11 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/giving/ministries/[tenantId]/standing` | POST | — |
 | `/api/platform/giving/reports` | GET | — |
 | `/api/platform/giving/reports/[id]/resolve` | POST | — |
+| `/api/platform/help/messages/[messageId]` | DELETE | — |
+| `/api/platform/help/pictures/[pictureId]` | GET, DELETE | — |
+| `/api/platform/help/published` | GET, PUT | — |
+| `/api/platform/help/reports` | GET | — |
+| `/api/platform/help/reports/[reportId]` | GET, POST | — |
 | `/api/platform/inquiries/[inquiryId]/resolution` | PUT | — |
 | `/api/platform/inquiries/reports` | GET | — |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | — |
@@ -837,6 +849,13 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/feeds/social/[file]` | GET | Public feed file |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
 | `/api/health` | GET | Public, no sign-in: answers only whether the app reaches its database |
+| `/api/help/issues` | GET | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/issues/[issueId]/me-too` | PUT, DELETE | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/news` | GET | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/pictures/[pictureId]` | GET | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/reports` | GET, POST | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/reports/[reportId]` | GET, POST | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/reports/[reportId]/pictures` | POST | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
 | `/api/integrations/ads/webhook/[provider]` | POST | Signed provider callback |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | Published image visibility |
 | `/api/integrations/social/posting-media/[token]` | GET, HEAD | Signed provider media URL |
@@ -853,6 +872,11 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/churches/[tenantId]/decision` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/[tenantId]/verification` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/queue` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/help/messages/[messageId]` | DELETE | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/pictures/[pictureId]` | GET, DELETE | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/published` | GET, PUT | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/reports` | GET | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/reports/[reportId]` | GET, POST | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
 | `/api/platform/inquiries/[inquiryId]/resolution` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/inquiries/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | Platform staff and platform-scoped authorization |

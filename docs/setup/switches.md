@@ -81,6 +81,7 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `RETENTION_JOBS_ENABLED=1` (with `WORKER_DATABASE_URL`) | `npm run retention:jobs` (also removes restore records after 30 days) | HC-DEC4 activation and a schedule; **real data only when this runs daily** |
 | `RESTORE_JOURNAL_EXPORT_ENABLED=1` (with `WORKER_DATABASE_URL`, `RESTORE_JOURNAL_KEY`, `RESTORE_JOURNAL_S3_*` or `RESTORE_JOURNAL_DIR`) | `npm run restore-journal:export` | the founder's bucket, key and 5-minute schedule |
 | `HARVEST_RIGHTS_RETENTION_ENABLED=1` | rights-register purge | same |
+| `HARVEST_HELP_RETENTION_ENABLED=1` (with `WORKER_DATABASE_URL`) | `npm run retention:help`: fixed Help reports leave 12 months after the last message | a schedule; never in production until the collection gate |
 | `HARVEST_CHAT_PURGE_WORKER_ENABLED=1`, `HARVEST_DOCS_TRASH_PURGE_ENABLED=1`, `HARVEST_EVENT_COVER_CLEANUP_ENABLED=1` | queue jobs | worker schedule |
 | `HARVEST_BIO_GALLERY_CLEANUP_ENABLED=1`, `HARVEST_SOCIAL_UPLOAD_CLEANUP_ENABLED=1`, `HARVEST_COMMUNITY_LIVE_HEARTBEAT_PURGE=enabled` | their scripts, never in production | worker schedule |
 | `HARVEST_BLOG_PUBLISH_ENABLED=1`, `HARVEST_EXTERNAL_BLOG_WORKER=test` | development, test or preview | blog activation |
