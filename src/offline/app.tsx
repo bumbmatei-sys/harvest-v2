@@ -33,7 +33,7 @@ function Offline() {
   useEffect(() => { const back = () => setOpen(null); window.addEventListener("popstate", back); return () => window.removeEventListener("popstate", back); }, []);
   if (!files) return null;
   if (open && user) return <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col" data-offline-reader="">
-    <div className="phone-header-curve relative z-10"><PhoneDetailHeader title={titleOf(open)} backLabel={messages.FileViewer.back} onBack={() => window.history.back()} testId="file-viewer-header" /></div>
+    <div className="phone-header-curve relative z-10"><PhoneDetailHeader strong title={titleOf(open)} backLabel={messages.FileViewer.back} onBack={() => window.history.back()} testId="file-viewer-header" /></div>
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><FileView key={open.key} file={open} load={() => readOfflineFile(user, open.key)} /></div>
   </main>;
   if (files.length === 0) return <main className="flex min-h-dvh flex-col lg:items-center lg:justify-center" data-offline-empty="">

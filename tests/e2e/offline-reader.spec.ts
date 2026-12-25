@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -11,16 +12,30 @@ const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const shots = process.env.OFFLINE_SHOTS ?? "test-results/offline-shots";
 
-/** A two-page PDF with one line of text on each page. */
+/** A 24-page PDF: a coloured cover, then one numbered line on each page. */
 function pdf() {
-  const page = (content: number) => `<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 420]/Contents ${content} 0 R/Resources<</Font<</F1 7 0 R>>>>>>`;
-  const stream = (text: string) => { const s = `BT /F1 22 Tf 30 360 Td (${text}) Tj ET`; return `<</Length ${s.length}>>stream\n${s}\nendstream`; };
-  const objects = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>", page(5), page(6), stream("First page"), stream("Second page"), "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  const pages = 24, contents = (index: number) => index === 0
+    ? "0.11 0.31 0.45 rg 0 0 300 420 re f 0.93 0.76 0.5 rg 0 0 300 120 re f 1 1 1 rg BT /F1 30 Tf 30 320 Td (Psalms) Tj ET"
+    : `BT /F1 22 Tf 30 360 Td (Page ${index + 1}) Tj ET`;
+  const objects = ["<</Type/Catalog/Pages 2 0 R>>", `<</Type/Pages/Kids[${Array.from({ length: pages }, (_, index) => `${4 + index * 2} 0 R`).join(" ")}]/Count ${pages}>>`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    ...Array.from({ length: pages }, (_, index) => [`<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 420]/Contents ${5 + index * 2} 0 R/Resources<</Font<</F1 3 0 R>>>>>>`,
+      `<</Length ${contents(index).length}>>stream\n${contents(index)}\nendstream`]).flat()];
   let body = "%PDF-1.4\n";
   const offsets = objects.map((object, index) => { const at = body.length; body += `${index + 1} 0 obj\n${object}\nendobj\n`; return at; });
   const xref = body.length;
   body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("")}`;
   return Buffer.from(`${body}trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
+}
+
+/** One second of a quiet tone, 8 kHz mono 16-bit PCM. */
+function wav(rate = 8000) {
+  const data = Buffer.alloc(rate * 2);
+  for (let i = 0; i < rate; i++) data.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 3000), i * 2);
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0); header.writeUInt32LE(36 + data.length, 4); header.write("WAVEfmt ", 8); header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24); header.writeUInt32LE(rate * 2, 28); header.writeUInt16LE(2, 32); header.writeUInt16LE(16, 34); header.write("data", 36); header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
 }
 
 async function send(page: Page, method: "post" | "put", path: string, data?: unknown) {
@@ -85,6 +100,53 @@ const savedCount = (page: Page) => page.evaluate(async () => {
   return count;
 });
 
+test("a course's files and a community-style audio file: the Resources tab, the saved list and the player with no internet", async ({ page: owner, browser }) => {
+  test.setTimeout(420_000);
+  await mkdir(shots, { recursive: true });
+  await signIn(owner);
+  const tenant = (await send(owner, "post", "/api/workspaces", { name: "Grace Church", audience: "church" })).tenantId as string;
+  const api = `/api/workspaces/${tenant}`;
+  const upload = async (name: string, mime: string, data: Buffer) => {
+    const created = await send(owner, "post", `${api}/files`, { name, mime, size: data.length, checksum: createHash("sha256").update(data).digest("hex"), visibility: "private" });
+    expect((await owner.request.put(created.upload.url, { headers: created.upload.headers, data })).ok()).toBe(true);
+    await owner.request.post(`${api}/files/${created.file.id}/confirm`, { headers: { origin } });
+    return created.file.id as string;
+  };
+  const guide = await upload("reading-romans.pdf", "application/pdf", pdf()), tone = await upload("morning-worship.txt", "text/plain", wav());
+  // The file service takes no audio yet: the disposable database marks this one synthetic row ready and gives it its real type after publishing.
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  const slug = `course-${randomUUID().slice(0, 8)}`;
+  try {
+    await admin.query("update files set status = 'ready' where id = $1", [tone]);
+    const course = await send(owner, "post", `${api}/catalog`, { kind: "course", slug, title: "Foundations of faith", visibility: "unlisted", sections: [{ title: "Week one", lessons: [
+      { title: "Prayer", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Prayer" }] }] }, published: true, attachmentFileIds: [guide, tone] }] }] });
+    await send(owner, "put", `${api}/catalog/${course.id}/state`, { version: course.version, state: "published" });
+    const definition = (await admin.query<{ def: string }>("select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'files_mime' and conrelid = 'files'::regclass")).rows[0].def;
+    await admin.query("alter table files drop constraint files_mime");
+    try { await admin.query("update files set name = 'morning-worship.wav', mime = 'audio/wav' where id = $1", [tone]); }
+    finally { await admin.query(`alter table files add constraint files_mime ${definition} not valid`); }
+  } finally { await admin.end(); }
+  const page = await person(browser, 390, "light"), context = page.context();
+  await signIn(page);
+  await send(page, "post", `/api/catalog/${slug}/enrolment`);
+  await page.goto(`/courses/${slug}/learn`);
+  await installWorker(page);
+  await page.getByRole("link", { name: "Resources", exact: true }).click();
+  for (const name of ["reading-romans.pdf", "morning-worship.wav"]) {
+    await page.getByRole("button", { name: `Save ${name} offline` }).click();
+    await expect(page.getByRole("button", { name: `Remove ${name} from this device` })).toBeVisible();
+  }
+  await check(page, "course-resources-390-light");
+  await context.setOffline(true);
+  await page.goto("/");
+  await expect(page.locator("[data-offline-file]")).toHaveCount(2);
+  await check(page, "off-audio-390-light");
+  await page.locator("[data-offline-file]").filter({ hasText: "morning-worship" }).click();
+  await expect.poll(() => page.locator("[data-offline-reader] audio").evaluate((audio: HTMLAudioElement) => audio.duration)).toBeGreaterThan(0.5);
+  await context.close();
+});
+
 for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [1440, "dark"]] as const) {
   test(`save, go offline, reopen and read; sign-out removes (${width} ${mode})`, async ({ page: owner, browser }) => {
     test.setTimeout(420_000);
@@ -109,7 +171,7 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     for (const item of [sold, free]) {
       await page.goto(`/account/resources/${item.slug}/${item.fileId}`);
       await expect(page.getByRole("heading", { name: item.title, level: 1 })).toBeVisible();
-      await expect(page.getByText("PDF, 2 pages")).toBeVisible();
+      await expect(page.getByText("PDF, 24 pages")).toBeVisible();
       await expect(page.locator("main").getByText(/download/i)).toHaveCount(0);
       await page.getByRole("button", { name: "Save offline" }).click();
       await expect(page.getByRole("button", { name: "Remove from device" })).toBeVisible();
@@ -117,9 +179,20 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     await check(page, `file-${width}-${mode}`);
     await page.getByRole("button", { name: "Open", exact: true }).click();
     const reader = page.getByRole("dialog");
-    await expect(reader.locator("canvas[data-pdf-page]")).toHaveCount(2);
-    await expect(reader.getByText("1 of 2")).toBeVisible();
+    await expect(reader.locator("canvas[data-pdf-page]")).toHaveCount(24);
+    await expect(reader.getByText("1 of 24")).toBeVisible();
     await check(page, `read-${width}-${mode}`);
+    // Zoom keeps the place: on page 6, one tap on "+" still shows page 6 where it was.
+    const region = reader.locator("[data-pdf-pages]"), sixth = reader.locator("canvas[data-pdf-page='6']");
+    const below = () => region.evaluate((view) => (view.querySelector("[data-pdf-page='6']")!.getBoundingClientRect().top - view.getBoundingClientRect().top - view.clientHeight / 3) / view.querySelector("[data-pdf-page='6']")!.getBoundingClientRect().height);
+    await region.evaluate((view) => { view.scrollTop += view.querySelector("[data-pdf-page='6']")!.getBoundingClientRect().top - view.getBoundingClientRect().top - view.clientHeight / 4; });
+    await expect(reader.getByText("6 of 24")).toBeVisible();
+    const before = await below(), size = (await sixth.boundingBox())!.width;
+    await reader.getByRole("button", { name: "Zoom in" }).click();
+    await expect.poll(async () => (await sixth.boundingBox())!.width).toBeGreaterThan(size * 1.4);
+    expect(Math.abs(await below() - before)).toBeLessThan(0.03);
+    await expect(reader.getByText("6 of 24")).toBeVisible();
+    await page.screenshot({ path: `${shots}/zoomed-${width}-${mode}.png` });
 
     // With no internet, reopening Harvest shows what was saved, and each file reads.
     await context.setOffline(true);
@@ -128,13 +201,13 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     await expect(page.locator("[data-offline-file]")).toHaveCount(2);
     await check(page, `off-${width}-${mode}`);
     await page.locator("[data-offline-file]").filter({ hasText: sold.title }).click();
-    await expect(page.locator("[data-offline-reader] canvas[data-pdf-page]")).toHaveCount(2);
-    await expect(page.getByText("1 of 2")).toBeVisible();
+    await expect(page.locator("[data-offline-reader] canvas[data-pdf-page]")).toHaveCount(24);
+    await expect(page.getByText("1 of 24")).toBeVisible();
     await check(page, `off-read-${width}-${mode}`);
     await page.goBack();
     await expect(page.locator("[data-offline-file]")).toHaveCount(2);
     await page.locator("[data-offline-file]").filter({ hasText: free.title }).click();
-    await expect(page.locator("[data-offline-reader] canvas[data-pdf-page]")).toHaveCount(2);
+    await expect(page.locator("[data-offline-reader] canvas[data-pdf-page]")).toHaveCount(24);
 
     // Back online, signing out takes every copy with it.
     await context.setOffline(false);

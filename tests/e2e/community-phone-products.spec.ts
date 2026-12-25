@@ -113,6 +113,7 @@ test("community phone screens, stage 2: Products, product sheets and Manage", as
     await expect(member.getByRole("dialog", { name: "Resource" }).getByRole("button", { name: "Open guide.txt" })).toBeVisible();
     await expect(member.getByRole("dialog", { name: "Resource" }).getByRole("button", { name: "Save guide.txt offline" }).or(member.getByRole("dialog", { name: "Resource" }).locator("[data-save-offline]"))).toBeVisible();
     await expect(member.getByRole("dialog", { name: "Resource" }).getByText(/download/i)).toHaveCount(0);
+    await audit(member, "product-sheet-files");
   } finally { await context.close(); }
   expect(errors).toEqual([]);
 });

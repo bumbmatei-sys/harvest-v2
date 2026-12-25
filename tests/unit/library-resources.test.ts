@@ -80,6 +80,19 @@ describe("offline copies", () => {
     await signOut(async () => ({ data: { success: true }, error: null }) as never, { count: async () => 0, ask: null });
     expect([...stores.keys()]).toEqual(["harvest-offline-v2"]);
   });
+  it("keeps the 51st file when the Library list stops at 50 and the server still serves it", async () => {
+    const { api } = fakeCaches();
+    vi.stubGlobal("window", { caches: api });
+    vi.stubGlobal("caches", api);
+    const all = Array.from({ length: 51 }, (_, index) => resource({ key: `product:item-${index}:${file}`, source: "product", slug: `item-${index}`, lessonId: null }));
+    for (const row of all) await saveOfflineFile("user-a", row, new Blob(["x"]));
+    const asked = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", asked);
+    expect(await pruneOfflineFiles("user-a", new Set(all.slice(0, 50).map((row) => row.key)))).toHaveLength(51);
+    // Only the one missing from the list is asked about, without reading its bytes.
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveBeenCalledWith(`/api/catalog/item-50/files/${file}/inline`, expect.objectContaining({ method: "HEAD" }));
+  });
   it("keeps only the signed-in person's copies when a Library screen opens (a session that ended without sign-out)", async () => {
     const { stores, api } = fakeCaches();
     vi.stubGlobal("window", { caches: api });

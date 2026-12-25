@@ -58,16 +58,17 @@ export function FileView({ file, load }: { file: ViewerFile; load: () => Promise
 
 /**
  * A course or product file opened inside Harvest (Harvest Mobile FA-9, founder decision 12 Dec 2026): full screen on phones with the round back
- * button, the same viewer in a wide side sheet on desktop. PDFs are drawn page by page, images open full screen with zoom, audio and video play in the
+ * button, the same viewer in a large centred dialog on desktop. PDFs are drawn page by page, images open full screen with zoom, audio and video play in the
  * in-app player, text shows as text, and anything else shows a card saying it opens in Harvest only. There is no download button anywhere in it.
  */
 export function FileViewer({ open, onOpenChange, file, load, action }: { open: boolean; onOpenChange: (open: boolean) => void; file: ViewerFile; load: () => Promise<Blob | null>; /** One control on the right of the top bar. */ action?: React.ReactNode }) {
   const t = useTranslations("FileViewer");
   return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 overflow-hidden pt-0 sm:max-w-3xl" data-file-viewer={viewerKind(file)}
+    {/* Phones: the whole screen. From 1024px: a large dialog in the middle, nearly the full height (founder, 25 Dec 2026), not a side panel. */}
+    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 overflow-hidden pt-0 sm:max-w-3xl lg:inset-0 lg:m-auto lg:h-[92dvh] lg:w-[calc(100vw-4rem)] lg:max-w-4xl lg:rounded-2xl lg:border lg:shadow-lg lg:data-[state=closed]:slide-out-to-right-0 lg:data-[state=open]:slide-in-from-right-0 lg:data-[state=closed]:fade-out-0 lg:data-[state=open]:fade-in-0" data-file-viewer={viewerKind(file)}
       onContextMenu={(event) => event.preventDefault()}>
       <SheetTitle className="sr-only">{file.name}</SheetTitle>
-      <div className="phone-header-curve relative z-10"><PhoneDetailHeader title={file.name} backLabel={t("back")} onBack={() => onOpenChange(false)} action={action} testId="file-viewer-header" /></div>
+      <div className="phone-header-curve relative z-10"><PhoneDetailHeader strong title={file.name} backLabel={t("back")} onBack={() => onOpenChange(false)} action={action} testId="file-viewer-header" /></div>
       {open && <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><FileView file={file} load={load} /></div>}
     </SheetContent>
   </Sheet>;
