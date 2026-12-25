@@ -40,7 +40,7 @@ export type PlannerItem = {
 export type DraftFile = { id: string; name: string; mime: string; size: number; url: string; width?: number; height?: number; durationMs?: number };
 export type ApprovalView = { id: string; draftId: string | null; postId: string | null; status: string; version: number };
 export type ApprovalSettingsView = { mode: "off" | "required"; selfApproval: "never" | "owner_only" | "always"; version: number };
-export type ApprovalRule = { settings: ApprovalSettingsView; approvers: { id: string; name: string; you: boolean }[]; canChange: boolean };
+export type ApprovalRule = { settings: ApprovalSettingsView; approvers: { id: string; name: string }[]; /** This person's own yes is enough. */ selfCounts: boolean; canChange: boolean };
 export type Target = { kind: "time"; scheduledFor: string; timezone: string } | { kind: "next"; scheduleId?: string };
 
 export class SocialApiError extends Error {
@@ -84,7 +84,7 @@ export const socialApi = (tenantId: string) => ({
   preview: (document: ComposerInput, signal?: AbortSignal) => socialRequest<{ destinations: DestinationPreview[]; missingMedia: boolean }>(tenantId, "/drafts/preview", { method: "POST", body: document, signal }),
   approvalRule: (signal?: AbortSignal) => socialRequest<ApprovalRule>(tenantId, "/approvals/settings", { signal }),
   saveApprovalRule: (body: ApprovalSettingsView) => socialRequest<{ settings: ApprovalSettingsView }>(tenantId, "/approvals/settings", { method: "PUT", body }),
-  requestApproval: (draftId: string) => socialRequest<{ approval: ApprovalView }>(tenantId, "/approvals", { method: "POST", body: { draftId } }),
+  requestApproval: (draftId: string, approve?: true) => socialRequest<{ approval: ApprovalView }>(tenantId, "/approvals", { method: "POST", body: { draftId, approve } }),
   approvedDrafts: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=approved", { signal }),
   approvals: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=pending", { signal }),
   decideApproval: (id: string, body: { decision: "approve"; version: number } | { decision: "reject"; version: number; note: string }) =>

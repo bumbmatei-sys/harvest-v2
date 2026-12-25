@@ -184,7 +184,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   // Cards: one per draft and time, an article with its websites, what waits for a decision marked.
   const { approvals, approve, decline } = useApprovals(tenantId, reloadKey);
   const entries = plannerEntries(visible, shownArticles, shownCopies, approvals);
-  const [declining, setDeclining] = useState<PlannerEntry | null>(null), [deciding, setDeciding] = useState(false), [waitingOpen, setWaitingOpen] = useState(false), [pickedDay, setPickedDay] = useState<Date | null>(null);
+  const [declining, setDeclining] = useState<PlannerEntry | null>(null), [deciding, setDeciding] = useState(false), [waitingOpen, setWaitingOpen] = useState(() => params.get("waiting") === "1"), [pickedDay, setPickedDay] = useState<Date | null>(null);
   const openEntry = (entry: PlannerEntry) => {
     setWaitingOpen(false);
     if (entry.kind === "post") setDetail(entry.items[0]);

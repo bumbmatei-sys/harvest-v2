@@ -10,3 +10,5 @@ Built to the founder's drawing (`docs/design/reference/missing-screens`, `screen
 | Notices | the existing notification list; a request opens the planner, where Approve and Decline are |
 
 The drawing has no on/off screen; the switch sits with the social accounts.
+
+The drawer appears only for someone who needs another person's yes. Where a person's own yes counts, "Schedule" and "Publish now" record their request and yes and go on.

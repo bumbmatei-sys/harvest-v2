@@ -23,6 +23,8 @@ const audit = (tx: Transaction, tenant: string, actor: string, action: string, t
 export const approvalView = (a: Approval) => ({ id: a.id, draftId: a.draftId, postId: a.postId, status: a.status, requestedBy: a.requestedBy, requestedAt: a.requestedAt.toISOString(),
   decidedBy: a.decidedBy, decidedAt: a.decidedAt?.toISOString() ?? null, note: a.note, version: a.version });
 
+/** Whether a person's own yes is enough for their own post. The database guard holds the same rule. */
+const selfCounts = (mode: "never" | "owner_only" | "always", role: string) => mode === "always" || mode === "owner_only" && role === "owner";
 export async function loadSettings(tx: Transaction, tenant: string) {
   const [row] = await tx.select().from(socialApprovalSettings).where(eq(socialApprovalSettings.tenantId, tenant));
   return row ?? { tenantId: tenant, mode: "off" as const, selfApproval: "owner_only" as const, version: 0, updatedBy: null, updatedAt: new Date(0) };
@@ -31,12 +33,10 @@ export const settingsView = (s: Awaited<ReturnType<typeof loadSettings>>) => ({ 
 export function readApprovalSettings(db: Database, user: string, workspace: string, deps: SocialDeps) {
   return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant, role) => {
     const settings = await loadSettings(tx, tenant);
-    // Who can say yes to this person's request: the other owners and admins, and the person themself when the rule lets them.
-    const self = settings.selfApproval === "always" || settings.selfApproval === "owner_only" && role === "owner";
+    // Who else can say yes to this person's post. Someone whose own yes counts is never asked to send it to themself.
     const members = await tx.select({ id: users.id, name: users.name }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(and(eq(workspaceMembers.tenantId, tenant), inArray(workspaceMembers.roleId, ["owner", "admin"]))).orderBy(asc(users.name), asc(users.id));
-    const approvers = members.filter((member) => member.id !== user || self).map((member) => ({ ...member, you: member.id === user }));
-    return { settings: settingsView(settings), approvers, canChange: role === "owner" };
+    return { settings: settingsView(settings), approvers: members.filter((member) => member.id !== user), selfCounts: selfCounts(settings.selfApproval, role), canChange: role === "owner" };
   });
 }
 const settingsInput = z.object({ mode: z.enum(["off", "required"]), selfApproval: z.enum(["never", "owner_only", "always"]), version: z.number().int().min(0).max(2_147_483_646) }).strict();
@@ -103,12 +103,12 @@ export async function supersedeApprovals(tx: Transaction, tenant: string, draftI
   for (const row of rows) await audit(tx, tenant, actor, "superseded", row.id);
 }
 
-const requestInput = z.object({ draftId: z.uuid().optional(), postId: z.uuid().optional() }).strict().refine(v => (v.draftId === undefined) !== (v.postId === undefined));
+const requestInput = z.object({ draftId: z.uuid().optional(), postId: z.uuid().optional(), /** The requester's own yes, recorded with the request, where the ministry's rule lets it count. */ approve: z.literal(true).optional() }).strict().refine(v => (v.draftId === undefined) !== (v.postId === undefined));
 export async function requestApproval(db: Database, user: string, workspace: string, raw: unknown, deps: SocialDeps) {
   const parsed = requestInput.safeParse(raw);
   if (!parsed.success) throw publishInvalid("APPROVAL_REQUEST_INVALID");
-  const { draftId = null, postId = null } = parsed.data;
-  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant) => {
+  const { draftId = null, postId = null, approve = false } = parsed.data;
+  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant, role) => {
     if (draftId) {
       const [draft] = await tx.select({ status: socialDrafts.status }).from(socialDrafts).where(and(eq(socialDrafts.tenantId, tenant), eq(socialDrafts.id, draftId))).for("update");
       if (!draft) throw unavailable();
@@ -124,8 +124,15 @@ export async function requestApproval(db: Database, user: string, workspace: str
     await tx.update(socialApprovals).set({ status: "superseded", version: sql`${socialApprovals.version} + 1` }).where(and(eq(socialApprovals.tenantId, tenant), eq(socialApprovals.status, "pending"),
       draftId ? eq(socialApprovals.draftId, draftId) : eq(socialApprovals.postId, postId!)));
     const [row] = await tx.insert(socialApprovals).values({ tenantId: tenant, draftId, postId, fingerprint: fp, requestedBy: user }).returning();
-    await notify(tx, tenant, row, "requested", await approvers(tx, tenant, user));
     await audit(tx, tenant, user, "request", row.id);
+    if (approve) {
+      if (!selfCounts((await loadSettings(tx, tenant)).selfApproval, role)) throw publishConflict("SELF_APPROVAL_NOT_ALLOWED");
+      const [yes] = await tx.update(socialApprovals).set({ status: "approved", decidedBy: user, decidedAt: sql`now()`, version: sql`${socialApprovals.version} + 1` })
+        .where(and(eq(socialApprovals.tenantId, tenant), eq(socialApprovals.id, row.id))).returning();
+      await audit(tx, tenant, user, "approve", yes.id);
+      return { approval: approvalView(yes) };
+    }
+    await notify(tx, tenant, row, "requested", await approvers(tx, tenant, user));
     return { approval: approvalView(row) };
   });
 }
@@ -151,10 +158,7 @@ async function decideInner(db: Database, user: string, workspace: string, id: st
       return { approval: approvalView(row) };
     }
     if (input.decision === "approve") {
-      if (current.requestedBy === user) {
-        const mode = (await loadSettings(tx, tenant)).selfApproval;
-        if (mode === "never" || mode === "owner_only" && role !== "owner") throw publishConflict("SELF_APPROVAL_NOT_ALLOWED");
-      }
+      if (current.requestedBy === user && !selfCounts((await loadSettings(tx, tenant)).selfApproval, role)) throw publishConflict("SELF_APPROVAL_NOT_ALLOWED");
       const fp = await fingerprint(tx, current.draftId, current.postId);
       if (fp !== current.fingerprint) {
         await tx.update(socialApprovals).set({ status: "superseded", version: sql`${socialApprovals.version} + 1` }).where(and(eq(socialApprovals.tenantId, tenant), eq(socialApprovals.id, current.id)));

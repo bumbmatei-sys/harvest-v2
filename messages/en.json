@@ -6426,12 +6426,12 @@
     "approval": {
       "send": "Send for approval",
       "canApprove": "Can approve",
-      "you": "You",
       "teammate": "Teammate",
       "waits": "The post waits until one of them says yes.",
-      "nobody": "No owner or admin can approve it yet.",
+      "nobody": "Ask an owner to choose who can approve.",
       "setting": "Posts need approval",
-      "settingFailed": "Could not save. Try again."
+      "settingFailed": "Could not save. Try again.",
+      "waitsOne": "The post waits until {name} says yes."
     }
   },
   "SocialAutoDm": {

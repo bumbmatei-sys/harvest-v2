@@ -266,3 +266,19 @@ it("keeps one ministry's approvals invisible to another", async () => {
   await expect(requestApproval(f.db, p.outsider, other, { draftId: draft.id }, deps)).rejects.toMatchObject({ status: 404 });
   expect((await status({}, p.outsider).catch(() => ({ items: [] }))).items).toEqual([]);
 });
+
+it("records a person's own yes with their request only where the rule lets it count", async () => {
+  await setMode("required", "owner_only");
+  const mine = (await saveDraft(f.db, p.owner, p.tenant, doc(), deps)).draft;
+  const out = await requestApproval(f.db, p.owner, p.tenant, { draftId: mine.id, approve: true }, deps);
+  expect(out.approval).toMatchObject({ status: "approved", requestedBy: p.owner, decidedBy: p.owner });
+  expect((await q("select count(*)::int n from social_approval_notices")).rows[0].n).toBe(0);
+  // An admin's own yes does not count here: nothing is kept.
+  const theirs = (await saveDraft(f.db, p.admin, p.tenant, doc(), deps)).draft;
+  await expect(requestApproval(f.db, p.admin, p.tenant, { draftId: theirs.id, approve: true }, deps)).rejects.toMatchObject({ status: 409, details: { code: "SELF_APPROVAL_NOT_ALLOWED" } });
+  expect((await q("select count(*)::int n from social_approvals where draft_id=$1", [theirs.id])).rows[0].n).toBe(0);
+  expect((await readApprovalSettings(f.db, p.owner, p.tenant, deps)).selfCounts).toBe(true);
+  const forAdmin = await readApprovalSettings(f.db, p.admin, p.tenant, deps);
+  expect(forAdmin.selfCounts).toBe(false);
+  expect(forAdmin.approvers.map((person) => person.id)).not.toContain(p.admin);
+});

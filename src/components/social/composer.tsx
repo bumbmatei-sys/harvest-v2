@@ -233,6 +233,19 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     if (!held || unsaved) return true;
     return !(await api.approvedDrafts()).approvals.some((approval) => approval.draftId === held.id);
   }
+  /**
+   * Where approval is needed: someone whose own yes counts gives it with the step they are taking (recorded as their request and their yes), and goes on.
+   * Anyone else is shown who to send it to, and this returns true.
+   */
+  async function heldForApproval(target: Target | null) {
+    if (!await needsApproval()) return false;
+    if (approvalRule?.selfCounts) return false;
+    await persist(); setAsking({ target });
+    return true;
+  }
+  async function sayYesMyself(draftId: string) {
+    if (approvalRule?.settings.mode === "required" && approvalRule.selfCounts) await api.requestApproval(draftId, true);
+  }
   /** Saves, schedules when a time was chosen (the post then waits), and asks the approvers. */
   async function sendForApproval(): Promise<string | null> {
     if (!asking) return null;
@@ -247,12 +260,12 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     } catch (cause) { return describe(cause); }
   }
   async function doSchedule(target: Target) {
-    if (await needsApproval()) { setScheduleOpen(false); setAsking({ target }); return; }
-    await run("schedule", async () => { const saved = await persist(); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
+    if (await heldForApproval(target)) { setScheduleOpen(false); return; }
+    await run("schedule", async () => { const saved = await persist(); await sayYesMyself(saved.id); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
       notify.success(t("scheduledToast")); if (back) router.push(backHref(tenantId, back, postFor(done.draft.destinations))); });
   }
   const startPublish = () => void run("publish", async () => {
-    if (await needsApproval()) { await persist(); setAsking({ target: null }); return; }
+    if (await heldForApproval(null)) return;
     const saved = await persist(); const reviewed = await api.change(saved.id, { action: "review", version: saved.version });
     draftRef.current = { id: reviewed.draft.id, version: reviewed.draft.version }; setDraft(draftRef.current);
     setReview({ ...reviewed.review!, version: reviewed.draft.version });
@@ -260,6 +273,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   async function confirmPublish() {
     if (!review || !draft) return;
     try {
+      await sayYesMyself(draft.id);
       const done = await api.change(draft.id, { action: "publishNow", version: review.version, reviewToken: review.token, timezone: browserTimeZone() });
       void createAutoDmRules(done.draft.destinations);
       setResult({ id: done.draft.id, version: done.draft.version, deliveries: done.draft.destinations }); setReview(null); setWhenTarget(null); setState(emptyComposer(state.type)); setDraft(null); draftRef.current = null; setSavedText(""); setOpened((value) => value + 1); setPreviews([]); data.reload();
