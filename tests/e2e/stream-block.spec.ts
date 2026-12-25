@@ -89,4 +89,10 @@ test("a manager shows a livestream on the public page and a visitor is sent to t
   await card.getByRole("link", { name: "Sunday service" }).click();
   await expect(pub).toHaveURL(new RegExp(`/communities/${slug}$`), { timeout: 120_000 });
   await visitor.close();
+  // The community loses its public page: the stored yes is kept, and the screen says why it shows as off.
+  const shut = await (await page.request.get(`${api}/communities/${community.id}`)).json() as { version: number };
+  await send("post", `${api}/communities/${community.id}/publish`, { version: shut.version, published: false });
+  await page.goto(`/workspaces/${tenant}/livestream/${stream.id}?community=${slug}`);
+  await expect(row).toContainText("On, but the community is not public");
+  await expect(row.getByRole("switch")).toBeDisabled();
 });

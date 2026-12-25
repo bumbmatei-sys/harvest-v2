@@ -171,7 +171,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
         {row("comments", MessageSquare, "green", t("comments"), t(`commentModes.${draft.commentsMode}`), () => setPanel("comments"), cancelled)}
         {prayerOn && toggle("prayers", HeartHandshake, "violet", t("prayerRequests"), draft.prayers, (value) => set("prayers", value))}
         {toggle("give", Gift, "rose", t("giveButton"), draft.giveUrl !== "", (value) => { if (value) setPanel("give"); else set("giveUrl", ""); })}
-        {toggle("public", Globe, "blue", t("showPublic"), publicCommunity && draft.publicPage, (value) => set("publicPage", value), !publicCommunity, publicCommunity ? undefined : t("noPublicPage"))}
+        {toggle("public", Globe, "blue", t("showPublic"), publicCommunity && draft.publicPage, (value) => set("publicPage", value), !publicCommunity, publicCommunity ? undefined : t(draft.publicPage ? "publicHeld" : "noPublicPage"))}
         {row("reminder", Bell, "gold", t("remindMembers"), t(`reminder.${draft.reminder ?? "off"}`), () => setPanel("reminder"), cancelled)}
       </ul>
     </section>

@@ -6,7 +6,7 @@ Plan: `docs/plans/new-domain.md` sections 4 and 5. Nothing outside the code chan
 
 Without a separate website address nothing changes.
 
-- **Served on the website address:** `GET`/`HEAD` of `/@handle`, `/ministry`, `/give`, `/events`, `/events/{slug}` and its cover, `/photo`, `/banner`, `/gallery/{id}`, `/qr`, `/message`, `/signup/{slug}`, and `/_next/static/*`; `POST` of `/message`, `/click`, `/report` and `/signup/{slug}/submit`. Everything else there is refused without a redirect (`src/lib/website-address.ts`), in the proxy and in the Worker's host check.
+- **Served on the website address:** `GET`/`HEAD` of `/@handle`, `/ministry`, `/give`, `/events`, `/courses`, `/live/{event}` (sent on to the app), `/events/{slug}` and its cover, `/photo`, `/banner`, `/gallery/{id}`, `/qr`, `/message`, `/signup/{slug}`, and `/_next/static/*`; `POST` of `/message`, `/click`, `/report` and `/signup/{slug}/submit`. Everything else there is refused without a redirect (`src/lib/website-address.ts`), in the proxy and in the Worker's host check.
 - **Signed out there:** the `Cookie` and `Authorization` headers are removed before the app reads them, and the Worker removes `Set-Cookie`.
 - **Writes:** a visitor action is taken only when `Origin` is the address the request was sent to. `verifyOrigin` and the `/api` check in the proxy are unchanged.
 - **Links:** forms, communities, products, courses, articles, sign-in and icons carry the app address. Canonical links, share links and QR codes already used the website address.
