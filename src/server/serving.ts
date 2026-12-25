@@ -279,3 +279,19 @@ export async function serviceForVolunteer(db: Database, userId: string, ministry
   if (!found) throw missing();
   return found;
 }
+
+/** For the "Waiting" list: invitations still open, named as the team's own list names them. Leaders only. */
+export function listPendingServing(db: Database, actor: string, workspace: string) {
+  return leading(db, actor, workspace, async (tx, tenantId) => {
+    const rows = await tx.select({ row: volunteerInvitations, team: volunteerRoles.name, name: users.name, member: workspaceMembers.userId }).from(volunteerInvitations)
+      .innerJoin(volunteerRoles, and(eq(volunteerRoles.tenantId, volunteerInvitations.tenantId), eq(volunteerRoles.id, volunteerInvitations.roleId)))
+      .leftJoin(users, eq(users.id, volunteerInvitations.invitedMemberId))
+      .leftJoin(workspaceMembers, and(eq(workspaceMembers.tenantId, volunteerInvitations.tenantId), eq(workspaceMembers.userId, volunteerInvitations.invitedMemberId)))
+      .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.status, "pending"), gt(volunteerInvitations.expiresAt, new Date()), eq(volunteerRoles.archived, false)))
+      .orderBy(desc(volunteerInvitations.createdAt), asc(volunteerInvitations.id)).limit(200);
+    const ministers = new Map((await tx.execute<{ account_id: string; display_name: string }>(sql`select * from public.inquiry_minister_names(${tenantId}::uuid)`)).rows
+      .map((row) => [row.account_id, row.display_name]));
+    return rows.map(({ row, team, name, member }) => ({ id: row.id, roleId: row.roleId, team, since: row.createdAt.toISOString(),
+      name: row.invitedMemberId ? ministers.get(row.invitedMemberId) ?? (member ? name : null) ?? null : row.email }));
+  });
+}
