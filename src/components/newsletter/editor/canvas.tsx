@@ -154,7 +154,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
         const html = (chosen ? typing : read).parts[index + 1] ?? "";
         return <Part key={block.id} id={block.id} hold={!grip && !disabled} chosen={selected === block.id} gripLabel={t("drag", { label })} data-block-type={block.type} data-chosen={selected === block.id || undefined} aria-label={label}
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
-          className={cn("relative rounded-[24px] p-1.5", selected === block.id && "z-10")}>
+          className={cn("relative p-1.5", selected === block.id && "z-10")}>
           {(handle) => <>
             <div className={cn("relative rounded-[24px]", selected === block.id && "ring-2 ring-[var(--hv-blue)]")}>
             {block.type === "text" && chosen
