@@ -36,7 +36,7 @@ export function parseQueueQuery(raw: Record<string, string | string[] | undefine
   const state = one(raw.state), cursor = one(raw.cursor), campaign = one(raw.campaign);
   const known = (followUpCaseStates as readonly string[]).includes(state ?? "") && (role === undefined || queueTabs(role).includes(state as QueueTab));
   const view = queueViews.find((item) => item === one(raw.view));
-  const q = campaign && uuidPattern.test(campaign) ? undefined : one(raw.q)?.trim().slice(0, 100);
+  const q = campaign && uuidPattern.test(campaign) ? undefined : one(raw.q)?.trim().slice(0, 100).trim();
   return { state: known ? (state as FollowUpCaseState) : "all", ...(view && !known && !(campaign && uuidPattern.test(campaign)) ? { view } : {}), ...(q ? { q } : {}), ...(cursor && cursor.length <= 200 && /^[A-Za-z0-9_-]+$/.test(cursor) ? { cursor } : {}),
     ...(campaign && uuidPattern.test(campaign) && (role === undefined || canManageFollowUp(role)) ? { campaign: campaign.toLowerCase() } : {}) };
 }
