@@ -86,6 +86,14 @@ export async function updateWorkspaceTimeZone(db: Database, userId: string, work
 }
 
 /** Owners and admins show or hide Organizations and Pipelines. Only menus change: records and their links stay as they are. */
+/** The people features as they are stored now, for the switches that changed them (read with the same right as changing them). */
+export async function workspacePeopleFeatures(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, z.uuid().parse(workspace), "members:write", async (tx, tenantId) => {
+    const [row] = await tx.select({ organizations: workspaces.peopleOrganizations, pipelines: workspaces.peoplePipelines }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
+    return row;
+  });
+}
+
 export async function updateWorkspacePeopleFeatures(db: Database, userId: string, workspace: string, data: unknown) {
   const change = z.object({ organizations: z.boolean().optional(), pipelines: z.boolean().optional() }).strict()
     .refine((value) => value.organizations !== undefined || value.pipelines !== undefined, message("Errors.checkTheSuppliedDetails")).parse(data);

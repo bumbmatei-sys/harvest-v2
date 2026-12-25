@@ -21,9 +21,11 @@ test("full-screen pages show one header on a tablet", async ({ page }) => {
   await page.request.put(url, { headers, data: { version: 0, title: "Summer picnic", description: "Everyone is welcome.", timeZone: "UTC", capacity: null, reminderMinutes: 1440, joinUrl: null, location: "Riverside Park", startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 3_600_000).toISOString() } });
   const base = `/workspaces/${tenant}`;
   const screens = [["services", `${base}/services`], ["follow-up", `${base}/connect/follow-up`], ["waiting", `${base}/connect/waiting`], ["livestream", `${base}/livestream`],
-    ["your-page", `${base}/link-in-bio`], ["event", `${base}/events/${id}/edit`], ["accounts", `${base}/social/accounts`], ["plans", `${base}/reading-plans`], ["ads", `${base}/social/ads`]] as const;
+    ["your-page", `${base}/link-in-bio`], ["event", `${base}/events/${id}/edit`], ["accounts", `${base}/social/accounts`], ["plans", `${base}/reading-plans`], ["ads", `${base}/social/ads`], ["requests", `${base}/requests`], ["discover", `${base}/discover`]] as const;
   // Editors hide the bar; Social accounts is a page of Settings, which has none.
   const editors = new Set(["your-page", "event", "accounts"]);
+  // Requests and Discover draw no header of their own: the one header is the app's, with its Back.
+  const appHeader = new Set(["requests", "discover"]);
   const wrong: string[] = [];
   for (const width of [768, 820, 1023]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -31,14 +33,16 @@ test("full-screen pages show one header on a tablet", async ({ page }) => {
       const response = await page.goto(path);
       if (response?.status() !== 200) { wrong.push(`${name}: ${response?.status()}`); continue; }
       await expect(page.locator("[data-hydrated=true]")).toBeVisible({ timeout: 60_000 });
-      await page.waitForTimeout(1500);
+      // Wait for what the page loads by itself (Ads reads its accounts after it is drawn).
+      await expect(page.locator("[data-testid=ads-loading], main [aria-busy=true]")).toHaveCount(0, { timeout: 60_000 });
+      await page.waitForLoadState("networkidle");
       const count = await headersShown(page), dock = await page.locator("[data-phone-dock]").filter({ visible: true }).count();
       // No shell header and no bottom bar; one way back. The event editor draws its Back on the cover, not in a header bar.
       const shell = await page.locator("[data-shell-header]").filter({ visible: true }).count();
       const back = await page.getByRole("button", { name: "Back", exact: true }).or(page.getByRole("link", { name: "Back", exact: true })).filter({ visible: true }).count();
       // A list keeps the bottom bar; an editor (and a Settings page) has none. Either way no button sits under the bar.
       const bars = editors.has(name) ? 0 : 1;
-      if (shell !== 0 || dock !== bars || count > 1 || back !== 1) wrong.push(`${name} ${width}: ${shell} shell, ${count} headers, ${dock} bars, ${back} back`);
+      if (shell !== (appHeader.has(name) ? 1 : 0) || dock !== bars || count > 1 || back !== 1) wrong.push(`${name} ${width}: ${shell} shell, ${count} headers, ${dock} bars, ${back} back`);
       const covered = await page.evaluate(() => {
         const bar = [...document.querySelectorAll("[data-phone-dock]")].map((node) => node.getBoundingClientRect()).find((box) => box.height > 0);
         if (!bar) return [];

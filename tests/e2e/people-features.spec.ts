@@ -95,10 +95,9 @@ test("a people switch stays usable while it saves, and leaving at once keeps the
   await page.unroute(`**/api/workspaces/${tenant}/people-features`);
   await toggle.click();
   await page.reload();
-  // The save leaves with the page, so the new page can be drawn a moment before it is stored: look again until it is.
-  await expect.poll(async () => {
-    await page.reload();
-    await expect(toggle).toBeVisible();
-    return toggle.isChecked();
-  }).toBe(false);
+  // What was chosen is shown at once and is what gets stored.
+  await expect(toggle).not.toBeChecked();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/people-features`)).json() as { organizations: boolean }).organizations).toBe(false);
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
 });

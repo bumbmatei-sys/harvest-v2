@@ -163,8 +163,10 @@ export function resolveUnifiedPhoneNavigation(viewer: Omit<UnifiedViewer, "scree
   const bare = pathname.split("?")[0]; // a Volunteers view is told apart by ?tab=, but it is the same screen
   const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path.split("?")[0]}` === bare);
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab ? createTab[tab.id as DestinationId] : null });
+  // Lists that are not a menu destination for this ministry (Requests before the church is listed, the browse page) keep the bar too.
+  const list = bare === `/workspaces/${tenantId}/requests` || bare === `/workspaces/${tenantId}/discover`;
   // The dock (bottom bar and + button) shows on a section's own list pages, as before; Inbox's Email and Social keep it even though they take the desktop sidebar over.
   const createExtra = resolvePhoneOnlyCreate({ tenantId, role, visible });
-  return { tabs, tab, section, create, createExtra, pagePills: false, createHere: true, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
+  return { tabs, tab, section, create, createExtra, pagePills: false, createHere: true, dock: list || (current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null),
     landing: section !== null && pathname === section.href };
 }
