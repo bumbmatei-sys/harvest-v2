@@ -64,7 +64,7 @@ export async function countsClicks(tx: Transaction, tenant: string) {
 }
 
 export async function campaignPreview(tx: Transaction, tenant: string, content: NewsletterContent, preheader?: string | null, clicksCounted = false) {
-  const [ministry] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, tenant));
+  const [ministry] = await tx.select({ name: workspaces.name, timeZone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenant));
   let images = new Map<string, string>();
   if (isEmailDocument(content)) images = await documentImages(tx, tenant, content);
   else for (const block of Array.isArray(content) ? content : []) {
@@ -77,5 +77,5 @@ export async function campaignPreview(tx: Transaction, tenant: string, content: 
   // The preview's unsubscribe address is a stand-in, so Harvest's own pictures are pointed at the real one (a test email shows them).
   let assetOrigin: string | undefined;
   try { assetOrigin = siteNewsletterOrigin(); } catch { assetOrigin = undefined; }
-  return renderNewsletter(content, { preheader, ministryName: ministry?.name, unsubscribe: previewUnsubscribe, assetOrigin, images, clicksCounted });
+  return renderNewsletter(content, { preheader, ministryName: ministry?.name, timeZone: ministry?.timeZone, unsubscribe: previewUnsubscribe, assetOrigin, images, clicksCounted });
 }

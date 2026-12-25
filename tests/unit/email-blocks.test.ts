@@ -281,12 +281,52 @@ describe("a ministry's own colours", () => {
     const [fill] = found(html, /bgcolor="(#[0-9a-f]{6})" class="em-button"/);
     const [words] = found(html, /class="em-onfill" style="[^"]*;color:(#[0-9a-f]{6})/);
     const [bar] = found(html, /class="em-fill"[^>]*bgcolor="(#[0-9a-f]{6})"/);
-    const [fillNight] = found(html, /\.em-fill\{background:(#[0-9a-f]{6})/);
+    const [barNight] = found(html, /\.em-fill\{background:(#[0-9a-f]{6})/);
+    const [fillNight] = found(html, /\.em-button\{background:(#[0-9a-f]{6})/);
     const [wordsNight] = found(html, /\.em-onfill\{color:(#[0-9a-f]{6})/);
     const [markNight, initialsNight] = found(html, /\.em-mark\{background:(#[0-9a-f]{6})!important;color:(#[0-9a-f]{6})/);
     for (const [ink, behind] of [[initials, mark], [words, fill], [wordsNight, fillNight], [initialsNight, markNight]]) expect(contrast(ink!, behind!), primary).toBeGreaterThanOrEqual(4.5);
-    // Shapes against what is behind them: the card and canvas in light; in dark the card, and the bar's own track.
-    for (const [shape, behind] of [[fill, "#ffffff"], [bar, "#ffffff"], [mark, "#f1f3f3"], [fillNight, "#1f2023"], [fillNight, "#34363b"], [markNight, "#111214"]]) expect(contrast(shape!, behind!), `${primary} ${shape}`).toBeGreaterThanOrEqual(1.9);
+    // Shapes without words against what is behind them: the card and canvas in light; in dark the card, and the bar's own track.
+    for (const [shape, behind] of [[bar, "#ffffff"], [mark, "#f1f3f3"], [barNight, "#1f2023"], [barNight, "#34363b"], [markNight, "#111214"]]) expect(contrast(shape!, behind!), `${primary} ${shape}`).toBeGreaterThanOrEqual(1.9);
+    // A button carries words, so it only has to be told apart from its card.
+    for (const [shape, behind] of [[fill, "#ffffff"], [fillNight, "#1f2023"]]) expect(contrast(shape!, behind!), `${primary} ${shape}`).toBeGreaterThanOrEqual(1.25);
+  });
+
+  it.each(["#ffe14d", "#1f4d3a", "#a62b2b"])("%s stays the button's colour, by day and by night", (primary) => {
+    const html = out(primary);
+    expect(found(html, /bgcolor="(#[0-9a-f]{6})" class="em-button"/)[0]).toBe(primary);
+    expect(found(html, /\.em-button\{background:(#[0-9a-f]{6})/)[0]).toBe(primary);
+  });
+
+  const older = (block: object, extra: object = {}) => renderEmail({ version: 2, brand, blocks: [block] } as EmailDocument, { ...context, ...extra });
+  const eventOn = (date: string) => older({ id: "b-event", type: "event", title: "", date, time: "", location: "", buttonLabel: "", buttonUrl: "" });
+
+  it.each([["Saturday, January 9", "9"], ["January 9", "9"], ["24th of December", "24"]])("an older event dated %s shows the day and keeps the words", (date, day) => {
+    const { html } = eventOn(date);
+    expect(html).toContain(`>${day}</span>`);
+    expect(html).toContain(date);
+  });
+
+  it.each(["12/24", "Christmas Eve", "Every week at 9:00", "2027"])("an older event dated %s draws no day number and keeps the words", (date) => {
+    const { html } = eventOn(date);
+    expect(html).toContain(date);
+    expect(html).not.toMatch(/font-size:21px">\d+<\/span>/);
+  });
+
+  it("does not print a date twice when the tile shows all of it", () => {
+    expect(eventOn("Sun 27").html.replace(/<[^>]+>/g, " ")).not.toContain("Sun 27");
+  });
+
+  it("keeps an older picture with no words, on the left too", () => {
+    const { html } = older({ id: "b-side", type: "imageText", imageUrl: "https://example.org/a.jpg", alt: "Choir", heading: "", text: "", side: "left" });
+    expect(html).toContain('src="https://example.org/a.jpg"');
+  });
+
+  it("dates the email in the ministry's time zone", () => {
+    const head = { id: "b-head", type: "header", title: "Grace Church", showLogo: true, align: "left" };
+    const evening = { sentOn: new Date("2026-12-26T01:00:00Z") };
+    expect(older(head, { ...evening, timeZone: "America/New_York" }).html).toContain("December 25");
+    expect(older(head, { ...evening, timeZone: "UTC" }).html).toContain("December 26");
   });
 
   it("keeps every word on a dark background readable", () => {

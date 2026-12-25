@@ -121,8 +121,8 @@ it("creates forced-RLS tables with no IP, user agent, device or person columns, 
   expect(settings).toEqual({ s: true, since: false, d: false });
   const { rows: functions } = await fixture.admin.query(`select p.proname, p.prosecdef, p.proconfig::text as config, pg_get_functiondef(p.oid) as body,
     has_function_privilege('harvest_app',p.oid,'execute') as app, has_function_privilege('harvest_worker',p.oid,'execute') as worker, has_function_privilege('public',p.oid,'execute') as pub
-    from pg_proc p where p.proname in ('newsletter_click','newsletter_click_target','newsletter_click_report','newsletter_form_counts_clicks','newsletter_click_links_store','newsletter_purge_clicks','newsletter_delivery_authorize') order by p.proname`);
-  expect(functions.map((row) => row.proname)).toEqual(["newsletter_click", "newsletter_click_links_store", "newsletter_click_report", "newsletter_click_target", "newsletter_delivery_authorize", "newsletter_form_counts_clicks", "newsletter_purge_clicks"]);
+    from pg_proc p where p.proname in ('newsletter_click','newsletter_click_target','newsletter_click_report','newsletter_form_counts_clicks','newsletter_click_links_store','newsletter_purge_clicks','newsletter_delivery_authorize','newsletter_send_moment') order by p.proname`);
+  expect(functions.map((row) => row.proname)).toEqual(["newsletter_click", "newsletter_click_links_store", "newsletter_click_report", "newsletter_click_target", "newsletter_delivery_authorize", "newsletter_form_counts_clicks", "newsletter_purge_clicks", "newsletter_send_moment"]);
   for (const row of functions) {
     expect(row.prosecdef, row.proname).toBe(true);
     expect(row.config, row.proname).toContain("search_path=pg_catalog, pg_temp");
@@ -131,7 +131,7 @@ it("creates forced-RLS tables with no IP, user agent, device or person columns, 
   }
   const byName = Object.fromEntries(functions.map((row) => [row.proname, row]));
   for (const name of ["newsletter_click", "newsletter_click_target", "newsletter_click_report", "newsletter_form_counts_clicks"]) expect(byName[name], name).toMatchObject({ app: true, worker: false });
-  for (const name of ["newsletter_click_links_store", "newsletter_purge_clicks", "newsletter_delivery_authorize"]) expect(byName[name], name).toMatchObject({ app: false, worker: true });
+  for (const name of ["newsletter_click_links_store", "newsletter_purge_clicks", "newsletter_delivery_authorize", "newsletter_send_moment"]) expect(byName[name], name).toMatchObject({ app: false, worker: true });
   expect(byName.newsletter_click_report.body).toContain("access_role");
   // The application role cannot read or write click rows even inside its own ministry, nor pretend to be a definer.
   await expect(withTenant(fixture.db, people.owner, people.tenant, "newsletter:analytics", async (tx) => {

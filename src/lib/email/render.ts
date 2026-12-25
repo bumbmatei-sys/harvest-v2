@@ -2,12 +2,12 @@ import { sharedMessage } from "../../i18n/errors";
 import type { RichBlock, RichInline } from "../rich-text";
 import { emailColors as K } from "./email-theme-registry";
 import { defaultBrand, fontStacks, partOf, radiusPx, type EmailDocument } from "./blocks";
-import { buttonFill, contrast, deep, inkOn, onColor, readable, seen, shade, tint } from "./colour";
+import { buttonFill, buttonOn, contrast, deep, inkOn, onColor, readable, seen, shade, tint } from "./colour";
 import { httpsUrl, type AvatarColor, type Row } from "./schema";
 import type { EmailKit, Part } from "./kit";
 import { rowIconFiles, rowTiles } from "./rows";
 
-export { buttonFill, contrast, deep, inkOn, onColor, readable, seen, shade, tint };
+export { buttonFill, buttonOn, contrast, deep, inkOn, onColor, readable, seen, shade, tint };
 export { networkOf } from "./parts/social";
 
 export type RenderContext = { preheader?: string | null; firstName?: string; ministryName?: string; unsubscribe: string;
@@ -19,6 +19,8 @@ export type RenderContext = { preheader?: string | null; firstName?: string; min
   assetOrigin?: string;
   /** The day the email goes out, written beside the ministry's name. */
   sentOn?: Date;
+  /** The campaign's or ministry's time zone, in which that day is written. */
+  timeZone?: string;
   /** Send path only, when the ministry counts link clicks: maps a content link to its redirect address. Never applied to the unsubscribe or image addresses. */
   track?: (url: string) => string;
   /** Adds the footer line saying the ministry counts link clicks. */
@@ -30,6 +32,12 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&a
 const clamp = (hex: string, fallback: string) => /^#[0-9a-f]{6}$/i.test(hex) ? hex : fallback;
 
 /** Email-safe HTML: tables, inline styles, 600px, bulletproof buttons, https-only links and images, and an unsubscribe + address footer that no block can remove. */
+/** "December 25", in the given zone; a zone this runtime does not know falls back to its own. */
+function writtenDay(moment: Date, timeZone?: string) {
+  const format = (zone?: string) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: zone }).format(moment);
+  try { return format(timeZone); } catch { return format(); }
+}
+
 export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const unsubscribe = httpsUrl(context.unsubscribe);
   if (!unsubscribe || /[<>]/.test(unsubscribe)) throw new Error("NEWSLETTER_UNSUBSCRIBE_UNAVAILABLE");
@@ -44,7 +52,8 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const esc = (value: string) => escapeHtml(merge(value));
   const multiline = (value: string) => esc(value).replace(/\r?\n/g, "<br>");
   const radius = radiusPx[brand.buttonRadius] ?? 999;
-  const fill = buttonFill(primary), soft = tint(primary, 0.88), colorText = primary.toLowerCase() === K.templateBlue ? K.templateBlueText : readable(primary, K.white), linkText = readable(primary, tint(primary, 0.9));
+  // The giving bar is a shape without words, so it keeps the stricter rule.
+  const fill = buttonFill(primary), bar = seen(fill, K.white), soft = tint(primary, 0.88), colorText = primary.toLowerCase() === K.templateBlue ? K.templateBlueText : readable(primary, K.white), linkText = readable(primary, tint(primary, 0.9));
   const bgInk = inkOn(canvas, ink, K.white), bgMuted = inkOn(canvas, muted, bgInk), bgColorText = contrast(colorText, canvas) >= 4.5 ? colorText : contrast(primary, canvas) >= 4.5 ? primary : bgInk;
   /** A validated content link as it goes into the message: the redirect address when clicks are counted, otherwise unchanged. */
   const link = (value: string | undefined) => { const url = value ? httpsUrl(value) : null; return url ? context.track ? context.track(url) : url : null; };
@@ -61,11 +70,12 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const circle = (size: number, background: string, colour: string, words: string, classes = "") => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="${classes}" align="center" valign="middle" width="${size}" height="${size}" bgcolor="${background}" style="width:${size}px;height:${size}px;border-radius:${size / 2}px;background:${background};color:${colour};font-family:${font};font-size:${size > 40 ? 15 : 13}px;font-weight:700;text-align:center">${escapeHtml(words)}</td></tr></table>`;
 
   /** Outlook-safe button: a VML round rectangle for Outlook, a padded anchor everywhere else. */
-  function button(label: string, href: string, field?: string, align: "center" | "left" = "center"): Part {
+  /** `onCanvas` marks a button standing on the email's background, not on a card. */
+  function button(label: string, href: string, field?: string, align: "center" | "left" = "center", onCanvas = false): Part {
     // In the editor a button shows as soon as it has words, with or without its link.
     const url = link(href) ?? (context.editing ? "https://example.invalid/" : null), labelText = merge(label).trim();
     if (!url || !labelText) return { html: "", text: "" };
-    const solid = brand.buttonStyle === "solid", textColor = solid ? onColor(fill) : linkText, arc = Math.min(50, Math.round(radius / 0.44));
+    const solid = brand.buttonStyle === "solid", textColor = solid ? onColor(fill) : onCanvas && contrast(linkText, canvas) < 4.5 ? bgColorText : linkText, arc = Math.min(50, Math.round(radius / 0.44));
     const html = `<table role="presentation" class="em-btn" cellpadding="0" cellspacing="0" border="0"${align === "center" ? ' align="center"' : ""} width="260" style="width:260px;margin:${align === "center" ? "0 auto" : "0"}"><tr><td align="center"${solid ? ` bgcolor="${fill}"` : ""} class="${solid ? "em-button" : "em-line"}" style="border-radius:${radius}px;border:2px solid ${fill};background:${solid ? fill : "transparent"}">`
       + `<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeHtml(url)}" style="height:54px;v-text-anchor:middle;width:260px" arcsize="${arc}%" strokecolor="${fill}" ${solid ? `fillcolor="${fill}"` : 'filled="f"'}><w:anchorlock/><center style="color:${textColor};font-family:${font};font-size:16px;font-weight:bold">${escapeHtml(labelText)}</center></v:roundrect><![endif]-->`
       + `<!--[if !mso]><!--><a href="${escapeHtml(url)}" target="_blank" class="${solid ? "em-onfill" : "em-brand"}"${field ? edit(field) : ""} style="display:block;padding:14px 24px;font-family:${font};font-size:17px;line-height:22px;font-weight:600;color:${textColor};text-decoration:none;border-radius:${radius}px">${escapeHtml(labelText)}</a><!--<![endif]-->`
@@ -148,7 +158,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   }
 
   const kit: EmailKit = {
-    font, ink, muted, bgInk, bgMuted, bgColorText, primary, fill, colorText, soft, linkText, preview: Boolean(context.preview), editing: Boolean(context.editing), sentOn: context.sentOn ?? new Date(),
+    font, ink, muted, bgInk, bgMuted, bgColorText, primary, fill, bar, colorText, soft, linkText, preview: Boolean(context.preview), editing: Boolean(context.editing), sentDay: writtenDay(context.sentOn ?? new Date(), context.timeZone),
     afterCard: () => ["hero", "events", "facts", "articles", "prayer", "giving", "event", "imageText"].includes(kit.before ?? ""),
     merge, edit, esc, multiline, line, p, fullRow, table, card, button, link, source, pictureOf, asset, alt, image,
     logo: brand.logoUrl ? httpsUrl(brand.logoUrl) : null, initials, circle, person, rows: (items: readonly Row[], arrows: boolean) => rows(items, arrows, rowIconFiles), overPicture, rich,
@@ -172,12 +182,12 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const hidden = preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${canvas}">${escapeHtml(preheader)}</div>` : "";
   const darkSoft = shade(primary, K.darkCard, 0.7), brandNight = readable(primary, K.darkCard);
   // In dark, a button and the filled part of a bar must stand out from the dark surfaces and read the right way round.
-  const fillNight = seen(fill, K.darkBorder), markNight = seen(deep(primary), K.darkCanvas);
+  const fillNight = seen(fill, K.darkBorder), buttonNight = buttonOn(fill, K.darkCard), markNight = seen(deep(primary), K.darkCanvas);
   const css = `.em-night{display:none}@media only screen and (max-width:620px){.em-wrap{width:100%!important}.em-outer{padding-top:10px!important}.em-pad{padding-left:20px!important;padding-right:20px!important}.em-btn{width:100%!important}`
     + `.em-in{padding:24px 22px 26px!important}.em-h1{font-size:33px!important;line-height:36px!important}.em-title{font-size:40px!important;line-height:44px!important}.em-lead{font-size:21px!important}`
     + `.em-letter{padding-left:6px!important;padding-right:6px!important}.em-verse{font-size:35px!important;line-height:39px!important}.em-verse-pad{padding-left:26px!important;padding-right:26px!important}.em-verse-top{height:250px!important}.em-verse-box{height:340px!important}.em-verse-tall{height:400px!important}.em-verse-box-tall{height:430px!important}`
     + `.em-pic{height:226px!important}.em-pic-tall{height:270px!important}.em-big{height:330px!important}.em-play{height:190px!important}.em-quote-pad{padding:26px 22px 22px!important}.em-quote-text{font-size:23px!important;line-height:30px!important}.em-photo-big{height:210px!important}.em-photo-small{height:140px!important}.em-bleed{margin:0 -16px!important}.em-bleed img{border-radius:0!important}}`
-    + `@media (prefers-color-scheme:dark){.em-bg{background:${K.darkCanvas}!important}.em-card{background:${K.darkCard}!important;box-shadow:none!important}.em-ink{color:${K.darkInk}!important}.em-quote{background:${darkSoft}!important}.em-soft{background:${darkSoft}!important}.em-onsoft{color:${readable(primary, darkSoft)}!important}.em-rule{border-color:${K.darkBorder}!important}.em-track{background:${K.darkBorder}!important}.em-brand{color:${brandNight}!important}.em-kick{color:${shade(primary, K.white, 0.6)}!important}.em-line{border-color:${brandNight}!important}.em-muted{color:${K.darkMuted}!important}.em-fill{background:${fillNight}!important}.em-button{background:${fillNight}!important;border-color:${fillNight}!important}.em-onfill{color:${onColor(fillNight)}!important}.em-mark{background:${markNight}!important;color:${onColor(markNight)}!important}.em-day{display:none!important}.em-night{display:block!important}${(["blue", "green", "clay"] as const).map((color) => `.em-pa-${color}{background:${K.avatar[color].night}!important;color:${K.avatar[color].nightInk}!important}`).join("")}}`;
+    + `@media (prefers-color-scheme:dark){.em-bg{background:${K.darkCanvas}!important}.em-card{background:${K.darkCard}!important;box-shadow:none!important}.em-ink{color:${K.darkInk}!important}.em-quote{background:${darkSoft}!important}.em-soft{background:${darkSoft}!important}.em-onsoft{color:${readable(primary, darkSoft)}!important}.em-rule{border-color:${K.darkBorder}!important}.em-track{background:${K.darkBorder}!important}.em-brand{color:${brandNight}!important}.em-kick{color:${shade(primary, K.white, 0.6)}!important}.em-line{border-color:${brandNight}!important}.em-muted{color:${K.darkMuted}!important}.em-fill{background:${fillNight}!important}.em-button{background:${buttonNight}!important;border-color:${buttonNight}!important}.em-onfill{color:${onColor(buttonNight)}!important}.em-mark{background:${markNight}!important;color:${onColor(markNight)}!important}.em-day{display:none!important}.em-night{display:block!important}${(["blue", "green", "clay"] as const).map((color) => `.em-pa-${color}{background:${K.avatar[color].night}!important;color:${K.avatar[color].nightInk}!important}`).join("")}}`;
   const html = `<!doctype html><html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]--><style>${css}</style></head>`
     + `<body class="em-bg" style="margin:0;padding:0;background:${canvas}">${hidden}<table role="presentation" class="em-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${canvas}" style="background:${canvas}"><tr><td class="em-outer" align="center" style="padding:20px 16px 10px">`
     + `<table role="presentation" class="em-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;text-align:left">${rendered.map(p => p.html).join("")}${footerHtml}</table></td></tr></table></body></html>`;
