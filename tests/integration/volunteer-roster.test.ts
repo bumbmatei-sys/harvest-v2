@@ -175,6 +175,32 @@ it("calls a shift off: the people are told once, go on seeing it, and nothing el
   expect(await run(admin, { action: "assign", slotId: later.id, userId: admin })).toMatchObject({ warnings: [] });
 });
 
+it("deletes only a shift nobody answered, and reminds each person once, from staff or the team's leader", async () => {
+  const team = (await run(owner, { action: "role", name: "Lead team" })).id!;
+  await run(admin, { action: "volunteer", roleId: team, userId: third, startDate: day });
+  await f.admin.query("update volunteers set leader = true where tenant_id=$1 and role_id=$2 and user_id=$3", [tenant, team, third]);
+  const shift = await slot("Led shift", { roleId: team, needed: 3 }), empty = await slot("Delete me", { roleId: team }), history = await slot("Once held", { roleId: team });
+  await run(admin, { action: "assign", slotId: shift.id, userId: otherMember });
+  await expect(run(admin, { action: "delete", slotId: shift.id })).rejects.toMatchObject({ status: 409 });
+  await run(admin, { action: "delete", slotId: empty.id });
+  expect((await f.admin.query("select count(*)::int as n from volunteer_slots where id=$1", [empty.id])).rows[0].n).toBe(0);
+  // Someone was taken off it: their notice still points at it, so it is kept out of sight instead.
+  const held = await run(admin, { action: "assign", slotId: history.id, userId: member });
+  await run(admin, { action: "remove", slotId: history.id, assignmentId: held.id });
+  await run(admin, { action: "delete", slotId: history.id });
+  expect((await roster(admin)).slots.map(row => row.id)).not.toContain(history.id);
+
+  // Only staff or this team's leader; a member on another shift is neither.
+  await expect(run(member, { action: "reminder", slotId: shift.id, dueAt: `${day}T06:00:00Z` })).rejects.toMatchObject(missing);
+  expect(await run(third, { action: "reminder", slotId: shift.id, dueAt: `${day}T06:00:00Z` })).toMatchObject({ sent: true });
+  expect(await run(admin, { action: "reminder", slotId: shift.id, dueAt: `${day}T07:00:00Z` })).toMatchObject({ sent: false });
+  await run(admin, { action: "assign", slotId: shift.id, userId: member });
+  expect(await run(admin, { action: "reminder", slotId: shift.id, dueAt: `${day}T08:00:00Z` })).toMatchObject({ sent: true });
+  const count = await f.admin.query("select recipient_user_id, count(*)::int as n from crm_notifications where volunteer_slot_id=$1 and kind='volunteer_reminder' group by 1", [shift.id]);
+  expect(count.rows.map(row => row.n)).toEqual([1, 1]);
+  expect((await servingMine(f.db, third)).ministries.flatMap(item => item.teams).map(item => item.roleId)).toContain(team);
+});
+
 it("enforces the collaborator grant in roster row policies and the assignment operation", async () => {
   const manager = "roster-manager", reader = "roster-reader", noGrant = "roster-no-grant";
   await f.db.insert(users).values([manager, reader, noGrant].map(id => ({ id, name: id, email: `${id}@example.invalid` })));

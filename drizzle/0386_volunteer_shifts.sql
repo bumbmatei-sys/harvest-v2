@@ -1,4 +1,8 @@
--- A cancelled volunteer shift keeps who was on it; they are told in the app, by the database, with the leader's words on the shift. Number provisional.
+-- Volunteer shifts: a cancelled one keeps who was on it, who are told once in the app with the leader's words; an empty one is deleted; a reminder
+-- reaches a person once per shift, from staff or the team's leader; a yes that meets a full shift says so. Number provisional.
+-- Every role_id below is a volunteer team (volunteer_roles), never a member's access role: who may act is still decided by public.access_role
+-- inside the patched functions.
+ALTER TABLE "volunteer_invitations" ADD COLUMN "missed_slot_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL;--> statement-breakpoint
 ALTER TABLE "crm_notifications" DROP CONSTRAINT "crm_notification_kind";--> statement-breakpoint
 ALTER TABLE "crm_notifications" DROP CONSTRAINT "crm_notification_due_at";--> statement-breakpoint
 ALTER TABLE "volunteer_slots" ADD COLUMN "cancelled_at" timestamp with time zone;--> statement-breakpoint
@@ -35,6 +39,18 @@ BEGIN
       END IF;
       EXIT operation;
     END IF;
+    -- Deleting is only for a shift nobody is on and nobody has asked about. One that history still points at is cancelled, unseen.
+    IF p_action = 'delete' AND is_staff THEN
+      IF slot.service_id IS NOT NULL OR EXISTS (SELECT FROM public.volunteer_assignments WHERE tenant_id = p_tenant AND slot_id = slot.id)
+        OR EXISTS (SELECT FROM public.volunteer_requests WHERE tenant_id = p_tenant AND slot_id = slot.id AND state = 'pending') THEN
+        result := '{"outcome":"conflict"}'; EXIT operation; END IF;
+      BEGIN
+        DELETE FROM public.volunteer_slots WHERE tenant_id = p_tenant AND id = slot.id;
+      EXCEPTION WHEN foreign_key_violation THEN
+        UPDATE public.volunteer_slots SET cancelled_at = coalesce(cancelled_at, clock_timestamp()) WHERE tenant_id = p_tenant AND id = slot.id;
+      END;
+      EXIT operation;
+    END IF;
     -- Nothing else is done to a cancelled shift.
     IF slot.cancelled_at IS NOT NULL THEN result := '{"outcome":"conflict"}'; EXIT operation; END IF;
     IF p_action IN ('swap','decline') THEN
@@ -48,18 +64,54 @@ BEGIN
     ('public.serving_change(uuid,text,uuid,date)', $a$AND s.id = a.slot_id AND s.starts_at > clock_timestamp()
           RETURNING a.slot_id LOOP$a$, $b$AND s.id = a.slot_id AND s.starts_at > clock_timestamp() AND s.cancelled_at IS NULL
           RETURNING a.slot_id LOOP$b$),
-    ('public.serving_mine()', $a$'title', s.title,
+    ('public.serving_mine_all()', $a$'title', s.title,
           'startsAt'$a$, $b$'title', s.title, 'cancelled', s.cancelled_at IS NOT NULL, 'cancelMessage', s.cancel_message,
+          'leads', EXISTS (SELECT 1 FROM public.volunteers l WHERE l.tenant_id = tenant AND l.role_id = r.id AND (l.user_id = me.id OR l.account_id = me.id)
+            AND l.leader AND (l.end_date IS NULL OR l.end_date >= today)),
           'startsAt'$b$),
-    ('public.serving_confirm(uuid,uuid,timestamptz)', $a$WHERE a.tenant_id = p_tenant AND a.slot_id = p_slot AND a.user_id = actor;$a$,
+    ('public.serving_confirm_open(uuid,uuid,timestamptz)', $a$WHERE a.tenant_id = p_tenant AND a.slot_id = p_slot AND a.user_id = actor;$a$,
       $b$WHERE a.tenant_id = p_tenant AND a.slot_id = p_slot AND a.user_id = actor;
   IF EXISTS (SELECT 1 FROM public.volunteer_slots c WHERE c.tenant_id = p_tenant AND c.id = p_slot AND c.cancelled_at IS NOT NULL) THEN
     PERFORM public.serving_exit(previous); RETURN '{"outcome":"missing"}'; END IF;$b$),
-    ('public.service_for_volunteer(uuid,uuid)', $a$WHERE a.tenant_id = p_tenant AND s.service_id = p_service AND a.user_id = me.id AND s.starts_at > clock_timestamp()),$a$,
+    ('public.service_for_volunteer_open(uuid,uuid)', $a$WHERE a.tenant_id = p_tenant AND s.service_id = p_service AND a.user_id = me.id AND s.starts_at > clock_timestamp()),$a$,
       $b$WHERE a.tenant_id = p_tenant AND s.service_id = p_service AND a.user_id = me.id AND s.starts_at > clock_timestamp() AND s.cancelled_at IS NULL),$b$),
     -- A cancellation is always told, and belongs to the volunteers area like the other roster notices.
     ('public.notification_kind_locked(text)', $a$'volunteer_changed',$a$, $b$'volunteer_changed','volunteer_cancelled',$b$),
     ('public.notification_area_gate()', $a$'volunteer_changed','volunteer_reminder'$a$, $b$'volunteer_changed','volunteer_cancelled','volunteer_reminder'$b$)
+,
+    ('public.volunteer_change(uuid,text,uuid,text,uuid,timestamptz)', $a$IF p_action = 'reminder' AND is_staff AND p_due IS NOT NULL$a$,
+      $b$IF p_action = 'reminder' AND (is_staff OR EXISTS (SELECT FROM public.volunteers l WHERE l.tenant_id = p_tenant AND l.role_id = slot.role_id
+        AND coalesce(l.user_id, l.account_id) = actor AND l.leader AND (l.end_date IS NULL OR l.end_date >= slot.service_date))) AND p_due IS NOT NULL$b$),
+    -- Never twice for the same shift and person, whenever it was sent before.
+    ('public.volunteer_change(uuid,text,uuid,text,uuid,timestamptz)', $a$SELECT p_tenant, a.user_id, actor, 'volunteer_reminder', slot.id, p_due FROM public.volunteer_assignments a
+        WHERE a.tenant_id = p_tenant AND a.slot_id = slot.id AND a.user_id IS NOT NULL$a$,
+      $b$SELECT p_tenant, a.user_id, actor, 'volunteer_reminder', slot.id, p_due FROM public.volunteer_assignments a
+        WHERE a.tenant_id = p_tenant AND a.slot_id = slot.id AND a.user_id IS NOT NULL
+          AND NOT EXISTS (SELECT FROM public.crm_notifications n WHERE n.tenant_id = p_tenant AND n.volunteer_slot_id = slot.id
+            AND n.recipient_user_id = a.user_id AND n.kind = 'volunteer_reminder')$b$),
+    ('public.volunteer_change(uuid,text,uuid,text,uuid,timestamptz)', $a$ON CONFLICT (tenant_id,volunteer_slot_id,recipient_user_id,due_at) WHERE kind = 'volunteer_reminder' DO NOTHING;$a$,
+      $b$ON CONFLICT (tenant_id,volunteer_slot_id,recipient_user_id,due_at) WHERE kind = 'volunteer_reminder' DO NOTHING;
+      result := jsonb_build_object('outcome', 'ok', 'sent', FOUND);$b$),
+    ('public.serving_respond_open(uuid,text,boolean)', $a$got jsonb := '[]';$a$, $b$got jsonb := '[]'; missed uuid[] := '{}';$b$),
+    ('public.serving_respond_open(uuid,text,boolean)', $a$got := got || to_jsonb(slot.id);
+        END IF;$a$, $b$got := got || to_jsonb(slot.id);
+        ELSIF NOT EXISTS (SELECT 1 FROM public.volunteer_assignments a WHERE a.tenant_id = tenant AND a.slot_id = slot.id AND a.user_id = me.id) THEN
+          missed := missed || slot.id;
+        END IF;$b$),
+    ('public.serving_respond_open(uuid,text,boolean)', $a$result := jsonb_build_object('outcome', 'ok', 'tenantId', tenant, 'roleId', invitation.role_id, 'slotIds', got);$a$,
+      $b$result := jsonb_build_object('outcome', 'ok', 'tenantId', tenant, 'roleId', invitation.role_id, 'slotIds', got);
+      IF cardinality(missed) > 0 THEN
+        UPDATE public.volunteer_invitations SET missed_slot_ids = missed WHERE tenant_id = tenant AND id = p_invitation;
+        result := result || jsonb_build_object(
+          'full', (SELECT jsonb_agg(jsonb_build_object('slotId', s.id, 'title', s.title, 'startsAt', s.starts_at, 'endsAt', s.ends_at) ORDER BY s.starts_at, s.id)
+            FROM public.volunteer_slots s WHERE s.tenant_id = tenant AND s.id = ANY(missed)),
+          'open', coalesce((SELECT jsonb_agg(jsonb_build_object('slotId', s.id, 'title', s.title, 'startsAt', s.starts_at, 'endsAt', s.ends_at) ORDER BY s.starts_at, s.id)
+            FROM (SELECT * FROM public.volunteer_slots x WHERE x.tenant_id = tenant AND x.role_id = invitation.role_id AND x.starts_at > clock_timestamp()
+              AND public.volunteer_slot_active(x)
+              AND (SELECT count(*) FROM public.volunteer_assignments a WHERE a.tenant_id = tenant AND a.slot_id = x.id) < x.needed
+              AND NOT EXISTS (SELECT 1 FROM public.volunteer_assignments a WHERE a.tenant_id = tenant AND a.slot_id = x.id AND a.user_id = me.id)
+              ORDER BY x.starts_at, x.id LIMIT 5) s), '[]'::jsonb));
+      END IF;$b$)
   ) AS s(fn, anchor, wanted) LOOP
     definition := pg_catalog.pg_get_functiondef(step.fn::regprocedure);
     IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, step.anchor, '')) <> pg_catalog.length(step.anchor) THEN

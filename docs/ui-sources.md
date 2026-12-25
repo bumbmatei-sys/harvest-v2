@@ -2237,3 +2237,7 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 ## Public sheet header (public page drawings, 24 Dec 2026)
 
 `src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.
+
+## Missing screens: volunteer shifts (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. The shift menu is the shared `DropdownMenu` and shift sheet; cancelling uses the shared phone sheet (a dialog on a computer) with `PersonRow` and `Textarea`, deleting the shared `ConfirmDialog`; "Duplicate" opens the shared quick-create shift sheet filled from the shift. The cancelled state is the shared `Badge`. The full-shift note on Serving (taken from the parked `claude/u07-handoffs` work) is the shared `Card` and `Button`.

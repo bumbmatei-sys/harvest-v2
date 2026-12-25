@@ -40,13 +40,15 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const t = useTranslations("Volunteers"), format = useFormatter(), request = useRequest(), router = useRouter();
   const base = `/workspaces/${tenantId}/volunteers`, api = `/api/workspaces/${tenantId}/volunteers`;
   const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<"list" | "week">("view", "list", ["list", "week"]);
-  const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null);
+  const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null), [copying, setCopying] = useState<RosterSlot | null>(null);
 
   const act: RosterAct = async (body, done) => {
-    const result = await request<{ warnings?: RosterWarning[] }>(api, { method: "POST", body });
+    const result = await request<{ warnings?: RosterWarning[]; sent?: boolean }>(api, { method: "POST", body });
     if (!result.ok) { notify.error(result.status === 409 ? t(`errors.${conflictKey(result.details?.code)}`) : result.error); return false; }
     const warning = result.data.warnings?.[0];
-    if (warning) notify.info(t("warned", { warning: t(`warnings.${warning}`) })); else notify.success(done ?? t("saved"));
+    // A reminder goes once per shift and person: said plainly when nobody was left to tell.
+    if (result.data.sent === false) notify.info(t("shift.reminderAlready"));
+    else if (warning) notify.info(t("warned", { warning: t(`warnings.${warning}`) })); else notify.success(done ?? t("saved"));
     router.refresh();
     return true;
   };
@@ -117,13 +119,13 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
     </div>
 
     {tab === "rota" && <RotaView context={context} days={slotsByDay(shown)} view={view} from={range.from} filtered={Boolean(query.trim())} onClearSearch={() => setQuery("")}
-      onCreate={manage ? () => setCreating("shift") : undefined} onEdit={setEditing} />}
+      onCreate={manage ? () => setCreating("shift") : undefined} onEdit={setEditing} onDuplicate={setCopying} />}
     {tab === "teams" && <TeamsView context={context} query={query} onClearSearch={() => setQuery("")} onCreate={manage ? () => setCreating("role") : undefined} />}
     {tab === "requests" && manage && <RequestsView context={context} />}
     {tab === "availability" && <AvailabilityView context={context} month={range.from} />}
 
-    {manage && <ShiftDialog key={editing?.id ?? "new"} open={creating === "shift" || editing !== null} onOpenChange={(open) => { if (!open) { setCreating(null); setEditing(null); } }}
-      slot={editing} roles={activeRoles} day={day >= range.from && day <= range.to ? day : range.from} timeZone={timeZone} act={act} />}
+    {manage && <ShiftDialog key={editing?.id ?? (copying ? `copy-${copying.id}` : "new")} open={creating === "shift" || editing !== null || copying !== null} onOpenChange={(open) => { if (!open) { setCreating(null); setEditing(null); setCopying(null); } }}
+      slot={editing} copy={copying} roles={activeRoles} day={day >= range.from && day <= range.to ? day : range.from} timeZone={timeZone} act={act} />}
     {manage && <RoleDialog open={creating === "role"} onOpenChange={(open) => { if (!open) setCreating(null); }} role={null} context={context} />}
   </PhoneListHead>;
 }

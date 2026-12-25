@@ -50,14 +50,16 @@ const commandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("reminder"), slotId: uuid, dueAt: time }),
   // Calls a shift off: the people on it are told, with the message if one was written.
   z.strictObject({ action: z.literal("cancel"), slotId: uuid, message: z.string().trim().max(500).default("") }),
+  // Only for a shift nobody is on or has asked about.
+  z.strictObject({ action: z.literal("delete"), slotId: uuid }),
 ]);
 
-type RosterAction = { outcome: string; id?: string; warnings?: ("unavailable" | "double_booked")[]; counts?: Record<string, number> };
+type RosterAction = { outcome: string; /** A reminder: whether anyone who had none got one. */ sent?: boolean; id?: string; warnings?: ("unavailable" | "double_booked")[]; counts?: Record<string, number> };
 
 const rosterOperationFields = {
   assign: ["assignments"], remove: ["assignments", "requestState"],
   decline: ["requests"], approve: ["requestState", "assignments"],
-  reject: ["requestState"], withdraw: ["requestState"], reminder: ["reminders"], cancel: ["cancelledAt", "cancelMessage"],
+  reject: ["requestState"], withdraw: ["requestState"], reminder: ["reminders"], cancel: ["cancelledAt", "cancelMessage"], delete: ["shift"],
 };
 
 /** A member's records and an invited person's (no membership) name the same account. */
@@ -164,7 +166,8 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
 export function changeVolunteerRoster(db: Database, actor: string, tenant: string, raw: unknown) {
   const input = commandInput.parse(raw);
   // Everything else manages the roster. A person's own "can't serve" and away dates stay theirs; the database checks whose they are.
-  const staffAction = !["decline", "withdraw", "availability"].includes(input.action);
+  // A reminder may also come from the team's leader; the database decides.
+  const staffAction = !["decline", "withdraw", "availability", "reminder"].includes(input.action);
   return inRoster(db, actor, tenant, async (tx, scope) => {
     // Use the same lock as the assignment definer so role, availability and slot edits serialize with assignments.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${scope}, 0))`);

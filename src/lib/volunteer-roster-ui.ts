@@ -10,6 +10,8 @@ export type RosterVolunteer = { id: string; roleId: string; userId: string | nul
 /** GET /api/workspaces/{tenantId}/volunteers. `volunteers` (the role directory) is only sent to staff. */
 export type Roster = { roles: RosterRole[]; slots: RosterSlot[]; assignments: RosterAssignment[]; requests: RosterRequest[]; availability: RosterAvailability[]; volunteers?: RosterVolunteer[] };
 export type RosterRange = { from: string; to: string };
+/** The roster as the screens read it, times as text as the API sends them: a page that passes the server's own dates on would break every sort by time. */
+export const plainRoster = (roster: unknown): Roster => JSON.parse(JSON.stringify(roster)) as Roster;
 /** Display names the page may show: members by user id, CRM people by contact id. Missing entries show initials and "Volunteer". */
 export type RosterNames = { users: Record<string, string>; contacts: Record<string, string> };
 

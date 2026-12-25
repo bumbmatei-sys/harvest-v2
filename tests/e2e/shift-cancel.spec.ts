@@ -29,6 +29,8 @@ async function shot(page: Page, name: string, open: () => Promise<void>) {
   }
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
+  // Nothing stays open for the next step.
+  await page.reload();
 }
 
 test("a leader sends a reminder and calls a shift off; the person on it is told and still sees it", async ({ page, browser }) => {
@@ -47,9 +49,9 @@ test("a leader sends a reminder and calls a shift off; the person on it is told 
       expect(response.ok(), await response.text()).toBe(true);
       return await response.json() as { id: string };
     };
+    expect((await person.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Maria Ochoa", locale: null, cityRegion: null } })).ok()).toBe(true);
     const roleId = (await post({ action: "role", name: "Welcome team" })).id;
-    const members = await (await page.request.get(`${api}/members`)).json() as { members?: { userId: string; email: string }[] } | { userId: string; email: string }[];
-    const userId = (Array.isArray(members) ? members : members.members!).find((item) => item.email === email)!.userId;
+    const userId = (await (await person.request.get("/api/auth/get-session")).json() as { user: { id: string } }).user.id;
     const starts = new Date(Date.now() + 3 * 86_400_000);
     starts.setUTCHours(10, 0, 0, 0);
     const slotId = (await post({ action: "slot", roleId, title: "Sunday welcome", needed: 3, startsAt: starts.toISOString(), endsAt: new Date(starts.getTime() + 5_400_000).toISOString() })).id;
@@ -58,8 +60,11 @@ test("a leader sends a reminder and calls a shift off; the person on it is told 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/workspaces/${tenant}/volunteers?day=${starts.toISOString().slice(0, 10)}`);
     const openShift = async () => {
-      await page.locator('[data-shift-row="Sunday welcome"]').getByRole("button", { name: "Sunday welcome" }).click();
-      await expect(page.locator("[data-shift-sheet]")).toBeVisible();
+      // A tap before the screen is live does nothing, so it is tried until the sheet is there.
+      await expect(async () => {
+        await page.getByRole("button", { name: "Sunday welcome", exact: true }).first().click({ timeout: 2_000 });
+        await expect(page.locator("[data-shift-sheet]")).toBeVisible({ timeout: 3_000 });
+      }).toPass({ timeout: 60_000 });
     };
     const openMenu = async () => {
       await openShift();
@@ -75,16 +80,29 @@ test("a leader sends a reminder and calls a shift off; the person on it is told 
     const openCancel = async () => {
       await openMenu();
       await control("Cancel shift").click();
-      await expect(page.getByRole("alertdialog")).toContainText("1 person gets a notice in the app.");
+      await expect(page.locator("[data-cancel-shift]")).toContainText("Maria gets a notice in the app.");
     };
     await shot(page, "cancel-sheet", openCancel);
     await openCancel();
-    const dialog = page.getByRole("alertdialog");
+    const dialog = page.locator("[data-cancel-shift]");
     await dialog.getByLabel("Message Optional").fill("The hall is closed this week.");
     await dialog.getByRole("button", { name: "Cancel shift" }).click();
     await expect(page.getByText("Shift cancelled")).toBeVisible();
     await page.reload();
     await shot(page, "shift-cancelled", openShift);
+
+    // A shift nobody answered is deleted, not cancelled.
+    await post({ action: "slot", roleId, title: "Nobody yet", needed: 1, startsAt: starts.toISOString(), endsAt: new Date(starts.getTime() + 3_600_000).toISOString() });
+    await page.reload();
+    await expect(async () => {
+      await page.getByRole("button", { name: "Nobody yet", exact: true }).first().click({ timeout: 2_000 });
+      await expect(page.locator("[data-shift-sheet]")).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+    await page.locator("[data-shift-sheet]").getByRole("button", { name: "More actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Cancel shift" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Delete shift" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete shift" }).click();
+    await expect(page.getByRole("button", { name: "Nobody yet", exact: true })).toHaveCount(0);
 
     // The person: told in the ministry's bell, and the shift stays on Serving with the leader's words and no answer to give.
     const notices = await (await person.request.get(`${api}/notifications`)).json() as { items: { kind: string; subject: string }[] };
@@ -92,7 +110,10 @@ test("a leader sends a reminder and calls a shift off; the person on it is told 
     expect(notices.items.map((item) => item.kind)).not.toContain("volunteer_reminder");
     await person.goto("/account/serving");
     const openRow = async () => {
-      await person.getByTestId("serving-row").filter({ hasText: "Welcome team" }).getByRole("button").first().click();
+      await expect(async () => {
+        await person.getByTestId("serving-row").filter({ hasText: "Welcome team" }).first().click({ timeout: 2_000 });
+        await expect(person.locator("[data-serving-cancelled]")).toBeVisible({ timeout: 3_000 });
+      }).toPass({ timeout: 60_000 });
       await expect(person.locator("[data-serving-cancelled]")).toContainText("The hall is closed this week.");
       await expect(person.getByRole("button", { name: "Can't serve" })).toHaveCount(0);
     };
