@@ -32,18 +32,7 @@
   "AppSignInPage": {
     "couldNotSendYourCode": "Could not send your code.",
     "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
-    "checkYourCodeAndTryAgain": "Check your code and try again.",
-    "harvest": "Harvest",
-    "signInToHarvest": "Sign in to Harvest",
-    "emailAddress": "Email address",
-    "codeSentTo": "Code sent to",
-    "sixDigitCode": "Six-digit code",
-    "pleaseWait": "Please wait…",
-    "signIn": "Sign in",
-    "sendSignInCode": "Send sign-in code",
-    "didntGetIt": "Didn't get it?",
-    "resendCode": "Resend code",
-    "changeEmail": "Change email"
+    "checkYourCodeAndTryAgain": "Check your code and try again."
   },
   "AppWorkspacesContactsPage": {
     "allContacts": "All contacts",
@@ -18669,20 +18658,8 @@
       }
     },
     "email": {
-      "title": "What is your email?",
-      "lead": "We send you a code. No password.",
-      "label": "Email address",
       "sendFailed": "We couldn’t send the code. Please try again.",
       "connectionFailed": "Could not connect. Please try again."
-    },
-    "verify": {
-      "title": "Check your email",
-      "lead": "We sent a code to {email}",
-      "label": "Six-digit code",
-      "invalid": "That code is wrong or too old. Try again or ask for a new one.",
-      "resend": "New code",
-      "resendIn": "New code in {n} s",
-      "different": "Change email"
     },
     "profile": {
       "title": "Tell us who you are",
@@ -20277,5 +20254,24 @@
     "accounts": "Accounts",
     "finished": "Profile finished",
     "skipped": "Profile skipped"
+  },
+  "SignInSteps": {
+    "brand": "Harvest",
+    "welcome": "Welcome to Harvest",
+    "lead": "Enter your email. We send you a code, so there is no password to remember.",
+    "emailLabel": "Email address",
+    "continue": "Continue",
+    "pleaseWait": "Please wait…",
+    "back": "Go back",
+    "codeTitle": "Check your email",
+    "sentTo": "We sent a code to <b>{email}</b>",
+    "codeLabel": "Six-digit code",
+    "resendIn": "New code in {n} s",
+    "resend": "Send a new code",
+    "changeEmail": "Change email",
+    "tryAgain": "Try again",
+    "verse": "Let your light so shine before men, that they may see your good works.",
+    "verseReference": "Matthew 5:16",
+    "invalidCode": "That code is wrong or too old. Try again or ask for a new one."
   }
 }

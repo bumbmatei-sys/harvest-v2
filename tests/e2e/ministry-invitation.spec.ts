@@ -127,7 +127,7 @@ test("a signed-out visitor is signed in and brought back to the invitation", asy
     expect(sent.filter((url) => url.includes(tokenOf(acceptUrl)))).toEqual([]);
 
     await v.getByLabel("Email address", { exact: true }).fill(email);
-    await v.getByRole("button", { name: "Send sign-in code", exact: true }).click();
+    await v.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(v.getByLabel("Six-digit code", { exact: true })).toBeVisible();
     let code = "";
     await expect.poll(async () => {

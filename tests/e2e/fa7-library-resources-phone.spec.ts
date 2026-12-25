@@ -216,7 +216,7 @@ test("signing in removes other people's offline copies", async ({ browser }) => 
   await page.goto("/sign-in?personal=1");
   await page.evaluate(async () => { await (await caches.open("harvest-downloads-earlier-person")).put("/offline-files/old", new Response("old")); });
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   let code = "";
   await expect.poll(async () => {
     const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);

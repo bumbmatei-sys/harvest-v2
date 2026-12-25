@@ -22,7 +22,7 @@ async function visitor(browser: Browser, errors: string[], email: string) {
 /** The sign-in page itself, as a person uses it: the address they came from is kept by the page, not by the test. */
 async function signInHere(page: Page, email: string) {
   await page.getByLabel("Email address", { exact: true }).fill(email);
-  await page.getByRole("button", { name: "Send sign-in code", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByLabel("Six-digit code", { exact: true })).toBeVisible();
   let code = "";
   await expect.poll(async () => {

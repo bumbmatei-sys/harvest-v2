@@ -18,39 +18,38 @@ test("email code → session → workspace persistence → sign out", async ({ p
   await expect(page).toHaveURL(/\/sign-in$/);
   expect((await request.post("/api/workspaces", { headers: { origin: "http://127.0.0.1:3100" }, data: { audience: "church", name: "Unauthorized" } })).status()).toBe(401);
   expect((await request.post("/api/auth/sign-in/email", { data: { email: "test@example.test", password: "unused" } })).status()).toBe(404);
-  await expect(page.getByRole("heading", { name: "Sign in to Harvest" })).toBeVisible();
-  // The Send button is disabled until the page has hydrated and then fades to its enabled colour: scan the settled button, or axe measures a colour half way
-  // through the fade (4.42:1 on a slow runner). Nothing in the axe rules is relaxed.
-  await expect(page.getByRole("button", { name: "Send sign-in code" })).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Welcome to Harvest" })).toBeVisible();
+  // The email field is disabled until the page has hydrated: scan the settled page, or axe measures a colour half way through a fade. Nothing in the axe
+  // rules is relaxed. Continue waits for an email.
+  await expect(page.getByLabel("Email address")).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeDisabled();
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("sign-in.png"), fullPage: true });
   const email = `browser-${Date.now()}@example.test`;
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByLabel("Six-digit code")).toBeVisible();
   const codeField = page.getByRole("textbox", { name: "Six-digit code", exact: true });
   const slots = page.locator('[data-slot="input-otp-slot"]');
-  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
   await expect(slots).toHaveCount(6);
   await expect(codeField).toHaveAttribute("inputmode", "numeric");
   await expect(codeField).toHaveAttribute("autocomplete", "one-time-code");
   await expect(codeField).toHaveAttribute("maxlength", "6");
-  await expect(signIn).toBeDisabled();
-  await page.getByText("Six-digit code", { exact: true }).click();
+  // No button on the code step: the sixth digit signs in on its own.
+  await expect(page.getByRole("button", { name: /^Sign in/ })).toHaveCount(0);
+  await codeField.click();
   await expect(codeField).toBeFocused();
   await codeField.pressSequentially("abc!");
   await expect(codeField).toHaveValue("");
   await codeField.pressSequentially("12345");
   await expect(codeField).toHaveValue("12345");
-  await expect(signIn).toBeDisabled();
   await codeField.press("Backspace");
   await expect(codeField).toHaveValue("1234");
-  // The sixth digit signs in by itself (decision G8): this guess is wrong, so the error shows without a click; Sign in stays.
+  // The sixth digit signs in by itself (decision G8): this guess is wrong, so the error shows without a click.
   await codeField.pressSequentially("56");
   await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
   await expect(codeField).toHaveValue("123456");
-  await expect(signIn).toBeEnabled();
   // Clear the way a person does: focus (a disabled field loses it while the request runs), then Backspace. fill() is not a single keystroke here.
   await codeField.focus();
   for (let i = 0; i < 6; i += 1) await codeField.press("Backspace");
@@ -72,15 +71,12 @@ test("email code → session → workspace persistence → sign out", async ({ p
   }).toBe(6);
   const wrongCode = `${code[0] === "0" ? "1" : "0"}${code.slice(1)}`;
   await codeField.fill(wrongCode);
-  await signIn.click();
   await expect(codeField).toHaveAttribute("aria-invalid", "true");
   await expect(codeField).toHaveAttribute("aria-describedby", /sign-in-error/);
   await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
   await expect(page.locator('[data-slot="input-otp-slot"][aria-invalid="true"]')).toHaveCount(6);
-  // The submit button is disabled (50% opacity) while the request runs, then fades
-  // back; scan once it has settled, or axe measures a half-transparent button.
-  await expect(signIn).toBeEnabled();
-  await expect.poll(() => signIn.evaluate((button) => getComputedStyle(button).opacity)).toBe("1");
+  // The fields are disabled while the check runs; scan once they are back, or axe measures half-transparent boxes.
+  await expect(codeField).toBeEnabled();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("sign-in-code-error.png"), fullPage: true });
   // Focus before clearing: InputOTP selects its last slot when focus returns.
@@ -137,20 +133,23 @@ test("resend cooldown keeps the code usable and change email resets the step", a
   await page.goto("/sign-in");
   const email = `browser-options-${Date.now()}@example.test`;
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   const codeField = page.getByRole("textbox", { name: "Six-digit code", exact: true });
   await expect(codeField).toBeVisible();
   // During the code step the email is shown as text, not as an editable field.
   await expect(page.getByLabel("Email address")).toHaveCount(0);
   await codeField.fill("123456");
-  await page.getByRole("button", { name: "Resend code" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("Please wait before requesting another code");
+  // A new code can be asked for after a minute; until then the line says how long, and the typed code is kept.
+  await expect(page.getByRole("button", { name: /^New code in \d+ s$/ })).toBeDisabled();
   await expect(codeField).toHaveValue("123456");
-  await expect(codeField).toHaveAttribute("aria-invalid", "false");
   await page.getByRole("button", { name: "Change email" }).click();
   await expect(codeField).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("status")).toHaveCount(0);
   await expect(page.getByLabel("Email address")).toBeEditable();
-  await expect(page.getByRole("button", { name: "Send sign-in code" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+  // Asking again at once is refused by the server, and the email stays.
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Please wait before requesting another code");
+  await expect(page.getByLabel("Email address")).toHaveValue(email);
 });

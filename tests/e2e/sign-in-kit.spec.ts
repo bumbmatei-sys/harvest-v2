@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
+import { settleForAxe } from "./helpers/settle";
 
 // The sign-in page on phone and desktop, in light and dark: the email step, the code step, Change email, the resend cooldown, the sixth digit signing
 // in on its own, and the connection error. ADR 0002: no real email; the code is read from the test mailbox.
@@ -38,22 +39,25 @@ for (const device of devices) {
       test("requests a code, shows the code step with the email on one line, and Change email goes back", async ({ page }, testInfo) => {
         await page.goto("/sign-in");
         const email = uniqueEmail("request");
-        await expect(page.getByRole("heading", { name: "Sign in to Harvest" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Welcome to Harvest" })).toBeVisible();
         // The page follows the device theme; there is no Day/Night control.
         await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
         await expect(page.getByRole("button", { name: /day|night|theme/i })).toHaveCount(0);
         await page.getByLabel("Email address").fill(email);
         await page.screenshot({ path: testInfo.outputPath(`${device.name}-${colorScheme}-email-step.png`), fullPage: true });
+        await settleForAxe(page);
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-        await page.getByRole("button", { name: "Send sign-in code" }).click();
+        await page.getByRole("button", { name: "Continue", exact: true }).click();
         await expect(page.getByRole("textbox", { name: "Six-digit code", exact: true })).toBeVisible({ timeout: 20_000 });
-        await expect(page.getByText("Code sent to", { exact: false })).toContainText(email);
+        await expect(page.getByText("We sent a code to", { exact: false })).toContainText(email);
         // The email is shown, not edited, during the code step.
         await expect(page.getByLabel("Email address")).toHaveCount(0);
-        await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
-        await expect(page.getByRole("button", { name: "Resend code" })).toBeEnabled();
+        // No button on the code step; a new code can be asked for after a minute.
+        await expect(page.getByRole("button", { name: /^Sign in/ })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: /^New code in \d+ s$/ })).toBeDisabled();
         await expect(page.locator('[data-slot="input-otp-slot"]')).toHaveCount(6);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await settleForAxe(page);
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
         await page.screenshot({ path: testInfo.outputPath(`${device.name}-${colorScheme}-code-step.png`), fullPage: true });
         await page.getByRole("button", { name: "Change email" }).click();
@@ -67,7 +71,7 @@ for (const device of devices) {
         await page.goto("/sign-in");
         const email = uniqueEmail("autosubmit");
         await page.getByLabel("Email address").fill(email);
-        await page.getByRole("button", { name: "Send sign-in code" }).click();
+        await page.getByRole("button", { name: "Continue", exact: true }).click();
         const codeField = page.getByRole("textbox", { name: "Six-digit code", exact: true });
         await expect(codeField).toBeVisible({ timeout: 20_000 });
         const code = await mailedCode(email);
@@ -75,11 +79,10 @@ for (const device of devices) {
         await codeField.pressSequentially(wrong.slice(0, 5));
         // Five digits do not submit.
         await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
-        await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
         await codeField.pressSequentially(wrong.slice(5));
         await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
         await expect(codeField).toHaveAttribute("aria-invalid", "true");
-        await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+        await expect(codeField).toBeEnabled();
         await codeField.focus();
         for (let i = 0; i < 6; i += 1) await codeField.press("Backspace");
         await codeField.pressSequentially(code);
@@ -87,18 +90,19 @@ for (const device of devices) {
         await expect(page).toHaveURL(/\/account\/onboarding$/);
       });
 
-      test("resend inside the 60-second cooldown keeps the code and says to wait", async ({ page }) => {
+      test("a new code waits a minute, then can be sent", async ({ page }) => {
+        await page.clock.install();
         await page.goto("/sign-in");
         const email = uniqueEmail("cooldown");
         await page.getByLabel("Email address").fill(email);
-        await page.getByRole("button", { name: "Send sign-in code" }).click();
+        await page.getByRole("button", { name: "Continue", exact: true }).click();
         const codeField = page.getByRole("textbox", { name: "Six-digit code", exact: true });
         await expect(codeField).toBeVisible({ timeout: 20_000 });
         await codeField.pressSequentially("12345");
-        await page.getByRole("button", { name: "Resend code" }).click();
-        await expect(page.getByRole("main").getByRole("alert")).toContainText("Please wait before requesting another code");
+        await expect(page.getByRole("button", { name: /^New code in \d+ s$/ })).toBeDisabled();
+        await page.clock.fastForward(61_000);
+        await expect(page.getByRole("button", { name: "Send a new code" })).toBeEnabled();
         await expect(codeField).toHaveValue("12345");
-        await expect(codeField).toHaveAttribute("aria-invalid", "false");
       });
 
       test("an unreachable server keeps the email and shows the connection message, then a retry works", async ({ page }) => {
@@ -107,12 +111,12 @@ for (const device of devices) {
         await page.getByLabel("Email address").fill(email);
         // The request never reaches the server, so no rate-limit slot is used.
         await page.route("**/email-otp/send-verification-otp", (route) => route.abort());
-        await page.getByRole("button", { name: "Send sign-in code" }).click();
+        await page.getByRole("button", { name: "Continue", exact: true }).click();
         await expect(page.getByRole("main").getByRole("alert")).toContainText("Could not connect. Please try again.");
         await expect(page.getByLabel("Email address")).toHaveValue(email);
         await expect(page.getByRole("textbox", { name: "Six-digit code", exact: true })).toHaveCount(0);
         await page.unroute("**/email-otp/send-verification-otp");
-        await page.getByRole("button", { name: "Send sign-in code" }).click();
+        await page.getByRole("button", { name: "Continue", exact: true }).click();
         await expect(page.getByRole("textbox", { name: "Six-digit code", exact: true })).toBeVisible({ timeout: 20_000 });
       });
 
@@ -121,15 +125,15 @@ for (const device of devices) {
           await page.goto("/sign-in");
           const email = page.getByLabel("Email address");
           await expect(email).toBeEnabled();
-          const send = page.getByRole("button", { name: "Send sign-in code" });
+          const send = page.getByRole("button", { name: "Continue", exact: true });
           for (const locator of [email, send]) expect((await locator.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
           await email.fill(uniqueEmail("phone"));
           await send.click();
           await expect(page.getByRole("textbox", { name: "Six-digit code", exact: true })).toBeVisible({ timeout: 20_000 });
           const slot = page.locator('[data-slot="input-otp-slot"]').first();
           const changeButton = page.getByRole("button", { name: "Change email" });
-          const resend = page.getByRole("button", { name: "Resend code" });
-          for (const locator of [slot, changeButton, resend, page.getByRole("button", { name: "Sign in", exact: true })]) {
+          const resend = page.getByRole("button", { name: /^New code in/ });
+          for (const locator of [slot, changeButton, resend]) {
             const box = await locator.boundingBox();
             expect(box?.height ?? 0, "height").toBeGreaterThanOrEqual(44);
           }

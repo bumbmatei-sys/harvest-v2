@@ -23,6 +23,7 @@ import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, 
 import { cn } from "@/lib/utils";
 import { firstRunKey } from "@/lib/first-run-storage";
 import { PlanCards } from "./plan-step";
+import { SignInSteps } from "@/components/sign-in/sign-in-steps";
 import type { BillingInterval } from "@/lib/plan-catalog";
 import { resumeSteps, type Resume, type WishPlan } from "@/lib/onboarding-store";
 import { StepPicture, type Picture } from "./step-picture";
@@ -86,12 +87,12 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   const [ready, setReady] = useState(false), [signedIn, setSignedIn] = useState(start !== "welcome");
   // Whose typed text this is, once someone is signed in.
   const owner = useRef(userId ?? null);
-  const [code, setCode] = useState(""), [invalid, setInvalid] = useState(false), [resendAt, setResendAt] = useState(0), [now, setNow] = useState(() => Date.now());
+  const [code, setCode] = useState(""), [invalid, setInvalid] = useState(false), [resendAt, setResendAt] = useState(0);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null);
   const [address, setAddress] = useState<{ open: boolean; available: boolean; handle: string } | null>(null);
   const logoUrl = useMemo(() => logo ? URL.createObjectURL(logo) : "", [logo]);
   useEffect(() => () => { if (logoUrl) URL.revokeObjectURL(logoUrl); }, [logoUrl]);
-  const sending = useRef(false), codeRef = useRef<HTMLInputElement>(null);
+  const sending = useRef(false);
   const handle = kept.handle ?? suggestHandle(org);
 
   // Resume what this tab had. A signed-in visitor never goes back before the profile; a signed-out one never starts past the code.
@@ -129,7 +130,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     if (fromHistory.current) fromHistory.current = false;
     else if (first || passed) window.history.replaceState(state, "");
     else window.history.pushState(state, "");
-    if (!first) requestAnimationFrame(() => { if (step !== "verify") document.querySelector<HTMLElement>("[data-onboarding] h1")?.focus(); });
+    if (!first) requestAnimationFrame(() => { if (step !== "verify" && step !== "email") document.querySelector<HTMLElement>("[data-onboarding] h1")?.focus(); });
   }, [ready, step, slide]);
   useEffect(() => {
     const back = (event: PopStateEvent) => {
@@ -146,7 +147,6 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, [signedIn, keep, slide]);
-  useEffect(() => { if (invalid && !busy) { codeRef.current?.focus(); codeRef.current?.select(); } }, [invalid, busy]);
   const resumeSaves = useRef<Promise<unknown>>(Promise.resolve());
   // The ministry questions are also kept on the server as they are answered, so they can be finished on another device.
   useEffect(() => {
@@ -161,12 +161,6 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   const slides = work ? ministrySlides : personalSlides;
   const nextTour = () => { if (slide < slides.length - 1) keep({ slide: slide + 1 }); else go(signedIn ? "profile" : "email"); };
 
-  useEffect(() => {
-    if (step !== "verify") return;
-    codeRef.current?.focus();
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [step]);
   // Is the address free? Asked a moment after typing stops.
   useEffect(() => {
     if (step !== "name") return;
@@ -187,7 +181,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" });
       if (result.error) { setError(t("email.sendFailed")); return; }
-      setCode(""); setInvalid(false); setResendAt(Date.now() + RESEND_SECONDS * 1000); setNow(Date.now());
+      setCode(""); setInvalid(false); setResendAt(Date.now() + RESEND_SECONDS * 1000);
       if (!resend) go("verify");
     } catch { setError(t("email.connectionFailed")); }
     finally { sending.current = false; setBusy(false); }
@@ -212,11 +206,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     } catch { setError(t("email.connectionFailed")); }
     finally { sending.current = false; setBusy(false); }
   }
-  function codeChanged(value: string) {
-    const digits = value.replace(/\D/g, "").slice(0, 6);
-    setCode(digits); setInvalid(false);
-    if (digits.length === 6) void verify(digits);
-  }
+  function codeChanged(value: string) { setCode(value); setInvalid(false); setError(""); }
 
   async function saveProfile(skip: boolean) {
     if (sending.current) return;
@@ -287,28 +277,6 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
         <div className="ob-copy"><h1 tabIndex={-1}>{t(`${key}.title`)}</h1><p>{t(`${key}.body`)}</p><Main type="button" onClick={nextTour}>{t(slide < slides.length - 1 ? "next" : "getStarted")}</Main></div></>;
       break;
     }
-    case "email":
-      screen = <form className="ob-form" noValidate onSubmit={(event: FormEvent) => { event.preventDefault(); void sendCode(); }}>
-        <Top back={() => go("welcome")} />
-        <h1 tabIndex={-1}>{t("email.title")}</h1><p>{t("email.lead")}</p>
-        <Field id="ob-email" label={t("email.label")}><Input id="ob-email" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} autoFocus value={email} onChange={(event) => keep({ email: event.target.value })} /></Field>
-        <Problem error={error} />
-        <div className="ob-foot"><Main disabled={busy || !validEmail(email)}>{t("continue")}</Main></div></form>;
-      break;
-    case "verify": {
-      const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
-      screen = <>
-        <Top back={() => go("email")} />
-        <h1 tabIndex={-1}>{t("verify.title")}</h1><p>{t("verify.lead", { email })}</p>
-        <div className="ob-code">
-          {Array.from({ length: 6 }, (_, i) => <span key={i} aria-hidden="true" data-current={i === code.length || undefined} data-invalid={invalid || undefined}>{code[i] ?? ""}</span>)}
-          <Input ref={codeRef} inputMode="numeric" autoComplete="one-time-code" aria-label={t("verify.label")} aria-invalid={invalid} value={code} maxLength={6} disabled={busy} onChange={(event) => codeChanged(event.target.value)} />
-        </div>
-        <Problem error={invalid ? t("verify.invalid") : error} />
-        <div className="ob-links"><Button type="button" variant="ghost" className="ob-skip" disabled={busy || wait > 0} onClick={() => void sendCode(true)}>{wait ? t("verify.resendIn", { n: wait }) : t("verify.resend")}</Button>
-          <Button type="button" variant="link" className="min-h-11 px-0" onClick={() => go("email")}>{t("verify.different")}</Button></div></>;
-      break;
-    }
     case "profile":
       screen = <form className="ob-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void saveProfile(false); }}>
         <Top dot={0} dots={work ? ministrySteps.length : undefined} skip={() => void saveProfile(true)} />
@@ -367,6 +335,12 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   }
 
   if (start === "ministry" && !ready) return null;
+  // The email and the code are the sign-in's own two steps, drawn the same way as on /sign-in; the landscape stays in place between them.
+  if (step === "email" || step === "verify") return <div data-onboarding={step} data-ready={ready || undefined}>
+    <SignInSteps step={step === "email" ? "email" : "code"} email={email} onEmail={(value) => keep({ email: value })} onSend={() => void sendCode()} code={code} onCode={codeChanged}
+      onComplete={(digits) => void verify(digits)} onResend={() => void sendCode(true)} onChangeEmail={() => go("email")} onBack={() => go("welcome")}
+      resendAt={resendAt} busy={busy} invalid={invalid} error={error} />
+  </div>;
   return <div className="ob" data-onboarding={step} data-ready={ready || undefined}>
     <main id="main-content" tabIndex={-1} className="ob-app">
       <section className={cn("ob-screen", picture && "ob-pictured")} key={step}>
