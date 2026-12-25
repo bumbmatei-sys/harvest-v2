@@ -67,7 +67,7 @@ describe("my events", () => {
     await rsvpPublicEvent(f.db, people.outsider, handle, slug, { state: "going" });
     const mine = await item(people.outsider, id);
     expect(mine).toMatchObject({ tenantId: people.tenant, title: "Open lunch", rsvp: "going", status: "published", location: null,
-      hostName: "Open Fields Ministry", communitySlug: null, publicPath: `/l/${handle}/events/${slug}`, passPath: null,
+      hostName: "Open Fields Ministry", communitySlug: null, publicPath: `/l/${handle}/events/${slug}`, passPath: `/api/workspaces/${people.tenant}/events/${id}/pass`,
       calendarPath: `/api/account/events/${people.tenant}/${id}/calendar`, reminderMinutes: 60, replay: null });
     expect(Date.parse(mine!.remindAt!)).toBe(Date.parse(mine!.startsAt) - 3_600_000);
     // Nobody else sees it, and it gives no membership.
@@ -95,7 +95,7 @@ describe("my events", () => {
     const mine = await titles(people.outsider);
     expect(mine).not.toContain("Declined picnic");
     expect(mine).not.toContain("Hidden picnic");
-    expect((await item(people.outsider, cancelled))).toMatchObject({ status: "cancelled", remindAt: null, publicPath: null });
+    expect((await item(people.outsider, cancelled))).toMatchObject({ status: "cancelled", remindAt: null, passPath: null, publicPath: `/l/${handle}/events/${cancelledSlug}` });
   });
 
   it("lists a member's community registration with its community and pass, until access ends", async () => {

@@ -35,6 +35,8 @@ export interface SocialProvider {
   updateBlogArticle(cred: SocialCredential, target: ExternalBlogTarget, articleId: string, article: ExternalArticleInput): Promise<RemoteBlogArticle>;
   listAccounts(cred: SocialCredential): Promise<SocialAccount[]>;
   getAccountHealth(cred: SocialCredential, accountRef: string): Promise<SocialAccountHealth>;
+  /** Removes the account at the provider. An account that is already gone counts as removed. */
+  removeAccount(cred: SocialCredential, accountRef: string): Promise<void>;
   publishPost(cred: SocialCredential, request: PublishRequest): Promise<PublishResult>;
   cancelPost(cred: SocialCredential, postRef: string): Promise<void>;
   getPostStatus(cred: SocialCredential, postRef: string): Promise<PostStatusResult>;

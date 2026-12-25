@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { appendFile } from "node:fs/promises";
-import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { ServingChoices } from "../lib/serving-teams";
 import type { Database, Transaction } from "../db/client";
@@ -29,10 +29,17 @@ export const syntheticServingSink: ServingSender = async (mail) => {
 };
 
 const DAYS = 14, DAILY_PER_MINISTRY = 50, DAILY_PER_ADDRESS = 3, SENDS = 4, DAY_MS = 86_400_000;
+// After an invitation was not accepted, the same one waits. Declined and expired read the same, so both wait, counted from the invitation's own
+// last day: a date that says nothing about which it was, or when an answer came. It is never less than 30 days after a decline.
+const WAIT_DAYS = 30;
+/** The first day it may be sent again, so that "from" that day is true. */
+const againFrom = (expiresAt: Date) => new Date((Math.floor((expiresAt.getTime() + WAIT_DAYS * DAY_MS) / DAY_MS) + 1) * DAY_MS);
+/** An invitation whose last day is older than this is past its wait, whatever the time of day. */
+const waited = () => new Date(Date.now() - (WAIT_DAYS + 1) * DAY_MS);
 const uuid = z.uuid();
 const inviteInput = z.strictObject({ roleId: uuid.optional(), /** A project's first team, made with the invitation: both or neither. */ newTeam: z.strictObject({ projectId: uuid, name: z.string().trim().min(1).max(120) }).optional(), email: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
-  userId: z.string().min(1).max(128).optional(), slotIds: z.array(uuid).max(20).default([]) })
-  .refine((value) => (value.email === undefined) !== (value.userId === undefined) && (value.roleId === undefined) !== (value.newTeam === undefined));
+  userId: z.string().min(1).max(128).optional(), /** A minister who accepted this ministry's inquiry. */ inquiryId: uuid.optional(), slotIds: z.array(uuid).max(20).default([]) })
+  .refine((value) => [value.email, value.userId, value.inquiryId].filter((who) => who !== undefined).length === 1 && (value.roleId === undefined) !== (value.newTeam === undefined));
 const changeInput = z.strictObject({ action: z.enum(["resend", "withdraw"]), id: uuid });
 export const respondInput = z.strictObject({ id: uuid, action: z.enum(["accept", "decline", "block"]), adult: z.boolean().default(false) });
 export const servingChangeInput = z.discriminatedUnion("action", [
@@ -46,12 +53,20 @@ export const servingChangeInput = z.discriminatedUnion("action", [
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const expiry = () => new Date(Date.now() + DAYS * DAY_MS);
+const keySecret = () => workerSettings.getStore()?.authSecret ?? process.env.BETTER_AUTH_SECRET;
 function addressKey(email: string) {
-  const key = workerSettings.getStore()?.authSecret ?? process.env.BETTER_AUTH_SECRET;
+  const key = keySecret();
   if (!key) throw new Error("SERVING_INVITATION_CONFIGURATION_REQUIRED");
   return createHmac("sha256", key).update(`serving-invitation:${email}`).digest("hex");
 }
 const charge = (db: Database, prefix: string, key: string, max: number) => chargeRateLimit(db, prefix, key, max, DAY_MS, Date.now(), Math.random() < 0.02);
+
+/** Account deletion: the keys that stand for this person's address and account go with it. */
+export async function forgetServingKeys(tx: Transaction, userId: string, email: string) {
+  // Without the secret no key was ever made here; deletion goes on and the daily clean-up covers the rest.
+  if (!keySecret()) return;
+  await tx.execute(sql`select public.serving_forget(array[${addressKey(email.toLowerCase())}, ${addressKey(`member:${userId}`)}])`);
+}
 
 /** Only a leader; anyone else gets the same neutral 404 the roster answers with. */
 async function onlyLeader<T>(run: () => Promise<T>) {
@@ -74,10 +89,12 @@ const asLeader = <T>(db: Database, actor: string, workspace: string, run: (tx: T
 const blocked = async (tx: Transaction, tenantId: string, email: string) =>
   (await tx.execute<{ blocked: boolean }>(sql`select public.serving_mail_blocked(${tenantId}::uuid, ${email}) as blocked`)).rows[0].blocked;
 
-/** Ended invitations keep no address. */
+/** Ended invitations keep no address, and the key that stands for one only while the wait lasts. */
 async function expire(tx: Transaction, tenantId: string) {
   await tx.update(volunteerInvitations).set({ status: "expired", email: null, invitedMemberId: null })
     .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.status, "pending"), lte(volunteerInvitations.expiresAt, new Date())));
+  await tx.update(volunteerInvitations).set({ repeatKey: null })
+    .where(and(eq(volunteerInvitations.tenantId, tenantId), isNotNull(volunteerInvitations.repeatKey), lte(volunteerInvitations.expiresAt, waited())));
 }
 
 async function send(db: Database, mail: { email: string; token: string } | null, sender: ServingSender) {
@@ -115,8 +132,14 @@ export async function inviteToServe(db: Database, actor: string, workspace: stri
     const roleId = input.roleId ?? await firstTeam(tx, tenantId, actor, input.newTeam!);
     const [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.id, roleId)));
     if (!role || role.archived) throw missing();
-    let email = input.email;
-    const invitedMemberId = input.userId ?? null;
+    let email = input.email, invitedMemberId = input.userId ?? null;
+    if (input.inquiryId) {
+      // By account, as a member picked from a list: the leader sees the name, never the address.
+      const [minister] = (await tx.execute<{ account_id: string; address: string }>(sql`select * from public.inquiry_accepted_account(${tenantId}::uuid, ${input.inquiryId}::uuid)`)).rows;
+      if (!minister) throw missing();
+      email = minister.address;
+      invitedMemberId = minister.account_id;
+    }
     if (input.userId) {
       const [member] = await tx.select({ email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
         .where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, input.userId)));
@@ -135,10 +158,18 @@ export async function inviteToServe(db: Database, actor: string, workspace: stri
       eq(volunteerInvitations.roleId, role.id), eq(volunteerInvitations.email, email!), eq(volunteerInvitations.status, "pending"),
       // An address a leader typed and a member they picked stay two invitations, so neither answer reveals the other.
       invitedMemberId ? eq(volunteerInvitations.invitedMemberId, invitedMemberId) : isNull(volunteerInvitations.invitedMemberId)));
+    // Kept apart like the open ones above, so a picked person's answer never shows through a typed address.
+    const repeatKey = addressKey(invitedMemberId ? `member:${invitedMemberId}` : email!);
+    if (!open) {
+      const [before] = await tx.select({ expiresAt: volunteerInvitations.expiresAt }).from(volunteerInvitations).where(and(eq(volunteerInvitations.tenantId, tenantId),
+        eq(volunteerInvitations.roleId, role.id), eq(volunteerInvitations.repeatKey, repeatKey), inArray(volunteerInvitations.status, ["declined", "expired"]),
+        gt(volunteerInvitations.expiresAt, waited()))).orderBy(desc(volunteerInvitations.expiresAt)).limit(1);
+      if (before && againFrom(before.expiresAt) > new Date()) throw new AccessError(409, message("Errors.inviteAgainLater"), { againFrom: againFrom(before.expiresAt).toISOString() });
+    }
     const [row] = open
       ? await tx.update(volunteerInvitations).set({ tokenHash: hash(token), slotIds, expiresAt: expiry(), sendCount: Math.min(SENDS, open.sendCount + 1) })
           .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.id, open.id))).returning({ id: volunteerInvitations.id })
-      : await tx.insert(volunteerInvitations).values({ tenantId, roleId: role.id, slotIds, email, tokenHash: hash(token), expiresAt: expiry(), createdBy: actor, sendCount: 1, invitedMemberId })
+      : await tx.insert(volunteerInvitations).values({ tenantId, roleId: role.id, slotIds, email, tokenHash: hash(token), expiresAt: expiry(), createdBy: actor, sendCount: 1, invitedMemberId, repeatKey })
           .returning({ id: volunteerInvitations.id });
     await audit(tx, tenantId, actor, "volunteers.invite", row.id);
     return { id: row.id, mail: (open && open.sendCount >= SENDS) || await blocked(tx, tenantId, email!) ? null : { email: email!, token } };
@@ -158,7 +189,7 @@ export async function changeServingInvitation(db: Database, actor: string, works
     if (!row) throw missing();
     await audit(tx, tenantId, actor, `volunteers.invite.${action}`, id);
     if (action === "withdraw") {
-      await tx.update(volunteerInvitations).set({ status: "revoked", email: null, invitedMemberId: null, respondedAt: new Date() }).where(where);
+      await tx.update(volunteerInvitations).set({ status: "revoked", email: null, invitedMemberId: null, respondedAt: new Date(), repeatKey: null }).where(where);
       return null;
     }
     if (row.sendCount >= SENDS) throw new AccessError(429, message("Errors.servingInviteLimited"));
@@ -175,14 +206,19 @@ export function listServingInvitations(db: Database, actor: string, workspace: s
     const roleId = uuid.parse(role);
     await expire(tx, tenantId);
     // One of the two is ever set: who accepted, or the member a leader picked.
-    const rows = await tx.select({ row: volunteerInvitations, name: users.name }).from(volunteerInvitations)
+    const rows = await tx.select({ row: volunteerInvitations, name: users.name, member: workspaceMembers.userId }).from(volunteerInvitations)
       .leftJoin(users, eq(users.id, sql`coalesce(${volunteerInvitations.acceptedBy}, ${volunteerInvitations.invitedMemberId})`))
+      .leftJoin(workspaceMembers, and(eq(workspaceMembers.tenantId, volunteerInvitations.tenantId), eq(workspaceMembers.userId, volunteerInvitations.invitedMemberId)))
       .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.roleId, roleId)))
       .orderBy(desc(volunteerInvitations.createdAt), asc(volunteerInvitations.id)).limit(100);
-    return rows.map(({ row, name }) => ({ id: row.id, createdAt: row.createdAt.toISOString(),
-      ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: name ?? "" } : { email: row.email }),
+    // A minister who has not accepted yet is named as on their minister profile: that is all the ministry has seen of them.
+    const ministers = new Map((await tx.execute<{ account_id: string; display_name: string }>(sql`select * from public.inquiry_minister_names(${tenantId}::uuid)`)).rows
+      .map((row) => [row.account_id, row.display_name]));
+    return rows.map(({ row, name, member }) => ({ id: row.id, createdAt: row.createdAt.toISOString(),
+      ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: ministers.get(row.invitedMemberId) ?? (member ? name : null) ?? "" } : { email: row.email }),
           expiresAt: row.expiresAt.toISOString(), canResend: row.sendCount < SENDS }
-        : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "" } : { state: "notAccepted" as const }) }));
+        : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "" }
+        : { state: "notAccepted" as const, ...(row.status !== "revoked" && againFrom(row.expiresAt) > new Date() ? { againFrom: againFrom(row.expiresAt).toISOString() } : {}) }) }));
   });
 }
 
@@ -242,4 +278,20 @@ export async function serviceForVolunteer(db: Database, userId: string, ministry
     sql`select public.service_for_volunteer(${uuid.parse(ministryId)}::uuid, ${uuid.parse(serviceId)}::uuid) as result`)).rows[0].result);
   if (!found) throw missing();
   return found;
+}
+
+/** For the "Waiting" list: invitations still open, named as the team's own list names them. Leaders only. */
+export function listPendingServing(db: Database, actor: string, workspace: string) {
+  return leading(db, actor, workspace, async (tx, tenantId) => {
+    const rows = await tx.select({ row: volunteerInvitations, team: volunteerRoles.name, name: users.name, member: workspaceMembers.userId }).from(volunteerInvitations)
+      .innerJoin(volunteerRoles, and(eq(volunteerRoles.tenantId, volunteerInvitations.tenantId), eq(volunteerRoles.id, volunteerInvitations.roleId)))
+      .leftJoin(users, eq(users.id, volunteerInvitations.invitedMemberId))
+      .leftJoin(workspaceMembers, and(eq(workspaceMembers.tenantId, volunteerInvitations.tenantId), eq(workspaceMembers.userId, volunteerInvitations.invitedMemberId)))
+      .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.status, "pending"), gt(volunteerInvitations.expiresAt, new Date()), eq(volunteerRoles.archived, false)))
+      .orderBy(desc(volunteerInvitations.createdAt), asc(volunteerInvitations.id)).limit(200);
+    const ministers = new Map((await tx.execute<{ account_id: string; display_name: string }>(sql`select * from public.inquiry_minister_names(${tenantId}::uuid)`)).rows
+      .map((row) => [row.account_id, row.display_name]));
+    return rows.map(({ row, team, name, member }) => ({ id: row.id, roleId: row.roleId, team, since: row.createdAt.toISOString(),
+      name: row.invitedMemberId ? ministers.get(row.invitedMemberId) ?? (member ? name : null) ?? null : row.email }));
+  });
 }

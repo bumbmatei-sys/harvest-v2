@@ -93,6 +93,8 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, email);
     expect((await page.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+    // This spec reads the "Find a church" row, which waits while a new account's First steps asks for a church (desktop-home.spec.ts covers both).
+    expect((await page.request.put("/api/account/first-steps", { headers, data: { hidden: true } })).ok()).toBe(true);
     expect((await owner.request.put(`/api/workspaces/${tenant}/members`, { headers, data: { email, role: "member" } })).status()).toBe(200);
     expect((await page.request.post(`/api/communities/${communities[0].slug}/join`, { headers, data: { rulesVersion: 0, adult: true } })).ok()).toBe(true);
 

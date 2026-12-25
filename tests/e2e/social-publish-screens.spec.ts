@@ -152,15 +152,26 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   }
   expect((await page.request.post(`${api}/schedules`, { headers: { origin }, data: { name: "Ministry schedule", timezone: "UTC", slots: [0, 1, 2, 3, 4, 5, 6].flatMap((day) => [{ day, time: "09:00" }, { day, time: "17:30" }]) } })).status()).toBe(201);
   await page.reload();
-  await expect(page.getByTestId("account-card")).toHaveCount(5);
-  const instagramCard = page.locator('[data-testid="account-card"][data-platform="instagram"]');
-  await expect(instagramCard.getByText("Not checked")).toBeVisible();
-  await expect(instagramCard.getByRole("listitem").filter({ hasText: "First comment" })).toHaveAttribute("data-level", "supported");
-  await expect(page.locator('[data-testid="account-card"][data-platform="telegram"]').getByRole("listitem").filter({ hasText: "First comment" })).toHaveAttribute("data-level", "unavailable");
-  await instagramCard.getByRole("button", { name: "Check health" }).click();
-  await expect(page.getByText("Account updated").first()).toBeVisible();
-  await expect(instagramCard.getByText("Healthy")).toBeVisible();
-  await audit(page, "accounts", { ready: async () => { await expect(page.getByTestId("account-card")).toHaveCount(5); await expect(page.getByTestId("marker-legend")).toBeVisible(); } });
+  const rows = page.getByTestId("accounts-list").locator("[data-account]");
+  await expect(rows).toHaveCount(5);
+  const panel = page.locator("[data-account-panel]"), card = page.getByTestId("account-card");
+  const openRow = async (platform: string) => { await page.getByTestId("accounts-list").getByRole("button").filter({ has: page.locator(`[data-account="${platform}"]`) }).click(); await expect(card).toHaveAttribute("data-platform", platform); };
+  await openRow("instagram");
+  await expect(card.getByTestId("account-status")).toHaveText("Not checked yet");
+  await expect(card.getByText("First comment", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Check again" }).click();
+  await expect(card.getByTestId("account-status")).toHaveText("Working");
+  await card.getByRole("switch").click();
+  await expect(card.getByTestId("account-status")).toHaveText("Not used for posting");
+  await card.getByRole("switch").click();
+  await expect(card.getByTestId("account-status")).toHaveText("Working");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  // What a network does not allow is not listed.
+  await openRow("telegram");
+  await expect(card.getByText("First comment", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await audit(page, "accounts", { ready: async () => { await expect(rows).toHaveCount(5); } });
 
   // ---- Sidebar: the Social media group (Public mode) and Social accounts in the Settings pop-up ----------------------------------------
   const sidebar = page.getByRole("complementary", { name: "Ministry sidebar" });
@@ -268,22 +279,22 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   // ---- Media -----------------------------------------------------------------------------------------------------------
   await page.getByTestId("media-input").setInputFiles([file("photo-square.jpg", "image/jpeg"), file("photo-wide.jpg", "image/jpeg")]);
   await expect(page.getByTestId("media-item")).toHaveCount(2);
-  await expect(page.getByTestId("media-item").first()).toContainText("photo-square.jpg");
+  await expect(page.getByTestId("media-item").first().getByRole("img", { name: "photo-square.jpg" })).toBeAttached();
   await expect(page.getByRole("button", { name: "Remove photo-square.jpg" })).toBeVisible();
   await page.getByRole("button", { name: "Alt text for photo-square.jpg" }).click();
   await page.getByLabel("Alt text", { exact: true }).fill("The church at sunrise");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Move photo-square.jpg later" }).click();
-  await expect(page.getByTestId("media-item").first()).toContainText("photo-wide.jpg");
+  await expect(page.getByTestId("media-item").first().getByRole("img", { name: "photo-wide.jpg" })).toBeAttached();
   const cardOf = (platform: string) => page.locator(`[data-testid="destination-card"][data-platform="${platform}"]`);
-  const ensureOpen = async (platform: string) => { await page.getByTestId("composer-preview").getByRole("radio", { name: platformLabels[platform as keyof typeof platformLabels], exact: true }).click(); await expect(cardOf(platform)).toBeVisible(); };
-  // Accepted and rejected media live in each network's panel, under its preview tab; opening it is part of the check.
+  const ensureOpen = async (platform: string) => { await page.getByTestId("composer-preview").getByRole("radio", { name: platformLabels[platform as keyof typeof platformLabels], exact: true }).click(); await expect(page.getByTestId("version-line")).toBeVisible(); };
+  // On a computer the pictures are the cards in the text box; a network's panel, under its preview tab, only says what that network refuses.
   const status = (platform: string) => cardOf(platform);
   await ensureOpen("instagram");
-  await expect(status("instagram").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  await expect(status("instagram").locator('[data-media-state]')).toHaveCount(0);
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
   await ensureOpen("twitter");
-  await expect(status("twitter").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  await expect(status("twitter").locator('[data-media-state]')).toHaveCount(0);
   await page.getByRole("radio", { name: "All", exact: true }).click();
   await page.getByTestId("media-input").setInputFiles([file("sermon-vertical.mp4", "video/mp4", 5000)]);
   await expect(page.getByTestId("media-item")).toHaveCount(3);
@@ -292,11 +303,14 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(status("twitter").locator('[data-media-state="rejected"]').first()).toContainText("Images and videos cannot be mixed here.");
   await expect(status("twitter")).toContainText("3 / 4 items");
   await ensureOpen("instagram");
-  await expect(status("instagram").locator('[data-media-state="accepted"]')).toHaveCount(3);
+  await expect(status("instagram").locator('[data-media-state]')).toHaveCount(0);
   await expect(page.getByTestId("blocked-reason")).toContainText("Fix");
   await snap(page, "composer-media-rejected-1280-light");
   await tapTargets(page, '[data-testid="media-item"] button');
   await audit(page, "composer-media", { restore: async () => { await rebuild(sunday, ["photo-square.jpg", "photo-wide.jpg", "sermon-vertical.mp4"]); await ensureOpen("instagram"); } });
+  // A network that follows the shared post has no picture tools of its own: the shared pictures are changed under All.
+  await expect(page.getByTestId("media-item")).toHaveCount(0);
+  await page.getByRole("radio", { name: "All", exact: true }).click();
   // A file type that is not allowed never uploads.
   await page.getByTestId("media-input").setInputFiles([file("notes.exe", "application/x-msdownload", 100)]);
   await expect(page.getByText("This file type cannot be attached.")).toBeVisible();
@@ -304,7 +318,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   // Take the video off X: the mix is gone and the post is clean there. Dropping it from the post's other accounts is the person's call.
   await page.getByRole("button", { name: "Remove sermon-vertical.mp4" }).click();
   await ensureOpen("twitter");
-  await expect(status("twitter").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  await expect(status("twitter").locator('[data-media-state]')).toHaveCount(0);
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
 
   // ---- Each platform and options ----------------------------------------------------------------------------------------
@@ -319,13 +333,14 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     // A setting none of the chosen accounts has is not shown.
     await expect(row("Link")).toHaveCount(0);
     await ensureOpen("instagram");
-    await expect(cardOf("instagram").getByLabel("Include photo-wide.jpg")).toBeChecked();
+    // No second list of the pictures with check marks.
+    await expect(cardOf("instagram").getByRole("checkbox")).toHaveCount(0);
     await expect(cardOf("instagram").getByRole("radio", { name: "Reel" })).toBeVisible();
     await ensureOpen("twitter");
     await page.getByTestId("version-line").getByRole("button", { name: "Write its own text" }).click();
     await page.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
-    // Far from the limit, the card says nothing about the count.
-    await expect(cardOf("twitter")).not.toContainText("of 280");
+    // X has nothing of its own to set on a computer (its picture is the card in the text box), so there is no panel for it.
+    await expect(cardOf("twitter")).toHaveCount(0);
     await expect(ring("twitter")).toContainText("33 of 280");
   };
   await setOptions();

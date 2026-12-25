@@ -1,0 +1,21 @@
+"use client";
+import { useTranslations } from "next-intl";
+import { planCatalog, type MeterId, type PlanId } from "@/lib/plan-catalog";
+
+/** Each plan's lines as drawn; every figure comes from the plan catalog. */
+export function usePlanLines() {
+  const t = useTranslations("Plans.lines"), units = useTranslations("Plans");
+  return (id: PlanId) => {
+    const { limits, features } = planCatalog[id], n = (meter: MeterId) => Number(limits[meter]);
+    const size = limits.storageBytes === "unlimited" ? "" : n("storageBytes") >= 1e9 ? units("units.gb", { value: n("storageBytes") / 1e9 }) : units("units.mb", { value: n("storageBytes") / 1e6 });
+    const files = t("files", { size }), social = () => t("social", { accounts: n("socialAccounts"), automations: n("automations") });
+    const communities = () => limits.communities === "unlimited" ? t("communitiesUnlimited", { members: n("communityMembers") }) : t("communities", { count: n("communities"), members: n("communityMembers") });
+    if (id === "free") return [t("freeBasics", { admins: n("seats"), people: n("contacts"), tasks: n("tasks") }), t("freeOne", { count: n("activeProjects") }), communities(), t("freeGiving"), files];
+    return [
+      features.multiCampus ? t("campusAdmins", { count: n("seats") }) : features.customRoles ? t("rolesAdmins", { count: n("seats") }) : t("admins", { count: n("seats") }),
+      t("unlimited"),
+      limits.activeEvents === "unlimited" ? t("contentUnlimited") : t("content", { count: n("activeEvents") }),
+      communities(), t("newsletter", { count: n("newsletterSends") }), social(), files,
+    ];
+  };
+}

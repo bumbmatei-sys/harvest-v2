@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, blogPosts, blogSettings, users, workspaces } from "../db/schema";
+import { auditLogs, blogPosts, blogSettings, users, workspaces, linkedDrafts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { blogHandleProblem, blogImageIds, blogLimits, blogPostInput, blogPublishInput, blogSettingsInput, blogSlugProblem, BlogBodyError, derivedExcerpt,
   publishProblems, sanitizeBlogBody, slugFromTitle, type BlogCard, type BlogFeedItem, type BlogIndexView, type BlogLatestPost, type BlogPostView, type BlogStatus } from "../lib/blog";
@@ -10,6 +10,8 @@ import { DocContentError, emptyContent, type DocContent } from "../lib/docs";
 import { suggestHandle } from "../lib/link-in-bio";
 import { timeZoneOrDefault } from "../lib/time-zone";
 import { blogEnabled } from "./blog-mode";
+import { givePageEnabled } from "./give-page-mode";
+import { linkInBioEnabled } from "./link-in-bio-mode";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -216,6 +218,12 @@ export async function changeBlogPostState(db: Database, user: string, workspace:
       if (current.status === "published") throw stale();
       const problems = publishProblems(current);
       if (problems.length) throw new AccessError(400, message("Errors.blogNotReady"), { reason: `missing_${problems[0]}` });
+      // A story made from a project, event or document is asked about before it goes out (U07-03). A "yes" never gets here: it stays a draft.
+      if (!input.namesChecked) {
+        const [made] = await tx.select({ id: linkedDrafts.id }).from(linkedDrafts)
+          .where(and(eq(linkedDrafts.tenantId, tenantId), eq(linkedDrafts.targetKind, "article"), eq(linkedDrafts.targetId, id))).limit(1);
+        if (made) throw new AccessError(409, message("Errors.blogNamesQuestion"), { reason: "names_question" });
+      }
     }
     if (input.action === "unschedule" && current.status !== "scheduled") throw stale();
     if (input.action === "unpublish" && current.status !== "published") throw stale();
@@ -284,12 +292,14 @@ export async function publicBlogIndex(db: Database, handle: string, page = 1): P
 /** One published article with up to three more. Null when it is not published (draft, scheduled, unknown: the same answer). */
 export async function publicBlogPost(db: Database, handle: string, slug: string): Promise<BlogPostView | null> {
   if (!blogEnabled() || !handleOk(handle) || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
-  const raw = await definer<RawCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string; blog: { handle: string; title: string }; more: RawCard[] }>(db,
+  const raw = await definer<RawCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string; blog: { handle: string; title: string }; more: (RawCard & { writer: string | null })[];
+    writer: BlogPostView["writer"]; closing: BlogPostView["closing"] }>(db,
     sql`select public.blog_public_post(${handle}, ${slug}) as v`);
   if (!raw) return null;
   let body: DocContent;
   try { body = sanitizeBlogBody(raw.body); } catch { body = emptyContent(); }
-  return { ...card(raw), body, seoTitle: raw.seoTitle, seoDescription: raw.seoDescription, shareId: raw.shareId, updatedAt: iso(raw.updatedAt)!, blog: raw.blog, more: raw.more.map(card) };
+  return { ...card(raw), body, seoTitle: raw.seoTitle, seoDescription: raw.seoDescription, shareId: raw.shareId, updatedAt: iso(raw.updatedAt)!, blog: raw.blog, summary: raw.excerpt, more: raw.more.map((other) => ({ ...card(other), writer: other.writer })),
+    writer: raw.writer, closing: givePageEnabled() ? raw.closing : null };
 }
 
 /** The feed's blog and newest articles (with bodies). Null for an unknown address. */
@@ -310,6 +320,21 @@ export async function publicBlogImage(db: Database, handle: string, fileId: stri
   return definer(db, sql`select public.blog_public_image(${handle}, ${fileId}::uuid) as v`);
 }
 
+/** The page's Articles block for a visitor: up to three published articles of the ministry whose page has this address, and how many it has in all. */
+export async function publicBioArticles(db: Database, bioHandle: string, slugs: readonly string[] | null): Promise<{ handle: string; total: number; posts: BlogCard[] } | null> {
+  if (!blogEnabled()) return null;
+  const chosen = slugs?.filter((s) => blogSlugProblem(s) === null) ?? null;
+  if (chosen && chosen.length === 0) return null;
+  const raw = await definer<{ handle: string; total: number; posts: RawCard[] }>(db, sql`select public.bio_public_articles(${bioHandle}, ${chosen ? sql`array[${sql.join(chosen.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
+  return raw ? { handle: raw.handle, total: raw.total, posts: raw.posts.map(card) } : null;
+}
+
+/** The published page of the ministry behind a blog address, for the article list's "back". Null when it has none. */
+export async function publicPageForBlog(db: Database, blogHandle: string): Promise<string | null> {
+  if (!blogEnabled() || !linkInBioEnabled() || blogHandleProblem(blogHandle) !== null) return null;
+  return await definer<string | null>(db, sql`select public.bio_public_handle_for_blog(${blogHandle}) as v`) ?? null;
+}
+
 /**
  * Interface for the link-in-bio "blog" block: a ministry's newest published articles (`limit`, 1 to 12), or the chosen ones by address in the given order.
  * Published content only, so the public page and the owner's preview can both call it. An empty list when the ministry has no blog or the module is off.
@@ -319,7 +344,7 @@ export async function latestBlogPosts(db: Database, tenantId: string, options: {
   const limit = Math.min(blogLimits.latest, Math.max(1, Math.trunc(options.limit ?? 3)));
   const slugs = (options.slugs ?? []).filter((s) => blogSlugProblem(s) === null).slice(0, blogLimits.latest);
   const raw = await definer<(RawCard & { handle: string })[]>(db, sql`select public.blog_public_latest(${tenantId}::uuid, ${limit}, ${slugs.length ? sql`array[${sql.join(slugs.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
-  return (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, path: `/blog/${r.handle}/${c.slug}` }; });
+  return (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, readingMinutes: c.readingMinutes, path: `/blog/${r.handle}/${c.slug}` }; });
 }
 
 /** A new article's address from its title, made unique within the ministry (for the editor's first save). */

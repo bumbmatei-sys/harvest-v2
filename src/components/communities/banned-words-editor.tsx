@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useDrawerFlush } from "@/components/communities/drawer-flush";
 import { moderationLimits } from "@/lib/moderation";
 
 /** Banned words as removable chips. Matching posts and replies are held for review (C12a). */
@@ -16,6 +17,7 @@ export function BannedWordsEditor({ words, onChange, disabled = false }: { words
     if (word && !words.includes(word)) onChange([...words, word]);
     setDraft("");
   };
+  useDrawerFlush(() => { add(); return true; });
   return <div className="space-y-2">
     <Label htmlFor="banned-word">{t("label")}</Label>
     {words.length > 0 && <ul className="flex flex-wrap gap-2" aria-label={t("list")}>{words.map((word) => <li key={word}>

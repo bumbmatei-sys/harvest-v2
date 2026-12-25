@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+process.env.BETTER_AUTH_SECRET ||= "synthetic-serving-test-secret-0123456789";
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { users } from "../../src/db/schema";
 import { blankMinisterProfile, dayAfter, type MinisterProfileInput } from "../../src/lib/minister-profile";
@@ -9,7 +11,10 @@ import { saveMinisterProfile } from "../../src/server/minister-profile";
 import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
+import { changeMemberAccess } from "../../src/server/access";
 import { testDatabase } from "../database";
+import { inviteToServe, listServingInvitations, respondToServing, servingMine } from "../../src/server/serving";
+import { changeVolunteerRoster } from "../../src/server/volunteer-roster";
 import { actOnChurchInquiry, actOnInvitation, churchInquiryCount } from "../../src/server/inquiries";
 
 const staff = "iq-staff", pastor = "iq-pastor", member = "iq-member", other = "iq-other", asker = "iq-asker", listed = "iq-listed", quiet = "iq-quiet";
@@ -70,6 +75,28 @@ it("shows it to that minister alone, who accepts with a reply that creates nothi
   expect((await invitations(pastor, church))![0]).toMatchObject({ status: "accepted", reply: "Gladly" });
   const counts = await f.admin.query("select (select count(*) from workspace_members where user_id = $1)::int as members, (select count(*) from contacts where tenant_id = $2)::int as contacts", [listed, church]);
   expect(counts.rows[0]).toEqual({ members: 0, contacts: 0 });
+});
+
+it("invites a minister who accepted onto a team by account, and only an invitation of their own puts them there", async () => {
+  const [accepted] = (await invitations(pastor, church))!;
+  // A serving invitation is shown only to a confirmed address, as for every invited person.
+  await f.admin.query("update users set email_verified = true where id = $1", [listed]);
+  const team = (await changeVolunteerRoster(f.db, pastor, church, { action: "role", name: "Teaching team" })).id!;
+  const invite = (user: string, inquiryId: unknown) => inviteToServe(f.db, user, church, { roleId: team, inquiryId }, async () => undefined);
+  await expect(invite(pastor, randomUUID())).rejects.toMatchObject({ status: 404 });
+  await expect(invite(member, accepted.id)).rejects.toMatchObject({ status: 404 });
+  const { id } = await invite(pastor, accepted.id);
+  const list = await listServingInvitations(f.db, pastor, church, team);
+  expect(list).toEqual([expect.objectContaining({ state: "pending", name: "Listed Person" })]);
+  expect(JSON.stringify(list)).not.toContain("example.invalid");
+  // Someone who runs the teams without being an owner or admin sees the same name.
+  await changeMemberAccess(f.db, pastor, church, { userId: member, role: "collaborator", grants: { volunteers: "manage" } });
+  expect(await listServingInvitations(f.db, member, church, team)).toEqual([expect.objectContaining({ name: "Listed Person" })]);
+  await changeMemberAccess(f.db, pastor, church, { userId: member, role: "member", grants: {} });
+  expect((await servingMine(f.db, listed)).invitations).toEqual([expect.objectContaining({ id, team: "Teaching team" })]);
+  expect((await f.admin.query("select count(*)::int as n from volunteers where tenant_id = $1", [church])).rows[0].n).toBe(0);
+  await respondToServing(f.db, listed, { id, action: "accept", adult: true });
+  expect((await f.admin.query("select account_id from volunteers where tenant_id = $1", [church])).rows).toEqual([{ account_id: listed }]);
 });
 
 it("reports and blocks without telling the church it was blocked", async () => {
@@ -154,6 +181,13 @@ it("lets the minister decline, once, and tells the church", async () => {
   expect(await act(declining, received.id, "decline", "Not this year")).toBe(true);
   expect(await act(declining, received.id, "accept")).toBe(false);
   expect((await invitations(pastor, church))!.find((row) => row.ministerId === profile)).toMatchObject({ status: "declined", reply: "Not this year" });
+  // The same ministry may ask them again only 30 days after the no, and is told from when.
+  expect(await invite(pastor, church, profile, "At once")).toBe("wait");
+  const { againFrom } = (await invitations(pastor, church))!.find((row) => row.ministerId === profile) as unknown as { againFrom: string };
+  expect(new Date(againFrom).getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+  await f.admin.query("update inquiries set answered_at = now() - interval '31 days' where sender_tenant_id = $1 and minister_id = $2", [church, profile]);
+  expect((await invitations(pastor, church))!.find((row) => row.ministerId === profile)).toMatchObject({ againFrom: null });
+  expect(await invite(pastor, church, profile, "A month on")).toBe("sent");
   await run(declining, sql`select public.account_delete('DELETE') as v`);
 });
 

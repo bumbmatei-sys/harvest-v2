@@ -1,4 +1,5 @@
 import { appOriginIfConfigured, giveCoverLink, giveLink } from "@/lib/site-address";
+import { publicReportsEnabled } from "@/server/public-reports-mode";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
@@ -29,6 +30,6 @@ export default async function GivePage({ params }: Props) {
   if (!view) notFound();
   const methods = await publicGiveMethods(db, slug);
   return <PublicFrame personal notice={false}>
-    <GivePageView view={view} coverUrl={view.hasCover ? `/give/${view.slug}/cover` : null} methods={methods} reportUrl={`/give/${view.slug}/report`} />
+    <GivePageView view={view} coverUrl={view.hasCover ? `/give/${view.slug}/cover` : null} methods={methods} reportUrl={publicReportsEnabled() ? `/give/${view.slug}/report` : undefined} />
   </PublicFrame>;
 }

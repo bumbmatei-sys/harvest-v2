@@ -288,6 +288,10 @@ export class ZernioAdapter implements SocialProvider, SocialSender {
     return { postRef, status: postStatuses.includes(status as ProviderPostStatus) ? status as ProviderPostStatus : "publishing",
       ...(failed ? { errorCategory: "MEDIA_FETCH_FAILED" } : {}) };
   }
+  async removeAccount(cred: SocialCredential, accountRef: string): Promise<void> {
+    try { await this.call(cred, "DELETE", `/accounts/${enc(accountRef)}`, { idempotent: true }); }
+    catch (error) { if (!(error instanceof SocialProviderError && error.code === "NOT_FOUND")) throw error; }
+  }
   async cancelPost(cred: SocialCredential, postRef: string): Promise<void> { await this.call(cred, "DELETE", `/posts/${enc(postRef)}`, { idempotent: true }); }
   async getPostStatus(cred: SocialCredential, postRef: string): Promise<PostStatusResult> {
     const post = record(record(await this.call(cred, "GET", `/posts/${enc(postRef)}`, { idempotent: true })).post);

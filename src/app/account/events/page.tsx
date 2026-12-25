@@ -40,15 +40,20 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
   const [events, create] = await Promise.all([personalEventList(db, session.user.id, view, now), freeCreateOptions(db, session.user.id)]);
   if (events === undefined) notFound();
   // Who can answer from this list, and by which route (past events take no answer).
-  const answerable = view === "past" ? events.map((row) => ({ ...row, way: null })) : await withRsvpWays(db, session.user.id, events);
+  const answerable = view === "past" ? events.map((row) => ({ ...row, way: null }))
+    : (await withRsvpWays(db, session.user.id, events)).map((row) => (row.event.status === "cancelled" ? { ...row, way: null } : row));
+  // An event the person answered opens their own registration (code, calendar, answer); any other opens its usual page.
+  // A past event keeps its usual page, where a replay is.
+  const pageOf = (event: (typeof answerable)[number]["event"], tenantId: string, href: string | null) => event.rsvp && event.rsvp !== "not_going" && Date.parse(event.endsAt) > now ? `/account/events/${tenantId}/${event.id}` : href;
+  const cancelledWord = (await getTranslations("MyRegistration"))("cancelled");
   const locale = await getLocale(), clocks = await clockLocale(session.user.id), rows = answerable.map(({ event, slug, tenantId, href, way }) => {
-    const row = { ...toPhoneEvents([event], now, locale, clocks)[0], tenantId, slug, href: href ?? undefined };
+    const row = { ...toPhoneEvents([event], now, locale, clocks, cancelledWord)[0], tenantId, slug, href: pageOf(event, tenantId, href) ?? undefined };
     return way?.kind === "public" ? { ...row, publicRsvp: { handle: way.handle, slug: way.slug } } : way ? row : { ...row, open: false };
   });
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
   // Upcoming, Going and Past: the same page addresses on a phone and on desktop.
   const views = personalEventViews.map((id) => ({ id, label: t(`view.${id}`), active: id === view, href: id === "upcoming" ? "/account/events" : `/account/events?view=${id}` }));
-  const discover = <Button asChild size="responsive"><Link href="/discover?section=events" prefetch={false}>{t("discover")}</Link></Button>;
+  const discover = <Button asChild size="responsive"><Link href="/discover?type=event" prefetch={false}>{t("discover")}</Link></Button>;
   return <DiscoverFrame signedIn tab="events" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
@@ -58,7 +63,7 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
       <PageTitle pair="calendar" current="events" only={personalAppGates().tools ? undefined : ["events"]} />
       <ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={views} />
       {answerable.length ? <ul className="space-y-3">{answerable.map(({ event, tenantId, href, way }) => <li key={`${tenantId}:${event.id}`} className="flex flex-wrap items-center justify-end gap-x-3 rounded-2xl bg-card shadow-soft">
-        <EventCard event={event} clocks={clocks} now={now} href={href ?? undefined} className="min-w-0 flex-1 rounded-2xl border-0 bg-transparent shadow-none" tile="calendar" />
+        <EventCard event={event} clocks={clocks} now={now} href={pageOf(event, tenantId, href) ?? undefined} className="min-w-0 flex-1 rounded-2xl border-0 bg-transparent shadow-none" tile="calendar" />
         {way && <InlineRsvp tenantId={tenantId} event={event} publicRsvp={way.kind === "public" ? { handle: way.handle, slug: way.slug } : undefined} />}
       </li>)}</ul> : <EmptyState illustration="emptyEvents" title={t(`${view}Empty`)} action={discover} />}
     </div>

@@ -1,16 +1,24 @@
+import { givingStaffResponse } from "../../src/server/platform/giving";
+import { submitBioGivingReport } from "../../src/server/ways-to-give";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bio";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
-import { checkBioHandle, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
+import { publicPageForBlog } from "../../src/server/blog";
+import { repeatEvent, saveEvent, transitionEvent } from "../../src/server/events";
+import { publicMinistryEvent, publicMinistryEvents, setEventPublicPage } from "../../src/server/public-events";
+import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
 import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
 import { bioMessagesKey } from "../../src/server/link-in-bio-mode";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 import { identifierValue } from "./crm-identifier-helpers";
+
+const giving = vi.hoisted(() => ({ on: true }));
+vi.mock("../../src/server/ways-to-give-mode", () => ({ waysToGiveEnabled: () => giving.on }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => fixture.db }));
@@ -122,7 +130,7 @@ describe("saving and publishing", () => {
     expect((await fixture.admin.query("select published from ministry_profiles where tenant_id=$1", [people.tenant])).rows[0].published).toBe(true);
     expect((await db().execute(sql`select public.ministry_address(${people.tenant}::uuid) handle`)).rows[0].handle).toBe("grace-church");
     const view = (await getPublicBio(db(), "grace-church"))!;
-    expect(view).toMatchObject({ name: "Grace Church", ministryName: "bio ministry", hasPhoto: true, layout: "tabs", showCover: true, photoAlign: "center", iconStyle: "outline" });
+    expect(view).toMatchObject({ name: "Grace Church", ministryName: "bio ministry", hasPhoto: true, layout: "tabs", showCover: true, photoAlign: "center", iconStyle: "color" });
     expect(view.tabs.flatMap((t) => t.blocks).map((b) => b.type)).toEqual(["link", "message"]);
     // Later edits stay in the draft until they are published; hidden blocks never reach the visitor.
     await save(people.owner, undefined, def([link("aaaaaaaa", { label: "Changed" }), link("hhhhhhhh", { hidden: true, label: "Secret" }), message], "Grace Church"));
@@ -152,6 +160,26 @@ describe("saving and publishing", () => {
     expect(await getPublicBio(db(), "grace-church")).toBeNull();
     expect((await fixture.admin.query("select published from bio_pages where tenant_id=$1", [people.tenant])).rows[0].published).toBeNull();
     await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: result.version });
+  });
+});
+
+describe("Reports with Ways to give switched off", () => {
+  it("still accepts a report on a published page, and staff can read it", async () => {
+    giving.on = false;
+    try {
+      expect(await submitBioGivingReport(db(), "grace-church", { reason: "other" }, "b".repeat(64))).toBe("ok");
+      const request = new Request("http://localhost/api/platform/giving/reports");
+      // Without a session the staff route asks for one: it is there, not the neutral 404 of a closed area.
+      expect((await givingStaffResponse(request, false, async () => ({}))).status).not.toBe(404);
+    } finally { giving.on = true; }
+  });
+});
+
+describe("Report on every public page (founder drawings, 24 Dec 2026)", () => {
+  it("accepts a report on a published page with no Ways to give block", async () => {
+    expect((await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).some((b) => b.type === "giving")).toBe(false);
+    expect(await submitBioGivingReport(db(), "grace-church", { reason: "scam" }, "a".repeat(64))).toBe("ok");
+    expect(await submitBioGivingReport(db(), "no-such-page", { reason: "scam" }, "a".repeat(64))).toBe("not_found");
   });
 });
 
@@ -299,7 +327,7 @@ describe("photo, choices and cross-ministry safety", () => {
     await expect(fixture.admin.query("update bio_pages set photo_file_id=$1 where tenant_id=$2", [randomUUID(), people.tenant])).rejects.toThrow();
   });
   it("offers only this ministry's communities and published sign-up forms", async () => {
-    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ communities: [], signups: [], giving: [], catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
+    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ articles: [], blog: null, canWriteArticles: true, events: [], canCreateEvents: true, communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
     expect(await status(bioChoices(db(), people.member, people.tenant))).toBe(403);
   });
   it("keeps the anonymous functions out of PUBLIC and pinned to a fixed search path", async () => {
@@ -764,3 +792,77 @@ describe("a form added in the builder goes live with the page, or not at all", (
   });
 });
 
+// Last: it unpublishes and rewrites the page the tests above rely on.
+describe("articles on the page", () => {
+  it("gives the article list the ministry's page address, which need not be the blog's, and none without a published page", async () => {
+    await fixture.admin.query("insert into blog_settings(tenant_id, handle, title, created_by) values($1, 'grace-writes', 'Grace writes', $2) on conflict (tenant_id) do update set handle = excluded.handle", [people.tenant, people.owner]);
+    expect(await publicPageForBlog(db(), "grace-writes")).toBe("grace-church");
+    expect(await publicPageForBlog(db(), "no-such-blog")).toBeNull();
+    await fixture.admin.query("update bio_pages set status = 'draft', published = null, published_photo_file_id = null, published_cover_file_id = null, published_at = null where tenant_id = $1", [people.tenant]);
+    expect(await publicPageForBlog(db(), "grace-writes")).toBeNull();
+  });
+  it("searches every published article and keeps a chosen one older than the newest twelve", async () => {
+    await fixture.admin.query("insert into blog_settings(tenant_id, handle, title, created_by) values($1, 'grace-writes', 'Grace writes', $2) on conflict (tenant_id) do nothing", [people.tenant, people.owner]);
+    for (let n = 1; n <= 14; n++) await fixture.admin.query(`insert into blog_posts(tenant_id, slug, title, body, created_by, updated_by)
+      values($1, $2, $3, '{"type":"doc","content":[]}', $4, $4)`, [people.tenant, `post-${n}`, n === 14 ? "The oldest letter" : `Weekly note ${n}`, people.owner]);
+    await fixture.admin.query("update blog_posts set status = 'published', version = version + 1 where tenant_id = $1", [people.tenant]);
+    await fixture.admin.query("update blog_posts set version = version + 1, published_at = now() - make_interval(days => substring(slug from 6)::int) where tenant_id = $1", [people.tenant]);
+    expect((await searchBioArticles(db(), people.owner, people.tenant, "oldest")).map((post) => post.slug)).toEqual(["post-14"]);
+    expect(await status(searchBioArticles(db(), people.member, people.tenant, ""))).toBe(403);
+    version = (await getBioPage(db(), people.owner, people.tenant)).version;
+    await save(people.owner, undefined, def([{ type: "articles", id: "art00001", hidden: false, tab: "home", title: "Articles", mode: "chosen", slugs: ["post-14"], seeAll: true }]));
+    const choices = await bioChoices(db(), people.owner, people.tenant);
+    expect(choices.articles).toHaveLength(13);
+    expect(choices.articles!.at(-1)!.slug).toBe("post-14");
+  });
+});
+
+describe("events on the page", () => {
+  it("offers and shows only listed events that are not over, the next three or the chosen ones", async () => {
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const slugs: string[] = [];
+    for (const [n, listed] of [[1, true], [2, true], [3, false], [4, true], [5, true]] as const) {
+      const id = randomUUID();
+      await saveEvent(db(), people.owner, people.tenant, id, { version: 0, title: `Gathering ${n}`, description: "", timeZone: "UTC", startsAt: at(n * 24), endsAt: at(n * 24 + 1) });
+      await transitionEvent(db(), people.owner, people.tenant, id, { action: "publish", version: 1 });
+      if (listed) slugs.push((await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false })).slug!);
+    }
+    expect((await bioChoices(db(), people.owner, people.tenant)).events!.map((e) => e.title)).toEqual(["Gathering 1", "Gathering 2", "Gathering 4", "Gathering 5"]);
+    const block = { type: "events" as const, id: "evt00001", hidden: false, tab: "home" as const, title: "Events", mode: "latest" as "latest" | "chosen", slugs: [] as string[], seeAll: true };
+    const shown = async (over: Partial<typeof block>) => {
+      version = (await getBioPage(db(), people.owner, people.tenant)).version;
+      await save(people.owner, undefined, def([{ ...block, ...over }]));
+      await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+      const found = (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "events");
+      return found?.type === "events" ? { titles: found.events.map((e) => e.title), seeAll: found.seeAll } : null;
+    };
+    expect(await shown({})).toEqual({ titles: ["Gathering 1", "Gathering 2", "Gathering 4"], seeAll: true });
+    expect(await shown({ mode: "chosen", slugs: [slugs[3], slugs[0], "no-such-event"] })).toEqual({ titles: ["Gathering 5", "Gathering 1"], seeAll: true });
+    expect(await shown({ mode: "chosen", slugs: ["no-such-event"] })).toBeNull();
+  });
+  it("says how a repeating event repeats, to the editor and on the page", async () => {
+    const id = randomUUID(), start = Date.now() + 36 * 3_600_000;
+    await saveEvent(db(), people.owner, people.tenant, id, { version: 0, title: "Open table", description: "", timeZone: "UTC", startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString() });
+    await transitionEvent(db(), people.owner, people.tenant, id, { action: "publish", version: 1 });
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    await repeatEvent(db(), people.owner, people.tenant, id, { version: 2, frequency: "weekly", until: new Date(start + 15 * 86_400_000).toISOString().slice(0, 10) });
+    const offered = (await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table");
+    expect(offered[0].repeats).toBe("weekly");
+    expect((await publicMinistryEvents(db(), "grace-church")).filter((e) => e.title === "Open table")[0].repeats).toBe("weekly");
+    // A series is one entry, at its next date, in the editor as on the public list; a choice of one of its dates follows it, also once that date is over.
+    expect(offered).toHaveLength(1);
+    const chosen = async (slug: string) => {
+      version = (await getBioPage(db(), people.owner, people.tenant)).version;
+      await save(people.owner, undefined, def([{ type: "events", id: "evt00001", hidden: false, tab: "home", title: "Events", mode: "chosen", slugs: [slug], seeAll: true }]));
+      await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+      const block = (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "events");
+      return block?.type === "events" ? block.events.map((e) => e.slug) : [];
+    };
+    const all = (await publicMinistryEvent(db(), "grace-church", offered[0].slug))!.dates!.map((date) => date.slug);
+    expect(await chosen(all[1])).toEqual([all[0]]);
+    await fixture.admin.query("update events set starts_at = now() - interval '3 hours', ends_at = now() - interval '2 hours' where tenant_id = $1 and id = (select event_id from event_public_pages where tenant_id = $1 and slug = $2)", [people.tenant, all[0]]);
+    expect(await chosen(all[0])).toEqual([all[1]]);
+    const after = (await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table");
+    expect(after.map((e) => [e.slug, e.was])).toEqual([[all[1], [all[0]]]]);
+  });
+});

@@ -43,7 +43,7 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "projects", label: "navProjects", pages: ["campaigns", { id: "tasks", screen: "phone" }] },
     { id: "services", label: "services", pages: ["services"] },
     { id: "communities", label: "communities", pages: ["communities", "livestream"] },
-    { id: "connections", label: "navConnections", pages: ["connectLinks", "responses", "crmForms", "signupForms", "followUp", "referrals"] },
+    { id: "connections", label: "navConnections", pages: ["connectLinks", "responses", "crmForms", "signupForms", "followUp", "waiting", "referrals"] },
   ] },
   { id: "inbox", label: "inbox", icon: Inbox, sections: [
     { id: "all", label: "navAll", planned: true, pages: [] },

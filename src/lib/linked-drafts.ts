@@ -1,14 +1,22 @@
 /** A draft made from another record (U07): what may be the source, what may be made, and the plain text carried over. Client-safe. */
 export const draftSources = ["article", "event", "doc", "project"] as const;
 export type DraftSource = (typeof draftSources)[number];
-export const draftTargets = ["social", "newsletter", "lesson"] as const;
+export const draftTargets = ["social", "newsletter", "lesson", "article", "workbook", "report"] as const;
 export type DraftTarget = (typeof draftTargets)[number];
+/** An article is not made from an article, and a report is about something that happened or a project. */
+export const targetFits = (source: DraftSource, target: DraftTarget) => target === "article" ? source !== "article" : target === "report" ? source === "event" || source === "project" : true;
 /** What the source says: a title, its time and place when it has them, and its text, all as plain single paragraphs. */
 export type SourceText = { title: string; time: string | null; place: string | null; text: string[] };
 export const paragraphsOf = (source: SourceText) => [source.time, source.place, ...source.text].filter((line): line is string => !!line);
 
 /** A draft made from a source; `changed` when the source's words are no longer the ones carried over. Nothing updates the draft. */
 export type MadeDraft = { id: string; target: DraftTarget; href: string; createdAt: string; changed: boolean };
+/** The query value that opens a community's composer filled in from a record: "project:<id>". Nothing is saved until the person posts. */
+export const discussionQuery = (source: DraftSource, id: string) => `${source}:${id}`;
+export function parseDiscussionQuery(value: string | undefined) {
+  const [source, id, more] = (value ?? "").split(":");
+  return !more && (draftSources as readonly string[]).includes(source) && /^[0-9a-f-]{36}$/.test(id ?? "") ? { kind: source as DraftSource, id } : null;
+}
 export type DraftOrigin = { id: string; source: DraftSource; title: string; href: string; createdAt: string; changed: boolean };
 
 const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`);

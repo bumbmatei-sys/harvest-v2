@@ -12,6 +12,7 @@ import { SocialLinkRows } from "@/components/settings/social-link-rows";
 import { FieldError } from "@/components/ui/field";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { PublishProfileRow } from "@/components/settings/publish-row";
+import { ShowFirstSteps } from "@/components/home/show-first-steps";
 import { SettingsList } from "@/components/settings/settings-list";
 import { OrgTile } from "@/components/settings/org-tile";
 import { MinistryPagePreview } from "@/components/ministry-page/ministry-page-preview";
@@ -170,6 +171,7 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
     <p className="st-note">{t("general.note")}</p>
     <SettingsList groups={[{ id: "regional", rows: soon(Globe, ["currency", "defaultLanguage", "dateFormat", "weekStart"]) }, { id: "defaults", label: t("general.defaults"), rows: soon(Palette, ["landingPage", "suggestions"]) }]} />
     <PeopleFeatureSwitches ministry={ministry} />
+    <ShowFirstSteps url={`/api/workspaces/${ministry.tenantId}/first-steps`} />
     <SavedStatus state={zoneSave.state} />
   </div>;
 }
@@ -303,7 +305,7 @@ const noPage: Bio = { publicOrigin: "", handle: "", handleLocked: false, status:
  * page (each switch is that field's visibility; contact email and phone only an owner can make public) and a row to the public page editor for its sections.
  */
 export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryShell; onOpen: (key: string) => void }) {
-  const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
+  const soon = useSoonRows(), rowNames = useTranslations("SettingsDialog"), t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
   const [preview, setPreview] = useState(false), [bio, setBio] = useState<Bio | "error" | null>(ministry.linkInBio ? null : "error"), [handle, setHandle] = useState(""), [check, setCheck] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean; failed?: boolean } | null>(null);
   const endpoint = `/api/workspaces/${ministry.tenantId}/link-in-bio`, bioRef = useRef<Bio | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), typedRef = useRef("");
@@ -379,8 +381,8 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
       ] },
       { id: "information", label: t("publicInformation"), rows: (["description", "website", ...(owner ? ["email", "phone"] as const : [])] as const).map(flag) },
       { id: "visible", label: t("visibleSections"), rows: soon(Eye, ["upcomingEvents", "giveButton", "coursesResources"]) },
-      // Churches only, as in the reference: listing in a directory is not built; the locations are.
-      ...(ministry.audience === "church" ? [{ id: "discovery", label: t("discovery"), rows: [...soon(Search, ["churchDirectory"]),
+      // Churches only, as in the reference: the directory listing is on the church profile; the locations have their own screen.
+      ...(ministry.audience === "church" ? [{ id: "discovery", label: t("discovery"), rows: [{ id: "churchDirectory", kind: "open" as const, icon: Search, label: rowNames("soonRows.churchDirectory"), onSelect: () => onOpen("ministry/church") },
         { id: "locations", kind: "open" as const, icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") }] }] : []),
     ]} />
     <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{bio !== "error" ? t("handleNote") : t("visibilityNote")}</p>

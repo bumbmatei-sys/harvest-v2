@@ -44,7 +44,7 @@ export const eventSaveInput = z.object({
   joinWindowMinutes: z.number().int().min(0).max(1440).optional(),
 }).strict().refine((v) => new Date(v.endsAt) > new Date(v.startsAt));
 
-async function operate<T>(db: Database, user: string, tenantId: string, id: string | null, action: Action, body: object = {}): Promise<EventResponse<T>> {
+async function operate<T>(db: Database, user: string, tenantId: string, id: string | null, action: Action, body: object = {}, after?: (tx: Transaction) => Promise<void>): Promise<EventResponse<T>> {
   if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));
   const tenant = uuid.safeParse(tenantId), eventId = id === null ? null : uuid.safeParse(id);
   if (!tenant.success || (eventId && !eventId.success)) throw new AccessError(404, message("Errors.communityNotFound"));
@@ -54,8 +54,10 @@ async function operate<T>(db: Database, user: string, tenantId: string, id: stri
       const { rows } = await tx.execute<{ status: string | null }>(sql`select public.ministry_plan_event_status(${tenant.data}::uuid, ${eventId.data}::uuid) as status`);
       if (rows[0]?.status && rows[0].status !== "published") await checkCapacity(tx, tenant.data, "activeEvents", 1);
     }
-    return (await tx.execute<{ result: EventResponse<T> }>(
-      sql`select public.events_operate(${tenant.data}::uuid,${eventId?.data ?? null}::uuid,${action},${JSON.stringify(body)}::jsonb) as result`)).rows[0].result;
+    const { result } = (await tx.execute<{ result: EventResponse<T> }>(
+      sql`select public.events_operate(${tenant.data}::uuid,${eventId?.data ?? null}::uuid,${action},${JSON.stringify(body)}::jsonb) as result`)).rows[0];
+    if (result.outcome === "ok") await after?.(tx);
+    return result;
   });
 }
 
@@ -106,9 +108,15 @@ export async function saveEvent(db: Database, user: string, tenantId: string, id
   const result = await operate<EventRecord>(db, user, tenantId, id, "save", eventSaveInput.parse(raw));
   return result.outcome === "full" ? { outcome: "full" as const } : { outcome: "ok" as const, event: resultData(result) };
 }
+/** What the ministry writes to guests when it cancels: shown on the event's pages to the people who answered. Nothing is sent. */
+const cancelNote = z.string().trim().max(500).optional();
+/** Runs in the cancelling transaction: the event is never left cancelled without the words that were written for it. */
+const tellGuests = (tenantId: string, ids: string[], note: string | undefined) => !note || !ids.length ? undefined : async (tx: Transaction) => {
+  await tx.execute(sql`select public.event_cancel_message(${tenantId}::uuid, array[${sql.join(ids.map((one) => sql`${one}`), sql`, `)}]::uuid[], ${note})`);
+};
 export async function transitionEvent(db: Database, user: string, tenantId: string, id: string, raw: unknown) {
-  const { action, ...input } = z.object({ action: z.enum(["publish", "cancel"]), version: version.min(1) }).strict().parse(raw);
-  const result = await operate<EventRecord>(db, user, tenantId, id, action, input);
+  const { action, message: note, ...input } = z.object({ action: z.enum(["publish", "cancel"]), version: version.min(1), message: cancelNote }).strict().parse(raw);
+  const result = await operate<EventRecord>(db, user, tenantId, id, action, input, action === "cancel" ? tellGuests(tenantId, [id], note) : undefined);
   // The database refuses to publish an event that has ended with the same answer as a version conflict: say which one it was.
   if (result.outcome === "conflict" && action === "publish") {
     const now = await operate<EventRecord>(db, user, tenantId, id, "get");
@@ -126,6 +134,11 @@ export async function setEventPlacement(db: Database, user: string, tenantId: st
   await shareWithSeries(db, user, tenantId, id, "communities");
   return result;
 }
+/** The communities an event is shown in. Read by the same people who may change it. */
+export async function eventCommunityIds(db: Database, user: string, tenantId: string, eventId: string) {
+  return withUser(db, user, async (tx) => resultData((await tx.execute<{ result: EventResponse<string[]> }>(
+    sql`select public.event_community_ids(${uuid.parse(tenantId)}::uuid, ${uuid.parse(eventId)}::uuid) result`)).rows[0].result));
+}
 // `until` null means the repeat has no end. Left out of a change, the end date stays as it is.
 const until = z.iso.date().nullable();
 const scope = z.enum(["following", "all"]);
@@ -134,7 +147,7 @@ export const eventSeriesSaveInput = eventSaveInput.safeExtend({ scope, until: un
 const eventSeriesAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("publish"), version: version.min(1) }).strict(),
   // "one" only asks who answered that date: a single date is cancelled as any event is.
-  z.object({ action: z.literal("cancel"), version: version.min(1), scope: z.enum(["one", "following", "all"]), preview: z.boolean().optional() }).strict(),
+  z.object({ action: z.literal("cancel"), version: version.min(1), scope: z.enum(["one", "following", "all"]), preview: z.boolean().optional(), message: cancelNote }).strict(),
   z.object({ action: z.literal("extend") }).strict(),
   z.object({ action: z.literal("rsvp"), state: z.enum(["going", "maybe", "not_going"]) }).strict(),
 ]);
@@ -150,7 +163,8 @@ export type SeriesImpact = { changes: string[]; cancels: string[]; keeps: number
   moves: { id: string; from: string; to: string; timeZone: string }[] };
 type SeriesChange = { event: EventRecord; created: string[]; changed?: number };
 
-async function operateSeries<T>(db: Database, user: string, tenantId: string, id: string | null, action: SeriesAction, body: object = {}): Promise<EventResponse<T>> {
+async function operateSeries<T>(db: Database, user: string, tenantId: string, id: string | null, action: SeriesAction, body: object = {},
+  after?: (tx: Transaction) => Promise<void>): Promise<EventResponse<T>> {
   if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));
   const tenant = uuid.safeParse(tenantId), event = id === null ? null : uuid.safeParse(id);
   if (!tenant.success || (event && !event.success)) throw new AccessError(404, message("Errors.communityNotFound"));
@@ -160,8 +174,10 @@ async function operateSeries<T>(db: Database, user: string, tenantId: string, id
       const { rows } = await tx.execute<{ status: string | null }>(sql`select public.ministry_plan_event_status(${tenant.data}::uuid, ${event.data}::uuid) as status`);
       if (rows[0]?.status && rows[0].status !== "published") await checkCapacity(tx, tenant.data, "activeEvents", 1);
     }
-    return (await tx.execute<{ result: EventResponse<T> }>(
-      sql`select public.events_series_operate(${tenant.data}::uuid,${event?.data ?? null}::uuid,${action},${JSON.stringify(body)}::jsonb) as result`)).rows[0].result;
+    const { result } = (await tx.execute<{ result: EventResponse<T> }>(
+      sql`select public.events_series_operate(${tenant.data}::uuid,${event?.data ?? null}::uuid,${action},${JSON.stringify(body)}::jsonb) as result`)).rows[0];
+    if (result.outcome === "ok") await after?.(tx);
+    return result;
   });
 }
 
@@ -197,6 +213,12 @@ export async function transitionEventSeries(db: Database, user: string, tenantId
     const made = resultData(await operateSeries<{ created: string[] }>(db, user, tenantId, id, "extend"));
     await copyServingTimes(db, user, tenantId, made.created);
     return made;
+  }
+  if (input.action === "cancel") {
+    const note = input.message, action = "cancel", body = { version: input.version, scope: input.scope };
+    // Which dates go is asked first, so the message lands on exactly those.
+    const going = note ? (await preview(db, user, tenantId, id, "cancel", body)).impact.cancels : [];
+    return resultData(await operateSeries<SeriesChange>(db, user, tenantId, id, action, body, tellGuests(tenantId, going, note)));
   }
   const { action, ...body } = input;
   return resultData(await operateSeries<SeriesChange>(db, user, tenantId, id, action, body));

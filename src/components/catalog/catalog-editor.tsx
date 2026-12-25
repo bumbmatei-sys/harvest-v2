@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { NextCourseCard, NextCourseList, useNextCourse } from "@/components/catalog/next-course-card";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -60,7 +61,9 @@ type Moved = { id: string; version: number; state: CatalogState };
  * sends it with the expected version (a stale version is "changed elsewhere, reload"), and Publish saves first. Creating the draft opens the editor for it.
  * Owners and admins edit; everyone else reads. Free only: there is no price, checkout or coupon. The server decides everything; this only guides.
  */
-export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "" }: {
+export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "", fromCommunity }: {
+  /** Opened from a community's Classroom and Products step: Back returns there. */
+  fromCommunity?: string;
   /** The course was published at some time: learners may have progress in it. */ everPublished?: boolean;
   tenantId: string; kind: CatalogKind; initial: CatalogItem | null; communities: Shelf[]; files: CatalogFile[]; host: string; writable: boolean;
   /** The Sales page step (landing, reviews and the ready images for the photo); owners and admins of a saved item. */
@@ -75,6 +78,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [saved, setSaved] = useState<CatalogForm>(() => (initial ? formFromItem(initial) : blankForm()));
   const [shelves, setShelves] = useState<string[]>(initial?.communityIds ?? []);
   const [step, setStep] = useState<EditorStepId>("details");
+  const nextCourse = useNextCourse(tenantId, kind === "course" && writable && item ? item.id : null);
   const [follows, setFollows] = useState(() => (initial ? addressFollowsTitle(initial) : true));
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(false), [attempted, setAttempted] = useState(false);
   const [archiving, setArchiving] = useState(false), [shelfBusy, setShelfBusy] = useState<string | null>(null), [accessOpen, setAccessOpen] = useState(false);
@@ -144,8 +148,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     return true;
   } });
   const found = problems(kind, titled(form)), checklist = useMemo(() => publishChecklist(kind, form, files), [kind, form, files]);
-  const listLabel = shared(kind === "course" ? "coursesTitle" : "productsTitle");
-  const listHref = `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, endpoint = `/api/workspaces/${tenantId}/catalog`;
+  const origin = communities.find((row) => row.id === fromCommunity);
+  const listLabel = origin?.name ?? shared(kind === "course" ? "coursesTitle" : "productsTitle");
+  const listHref = origin ? `/workspaces/${tenantId}/communities/${origin.id}/edit?step=products` : `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, endpoint = `/api/workspaces/${tenantId}/catalog`;
   const set = <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => { setNotice(""); setForm((current) => ({ ...current, [key]: value })); };
   const label = (id: EditorStepId) => (id === "content" ? t(kind === "course" ? "steps.lessons" : "steps.files") : t(`steps.${id}`));
   const title = form.title.trim() || t(kind === "course" ? "newCourse" : "newDownload");
@@ -162,7 +167,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     if (!target) {
       const created = await request<Saved>(endpoint, { method: "POST", body: draftPayload(kind, now) });
       if (!created.ok) { fail(created); if (created.details?.reason === "address_unavailable") setStep("details"); return null; }
-      setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}`);
+      setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}${origin ? `?community=${origin.id}` : ""}`);
       return null;
     }
     if (sameForm(now, savedRef.current)) return { ...target, version: version.current };
@@ -359,6 +364,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       })()}
       setStructure={setStructure} onOpenLesson={setOpenLesson} onVideoLesson={(key) => setVideoLessons((keys) => new Set(keys).add(key))}
       structure={kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined}
+      nextCourse={nextCourse.data?.choices.length ? <NextCourseList next={nextCourse} /> : undefined}
       linked={kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined}
       progress={kind === "course" && progress && state === "published" ? <ProgressSummaryCard summary={progress} bare /> : undefined} item={item} form={form} files={files} editable={editable} dirty={dirty} savedNote={saveNote} busy={busy} backHref={listHref} status={status} alerts={alerts}
       accessLabel={t(`access.short.${choiceOf(form.visibility)}`)} shareLink={shareLink}
@@ -399,6 +405,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         status={status} access={t(`access.choices.${choiceOf(form.visibility)}`)} onAccess={() => setStep("access")} />}
       {step === "details" && item && writable && <Card><CardHeader><CardTitle><h3 className="text-base font-semibold">{shared("builder.author")}</h3></CardTitle></CardHeader>
         <CardContent><AuthorPanel author={author} ministry={host} editable={editable} /></CardContent></Card>}
+      {step === "details" && kind === "course" && item && writable && <NextCourseCard next={nextCourse} />}
       {step === "details" && kind === "course" && item && <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} />}
       {step === "content" && (kind === "course"
         ? <LessonListEditor askRemove={guarded ? askRemove : undefined} value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}

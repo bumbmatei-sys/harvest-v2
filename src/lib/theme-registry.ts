@@ -2620,7 +2620,12 @@ const pictureTokens = {
   light: { "--pic-base": "#eef1f6", "--pic-card": "#fff", "--pic-line": "#e2e8f0", "--pic-muted": "#94a3b8", "--pic-glass": "rgba(255,255,255,.7)", "--pic-tile": "0.13", "--pic-shadow": "0.16" },
   dark: { "--pic-base": "#1f2024", "--pic-card": "#f1f5f9", "--pic-line": "#cbd5e1", "--pic-muted": "#64748b", "--pic-glass": "rgba(255,255,255,.75)", "--pic-tile": "0.26", "--pic-shadow": "0.45" },
 };
-const pictureCss = [`:root{${cssVars({ ...pictureTokens.shared, ...pictureTokens.light })}}`, `:root[data-theme="dark"]{${cssVars(pictureTokens.dark)}}`].join("\n");
+/** Initials circles and the chips that match them: the four drawn pairs (missing screens, #972), the same in every palette. */
+const initialsTokens = {
+  light: { "--initials-blue-bg": "#e6effc", "--initials-blue": "#1159bd", "--initials-green-bg": "#e3efe6", "--initials-green": "#24613f", "--initials-orange-bg": "#f7e8dc", "--initials-orange": "#8a4b1c", "--initials-violet-bg": "#eee6f7", "--initials-violet": "#5d3a91" },
+  dark: { "--initials-blue-bg": "#1c3354", "--initials-blue": "#a9ccff", "--initials-green-bg": "#1d3a2a", "--initials-green": "#a6dcbd", "--initials-orange-bg": "#43301f", "--initials-orange": "#f0c69f", "--initials-violet-bg": "#35284a", "--initials-violet": "#d5bff2" },
+};
+const pictureCss = [`:root{${cssVars({ ...pictureTokens.shared, ...pictureTokens.light, ...initialsTokens.light })}}`, `:root[data-theme="dark"]{${cssVars({ ...pictureTokens.dark, ...initialsTokens.dark })}}`].join("\n");
 
 /** The reference's `--bg`, `--card`, `--line`, search fill and header; muted text is a step lighter than its `#99999f` so it keeps 4.5:1 on a card even at 80% opacity. */
 const originalPhoneDark = { "--surface": "#111113", "--surface-card": "#202023", "--surface-raised": "#19191c", "--surface-sunken": "#29292d", "--surface-tint": "#2c2d31",
@@ -3112,6 +3117,12 @@ export const givingBrandFill: Record<string, string> = {
 /** The brands' colours as Simple Icons 16.38.1 publishes them (`hex`), the input to `givingBrandFill`. */
 export const givingBrandHex: Record<string, string> = {
   paypal: "#002991", wise: "#9FE870", venmo: "#008CFF", zelle: "#6D1ED4", revolut: "#191C1F", cash_app: "#00C244", gofundme: "#00B964", every_org: "#2BD7B0", justgiving: "#AD29B6", patreon: "#000000", ko_fi: "#FF6433", buy_me_a_coffee: "#FFDD00",
+};
+/** The brand tiles of the Ways to give screens (founder drawings, 24 Dec 2026): each brand's colour behind its mark. Kinds without a mark use the theme's own tile. */
+export const givingTileColors: Record<string, { fill: string; mark: string }> = {
+  paypal: { fill: "#002991", mark: "#fff" }, wise: { fill: "#9FE870", mark: "#163300" }, venmo: { fill: "#008CFF", mark: "#fff" }, zelle: { fill: "#6D1ED4", mark: "#fff" },
+  revolut: { fill: "#191C1F", mark: "#fff" }, cash_app: { fill: "#00C244", mark: "#fff" }, gofundme: { fill: "#00B964", mark: "#fff" }, every_org: { fill: "#2BD7B0", mark: "#000" },
+  justgiving: { fill: "#AD29B6", mark: "#fff" }, patreon: { fill: "#000000", mark: "#fff" }, ko_fi: { fill: "#FF6433", mark: "#fff" }, buy_me_a_coffee: { fill: "#FFDD00", mark: "#000" },
 };
 /** Mailbox provider marks for Office mail (Gmail and Outlook), in their published brand colours. */
 export const mailMarkColors = {

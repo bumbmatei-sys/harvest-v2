@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatIban, givingFieldIssues, givingKindRules, givingKinds, givingPlatforms, givingReportSchema, givingHandle, givingMethodInputSchema, givingUrl, publicGivingMethods, validBic, validIban } from "../../src/lib/ways-to-give";
-import { bioDefinitionSchema, emptyBioDefinition, fieldIssues } from "../../src/lib/link-in-bio";
+import { formatIban, givingFieldIssues, givingHref, givingKindForLink, givingValueIssue, shortGivingUrl, givingKindRules, givingKinds, givingPlatforms, givingReportSchema, givingHandle, givingMethodInputSchema, givingUrl, publicGivingMethods, validBic, validIban } from "../../src/lib/ways-to-give";
+import { bioDefinitionSchema, emptyBioDefinition, fieldIssues, shownGiving } from "../../src/lib/link-in-bio";
 import { navEntries, resolveModeNavigation } from "../../src/lib/navigation";
 import { can } from "../../src/lib/permissions";
 import { permissionArea, roleToken } from "../../src/lib/access-areas";
@@ -24,7 +24,7 @@ describe("IBAN and BIC", () => {
 
 describe("links", () => {
   it("takes only https on the exact hosts of a named kind", () => {
-    expect(givingUrl("paypal", "https://paypal.me/GraceChurch")).toBe("https://paypal.me/GraceChurch");
+    expect(givingUrl("paypal", "https://paypal.me/SampleChurch")).toBe("https://paypal.me/SampleChurch");
     expect(givingUrl("paypal", "https://www.paypal.com/donate?hosted_button_id=X")).toBe("https://www.paypal.com/donate?hosted_button_id=X");
     expect(givingUrl("wise", "https://wise.com/pay/me/grace")).toBe("https://wise.com/pay/me/grace");
     expect(givingUrl("revolut", "https://revolut.me/grace")).toBe("https://revolut.me/grace");
@@ -50,7 +50,7 @@ describe("links", () => {
     expect(inDb).toEqual(inCode);
   });
   it("takes one ministry subdomain for Planning Center Giving", () => {
-    expect(givingUrl("planning_center", "https://gracechurch.churchcenter.com/giving")).toBe("https://gracechurch.churchcenter.com/giving");
+    expect(givingUrl("planning_center", "https://sample-church-example.churchcenter.com/giving")).toBe("https://sample-church-example.churchcenter.com/giving");
     for (const bad of ["https://churchcenter.com/giving", "https://a.b.churchcenter.com/giving", "https://www.churchcenter.com/", "https://evilchurchcenter.com/", "https://grace.churchcenter.com.evil.example/"])
       expect(givingUrl("planning_center", bad), bad).toBeNull();
   });
@@ -58,12 +58,12 @@ describe("links", () => {
 
 describe("handles", () => {
   it("normalises per kind", () => {
-    expect(givingHandle("venmo", "grace-church")).toBe("@grace-church");
-    expect(givingHandle("revolut", "@GraceChurch")).toBe("@gracechurch");
-    expect(givingHandle("cash_app", "GraceChurch")).toBe("$GraceChurch");
+    expect(givingHandle("venmo", "sample-church")).toBe("@sample-church");
+    expect(givingHandle("revolut", "@SampleChurch")).toBe("@samplechurch");
+    expect(givingHandle("cash_app", "SampleChurch")).toBe("$SampleChurch");
     expect(givingHandle("zelle", "Give@Example.org")).toBe("give@example.org");
     expect(givingHandle("zelle", "+1 (555) 010-0199")).toBe("+1 (555) 010-0199");
-    for (const [kind, bad] of [["venmo", "@ab"], ["cash_app", "$1abc"], ["zelle", "not a contact"], ["paypal", "@grace"]] as const) expect(givingHandle(kind, bad), bad).toBeNull();
+    for (const [kind, bad] of [["venmo", "@ab"], ["cash_app", "$1abc"], ["zelle", "not a contact"], ["paypal", "@sample"]] as const) expect(givingHandle(kind, bad), bad).toBeNull();
   });
 });
 
@@ -76,7 +76,7 @@ describe("method input", () => {
     expect(givingFieldIssues({ ...base, kind: "bank_transfer", iban: "GB82WEST12345698765431", accountHolder: "" })).toMatchObject({ iban: "iban", accountHolder: "required" });
     expect(givingFieldIssues({ ...base, kind: "paypal", url: "https://example.org" })).toEqual({ url: "url" });
     expect(givingFieldIssues({ ...base, kind: "venmo" })).toEqual({ handle: "required" });
-    expect(givingFieldIssues({ ...base, kind: "venmo", url: "https://venmo.com/u/grace", handle: "@gracechurch" })).toEqual({ handle: "one_of" });
+    expect(givingFieldIssues({ ...base, kind: "venmo", url: "https://venmo.com/u/sample", handle: "@sample-church-example" })).toEqual({ handle: "one_of" });
     expect(givingFieldIssues({ ...base, kind: "zelle", handle: "give@example.org", url: "https://example.org" })).toEqual({ url: "not_allowed" });
     expect(givingFieldIssues({ ...base, kind: "givebutter", url: "https://givebutter.com/grace", iban: "GB82WEST12345698765432" })).toEqual({ iban: "not_allowed" });
     expect(givingFieldIssues({ ...base, label: "  ", kind: "givebutter", url: "https://givebutter.com/grace" })).toMatchObject({ label: "required" });
@@ -125,5 +125,50 @@ describe("link-in-bio block, navigation and access", () => {
   it("is off in production", () => {
     expect(waysToGiveEnabled({ NODE_ENV: "development" })).toBe(true);
     for (const env of [{ NODE_ENV: "production" }, { VERCEL_ENV: "production" }, { HARVEST_ENV: "production" }]) expect(waysToGiveEnabled(env)).toBe(false);
+  });
+});
+
+describe("a pasted link (founder drawings, 24 Dec 2026)", () => {
+  it("is recognized by its host, with or without https://", () => {
+    expect(givingKindForLink("https://wise.com/pay/business/example")).toEqual({ kind: "wise", url: "https://wise.com/pay/business/example" });
+    expect(givingKindForLink("  paypal.me/example ")).toEqual({ kind: "paypal", url: "https://paypal.me/example" });
+    expect(givingKindForLink("https://example.churchcenter.com/giving")?.kind).toBe("planning_center");
+  });
+  it("is refused on any other host", () => {
+    for (const value of ["https://example.org/give", "https://wise.com.example.org/pay", "http://wise.com/pay", "javascript:alert(1)", ""]) expect(givingKindForLink(value), value).toBeNull();
+  });
+  it("shows without scheme, www or trailing slash", () => expect(shortGivingUrl("https://www.paypal.me/example/")).toBe("paypal.me/example"));
+});
+
+describe("the name on a Zelle account and the ways a page shows", () => {
+  const zelle = { kind: "zelle", label: "Zelle", handle: "give@example.org", enabled: true } as const;
+  it("keeps the name for Zelle and refuses it for a service that has none", () => {
+    expect(givingMethodInputSchema.parse({ ...zelle, accountHolder: "Example Church" }).accountHolder).toBe("Example Church");
+    expect(givingMethodInputSchema.parse(zelle).accountHolder).toBeNull();
+    expect(givingFieldIssues({ kind: "wise", label: "Wise", url: "https://wise.com/pay/x", accountHolder: "Example Church", enabled: true }).accountHolder).toBe("not_allowed");
+  });
+  it("leaves out the ways switched off on the page", () => {
+    const methods = [{ id: "a" }, { id: "b" }];
+    expect(shownGiving(methods, undefined)).toEqual(methods);
+    expect(shownGiving(methods, ["a"])).toEqual([{ id: "b" }]);
+  });
+});
+
+describe("where a way opens", () => {
+  it("is its link, else the service's own address for the username; Zelle and a bank transfer only show details", () => {
+    expect(givingHref({ kind: "wise", url: "https://wise.com/pay/x", handle: null })).toBe("https://wise.com/pay/x");
+    for (const [kind, handle, href] of [["venmo", "@example", "https://venmo.com/u/example"], ["revolut", "@example", "https://revolut.me/example"], ["cash_app", "$Example", "https://cash.app/$Example"]] as const)
+      expect(givingUrl(kind, givingHref({ kind, url: null, handle })!)).toBe(href);
+    expect(givingHref({ kind: "zelle", url: null, handle: "give@example.org" })).toBeNull();
+    expect(givingHref({ kind: "bank_transfer", url: null, handle: null })).toBeNull();
+  });
+});
+
+describe("a wrong link in the username field", () => {
+  it("is told, whichever of the two the text was read as", () => {
+    for (const kind of ["venmo", "revolut", "cash_app"] as const) {
+      expect(givingValueIssue(givingFieldIssues({ kind, label: "Give", url: "https://example.org/me", handle: null, enabled: true })), kind).toBe("url");
+      expect(givingValueIssue(givingFieldIssues({ kind, label: "Give", url: null, handle: "!!", enabled: true })), kind).toBe("handle");
+    }
   });
 });

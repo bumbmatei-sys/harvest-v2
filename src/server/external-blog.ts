@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, blogExternalAssets, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, blogPosts, socialConnections } from "../db/schema";
 import { derivedExcerpt, publishProblems } from "../lib/blog";
-import { externalBlogCapabilities, externalBlogPlatforms, isExternalBlogPlatform, type ExternalArticleInput, type ExternalBlog } from "../lib/external-blog";
+import { externalBlogCapabilities, externalBlogPlatforms, isExternalBlogPlatform, type ExternalArticleInput, type ExternalBlog, type ExternalBlogPlatform } from "../lib/external-blog";
 import { message } from "../i18n/messages";
 import { requireBlogEnabled } from "./blog";
 import { exportBlogHtml, type ExternalBlogWarning } from "./external-blog-html";
@@ -77,9 +77,7 @@ export async function connectExternalBlog(db: Database, user: string, workspace:
   if (!connection) throw unavailable();
   // The base social connection policy only accepts actual owners and admins.
   const tenant = await withBlogAccess(db, user, workspace, "social:connect", async (tx, tenantId) => {
-    const { rows } = await tx.execute(sql`select 1 from public.workspace_members
-      where (tenant_id,user_id) = (${tenantId}::uuid,${user}) and role_id in ('owner','admin')`);
-    if (!rows.length) throw unavailable();
+    if (!await mayConnect(tx, tenantId, user)) throw unavailable();
     return tenantId;
   });
   const input = connectInput.parse(raw);
@@ -87,8 +85,8 @@ export async function connectExternalBlog(db: Database, user: string, workspace:
   try {
     if (input.action === "start") {
       if ((input.platform === "shopify") !== Boolean(input.shop)) throw problem("shop_domain");
-      const base = origin ? URL.parse(origin) : null;
-      if (!base || base.protocol !== "https:" || base.username || base.password) throw unavailable();
+      const base = httpsOrigin(origin);
+      if (!base) throw unavailable();
       const id = randomUUID();
       const started = await provider.startBlogConnect(connection.credential, {
         platform: input.platform, attemptId: id, shop: input.shop,
@@ -223,14 +221,39 @@ export type ExternalBlogOptions = Awaited<ReturnType<typeof externalBlogOptions>
 export type ExternalDeliveryView = ReturnType<typeof deliveryView>;
 export type ExternalPlannerDelivery = Awaited<ReturnType<typeof externalBlogPlanner>>[number];
 
-export async function externalBlogOptions(db: Database, user: string, workspace: string, postId: string, deps = defaultSocialDeps()) {
+/** The blogs this person can connect from the article. Others are connected elsewhere or need a shop address. */
+const connectableBlogs = ["wordpress", "wix"] as const;
+const httpsOrigin = (origin: string | undefined) => {
+  const base = origin ? URL.parse(origin) : null;
+  return base && base.protocol === "https:" && !base.username && !base.password ? base : null;
+};
+const mayConnect = async (tx: Transaction, tenant: string, user: string) => (await tx.execute(sql`select 1 from public.workspace_members
+  where (tenant_id,user_id) = (${tenant}::uuid,${user}) and role_id in ('owner','admin')`)).rows.length > 0;
+
+/** What the article offers to connect: nothing unless a connection could actually be started and finished. */
+async function connectChoices(tx: Transaction, tenant: string, user: string, linked: string[], deps: SocialDeps, origin: string | undefined) {
+  const none = { platforms: [] as (typeof connectableBlogs)[number][], unread: [] as { connectionId: string; platform: ExternalBlogPlatform }[] };
+  if (!await mayConnect(tx, tenant, user)) return none;
+  // Connected, but no blog was read from it yet (the read failed, or the account has no blog).
+  const connections = await tx.select({ id: socialConnections.id, platform: socialConnections.platform }).from(socialConnections)
+    .where(and(eq(socialConnections.tenantId, tenant), eq(socialConnections.status, "active"), inArray(socialConnections.platform, [...externalBlogPlatforms])));
+  const unread = connections.filter((connection) => !linked.includes(connection.id))
+    .map((connection) => ({ connectionId: connection.id, platform: connection.platform as ExternalBlogPlatform }));
+  if (!deps.blogConnect || !httpsOrigin(origin)) return { ...none, unread };
+  try { await requireFeature(tx, tenant, "externalBlogs"); }
+  catch (error) { if (error instanceof AccessError) return { ...none, unread }; throw error; }
+  return { unread, platforms: connectableBlogs.filter((platform) => !connections.some((connection) => connection.platform === platform)) };
+}
+
+export async function externalBlogOptions(db: Database, user: string, workspace: string, postId: string, deps = defaultSocialDeps(), origin = siteOrigin()) {
   authorize(deps);
   return withBlogAccess(db, user, workspace, "blog:manage", async (tx, tenant) => {
     const article = await loadArticle(tx, tenant, uuid.parse(postId), false);
     const destinations = await tx.select().from(blogExternalDestinations).where(eq(blogExternalDestinations.tenantId, tenant));
     const deliveries = await tx.select().from(blogExternalDeliveries).where(and(eq(blogExternalDeliveries.tenantId, tenant), eq(blogExternalDeliveries.postId, article.id)));
     const byDestination = new Map(deliveries.map((delivery) => [delivery.destinationId, delivery]));
-    return { harvestPage: article.harvestPage, version: article.version, destinations: destinations.map((destination) => {
+    const connect = await connectChoices(tx, tenant, user, destinations.map((destination) => destination.connectionId), deps, origin);
+    return { harvestPage: article.harvestPage, version: article.version, connect, destinations: destinations.map((destination) => {
       const delivery = byDestination.get(destination.id);
       const { warnings } = render(article, destination, (id) => `https://images.example.invalid/${id}`, delivery);
       return { id: destination.id, connectionId: destination.connectionId, title: destination.title, platform: destination.platform,

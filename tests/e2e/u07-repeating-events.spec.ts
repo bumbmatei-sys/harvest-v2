@@ -168,6 +168,9 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   await expect(person.getByRole("status").filter({ hasText: "Going" })).toBeVisible();
   await shots(person, "u07-journey-person", 390);
   // None of these dates had an answer before: they are read again, so changing them all is announced first.
+  // An answer given is said in the card; Change brings the buttons and the all-dates choice back.
+  const row = person.locator("[data-answer-row]");
+  await row.getByRole("button", { name: "Change" }).click();
   await all.click();
   await person.getByRole("button", { name: "Not going", exact: true }).click();
   await expect(person.getByRole("status")).toContainText("Also changes your answer");
@@ -175,7 +178,7 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   await all.click();
   // Another date, answered through "all dates", shows that answer when opened.
   await person.getByRole("navigation", { name: "Other dates" }).getByRole("link").first().click();
-  await expect(person.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(row).toContainText("You’re going");
   await context.close();
 
   await page.goto(url.replace("/api", ""));

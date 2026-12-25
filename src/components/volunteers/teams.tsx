@@ -2,6 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
 import { Archive, ArchiveRestore, CalendarClock, ChevronRight, Ellipsis, FolderOpen, Pencil, Search, UserMinus, UsersRound } from "lucide-react";
@@ -30,7 +31,8 @@ import type { RosterContext } from "./volunteers-screen";
 export function TeamsView({ context, query, onClearSearch, onCreate }: { context: RosterContext; query: string; onClearSearch: () => void; onCreate?: () => void }) {
   const t = useTranslations("Volunteers"), departments = useTranslations("CampaignWizard.departments"), format = useFormatter();
   const { roster, names, manage, today, act } = context;
-  const [open, setOpen] = useState<string | null>(null), [editing, setEditing] = useState<RosterRole | null>(null), [inviting, setInviting] = useState(false);
+  /* ?team= opens one team, so a list elsewhere can lead straight to it. */
+  const asked = useSearchParams().get("team"), [open, setOpen] = useState<string | null>(asked), [editing, setEditing] = useState<RosterRole | null>(null), [inviting, setInviting] = useState(false);
   const phone = useMediaQuery("(max-width: 1023.98px)");
   const directory = roster.volunteers ?? [];
   const roles = [...roster.roles].sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name));

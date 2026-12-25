@@ -1,6 +1,6 @@
 /** Harvest-owned: the phone builder every editor shares (page, course, article…). It knows nothing about what is built: rows, what can be added, sections and Publish come in as props. No kit code; composed from the shared phone drawer, header curve, joined header buttons, colour tiles and the installed shadcn parts (notes in docs/ui-sources.md). */
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -91,7 +91,7 @@ export type BuilderPhoneProps = {
   title: string; status?: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; onRetry?: () => void; backHref: string;
   /** The ••• button with its menu. */ menu: ReactNode; onPreview: () => void;
   /** What sits above the rows (the thing as it will look); `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode;
-  rows: { title: string; items: BuilderRow[]; /** The fields of one row, for its drawer. */ fields: (id: string) => ReactNode; /** Set when a row opens the editor's own full screen instead of the drawer. */ onOpen?: (id: string) => void; onClosed: (id: string) => void;
+  rows: { title: string; items: BuilderRow[]; /** The fields of one row, for its drawer. */ fields: (id: string) => ReactNode; /** Set when a row opens the editor's own full screen instead of the drawer. */ onOpen?: (id: string) => void; /** A row whose drawer opens by itself (coming back to it). */ reopen?: string | null; onClosed: (id: string) => void;
     onMove: (id: string, by: number) => void; /** Absent: the rows cannot be hidden. */ onToggle?: (id: string) => void; /** Removes the row and returns what puts it back. */ onRemove: (id: string) => () => void };
   add: { label: string; searchLabel: string; options: BuilderAddOption[]; /** Faint rows for what is usually here and is not yet. */ suggested: BuilderAddOption[]; /** Nothing more fits, said in this line. */ full?: string; /** Add is the last row inside the rows card ("Add lesson") instead of a button under it. */ inline?: boolean; /** A second button beside Add ("Add section"). */ secondary?: { label: string; onClick: () => void } };
   sections: BuilderSection[];
@@ -111,6 +111,11 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
   const t = useTranslations("Builder"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false);
   const [section, setSection] = useState<string | null>(null), [query, setQuery] = useState(""), [choosing, setChoosing] = useState<string | null>(null);
+  useEffect(() => {
+    if (!rows.reopen) return;
+    const wait = setTimeout(() => setEditing(rows.reopen!), 0);
+    return () => clearTimeout(wait);
+  }, [rows.reopen]);
   // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the row where it was.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
   const items = rows.items, current = items.find((row) => row.id === editing), chosen = items.find((row) => row.id === menuFor), panel = sections.find((item) => item.id === section);
@@ -215,7 +220,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
 
     <PhoneSheet open={Boolean(current)} onOpenChange={(open) => { if (!open) close(); }}>
       {current && <PhoneSheetContent fit title={current.label} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-drawer="">
-        <div className={cn("flex flex-col gap-4", builderFields)}>{rows.fields(current.id)}</div></PhoneSheetContent>}
+        <div className={cn("flex shrink-0 flex-col gap-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]", builderFields)}>{rows.fields(current.id)}</div></PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(chosen)} onOpenChange={(open) => { if (!open) setMenuFor(null); }}>
@@ -237,12 +242,13 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
         </div>}
         {groups.map((group) => <section key={group} className="mb-3">
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">{group}</h3>
-          {/* Three to a row; a last row with one or two tiles stretches, so there are no holes. */}
-          <ul className="grid auto-rows-fr grid-cols-6 gap-2 [&>li]:col-span-2 [&>li:nth-child(3n+1):last-child]:col-span-6 [&>li:nth-child(3n+1):nth-last-child(2)]:col-span-3 [&>li:nth-child(3n+2):last-child]:col-span-3">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
+          {/* Three to a row, all the same size: only as high as the icon and the name. */}
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
             <button type="button" disabled={Boolean(option.disabled)} onClick={() => addOne(option)} data-builder-tile={option.key}
-              className="flex h-full min-h-24 w-full flex-col items-center justify-start gap-1.5 rounded-[18px] bg-[var(--hv-field)] p-2 pt-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
+              className="relative flex h-full w-full flex-col items-center justify-start gap-1.5 rounded-[18px] bg-[var(--hv-field)] px-2 py-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
               <AppTile app={{ icon: option.icon, tone: option.tone }} className="size-8" />{option.name.replace(/-/g, "\u2011")}
-              {option.disabled && <span className="text-[12px] font-normal text-muted-foreground">{option.disabled}</span>}
+              {/* Greyed out is enough to see; the reason is only read aloud. */}
+              {option.disabled && <span className="sr-only">{option.disabled}</span>}
             </button>
           </li>)}</ul>
         </section>)}

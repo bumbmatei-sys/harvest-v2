@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } fro
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, Ban, Camera, ChevronRight, Clock, Copy, Ellipsis, Eye, Link2, Mail, MapPin, Repeat, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Ban, Camera, ChevronRight, Clock, Copy, Ellipsis, Eye, Link2, Mail, MapPin, Repeat, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { BuilderChoices, builderFields, builderMainButton } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { LinkedRecords } from "@/components/campaigns/linked-records";
@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NextStep, NextStepForm, NextStepItems } from "@/components/next-step/next-step";
 import type { NextStepAction } from "@/lib/next-step";
 import { useCrmRequest } from "@/components/crm/request";
+import { EventCommunities, type EventCommunity } from "./event-communities";
 import { DatePicker } from "@/components/date-field";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { SeriesDates, SeriesScopeSheet, type SeriesScope } from "@/components/events/event-series";
@@ -27,6 +28,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -44,7 +46,7 @@ import type { EventPublicPage } from "@/server/public-events";
 
 type SaveResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
 type SeriesChange = { event: EventItem; created: string[]; changed?: number };
-type Panel = "cover" | "when" | "repeat" | "place" | "who" | "linked" | "posts" | "preview" | null;
+type Panel = "cover" | "when" | "repeat" | "place" | "who" | "communities" | "linked" | "posts" | "preview" | null;
 const same = (a: EventFields, b: EventFields) => (Object.keys(a) as (keyof EventFields)[]).every((key) => a[key] === b[key]);
 const never = () => () => {};
 const hidden: EventPublicPage = { listed: false, online: false, showLocation: false, slug: null };
@@ -70,11 +72,12 @@ function Moment({ id, label, value, onChange, disabled, invalid }: { id: string;
   </div>;
 }
 
-export function EventBuilder({ tenantId, ministry, eventId, initial, initialFields, initialPage, listHref, rosterHref, teamHref, copiedJoinLink, intent, nextSteps = [] }: {
+export function EventBuilder({ tenantId, ministry, eventId, initial, initialFields, initialPage, listHref, rosterHref, teamHref, copiedJoinLink, intent, communities, nextSteps = [] }: {
   tenantId: string; ministry: { name: string; logoUrl: string | null }; eventId: string; initial: EventItem | null; initialFields: EventFields;
   initialPage: EventPublicPage | null; listHref: string; rosterHref: string | null; /** The event's own page, once it is published. */ teamHref: string;
   /** Duplicate only: the join link carried over from the original, named so it is noticed. */ copiedJoinLink?: string;
   /** Chosen on the event's page: open that question, or where it is listed, straight away. */ intent?: "cancel" | "end" | "share";
+  /** The ministry's communities for a saved event; left out where there are none to choose. */ communities?: EventCommunity[];
   /** "Next step" actions this member may take from a saved event. */ nextSteps?: NextStepAction[];
 }) {
   const [stepping, setStepping] = useState<NextStepAction | null>(null);
@@ -82,9 +85,12 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [page, setPage] = useState<EventPublicPage>(initialPage ?? hidden), [pageBusy, setPageBusy] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
+  // The words guests read on a cancelled event; optional.
+  const [guestNote, setGuestNote] = useState("");
   const [panel, setPanel] = useState<Panel>(intent === "share" ? "who" : null), [coverBusy, setCoverBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(intent === "cancel" && !initial?.series), [endHelp, setEndHelp] = useState(intent === "end" && !!initial?.series);
   const [ask, setAsk] = useState<"save" | "publish" | "cancel" | "end" | null>(intent === "cancel" && initial?.series ? "cancel" : null), [revision, setRevision] = useState(0);
+  const [shownIn, setShownIn] = useState(communities ?? []);
   const [info, setInfo] = useState<SeriesInfo | null>(null);
   // The version the next save builds on; a save that is still running has already moved it.
   const current = useRef(initial);
@@ -199,14 +205,16 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     if (!now) return;
     setBusy(true); setError(""); setStale(false);
     if (scope === "one") {
-      const result = await request<EventItem>(endpoint, { method: "PATCH", body: { action: "cancel", version: now.version } });
+      const result = await request<EventItem>(endpoint, { method: "PATCH", body: { action: "cancel", version: now.version, ...(guestNote.trim() ? { message: guestNote.trim() } : {}) } });
       if (result.ok) { keep(result.data); setRevision((value) => value + 1); setNotice(events("cancelledNoticeOwner")); } else fail(result);
     } else {
-      const result = await request<SeriesChange>(`${endpoint}/series`, { method: "PATCH", body: { action: "cancel", scope, version: now.version } });
+      const result = await request<SeriesChange>(`${endpoint}/series`, { method: "PATCH", body: { action: "cancel", scope, version: now.version, ...(guestNote.trim() ? { message: guestNote.trim() } : {}) } });
       if (result.ok) { follow(result.data.event); setNotice(events("repeat.cancelled", { count: result.data.changed ?? 0 })); } else fail(result);
     }
     setConfirmCancel(false); setBusy(false);
   }
+  const guestField = <div className="grid gap-2"><Label htmlFor="event-guest-note">{events("cancelMessage")}</Label>
+    <Textarea id="event-guest-note" maxLength={500} value={guestNote} onChange={(event) => setGuestNote(event.target.value)} /></div>;
   async function listing(next: Partial<EventPublicPage>) {
     setPageBusy(true); setError("");
     const { listed, online, showLocation } = { ...page, ...next };
@@ -321,6 +329,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         <Input id="event-capacity" inputMode="numeric" value={fields.capacity} placeholder={events("noLimit")} disabled={cancelled} aria-invalid={problems.includes("capacity") || undefined} onChange={(event) => set("capacity", event.target.value.replace(/\D/g, "").slice(0, 9))} />
         {problems.includes("capacity") && <FieldError>{events("invalidCapacity")}</FieldError>}</Field>
     </div> },
+    communities: { title: t("showIn"), body: data && <EventCommunities tenantId={tenantId} endpoint={endpoint} value={shownIn} onChange={setShownIn} disabled={cancelled} /> },
     linked: { title: t("linked"), body: data && <LinkedRecords tenantId={tenantId} record={{ kind: "event", id: data.id }} drafts={false} bare /> },
     posts: { title: t("posts"), body: data && <SourceDrafts tenantId={tenantId} source="event" sourceId={data.id} /> },
     preview: { title: events("preview"), body: <div className="overflow-hidden rounded-[20px] border border-border bg-background">{visitor(false)}</div> },
@@ -362,6 +371,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         </ul>
         <ul className={eventCard}>
           <Row id="who" icon={Users} tone="green" title={t("who")} detail={page.listed ? t("publicMembers") : t("members")} value={fields.capacity ? t("places", { count: Number(fields.capacity) }) : events("noLimit")} onClick={() => setPanel("who")} />
+          {data && communities && <Row id="communities" icon={UsersRound} tone="blue" title={t("showIn")} detail={joinParts(shownIn.filter((item) => item.shown).map((item) => item.name)) || t("noCommunity")} onClick={() => setPanel("communities")} />}
         </ul>
         {data && <ul className={eventCard}>
           <Row id="linked" icon={Link2} tone="blue" title={t("linked")} detail={what(behind?.linked ?? [])} onClick={() => setPanel("linked")} />
@@ -380,10 +390,10 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
           {panel !== "preview" && panel !== "linked" && panel !== "posts" && <div className="sticky -bottom-6 z-10 -mx-4 -mb-6 bg-[var(--hv-sheet)] px-4 pt-2 pb-6 lg:-bottom-5 lg:-mx-5 lg:-mb-5 lg:px-5 lg:pb-5"><Button type="button" data-round="" className={builderMainButton} onClick={() => setPanel(null)}>{t("done")}</Button></div>}
         </div></PhoneSheetContent>}
     </PhoneSheet>
-    <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={events("cancelTitle")} description={events("cancelBody")} cancelLabel={events("keepEvent")} confirmLabel={events("cancelEvent")} onConfirm={() => cancel()} />
+    <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={events("cancelTitle")} description={events("cancelBody")} cancelLabel={events("keepEvent")} confirmLabel={events("cancelEvent")} onConfirm={() => cancel()}>{guestField}</ConfirmDialog>
     <ConfirmDialog tone="neutral" open={endHelp} onOpenChange={setEndHelp} title={events("repeat.change")} description={events("repeat.changeHow")} cancelLabel={events("repeat.close")}
       confirmLabel={events("repeat.endSeries")} onConfirm={() => { setEndHelp(false); setAsk("end"); }} />
-    <SeriesScopeSheet open={ask !== null} title={ask === "cancel" || ask === "end" ? events("repeat.cancelTitle") : events("repeat.saveTitle")} confirm={ask === "cancel" || ask === "end" ? events("repeat.cancel") : events("repeat.save")}
+    <SeriesScopeSheet field={ask === "cancel" || ask === "end" ? guestField : undefined} open={ask !== null} title={ask === "cancel" || ask === "end" ? events("repeat.cancelTitle") : events("repeat.saveTitle")} confirm={ask === "cancel" || ask === "end" ? events("repeat.cancel") : events("repeat.save")}
       destructive={ask === "cancel" || ask === "end"} one={ask === "cancel" || (ask !== "end" && (!series || !seriesEnd))} onClose={() => setAsk(null)}
       onPreview={(scope) => impactOf(ask ?? "save", scope)}
       onConfirm={(scope) => { const action = ask; setAsk(null); if (action === "cancel" || action === "end") void cancel(scope); else if (action) void run(action, scope); }} />

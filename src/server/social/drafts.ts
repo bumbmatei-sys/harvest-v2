@@ -1,9 +1,11 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { removedAccounts } from "./removed-accounts";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
-import { socialDrafts, socialPosts } from "../../db/schema";
-import { composerInput, type ComposerInput } from "../../lib/social/composer";
+import { files, socialDrafts, socialPosts } from "../../db/schema";
+import type { ImageMime, StorageAdapter } from "../storage/adapter";
+import { composerInput, partMedia, type ComposerInput } from "../../lib/social/composer";
 import { inspectComposer } from "./compose-validation";
 import { allocateSlots, targetInput, timezoneInput } from "./posting-schedules";
 import { auditPublish, publishConflict, publishInvalid, recordId, unavailable, versionInput, withPublish } from "./publish-access";
@@ -83,6 +85,29 @@ export function readDraft(db: Database, user: string, workspace: string, id: str
     return { draft: present(draft, children, deps.now()) };
   });
 }
+/** Every file a stored draft names, in the shared post, in later thread posts and in the networks' own versions. */
+function draftFileIds(document: ComposerInput) {
+  const posts = (thread: ComposerInput["thread"]) => (thread ?? []).flatMap(partMedia);
+  const variants = Object.values(document.variants ?? {}).flatMap((variant) => variant?.mode === "custom" ? [...(variant.media ?? []), ...posts(variant.thread)] : []);
+  return [...new Set([...document.media, ...posts(document.thread), ...variants].map((item) => item.fileId))];
+}
+/**
+ * The files of a draft, so the composer can show a reopened draft's pictures: name, type and a private address that lasts five minutes. The rights are
+ * those of opening the draft, and only the files that draft names are signed. A file that is gone is left out.
+ */
+export async function readDraftFiles(db: Database, storage: () => Pick<StorageAdapter, "presignDownload">, user: string, workspace: string, id: string,
+  deps = defaultSocialDeps()) {
+  const rows = await withPublish(db, user, workspace, deps, async (tx, tenant) => {
+    const { draft } = await get(tx, tenant, id);
+    const ids = draftFileIds(draft.document);
+    return ids.length ? tx.select({ id: files.id, key: files.key, name: files.name, mime: files.mime, size: files.size, metadata: files.mediaMetadata }).from(files)
+      .where(and(eq(files.tenantId, tenant), eq(files.status, "ready"), isNull(files.socialRetiredAt), inArray(files.id, ids))) : [];
+  });
+  if (!rows.length) return { files: [] };
+  const signer = storage(), pictures = ["image/jpeg", "image/png", "image/webp"];
+  return { files: await Promise.all(rows.map(async ({ key, metadata, ...file }) => ({ ...file, ...metadata,
+    url: await signer.presignDownload(key, file.name, { expiresIn: 300, ...(pictures.includes(file.mime) ? { inlineImage: file.mime as ImageMime } : {}) }) }))) };
+}
 export function saveDraft(db: Database, user: string, workspace: string, raw: unknown, deps = defaultSocialDeps()) {
   return withPublish(db, user, workspace, deps, async (tx, tenant) => {
     const document = composerInput.parse(raw);
@@ -117,9 +142,11 @@ export function changeDraft(db: Database, user: string, workspace: string, id: s
     const retryDrafts: { deliveryId: string; draftId: string }[] = [];
     if (input.action === "duplicate" || input.action === "editAfterAttempt") {
       if (input.action === "editAfterAttempt" && !children.some(child => child.firstAttemptAt)) throw publishConflict("NO_ATTEMPT");
-      const document = input.action === "duplicate" ? draft.document : input.document ?? {
-        ...draft.document,
-        connectionIds: draft.document.connectionIds.filter(connectionId =>
+      const removed = await removedAccounts(tx, tenant);
+      const kept = { ...draft.document, connectionIds: draft.document.connectionIds.filter(connectionId => !removed.has(connectionId)) };
+      const document = input.action === "duplicate" ? kept : input.document ?? {
+        ...kept,
+        connectionIds: kept.connectionIds.filter(connectionId =>
           !children.some(child => child.connectionId === connectionId && (child.status === "published" || child.status === "publishing" || child.status === "unknown"))),
       };
       const { previews } = await inspectComposer(tx, tenant, document);
@@ -179,13 +206,18 @@ export function changeDraft(db: Database, user: string, workspace: string, id: s
         version: post.version + 1, updatedAt: sql`now()` }).where(and(eq(socialPosts.tenantId, tenant), eq(socialPosts.id, post.id)));
       await tx.update(socialDrafts).set(version(draft)).where(draftKey(tenant, id));
     } else {
+      let document = draft.document;
       if (input.action === "move") {
-        if (draft.status !== "submitted" || !children.length ||
-          children.some(child => child.status !== "scheduled" || child.firstAttemptAt)) throw publishConflict("DELIVERY_ALREADY_ATTEMPTED");
+        // A removed account and its cancelled delivery are left out: the rest of the post can still be moved as a whole.
+        const removed = await removedAccounts(tx, tenant);
+        const waiting = children.filter(child => !(child.status === "cancelled" && removed.has(child.connectionId)));
+        if (draft.status !== "submitted" || !waiting.length ||
+          waiting.some(child => child.status !== "scheduled" || child.firstAttemptAt)) throw publishConflict("DELIVERY_ALREADY_ATTEMPTED");
+        document = { ...document, connectionIds: document.connectionIds.filter(connectionId => !removed.has(connectionId)) };
       } else if (draft.status !== "draft") {
         throw publishConflict("DRAFT_ALREADY_SUBMITTED");
       }
-      const { previews } = await inspectComposer(tx, tenant, draft.document);
+      const { previews } = await inspectComposer(tx, tenant, document);
       requireReady(previews);
       if (input.action === "review") {
         const reviewToken = randomBytes(32).toString("base64url");

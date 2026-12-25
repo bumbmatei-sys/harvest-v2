@@ -111,8 +111,6 @@ export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, me
           : <p className="text-sm text-muted-foreground">{t("noLinks")}</p>}
         <p className="text-xs text-muted-foreground">{t("linksLoadedOnly")}</p>
       </Section>
-      <Section title={t("sharedMedia")}><p className="text-sm text-muted-foreground">{t("filesSoon")}</p></Section>
-      <Section title={t("documents")}><p className="text-sm text-muted-foreground">{t("filesSoon")}</p></Section>
     </SheetContent>
   </Sheet>;
 }

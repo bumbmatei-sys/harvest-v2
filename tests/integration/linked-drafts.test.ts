@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createCampaign } from "../../src/server/campaigns";
 import { createDoc } from "../../src/server/docs";
-import { createBlogPost, getBlogPost, saveBlogPost } from "../../src/server/blog";
+import { changeBlogPostState, createBlogPost, getBlogPost, saveBlogPost } from "../../src/server/blog";
 import { saveEvent } from "../../src/server/events";
 import { setEventPublicPage } from "../../src/server/public-events";
 import { createCatalogItem, getCatalogDraft } from "../../src/server/free-catalog";
@@ -299,5 +299,33 @@ describe("what goes into a draft", () => {
     const made = await make("social", { sourceId: post.id });
     const draft = (await fixture.admin.query("select document from social_drafts where id=$1", [idIn(made.href)])).rows[0];
     expect(draft.document.content).toBe("Thanks\n\nThank you Ana Pop for serving.");
+  });
+});
+
+describe("article, workbook and report drafts (U07-03)", () => {
+  it("makes each in its own module, only from a source it fits, and asks about names before such an article goes out", async () => {
+    const project = (await createCampaign(db(), people.owner, people.tenant, { name: "Harvest week", type: "conference", description: "Three evenings of teaching." }, randomUUID())).id;
+    const fromProject = (target: string) => createLinkedDraft(db(), people.owner, people.tenant, { source: "project", sourceId: project, target, requestId: randomUUID() });
+    expect((await draftsFrom(db(), people.owner, people.tenant, { source: "project", sourceId: project })).targets).toEqual(expect.arrayContaining(["article", "workbook", "report"]));
+    expect((await from()).targets).not.toContain("article");
+    expect((await from()).targets).not.toContain("report");
+    expect(await status(make("report"))).toBe(404);
+    for (const target of ["workbook", "report"] as const) {
+      const made = await fromProject(target);
+      expect(made.href).toContain("/docs/");
+      const page = (await fixture.admin.query("select title, content from doc_pages where doc_id=$1", [idIn(made.href)])).rows[0];
+      expect(page.title).toBe(`Harvest week ${target}`);
+      expect(JSON.stringify(page.content)).toContain("Three evenings of teaching.");
+    }
+    const made = await fromProject("article");
+    const id = idIn(made.href);
+    const { post } = await getBlogPost(db(), people.owner, people.tenant, id);
+    expect(post.status).toBe("draft");
+    const saved = await saveBlogPost(db(), people.owner, people.tenant, id, { version: post.version, title: post.title, body: post.body, slug: "harvest-week-story",
+      excerpt: null, coverFileId: null, shareFileId: null, seoTitle: null, seoDescription: null, harvestPage: post.harvestPage });
+    const publish = (extra: Record<string, unknown> = {}) => changeBlogPostState(db(), people.owner, people.tenant, id, { action: "publish", version: saved.version, ...extra });
+    await expect(publish()).rejects.toMatchObject({ status: 409, details: { reason: "names_question" } });
+    expect(await status(changeBlogPostState(db(), people.owner, people.tenant, id, { action: "schedule", version: saved.version, at: new Date(Date.now() + 86_400_000).toISOString() }))).toBe(409);
+    expect((await publish({ namesChecked: true })).status).toBe("published");
   });
 });

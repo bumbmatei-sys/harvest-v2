@@ -704,7 +704,7 @@ The founder approved eleven kit items for the Giving screens on **27 Nov 2026** 
 | `stat-card17` | `src/components/fundraising/give-progress.tsx` | 33 of 67 (49%) | Small-group suppression shows the goal only; no footer (no public figures besides raised and goal). |
 | `form-layout14` | `src/components/fundraising/give-page-section.tsx` | 141 of 277 (50%) | Cover row is `EventCoverPicker` (scanned upload); link row, preview dialog; no avatar, handle check, markdown toolbar or booking email. |
 | `list-block29` | `src/components/giving/ways-to-give-manager.tsx` | 80 of 190 (42%) | Real methods with order, show switch and remove; no stock bars; preview card beside the list. |
-| `dashboard-modal22` | `src/components/giving/ways-to-give-method-dialog.tsx` | 50 of 148 (33%) | Fields follow the chosen type (`givingKindRules`); the tile shows the type's mark instead of an upload zone. |
+| `dashboard-modal22` | `src/components/giving/ways-to-give-add.tsx` | adapted | Founder drawings of 24 Dec 2026: paste a link or choose a brand tile, then the few fields of the kind, in the shared phone drawer (drawer1) or Dialog. |
 | `payment-methods1` | `src/components/giving/ways-to-give.tsx` | 25 of 90 (27%) | The kit's card number, expiry and CVC fields are not used (no payment is taken here); copyable details and the Give link instead. |
 | `dashboard-modal14` | `src/components/giving/ways-to-give-report.tsx` | 48 of 105 (45%) | Harvest's five report reasons, optional note, honeypot, sent and rate-limit states. |
 | `product-details1` | `src/components/fundraising/give-page-view.tsx` | 13 of 62 (20%) | The kit file is mostly sample product copy, rating and cart; the right column holds the progress card and Ways to give. |
@@ -1749,9 +1749,9 @@ Kit items (approved 17 Dec 2026 under the kit item approval gate; registry JSON 
 
 | Kit item | Harvest file | Used for | Identical lines |
 | --- | --- | --- | --- |
-| `kpi-card2` | `src/components/plan/usage-meter.tsx` | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
-| `pricing15` | `src/components/plan/plan-cards.tsx` | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
-| `dashboard-dropdown6` | `src/components/plan/plan-usage-menu.tsx` | Only the plan usage line and its upgrade action (a disabled menu item, Coming soon) in the owner's account menu | 4 of 34 (11%) |
+| `kpi-card2` | removed 24 Dec 2026 (was `src/components/plan/usage-meter.tsx`) | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
+| `pricing15` | removed 24 Dec 2026 (was `src/components/plan/plan-cards.tsx`) | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
+| `dashboard-dropdown6` | removed 25 Dec 2026 (was `src/components/plan/plan-usage-menu.tsx`) | The owner's menu line it served is now the account menu's own plan row and Upgrade | 4 of 34 (11%) |
 | `dashboard-modal10` | `src/components/plan/plan-limit-dialog.tsx` (also `src/components/events/check-in/conflict-dialog.tsx`, approved 9 Dec 2026) | "Limit reached" for a plan-limit refusal; See plans for owners | 8 of 27 (29%) |
 
 Reuse, no new kit item: the settings list rows (`SettingsList`, list-block2 family) for the phone plan and usage rows and plan detail; the shared Card (shadow-soft), Badge, Button, Tabs, Dialog, Skeleton and Alert; the settings pop-up's section list (`src/lib/settings-sections.ts`, section `plan`, owner only).
@@ -2200,8 +2200,40 @@ No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `
 No new kit item. `src/components/builder/` (the phone builder every editor shares) composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
 (brief: `docs/design/page-builder.md`). Phones only; wider screens keep the step editor until the desktop layout is built.
 
+## Ways to give and the Give card (founder drawings, 24 Dec 2026)
+
+`docs/design/reference/giving/` replaces the earlier layouts of these kit-derived files; no new kit item was installed. `ways-to-give-manager.tsx` (list-block29 rows: tile, name, switch; drag with `@dnd-kit`, preview in the Harvest `PreviewCard`), `ways-to-give.tsx` (payment-methods1 card, now rows or tiles), `ways-to-give-add.tsx` (dashboard-modal22 fields). `ways-to-give-details.tsx` and `ways-to-give-panel.tsx` are Harvest compositions of `PhoneDrawer`, `Dialog` and `CopyButton`. Brand tile colors: `givingTileColors` in the theme registry.
+
+## Articles block and article list (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `bio-articles.tsx`, `article-row.tsx`, `article-block-fields.tsx` (shared phone drawer or Dialog, `@dnd-kit` for the order) and `blog-article-list.tsx`. No kit item installed.
+
 ## Onboarding pictures (23 Dec 2026)
 
 `src/components/onboarding/art.ts` and `step-picture.tsx`: the founder's approved drawings (`docs/design/reference/onboarding-new/ministry-final` and `personal-final`), ported from their `draw.cjs` with types added. No kit code. `tests/unit/onboarding-art.test.ts` compares every picture with the drawing pages. The pictures keep their own colours in both themes (dark only dims the landscape), so this one file is exempt from the colour guard. The social network marks are the path data the drawings read from `pl.txt`.
 
 The plan page (`src/components/onboarding/plan-step.tsx`, founder's yes on 24 Dec 2026): look, plan names (Free, Starter, Pro, Max) and the four pictures (`public/onboarding/plan-*.webp`, the drawing's files unchanged) from `docs/design/reference/onboarding-new/plan-page`. No kit code. Figures come from `src/lib/plan-catalog.ts`. "Tell me when it opens" waits for the table that stores it; no dead button.
+
+## Events block and public event list (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-events.tsx`, `event-block-fields.tsx`, `public-ministry/event-list.tsx`, and `pick-block-fields.tsx` (the "latest or choose" controls the Articles block already had, now shared). No kit item installed. The drawing's "Going" button is not used: the whole card opens the event, where answering already works.
+
+Pricing screens (founder approval of 24 Dec 2026, `docs/design/reference/pricing`): the onboarding plan page and Settings > Plan and usage (`src/components/plan/plan-panel.tsx`, `plan-price.tsx`, `plan-lines.ts`) use the installed shadcn Card, Button, Badge, Progress and ToggleGroup. No kit code.
+
+The Month / Year switch of the pricing screens is drawn as one joined pill in the founder's approved drawing of 24 December 2026: the one named exception to the 22 December rule against joined option rows (`src/components/plan/plan-price.tsx`, listed in `tests/unit/option-rows.test.ts`).
+
+The personal first day (`/account/welcome`) reuses `FirstStepsCard` with the shared `CalmCover` (dusk); "Show First steps" is `src/components/home/show-first-steps.tsx` in the ministry and account settings. No kit code.
+
+The ministry card's menu also holds "Change goal": the installed `DropdownMenu` check items (one goal checked at a time), with the first-run goal names (U09-05).
+
+## First steps by goal and ministry type (U09-04)
+
+No new piece: the same `FirstStepsCard`; the table is `src/lib/first-steps.ts`. A link may open a new project with its type shown as chosen (`campaigns/new?type=`).
+"Next steps" (U09-07) is the same card with another title, once, after the first list.
+Settings > General preferences keeps the goal with the shared `FieldCard` and `NativeSelect`.
+## Missing screens: the guest's side of events (founder's drawings, `docs/design/reference/missing-screens`, 24 December 2026)
+
+No new kit item. `my-registration.tsx` uses the shared phone detail header (now with an optional second line, in the shared grey band), `Card`, `AppTile`, `Button` and the check-in code of "My pass"; once a guest has answered, the public event page heads the visitor view's card with the answer (`Change` reopens the buttons) and shows the calendar as its own shared `Button`; `cancelled-event.tsx` uses the shared visitor event view; `join-online.tsx` and the waiting list use the shared `Button` and `AppTile`; the cancel message is the shared `Textarea` in the existing `ConfirmDialog` and series sheet. Events over several days read as their days, and the one address field shows as the place and the rest of the address.
+## Public sheet header (public page drawings, 24 Dec 2026)
+
+`src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.

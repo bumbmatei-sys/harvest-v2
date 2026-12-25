@@ -5,7 +5,7 @@
 | Job | Runs | Notes |
 | --- | --- | --- |
 | **quality** | lint, typecheck, unit tests and build, one runner each | every PR and `main` |
-| **migrations and RLS** | migrations applied twice on Postgres 17, then `test:rls` | every PR and `main` |
+| **migrations and RLS 1/2 and 2/2**, then **migrations and RLS** | migrations applied twice on Postgres 17, then half of `test:rls` in each; the last job only reports that both halves passed (`main`'s rules require that name) | every PR and `main` |
 | **browser 1/6 to 6/6** | Playwright split across six runners, without the Phase 0 audit | each runner uses an optimized Next.js build and disposable embedded Postgres |
 | **browser phase 0 audit** | `tests/e2e/phase0-audit.spec.ts` (tag `@phase0-audit`) on its own runner | every page at phone and desktop, light and dark; known failures are listed in the spec |
 | **build and PWA** | build, then `test:pwa` | every PR and `main` |
@@ -13,7 +13,7 @@
 
 **Neon migrations** never runs PR code with the Neon key. It runs only on `main`: after a merge that changes `drizzle/`, or by hand for a PR. For a PR, open Actions → CI → Run workflow on `main` and give `pr_number` and `expected_sha` (the reviewed head). The job checks out trusted `main`, checks that the PR's head is still `expected_sha`, copies only the PR's `drizzle/` in (refusing symlinks), and applies it to a disposable Neon branch, which is always deleted. `NEON_API_KEY` and `NEON_PROJECT_ID` are scoped to the two Neon API steps. PR runs, including forks, never receive these secrets.
 
-**Draft PRs into a branch other than `main` run only the quality jobs** (lint, typecheck, unit tests, build). Marking one ready for review starts the full suite on that head, and later pushes run it again. PRs into `main` always run everything, because GitHub counts a skipped required check as passed. `ui-rework` has no branch protection, so the merge rule there is kept by whoever merges: take the newest CI run for the exact head and confirm that all 15 jobs succeeded (lint, typecheck, test, build, migrations and RLS, browser earlier menus, browser 1/6 to 6/6, browser phase 0 audit, build and PWA, Worker startup), none skipped. Push first, then mark ready; don't use "Re-run" on a draft's run, because it stays partial.
+**Draft PRs into a branch other than `main` run only the quality jobs** (lint, typecheck, unit tests, build). Marking one ready for review starts the full suite on that head, and later pushes run it again. PRs into `main` always run everything, because GitHub counts a skipped required check as passed. `ui-rework` has no branch protection, so the merge rule there is kept by whoever merges: take the newest CI run for the exact head and confirm that all 17 jobs succeeded (lint, typecheck, test, build, migrations and RLS 1/2 and 2/2, migrations and RLS, browser earlier menus, browser 1/6 to 6/6, browser phase 0 audit, build and PWA, Worker startup), none skipped. Push first, then mark ready; don't use "Re-run" on a draft's run, because it stays partial.
 
 PR runs are cancelled by a newer push to the same branch; runs on `main` are never cancelled. Every job has a time limit. Browser shards retain a JSON Playwright report as `browser-results-<run>-<shard>` for seven days. A failing shard also retains its HTML report and test results as `browser-failures-<run>-<shard>`. Traces are off in CI.
 

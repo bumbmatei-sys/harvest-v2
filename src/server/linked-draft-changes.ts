@@ -94,6 +94,8 @@ async function plan(db: Database, user: string, tenant: string, link: Link, chan
     return { version: campaign.version, before, kept, found, after: { ...before, name: retitle(name, title, 100, isOld), subject: retitle(subject, title, 150, isOld), content: { ...document, blocks } },
       save: async (values, version) => (await writeCampaign(db, user, tenant, { ...(values as typeof before), version }, link.targetId)).version };
   }
+  // An article or a document is written on by hand from the start: the differences are shown, nothing is put into it.
+  if (link.targetKind !== "lesson") return null;
   const item = await getCatalogDraft(db, user, tenant, link.targetId);
   if (item.kind !== "course" || !("lessons" in item) || item.state !== "draft") return null;
   const form = formFromItem(item as Parameters<typeof formFromItem>[0]);

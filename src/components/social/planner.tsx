@@ -82,6 +82,9 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     router.replace(`${pathname}?${next}`);
   }, [params, pathname, router, view]);
   const refresh = useCallback(() => { setReloadKey((value) => value + 1); data.reload(); }, [data]);
+  // Settings' "Posting days" and "Posting time" rows come here (`?schedules=1`) with the schedules open.
+  const askedSchedules = params.get("schedules") === "1", [schedulesShown, setSchedulesShown] = useState(false);
+  if (askedSchedules !== schedulesShown) { setSchedulesShown(askedSchedules); if (askedSchedules) setManageOpen(true); }
   // A row of the Content list opens its post here (`?post=`), once it is among the loaded ones.
   const asked = params.get("post"), answered = useRef<string | null>(null);
   useEffect(() => {

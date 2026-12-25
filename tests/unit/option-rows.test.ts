@@ -16,7 +16,9 @@ const joined = [
 ];
 
 it("draws no joined option row anywhere", () => {
-  const found = files("src").filter((file) => !file.startsWith(join("src", "components", "ui"))).flatMap((file) => joined.filter((pattern) => pattern.test(read(file))).map((pattern) => `${file}: ${pattern.source.slice(0, 40)}`));
+  // One named exception: the Month / Year switch of the pricing screens, drawn joined in the founder's approved drawing of 24 December 2026.
+  const approved = [join("src", "components", "plan", "plan-price.tsx")];
+  const found = files("src").filter((file) => !file.startsWith(join("src", "components", "ui")) && !approved.includes(file)).flatMap((file) => joined.filter((pattern) => pattern.test(read(file))).map((pattern) => `${file}: ${pattern.source.slice(0, 40)}`));
   expect(found).toEqual([]);
 });
 

@@ -86,7 +86,7 @@ export async function MinistryCommunityPage({ params, searchParams }: MinistryCo
   const picture = publicCommunityPictureSrc(community.slug, (await publicCommunityPicture(getDb(), community.slug).catch(() => null))?.id);
   const canJoin = communityCanJoin({ invited: false, allowOpen: community.allowOpen, allowApply: community.allowApply });
   return <CommunityEmbedScope slug={community.slug} base={base}>
-    <CommunityPageView data={{ name: community.name, tagline: community.tagline, description: community.description, rulesList: community.rulesList, hostName: community.hostName, picture }}
+    <CommunityPageView className="mx-auto max-w-xl" data={{ slug: community.slug, joining: community.allowApply ? "apply" : community.allowOpen ? "open" : "invite", name: community.name, tagline: community.tagline, description: community.description, rulesList: community.rulesList, hostName: community.hostName, picture }}
       join={canJoin ? <JoinDialog slug={community.slug} name={community.name} rules={community.rulesList} rulesVersion={community.rulesVersion}
         questions={community.joinQuestions} questionsVersion={community.questionsVersion} apply={community.allowApply} signedIn signInHref={base} memberHref={`${base}/forum`} />
         : <p className="text-sm text-muted-foreground">{t("closed")}</p>} />

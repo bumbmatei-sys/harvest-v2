@@ -1,6 +1,7 @@
 import "server-only";
 import type { Database } from "../db/client";
 import type { ShellSettings } from "../lib/settings-sections";
+import { supportEmail } from "../lib/support";
 import { joinedCommunities } from "./community-joining";
 import { memberProfilesEnabled } from "./community-profile-details";
 import { eventsEnabled } from "./events-mode";
@@ -18,6 +19,7 @@ export async function shellSettings(db: Database, userId: string, { socialStaff 
     userId: memberProfilesEnabled() ? userId : undefined,
     accountId: userId,
     calendar: eventsEnabled(),
+    supportEmail: supportEmail(),
     rights: syntheticIntakeEnabled(),
     socialTestCredential: socialStaff && socialScreensEnabled() ? SOCIAL_TEST_CREDENTIAL : undefined,
   };

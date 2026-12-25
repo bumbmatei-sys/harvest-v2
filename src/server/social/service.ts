@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { checkCapacity } from "../plans";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
-import { auditLogs, socialConnections, socialPosts } from "../../db/schema";
+import { auditLogs, socialConnections, socialDrafts, socialPosts } from "../../db/schema";
+import { supersedeApprovals } from "./approvals";
+import { REMOVED_CODE, removedAccounts } from "./removed-accounts";
 import { message } from "../../i18n/messages";
 import { isExternalBlogPlatform } from "../../lib/external-blog";
 import { uuidInput } from "../../lib/contact-input";
@@ -60,7 +62,8 @@ const publicPost = (row: typeof socialPosts.$inferSelect) => ({
 export async function listConnections(db: Database, userId: string, workspace: string, deps: SocialDeps = defaultSocialDeps()) {
   assertEnabled(deps);
   return withTenant(db, userId, uuidInput.parse(workspace), "social:connect", async (tx, tenantId) => {
-    const rows = await tx.select().from(socialConnections).where(eq(socialConnections.tenantId, tenantId)).orderBy(asc(socialConnections.createdAt), asc(socialConnections.id));
+    const rows = await tx.select().from(socialConnections).where(and(eq(socialConnections.tenantId, tenantId),
+      sql`${socialConnections.healthCode} is distinct from ${REMOVED_CODE}`)).orderBy(asc(socialConnections.createdAt), asc(socialConnections.id));
     return { connections: rows.map(publicConnection) };
   });
 }
@@ -99,11 +102,78 @@ export async function setConnectionEnabled(db: Database, userId: string, workspa
   assertEnabled(deps);
   const id = uuidInput.parse(connectionId);
   return withTenant(db, userId, uuidInput.parse(workspace), "social:connect", async (tx, tenantId) => {
+    // Turning an account back on takes a place in the plan again: otherwise off, add another, on would pass the limit. Blogs do not count.
+    if (enabled) {
+      const [off] = await tx.select({ platform: socialConnections.platform }).from(socialConnections)
+        .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.id, id), eq(socialConnections.status, "disabled"))).for("update");
+      if (off && !isExternalBlogPlatform(off.platform)) await checkCapacity(tx, tenantId, "socialAccounts", 1);
+    }
     const [row] = await tx.update(socialConnections).set({ status: enabled ? "active" : "disabled", updatedAt: sql`now()`, version: sql`${socialConnections.version} + 1` })
       .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.id, id), inArray(socialConnections.status, ["active", "disabled"]))).returning();
     if (!row) throw unavailable();
     await audit(tx, tenantId, userId, enabled ? "social.connection_enable" : "social.connection_disable", id, { status: row.status });
     return { connection: publicConnection(row) };
+  });
+}
+
+/** Posts still waiting that name the account, counted the way a person sees them: one per post, however often it repeats. */
+export async function connectionUse(db: Database, userId: string, workspace: string, connectionId: string, deps: SocialDeps = defaultSocialDeps()) {
+  assertEnabled(deps);
+  const id = uuidInput.parse(connectionId);
+  return withTenant(db, userId, uuidInput.parse(workspace), "social:connect", async (tx, tenantId) => {
+    const [row] = await tx.select({ id: socialConnections.id }).from(socialConnections)
+      .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.id, id), inArray(socialConnections.status, ["active", "disabled"])));
+    if (!row) throw unavailable();
+    const [{ posts }] = await tx.select({ posts: sql<number>`count(distinct coalesce(${socialPosts.draftId}, ${socialPosts.id}))::int` }).from(socialPosts)
+      .where(and(eq(socialPosts.tenantId, tenantId), eq(socialPosts.connectionId, id), eq(socialPosts.status, "scheduled")));
+    return { scheduledPosts: posts };
+  });
+}
+
+/**
+ * Removes an account, all in one transaction: it stops being usable at once, waiting posts lose it, and a post with no account left becomes a
+ * draft. Posts already sent (or possibly sent) are not touched. Telling the provider happens later, from the release note the database keeps.
+ */
+export async function disconnectConnection(db: Database, userId: string, workspace: string, connectionId: string, deps: SocialDeps = defaultSocialDeps()) {
+  assertEnabled(deps);
+  const id = uuidInput.parse(connectionId);
+  return withTenant(db, userId, uuidInput.parse(workspace), "social:connect", async (tx, tenantId) => {
+    const [gone] = await tx.update(socialConnections).set({ status: "revoked", healthCode: REMOVED_CODE, updatedAt: sql`now()`, version: sql`${socialConnections.version} + 1` })
+      .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.id, id), inArray(socialConnections.status, ["active", "disabled"]))).returning({ id: socialConnections.id });
+    if (!gone) throw unavailable();
+    await tx.execute(sql`select set_config('app.social_disconnect', 'on', true)`);
+    const bump = { updatedAt: sql`now()`, version: sql`${socialPosts.version} + 1` };
+    const mine = and(eq(socialPosts.tenantId, tenantId), eq(socialPosts.connectionId, id));
+    const unsent = sql`${socialPosts.providerPostRef} is null`;
+    // A post on its own has this account only: it goes back to being a draft. One that was already attempted cannot be moved, so it is cancelled.
+    await tx.update(socialPosts).set({ ...bump, status: "draft", scheduledFor: null, nextAttemptAt: null })
+      .where(and(mine, isNull(socialPosts.draftId), eq(socialPosts.status, "scheduled"), eq(socialPosts.attempts, 0), unsent));
+    await tx.update(socialPosts).set({ ...bump, status: "cancelled" })
+      .where(and(mine, isNull(socialPosts.draftId), inArray(socialPosts.status, ["scheduled", "failed"]), unsent));
+    // Deliveries of a composed post to this account.
+    const cancelled = await tx.update(socialPosts).set({ ...bump, status: "cancelled" })
+      .where(and(mine, isNotNull(socialPosts.draftId), inArray(socialPosts.status, ["scheduled", "failed"]), unsent)).returning({ draftId: socialPosts.draftId });
+    const touched = [...new Set(cancelled.map((row) => row.draftId!))];
+    const drafts = await tx.select().from(socialDrafts).where(and(eq(socialDrafts.tenantId, tenantId),
+      or(touched.length ? inArray(socialDrafts.id, touched) : sql`false`,
+        and(eq(socialDrafts.status, "draft"), sql`${socialDrafts.document}->'connectionIds' ? ${id}`)))).orderBy(socialDrafts.id).for("update");
+    // A post that goes back to draft loses every removed account, also one removed earlier while another was still waiting.
+    const removed = await removedAccounts(tx, tenantId);
+    for (const draft of drafts) {
+      // A submitted post with a delivery left (waiting, being sent or sent) keeps its record as it is.
+      if (draft.status === "submitted") {
+        const [left] = await tx.select({ id: socialPosts.id }).from(socialPosts)
+          .where(and(eq(socialPosts.tenantId, tenantId), eq(socialPosts.draftId, draft.id), ne(socialPosts.status, "cancelled"))).limit(1);
+        if (left) continue;
+      } else if (draft.status !== "draft") continue;
+      const document = { ...draft.document, connectionIds: draft.document.connectionIds.filter((value) => !removed.has(value)) };
+      await tx.update(socialDrafts).set({ status: "draft", document, reviewHash: null, reviewBy: null, reviewExpires: null, updatedAt: sql`now()`, version: sql`${socialDrafts.version} + 1` })
+        .where(and(eq(socialDrafts.tenantId, tenantId), eq(socialDrafts.id, draft.id)));
+      await supersedeApprovals(tx, tenantId, draft.id, userId);
+    }
+    await tx.execute(sql`select set_config('app.social_disconnect', '', true)`);
+    await audit(tx, tenantId, userId, "social.connection_disconnect", id, { status: "revoked" });
+    return { disconnected: true };
   });
 }
 

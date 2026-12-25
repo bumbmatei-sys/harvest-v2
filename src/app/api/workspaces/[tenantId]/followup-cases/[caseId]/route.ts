@@ -1,5 +1,5 @@
 import { getDb } from "@/db/client";
-import { assignFollowUpCase, getFollowUpCase, transitionFollowUpCase } from "@/server/follow-up-cases";
+import { assignFollowUpCase, getFollowUpCase, planFollowUpCase, transitionFollowUpCase } from "@/server/follow-up-cases";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 
 export const runtime = "nodejs";
@@ -16,6 +16,7 @@ export async function GET(request: Request, context: Context) {
 
 /**
  * { assigneeId, version } assigns or reassigns (null unassigns): owner/admin only.
+ * { dueOn, nextAction, version } says what happens next: owner/admin, or the assigned member on their own open case.
  * { to, version } moves the case through its guarded lifecycle: owner/admin any legal move, the assigned member contact progress only.
  */
 export async function PATCH(request: Request, context: Context) {
@@ -24,7 +25,8 @@ export async function PATCH(request: Request, context: Context) {
     const user = await verifiedUser(request), { tenantId, caseId } = await context.params;
     const body: unknown = await request.json();
     if (typeof body !== "object" || body === null || Array.isArray(body)) throw new SyntaxError();
-    const result = "assigneeId" in body ? await assignFollowUpCase(getDb(), user, tenantId, caseId, body) : await transitionFollowUpCase(getDb(), user, tenantId, caseId, body);
+    const result = "assigneeId" in body ? await assignFollowUpCase(getDb(), user, tenantId, caseId, body)
+      : "nextAction" in body ? await planFollowUpCase(getDb(), user, tenantId, caseId, body) : await transitionFollowUpCase(getDb(), user, tenantId, caseId, body);
     return Response.json(result, { headers });
   } catch (error) { return errorResponse(error); }
 }

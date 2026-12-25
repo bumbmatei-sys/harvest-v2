@@ -61,7 +61,7 @@ import { HarvestLogo } from "@/components/brand/harvest-logo";
 type Workspace = { tenantId: string; name: string; role: string; audience?: Audience | null; timeZone?: string; memberCount?: number };
 /** Optional header composition: page actions and a page-level search field. Both are empty unless a page supplies them. */
 export type AppShellHeaderSlots = { actions?: React.ReactNode; search?: React.ReactNode };
-const namedPhonePages: ReadonlySet<string> = new Set(["connectLinks", "referrals", "responses", "followUp", "ministers", "volunteers", "volunteersTeams", "volunteersRequests", "volunteersAvailability",
+const namedPhonePages: ReadonlySet<string> = new Set(["connectLinks", "referrals", "responses", "followUp", "waiting", "ministers", "volunteers", "volunteersTeams", "volunteersRequests", "volunteersAvailability",
   "fundraising", "gifts", "recurringGifts", "waysToGive", "receiptSettings", "discover", "ministryPage", "storeAccess", "storeAnalytics"]);
 
 function NavigationLink({ href, label, icon, active }: { href: string; label: string; icon: React.ReactNode; active: boolean }) {
@@ -446,7 +446,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // Every screen's content is a compact density region (globals.css). The social inbox keeps its own sizes while it is rebuilt separately.
   const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.
-  const pills = Boolean(dock?.tab && dock.tab.sections.length > 0);
+  // Ways to give is one full screen with back and its own round "+" (founder drawings, 24 Dec 2026), so it has the page header, not the section pills.
+  const pills = Boolean(dock?.tab && dock.tab.sections.length > 0) && !pathname.endsWith("/giving/ways-to-give");
   async function signOut() {
     setBusy(true); setError("");
     try {

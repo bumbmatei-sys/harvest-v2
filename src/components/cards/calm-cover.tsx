@@ -23,9 +23,9 @@ const landOpacity = [0.75, 0.85, 1, 1];
  * The cover of something with no photo (a community, an event, a course): it fills its box, which sets the size and the corners. Decorative, so the name
  * of the thing belongs in text beside it. `seed` is the record's id; `variant` picks a landscape by hand.
  */
-export function CalmCover({ seed, variant, crop = "top", className }: { seed: string; variant?: CalmCoverVariant; /** What a box of another shape keeps: the top, or the middle (a wide band, so the land stays in it). */ crop?: "top" | "middle"; className?: string }) {
+export function CalmCover({ seed, variant, crop, className }: { seed: string; variant?: CalmCoverVariant; /** Set for a box of another shape that keeps the landscape's proportions: its top, or its middle (a wide band, so the land stays in it). Left out, the landscape fills the box. */ crop?: "top" | "middle" | "fill"; className?: string }) {
   const chosen = variant ?? calmCoverVariant(seed), { sky, light, land: tones } = CALM_COVERS[chosen], id = `${useId()}${chosen}-`;
-  return <svg viewBox="0 0 400 240" preserveAspectRatio={crop === "top" ? "xMidYMin slice" : "xMidYMid slice"} aria-hidden="true" focusable="false" data-calm-cover={chosen} className={cn("block size-full", className)}>
+  return <svg viewBox="0 0 400 240" preserveAspectRatio={crop === "top" ? "xMidYMin slice" : crop === "middle" ? "xMidYMid slice" : "none"} aria-hidden="true" focusable="false" data-calm-cover={chosen} className={cn("block size-full", className)}>
     <defs>
       <linearGradient id={`${id}sky`} x1="0" y1="0" x2="0" y2="1">{[0, 0.45, 0.72].map((offset, at) => <stop key={offset} offset={offset} stopColor={sky[at]} />)}</linearGradient>
       <radialGradient id={`${id}light`} cx="0.68" cy="0.56" r="0.42"><stop offset="0" stopColor={light} stopOpacity="0.95" /><stop offset="1" stopColor={light} stopOpacity="0" /></radialGradient>

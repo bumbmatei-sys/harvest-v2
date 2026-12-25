@@ -23,7 +23,10 @@
   --sidebar-foreground: var(--text-body); --sidebar-accent-foreground: var(--text-strong);
   --sidebar-primary: var(--primary); --sidebar-primary-foreground: var(--primary-foreground); --sidebar-ring: var(--ring);
   --selected: color-mix(in srgb, var(--brand-color) 12%, transparent);
+  /* The grey ground of a segmented bar (a joined pill): one shade of the text colour, so it shows on the page as well as on a card. */
+  --segment-track: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
+:is([data-theme="dark"], .dark) { --segment-track: var(--muted); }
 @theme inline {
   --shadow-xs: 0 1px 2px color-mix(in srgb, var(--shadow-color) 5%, transparent);
   --shadow-sm: var(--ds-sh-md); --shadow-md: var(--ds-sh-md);
@@ -37,7 +40,7 @@
      where the founder chose a primary fill (PRIMARY_FILLS in scripts/themes/build-palettes.ts). */
   --color-primary: var(--primary); --text-color-primary: var(--brand-color); --color-primary-foreground: var(--primary-foreground); --color-action-hover: var(--action-hover); --color-action: var(--action-fill); --color-action-foreground: var(--action-fill-foreground);
   --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground); --color-segment-track: var(--segment-track);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-overlay: var(--overlay);
   --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground); --color-selected: var(--selected);
@@ -393,6 +396,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   html[data-chrome-hidden] [data-community-bar] { transform: translateY(calc(100% + 0.5rem)); opacity: 0; pointer-events: none; }
   /* The app dock (R1) has no pill row to keep: the whole dock slides off the bottom. */
   html[data-chrome-hidden] [data-app-dock] { transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom))); }
+  /* The community's bar is the same dock: it leaves whole, and its + with it. */
+  html[data-chrome-hidden] :is([data-community-phone-bar], [data-dock-create]) { transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom))); }
   html[data-chrome-hidden] [data-phone-tabs-slot] { transform: translateY(calc(1.25rem + env(safe-area-inset-bottom))); opacity: 0; pointer-events: none; }
   html[data-chrome-hidden] [data-scroll-chrome="top"] { transform: translateY(calc(-100% - 1rem - env(safe-area-inset-top))); opacity: 0; pointer-events: none; }
 }
@@ -548,8 +553,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 
 /* One main button in drawers and dialogs, as the mockup draws it: black on light, near-white on dark. The page
    builder's drawers keep the blue the founder approved for that screen; data-accent-action keeps any other. */
-[data-form-look]:not([data-accent-action], [data-builder-drawer], [data-builder-add-drawer], [data-builder-choose], [data-builder-panel], [data-builder-publish-drawer]) [data-button][data-variant="default"]:not([data-accent-action], [data-form-plain], [data-form-plain] *) { background-color: var(--foreground); color: var(--background); }
-[data-form-look]:not([data-accent-action], [data-builder-drawer], [data-builder-add-drawer], [data-builder-choose], [data-builder-panel], [data-builder-publish-drawer]) [data-button][data-variant="default"]:not([data-accent-action], [data-form-plain], [data-form-plain] *):hover { background-color: color-mix(in oklab, var(--foreground) 86%, var(--background)); }
+[data-form-look]:not([data-accent-action], [data-builder-drawer], [data-builder-add-drawer], [data-builder-choose], [data-builder-panel], [data-builder-publish-drawer]) [data-button][data-variant="default"]:not([data-accent-action], [data-accent-action] *, [data-form-plain], [data-form-plain] *) { background-color: var(--foreground); color: var(--background); }
+[data-form-look]:not([data-accent-action], [data-builder-drawer], [data-builder-add-drawer], [data-builder-choose], [data-builder-panel], [data-builder-publish-drawer]) [data-button][data-variant="default"]:not([data-accent-action], [data-accent-action] *, [data-form-plain], [data-form-plain] *):hover { background-color: color-mix(in oklab, var(--foreground) 86%, var(--background)); }
 @media (max-width: 1023.98px) {
   [data-form-look] :is([data-button][type="submit"], [data-button].w-full[data-variant="default"], [data-button][data-form-button].w-full, [data-button][data-slot="dialog-close"], [data-slot="dialog-footer"] [data-button], [data-slot="sheet-footer"] [data-button]):not([data-size^="icon"], [role="combobox"], [data-variant="link"], [data-variant="ghost"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { min-height: 48px; }
 }
@@ -570,6 +575,28 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-visitor] [data-block-type="consent"] { border: 0; background: transparent; padding: 4px 2px; }
 [data-visitor] [data-public-form] { background: transparent; }
 [data-visitor] [data-public-form] button[type="submit"] { min-height: 52px; border-radius: 9999px; font-size: 1rem; font-weight: 600; }
+
+/* The public page's tabs are one segmented bar (the public page drawings), not the app's row of chips; its panels have room for the cards' shadows. */
+[data-bio-page] [data-slot="tabs-list"] { display: flex; width: 100%; height: 52px; margin: 0; padding: 4px; gap: 0; border-radius: 9999px; background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+@container (min-width: 768px) { [data-bio-page] [data-slot="tabs-list"] { max-width: 340px; } }
+[data-bio-page] [data-slot="tabs-trigger"] { flex: 1 0 auto; height: 44px; margin: 0; padding: 0; font-size: 0.875rem; }
+[data-bio-page] [data-slot="tabs-trigger-pill"] { border: 0; }
+[data-bio-page] [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: var(--card); box-shadow: var(--shadow-soft); }
+[data-bio-page] [data-slot="tabs-list"] [data-glass-selection] { background: var(--card) !important; box-shadow: var(--shadow-soft); border-radius: 9999px; }
+:is([data-theme="dark"], .dark) [data-bio-page] :is([data-slot="tabs-list"] [data-glass-selection], [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"]) { background: color-mix(in srgb, var(--foreground) 18%, var(--card)) !important; }
+[data-bio-page] [data-swipe-tabs] { margin-inline: -16px; }
+[data-bio-page] [data-swipe-tab] { padding: 2px 16px 14px; }
+
+/* The public page's video and giving blocks, in the look of its other cards. */
+[data-bio-video] [data-lesson-video-facade] { border: 0; border-radius: 0; }
+[data-bio-video] [data-lesson-video-facade] > span:first-child { background: color-mix(in srgb, var(--foreground) 70%, transparent); color: var(--background); }
+[data-bio-video] [data-lesson-video-facade] ~ p, [data-bio-video] [data-lesson-video-frame] ~ p { padding: 4px 16px 12px; }
+[data-bio-video] h2:has(+ p) { padding-bottom: 0; }
+[data-bio-video] [data-lesson-video-frame] { border: 0; }
+[data-bio-video] :has(> [data-lesson-video-frame]) { border: 0; border-radius: 0; }
+[data-bio-giving] [data-ways-to-give] { border: 0; border-radius: 1rem; }
+[data-bio-giving] [data-giving-method] label { border-radius: 0.75rem; }
+[data-bio-giving] [data-button][data-variant="default"] { min-height: 48px; border-radius: 9999px; }
 
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }

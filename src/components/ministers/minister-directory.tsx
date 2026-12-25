@@ -7,6 +7,7 @@ import { Bookmark, ChevronRight, Flag, Search, SlidersHorizontal, UserRound } fr
 
 import { EmptyState } from "@/components/empty-state";
 import { InvitePanel } from "@/components/ministers/invitations";
+import type { Serving } from "@/lib/serving-teams";
 import { MinisterCard } from "@/components/ministers/minister-card";
 import { ResponsivePanel } from "@/components/responsive-panel";
 import { ToolScreen } from "@/components/personal/tool-screen";
@@ -54,7 +55,7 @@ function query(name: string, filters: Filters, next: Page["next"]) {
  * The ministers directory, for a person (public profiles) or a ministry (`canShortlist`; a verified church also sees "churches only" profiles:
  * the server decides). A list beside the profile on a desktop; on a phone the profile opens full screen. No scores and no sort: by name.
  */
-export function MinisterDirectory({ base, canShortlist = false, signInHref, fill, personal }: { base: string; canShortlist?: boolean; signInHref: string; fill: string; /** The personal app: the same screen as Churches, search and filters in the phone header. */ personal?: { title: string; switcher: React.ReactNode } }) {
+export function MinisterDirectory({ base, serving, canShortlist = false, signInHref, fill, personal }: { base: string; serving?: Serving; canShortlist?: boolean; signInHref: string; fill: string; /** The personal app: the same screen as Churches, search and filters in the phone header. */ personal?: { title: string; switcher: React.ReactNode } }) {
   const t = useTranslations("Ministers"), shell = useTranslations("ComponentsAppShell"), profile = useTranslations("MinisterProfile"), locale = useLocale(), router = useRouter(), hydrated = useHydrated();
   const desktop = useMediaQuery("(min-width: 1024px)");
   const [name, setName] = useState(""), [filters, setFilters] = useState(none), [filtering, setFiltering] = useState(false);
@@ -108,7 +109,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
   const detail = current && <div className="space-y-4" data-minister-detail="">
     <MinisterCard minister={{ ...current, photo: photo(current) }} />
     {/* A church's main action comes first; shortlisting and reporting stay small under it. */}
-    {canShortlist && <InvitePanel key={current.id} base={base} ministerId={current.id} ministerName={current.displayName} />}
+    {canShortlist && <InvitePanel key={current.id} base={base} ministerId={current.id} ministerName={current.displayName} serving={serving} />}
     <div className="flex flex-wrap gap-3">
       {canShortlist && <Button type="button" variant="outline" className="min-h-11" aria-pressed={current.shortlisted} onClick={() => void shortlist(current)}>
         <Bookmark aria-hidden="true" className={cn(current.shortlisted && "fill-current")} />{t(current.shortlisted ? "shortlisted" : "shortlist")}</Button>}
@@ -153,7 +154,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
       </div>
       {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
         : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>
-        : page.items.length === 0 ? <EmptyState illustration={filters.shortlisted || !(name || active) ? "emptyPeople" : undefined} icon={UserRound} title={t(filters.shortlisted ? "noShortlist" : "empty")} size="compact"
+        : page.items.length === 0 ? <EmptyState illustration={filters.shortlisted || !(name || active) ? "emptyPeople" : undefined} icon={UserRound} title={t(filters.shortlisted ? "noShortlist" : "empty")} size="compact" className="lg:border-0"
           action={name || active ? <Button type="button" variant="outline" className="min-h-11" onClick={() => { setName(""); setFilters(none); }}>{t("reset")}</Button> : undefined} />
         : <ItemGroup aria-label={t("results")} data-minister-results="" className="-mx-2">
           {page.items.map((minister) => <div key={minister.id} role="listitem"><Item asChild size="sm" variant="default" className={cn("min-h-16 flex-nowrap px-2", current?.id === minister.id && desktop && "bg-selected")}>
@@ -169,7 +170,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
         </ItemGroup>}
       {typeof page !== "string" && page.next && <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => void load(page)}>{t("more")}</Button>}
     </section>
-    {desktop ? !nothing && <section aria-label={t("profile")} className="mx-auto w-full max-w-xl">{detail ?? <EmptyState icon={UserRound} title={t("choose")} />}</section>
+    {desktop ? !nothing && <section aria-label={t("profile")} className="mx-auto w-full max-w-xl">{detail ?? <EmptyState icon={UserRound} title={t("choose")} className="lg:border-0" />}</section>
       : <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent showCloseButton={false} aria-describedby={undefined} className={cn("flex flex-col gap-0 overflow-hidden p-0", phoneFormDialog, "max-lg:bg-background max-lg:pt-0")}>
           <DialogTitle className="sr-only">{selected?.displayName}</DialogTitle>

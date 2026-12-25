@@ -50,6 +50,16 @@ test("notes, saved, prayer, notifications, calendar, serving, purchases, tasks, 
       await page.goto(path);
       const picture = page.locator(`svg[data-illustration="${drawing}"]`).filter({ visible: true }).first();
       await expect(picture, `${path} ${width}`).toBeVisible();
+      // On a computer the drawing stands alone: no dashed box around it.
+      if (width === 1280 && ["emptyNotes", "emptyPrayer", "emptyNotifications", "emptyServing", "emptyPurchases", "emptySaved"].includes(drawing))
+        await expect(page.locator('[data-slot="empty"]').filter({ visible: true }).filter({ has: picture }), path).toHaveCSS("border-top-width", "0px");
+      if (drawing === "emptyNotes") {
+        // Said once; on a phone with its own button under the words.
+        await expect(page.getByText("No notes yet").filter({ visible: true })).toHaveCount(1);
+        if (width === 390) await expect(page.locator('[data-slot="empty"]').filter({ visible: true }).getByRole("button", { name: "New note" })).toBeVisible();
+      }
+      // Serving keeps no tile of its own, and is still the selected tool in the bottom bar while it is open.
+      if (drawing === "emptyServing" && width === 390) await expect(page.locator("[data-app-tools][data-dock-chosen]")).toBeVisible();
       for (const mode of ["light", "dark"] as const) {
         await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
         await settleForAxe(page);
@@ -58,4 +68,18 @@ test("notes, saved, prayer, notifications, calendar, serving, purchases, tasks, 
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} ${width}`).toBeLessThanOrEqual(0);
     }
   }
+});
+
+test("an empty Projects and calendar offer the next step on a phone, and Volunteers draws at full size", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const empty = page.locator('[data-slot="empty"]').filter({ visible: true });
+  await page.goto(`/workspaces/${tenant}/campaigns`);
+  await expect(empty.getByRole("link", { name: "New project" })).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/new`);
+  await page.goto(`/workspaces/${tenant}/calendar`);
+  await expect(empty.getByRole("link", { name: "Add event" })).toBeVisible();
+  await page.goto(`/workspaces/${tenant}/volunteers`);
+  await expect(empty.locator('svg[data-illustration="emptyServing"]')).toHaveAttribute("data-size", "md");
 });

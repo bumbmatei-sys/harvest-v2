@@ -36,11 +36,13 @@ export type PlannerItem = {
   /** The first attached picture or video, when there is one. */
   mediaFileId: string | null;
 };
+/** A file of a stored draft, with its short-lived private address. */
+export type DraftFile = { id: string; name: string; mime: string; size: number; url: string; width?: number; height?: number; durationMs?: number };
 export type ApprovalView = { id: string; draftId: string | null; postId: string | null; status: string; version: number };
 export type Target = { kind: "time"; scheduledFor: string; timezone: string } | { kind: "next"; scheduleId?: string };
 
 export class SocialApiError extends Error {
-  constructor(readonly status: number, readonly code: string | null, readonly details: Record<string, unknown> = {}) { super(code ?? String(status)); }
+  constructor(readonly status: number, readonly code: string | null, readonly details: Record<string, unknown> = {}, /** The server's own sentence, when it sent one. */ readonly said: string | null = null) { super(code ?? String(status)); }
   /** The server answers one neutral 404 for a disabled integration, a missing record and a role without access. */
   get unavailable() { return this.status === 404; }
   get conflict() { return this.status === 409; }
@@ -57,13 +59,15 @@ export async function socialRequest<T>(tenantId: string, path: string, init: { m
     throw new SocialApiError(0, "NETWORK");
   }
   const data = await response.json().catch(() => null) as { error?: string; details?: { code?: string } & Record<string, unknown>; code?: string } | null;
-  if (!response.ok) throw new SocialApiError(response.status, data?.details?.code ?? data?.code ?? null, data?.details ?? {});
+  if (!response.ok) throw new SocialApiError(response.status, data?.details?.code ?? data?.code ?? null, data?.details ?? {}, data?.error ?? null);
   return data as T;
 }
 export const socialApi = (tenantId: string) => ({
   connections: (signal?: AbortSignal) => socialRequest<{ connections: ConnectionView[] }>(tenantId, "/connections", { signal }),
   link: (body: { provider: "fake"; credential: string; accountRef: string }) => socialRequest<{ connection: ConnectionView }>(tenantId, "/connections", { method: "POST", body }),
   patchConnection: (id: string, body: { enabled: boolean } | { refreshHealth: true }) => socialRequest<{ connection: ConnectionView }>(tenantId, `/connections/${id}`, { method: "PATCH", body }),
+  connectionUse: (id: string) => socialRequest<{ scheduledPosts: number }>(tenantId, `/connections/${id}`),
+  disconnect: (id: string) => socialRequest<{ disconnected: boolean }>(tenantId, `/connections/${id}`, { method: "DELETE" }),
   schedules: (signal?: AbortSignal) => socialRequest<{ schedules: Schedule[]; defaultScheduleId: string | null }>(tenantId, "/schedules", { signal }),
   createSchedule: (body: object) => socialRequest<{ schedule: Schedule }>(tenantId, "/schedules", { method: "POST", body }),
   updateSchedule: (id: string, body: object) => socialRequest<{ schedule: Schedule }>(tenantId, `/schedules/${id}`, { method: "PATCH", body }),
@@ -73,6 +77,7 @@ export const socialApi = (tenantId: string) => ({
     tenantId, `/planner?${new URLSearchParams(query)}`, { signal }),
   drafts: (signal?: AbortSignal) => socialRequest<{ drafts: DraftSummary[]; nextCursor: string | null }>(tenantId, "/drafts?limit=100", { signal }),
   draft: (id: string, signal?: AbortSignal) => socialRequest<{ draft: DraftView }>(tenantId, `/drafts/${id}`, { signal }),
+  draftFiles: (id: string, signal?: AbortSignal) => socialRequest<{ files: DraftFile[] }>(tenantId, `/drafts/${id}/files`, { signal }),
   saveDraft: (document: ComposerInput) => socialRequest<{ draft: DraftView; destinations: DestinationPreview[] }>(tenantId, "/drafts", { method: "POST", body: document }),
   preview: (document: ComposerInput, signal?: AbortSignal) => socialRequest<{ destinations: DestinationPreview[]; missingMedia: boolean }>(tenantId, "/drafts/preview", { method: "POST", body: document, signal }),
   approvals: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=pending", { signal }),

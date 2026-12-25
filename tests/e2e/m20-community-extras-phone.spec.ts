@@ -89,7 +89,8 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
       await expect(phone.locator("[data-forum-pinned]")).toHaveCount(0);
       await expect(phone.getByRole("button", { name: "Write", exact: true })).toBeVisible();
       const dock = phone.locator("[data-community-phone-bar]");
-      await expect(dock.locator("[data-community-tab]")).toHaveText(["Home", "Chat", "Forum", "Events", "Messages"]);
+      for (const [index, name] of ["Home", "Chat", "Forum", "Events", "Messages"].entries()) await expect(dock.locator("[data-community-tab]").nth(index)).toHaveAccessibleName(new RegExp(`^${name}`));
+      await expect(dock.locator("[data-community-tab]")).toHaveCount(5);
       for (const tab of await dock.locator("[data-community-tab]").all()) expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(dock.getByRole("link", { name: "Forum" })).toHaveAttribute("aria-current", "page");
       await audit(phone, `forum-${width}`);

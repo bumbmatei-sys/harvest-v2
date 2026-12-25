@@ -54,26 +54,30 @@ export function BioMessageForm({ handle, title, notice, inert = false }: { handl
   }
   const set = (key: keyof typeof fields) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setState("idle"); setFields((previous) => ({ ...previous, [key]: event.target.value })); };
 
-  if (state === "sent") return <div role="status" className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground" data-bio-message-sent>
+  if (state === "sent") return <div role="status" className="space-y-3 rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-message-sent>
     <p className="text-sm font-medium">{t("messageSent")}</p>
-    <Button type="button" variant="outline" className="min-h-11" onClick={() => setState("idle")}>{t("messageAnother")}</Button>
+    <Button type="button" variant="secondary" className="h-12 w-full rounded-full" onClick={() => setState("idle")}>{t("messageAnother")}</Button>
   </div>;
   const problem = state === "invalid" ? t("messageInvalid") : state === "limited" ? t("messageLimited") : state === "unavailable" ? t("messageUnavailable") : state === "expired" ? t("messageReload") : null;
-  return <form onSubmit={submit} noValidate className="space-y-4 rounded-xl border bg-card p-4 text-card-foreground" data-bio-message-form aria-labelledby={`${id}-title`}>
-    <h2 id={`${id}-title`} className="text-base font-semibold">{title}</h2>
+  // Fields as the drawing has them: white, softly lifted, the small name inside.
+  const box = "gap-0 rounded-2xl bg-card px-4 pt-2 pb-1 shadow-soft focus-within:ring-[3px] focus-within:ring-ring/50";
+  const label = "text-xs font-normal text-muted-foreground";
+  const control = "border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0 dark:bg-transparent";
+  return <form onSubmit={submit} noValidate className="space-y-3" data-bio-message-form aria-labelledby={`${id}-title`}>
+    <h2 id={`${id}-title`} className="px-1 text-2xl font-bold tracking-tight">{title}</h2>
     {problem && <Alert variant={state === "invalid" ? "destructive" : "default"} role="alert"><AlertDescription>{problem}</AlertDescription></Alert>}
-    <Field><FieldLabel htmlFor={`${id}-name`}>{t("messageName")}</FieldLabel>
-      <Input id={`${id}-name`} className="min-h-11" autoComplete="name" maxLength={bioLimits.senderName} value={fields.name} onChange={set("name")} disabled={inert} /></Field>
-    <Field><FieldLabel htmlFor={`${id}-email`}>{t("messageEmail")}</FieldLabel>
-      <Input id={`${id}-email`} type="email" className="min-h-11" autoComplete="email" maxLength={bioLimits.senderEmail} value={fields.email} onChange={set("email")} disabled={inert} /></Field>
-    <Field><FieldLabel htmlFor={`${id}-message`}>{t("messageBody")}</FieldLabel>
-      <Textarea id={`${id}-message`} rows={4} maxLength={bioLimits.messageBody} value={fields.message} onChange={set("message")} disabled={inert} /></Field>
+    <Field className={box}><FieldLabel className={label} htmlFor={`${id}-name`}>{t("messageName")}</FieldLabel>
+      <Input id={`${id}-name`} className={`h-9 ${control}`} autoComplete="name" maxLength={bioLimits.senderName} value={fields.name} onChange={set("name")} disabled={inert} /></Field>
+    <Field className={box}><FieldLabel className={label} htmlFor={`${id}-email`}>{t("messageEmail")}</FieldLabel>
+      <Input id={`${id}-email`} type="email" className={`h-9 ${control}`} autoComplete="email" maxLength={bioLimits.senderEmail} value={fields.email} onChange={set("email")} disabled={inert} /></Field>
+    <Field className={box}><FieldLabel className={label} htmlFor={`${id}-message`}>{t("messageBody")}</FieldLabel>
+      <Textarea id={`${id}-message`} rows={3} className={`resize-none ${control}`} maxLength={bioLimits.messageBody} value={fields.message} onChange={set("message")} disabled={inert} /></Field>
     {/* Honeypot: invisible to people and to assistive technology, tempting to bots. */}
     <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden"><input name="website" tabIndex={-1} autoComplete="off" value={fields.website} onChange={set("website")} /></div>
-    <Field orientation="horizontal" className="items-start gap-3">
+    <Field orientation="horizontal" className="items-start gap-3 px-1">
       <Checkbox id={`${id}-consent`} checked={agreed} disabled={inert} onCheckedChange={(value) => { setState("idle"); setAgreed(value === true); }} className="mt-0.5 size-5" />
-      <FieldLabel htmlFor={`${id}-consent`} className="min-h-11 flex-1 text-sm font-normal leading-snug">{notice}</FieldLabel>
+      <FieldLabel htmlFor={`${id}-consent`} className="min-h-11 flex-1 text-sm font-normal leading-snug text-muted-foreground">{notice}</FieldLabel>
     </Field>
-    <Button type="submit" className="min-h-11 w-full" disabled={inert || state === "sending"}>{state === "sending" ? t("messageSending") : t("messageSend")}</Button>
+    <Button type="submit" className="h-13 w-full rounded-full text-base font-semibold" disabled={inert || state === "sending"}>{state === "sending" ? t("messageSending") : t("messageSend")}</Button>
   </form>;
 }
