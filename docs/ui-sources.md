@@ -2248,6 +2248,11 @@ Harvest-owned: `catalog/landing/look-inside.tsx` (a row of page pictures) and `c
 Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
 
 The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.
+
+## Course builder on a computer (founder approval 25 Dec 2026, relayed by the orchestrator)
+
+Harvest-owned, no kit item and no kit code: `catalog-builder-desktop.tsx`, drawn in `docs/design/reference/courses/course-builder-desktop-*.html`. It composes what already exists: the phone builder's rows, drawers and lesson logic (`builder-phone.tsx`, `catalog-builder-phone.tsx`), the lesson screen (`lesson-screen.tsx`, placed by its `frame` prop), `ImageSlot`, the editor preview card (`builder/preview-card.tsx`, now focusable so it can be scrolled by keyboard), the round header buttons and the shared history helper. Downloads keep the step editor, as do read-only and archived courses.
+
 ## Missing screens: volunteer shifts (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
 
 No new kit item. The shift menu is the shared `DropdownMenu` and shift sheet; cancelling uses the shared phone sheet (a dialog on a computer) with `PersonRow` and `Textarea`, deleting the shared `ConfirmDialog`; "Duplicate" opens the shared quick-create shift sheet filled from the shift. The cancelled state is the shared `Badge`. The full-shift note on Serving (taken from the parked `claude/u07-handoffs` work) is the shared `Card` and `Button`.

@@ -15,15 +15,6 @@ const hydrated = (page: Page) => page.waitForFunction(() => { const field = docu
 const videoHosts = /youtube-nocookie\.com|youtube\.com|ytimg\.com|vkvideo\.ru|vk\.com|userapi\.com/;
 /** True when the e2e server noted a dev chunk failure ("<epoch ms> <message>" lines) at or after `since`, that is, during this test. */
 const devFailureSince = (log: string, since: number) => log.split("\n").some((line) => Number(line.split(" ", 1)[0]) >= since);
-async function openStep(page: Page, name: string) {
-  if (page.viewportSize()!.width < 1024) {
-    // Phones (M8): the course and download editor's numbered rail.
-    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
-  } else {
-    const steps = page.getByRole("navigation", { name: "Steps", exact: true });
-    await steps.getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
-  }
-}
 async function check(page: Page, name: string, width: number, scheme: string) {
   await page.mouse.move(0, 0);
   await settleForAxe(page);
@@ -49,78 +40,86 @@ test("owner names and builds levels and sections with a video lesson; the learne
   // A course without levels is the plain lesson list, as before.
   await page.goto(editor);
   await hydrated(page);
-  await openStep(page, "Lessons");
-  await expect(page.locator("[data-lesson]")).toHaveCount(1);
+  const rows = page.locator("[data-builder-block]"), lesson = page.locator("[data-lesson-screen]"), drawer = page.locator('[data-builder-panel="structure"]');
+  const names = async () => { await page.getByRole("button", { name: "More actions" }).click(); await page.getByRole("menuitem", { name: "Sections and names" }).click(); await expect(drawer).toBeVisible(); };
+  const action = async (name: string) => { await page.getByRole("button", { name: "Lesson actions" }).click(); await page.getByRole("menuitem", { name }).click(); };
+  const read = async () => JSON.stringify(await (await page.request.get(`/api/workspaces/${tenant}/catalog/${id}`)).json());
+  await expect(rows).toHaveCount(1);
+  await names();
   await expect(page.locator("[data-section], [data-level]")).toHaveCount(0);
 
   // Rename the parts, then add a section and a level: the first level takes every section.
-  await page.getByLabel("Level name").fill("Module");
-  await page.getByLabel("Section name").fill("Week");
-  await page.getByRole("button", { name: "Add Week" }).click();
-  await expect(page.locator("[data-section]")).toHaveCount(2);
-  await page.getByRole("button", { name: "Add Module" }).click();
-  await expect(page.locator("[data-level]")).toHaveCount(1);
-  await expect(page.getByPlaceholder("Module 1")).toBeVisible();
-  await page.getByLabel("Title of Module 1").fill("Foundations");
-  await page.getByLabel("Title of Week 1").fill("Getting started");
-  await page.getByLabel("Title of Week 2").fill("Prayer");
-  const week2 = page.locator("[data-section]").nth(1);
-  // The dev server may apply a hot update during the first click; retry until the lesson is there (one click adds one lesson).
-  await expect(async () => {
-    if (await week2.locator("[data-lesson]").count() === 0) await week2.getByRole("button", { name: "Add video lesson" }).click();
-    await expect(week2.locator("[data-lesson]")).toHaveCount(1, { timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-  await page.getByLabel("Title of lesson 2").fill("Praying daily");
-  await week2.locator("[data-lesson]").getByRole("switch", { name: "Published" }).click();
+  await drawer.getByLabel("Level name").fill("Module");
+  await drawer.getByLabel("Section name").fill("Week");
+  await drawer.getByRole("button", { name: "Add Week" }).click();
+  await expect(drawer.locator("[data-section]")).toHaveCount(2);
+  await drawer.getByRole("button", { name: "Add Module" }).click();
+  await expect(drawer.locator("[data-level]")).toHaveCount(1);
+  await drawer.getByLabel("Title of Module 1").fill("Foundations");
+  await drawer.getByLabel("Title of Week 1").fill("Getting started");
+  await drawer.getByLabel("Title of Week 2").fill("Prayer");
+  await page.keyboard.press("Escape");
+
+  // A new lesson joins the last section and opens at once.
+  await page.locator("[data-builder-add]").click();
+  await page.getByRole("menuitem", { name: /video/i }).click();
+  await lesson.getByLabel("Lesson title").fill("Praying daily");
+  await lesson.getByRole("switch", { name: "Visible to learners" }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText("Prayer");
 
   // Up and down carry a lesson across the section edge and back.
-  await page.getByRole("button", { name: "Move lesson 1 down" }).click();
-  await expect(week2.locator("[data-lesson]")).toHaveCount(2);
-  await expect(page.locator("[data-section]").first().locator("[data-lesson]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Move lesson 1 up" }).click();
-  await expect(page.locator("[data-section]").first().locator("[data-lesson]")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Move lesson 1 up" })).toBeDisabled();
+  await rows.first().locator("[data-builder-open]").click();
+  await action("Move down");
+  await expect(rows.first()).toContainText("Prayer");
+  await action("Move up");
+  await expect(rows.first()).toContainText("Getting started");
 
-  // A link that is not an accepted video link stops the save; a real one is kept as provider and id.
-  const video = page.getByLabel("Video link").last();
+  // A link that is not an accepted video link is not saved; a real one is kept as provider and id.
+  await rows.nth(1).locator("[data-builder-open]").click();
+  const video = lesson.getByLabel("Video link");
+  await lesson.getByRole("button", { name: "Paste a link" }).click();
   await video.fill("javascript:alert(1)");
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Use a video link from a supported site." })).toBeVisible();
-  await expect(page.getByText("Use a supported video link.")).toBeVisible();
+  await expect(lesson.getByText("Use a supported video link.")).toBeVisible();
+  // A bad link holds the save back: nothing is stored while it is there.
+  await lesson.getByLabel("Lesson title").fill("Praying every day");
+  await page.waitForTimeout(3_000);
+  expect(await read()).not.toContain("Praying every day");
+  await expect(page.getByRole("status").filter({ hasText: "Not saved yet" }).first()).toBeVisible();
+  await lesson.getByLabel("Lesson title").fill("Praying daily");
   await video.fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s");
-  await page.getByRole("button", { name: "Save draft" }).click();
-  // The first save compiles the edit route on the dev server.
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible({ timeout: 90_000 });
+  await expect.poll(read, { timeout: 90_000 }).toContain('"id":"dQw4w9WgXcQ"');
 
   await page.reload();
   await hydrated(page);
-  await openStep(page, "Lessons");
-  await expect(page.getByLabel("Level name")).toHaveValue("Module");
-  await expect(page.getByLabel("Title of Module 1")).toHaveValue("Foundations");
-  await expect(page.getByLabel("Title of Week 2")).toHaveValue("Prayer");
-  await expect(page.getByLabel("Video link").last()).toHaveValue("https://youtu.be/dQw4w9WgXcQ");
+  await names();
+  await expect(drawer.getByLabel("Level name")).toHaveValue("Module");
+  await expect(drawer.getByLabel("Title of Module 1")).toHaveValue("Foundations");
+  await expect(drawer.getByLabel("Title of Week 2")).toHaveValue("Prayer");
+  await page.keyboard.press("Escape");
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [360, 800]] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
-    // Phones: the levels and sections are in the builder's "Sections and names" drawer.
-    if (width < 1024) await page.locator('[data-builder-section="structure"]').click();
+    // The levels and sections are in the builder's "Sections and names" drawer.
+    await page.reload();
+    await hydrated(page);
+    if (width < 1024) await page.locator('[data-builder-section="structure"]').click(); else await names();
     await expect(page.locator("[data-level]")).toBeVisible();
     await check(page, "editor-structure", width, scheme);
     await page.screenshot({ path: `${shots}/editor-structure-${width}-${scheme}.png`, fullPage: true });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
-  await openStep(page, "Publish");
-  await expect(page.getByRole("list", { name: "Before you publish" })).toBeVisible();
+  await page.reload();
+  await hydrated(page);
+  await page.locator("[data-builder-publish]").click();
   // The first publish compiles the state route on the dev server.
-  const header = page.locator("header").filter({ has: page.getByRole("heading", { name: "Discipleship path", level: 1 }) });
   const [published] = await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname === `/api/workspaces/${tenant}/catalog/${id}/state` && response.request().method() === "PUT", { timeout: 90_000 }),
-    header.getByRole("button", { name: "Publish", exact: true }).click(),
+    page.locator("[data-builder-confirm]").click(),
   ]);
   expect(published.status()).toBe(200);
-  await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
+  await expect(page.locator("[data-builder-publish]")).toHaveText("Published", { timeout: 60_000 });
 
-  // The learner: the structure in the side list, and no request to a video host until play.
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" }), learner = await context.newPage();
   const requests: string[] = [];
   learner.on("request", (request) => { if (videoHosts.test(new URL(request.url()).hostname)) requests.push(request.url()); });

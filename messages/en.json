@@ -12857,10 +12857,12 @@
       "textMinutes": "Text · {minutes} min",
       "addLesson": "Add {label}",
       "videoLesson": "Video {label}",
+      "addVideoLesson": "Add video {label}",
+      "addTextLesson": "Add text {label}",
       "textLesson": "Text {label}",
       "fullLessons": "No more than {max} lessons.",
       "structure": "Sections and names",
-      "whoCanJoin": "Who can join",
+      "whoCanJoin": "Who can take it",
       "linked": "Linked projects",
       "progress": "Learner progress",
       "publishCourse": "Publish course",
@@ -12871,7 +12873,28 @@
       "notSaved": "Not saved yet",
       "saveChanges": "Save changes",
       "lessonCount": "{count, plural, one {# lesson} other {# lessons}}",
-      "nextCourse": "Next course"
+      "nextCourse": "Next course",
+      "newCourse": "New course",
+      "courseTitlePlaceholder": "Course title",
+      "summaryPlaceholder": "Say in a line what people will learn.",
+      "addCover": "Add a cover",
+      "courseBy": "Course by {name}",
+      "lessonsFact": "{count, plural, one {lesson} other {lessons}}",
+      "totalFact": "in total",
+      "minutesShort": "{minutes} min",
+      "startFree": "Start for free",
+      "completeLesson": "Complete lesson",
+      "lessonOf": "Lesson {number} of {total}",
+      "written": "Written",
+      "notWritten": "Not written",
+      "undo": "Undo",
+      "redo": "Redo",
+      "back": "Back",
+      "newProduct": "New product",
+      "productTitlePlaceholder": "Product title",
+      "productSummaryPlaceholder": "Say in a line what it is.",
+      "removeFile": "Remove",
+      "stayHidden": "{count, plural, one {# lesson stays hidden} other {# lessons stay hidden}}"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -12897,7 +12920,9 @@
       "length": "Length",
       "lengthMinutes": "Minutes",
       "minutes": "{minutes} min",
-      "placeholder": "Write something for your learners, or leave it empty."
+      "placeholder": "Write something for your learners, or leave it empty.",
+      "changeVideo": "Change video",
+      "fileActions": "Actions for {name}"
     },
     "remove": {
       "title": "Remove this lesson?",
@@ -20026,7 +20051,9 @@
     },
     "partner": "Partner",
     "markPartner": "Mark as partner",
-    "unmarkPartner": "Not a partner"
+    "unmarkPartner": "Not a partner",
+    "noProjects": "No projects yet",
+    "newProject": "New project"
   },
   "ServingInvites": {
     "fullTitle": "You’re on the team",
