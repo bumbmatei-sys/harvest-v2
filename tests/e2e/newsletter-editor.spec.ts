@@ -103,6 +103,8 @@ test("on a phone: tall buttons, tools above the part, a merge tag that goes as o
   await page.goto(url);
   await saved(page);
   for (const selector of ["[data-add-open]", "[data-next]"]) expect((await page.locator(selector).boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  // The email's own headings are drawn on a phone: the app hides page titles, not these.
+  expect((await part(page, "hero").locator("h1").boundingBox())!.height).toBeGreaterThan(20);
 
   // The tools stand above the chosen text, never on it, and close while a pop-up is open.
   await part(page, "text").click({ position: { x: 4, y: 4 } });
