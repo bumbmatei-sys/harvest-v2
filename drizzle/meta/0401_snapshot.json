@@ -36769,7 +36769,7 @@
         },
         "files_status": {
           "name": "files_status",
-          "value": "\"files\".\"status\" IN ('pending', 'uploaded', 'quarantined', 'ready')"
+          "value": "\"files\".\"status\" IN ('pending', 'uploaded', 'quarantined', 'ready', 'sample')"
         },
         "files_visibility": {
           "name": "files_visibility",

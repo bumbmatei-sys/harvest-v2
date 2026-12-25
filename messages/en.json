@@ -12412,6 +12412,7 @@
         "visible": "Visible",
         "learner": "Learner",
         "lookInside": "Look inside",
+        "lookInsideChanged": "Turned off because the file changed.",
         "lookInsideFailed": "The pages could not be made. Try again.",
         "lookInsidePage": "Page {page}",
         "lookInsideShow": "{count, plural, one {Show this page} other {Show these # pages}}",

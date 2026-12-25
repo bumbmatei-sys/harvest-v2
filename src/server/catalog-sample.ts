@@ -1,5 +1,5 @@
 import { constants, inflateSync } from "node:zlib";
-import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import type { Transaction } from "../db/client";
 import { catalogLandings, files } from "../db/schema";
 import { createStorageDeleter } from "./storage/s3-connection";
@@ -37,26 +37,37 @@ export function pdfPageCount(data: Uint8Array): number {
   return most;
 }
 
-/**
- * Takes the pictures off a product (all but `keep`) and deletes their file records. Only files this feature made are deleted. Returns the storage
- * keys, to be removed once the transaction has committed.
- */
+// The pictures carry their own mark: the file status "sample", which only the server sets (claimSamplePicture). A file that is not "ready" is offered
+// to no picker and served by no file address, so a picture can be nothing but a "Look inside" page, and clean-up never goes by name.
+
+/** Deletes the records of marked pictures. One that something still points at stays, unseen: a refused delete never fails the caller's save. */
+async function deleteSamples(tx: Transaction, tenant: string, ids: string[]) {
+  const keys: string[] = [];
+  for (const id of ids) {
+    try {
+      const removed = await tx.transaction((point) => point.delete(files).where(and(eq(files.tenantId, tenant), eq(files.id, id), eq(files.status, "sample"))).returning({ key: files.key }));
+      keys.push(...removed.map((file) => file.key));
+    } catch { /* still referenced: it stays private and unlisted */ }
+  }
+  return keys;
+}
+
+/** Takes the pictures off a product (all but `keep`) and deletes them. Returns the storage keys, to be removed once the transaction has committed. */
 export async function discardSample(tx: Transaction, tenant: string, item: string, keep: string[] = []): Promise<string[]> {
   const where = and(eq(catalogLandings.tenantId, tenant), eq(catalogLandings.itemId, item));
   const [row] = await tx.select({ ids: catalogLandings.sampleFileIds }).from(catalogLandings).where(where);
   const gone = (row?.ids ?? []).filter((id) => !keep.includes(id));
   if (!gone.length) return [];
   if (!keep.length) await tx.update(catalogLandings).set({ sampleFileIds: [], sampleSourceId: null }).where(where);
-  const removed = await tx.delete(files).where(and(eq(files.tenantId, tenant), inArray(files.id, gone), sql`${files.name} ~ '^look-inside-[1-3][.]jpg$'`)).returning({ key: files.key });
-  return removed.map((file) => file.key);
+  return deleteSamples(tx, tenant, gone);
 }
 
-/** Pictures from a switch-on that was never saved: named by this feature, on no product, and older than an hour (so one being saved now stays). */
+/** Pictures from a switch-on that was never saved: marked, on no product, and older than an hour (so one being saved now stays). */
 export async function discardStraySamples(tx: Transaction, tenant: string, keep: string[]): Promise<string[]> {
-  const removed = await tx.delete(files).where(and(eq(files.tenantId, tenant), sql`${files.name} ~ '^look-inside-[1-3][.]jpg$'`, eq(files.mime, "image/jpeg"),
+  const stray = await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenant), eq(files.status, "sample"),
     sql`${files.createdAt} < now() - interval '1 hour'`, keep.length ? notInArray(files.id, keep) : undefined,
-    sql`not exists (select 1 from catalog_landings l where l.tenant_id = ${files.tenantId} and ${files.id} = any (l.sample_file_ids))`)).returning({ key: files.key });
-  return removed.map((file) => file.key);
+    sql`not exists (select 1 from catalog_landings l where l.tenant_id = ${files.tenantId} and ${files.id} = any (l.sample_file_ids))`)).limit(30);
+  return deleteSamples(tx, tenant, stray.map((file) => file.id));
 }
 
 /** Best effort: without its record an object can no longer be reached. */

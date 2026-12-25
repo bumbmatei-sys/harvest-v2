@@ -36,7 +36,7 @@ async function ownItem(tx: Transaction, scope: string, id: string, lock = false)
   return item;
 }
 
-export type OwnerLanding = Omit<z.infer<typeof landingInput>, "version"> & { version: number };
+export type OwnerLanding = Omit<z.infer<typeof landingInput>, "version"> & { version: number; /** The product file the "Look inside" pictures were made from. */ sampleSourceId?: string | null };
 export type OwnerReview = { userId: string; name: string; rating: number; body: string; hidden: boolean; updatedAt: string };
 
 /** The item's landing as the owner edits it (defaults before the first save) and every review, hidden ones included. */
@@ -44,9 +44,10 @@ export function getLanding(db: Database, user: string, tenant: string, id: strin
   return staff(db, user, tenant, async (tx, scope) => {
     await ownItem(tx, scope, id);
     const [row] = await tx.select().from(catalogLandings).where(and(eq(catalogLandings.tenantId, scope), eq(catalogLandings.itemId, id)));
+    const made = !!row?.sampleSourceId && (await productPdfs(tx, scope, id)).some((file) => file.id === row.sampleSourceId);
     const landing: OwnerLanding = row ? {
       version: row.version, subtitle: row.subtitle, body: row.body ?? null, included: row.included, aboutHeading: row.aboutHeading, aboutBody: row.aboutBody,
-      aboutPhotoId: row.aboutPhotoId, sampleFileIds: (await productPdfs(tx, scope, id)).some((file) => file.id === row.sampleSourceId) ? row.sampleFileIds : [], faq: row.faq, ctaQuote: row.ctaQuote, ctaLabel: row.ctaLabel,
+      aboutPhotoId: row.aboutPhotoId, sampleFileIds: made ? row.sampleFileIds : [], sampleSourceId: made ? row.sampleSourceId : null, faq: row.faq, ctaQuote: row.ctaQuote, ctaLabel: row.ctaLabel,
       price: row.priceCents !== null && row.currency ? { cents: row.priceCents, currency: row.currency as "USD" } : null,
       sale: row.saleCents !== null && row.saleStartsAt && row.saleEndsAt ? { cents: row.saleCents, startsAt: row.saleStartsAt.toISOString(), endsAt: row.saleEndsAt.toISOString() } : null,
     } : { version: 0, subtitle: "", body: null, included: [], aboutHeading: "", aboutBody: "", aboutPhotoId: null, sampleFileIds: [], faq: [], ctaQuote: "", ctaLabel: "", price: null, sale: null };
@@ -70,13 +71,21 @@ type Opener = (key: string) => Promise<ReadableStream<Uint8Array> | null>;
  * price, a lower amount and an end after its start and in the future. A price changes the Discover listing to paid. Archived items are read-only.
  */
 export async function saveLanding(db: Database, user: string, tenant: string, id: string, raw: unknown, now = Date.now(), open: Opener = async (key) => (await import("./storage")).openPrivateFile(key)) {
-  // New "Look inside" pictures: count the pages of the product's own file here, before the transaction, so the browser is not taken at its word.
-  const asked = landingInput.safeParse(raw), wanted = asked.success ? asked.data.sampleFileIds ?? [] : [];
-  let allowed = 0, source: string | null = null;
-  if (wanted.length) {
-    const file = await staff(db, user, tenant, async (tx, scope) => { await ownItem(tx, scope, id); return (await productPdfs(tx, scope, id))[0] ?? null; });
-    const body = file ? await open(file.key) : null;
-    if (file && body) { source = file.id; allowed = sampleAllowance(pdfPageCount(new Uint8Array(await new Response(body).arrayBuffer()))); }
+  // Only a change to "Look inside" looks at pictures or files: any other save neither reads the PDF nor depends on them.
+  const asked = landingInput.safeParse(raw), wanted = asked.success ? asked.data.sampleFileIds : undefined;
+  let changed = false, allowed = 0, source: string | null = null;
+  if (wanted) {
+    const now = await staff(db, user, tenant, async (tx, scope) => {
+      await ownItem(tx, scope, id);
+      const [row] = await tx.select({ ids: catalogLandings.sampleFileIds }).from(catalogLandings).where(and(eq(catalogLandings.tenantId, scope), eq(catalogLandings.itemId, id)));
+      return { ids: row?.ids ?? [], file: (await productPdfs(tx, scope, id))[0] ?? null };
+    });
+    changed = wanted.length !== now.ids.length || wanted.some((picture, index) => picture !== now.ids[index]);
+    // New pictures: count the pages of the product's own file here, before the transaction, so the browser is not taken at its word.
+    if (changed && wanted.length && now.file) {
+      const body = await open(now.file.key).catch(() => null);
+      if (body) { source = now.file.id; allowed = sampleAllowance(pdfPageCount(new Uint8Array(await new Response(body).arrayBuffer()))); }
+    }
   }
   const done = await staff(db, user, tenant, async (tx, scope) => {
     const parsed = landingInput.safeParse(raw);
@@ -92,23 +101,20 @@ export async function saveLanding(db: Database, user: string, tenant: string, id
         .where(and(eq(files.tenantId, scope), eq(files.id, input.aboutPhotoId)));
       if (!photo || photo.visibility !== "private" || photo.status !== "ready" || photo.socialUpload || !imageMimes.includes(photo.mime)) throw invalid("photo");
     }
-    if (input.sampleFileIds?.length) {
-      const pictures = await tx.select({ id: files.id, size: files.size }).from(files).where(and(eq(files.tenantId, scope), inArray(files.id, input.sampleFileIds), eq(files.visibility, "private"),
-        eq(files.status, "ready"), eq(files.socialUpload, false), eq(files.mime, "image/jpeg"), sql`${files.name} ~ '^look-inside-[1-3][.]jpg$'`,
-        sql`not exists (select 1 from catalog_files c where c.tenant_id = ${files.tenantId} and c.file_id = ${files.id})`,
-        sql`not exists (select 1 from catalog_lesson_attachments a where a.tenant_id = ${files.tenantId} and a.file_id = ${files.id})`));
-      if (item.kind !== "download" || pictures.length !== input.sampleFileIds.length || input.sampleFileIds.length > allowed
-        || pictures.some((picture) => picture.size > sampleLimits.bytes)) throw invalid("sample");
+    if (changed && input.sampleFileIds?.length) {
+      const pictures = await tx.select({ id: files.id, size: files.size }).from(files)
+        .where(and(eq(files.tenantId, scope), inArray(files.id, input.sampleFileIds), eq(files.status, "sample")));
+      if (item.kind !== "download" || pictures.length !== input.sampleFileIds.length || input.sampleFileIds.length > allowed) throw invalid("sample");
     }
     const [current] = await tx.select({ version: catalogLandings.version }).from(catalogLandings)
       .where(and(eq(catalogLandings.tenantId, scope), eq(catalogLandings.itemId, id))).for("update");
     if ((current?.version ?? 0) !== input.version) throw conflict();
     const values = { subtitle: input.subtitle, body, included: input.included, aboutHeading: input.aboutHeading, aboutBody: input.aboutBody, aboutPhotoId: input.aboutPhotoId,
-      ...(input.sampleFileIds ? { sampleFileIds: input.sampleFileIds, sampleSourceId: input.sampleFileIds.length ? source : null } : {}), faq: input.faq, ctaQuote: input.ctaQuote, ctaLabel: input.ctaLabel, priceCents: input.price?.cents ?? null, currency: input.price?.currency ?? null,
+      ...(changed && input.sampleFileIds ? { sampleFileIds: input.sampleFileIds, sampleSourceId: input.sampleFileIds.length ? source : null } : {}), faq: input.faq, ctaQuote: input.ctaQuote, ctaLabel: input.ctaLabel, priceCents: input.price?.cents ?? null, currency: input.price?.currency ?? null,
       saleCents: input.sale?.cents ?? null, saleStartsAt: input.sale ? new Date(input.sale.startsAt) : null, saleEndsAt: input.sale ? new Date(input.sale.endsAt) : null,
       version: input.version + 1, updatedAt: new Date() };
     // Pictures switched off or replaced are deleted.
-    const dropped = input.sampleFileIds ? [...await discardSample(tx, scope, id, input.sampleFileIds), ...await discardStraySamples(tx, scope, input.sampleFileIds)] : [];
+    const dropped = changed && input.sampleFileIds ? [...await discardSample(tx, scope, id, input.sampleFileIds), ...await discardStraySamples(tx, scope, input.sampleFileIds)] : [];
     if (current) await tx.update(catalogLandings).set(values).where(and(eq(catalogLandings.tenantId, scope), eq(catalogLandings.itemId, id)));
     else await tx.insert(catalogLandings).values({ ...values, tenantId: scope, itemId: id });
     await tx.insert(auditLogs).values({ tenantId: scope, actorId: user, action: "catalog.landing", targetId: id,
@@ -118,6 +124,26 @@ export async function saveLanding(db: Database, user: string, tenant: string, id
   });
   await dropObjects(done.dropped);
   return { version: done.version };
+}
+
+const claimInput = z.object({ fileId: uuid }).strict();
+/**
+ * Marks a picture just uploaded for "Look inside": the caller's own private JPEG, small enough, a few minutes old at most and on no product or
+ * lesson. From then on it is no longer a file anyone can pick.
+ */
+export function claimSamplePicture(db: Database, user: string, tenant: string, id: string, raw: unknown) {
+  return staff(db, user, tenant, async (tx, scope) => {
+    const item = await ownItem(tx, scope, id);
+    const parsed = claimInput.safeParse(raw);
+    if (!parsed.success || item.kind !== "download" || item.state === "archived") throw invalid("sample");
+    const marked = await tx.update(files).set({ status: "sample", updatedAt: new Date() }).where(and(eq(files.tenantId, scope), eq(files.id, parsed.data.fileId),
+      eq(files.ownerId, user), eq(files.status, "ready"), eq(files.visibility, "private"), eq(files.socialUpload, false), eq(files.mime, "image/jpeg"),
+      sql`${files.size} <= ${sampleLimits.bytes}`, sql`${files.createdAt} > now() - interval '10 minutes'`,
+      sql`not exists (select 1 from catalog_files c where c.tenant_id = ${files.tenantId} and c.file_id = ${files.id})`,
+      sql`not exists (select 1 from catalog_lesson_attachments a where a.tenant_id = ${files.tenantId} and a.file_id = ${files.id})`)).returning({ id: files.id });
+    if (!marked.length) throw invalid("sample");
+    return { id: marked[0].id };
+  });
 }
 
 const hideInput = z.object({ hidden: z.boolean() }).strict();

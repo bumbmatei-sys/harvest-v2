@@ -20,7 +20,7 @@ import { LookInsideSwitch } from "@/components/catalog/look-inside-switch";
 import { centsToInput, landingCurrencies, landingLimits, saleProblem, toCents, type LandingCurrency } from "@/lib/catalog-landing";
 import { emptyContent, type DocContent } from "@/lib/docs";
 
-export type SalesLanding = { version: number; subtitle: string; body: unknown; included: string[]; aboutHeading: string; aboutBody: string; aboutPhotoId: string | null; sampleFileIds?: string[];
+export type SalesLanding = { version: number; subtitle: string; body: unknown; included: string[]; aboutHeading: string; aboutBody: string; aboutPhotoId: string | null; sampleFileIds?: string[]; sampleSourceId?: string | null;
   faq: { question: string; answer: string }[]; ctaQuote: string; ctaLabel: string; price: { cents: number; currency: LandingCurrency } | null;
   sale: { cents: number; startsAt: string; endsAt: string } | null };
 export type SalesReview = { userId: string; name: string; rating: number; body: string; hidden: boolean; updatedAt: string };
@@ -38,7 +38,7 @@ const localInput = (value: string | null | undefined) => {
  * creator (heading, bio and a ready image from Files), questions, the final call to action, and the shown-only price with an optional sale. Saved on its own with
  * the landing's version, so it can change while the item is published. Owners and admins also hide or show reviews here (audited by the server).
  */
-export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled, auto = false, onSaved, hasPdf }: { tenantId: string; itemId: string; initial: SalesLanding; /** The product has a PDF, so "Look inside" can be offered. */ hasPdf?: boolean;
+export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled, auto = false, onSaved, pdfIds = [] }: { tenantId: string; itemId: string; initial: SalesLanding; /** The saved PDFs of the product, the first one first: "Look inside" is made from it. */ pdfIds?: string[];
   reviews: SalesReview[]; images: { id: string; name: string }[]; disabled: boolean;
   /** Phones: saves by itself in a drawer that already carries the title, and once more when the drawer closes. */ auto?: boolean; onSaved?: (landing: SalesLanding) => void }) {
   const t = useTranslations("Catalog.editor.sales"), request = useRequest();
@@ -50,6 +50,8 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   const api = `/api/workspaces/${tenantId}/catalog/${itemId}/landing`;
   const [edits, setEdits] = useState(0), [savedEdits, setSavedEdits] = useState(0), count = useRef(0);
   const edited = () => { setNotice(""); count.current += 1; setEdits(count.current); };
+  // A use of the "Look inside" switch that is not saved yet. Nothing else sends the pictures, so other saves never depend on them.
+  const picked = useRef<string[] | null>(null), kept = useRef({ ids: initial.sampleFileIds ?? [], source: initial.sampleSourceId ?? null });
   const set = <K extends keyof SalesLanding>(key: K, value: SalesLanding[K]) => { edited(); setLanding((current) => ({ ...current, [key]: value })); };
 
   function payload() {
@@ -59,23 +61,32 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
     const saleValue = saleCents ? { cents: saleCents, startsAt: iso(starts) ?? new Date().toISOString(), endsAt: iso(ends) ?? "" } : null;
     const issue = saleProblem({ price: priced, sale: saleValue }, Date.now());
     if (issue) return { problem: issue };
-    return { body: { ...landing, body: readBody.current ? readBody.current() : landing.body, price: priced, sale: saleValue,
+    const rest: SalesLanding = { ...landing };
+    delete rest.sampleFileIds; delete rest.sampleSourceId;
+    return { body: { ...rest, body: readBody.current ? readBody.current() : landing.body, price: priced, sale: saleValue,
       included: landing.included.map((item) => item.trim()).filter(Boolean), faq: landing.faq.filter((row) => row.question.trim() && row.answer.trim()) } };
   }
-  async function save(keepalive = false, change: Partial<SalesLanding> = {}) {
+  async function save(keepalive = false) {
     setError(""); setNotice(""); setProblem("");
-    const next = payload(), at = count.current;
+    const next = payload(), at = count.current, sample = picked.current;
     if ("problem" in next && next.problem) { setProblem(next.problem); return false; }
     setBusy(true);
-    const result = await request<{ version: number }>(api, { method: "PUT", body: { ...next.body, ...change }, keepalive });
+    const result = await request<{ version: number }>(api, { method: "PUT", body: { ...next.body, ...(sample ? { sampleFileIds: sample } : {}) }, keepalive });
     setBusy(false);
     if (!result.ok) {
       const reason = String(result.details?.reason ?? "");
-      if (reason.startsWith("sale_")) setProblem(reason.slice(5)); else if (reason === "photo") setError(t("photoInvalid")); else if (reason === "sample") setError(t("lookInsideFailed")); else if (reason === "body") setError(t("bodyInvalid")); else setError(result.error);
+      if (reason.startsWith("sale_")) setProblem(reason.slice(5)); else if (reason === "photo") setError(t("photoInvalid")); else if (reason === "sample") {
+        picked.current = null; setError(t("lookInsideFailed"));
+        setLanding((current) => ({ ...current, sampleFileIds: kept.current.ids, sampleSourceId: kept.current.source }));
+      } else if (reason === "body") setError(t("bodyInvalid")); else setError(result.error);
       return false;
     }
     setLanding((current) => ({ ...current, version: result.data.version })); setSavedEdits(at); setNotice(t("saved"));
-    if (next.body) onSaved?.({ ...next.body, ...change, version: result.data.version } as SalesLanding);
+    if (sample) {
+      kept.current = { ids: sample, source: sample.length ? pdfIds[0] ?? null : null };
+      if (picked.current === sample) picked.current = null;
+    }
+    if (next.body) onSaved?.({ ...next.body, sampleFileIds: kept.current.ids, sampleSourceId: kept.current.source, version: result.data.version } as SalesLanding);
     return true;
   }
   const dirty = edits !== savedEdits;
@@ -90,6 +101,8 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
     if (!result.ok) { setError(result.error); return; }
     setReviews((current) => current.map((row) => row.userId === review.userId ? { ...row, hidden: result.data.hidden } : row));
   }
+  // The server switches the pictures off when the file they were made from leaves the product.
+  const stale = !!landing.sampleSourceId && !pdfIds.includes(landing.sampleSourceId), showing = !stale && (landing.sampleFileIds?.length ?? 0) > 0;
   const list = (key: "included", index: number, value: string) => set(key, landing[key].map((item, i) => (i === index ? value : item)));
   const faq = (index: number, patch: Partial<{ question: string; answer: string }>) => set("faq", landing.faq.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
@@ -132,8 +145,8 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
         <FieldDescription id="sales-photo-hint">{t("photoHint")}</FieldDescription></Field>
     </FormSection>
 
-    {(hasPdf || (landing.sampleFileIds?.length ?? 0) > 0) && <LookInsideSwitch tenantId={tenantId} itemId={itemId} on={(landing.sampleFileIds?.length ?? 0) > 0}
-      disabled={disabled} onChange={(ids) => { set("sampleFileIds", ids); void save(false, { sampleFileIds: ids }); }} />}
+    {(pdfIds.length > 0 || showing || stale) && <LookInsideSwitch tenantId={tenantId} itemId={itemId} on={showing} changed={stale} disabled={disabled}
+      onChange={(ids) => { picked.current = ids; edited(); setLanding((current) => ({ ...current, sampleFileIds: ids, sampleSourceId: ids.length ? pdfIds[0] ?? null : null })); void save(); }} />}
 
     <FormSection title={t("faqTitle")}>
       <ol className="space-y-4">{landing.faq.map((row, index) => <li key={index} className="space-y-2 rounded-md border p-3">

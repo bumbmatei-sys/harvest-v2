@@ -34,7 +34,7 @@ async function firstPages(data: ArrayBuffer): Promise<Page[]> {
   } finally { void task.destroy(); }
 }
 
-export function LookInsideSwitch({ tenantId, itemId, on, disabled, onChange }: { tenantId: string; itemId: string; on: boolean; disabled: boolean; onChange: (ids: string[]) => void }) {
+export function LookInsideSwitch({ tenantId, itemId, on, changed, disabled, onChange }: { tenantId: string; itemId: string; on: boolean; /** The pictures were switched off because the product's file changed. */ changed?: boolean; disabled: boolean; onChange: (ids: string[]) => void }) {
   const t = useTranslations("Catalog.editor.sales"), request = useRequest();
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<"failed" | "short" | null>(null), [seen, setSeen] = useState<Page[] | null>(null);
   async function turn(next: boolean) {
@@ -57,6 +57,9 @@ export function LookInsideSwitch({ tenantId, itemId, on, disabled, onChange }: {
       for (const [index, page] of seen.entries()) {
         const outcome = await uploadCatalogFile(request, tenantId, new File([page.blob], `look-inside-${index + 1}.jpg`, { type: "image/jpeg" }), { onStage: () => undefined, onProgress: () => undefined });
         if (!outcome.ok) throw new Error();
+        // The server marks it as a "Look inside" picture: it is no file to pick elsewhere.
+        const marked = await request(`/api/workspaces/${tenantId}/catalog/${itemId}/look-inside`, { method: "POST", body: { fileId: outcome.id } });
+        if (!marked.ok) throw new Error();
         ids.push(outcome.id);
       }
       onChange(ids); setSeen(null);
@@ -72,6 +75,7 @@ export function LookInsideSwitch({ tenantId, itemId, on, disabled, onChange }: {
       </li>)}</ul>
       <Button type="button" className="min-h-11" disabled={busy} onClick={() => void show()}>{t("lookInsideShow", { count: seen.length })}</Button>
     </div>}
+    {changed && !on && !seen && <p role="status" className="text-sm text-muted-foreground" data-look-inside-changed="">{t("lookInsideChanged")}</p>}
     {problem && <p role="alert" className="text-sm text-destructive">{t(problem === "short" ? "lookInsideShort" : "lookInsideFailed")}</p>}
   </div>;
 }

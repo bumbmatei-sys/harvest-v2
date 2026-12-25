@@ -1,3 +1,4 @@
+import { listFiles } from "../../src/server/files/service";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -6,7 +7,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { nextCourseAfter, nextCourseChoice, setNextCourse } from "../../src/server/next-course";
 import { createCatalogItem, enrolInCatalogItem, setCatalogState, updateCatalogItem } from "../../src/server/free-catalog";
-import { getLanding, landingPhoto, listLandingImages, publicLanding, landingSample, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
+import { claimSamplePicture, getLanding, landingPhoto, listLandingImages, publicLanding, landingSample, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { withTenant, withUser } from "../../src/server/tenancy";
 
@@ -260,7 +261,8 @@ it("shows visitors only the \"Look inside\" pictures the server accepted, and de
     return id;
   };
   const guide = await file("guide.pdf", "application/pdf"), short = await file("short.pdf", "application/pdf");
-  const pictures = async () => [await file("look-inside-1.jpg", "image/jpeg"), await file("look-inside-2.jpg", "image/jpeg")];
+  const claim = async (id: string, item: string) => (await claimSamplePicture(f.db, owner, tenant, item, { fileId: id })).id;
+  const fresh = async (item: string) => [await claim(await file("look-inside-1.jpg", "image/jpeg"), item), await claim(await file("look-inside-2.jpg", "image/jpeg"), item)];
   let bytes = pdf(6);
   const open = async () => new Response(bytes as BodyInit).body;
   const save = (id: string, version: number, ids?: string[]) => saveLanding(f.db, owner, tenant, id, landing(version, ids ? { sampleFileIds: ids } : {}), Date.now(), open);
@@ -268,10 +270,16 @@ it("shows visitors only the \"Look inside\" pictures the server accepted, and de
 
   const product = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "evening-guide", title: "Evening guide", visibility: "listed", fileIds: [guide] });
   const published = await setCatalogState(f.db, owner, tenant, product.id, { version: product.version, state: "published" });
-  const [one, two] = await pictures(), third = await file("look-inside-3.jpg", "image/jpeg"), big = await file("look-inside-1.jpg", "image/jpeg", 700_000);
+  const [one, two] = await fresh(product.id), third = await claim(await file("look-inside-3.jpg", "image/jpeg"), product.id), big = await file("look-inside-1.jpg", "image/jpeg", 700_000);
   const theirs = await file("look-inside-1.jpg", "image/jpeg", 8, foreign);
   // Six pages allow two pictures; the file itself, a picture too large and another ministry's are refused.
-  for (const bad of [[one, two, third], [guide], [big], [theirs]]) await expect(save(product.id, 0, bad)).rejects.toMatchObject({ status: 400 });
+  // Only a small, fresh, unused JPEG of the caller's ministry can be marked, and only a marked one can be shown.
+  const plain = await file("look-inside-1.jpg", "image/jpeg"), old = await file("family.jpg", "image/jpeg");
+  await f.admin.query("update files set created_at = now() - interval '2 hours' where id = $1", [old]);
+  for (const bad of [guide, big, theirs, old]) await expect(claim(bad, product.id)).rejects.toMatchObject({ status: 400 });
+  for (const bad of [[one, two, third], [guide], [big], [theirs], [plain]]) await expect(save(product.id, 0, bad)).rejects.toMatchObject({ status: 400 });
+  expect((await listFiles(f.db, owner, tenant)).map((row) => row.id)).not.toContain(one);
+  expect((await listLandingImages(f.db, owner, tenant)).map((row) => row.id)).not.toContain(one);
   bytes = pdf(2);
   await expect(save(product.id, 0, [one])).rejects.toMatchObject({ status: 400, details: { reason: "sample" } });
   bytes = pdf(6);
@@ -283,19 +291,44 @@ it("shows visitors only the \"Look inside\" pictures the server accepted, and de
   expect(await landingSample(f.db, "evening-guide")).toEqual([]);
   expect(await left([one, two])).toBe(0);
 
-  // A replaced file switches it off and deletes the pictures.
-  const again = await pictures();
-  await save(product.id, 3, again);
+  // A picture something else points at all the same stays there, unseen; switching off, replacing and archiving still work.
+  const held = async (id: string) => (await f.admin.query("select status, visibility from files where id = $1", [id])).rows;
+  await f.admin.query("create table held_picture (file_id uuid references files(id))");
+  const off = await fresh(product.id);
+  await save(product.id, 3, off);
+  await f.admin.query("insert into held_picture values ($1)", [off[0]]);
+  await save(product.id, 4, []);
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  expect(await held(off[0])).toEqual([{ status: "sample", visibility: "private" }]);
+  expect(await left([off[1]])).toBe(0);
+
+  // A replaced file switches it off and deletes the pictures; a later save that says nothing about them still works, without reading a file.
+  const again = await fresh(product.id);
+  await save(product.id, 5, again);
+  await f.admin.query("insert into held_picture values ($1)", [again[0]]);
   await updateCatalogItem(f.db, owner, tenant, product.id, { version: published.version, live: true,
     draft: { kind: "download", slug: "evening-guide", title: "Evening guide", visibility: "listed", fileIds: [short] } });
   expect(await landingSample(f.db, "evening-guide")).toEqual([]);
-  expect(await left(again)).toBe(0);
+  expect(await left([again[1]])).toBe(0);
   expect((await getLanding(f.db, owner, tenant, product.id)).landing.sampleFileIds).toEqual([]);
+  await saveLanding(f.db, owner, tenant, product.id, landing(6, { subtitle: "Typed after the swap" }), Date.now(), async () => { throw new Error(); });
+
+  // Clean-up never goes by name: an unmarked old file with that name stays, a marked one on no product goes, only when the switch is used.
+  const own = await file("look-inside-1.jpg", "image/jpeg"), stray = (await fresh(product.id))[0];
+  await f.admin.query("update files set created_at = now() - interval '2 hours' where id = any($1)", [[own, stray]]);
+  await save(product.id, 7);
+  expect(await left([own, stray])).toBe(2);
+  bytes = pdf(6);
+  const last = await fresh(product.id);
+  await save(product.id, 8, last);
+  expect(await left([own, stray])).toBe(1);
+  expect(await left([own])).toBe(1);
 
   // So does archiving the product.
-  const last = await pictures();
-  await save(product.id, 4, last);
+  await f.admin.query("insert into held_picture values ($1)", [last[0]]);
   await setCatalogState(f.db, owner, tenant, product.id, { version: published.version + 1, state: "archived" });
-  expect(await left(last)).toBe(0);
+  expect(await left([last[1]])).toBe(0);
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  await f.admin.query("drop table held_picture");
   expect(await landingSample(f.db, "draft-course")).toEqual([]);
 });
