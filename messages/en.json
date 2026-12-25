@@ -13955,7 +13955,8 @@
     "placed": "You are the {role} of {department}.",
     "open": "Open the project draft",
     "home": "Go to Home",
-    "switchAccount": "Use another account"
+    "switchAccount": "Use another account",
+    "signOutFailed": "Could not sign out. Check your connection and try again."
   },
   "MinistryInvitation": {
     "metaTitle": "Ministry invitation",

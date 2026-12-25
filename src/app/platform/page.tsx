@@ -10,10 +10,10 @@ import { bibleScreensEnabled } from "@/server/bible-mode";
 import { churchDirectoryListingEnabled } from "@/server/church-directory";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { discoverGateOpen } from "@/server/discover/gate";
+import { linkInBioEnabled } from "@/server/link-in-bio-mode";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { optionalSession } from "@/server/page-session";
 import { staffRole } from "@/server/platform/staff";
-import { waysToGiveEnabled } from "@/server/ways-to-give-mode";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> { const t = await getTranslations("PlatformHome"); return { title: t("title"), robots: { index: false, follow: false } }; }
@@ -29,7 +29,7 @@ export default async function PlatformHomePage() {
   const pages = [
     { id: "discover", open: discoverGateOpen() },
     { id: "communities", open: communitiesEnabled() },
-    { id: "giving", open: waysToGiveEnabled() },
+    { id: "giving", open: linkInBioEnabled() },
     { id: "reading-plans", open: bibleScreensEnabled() },
     { id: "churches", open: admin && churchDirectoryListingEnabled() },
     { id: "directory", open: admin && ministerDirectoryEnabled() },

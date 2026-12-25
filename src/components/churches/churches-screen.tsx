@@ -27,6 +27,7 @@ import { streetsConfigured, useMapStyle } from "@/components/map/use-map-style";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useApplicationSettings } from "@/components/personal/application-settings";
 import { SheetPanel, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { hasStreets } from "@/lib/map-style";
 import { languageName } from "@/lib/discover-ui";
@@ -114,7 +115,7 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
 export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
   const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
   const [ChurchesMap, setChurchesMap] = useState(() => loadMap());
-  const directories = useTranslations("Directories"), t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter();
+  const directories = useTranslations("Directories"), t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
   // The chosen chip is the address (`?show=`), so the chips are links that work before the page's scripts have loaded.
   const shownAs = useSearchParams().get("show"), filter = shownAs === "following" || shownAs === "requests" ? shownAs : "all";
   const [text, setText] = useState("");
@@ -309,7 +310,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
 
   return <div>
-    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} more={switcher ? [{ id: "ministers", label: directories("ministers"), icon: UserRound, href: "/account/ministers" }] : []} moreTitle={t("title")}>
+    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} more={switcher ? [{ id: "ministers", label: directories("ministers"), icon: UserRound, href: "/account/ministers" }, settings] : [settings]} moreTitle={t("title")}>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         {switcher && <div className="max-lg:hidden">{switcher}</div>}

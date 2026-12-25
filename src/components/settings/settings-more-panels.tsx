@@ -108,9 +108,7 @@ export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; 
     if (target === "schedules" && can(shell.role ?? "", "social:schedule") && shell.features.includes("social")) return { kind: "link", href: `/workspaces/${tenant}/social/planner?schedules=1` };
     return null;
   };
-  // A module with nothing but "Coming soon" is not listed until it has something.
-  const ready = settingsModules.filter((module) => [...module.rows, ...(module.more?.[1] ?? [])].some((row) => leads(row) !== null));
-  const open = ready.find((module) => module.id === screen);
+  const open = settingsModules.find((module) => module.id === screen);
   if (open) {
     const row = (entry: ModuleRow): SettingsListRow => {
       const [id] = entry, base = { id, icon: open.icon, label: t(`moduleRows.${id}`) }, to = leads(entry);
@@ -119,7 +117,7 @@ export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; 
     return <div className="max-w-xl" data-settings-screen={`modules/${open.id}`}>
       <SettingsList groups={[rows("links", open.rows.map(row), t("panels.modulePreferences", { module: t(`screens.modules/${open.id as "crm"}`) })), ...(open.more ? [rows(open.more[0], open.more[1].map(row), t(`panels.moduleGroups.${open.more[0] as "more"}`))] : [])]} /></div>;
   }
-  const list: SettingsListRow[] = ready.map((module) => ({ id: module.id, kind: "open", icon: module.icon, label: t(`screens.modules/${module.id as "crm"}`), value: t("panels.moduleOptions", { count: module.rows.length }), chevron: true, onSelect: () => onOpen(`modules/${module.id}`) }));
+  const list: SettingsListRow[] = settingsModules.map((module) => ({ id: module.id, kind: "open", icon: module.icon, label: t(`screens.modules/${module.id as "crm"}`), value: t("panels.moduleOptions", { count: module.rows.length }), chevron: true, onSelect: () => onOpen(`modules/${module.id}`) }));
   return <div className="max-w-xl" data-settings-screen="applications"><SettingsList groups={[rows("tools", list, t("panels.ministryTools"))]} /></div>;
 }
 

@@ -28,7 +28,8 @@ export function AcceptInvitation({ token, email }: { token: string; email: strin
     }
   }
   async function switchAccount() {
-    if (await signOut(undefined, { force: true }) === null) return;
+    setError("");
+    try { if (await signOut(undefined, { force: true }) === null) return; } catch { setError(t("signOutFailed")); return; }
     window.location.replace(`/sign-in?next=${encodeURIComponent(`/campaign-invitations/${token}`)}`);
   }
   return <Card className="w-full">

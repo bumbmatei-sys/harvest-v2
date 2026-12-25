@@ -104,8 +104,7 @@ test("Coming soon formats, notification and referral choices", async ({ page }) 
 test("module setup lists every module, and the finance, payment, legal and about pages list their rows", async ({ page }) => {
   const tenant = await church(page);
   await go(page, tenant, "modules");
-  // Only the modules with something behind a row are listed; the others come back when they have it.
-  await expect(content(page).locator('[data-settings-group="tools"] button')).toHaveCount(7);
+  await expect(content(page).locator('[data-settings-group="tools"] button')).toHaveCount(16);
   await go(page, tenant, "modules/finance"); await soon(page, ["currency", "fiscalYear", "expenseCategories"]);
   await rowOf(page, "financialPreferences").click();
   await soon(page, ["defaultCurrency", "fiscalYear", "defaultFund", "emailReceipts"]);
