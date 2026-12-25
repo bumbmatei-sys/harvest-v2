@@ -39,8 +39,8 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   NEXT_TELEMETRY_DISABLED: '1'
-  # The type check inside `next build` needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05; out of memory on #856).
-  # Workflow-wide, so build, typecheck and every browser shard (scripts/e2e-server.ts builds too) get it.
+  # The type check needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05; out of memory on #856).
+  # Every `npm run build` here sets its own 4 GB limit over this one and leaves the type check to the typecheck job (scripts/next-build.mjs).
   NODE_OPTIONS: --max-old-space-size=8192
 jobs:
   quality:
@@ -61,7 +61,7 @@ jobs:
       - run: npm ci
       - run: npm run ${{ matrix.check }}
         env:
-          # The type check inside `next build` needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05).
+          # The type check needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05).
           NODE_OPTIONS: --max-old-space-size=8192
       # A calendar day must read the same east and west of Greenwich; the runners are on UTC, which hides a shift.
       - run: npm run test:zones

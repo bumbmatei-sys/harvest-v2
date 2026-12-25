@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build --webpack",
+    "build": "node scripts/next-build.mjs",
     "start": "next start",
     "qa:seed": "tsx scripts/qa-seed.ts",
     "qa:preview-seed": "tsx --import ./scripts/server-only-node.mjs scripts/qa-preview-seed.ts",

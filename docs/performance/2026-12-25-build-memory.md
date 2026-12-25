@@ -1,0 +1,39 @@
+# Build memory and Worker size (25 December 2026)
+
+Preview builds of `ui-rework` were sometimes killed for memory. Measured on one machine with 4 CPUs and 16 GB; "peak" is the memory of all build
+processes together, read once a second. Nothing was deployed.
+
+## Memory
+
+| Build | Node's limit | Type check inside | Peak | Time | Result |
+| --- | --- | --- | --- | --- | --- |
+| Next build | 2 GB | no | 2.5 GB | 3.7 min | out of memory while compiling |
+| Next build | 4 GB | no | 6.6 GB | 7.0 min | builds |
+| Next build, `webpackMemoryOptimizations` | 6 GB | no | 7.9 GB | 8.0 min | builds |
+| Next build, `webpackBuildWorker` | 8 GB | no | 9.2 GB | 6.7 min | builds |
+| Next build | 8 GB | yes | 8.6 GB | not measured to the end | compiles |
+| Worker build | 8 GB | yes | 8.4 GB | 12.2 min | builds |
+| Worker build | 4 GB | yes | 6.3 GB | 7.5 min | compiles, then the type check runs out of memory |
+| Worker build, as `npm run build` does it now | 4 GB | no | 6.9 GB | 8.4 min | builds |
+
+The first six rows are `f36cc082`, the last two `6435e84f`.
+
+- Webpack is what needs the memory: more than 700 API addresses and all pages in one process. It uses whatever Node's limit allows, plus about 2 GB outside that limit.
+- Preview builds run on 2 CPUs and 8 GB, and already left the type check out. They were killed while compiling.
+- So `scripts/next-build.mjs` sets 4 GB on preview builds and in GitHub Actions, and leaves the type check there to the `typecheck` job. Both are needed together: with 4 GB the type check inside the build fails. A build on your own computer is unchanged.
+
+Not proven here: that a preview machine never kills a build again. Its own builds have to show that.
+
+## Worker size
+
+Cloudflare's limit is 64 MiB before compression, on every plan ([limits](https://developers.cloudflare.com/workers/platform/limits/), [change of 4 September 2026](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/)); there is no compressed limit any more. At `6435e84f`: 32.6 MiB in total, 7.6 MiB compressed, `server.mjs` 26.8 MiB, 2,669 files.
+
+`server.mjs` is loaded by the first request of a fresh Worker. `/sign-in` on a local workerd, three rounds of seven fresh starts each, the middle value of each round:
+
+| | `server.mjs` | First request | Second request |
+| --- | --- | --- | --- |
+| 19 December (`6f0e4352`) | 25.5 MiB | 1408, 1414, 1548 ms | about 80 ms |
+| `6435e84f` | 26.8 MiB | 1617, 1504, 1586 ms | about 85 ms |
+| `6435e84f` with generated filler code | 32.0 MiB | 1903, 1904, 1933 ms | about 80 ms |
+
+So each MiB costs the first visitor of a fresh Worker roughly 60 ms (an estimate: filler is not real code). These are figures from one machine, not from Cloudflare.

@@ -62,10 +62,10 @@ export default function config(phase: string): NextConfig {
     // single @radix-ui/react-* package it names. Same components, less code.
     experimental: { optimizePackageImports: ["radix-ui"] },
     devIndicators: false,
-    // Vercel builds ran out of memory from #220 on: the in-build type check peaks while webpack's memory is still held.
-    // The required GitHub Actions `typecheck` job runs the same tsc on every PR head, so skip only the duplicate on Vercel.
+    // The type check inside the build needs more memory than webpack and is a duplicate on the hosted machines: the required GitHub Actions
+    // `typecheck` job runs the same tsc on every PR head. scripts/next-build.mjs skips it there (preview builds and Actions) and nowhere else.
     // The browser shards also have a separate required typecheck job for the same source.
-    typescript: { ignoreBuildErrors: process.env.VERCEL === "1" || localE2eBuild },
+    typescript: { ignoreBuildErrors: process.env.HARVEST_SKIP_BUILD_TYPE_CHECK === "1" || localE2eBuild },
     turbopack: { resolveAlias: {
       ...(aliasQaOtp ? { [otpModule]: previewOtpModule } : {}),
       ...(aliasE2eMailer ? { resend: "./tests/e2e/resend-mock.ts" } : {}),
@@ -76,8 +76,8 @@ export default function config(phase: string): NextConfig {
       if (isServer) config.resolve.alias = { ...config.resolve.alias, ...Object.fromEntries(browserOnlyPackages.map((name) => [name, false])) };
       // Cloudflare Worker build only (scripts/cf-build.sh): with webpack's default limit of 30 chunks per entry and 20 kB
       // minimum chunk size, Next's server chunking left modules shared by many routes copied into each of ~750 route
-      // files (about 9 MB raw). Sharing them takes the Worker from ~8.9 MB to ~7 MB compressed, below Cloudflare's
-      // ~10 MB limit. Chunking does not change behaviour.
+      // files (about 9 MB raw). Sharing them took the Worker from ~8.9 MB to ~7 MB compressed. Chunking does not change
+      // behaviour.
       if (process.env.HARVEST_WORKER_BUILD === "1" && isServer && !dev && nextRuntime === "nodejs" && config.optimization?.splitChunks) {
         config.optimization.splitChunks = { ...config.optimization.splitChunks, maxInitialRequests: Infinity, maxAsyncRequests: Infinity, minSize: 1000 };
       }

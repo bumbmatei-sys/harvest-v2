@@ -68,11 +68,13 @@ the same way. Local startup profile: about 930 ms before, about 200 ms after (`w
   which copies it into a plain object inheriting `Promise.prototype.then`; awaiting it threw `Method
   Promise.prototype.then called on incompatible receiver`. `scripts/cf-patch-opennext.mjs` now awaits the module
   itself (exact-match, fails if OpenNext changes). Re-check on each OpenNext upgrade.
-- **Size:** the Worker was 9.95 MB compressed against Cloudflare's ~10 MB limit. Webpack's default cap of 30 chunks per
+- **Size:** the Worker was 9.95 MB compressed against Cloudflare's ~10 MB limit at the time. Webpack's default cap of 30 chunks per
   entry left modules shared by many routes copied into each of ~750 route files; the Worker build
   (`HARVEST_WORKER_BUILD=1`, set by `scripts/cf-build.sh`) lifts that cap and the 20 kB minimum chunk size, giving about
   6.96 MB compressed. `pdfjs-dist` is aliased away for server builds (browser only), and `/dev/ui` (always 404 in
-  production) no longer bundles the showcase. `scripts/cf-check-startup.mjs` fails above 8300 KiB compressed.
+  production) no longer bundles the showcase. Since 4 September 2026 Cloudflare counts the size before compression only, 64 MiB on every plan
+  ([limits](https://developers.cloudflare.com/workers/platform/limits/)): `scripts/cf-check-startup.mjs` fails above 50 MiB in total, or 27.7 MiB for
+  `server.mjs`, and prints the compressed size for information (32.6 MiB, 26.8 MiB and 7.6 MiB on 25 December).
 
 ## Hosted check
 
@@ -152,5 +154,5 @@ production workflow, the fail-closed config generator and the cut-over runbook a
 ## Limits to watch
 
 - **Startup:** 624 ms minified (unminified it failed the 1 s limit). Bundle growth moves this; check `Worker Startup Time` on every deploy.
-- **Size:** 6.55 MB gzip (Workers Paid, 10 MB limit).
+- **Size:** see "Pages and size" above for the limit and the budgets.
 - **Source maps** are not uploaded (62 MiB > 60 MiB limit).
