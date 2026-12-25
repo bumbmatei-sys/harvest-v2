@@ -1,4 +1,5 @@
 "use client";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -30,7 +31,7 @@ export function GiveFlow({ model, give, reports = false }: { model: PublicMinist
           : <p className="my-2.5 text-muted-foreground">{t("noWays")}</p>}
       </main>
       <footer className="flex min-h-11 items-center justify-between gap-4 px-5 pt-4 text-[13px] text-muted-foreground" data-bio-footer="">
-        <span>{tp("madeWith")}</span>{reports && <ReportGiving plain url={`${base}/report`} />}
+        <span>{tp("madeWith")}</span><LegalLinks />{reports && <ReportGiving plain url={`${base}/report`} />}
       </footer>
     </div>
     <ShareLinkDialog open={sharing} onOpenChange={setSharing} link={`${model.shareUrl}/give`} title={model.name} />

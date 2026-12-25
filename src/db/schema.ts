@@ -6704,3 +6704,12 @@ export const ministryClosings = pgTable("ministry_closings", {
   closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
   closedBy: text("closed_by").references(() => users.id, { onDelete: "set null" }),
 });
+
+/** U13-09: the legal texts a person agreed to. Written only for oneself, never changed or removed by the app (0420). */
+export const legalAcceptances = pgTable("legal_acceptances", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  document: text("document").notNull(),
+  version: text("version").notNull(),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.document, t.version] }),
+  check("legal_acceptance_document", sql`${t.document} in ('terms','privacy','guidelines')`)]);

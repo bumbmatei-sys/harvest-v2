@@ -10,6 +10,7 @@ import { RESEND_SECONDS } from "@/lib/first-run";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { signInDestination } from "@/lib/sign-in-destination";
 import { createVerifyGuard } from "@/lib/verify-guard";
+import { LegalSignUpLine } from "@/components/legal/legal-sign-up-line";
 /** No answer, or a failure on the server's side: worth doing the same again. */
 const serverFailed = (error: { status?: number }) => !error.status || error.status >= 500;
 export default function SignIn() {
@@ -83,5 +84,5 @@ export default function SignIn() {
   const leave = () => { guard.supersede(); setBusy(false); setSent(false); setOtp(""); setError(""); setCodeInvalid(false); setRetry(null); };
   return <SignInSteps step={sent ? "code" : "email"} email={email} onEmail={setEmail} onSend={() => void send()} code={otp} onCode={(value) => { setOtp(value); setCodeInvalid(false); setError(""); setRetry(null); }}
     onComplete={(code) => { void verify(code); }} onResend={() => void send()} onChangeEmail={leave} onBack={canGoBack ? () => window.history.back() : undefined}
-    resendAt={resendAt} onRetry={retry === "check" ? () => void verify(otp) : retry === "send" && sent ? () => void send() : undefined} busy={busy} ready={hydrated} invalid={codeInvalid} error={error} />;
+    resendAt={resendAt} onRetry={retry === "check" ? () => void verify(otp) : retry === "send" && sent ? () => void send() : undefined} legal={<LegalSignUpLine />} busy={busy} ready={hydrated} invalid={codeInvalid} error={error} />;
 }

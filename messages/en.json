@@ -20888,5 +20888,25 @@
     "verse": "Let your light so shine before men, that they may see your good works.",
     "verseReference": "Matthew 5:16",
     "invalidCode": "That code is wrong or too old. Try again or ask for a new one."
+  },
+  "Legal": {
+    "linksLabel": "Terms and policies",
+    "short": {
+      "terms": "Terms",
+      "privacy": "Privacy",
+      "guidelines": "Guidelines"
+    },
+    "contents": "Contents",
+    "back": "Back",
+    "draft": "Draft",
+    "versionLine": "Version {version} · {date}",
+    "promptTitle": "Our terms and policies",
+    "agree": "I agree",
+    "failed": "That did not save. Try again.",
+    "download": "Download my data",
+    "delete": "Delete my account",
+    "signUp": "By continuing you confirm you are 18 or older and agree to the <terms>Terms</terms> and <guidelines>Community guidelines</guidelines>. Our <privacy>Privacy policy</privacy> says how we use your information.",
+    "group": "Legal",
+    "changed": "What changed: {what}"
   }
 }

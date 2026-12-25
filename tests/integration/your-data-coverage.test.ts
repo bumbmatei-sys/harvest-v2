@@ -18,6 +18,7 @@ const exported = {
     personal_notes: "user_id",
     personal_bible_saved: "user_id",
     personal_pins: "user_id",
+    legal_acceptances: "user_id",
     personal_reading_plans: "user_id",
     personal_saved_plans: "user_id",
     // The unfinished ministry questions of the account (deleted with it) and the "Tell me when it opens" it asked for (detached).
