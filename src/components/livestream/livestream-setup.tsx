@@ -78,7 +78,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
     const endpoint = `/api/communities/${community.slug}/live`;
     const body = { title: draft.title.trim(), videoUrl: draft.videoUrl.trim(), scheduledStart: saved && started ? saved.scheduled_start : startIso, scheduledEnd: saved?.scheduled_end ?? null,
       state, commentsMode: draft.commentsMode, version: saved?.version ?? 0, ...(notesOn && (draft.notes?.id ?? null) !== savedNotes ? { notesDocId: draft.notes?.id ?? null } : {}),
-      ...(publicCommunity && draft.publicPage !== Boolean(saved?.public_page) ? { publicPage: draft.publicPage } : {}),
+      ...(draft.publicPage !== Boolean(saved?.public_page) ? { publicPage: draft.publicPage } : {}),
       options: { coverFileId: draft.coverFileId, prayersEnabled: draft.prayers, reminderMinutes: draft.reminder } };
     const result = await request<SetupEvent>(saved ? `${endpoint}/${saved.id}` : endpoint, { method: saved ? "PUT" : "POST", body });
     if (!result.ok) { setBusy(false); setError(result.error); return; }
@@ -171,7 +171,8 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
         {row("comments", MessageSquare, "green", t("comments"), t(`commentModes.${draft.commentsMode}`), () => setPanel("comments"), cancelled)}
         {prayerOn && toggle("prayers", HeartHandshake, "violet", t("prayerRequests"), draft.prayers, (value) => set("prayers", value))}
         {toggle("give", Gift, "rose", t("giveButton"), draft.giveUrl !== "", (value) => { if (value) setPanel("give"); else set("giveUrl", ""); })}
-        {toggle("public", Globe, "blue", t("showPublic"), publicCommunity && draft.publicPage, (value) => set("publicPage", value), !publicCommunity, publicCommunity ? undefined : t("noPublicPage"))}
+        {/* The stored yes is shown even without a public page, so it can be taken back before the community is public again. */}
+        {toggle("public", Globe, "blue", t("showPublic"), draft.publicPage, (value) => set("publicPage", value), !publicCommunity && !draft.publicPage, publicCommunity ? undefined : t("noPublicPage"))}
         {row("reminder", Bell, "gold", t("remindMembers"), t(`reminder.${draft.reminder ?? "off"}`), () => setPanel("reminder"), cancelled)}
       </ul>
     </section>
