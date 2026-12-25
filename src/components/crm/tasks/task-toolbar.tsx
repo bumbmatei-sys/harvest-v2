@@ -36,7 +36,7 @@ const wideSelect = "h-9 w-auto [field-sizing:content]";
 const phoneSorts = [["due", "asc"], ["priority", "desc"], ["created", "desc"], ["title", "asc"]] as const;
 
 /** The phone ••• sheet (reference): the add first, then the sort rows, the assignee choice and reset. Drawn only with the unified menu. */
-export function TaskMoreSheet({ query, members, currentUserId, title, listsHref, onEditList }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string; title: string; listsHref: string; /** Set while one list's tasks are shown. */ onEditList?: () => void }) {
+export function TaskMoreSheet({ query, members, currentUserId, title, listsHref, onEditList, round }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string; title: string; listsHref: string; /** Set while one list's tasks are shown. */ onEditList?: () => void; /** In the page header beside Back. */ round?: boolean }) {
   const t = useTranslations("Tasks");
   const { navigate } = useTaskNavigate(query);
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
@@ -45,7 +45,7 @@ export function TaskMoreSheet({ query, members, currentUserId, title, listsHref,
     return { id: `sort-${key}`, label: t(`sorts.${key}.${direction}`), icon: ArrowDownUp, checked: query.sort === sort, onSelect: () => navigate({ sort }) };
   });
   const lists = [{ id: "lists", label: t("lists.title"), icon: ListChecks, href: listsHref }, ...(onEditList ? [{ id: "edit-list", label: t("lists.edit"), icon: Pencil, onSelect: onEditList }] : [])];
-  return <PhoneMoreSheet title={title} actions={[...lists, ...sorts]}>
+  return <PhoneMoreSheet title={title} round={round} actions={[...lists, ...sorts]}>
     <div className="flex flex-col gap-3 py-3">
       <NativeSelect aria-label={t("filterAssignee")} value={query.assignee === currentUserId ? "me" : query.assignee} onChange={(event) => navigate({ assignee: event.target.value })} className="h-11 w-full">
         <NativeSelectOption value="me">{t("assignedToMe")}</NativeSelectOption><NativeSelectOption value="any">{t("anyone")}</NativeSelectOption><NativeSelectOption value="none">{t("unassigned")}</NativeSelectOption>

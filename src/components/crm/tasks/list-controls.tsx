@@ -17,7 +17,7 @@ export function TaskListControls({ tenantId, query, members, currentUserId, titl
 }) {
   const t = useTranslations("Tasks.lists"), router = useRouter(), [editing, setEditing] = useState(false);
   const base = `/workspaces/${tenantId}/crm/tasks`, listsHref = `${base}/lists`;
-  const more = <TaskMoreSheet title={title} query={query} members={members} currentUserId={currentUserId} listsHref={listsHref} onEditList={list ? () => setEditing(true) : undefined} />;
+  const more = <TaskMoreSheet title={title} query={query} members={members} currentUserId={currentUserId} listsHref={listsHref} onEditList={list ? () => setEditing(true) : undefined} round={opened} />;
   return <>
     {opened ? <ShellHeaderPortal><div className="ms-auto lg:hidden">{more}</div></ShellHeaderPortal> : more}
     <div className="flex items-center gap-2 max-lg:hidden lg:me-2">

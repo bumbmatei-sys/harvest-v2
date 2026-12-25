@@ -75,6 +75,10 @@ test("a ministry makes task lists, renames and recolors one, and archives it", a
     if ((page.viewportSize()?.width ?? 0) >= 1024) return;
     await expect(page.locator("[data-phone-title]")).toContainText("Youth");
     await expect(page.locator("[data-phone-back]")).toBeVisible();
+    // The menu is the same round button as Back, and the search is as wide as what stands under it.
+    await expect(page.locator("[data-shell-header] [data-phone-more][data-round]")).toBeVisible();
+    const edge = (selector: string) => page.locator(selector).first().evaluate((element) => Math.round(element.getBoundingClientRect().right));
+    expect(await edge('[data-phone-list-head] [data-phone-slot="lead"]')).toBe(await edge("[data-phone-list-head] [data-phone-body]"));
   };
   await opened();
   const addSheet = page.locator('[data-quick-create="task"]');

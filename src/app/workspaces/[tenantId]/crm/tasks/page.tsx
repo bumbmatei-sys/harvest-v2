@@ -63,7 +63,8 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
       <div {...phoneListFlat}>
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{heading}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden [[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: result.total })}</p></div>
-      <div {...phoneListSlot("actions")} className="flex shrink-0 items-center"><TaskListControls tenantId={tenantId} opened={!!list} title={heading} query={query} members={result.members} currentUserId={session.user.id}
+      {/* An opened list's menu stands in the header, so no column is kept for it beside the search. */}
+      <div {...(list ? {} : phoneListSlot("actions"))} className="flex shrink-0 items-center"><TaskListControls tenantId={tenantId} opened={!!list} title={heading} query={query} members={result.members} currentUserId={session.user.id}
         list={list && writable && !list.campaignId ? { id: list.id, name: list.name, color: list.color, version: list.version, archived: list.archivedAt !== null } : undefined} />
         {writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} listId={list && !list.archivedAt ? list.id : undefined} phoneTrigger />}</div>
     </div>
