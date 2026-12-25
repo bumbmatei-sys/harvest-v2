@@ -2273,3 +2273,6 @@ Harvest-owned layout from the founder's approved drawing (`docs/design/reference
 
 This replaces the `signin-form1` email step and the `dashboard-modal26` code step of 17 Dec 2026 (`src/app/sign-in/page.tsx` no longer derives from a kit file and `code-step.tsx` is removed), so their two `kitProvenance` rows are removed. The sign-in behaviour is unchanged.
 
+## Import people, drawn (founder's drawings, `docs/design/reference/ministry-tools`, 25 December 2026)
+
+No new kit item. `builder/screen-bar.tsx` is the drawn head and foot of a full screen (the builder's header band and one docked button; a title bar on a computer). `crm/imports/import-screen.tsx` uses the shared `AppTile`, `UserAvatar`, `Badge`, `Progress`, `PhoneSheet` drawers, `BuilderChoices`, `NativeSelect` and `AlertDialog`; choosing a file is the shared `QuickSheet`.

@@ -826,3 +826,12 @@ export const visitorFormReference = {
   approvedOn: "2026-12-23",
   files: ["src/components/forms/visitor-frame.tsx", "src/components/forms/form-art.tsx", "src/components/forms/hosted-form.tsx"],
 } as const;
+
+/** Import people and the head of a drawn full screen, from the approved drawings (docs/design/reference/ministry-tools): no new kit item. */
+export const importScreenReference = {
+  item: "ministry tool drawings",
+  registry: "founder-mockup",
+  approvedBy: "founder",
+  approvedOn: "2026-12-23",
+  files: ["src/components/builder/screen-bar.tsx", "src/components/builder/full-screen.ts", "src/components/crm/imports/import-screen.tsx"],
+} as const;
