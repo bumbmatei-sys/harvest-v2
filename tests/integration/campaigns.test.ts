@@ -65,7 +65,7 @@ describe("CW-01 campaign tenancy and creation", () => {
     // Edit project (0370): its function's read and write, for the migration owner only, while the function's own flag names the ministry.
     expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%app.campaign_details%' as scoped from pg_policies where tablename='campaigns' and policyname like 'campaign_details_%' order by cmd")).rows)
       .toEqual([{ cmd: "SELECT", owner_only: true, scoped: true }, { cmd: "UPDATE", owner_only: true, scoped: true }]);
-    // Mission report (0411): the public album reads its project's name. A read only, for the migration owner, while that function's own flag names the ministry.
+    // Mission report (0390): the public album reads its project's name. A read only, for the migration owner, while that function's own flag names the ministry.
     expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%app.blog_report%' as scoped from pg_policies where tablename='campaigns' and policyname='blog_report'")).rows)
       .toEqual([{ cmd: "SELECT", owner_only: true, scoped: true }]);
     // HC-05 needs an exact-campaign owner UPDATE policy for PostgreSQL shared row locks. Since the campaign wizard (0092) harvest_app also

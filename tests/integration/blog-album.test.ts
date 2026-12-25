@@ -7,7 +7,7 @@ import { createCampaign } from "../../src/server/campaigns";
 import { withTenant } from "../../src/server/tenancy";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
-// The album of a mission report (0411): who may keep it, what a visitor may read and when, hidden photo data refused, and the publishing question.
+// The album of a mission report (0390): who may keep it, what a visitor may read and when, hidden photo data refused, and the publishing question.
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => f.db }));
 let f: Awaited<ReturnType<typeof testDatabase>>;

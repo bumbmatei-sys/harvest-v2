@@ -5304,7 +5304,7 @@ export const blogPosts = pgTable("blog_posts", {
   seoTitle: text("seo_title"),
   seoDescription: text("seo_description"),
   harvestPage: boolean("harvest_page").notNull().default(true),
-  // The trip project a mission report was written from; the project can go, the article stays (0411 empties only this column).
+  // The trip project a mission report was written from; the project can go, the article stays (0390 empties only this column).
   /** "Mission report" is what the writer chose, not what is attached: an ordinary article may name a project or carry photos. */
   kind: text("kind").$type<"article" | "report">().notNull().default("article"),
   campaignId: uuid("campaign_id"),
