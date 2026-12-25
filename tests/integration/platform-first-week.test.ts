@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { testDatabase, type TestDatabase } from "../database";
+import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { firstWeekTotals, totalsReportEnabled } from "../../src/server/platform/first-week";
 import { createWorkspace } from "../../src/server/workspaces";
 
 // U09-07 totals report: counts only, groups under ten never shown or worked out, Harvest staff only, each opening logged. Synthetic rows.
-let f: TestDatabase;
+let f: Awaited<ReturnType<typeof testDatabase>>;
 const staff = "totals-staff", owner = "totals-owner", member = "totals-member";
 /** The middle of the month `back` months before this one, UTC. */
 const monthsAgo = (back: number) => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 15)); };

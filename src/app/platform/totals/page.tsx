@@ -27,7 +27,7 @@ export default async function TotalsPage() {
   const totals = await firstWeekTotals(getDb(), session.user.id);
   const steps = await getTranslations("FirstSteps.steps"), format = await getFormatter();
   const shown = (cell: Cell | undefined) => typeof cell === "number" ? format.number(cell) : cell === "hidden" ? t("hidden") : t("few");
-  const row = (key: string, label: string, cell: Cell | undefined) => <Item key={key} variant="outline" data-total={key}>
+  const row = (key: string, label: string, cell: Cell | undefined) => <Item key={key} role="listitem" variant="outline" data-total={key}>
     <ItemContent><ItemTitle>{label}</ItemTitle></ItemContent>
     <ItemActions><span className="text-sm font-medium tabular-nums">{shown(cell)}</span></ItemActions>
   </Item>;
