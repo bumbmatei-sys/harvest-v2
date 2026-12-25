@@ -1751,7 +1751,7 @@ Kit items (approved 17 Dec 2026 under the kit item approval gate; registry JSON 
 | --- | --- | --- | --- |
 | `kpi-card2` | removed 24 Dec 2026 (was `src/components/plan/usage-meter.tsx`) | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
 | `pricing15` | removed 24 Dec 2026 (was `src/components/plan/plan-cards.tsx`) | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
-| `dashboard-dropdown6` | `src/components/plan/plan-usage-menu.tsx` | Only the plan usage line and its upgrade action (a disabled menu item, Coming soon) in the owner's account menu | 4 of 34 (11%) |
+| `dashboard-dropdown6` | removed 25 Dec 2026 (was `src/components/plan/plan-usage-menu.tsx`) | The owner's menu line it served is now the account menu's own plan row and Upgrade | 4 of 34 (11%) |
 | `dashboard-modal10` | `src/components/plan/plan-limit-dialog.tsx` (also `src/components/events/check-in/conflict-dialog.tsx`, approved 9 Dec 2026) | "Limit reached" for a plan-limit refusal; See plans for owners | 8 of 27 (29%) |
 
 Reuse, no new kit item: the settings list rows (`SettingsList`, list-block2 family) for the phone plan and usage rows and plan detail; the shared Card (shadow-soft), Badge, Button, Tabs, Dialog, Skeleton and Alert; the settings pop-up's section list (`src/lib/settings-sections.ts`, section `plan`, owner only).
