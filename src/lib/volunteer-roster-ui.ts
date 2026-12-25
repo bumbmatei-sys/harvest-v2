@@ -2,14 +2,16 @@
 import { fromLocalInput, toLocalInput } from "./event-view";
 
 export type RosterRole = { id: string; name: string; description: string; department: string | null; archived: boolean; campaignId?: string | null };
-export type RosterSlot = { id: string; roleId: string; eventId: string | null; /** A service's shift: its name, team and time belong to the service. */ serviceId?: string | null; title: string; serviceDate: string; startsAt: string; endsAt: string; needed: number; open: boolean; filled: number };
-export type RosterAssignment = { id: string; slotId: string; roleId: string; userId: string | null; volunteerId: string | null };
+export type RosterSlot = { id: string; roleId: string; eventId: string | null; /** A service's shift: its name, team and time belong to the service. */ serviceId?: string | null; title: string; serviceDate: string; startsAt: string; endsAt: string; needed: number; open: boolean; filled: number; /** Set once a leader calls the shift off; the people on it keep seeing it. */ cancelledAt?: string | null; cancelMessage?: string | null };
+export type RosterAssignment = { /** Set once the person said they will be there. */ confirmedAt?: string | null; id: string; slotId: string; roleId: string; userId: string | null; volunteerId: string | null };
 export type RosterRequest = { id: string; slotId: string; userId: string; replacementUserId: string | null; kind: "swap" | "decline"; state: "pending" | "approved" | "rejected" | "cancelled" | "declined"; replacementAcceptedAt: string | null; createdAt: string };
 export type RosterAvailability = { userId: string; unavailableDate: string };
 export type RosterVolunteer = { id: string; roleId: string; userId: string | null; contactId: string | null; startDate: string; endDate: string | null; note: string | null; invited?: boolean; displayName?: string | null };
 /** GET /api/workspaces/{tenantId}/volunteers. `volunteers` (the role directory) is only sent to staff. */
-export type Roster = { roles: RosterRole[]; slots: RosterSlot[]; assignments: RosterAssignment[]; requests: RosterRequest[]; availability: RosterAvailability[]; volunteers?: RosterVolunteer[] };
+export type Roster = { roles: RosterRole[]; slots: RosterSlot[]; assignments: RosterAssignment[]; requests: RosterRequest[]; availability: RosterAvailability[]; volunteers?: RosterVolunteer[]; /** Requests nobody has answered yet, in any week. */ pending?: number };
 export type RosterRange = { from: string; to: string };
+/** The roster as the screens read it, times as text as the API sends them: a page that passes the server's own dates on would break every sort by time. */
+export const plainRoster = (roster: unknown): Roster => JSON.parse(JSON.stringify(roster)) as Roster;
 /** Display names the page may show: members by user id, CRM people by contact id. Missing entries show initials and "Volunteer". */
 export type RosterNames = { users: Record<string, string>; contacts: Record<string, string> };
 
@@ -44,6 +46,13 @@ export function monthOf(day: string): RosterRange {
   next.setUTCMonth(next.getUTCMonth() + 1);
   return { from: first, to: addDays(toDay(next), -1) };
 }
+export function addMonths(day: string, months: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date.toISOString().slice(0, 10);
+}
+/** What the Requests tab loads: from a month back to three months ahead. Its count and its Pending list both mean shifts still to come in it. */
+export const requestsRange = (today: string): RosterRange => ({ from: weekOf(addMonths(today, -1)).from, to: addMonths(today, 3) });
 export const rangeQuery = (range: RosterRange) => `?${new URLSearchParams({ from: range.from, to: range.to })}`;
 /** A `YYYY-MM-DD` day as a local Date at midnight (for date formatting and the calendars, which read local dates). */
 export const dayDate = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
@@ -91,6 +100,7 @@ export function myShift(roster: Roster, slotId: string, me: string) {
 /** What a person can do about their own place: say they can't serve (nothing pending), or withdraw that request. Only a leader assigns. */
 export function memberActions(roster: Roster, slot: RosterSlot, me: string) {
   const { assignment, request } = myShift(roster, slot.id, me);
+  if (slot.cancelledAt) return { decline: false, withdraw: null };
   return { decline: Boolean(assignment) && !request, withdraw: request };
 }
 
@@ -98,6 +108,10 @@ export type ShiftDraft = { id?: string; title: string; roleId: string; startsAt:
 export type ShiftIssue = "title" | "role" | "start" | "end" | "order" | "needed";
 export const blankShift = (roleId: string, day: string): ShiftDraft => ({ title: "", roleId, startsAt: `${day}T09:00`, endsAt: `${day}T11:00`, needed: "1", open: false });
 export const shiftDraft = (slot: RosterSlot, timeZone: string): ShiftDraft => ({ id: slot.id, title: slot.title, roleId: slot.roleId, startsAt: toLocalInput(slot.startsAt, timeZone), endsAt: toLocalInput(slot.endsAt, timeZone), needed: String(slot.needed), open: slot.open });
+/** When a reminder sent now counts from: the next full hour, or just before a shift that starts sooner. One per person per such time. */
+export function reminderDueAt(startsAt: string, now = Date.now()): string {
+  return new Date(Math.min((Math.floor(now / 3_600_000) + 1) * 3_600_000, Date.parse(startsAt) - 1000)).toISOString();
+}
 /** Problems with a shift before it is sent (the server's own limits: a title of 1 to 120 characters, an end after the start, 1 to 500 people). */
 export function shiftIssues(draft: ShiftDraft, timeZone: string): ShiftIssue[] {
   const issues: ShiftIssue[] = [];

@@ -1,3 +1,4 @@
+import { maskEmail } from "../../lib/newsletter-preference";
 import { newsletterUnsubscribeLink, newsletterFileLink } from "../../lib/site-address";
 import { randomBytes } from "node:crypto";
 import type { Pool } from "pg";
@@ -72,6 +73,7 @@ export async function runNewsletterWorker(pool: Pool, env: NodeJS.ProcessEnv, pr
         await client.query("begin");
         await client.query("select set_config('app.nl_suppression_keys',$1,true) is not null", [suppressionKeys]);
         await installWorkerOpened(client, address);
+      await client.query("select set_config('app.newsletter_hint',$1,true) is not null", [maskEmail(address?.normalized ?? "")]);
         const { rows } = await client.query<{ payload: Authorized | null }>(
           "select public.newsletter_delivery_authorize($1,$2,$3,$4) as payload", [...ids, nonce]);
         payload = rows[0].payload;

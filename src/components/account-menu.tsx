@@ -113,8 +113,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
         </DropdownMenuGroup>
         {inMinistry && owner && selected && <DropdownMenuGroup className={block}>
           <PlanRow tenantId={selected} onOpen={() => { leave(); settings?.open("plan", triggerRef.current); }} />
-          <DropdownMenuItem className={row} data-plan-upgrade="" onSelect={() => { leave(); settings?.open("plan", triggerRef.current); }}><ArrowUp aria-hidden="true" className={iconSize} /><span className="flex-1">{plans("upgrade")}</span>
-            <span className="rounded-2xl bg-background px-[9px] py-1 text-xs text-muted-foreground">{plans("comingSoon")}</span></DropdownMenuItem>
+          <DropdownMenuItem className={row} data-plan-upgrade="" onSelect={() => { leave(); settings?.open("plan", triggerRef.current); }}><ArrowUp aria-hidden="true" className={iconSize} /><span className="flex-1">{plans("upgrade")}</span></DropdownMenuItem>
         </DropdownMenuGroup>}
         <DropdownMenuGroup className={block}>
           <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" className={iconSize} /><span className="flex-1">{t("settings")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>

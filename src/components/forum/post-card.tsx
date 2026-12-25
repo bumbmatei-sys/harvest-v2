@@ -47,7 +47,7 @@ export function PostCard({ slug, post, category, menu, meta, detail, footer, chi
         <CardHeader className="flex flex-row items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <Avatar>
-              <AvatarFallback aria-hidden="true">{memberInitials(post.authorId ? post.authorName ?? "" : "")}</AvatarFallback>
+              <AvatarFallback aria-hidden="true">{memberInitials(post.authorId ? author : "")}</AvatarFallback>
             </Avatar>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">

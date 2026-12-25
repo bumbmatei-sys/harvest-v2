@@ -21,7 +21,7 @@ export function CommunityProducts({ items }: { items: ShelfItem[] }) {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <h2 id="shelf-title" className="text-2xl font-bold">{title}</h2>
       </div>
-      {items.length === 0 ? <EmptyState icon={PackageOpen} title={t("emptyProducts")} />
+      {items.length === 0 ? <EmptyState illustration="emptyProducts" icon={PackageOpen} title={t("emptyProducts")} />
         : <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4" aria-label={title}>
           {items.map((product) => (
             <li key={product.id} className="group relative min-w-0 space-y-4">

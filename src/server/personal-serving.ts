@@ -37,7 +37,7 @@ export async function listPersonalServing(db: Database, userId: string, opts: un
     // volunteer_change resolves member volunteers to user_id. Contact-only assignments never prove account ownership.
     const rows = await tx.select({
       id: assignments.id, slotId: slots.id, ministryId: workspaces.tenantId, ministryName: workspaces.name, timeZone: workspaces.timeZone,
-      roleName: roles.name, title: slots.title, startsAt: slots.startsAt, endsAt: slots.endsAt,
+      roleName: roles.name, title: slots.title, startsAt: slots.startsAt, endsAt: slots.endsAt, cancelledAt: slots.cancelledAt, cancelMessage: slots.cancelMessage,
       // A swap or a can't-serve request of theirs the ministry has not answered (one pending request of either kind is allowed).
       pending: sql<"swap" | "decline" | null>`(select ${requests.kind} from ${requests} where ${requests.tenantId} = ${assignments.tenantId} and ${requests.slotId} = ${assignments.slotId}
         and ${requests.userId} = ${userId} and ${requests.state} = 'pending' limit 1)`,

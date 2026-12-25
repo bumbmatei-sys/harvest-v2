@@ -120,7 +120,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     {none && searchLead("relative hidden phone-list:block")}
     {none && start && <div className="hidden pb-4 phone-list:block">{start}</div>}
     {none
-      ? <EmptyState illustration="emptyCourses" title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t(kind === "course" ? "emptyCoursesDescription" : "emptyDescription") : undefined} action={create ?? undefined} solid />
+      ? <EmptyState illustration={kind === "course" ? "emptyCourses" : "emptyProducts"} title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t(kind === "course" ? "emptyCoursesDescription" : "emptyDescription") : undefined} action={create ?? undefined} solid />
       : <><div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
         {/* Phone list (prototype, founder 3 Dec 2026): the search (with the page's round add button on its right), the type chips, the page's
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}

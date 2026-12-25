@@ -7,7 +7,7 @@ import type { CommunityField } from "@/lib/editor-preview";
 import { cn } from "@/lib/utils";
 
 /** `picture`: the community picture's image address (public page: its signed-redirect route), or null/absent for its first letter.
- *  `coverUrl`: the uploaded cover, which only members may see; without it the community has the calm landscape made from its address. */
+ *  `coverUrl`: the uploaded cover's image address; without it the community has the calm landscape made from its address. */
 export type CommunityPageViewData = { slug: string; name: string; tagline: string | null; description: string | null; rulesList: string[]; hostName: string;
   joining: "open" | "apply" | "invite"; picture?: string | null; coverUrl?: string | null };
 

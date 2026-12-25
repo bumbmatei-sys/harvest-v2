@@ -40,8 +40,6 @@ export default async function TotalsPage() {
         <AccordionContent className="space-y-4">
           <ItemGroup className="gap-2">
             {row("created", t("created"), item.ministries.created)}
-            {row("firstDone", t("firstDone"), item.ministries.firstDone)}
-            {row("nextDone", t("nextDone"), item.ministries.nextDone)}
             {row("hid", t("hid"), item.ministries.hid)}
           </ItemGroup>
           <h3 className="text-sm font-semibold">{t("steps")}</h3>
