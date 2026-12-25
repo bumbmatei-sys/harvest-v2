@@ -2493,6 +2493,13 @@
       "when": 1798238389131,
       "tag": "0387_legal_acceptances",
       "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1798238390131,
+      "tag": "0388_newsletter_send_moment",
+      "breakpoints": true
     }
   ]
 }
