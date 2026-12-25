@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { expect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { showAds } from "./helpers/ads";
 
 // Every main phone screen at 390 with the scripts held: what stands above the fold at first paint must stand there once ready.
 const words = () => [...document.querySelectorAll("nav, [role=tablist]")].flatMap((row) => {
@@ -65,6 +66,7 @@ async function jumps(page: Page, paths: string[]) {
 }
 
 test("main phone screens stand still between first paint and ready, chips and tabs in the same words and order", async ({ page }) => {
+  await showAds(page);
   test.setTimeout(1_800_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
@@ -73,6 +75,7 @@ test("main phone screens stand still between first paint and ready, chips and ta
 });
 
 test("with people, tasks, events and money in the lists they stand still too, and the computer keeps its own screens", async ({ page }) => {
+  await showAds(page);
   test.setTimeout(1_800_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const { tenantId } = await seedDemo(await signIn(page)), at = (path: string) => `/workspaces/${tenantId}/${path}`;

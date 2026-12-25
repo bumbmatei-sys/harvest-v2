@@ -1022,7 +1022,8 @@
       "newsletter": "{count, number} newsletter emails a month",
       "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations",
       "websiteSoon": "Website builder: Coming soon",
-      "domainSoon": "Custom domain: Coming soon"
+      "domainSoon": "Custom domain: Coming soon",
+      "adsSoon": "Managed ads: Coming soon"
     },
     "interval": {
       "label": "Billing",
