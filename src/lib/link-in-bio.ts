@@ -279,7 +279,7 @@ export function fieldIssues(definition: BioDefinition): Record<string, "url" | "
 
 // ---- What a visitor sees (public page and the live preview) ---------------------------------------------------------------------------------------
 /** A published article as the page shows it: no body and no author. */
-export type BioArticle = { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; minutes: number };
+export type BioArticle = { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; minutes: number; /** Named only with the writer's own yes for articles. */ writer?: string };
 
 export type BioViewBlock =
   | { type: "link"; id: string; label: string; url: string; icon: BioIcon | null }

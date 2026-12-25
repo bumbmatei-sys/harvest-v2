@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bio";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
-import { publicPageForBlog } from "../../src/server/blog";
+import { publicBlogIndex, publicPageForBlog } from "../../src/server/blog";
 import { repeatEvent, saveEvent, transitionEvent } from "../../src/server/events";
 import { publicMinistryEvent, publicMinistryEvents, setEventPublicPage } from "../../src/server/public-events";
 import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
@@ -864,5 +864,26 @@ describe("events on the page", () => {
     expect(await chosen(all[0])).toEqual([all[1]]);
     const after = (await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table");
     expect(after.map((e) => [e.slug, e.was])).toEqual([[all[1], [all[0]]]]);
+    // Staff cancel the very date that was chosen: the block follows the series to its next one, on the page and in the editor.
+    const [{ event_id: second }] = (await fixture.admin.query("select event_id from event_public_pages where tenant_id = $1 and slug = $2", [people.tenant, all[1]])).rows;
+    const [{ version: at }] = (await fixture.admin.query("select version from events where tenant_id = $1 and id = $2", [people.tenant, second])).rows;
+    await transitionEvent(db(), people.owner, people.tenant, second, { action: "cancel", version: Number(at) });
+    expect(await chosen(all[1])).toEqual([all[2]]);
+    expect((await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table").map((e) => [e.slug, e.was?.includes(all[1])])).toEqual([[all[2], true]]);
+  });
+});
+
+describe("the writer's name on article cards", () => {
+  it("appears only with the writer's own yes for articles", async () => {
+    await fixture.admin.query("insert into blog_settings(tenant_id, handle, title, created_by) values($1, 'grace-writes', 'Grace writes', $2) on conflict (tenant_id) do nothing", [people.tenant, people.owner]);
+    const named = async () => (await publicBlogIndex(db(), "grace-writes", 1))!.posts.map((post) => post.writer);
+    expect((await named()).length).toBeGreaterThan(0);
+    expect(new Set(await named())).toEqual(new Set([undefined]));
+    await fixture.admin.query("insert into workspace_authors(tenant_id, user_id, shown) values($1, $2, true) on conflict (tenant_id, user_id) do update set shown = true", [people.tenant, people.owner]);
+    expect(new Set(await named())).toEqual(new Set([undefined]));
+    await fixture.admin.query("update workspace_authors set articles = true where tenant_id = $1 and user_id = $2", [people.tenant, people.owner]);
+    const [{ name }] = (await fixture.admin.query("select name from users where id = $1", [people.owner])).rows;
+    expect(new Set(await named())).toEqual(new Set([name]));
+    expect((await bioChoices(db(), people.owner, people.tenant)).articles!.every((post) => post.writer === name)).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { latestBlogPosts, publicBioArticles } from "./blog";
 import { publicEventArt } from "./public-event-cover";
-import { publicMinistryEvent, publicMinistryEvents } from "./public-events";
+import { publicMinistryEvents } from "./public-events";
 import { eventsEnabled } from "./events";
 import { pickedEvents } from "../lib/bio-events";
 import { publicReportsEnabled } from "./public-reports-mode";
@@ -406,8 +406,8 @@ export async function deleteBioMessage(db: Database, user: string, workspace: st
 }
 
 /** What the owner may pick from: this ministry's communities and its currently published sign-up forms. */
-const bioArticle = (post: { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; readingMinutes: number }): BioArticle =>
-  ({ slug: post.slug, title: post.title, excerpt: post.excerpt, publishedAt: post.publishedAt, coverId: post.coverId, minutes: post.readingMinutes });
+const bioArticle = (post: { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; readingMinutes: number; writer?: string | null }): BioArticle =>
+  ({ slug: post.slug, title: post.title, excerpt: post.excerpt, publishedAt: post.publishedAt, coverId: post.coverId, minutes: post.readingMinutes, writer: post.writer ?? undefined });
 
 export type BioChoices = { /** The ministry's newest published articles (at most twelve) and the address of its article pages. */ articles?: BioArticle[]; blog?: string | null; /** This person may write articles. */ canWriteArticles?: boolean; /** The listed events that are not over, soonest first. */ events?: BioEventCard[]; /** This person may make events. */ canCreateEvents?: boolean; communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** Public pages show Report. */ reports?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
   /** 0134: the ministry's products and courses (any state; only published, not hidden ones reach visitors) and its live hosted forms other than sign-ups. */
@@ -505,12 +505,14 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
   // Listed events that are not over, read now; a chosen one that ended or was taken off the page leaves by itself.
   const wantsEvents = definition.blocks.some((block) => block.type === "events" && !block.hidden);
   const listed: BioEventCard[] = wantsEvents ? (await publicMinistryEvents(db, handle, env)).map(({ slug, title, startsAt, timeZone, online, location, repeats }) => ({ slug, title, startsAt, timeZone, online, location, repeats })) : [];
-  // A chosen date of a repeating event that is over (or is not its next one) stands for the series' next date.
+  // A chosen date of a repeating event that is over, cancelled or not its next one stands for the series' next date.
   const unlisted = new Set(definition.blocks.flatMap((block) => (block.type === "events" && !block.hidden && block.mode === "chosen" ? block.slugs : [])).filter((slug) => !listed.some((event) => event.slug === slug)));
-  for (const slug of unlisted) {
-    const dates = (await publicMinistryEvent(db, handle, slug, env))?.dates;
-    const next = listed.find((event) => dates?.some((date) => date.slug === event.slug));
-    if (next) (next.was ??= []).push(slug);
+  if (unlisted.size) {
+    const { rows: [row] } = await db.execute<{ next: Record<string, string> }>(sql`select public.bio_public_event_follow(${handle}, array[${sql.join([...unlisted].map((slug) => sql`${slug}`), sql`, `)}]::text[]) as next`);
+    for (const [slug, next] of Object.entries(row?.next ?? {})) {
+      const event = listed.find((item) => item.slug === next);
+      if (event) (event.was ??= []).push(slug);
+    }
   }
   for (const event of new Set(definition.blocks.flatMap((block) => (block.type === "events" && !block.hidden ? pickedEvents(block, listed) : [])))) {
     event.cover = (await publicEventArt(db, handle, event.slug).catch(() => null))?.hasCover ?? false;
