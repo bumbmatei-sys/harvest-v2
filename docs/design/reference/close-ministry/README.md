@@ -1,0 +1,23 @@
+# Close a ministry (U10-10)
+
+Drawings only. Nothing is built until the founder says yes. Rules: `docs/plans/u10-10-delete-a-ministry.md`.
+
+`close.html?s=` (sample data; `&theme=dark` for dark).
+
+| Step | Phone (390) | Computer (1440) |
+| --- | --- | --- |
+| 1. Settings row, owner only | `row` | `drow` |
+| 2. What stops today, what stays until day 30, what is kept by law | `what` | `dwhat` |
+| 3. Sign in again, type the name, one red button | `again`, `confirm` | `dconfirm` |
+| 4. The ministry while closing, "Keep this ministry" | `closing`, `keep` | `dclosing` |
+| 5. What a member sees | `member` | `dmember` |
+| 6. After keeping it | `kept` | `dkept` |
+
+Notes for building:
+
+- Same look as account deletion (fresh sign-in, typed confirmation) and the missing-screens drawings. Shared parts only.
+- Computer: steps 1 to 3 in the Settings window; 4 to 6 as their own screens.
+- The date is always the real erasing day (30 days after closing).
+- Keeping the ministry also asks for a fresh sign-in and the typed name (plan, "Undo").
+- "Export ministry data" is today's row (people and organisations files). The screens do not promise a full export.
+- "Put back" and "Link again" are one at a time; nothing is restored or reconnected by itself.
