@@ -13,7 +13,7 @@ Drawn on 25 December 2026 after the founder's request: "Make sure to design the 
 
 ## Sixteen more blocks (`more-blocks-1`, `more-blocks-2`)
 
-Drawn on 25 December 2026 after "more if you have more ideas". **Waiting for the founder's approval.** Built after the first sixteen, as their own pull request.
+Drawn on 25 December 2026 after "more if you have more ideas". **Approved by the founder on 25 December 2026** ("Yes I like them"). Built after the first sixteen, as their own pull request.
 
 - **From the app:** Are you coming?, Save the date, Watch live, Course, PDF or ebook, Community, Bible readings, Serve and Place are picked from what the ministry already has, with "New ..." as the first row of the picker. Only published things that the reader can open. Nothing private: no member names, no number of people coming, no private address, no meeting link.
 - **Written by hand:** Side by side, Before and after, In numbers, Steps, Notice, Team, Question.
