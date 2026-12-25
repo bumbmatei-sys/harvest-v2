@@ -17,7 +17,7 @@ const zooms = [1, 1.5, 2];
 
 let worker: Worker | null = null;
 /** pdf.js with its worker served from Harvest's own address (bundled by the build, never a CDN). One worker for the page's lifetime. */
-async function pdfjs() {
+export async function pdfjs() {
   const lib = await import("pdfjs-dist");
   if (!worker) {
     worker = new Worker(new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url), { type: "module" });

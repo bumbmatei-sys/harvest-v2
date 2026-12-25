@@ -6,7 +6,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { nextCourseAfter, nextCourseChoice, setNextCourse } from "../../src/server/next-course";
 import { createCatalogItem, enrolInCatalogItem, setCatalogState, updateCatalogItem } from "../../src/server/free-catalog";
-import { getLanding, landingPhoto, listLandingImages, publicLanding, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
+import { getLanding, landingPhoto, listLandingImages, publicLanding, landingSample, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { withTenant, withUser } from "../../src/server/tenancy";
 
@@ -181,7 +181,7 @@ it("leaves no flag behind, is not executable by the worker role, and keeps the a
   });
 
   const { rows } = await f.admin.query(`select p.proname, has_function_privilege('harvest_worker', p.oid, 'execute') w, p.prosecdef d, p.proconfig c from pg_proc p
-    where p.proname in ('catalog_landing','catalog_review_save','catalog_landing_photo') order by 1`);
+    where p.proname in ('catalog_landing','catalog_review_save','catalog_landing_photo','catalog_landing_sample') order by 1`);
   for (const row of rows) { expect(row.w).toBe(false); expect(row.d).toBe(true); expect(row.c).toEqual(["search_path=pg_catalog, pg_temp"]); }
   const { rows: tables } = await f.admin.query(`select relname, relrowsecurity r, relforcerowsecurity f from pg_class where relname in ('catalog_landings','catalog_reviews') order by 1`);
   expect(tables).toEqual([{ relname: "catalog_landings", r: true, f: true }, { relname: "catalog_reviews", r: true, f: true }]);
@@ -247,4 +247,26 @@ it("offers one next course of the same ministry, only when learners may see it, 
   expect((await f.admin.query("select count(*)::int as n from catalog_enrolments where item_id = $1", [next.id])).rows[0].n).toBe(0);
   await setNextCourse(f.db, owner, tenant, courseId, { nextId: null });
   expect(await nextCourseAfter(f.db, "pray-daily")).toBeNull();
+});
+
+it("shows visitors only the \"Look inside\" pictures a published product names, in their order, and keeps them when a save leaves them out", async () => {
+  const pdf = randomUUID(), one = randomUUID(), two = randomUUID(), theirs = randomUUID();
+  for (const [id, owns, mime, name] of [[pdf, tenant, "application/pdf", "guide.pdf"], [one, tenant, "image/jpeg", "one.jpg"], [two, tenant, "image/jpeg", "two.jpg"], [theirs, foreign, "image/jpeg", "theirs.jpg"]]) {
+    await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status,visibility)
+      values ($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,$5,$4,8,repeat('a',64),'ready','private')`, [id, owns, owns === tenant ? owner : other, mime, name]);
+  }
+  const product = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "evening-guide", title: "Evening guide", visibility: "listed", fileIds: [pdf] });
+  await setCatalogState(f.db, owner, tenant, product.id, { version: product.version, state: "published" });
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  // The product's own file, another ministry's picture and a course are all refused.
+  for (const bad of [[pdf], [theirs]]) await expect(saveLanding(f.db, owner, tenant, product.id, landing(0, { sampleFileIds: bad }))).rejects.toMatchObject({ status: 400 });
+  const { version } = (await getLanding(f.db, owner, tenant, courseId)).landing;
+  await expect(saveLanding(f.db, owner, tenant, courseId, landing(version, { sampleFileIds: [one] }))).rejects.toMatchObject({ status: 400 });
+  await saveLanding(f.db, owner, tenant, product.id, landing(0, { sampleFileIds: [two, one] }));
+  expect((await landingSample(f.db, "evening-guide")).map((page) => page.name)).toEqual(["two.jpg", "one.jpg"]);
+  await saveLanding(f.db, owner, tenant, product.id, landing(1));
+  expect((await getLanding(f.db, owner, tenant, product.id)).landing.sampleFileIds).toEqual([two, one]);
+  await saveLanding(f.db, owner, tenant, product.id, landing(2, { sampleFileIds: [] }));
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  expect(await landingSample(f.db, "draft-course")).toEqual([]);
 });

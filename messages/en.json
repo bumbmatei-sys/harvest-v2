@@ -12395,7 +12395,9 @@
         "showNamed": "Show review by {name}",
         "hidden": "Hidden",
         "visible": "Visible",
-        "learner": "Learner"
+        "learner": "Learner",
+        "lookInside": "Look inside",
+        "lookInsideFailed": "The pages could not be made. Try again."
       },
       "imagesTitle": "Images",
       "statusTitle": "Status",
@@ -16208,7 +16210,9 @@
       "show": "Show image {index} of {count}",
       "cover": "Cover",
       "photo": "Photo of the creator"
-    }
+    },
+    "lookInside": "Look inside",
+    "lookInsidePage": "Page {page}"
   },
   "Carousel": {
     "previous": "Previous slide",

@@ -2237,3 +2237,7 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 ## Public sheet header (public page drawings, 24 Dec 2026)
 
 `src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.
+
+## "Look inside" on the product page (drawing of 24 Dec 2026)
+
+Harvest-owned: `catalog/landing/look-inside.tsx` (a row of page pictures) and `catalog/look-inside-switch.tsx` (the shared `Switch` and `Spinner` in the Sales page editor; pages drawn with the pdf.js already used by the file viewer). No kit item installed.

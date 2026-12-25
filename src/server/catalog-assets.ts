@@ -4,7 +4,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { catalogItems, files } from "../db/schema";
+import { catalogFiles, catalogItems, files } from "../db/schema";
 import { message } from "../i18n/messages";
 import { downloadDisposition } from "../lib/download-filename";
 import { requiredEnv } from "../lib/env";
@@ -92,6 +92,21 @@ export async function editorCatalogCover(db: Database, user: string, tenant: str
   const body = await open(file.key);
   if (!body) throw missing();
   return assetResponse(file, body, true);
+}
+
+/** A product's first PDF, for the staff browser that draws its "Look inside" pictures. Same-origin, staff only, never public. */
+export async function editorSampleSource(db: Database, user: string, tenant: string, id: string, open: OpenAsset) {
+  const file = await withTenant(db, user, uuid.parse(tenant), "catalog:manage", async (tx, scope) => {
+    const [pdf] = await tx.select({ key: files.key, name: files.name, mime: files.mime, size: files.size })
+      .from(catalogFiles).innerJoin(files, and(eq(files.tenantId, catalogFiles.tenantId), eq(files.id, catalogFiles.fileId)))
+      .where(and(eq(catalogFiles.tenantId, scope), eq(catalogFiles.itemId, uuid.parse(id)), eq(files.status, "ready"), eq(files.visibility, "private"),
+        eq(files.socialUpload, false), eq(files.mime, "application/pdf"))).orderBy(catalogFiles.position).limit(1);
+    return pdf;
+  });
+  if (!file) throw missing();
+  const body = await open(file.key);
+  if (!body) throw missing();
+  return assetResponse(file, body, false);
 }
 
 type DirectoryRow = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; priceLabel: string; price: LandingPrice | null;

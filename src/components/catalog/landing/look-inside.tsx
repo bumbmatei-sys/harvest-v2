@@ -1,0 +1,15 @@
+/** Harvest-owned, from the product page drawing (24 Dec 2026): the first pages of the product as pictures in a row that scrolls sideways. */
+import { useTranslations } from "next-intl";
+
+export function LookInside({ slug, pages }: { slug: string; pages: number }) {
+  const t = useTranslations("CatalogLanding");
+  return <section aria-labelledby="landing-look-inside" className="min-w-0 space-y-3" data-look-inside="">
+    <h2 id="landing-look-inside" className="text-lg font-bold">{t("lookInside")}</h2>
+    <ul tabIndex={0} aria-label={t("lookInside")} className="flex gap-3 overflow-x-auto rounded-xl pb-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      {Array.from({ length: pages }, (_, index) => <li key={index} className="w-40 shrink-0 overflow-hidden rounded-xl bg-card shadow-soft lg:w-52">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived picture */}
+        <img src={`/api/catalog/${encodeURIComponent(slug)}/sample/${index + 1}`} alt={t("lookInsidePage", { page: index + 1 })} loading="lazy" className="block h-auto w-full" />
+      </li>)}
+    </ul>
+  </section>;
+}

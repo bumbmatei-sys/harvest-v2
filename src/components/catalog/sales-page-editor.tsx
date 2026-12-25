@@ -16,10 +16,11 @@ import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { Stars } from "@/components/catalog/landing/landing-review-card";
 import { useRequest } from "@/hooks/use-request";
+import { LookInsideSwitch } from "@/components/catalog/look-inside-switch";
 import { centsToInput, landingCurrencies, landingLimits, saleProblem, toCents, type LandingCurrency } from "@/lib/catalog-landing";
 import { emptyContent, type DocContent } from "@/lib/docs";
 
-export type SalesLanding = { version: number; subtitle: string; body: unknown; included: string[]; aboutHeading: string; aboutBody: string; aboutPhotoId: string | null;
+export type SalesLanding = { version: number; subtitle: string; body: unknown; included: string[]; aboutHeading: string; aboutBody: string; aboutPhotoId: string | null; sampleFileIds?: string[];
   faq: { question: string; answer: string }[]; ctaQuote: string; ctaLabel: string; price: { cents: number; currency: LandingCurrency } | null;
   sale: { cents: number; startsAt: string; endsAt: string } | null };
 export type SalesReview = { userId: string; name: string; rating: number; body: string; hidden: boolean; updatedAt: string };
@@ -37,7 +38,7 @@ const localInput = (value: string | null | undefined) => {
  * creator (heading, bio and a ready image from Files), questions, the final call to action, and the shown-only price with an optional sale. Saved on its own with
  * the landing's version, so it can change while the item is published. Owners and admins also hide or show reviews here (audited by the server).
  */
-export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled, auto = false, onSaved }: { tenantId: string; itemId: string; initial: SalesLanding;
+export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled, auto = false, onSaved, hasPdf }: { tenantId: string; itemId: string; initial: SalesLanding; /** The product has a PDF, so "Look inside" can be offered. */ hasPdf?: boolean;
   reviews: SalesReview[]; images: { id: string; name: string }[]; disabled: boolean;
   /** Phones: saves by itself in a drawer that already carries the title, and once more when the drawer closes. */ auto?: boolean; onSaved?: (landing: SalesLanding) => void }) {
   const t = useTranslations("Catalog.editor.sales"), request = useRequest();
@@ -130,6 +131,9 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
         </NativeSelect>
         <FieldDescription id="sales-photo-hint">{t("photoHint")}</FieldDescription></Field>
     </FormSection>
+
+    {(hasPdf || (landing.sampleFileIds?.length ?? 0) > 0) && <LookInsideSwitch tenantId={tenantId} itemId={itemId} on={(landing.sampleFileIds?.length ?? 0) > 0}
+      disabled={disabled} onChange={(ids) => set("sampleFileIds", ids)} />}
 
     <FormSection title={t("faqTitle")}>
       <ol className="space-y-4">{landing.faq.map((row, index) => <li key={index} className="space-y-2 rounded-md border p-3">

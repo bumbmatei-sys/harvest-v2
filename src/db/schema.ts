@@ -3560,6 +3560,8 @@ export const catalogLandings = pgTable("catalog_landings", {
   aboutHeading: text("about_heading").notNull().default(""),
   aboutBody: text("about_body").notNull().default(""),
   aboutPhotoId: uuid("about_photo_id"),
+  // 0391: "Look inside": pictures of the first pages of the product's PDF, chosen by the owner; only these reach visitors.
+  sampleFileIds: uuid("sample_file_ids").array().notNull().default(sql`ARRAY[]::uuid[]`),
   faq: jsonb("faq").$type<{ question: string; answer: string }[]>().notNull().default(sql`'[]'::jsonb`),
   ctaQuote: text("cta_quote").notNull().default(""),
   ctaLabel: text("cta_label").notNull().default(""),

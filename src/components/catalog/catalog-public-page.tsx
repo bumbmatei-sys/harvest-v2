@@ -8,7 +8,8 @@ import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { nextCourseAfter } from "@/server/next-course";
-import { publicLanding, publicOutline } from "@/server/catalog-landing";
+import { landingSample, publicLanding, publicOutline } from "@/server/catalog-landing";
+import { LookInside } from "@/components/catalog/landing/look-inside";
 import { discoverListingId, moreFromCreator } from "@/server/creator-page";
 import { CoursePage } from "@/components/catalog/course-page/course-page";
 import { CourseSaveButton } from "@/components/catalog/course-page/save-button";
@@ -75,6 +76,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   if (chosen) landing.shownAuthor = { name: chosen.name, line: chosen.line, photoSrc: chosen.photo ? `/api/catalog/${slug}/author-photo?v=${chosen.photo.slice(0, 8)}` : null, href: authorPagePath(kind, slug) };
   const content = session ? await getCatalogContent(getDb(), session.user.id, slug).catch(missing) : null;
   const here = publicPath(kind, slug), signIn = `/sign-in?personal=1&next=${encodeURIComponent(here)}`;
+  // "Look inside": only pictures the owner added, never the product's files.
+  const samplePages = kind === "download" ? (await landingSample(getDb(), slug)).length : 0;
   const shown = displayPrice(landing.price), photoSrc = `/api/catalog/${slug}/photo`;
   // Selling is closed: a priced item says so, and nothing of its price, old price or sale reaches the page or the browser.
   const paid = shown !== null, price = paid ? (await getTranslations("CardPrice"))("closed") : t("free");
@@ -115,6 +118,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       </aside>
       {kind === "download" && content && <section aria-labelledby="catalog-files" className="min-w-0 space-y-3"><h2 id="catalog-files" className="text-lg font-semibold">{t("files")}</h2>
         <DownloadList slug={slug} files={content.files} /></section>}
+      {samplePages > 0 && <LookInside slug={slug} pages={samplePages} />}
       {landing.included.length > 0 && <div className="min-w-0"><LandingIncluded items={landing.included} /></div>}
       <div className="min-w-0"><LandingReviews reviews={landing.reviews} rating={landing.rating}
         form={reviewForm} /></div>
@@ -160,7 +164,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       {course}
     </DiscoverFrame>;
   }
-  const data: PhoneProductData = { kind, slug, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
+  const data: PhoneProductData = { kind, slug, samplePages, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
     author: landing.shownAuthor ?? null,
     creatorHref: landing.shownAuthor ? authorPagePath(kind, slug) : landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
     price: offer, included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,

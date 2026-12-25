@@ -45,10 +45,10 @@ export function getLanding(db: Database, user: string, tenant: string, id: strin
     const [row] = await tx.select().from(catalogLandings).where(and(eq(catalogLandings.tenantId, scope), eq(catalogLandings.itemId, id)));
     const landing: OwnerLanding = row ? {
       version: row.version, subtitle: row.subtitle, body: row.body ?? null, included: row.included, aboutHeading: row.aboutHeading, aboutBody: row.aboutBody,
-      aboutPhotoId: row.aboutPhotoId, faq: row.faq, ctaQuote: row.ctaQuote, ctaLabel: row.ctaLabel,
+      aboutPhotoId: row.aboutPhotoId, sampleFileIds: row.sampleFileIds, faq: row.faq, ctaQuote: row.ctaQuote, ctaLabel: row.ctaLabel,
       price: row.priceCents !== null && row.currency ? { cents: row.priceCents, currency: row.currency as "USD" } : null,
       sale: row.saleCents !== null && row.saleStartsAt && row.saleEndsAt ? { cents: row.saleCents, startsAt: row.saleStartsAt.toISOString(), endsAt: row.saleEndsAt.toISOString() } : null,
-    } : { version: 0, subtitle: "", body: null, included: [], aboutHeading: "", aboutBody: "", aboutPhotoId: null, faq: [], ctaQuote: "", ctaLabel: "", price: null, sale: null };
+    } : { version: 0, subtitle: "", body: null, included: [], aboutHeading: "", aboutBody: "", aboutPhotoId: null, sampleFileIds: [], faq: [], ctaQuote: "", ctaLabel: "", price: null, sale: null };
     const reviews = await tx.select({ userId: catalogReviews.userId, name: users.name, rating: catalogReviews.rating, body: catalogReviews.body, hiddenAt: catalogReviews.hiddenAt,
       updatedAt: catalogReviews.updatedAt }).from(catalogReviews).innerJoin(users, eq(users.id, catalogReviews.userId))
       .where(and(eq(catalogReviews.tenantId, scope), eq(catalogReviews.itemId, id))).orderBy(desc(catalogReviews.updatedAt)).limit(200);
@@ -76,11 +76,16 @@ export function saveLanding(db: Database, user: string, tenant: string, id: stri
         .where(and(eq(files.tenantId, scope), eq(files.id, input.aboutPhotoId)));
       if (!photo || photo.visibility !== "private" || photo.status !== "ready" || photo.socialUpload || !imageMimes.includes(photo.mime)) throw invalid("photo");
     }
+    if (input.sampleFileIds?.length) {
+      const pages = await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, scope), inArray(files.id, input.sampleFileIds), eq(files.visibility, "private"),
+        eq(files.status, "ready"), eq(files.socialUpload, false), inArray(files.mime, imageMimes)));
+      if (item.kind !== "download" || pages.length !== input.sampleFileIds.length) throw invalid("photo");
+    }
     const [current] = await tx.select({ version: catalogLandings.version }).from(catalogLandings)
       .where(and(eq(catalogLandings.tenantId, scope), eq(catalogLandings.itemId, id))).for("update");
     if ((current?.version ?? 0) !== input.version) throw conflict();
     const values = { subtitle: input.subtitle, body, included: input.included, aboutHeading: input.aboutHeading, aboutBody: input.aboutBody, aboutPhotoId: input.aboutPhotoId,
-      faq: input.faq, ctaQuote: input.ctaQuote, ctaLabel: input.ctaLabel, priceCents: input.price?.cents ?? null, currency: input.price?.currency ?? null,
+      ...(input.sampleFileIds ? { sampleFileIds: input.sampleFileIds } : {}), faq: input.faq, ctaQuote: input.ctaQuote, ctaLabel: input.ctaLabel, priceCents: input.price?.cents ?? null, currency: input.price?.currency ?? null,
       saleCents: input.sale?.cents ?? null, saleStartsAt: input.sale ? new Date(input.sale.startsAt) : null, saleEndsAt: input.sale ? new Date(input.sale.endsAt) : null,
       version: input.version + 1, updatedAt: new Date() };
     if (current) await tx.update(catalogLandings).set(values).where(and(eq(catalogLandings.tenantId, scope), eq(catalogLandings.itemId, id)));
@@ -142,6 +147,15 @@ export async function landingPhoto(db: Database, slug: string) {
   const result = await db.transaction((tx) => tx.execute<{ data: { key: string; name: string; mime: "image/jpeg" | "image/png" | "image/webp" } | null }>(
     sql`select public.catalog_landing_photo(${slug}) as data`));
   return result.rows[0]?.data ?? null;
+}
+
+/** The "Look inside" pictures of a public product, in page order (storage key, name and type); empty when there are none. */
+export async function landingSample(db: Database, slug: string) {
+  ensureEnabled();
+  if (!slugSchema.safeParse(slug).success) return [];
+  const result = await db.transaction((tx) => tx.execute<{ data: { key: string; name: string; mime: "image/jpeg" | "image/png" | "image/webp" }[] | null }>(
+    sql`select public.catalog_landing_sample(${slug}) as data`));
+  return result.rows[0]?.data ?? [];
 }
 
 /** The owner's ready private images, for the photo picker. */
