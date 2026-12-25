@@ -50,7 +50,7 @@ for(const scheme of ["light","dark"] as const){
    metrics.push(await capture(visitor,`prepare-mobile-${scheme}`));await visitor.getByRole("button",{name:"Continue securely",exact:true}).click();
    await visitor.getByRole("link",{name:"Verify my email or sign in",exact:true}).click();await expect(visitor).toHaveURL(/\/sign-in\?connect=1$/);
    metrics.push(await capture(visitor,`sign-in-mobile-${scheme}`));
-   await visitor.getByLabel("Email address",{exact:true}).fill(email);await visitor.getByRole("button",{name:"Send sign-in code",exact:true}).click();
+   await visitor.getByLabel("Email address",{exact:true}).fill(email);await visitor.getByRole("button",{name:"Continue",exact:true}).click();
    await expect(visitor.getByLabel("Six-digit code",{exact:true})).toBeVisible();metrics.push(await capture(visitor,`verification-mobile-${scheme}`));let code="";
    await expect.poll(async()=>{code=(await mailbox()).filter(m=>m.to===email&&!m.idempotencyKey).at(-1)?.text.match(/\b\d{6}\b/)?.[0]??"";return code.length;}).toBe(6);
    await visitor.getByLabel("Six-digit code",{exact:true}).fill(code); // the sixth digit signs in by itself (decision G8)
@@ -96,7 +96,7 @@ test("HC-07 existing personal account, mismatch, switch and decline stay indepen
   if(testUrl.hostname!=="127.0.0.1"||!testUrl.pathname.startsWith("/harvest_test_"))throw new Error("LOCAL_FIXTURE_REQUIRED");
   const clock=new Pool({connectionString:config.DATABASE_URL,max:1});
   try{await clock.query("update otp_cooldowns set sent_at=now()-interval '61 seconds' where email=$1",[email]);}finally{await clock.end();}
-  await wrongPage.getByLabel("Email address",{exact:true}).fill(email);await wrongPage.getByRole("button",{name:"Send sign-in code",exact:true}).click();await expect(wrongPage.getByLabel("Six-digit code",{exact:true})).toBeVisible();
+  await wrongPage.getByLabel("Email address",{exact:true}).fill(email);await wrongPage.getByRole("button",{name:"Continue",exact:true}).click();await expect(wrongPage.getByLabel("Six-digit code",{exact:true})).toBeVisible();
   let code="";await expect.poll(async()=>{code=(await mailbox()).filter(m=>m.to===email&&!m.idempotencyKey).at(-1)?.text.match(/\b\d{6}\b/)?.[0]??"";return code.length;}).toBe(6);
   await wrongPage.getByLabel("Six-digit code",{exact:true}).fill(code); // the sixth digit signs in by itself (decision G8)
   await expect(wrongPage.getByRole("button",{name:"Continue without linking",exact:true})).toBeVisible();await wrongPage.getByRole("button",{name:"Continue without linking",exact:true}).click();await wrongPage.getByRole("button", { name: "Skip", exact: true }).click(); await expect(wrongPage).toHaveURL(/\/account\/welcome\?from=%2Fc%2F/);await expect(wrongPage.getByRole("heading",{name:"Home",exact:true,level:1})).toBeVisible();

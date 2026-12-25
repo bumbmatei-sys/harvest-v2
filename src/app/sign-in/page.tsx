@@ -10,6 +10,8 @@ import { RESEND_SECONDS } from "@/lib/first-run";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { signInDestination } from "@/lib/sign-in-destination";
 import { createVerifyGuard } from "@/lib/verify-guard";
+/** No answer, or a failure on the server's side: worth doing the same again. */
+const serverFailed = (error: { status?: number }) => !error.status || error.status >= 500;
 export default function SignIn() {
   const t = useTranslations("AppSignInPage");
   const hydrated = useHydrated();
@@ -21,6 +23,8 @@ export default function SignIn() {
   const [codeInvalid, setCodeInvalid] = useState(false);
   const [resendAt, setResendAt] = useState(0);
   const [canGoBack, setCanGoBack] = useState(false);
+  // What "Try again" does after the server could not be reached: the same check, or asking for the new code. Never one for the other.
+  const [retry, setRetry] = useState<"check" | "send" | null>(null);
   // Back appears only when there is a page of this site to go back to (the tour, or the page the person came from).
   useEffect(() => {
     const navigation = (window as { navigation?: { canGoBack?: boolean } }).navigation;
@@ -28,29 +32,33 @@ export default function SignIn() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- history exists only in the browser, after the first paint.
     setCanGoBack(navigation?.canGoBack ?? (window.history.length > 1 && from?.host === window.location.host && from.pathname !== "/sign-in"));
   }, []);
+  // The field is disabled until the page is ready, so it cannot take the cursor on its own before that.
+  useEffect(() => { if (hydrated) document.getElementById("sign-in-email")?.focus(); }, [hydrated]);
   // One code check at a time: a duplicate "complete" or submit is ignored, and a superseded check never shows its error (lib/verify-guard.ts).
   const guard = useRef(createVerifyGuard()).current;
   async function send() {
     // A new code makes any running check of the old one stale: its result is never shown.
     guard.supersede();
-    setBusy(true); setError(""); setCodeInvalid(false);
+    setBusy(true); setError(""); setCodeInvalid(false); setRetry(null);
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
-      if (result.error) setError(requestError(result.error, { text: t("couldNotSendYourCode") }));
+      if (result.error) { setError(requestError(result.error, { text: t("couldNotSendYourCode") })); if (serverFailed(result.error)) setRetry("send"); }
       else { setSent(true); setOtp(""); setResendAt(Date.now() + RESEND_SECONDS * 1000); }
-    } catch { setError(t("couldNotConnectPleaseTryAgain")); }
+    } catch { setError(t("couldNotConnectPleaseTryAgain")); setRetry("send"); }
     finally { setBusy(false); }
   }
   // The code is passed in: the sixth digit signs in on its own, before the state from that keystroke has rendered.
   async function verify(code: string) {
     const ticket = guard.begin();
     if (ticket === null) return;
-    setBusy(true); setError(""); setCodeInvalid(false);
+    setBusy(true); setError(""); setCodeInvalid(false); setRetry(null);
     let signedIn = false;
     try {
       const result = await authClient.signIn.emailOtp({ email, otp: code });
       if (!guard.isCurrent(ticket)) return;
-      if (result.error) { setError(requestError(result.error, { text: t("checkYourCodeAndTryAgain") })); setCodeInvalid(true); }
+      // A failure of the server says nothing about the code.
+      if (result.error && serverFailed(result.error)) { setError(t("couldNotConnectPleaseTryAgain")); setRetry("check"); }
+      else if (result.error) { setError(requestError(result.error, { text: t("checkYourCodeAndTryAgain") })); setCodeInvalid(true); }
       else {
         signedIn = true;
         // A shared device: delete other people's offline Library copies now, not only when this person opens the Library.
@@ -66,14 +74,14 @@ export default function SignIn() {
           window.location.replace(signInDestination(new URLSearchParams(window.location.search)));
         }
       }
-    } catch { if (guard.isCurrent(ticket)) setError(t("couldNotConnectPleaseTryAgain")); }
+    } catch { if (guard.isCurrent(ticket)) { setError(t("couldNotConnectPleaseTryAgain")); setRetry("check"); } }
     finally {
       // After a success the page is leaving: the button stays disabled and the guard stays closed, so nothing can submit the used code again.
       if (!signedIn && guard.isCurrent(ticket)) { guard.end(ticket); setBusy(false); }
     }
   }
-  const leave = () => { guard.supersede(); setBusy(false); setSent(false); setOtp(""); setError(""); setCodeInvalid(false); };
-  return <SignInSteps step={sent ? "code" : "email"} email={email} onEmail={setEmail} onSend={() => void send()} code={otp} onCode={(value) => { setOtp(value); setCodeInvalid(false); setError(""); }}
+  const leave = () => { guard.supersede(); setBusy(false); setSent(false); setOtp(""); setError(""); setCodeInvalid(false); setRetry(null); };
+  return <SignInSteps step={sent ? "code" : "email"} email={email} onEmail={setEmail} onSend={() => void send()} code={otp} onCode={(value) => { setOtp(value); setCodeInvalid(false); setError(""); setRetry(null); }}
     onComplete={(code) => { void verify(code); }} onResend={() => void send()} onChangeEmail={leave} onBack={canGoBack ? () => window.history.back() : undefined}
-    resendAt={resendAt} busy={busy} ready={hydrated} invalid={codeInvalid} error={error} />;
+    resendAt={resendAt} onRetry={retry === "check" ? () => void verify(otp) : retry === "send" && sent ? () => void send() : undefined} busy={busy} ready={hydrated} invalid={codeInvalid} error={error} />;
 }

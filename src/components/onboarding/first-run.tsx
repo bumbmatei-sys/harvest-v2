@@ -43,6 +43,8 @@ type Props = {
 };
 
 /** The Welcome drawings, rendered from the approved design pages (public/onboarding). */
+/** No answer, or a failure on the server's side: worth doing the same again. */
+const serverFailed = (error: { status?: number }) => !error.status || error.status >= 500;
 const drawing = (name: string) => ({ light: `/onboarding/${name}-light.webp`, dark: `/onboarding/${name}-dark.webp` });
 type Kept = { step: Step; work: boolean; slide: number; email: string; name: string; city: string; type: TypeId | null; goal: GoalId | null; org: string; handle: string | null; wish?: WishPlan; interval?: BillingInterval };
 
@@ -88,6 +90,8 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   // Whose typed text this is, once someone is signed in.
   const owner = useRef(userId ?? null);
   const [code, setCode] = useState(""), [invalid, setInvalid] = useState(false), [resendAt, setResendAt] = useState(0);
+  // What the code step's "Try again" does after the server could not be reached: the same check, or asking for the new code.
+  const [retry, setRetry] = useState<"check" | "send" | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null);
   const [address, setAddress] = useState<{ open: boolean; available: boolean; handle: string } | null>(null);
   const logoUrl = useMemo(() => logo ? URL.createObjectURL(logo) : "", [logo]);
@@ -157,7 +161,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     return () => clearTimeout(timer);
   }, [ready, signedIn, work, step, type, goal, org, kept.wish, kept.interval, request]);
 
-  const go = useCallback((to: Step) => { setError(""); keep({ step: to }); window.scrollTo(0, 0); }, [keep]);
+  const go = useCallback((to: Step) => { setError(""); setRetry(null); keep({ step: to }); window.scrollTo(0, 0); }, [keep]);
   const slides = work ? ministrySlides : personalSlides;
   const nextTour = () => { if (slide < slides.length - 1) keep({ slide: slide + 1 }); else go(signedIn ? "profile" : "email"); };
 
@@ -177,21 +181,22 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
 
   async function sendCode(resend = false) {
     if (sending.current || !validEmail(email)) return;
-    sending.current = true; setBusy(true); setError("");
+    sending.current = true; setBusy(true); setError(""); setRetry(null);
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" });
-      if (result.error) { setError(t("email.sendFailed")); return; }
+      if (result.error) { setError(t("email.sendFailed")); if (resend && serverFailed(result.error)) setRetry("send"); return; }
       setCode(""); setInvalid(false); setResendAt(Date.now() + RESEND_SECONDS * 1000);
       if (!resend) go("verify");
-    } catch { setError(t("email.connectionFailed")); }
+    } catch { setError(t("email.connectionFailed")); if (resend) setRetry("send"); }
     finally { sending.current = false; setBusy(false); }
   }
   async function verify(digits: string) {
     if (sending.current) return;
-    sending.current = true; setBusy(true); setError("");
+    sending.current = true; setBusy(true); setError(""); setRetry(null);
     try {
       const result = await authClient.signIn.emailOtp({ email: email.trim(), otp: digits });
-      if (result.error) { setInvalid(true); return; }
+      // A failure of the server says nothing about the code.
+      if (result.error) { if (serverFailed(result.error)) { setError(t("email.connectionFailed")); setRetry("check"); } else setInvalid(true); return; }
       const signedInAs = result.data.user.id;
       await Promise.all([forgetOthersAfterSignIn(signedInAs), forgetBibleDataAfterSignIn(signedInAs)]);
       owner.current = signedInAs;
@@ -203,10 +208,10 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       if (profile?.onboarding !== "pending" || !ministries || ministries.length > 0) { keepInTab(null); window.location.replace(signInDestination(new URLSearchParams(window.location.search))); return; }
       if (profile.name && !name) keep({ name: profile.name });
       go("profile");
-    } catch { setError(t("email.connectionFailed")); }
+    } catch { setError(t("email.connectionFailed")); setRetry("check"); }
     finally { sending.current = false; setBusy(false); }
   }
-  function codeChanged(value: string) { setCode(value); setInvalid(false); setError(""); }
+  function codeChanged(value: string) { setCode(value); setInvalid(false); setError(""); setRetry(null); }
 
   async function saveProfile(skip: boolean) {
     if (sending.current) return;
@@ -339,7 +344,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   if (step === "email" || step === "verify") return <div data-onboarding={step} data-ready={ready || undefined}>
     <SignInSteps step={step === "email" ? "email" : "code"} email={email} onEmail={(value) => keep({ email: value })} onSend={() => void sendCode()} code={code} onCode={codeChanged}
       onComplete={(digits) => void verify(digits)} onResend={() => void sendCode(true)} onChangeEmail={() => go("email")} onBack={() => go("welcome")}
-      resendAt={resendAt} busy={busy} invalid={invalid} error={error} />
+      resendAt={resendAt} onRetry={retry === "check" ? () => void verify(code) : retry === "send" ? () => void sendCode(true) : undefined} busy={busy} invalid={invalid} error={error} />
   </div>;
   return <div className="ob" data-onboarding={step} data-ready={ready || undefined}>
     <main id="main-content" tabIndex={-1} className="ob-app">
