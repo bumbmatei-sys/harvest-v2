@@ -2238,6 +2238,10 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 
 `src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.
 
+## Missing screens: task lists (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. `/crm/tasks/lists` uses the shared phone header and its action slot, `ToolRows`, `Card`, `EmptyState`; the list sheet is the shared quick-create sheet with the shared `RadioGroup` drawn as the three color dots. Rename, color and archive sit in the list's own tasks (header menu), so the drawn screen keeps its chevrons. The three stored colors are drawn with the shared `--hv-tile-green`, `--hv-tile-blue` and `--hv-tile-violet` shades. An opened list has the shared phone page header (Back, the list's name, the menu) over the Tasks list layout.
+
 ## Courses and products block, community card (founder drawings, 24 Dec 2026)
 
 Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
