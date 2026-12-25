@@ -4,6 +4,7 @@ import type { Database, Transaction } from "../db/client";
 import {
   contacts, crmNotifications, volunteerAssignments, volunteerAvailability, volunteerRequests, volunteerRoles, volunteerSlots, volunteers,
   users, workspaceMembers, workspaces, services, serviceParts, serviceSharedParts } from "../db/schema";
+import { requestsRange, zonedToday } from "../lib/volunteer-roster-ui";
 import { message } from "../i18n/messages";
 import { departmentKeys } from "../lib/campaign-wizard";
 import { audit, changedFields } from "./audit";
@@ -158,8 +159,13 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
       .where(eq(volunteers.tenantId, scope)) : undefined;
     // Someone who accepted an invitation has no membership: they read as that account, marked so the screen knows they are not a member.
     const people = directory?.map(({ accountId, ...row }) => ({ ...row, userId: row.userId ?? accountId, invited: accountId !== null }));
+    // The number on the Requests tab: what its Pending list shows, so only shifts still to come in that window, not called off.
+    const [ministry] = await tx.select({ timeZone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, scope));
     const [{ pending }] = await tx.select({ pending: sql<number>`count(*)::int` }).from(volunteerRequests)
-      .where(and(eq(volunteerRequests.tenantId, scope), eq(volunteerRequests.state, "pending")));
+      .innerJoin(volunteerSlots, and(eq(volunteerSlots.tenantId, volunteerRequests.tenantId), eq(volunteerSlots.id, volunteerRequests.slotId)))
+      .where(and(eq(volunteerRequests.tenantId, scope), eq(volunteerRequests.state, "pending"), gt(volunteerSlots.startsAt, new Date()), isNull(volunteerSlots.cancelledAt),
+        lte(volunteerSlots.serviceDate, requestsRange(zonedToday(ministry?.timeZone ?? "UTC")).to),
+        or(isNull(volunteerSlots.serviceId), sql`not public.service_gone(${volunteerSlots.tenantId}, ${volunteerSlots.serviceId})`)));
     // A cancelled shift that nobody was on is gone; one with people stays, marked, for them and the leaders.
     return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })).filter(slot => !slot.cancelledAt || slot.filled > 0 || !manage), assignments, requests, availability, volunteers: people, pending };
   }, "volunteers:manage");

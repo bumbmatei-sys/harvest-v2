@@ -3,6 +3,7 @@
 import { useRemembered } from "@/hooks/use-remembered";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
@@ -37,7 +38,9 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
 }) {
   const t = useTranslations("Volunteers"), format = useFormatter(), request = useRequest(), router = useRouter();
   const base = `/workspaces/${tenantId}/volunteers`, api = `/api/workspaces/${tenantId}/volunteers`;
-  const [query, setQuery] = useRemembered<string>("search", "");
+  const [typed, setQuery] = useRemembered<string>("search", "");
+  // Below 1024px there is no search field, so what was typed on a wider screen filters nothing there.
+  const query = useMediaQuery("(max-width: 1023.98px)") ? "" : typed;
   const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null), [copying, setCopying] = useState<RosterSlot | null>(null);
 
   const act: RosterAct = async (body, done) => {
@@ -105,7 +108,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
       </div>
       {stepper}
       {searchable && <InputGroup className="w-56 max-lg:hidden"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} /></InputGroup>}
+        <InputGroupInput type="search" value={typed} onChange={(event) => setQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} /></InputGroup>}
     </div>
 
     <TabsContent value={tab} tabIndex={-1} className="flex-none">

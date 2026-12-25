@@ -32,7 +32,13 @@ export function RotaView({ context, days, filtered, onClearSearch, onCreate, onE
   const [opened] = useState(() => Date.now());
   const byId = (id: string | null) => roster.slots.find((slot) => slot.id === id) ?? null;
   const role = (slot: RosterSlot) => roster.roles.find((item) => item.id === slot.roleId)?.name ?? t("noRole");
-  const time = (slot: RosterSlot) => t("timeRange", { start: format.dateTime(new Date(slot.startsAt), { hour: "numeric", minute: "2-digit", timeZone }), end: format.dateTime(new Date(slot.endsAt), { hour: "numeric", minute: "2-digit", timeZone }) });
+  // "8:00 to 9:30 AM": the half of the day is said once when both times share it.
+  const clock = (value: string) => format.dateTime(new Date(value), { hour: "numeric", minute: "2-digit", timeZone });
+  const half = (value: string) => /\s?[AP]M$/.exec(value)?.[0];
+  const time = (slot: RosterSlot) => {
+    const start = clock(slot.startsAt), end = clock(slot.endsAt), shared = half(start);
+    return t("timeRange", { start: shared && shared === half(end) ? start.slice(0, -shared.length) : start, end });
+  };
   const dayLabel = (day: string) => format.dateTime(printableDay(dayDate(day)), { weekday: "long", day: "numeric", month: "long" });
 
   const run = (command: ShiftCommand, slot: RosterSlot) => {
@@ -62,8 +68,8 @@ export function RotaView({ context, days, filtered, onClearSearch, onCreate, onE
   };
   const label = (command: ShiftCommand) => t(`shift.${command}`);
 
-  const tag = (slot: RosterSlot) => slot.cancelledAt ? <StatusBadge tone="danger" label={t("shift.cancelled")} />
-    : slot.filled >= slot.needed ? <StatusBadge tone="success" label={t("shift.full")} /> : <StatusBadge label={t("shift.missing", { count: slot.needed - slot.filled })} />;
+  const tag = (slot: RosterSlot) => slot.cancelledAt ? <StatusBadge tone="danger" label={t("shift.cancelled")} className="rounded-full" />
+    : slot.filled >= slot.needed ? <StatusBadge tone="success" label={t("shift.full")} className="rounded-full" /> : <StatusBadge label={t("shift.missing", { count: slot.needed - slot.filled })} className="rounded-full" />;
   const card = (slot: RosterSlot) => {
     const people = shiftPeople(context, slot.id), names = people.map((person) => person.name ?? t("volunteer"));
     return <li key={slot.id} data-shift-row={slot.title}>
@@ -83,7 +89,7 @@ export function RotaView({ context, days, filtered, onClearSearch, onCreate, onE
 
   const empty = filtered
     ? <EmptyState icon={Search} title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={onClearSearch}>{t("clearSearch")}</Button>} />
-    : <EmptyState icon={CalendarDays} title={t("emptyRota")} size="compact" action={onCreate ? <Button onClick={onCreate}>{t("newShift")}</Button> : undefined} />;
+    : <EmptyState icon={CalendarDays} title={t("emptyRota")} size="compact" action={onCreate ? <Button className="rounded-full max-lg:w-full" onClick={onCreate}>{t("newShift")}</Button> : undefined} />;
 
   return <div className="space-y-4">
     <div data-rota-list="">

@@ -46,6 +46,13 @@ export function monthOf(day: string): RosterRange {
   next.setUTCMonth(next.getUTCMonth() + 1);
   return { from: first, to: addDays(toDay(next), -1) };
 }
+export function addMonths(day: string, months: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date.toISOString().slice(0, 10);
+}
+/** What the Requests tab loads: from a month back to three months ahead. Its count and its Pending list both mean shifts still to come in it. */
+export const requestsRange = (today: string): RosterRange => ({ from: weekOf(addMonths(today, -1)).from, to: addMonths(today, 3) });
 export const rangeQuery = (range: RosterRange) => `?${new URLSearchParams({ from: range.from, to: range.to })}`;
 /** A `YYYY-MM-DD` day as a local Date at midnight (for date formatting and the calendars, which read local dates). */
 export const dayDate = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));

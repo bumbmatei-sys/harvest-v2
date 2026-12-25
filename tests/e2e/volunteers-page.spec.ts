@@ -64,4 +64,35 @@ test("a week of shifts is a card for each day, on a phone, a tablet and a comput
   }
   await expect(page.locator('[data-shift-row="Welcome"]')).toContainText("Full");
   await expect(page.locator('[data-shift-row="Worship"]')).toContainText("1 missing");
+  // Both times in the morning: the half of the day is said once.
+  await expect(page.locator('[data-shift-row="Worship"]')).toContainText(/\d:00 to \d{1,2}:30\s[AP]M/);
+  // On a computer a shift opens in the middle of the screen.
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  const detail = page.getByRole("dialog", { name: "Worship" });
+  await expect(async () => {
+    await page.locator('[data-shift-row="Worship"] button').click({ timeout: 2_000 });
+    await expect(detail).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
+  const box = (await detail.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(2);
+  await page.screenshot({ path: `${shots}/shift-1440-light.png` });
+  await page.keyboard.press("Escape");
+  // What is typed in the computer's search filters nothing where there is no search field.
+  await page.getByRole("searchbox", { name: "Search shifts" }).fill("Kids");
+  await expect(page.locator("[data-shift-row]")).toHaveCount(1);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(page.locator("[data-shift-row]")).toHaveCount(5);
+  // Nothing to review and the day to mark, on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [tab, name] of [["requests", "requests-empty"], ["availability", "away"]] as const) {
+    await page.goto(`/workspaces/${tenant}/volunteers?tab=${tab}`);
+    await expect(page.locator(tab === "requests" ? "[data-requests]" : "[data-availability]")).toBeVisible();
+    await expect(page.locator("[data-phone-title]")).toContainText("Volunteers");
+    await settleForAxe(page);
+    await page.screenshot({ path: `${shots}/${name}-390-light.png` });
+  }
+  const mark = (await page.locator("[data-availability-toggle]").boundingBox())!;
+  expect(mark.width).toBeGreaterThan(300);
 });
