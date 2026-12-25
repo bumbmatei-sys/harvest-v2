@@ -78,6 +78,9 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   const starter = panel(page).locator('[data-plan-card="starter"]');
   await expect(starter).toContainText(`${dollars(planCatalog.starter.price.yearlyCents / 12)} a month`);
   await expect(starter).toContainText(`${dollars(planCatalog.starter.price.yearlyCents)} a year`);
+  await starter.getByRole("button").first().click();
+  for (const soon of ["Website builder: Coming soon", "Custom domain: Coming soon"]) await expect(starter).toContainText(soon);
+  await starter.getByRole("button").first().click();
   await expect(panel(page).locator('[data-plan-card="pro"]')).toContainText("Recommended");
   await panel(page).getByRole("radio", { name: "Monthly" }).click();
   await expect(starter).toContainText(`${dollars(planCatalog.starter.price.monthlyCents)} a month`);

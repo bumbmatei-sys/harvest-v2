@@ -1020,7 +1020,9 @@
       "content": "{count, number} events, courses, forms and products",
       "contentUnlimited": "Unlimited events, courses and forms",
       "newsletter": "{count, number} newsletter emails a month",
-      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations"
+      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations",
+      "websiteSoon": "Website builder: Coming soon",
+      "domainSoon": "Custom domain: Coming soon"
     },
     "interval": {
       "label": "Billing",
@@ -12275,7 +12277,7 @@
   },
   "WebsiteHub": {
     "searchPages": "Search pages…",
-    "givingPages": "Giving pages",
+    "givingPages": "Fundraiser pages",
     "eventPages": "Event pages",
     "qrPages": "QR landing pages",
     "pageCount": "{count, plural, one {# published page} other {# published pages}}",
@@ -12287,7 +12289,8 @@
     "viewPage": "View public page",
     "views": "Website views",
     "noMatch": "Nothing matches",
-    "more": "More actions"
+    "more": "More actions",
+    "givePage": "Your giving page"
   },
   "ContentList": {
     "title": "Content",
