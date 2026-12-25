@@ -22,15 +22,15 @@ type Manifest = {
  * The public sign-up page: the published form from the hosted forms server, then a plain post. Nothing is stored in the browser. Laid out as the kit's
  * newsletter section: the title and description beside the form box (stacked on phones); the embed drops the section's outer spacing.
  */
-export function HostedSignup({ slug, embed = false }: { slug: string; embed?: boolean }) {
+export function HostedSignup({ slug, embed = false, endpoint = `/api/f/${encodeURIComponent(slug)}` }: { slug: string; embed?: boolean; /** A public ministry page signs up under its own address. */ endpoint?: string }) {
   const t = useTranslations("NewsletterForms.hosted");
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
   const load = useCallback(async () => {
-    const response = await fetch(`/api/f/${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" } });
+    const response = await fetch(endpoint, { headers: { Accept: "application/json" } });
     if (response.status === 429) return "busy" as const;
     const data = response.ok ? await response.json() as Manifest : null;
     return data?.newsletter ? data : null;
-  }, [slug]);
+  }, [endpoint]);
   useEffect(() => {
     let live = true;
     load().then((result) => {
@@ -42,7 +42,7 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
     return () => { live = false; };
   }, [load]);
 
-  const send = useFormSender<Manifest>(slug, useCallback(async () => await load() ?? "unavailable" as const, [load]), setManifest);
+  const send = useFormSender<Manifest>(slug, useCallback(async () => await load() ?? "unavailable" as const, [load]), setManifest, endpoint);
   const submit = useCallback(async (answers: FormAnswers) => {
     if (!manifest) return;
     await send(manifest, answers);
