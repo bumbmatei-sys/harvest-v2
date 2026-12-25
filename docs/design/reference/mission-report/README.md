@@ -37,3 +37,14 @@ New:
 Moderation: with no comments there is nothing to report or block. Removing a photo is staff deleting it from the album.
 
 Rough size: three server pieces (album, reactions, team upload) and four screens; two or three pull requests.
+
+## Change by the founder, 25 December: one Articles block
+
+Replaces the drawing's separate card for mission reports (screen 7).
+
+- No separate mission report block. The Articles block shows both, in the same row look; a mission report has a small photo mark with its number of pictures. "Choose" offers both, "Latest 3" takes both by date.
+- One extra choice in the block's drawer, "Show": Everything (default), Articles, Mission reports. A missionary can have the block twice, one for each.
+- "See all" keeps one page for all, with chips All / Articles / Mission reports, only when both exist.
+- "Write an article" and "Mission report" stand together under New; the report starts with the trip and its album. Same editor, same publishing.
+
+The other approved rules stay. Built in #1037.
