@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ChevronRight, HandHeart, Search, X } from "lucide-react";
+import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { ChatListRow } from "@/components/chat/chat-list-row";
@@ -18,13 +19,13 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { ServiceOrder } from "@/components/serving/service-order";
-import { conflictKey, type RosterWarning } from "@/lib/volunteer-roster-ui";
+import { conflictKey, reminderDueAt, type RosterWarning } from "@/lib/volunteer-roster-ui";
 import { notify } from "@/lib/toast";
 import type { listPersonalServing } from "@/server/personal-serving";
 
-type Times = { startsAt: string; endsAt: string };
+type Times = { startsAt: string; endsAt: string; cancelledAt: string | null };
 type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], keyof Times> & Times
-  & { /** Set once the service it belongs to is shared with its team. */ serviceId: string | null; confirmed: boolean; timeChanged: boolean; newDate: boolean };
+  & { /** Set once the service it belongs to is shared with its team. */ serviceId: string | null; confirmed: boolean; timeChanged: boolean; newDate: boolean; leads: boolean };
 
 /**
  * Serving (missing-screens reference, Personal → Serving): only the person's own shifts from their ministries' volunteer rosters (founder, 22 Dec 2026: no
@@ -66,6 +67,13 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
     if (warning) notify.info(roster("warned", { warning: roster(`warnings.${warning}`) })); else notify.success(t("requestSent"));
     setOpenId(null); router.refresh();
   }
+  async function remind(shift: Shift) {
+    setBusy(true); setError("");
+    const result = await request<{ sent?: boolean }>(`/api/workspaces/${shift.ministryId}/volunteers`, { method: "POST", body: { action: "reminder", slotId: shift.slotId, dueAt: reminderDueAt(shift.startsAt) } });
+    setBusy(false);
+    if (!result.ok) { setError(result.error); router.refresh(); return; }
+    if (result.data.sent === false) notify.info(roster("shift.reminderAlready")); else notify.success(roster("shift.reminderSent"));
+  }
   async function confirm(shift: Shift) {
     setBusy(true); setError("");
     const result = await request("/api/account/serving/invitations", { method: "PUT", body: { action: "confirm", ministryId: shift.ministryId, slotId: shift.slotId, startsAt: shift.startsAt } });
@@ -80,7 +88,7 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
       className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "serving-row", "data-status": status }}
       avatar={<AppTile app={tile} />} name={shift.roleName}
       preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{when(shift)}</span>}
-      end={<span className="flex items-center gap-1.5">{shift.serviceId && (shift.timeChanged || shift.newDate) && !shift.pending && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{answers(shift.newDate ? "newDate" : "timeChanged")}</Badge>}{status === "ongoing" && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />; })}</ul>}
+      end={<span className="flex items-center gap-1.5">{shift.cancelledAt && <StatusBadge tone="danger" label={roster("shift.cancelled")} />}{!shift.cancelledAt && shift.serviceId && (shift.timeChanged || shift.newDate) && !shift.pending && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{answers(shift.newDate ? "newDate" : "timeChanged")}</Badge>}{status === "ongoing" && !shift.cancelledAt && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />; })}</ul>}
   </HomeGroup>;
   const chips = (["all", "weekend"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
   // The list screens' header (founder rule), as on Discover: the search sits in the band under the title, the chips under it.
@@ -111,15 +119,18 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
             <p className="text-muted-foreground mt-2 text-xs break-words">{t("meta", { ministry: current.ministryName, day: day(current), time: t("timeRange", { start: time(current.startsAt, current.timeZone), end: time(current.endsAt, current.timeZone) }) })}</p>
             {current.title && current.title !== current.roleName && <p className="text-muted-foreground mt-3 text-[13px] leading-relaxed break-words">{current.title}</p>}
           </div>
+          {current.cancelledAt && <div role="status" className="space-y-1" data-serving-cancelled=""><p className="text-destructive text-sm font-semibold">{roster("shift.cancelled")}</p>
+            {current.cancelMessage && <p className="text-sm break-words">{current.cancelMessage}</p>}</div>}
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          {assigned?.pending && <p role="status" className="text-muted-foreground text-sm">{assigned.pending === "swap" ? t("swapPending") : t("declinePending")}</p>}
-          {current.serviceId && <>
+          {assigned?.pending && !current.cancelledAt && <p role="status" className="text-muted-foreground text-sm">{assigned.pending === "swap" ? t("swapPending") : t("declinePending")}</p>}
+          {current.serviceId && !current.cancelledAt && <>
             {(current.timeChanged || (current.newDate && !current.confirmed)) && <p role="status" className="text-sm font-semibold">{answers(current.newDate ? "newDate" : "timeChanged")}</p>}
             {current.confirmed && <p role="status" className="text-sm font-semibold">{answers("coming")}</p>}
             {assigned && assigned.status === "upcoming" && !current.confirmed && <Button type="button" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold" onClick={() => void confirm(assigned)}>{answers("beThere")}</Button>}
             <ServiceOrder ministryId={current.ministryId} serviceId={current.serviceId} onAnswered={() => { setPicked(null); router.refresh(); }} />
           </>}
-          {assigned && assigned.status === "upcoming" && !assigned.pending && <ConfirmDialog trigger={<Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold">{t("cantServe")}</Button>}
+          {assigned && assigned.leads && !assigned.cancelledAt && assigned.status === "upcoming" && <Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold" onClick={() => void remind(assigned)}>{roster("shift.remind")}</Button>}
+          {assigned && !assigned.cancelledAt && assigned.status === "upcoming" && !assigned.pending && <ConfirmDialog trigger={<Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold">{t("cantServe")}</Button>}
             title={t("cantServeTitle")} description={t("cantServeDescription")} confirmLabel={t("cantServeConfirm")} cancelLabel={t("cancel")} onConfirm={() => change(assigned)} />}
         </div>
       </PhoneSheetContent>}

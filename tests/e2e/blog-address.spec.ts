@@ -1,6 +1,7 @@
 // An article gets its address from its title, also when it is published or scheduled without another edit: a public article never keeps the
 // placeholder "draft-…" address, which could not be changed afterwards.
 import { expect as base, test } from "./helpers/test";
+import { openPublishDrawer } from "./helpers/publish-drawer";
 import { origin, signIn } from "./helpers/session";
 
 const expect = base.configure({ timeout: 30_000 });
@@ -24,10 +25,11 @@ test("publishing an untouched article gives it an address from its title", async
   await expect(page.locator("[data-blog-body] .docs-prose")).toBeVisible({ timeout: 180_000 });
   // The address could not be asked for: nothing is published under the placeholder.
   await page.route(`**${api}/${created.id}/slug?*`, (route) => route.fulfill({ status: 500, json: { error: "x" } }));
-  await page.locator("[data-shell-header-trail]").getByRole("button", { name: "Publish now" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "address" })).toBeVisible();
+  const drawer = await openPublishDrawer(page);
+  await drawer.locator("[data-publish-main]").click();
+  await expect(drawer.getByRole("alert").filter({ hasText: "address" })).toBeVisible();
   expect((await (await page.request.get(`${api}/${created.id}`)).json()).post.status).toBe("draft");
   await page.unroute(`**${api}/${created.id}/slug?*`);
-  await page.locator("[data-shell-header-trail]").getByRole("button", { name: "Publish now" }).click();
+  await drawer.locator("[data-publish-main]").click();
   await expect.poll(async () => (await (await page.request.get(`${api}/${created.id}`)).json()).post).toMatchObject({ status: "published", slug: "why-we-light-a-candle" });
 });

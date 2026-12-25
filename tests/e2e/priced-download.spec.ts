@@ -42,7 +42,7 @@ test("a priced download shows no amount and no dead button", async ({ page, brow
     // Who already has it keeps it, and is never told it is not open.
     await page.setViewportSize({ width, height });
     await page.goto(`/products/${slug}`);
-    await expect(page.getByText("You have this download.").filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("You have this.").filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByText("Not open yet").filter({ visible: true })).toHaveCount(0);
   }
 });

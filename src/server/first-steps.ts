@@ -4,6 +4,7 @@ import type { Database } from "../db/client";
 import { ministryFirstSteps, workspaces } from "../db/schema";
 import { firstStepIds, nextStepIds, stepNeeds, stepPaths, type StepId } from "../lib/first-steps";
 import { goalIds, type GoalId } from "../lib/first-run";
+import { addSteps } from "./steps-done";
 import { AccessError, can } from "./permissions";
 import type { NavFeature } from "../lib/navigation";
 import { message } from "../i18n/messages";
@@ -16,7 +17,7 @@ const manages = (role: string) => role === "owner" || role === "admin";
 
 /**
  * The card for an owner or admin of a ministry made at the start (0348): null for anyone else, for ministries from before (no row), when hidden and when every
- * step is done. The ticks are one query over the ministry's own records; nothing is stored. `features` are the areas switched on here (all, when not given).
+ * step is done. The ticks are one query over the ministry's own records; what was once seen done is kept (`stepsDone`). `features` are the areas switched on here (all, when not given).
  */
 export function firstSteps(db: Database, userId: string, workspace: string, features?: readonly NavFeature[]): Promise<FirstSteps | null> {
   return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
@@ -50,7 +51,7 @@ export function firstSteps(db: Database, userId: string, workspace: string, feat
     // Once done, always done: what is seen done is kept, so a record deleted later never unticks a step or brings a finished card back.
     const kept = new Set(row.seen ?? []), fresh = Object.keys(done!).filter((id) => done![id as StepId] && !kept.has(id));
     for (const id of kept) done![id as StepId] = true;
-    if (fresh.length) await tx.update(ministryFirstSteps).set({ stepsDone: [...kept, ...fresh] }).where(eq(ministryFirstSteps.tenantId, tenantId));
+    if (fresh.length) await tx.update(ministryFirstSteps).set({ stepsDone: addSteps(ministryFirstSteps.stepsDone, fresh) }).where(eq(ministryFirstSteps.tenantId, tenantId));
     const card = (list: FirstSteps["list"], ids: StepId[]): FirstSteps | null => {
       const steps = ids.map((id) => ({ id, done: Boolean(done?.[id]), href: `/workspaces/${tenantId}/${stepPaths[id]}` }));
       return steps.every((step) => step.done) ? null : { goal: row.goal, list, steps };

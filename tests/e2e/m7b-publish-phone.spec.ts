@@ -165,13 +165,13 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   await expect(page).toHaveURL(/tab=templates/);
   await board.getByRole("button", { name: "Rules", exact: true }).click();
 
-  // ---- Rule: full screen with the shell back arrow, Settings / Activity chips, numbered steps, test mode in the drawer, full-screen review ---
+  // ---- Rule: full screen with its own back and menu, four summary rows, test mode in the drawer, full-screen review ---
   await prayer.getByTestId("rule-card-open").click();
   await expect(page).toHaveURL(/\/social\/auto-dm\/[0-9a-f-]{36}$/);
   const ruleReady = async () => { await expect(page.getByTestId("rule-editor")).toBeVisible(); };
   await ruleReady();
-  await expect(page.locator("[data-phone-back]")).toBeVisible();
-  await expect(page.getByRole("link", { name: "All rules" })).toBeHidden();
+  await expect(page.getByTestId("phone-detail-back")).toBeVisible();
+  await expect(page.locator("[data-rule-row]")).toHaveCount(4);
   await checkPhone(page, "auto-dm-rule", ruleReady);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("open-test-mode").click();
@@ -190,7 +190,8 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   await settleForAxe(page);
   await page.screenshot({ path: `${dir}/m7b-auto-dm-review-390-light.png`, animations: "disabled" });
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Activity" }).click();
+  await page.locator("[data-rule-menu]").click();
+  await page.getByTestId("rule-menu-activity").click();
   await expect(page).toHaveURL(/tab=activity/);
   await page.setViewportSize({ width: 390, height: 844 });
   await settleForAxe(page);

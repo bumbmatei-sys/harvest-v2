@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { offlineCapable, previewable, resourceHref, resourceKey, resourceKind, resourceSourceHref, type MyResource } from "../../src/lib/my-resources";
+import { plainName, productFileAddress, resourceHref, resourceKey, resourceKind, resourceSourceHref, type MyResource } from "../../src/lib/my-resources";
 import { deleteOfflineFiles, forgetOtherPeople, forgetOthersAfterSignIn, listOfflineFiles, pruneOfflineFiles, readOfflineFile, removeOfflineFile, saveOfflineFile } from "../../src/lib/offline-files";
 import { signOut } from "../../src/lib/sign-out";
 import { matchesResource } from "../../src/components/library/resources-list";
 
 const lesson = "11111111-1111-4111-8111-111111111111", file = "22222222-2222-4222-8222-222222222222";
 const resource = (patch: Partial<MyResource> = {}): MyResource => ({ key: resourceKey("lesson", "faith", file, lesson), source: "lesson", slug: "faith",
-  itemTitle: "Foundations of faith", lessonId: lesson, lessonTitle: "Welcome", fileId: file, name: "workbook.pdf", mime: "application/pdf", size: 3072, ...patch });
+  itemTitle: "Foundations of faith", lessonId: lesson, lessonTitle: "Welcome", fileId: file, name: "workbook.pdf", mime: "application/pdf", size: 3072, title: "workbook", ministry: "Grace", hasCover: false, ...patch });
 
 /** A small in-memory Cache Storage: enough of the browser API for the offline store. */
 function fakeCaches() {
@@ -38,15 +38,9 @@ describe("Library resource helpers", () => {
     expect(resourceKind(resource({ mime: null, name: "talk.MP3" }))).toBe("media");
     expect(resourceKind(resource({ mime: null, name: "guide.pdf" }))).toBe("document");
   });
-  it("previews only small images and text from course resources, and saves only course resources", () => {
-    expect(previewable(resource({ mime: "image/png", size: 1000 }))).toBe(true);
-    expect(previewable(resource({ mime: "text/plain", size: 1000 }))).toBe(true);
-    expect(previewable(resource())).toBe(false);
-    expect(previewable(resource({ mime: "image/svg+xml", size: 10 }))).toBe(false);
-    expect(previewable(resource({ mime: "image/png", size: 3 * 1024 * 1024 }))).toBe(false);
-    expect(previewable(resource({ source: "product", mime: "image/png", size: 10 }))).toBe(false);
-    expect(offlineCapable(resource())).toBe(true);
-    expect(offlineCapable(resource({ source: "product" }))).toBe(false);
+  it("names a file without its ending and reads a product's file only through Harvest's own address", () => {
+    expect([plainName("Psalms.pdf"), plainName("family.guide.docx"), plainName("notes"), plainName(".pdf")]).toEqual(["Psalms", "family.guide", "notes", ".pdf"]);
+    expect(productFileAddress("guide", file)).toBe(`/api/catalog/guide/files/${file}/inline`);
   });
   it("searches name, item and lesson and filters by type", () => {
     expect(matchesResource(resource(), "all", "FOUNDATIONS")).toBe(true);
@@ -73,12 +67,31 @@ describe("offline copies", () => {
     expect(await (await readOfflineFile("user-a", resource().key))?.text()).toBe("hello");
     await removeOfflineFile("user-a", other.key);
     expect((await listOfflineFiles("user-a")).map((row) => row.key)).toEqual([resource().key]);
+    // Missing from the Library list but still served (the list stops at the newest items), or no clear answer: the copy stays.
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: [{ lessonId: lesson, fileId: file }] })));
+    expect(await pruneOfflineFiles("user-a", new Set())).toHaveLength(1);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 500 })));
+    expect(await pruneOfflineFiles("user-a", new Set())).toHaveLength(1);
     // Access ended: the copy goes; another person's copies are not touched.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
     expect(await pruneOfflineFiles("user-a", new Set())).toEqual([]);
     expect(await listOfflineFiles("user-b")).toHaveLength(1);
     stores.set("harvest-offline-v2", new Map());
     await signOut(async () => ({ data: { success: true }, error: null }) as never, { count: async () => 0, ask: null });
     expect([...stores.keys()]).toEqual(["harvest-offline-v2"]);
+  });
+  it("keeps the 51st file when the Library list stops at 50 and the server still serves it", async () => {
+    const { api } = fakeCaches();
+    vi.stubGlobal("window", { caches: api });
+    vi.stubGlobal("caches", api);
+    const all = Array.from({ length: 51 }, (_, index) => resource({ key: `product:item-${index}:${file}`, source: "product", slug: `item-${index}`, lessonId: null }));
+    for (const row of all) await saveOfflineFile("user-a", row, new Blob(["x"]));
+    const asked = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", asked);
+    expect(await pruneOfflineFiles("user-a", new Set(all.slice(0, 50).map((row) => row.key)))).toHaveLength(51);
+    // Only the one missing from the list is asked about, without reading its bytes.
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveBeenCalledWith(`/api/catalog/item-50/files/${file}/inline`, expect.objectContaining({ method: "HEAD" }));
   });
   it("keeps only the signed-in person's copies when a Library screen opens (a session that ended without sign-out)", async () => {
     const { stores, api } = fakeCaches();

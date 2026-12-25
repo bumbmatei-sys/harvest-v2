@@ -11,7 +11,6 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 
 for (const width of [390, 1440]) {
   test(`WF-01 evangelist: outreach project to report, with a case that outlives the project, at ${width}px`, async ({ page, browser }) => {
-    test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
     test.setTimeout(400_000);
     await mkdir(dir, { recursive: true });
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
