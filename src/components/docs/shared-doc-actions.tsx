@@ -1,23 +1,24 @@
-/** Harvest-owned composition of the phone drawer and installed shadcn Button and DropdownMenu: a shared document's "Pages", "Save as PDF" and "…". No new kit code. */
+/** Harvest-owned composition of the phone drawer and installed shadcn Button: a shared document's "Pages", "Save as PDF" and "…". No new kit code. */
 "use client";
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Ellipsis, FileText, FolderClosed, Share } from "lucide-react";
-import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { ShareLinkDialog } from "@/components/share-link-dialog";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export function SharedDocMenu() {
-  const t = useTranslations("Docs");
-  const [link, setLink] = useState("");
+  const t = useTranslations("Docs"), common = useTranslations("ComponentsAppShell");
+  const [open, setOpen] = useState(false), [link, setLink] = useState("");
   return <>
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button type="button" variant="secondary" size="icon" data-round="" className="size-11 shrink-0 rounded-full bg-card shadow-soft" aria-label={t("sharedMore")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48"><DropdownMenuItem className="min-h-11" onSelect={() => setLink(window.location.href)}><Share aria-hidden="true" />{t("sharedShare")}</DropdownMenuItem></DropdownMenuContent>
-    </DropdownMenu>
-    <ShareLinkDialog open={Boolean(link)} onOpenChange={(open) => { if (!open) setLink(""); }} link={link} title={t("sharedShare")} />
+    <PhoneSheet open={open} onOpenChange={setOpen}>
+      <PhoneSheetTrigger asChild><Button type="button" variant="secondary" size="icon" data-round="" className="size-11 shrink-0 rounded-full bg-card shadow-soft dark:bg-[color-mix(in_srgb,var(--foreground)_12%,var(--card))]" aria-label={t("sharedMore")}><Ellipsis aria-hidden="true" /></Button></PhoneSheetTrigger>
+      <PhoneSheetContent title={t("sharedMore")} closeLabel={common("phoneBack")}>
+        <button type="button" className={phoneSheetOption} onClick={() => { setOpen(false); setLink(window.location.href); }}><Share aria-hidden="true" />{t("sharedShare")}</button>
+      </PhoneSheetContent>
+    </PhoneSheet>
+    <ShareLinkDialog open={Boolean(link)} onOpenChange={(next) => { if (!next) setLink(""); }} link={link} title={t("sharedShare")} />
   </>;
 }
 

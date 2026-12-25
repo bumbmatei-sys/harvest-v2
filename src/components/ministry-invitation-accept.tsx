@@ -8,6 +8,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { ChevronLeft, Eye, Lock, UsersRound, X } from "lucide-react";
 
 import { CalmCover } from "@/components/cards/calm-cover";
+import { Illustration } from "@/components/illustration/illustration";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { request } from "@/hooks/use-request";
@@ -111,7 +112,8 @@ export function InvitationAccept({ email }: { email: string | null }) {
       <div className="relative -mt-7 flex flex-1 flex-col rounded-t-3xl bg-background px-5 pb-[calc(1rem+env(safe-area-inset-bottom))]" aria-live="polite">
         {ready && <span aria-hidden="true" className="mx-auto -mt-10 flex size-24 items-center justify-center rounded-full border-4 border-background bg-primary text-3xl font-bold text-primary-foreground">{initials}</span>}
         {view.state === "loading" ? <div className="flex flex-1 items-center justify-center py-16" role="status" aria-label={t("loading")}><Spinner className="size-6" /></div> : <>
-          <h1 className={`text-center text-2xl font-bold tracking-tight text-balance break-words ${ready ? "mt-4" : "mt-12"}`}>{heading}</h1>
+          {view.state === "closed" && <div className="mt-auto flex justify-center pt-6"><Illustration name="notFound" /></div>}
+          <h1 className={`text-center text-2xl font-bold tracking-tight text-balance break-words ${ready || view.state === "closed" ? "mt-4" : "mt-12"}`}>{heading}</h1>
           {ready ? <>
             {ready.inviter && <p className="mt-2 text-center text-muted-foreground">{t("from", { name: ready.inviter })}</p>}
             <ul className={`${card} mt-5 divide-y px-4`}>{lines.map(({ Icon, tone, title, text }) => <li key={title} className="flex items-center gap-3 py-3.5">
