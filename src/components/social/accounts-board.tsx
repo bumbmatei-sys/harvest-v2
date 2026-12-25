@@ -1,13 +1,14 @@
 "use client";
 import { announceAccountsChanged } from "@/components/social/accounts-changed";
 import { useEffect, useState } from "react";
-import { Check, Plus, RefreshCw, ShieldAlert } from "lucide-react";
+import { Check, Plus, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { ResponsivePanel } from "@/components/responsive-panel";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
@@ -32,7 +33,7 @@ const needsAttention = (connection: ConnectionView) => connection.health === "fa
 const nameOf = (connection: ConnectionView) => connection.displayName ?? platformLabels[connection.platform];
 
 /**
- * Connected accounts as one grouped list: a row opens the account (its state, whether it is used for posting, what it can do, check again). Linking an
+ * Connected accounts as one grouped list: a row opens the account (its state, whether it is used for posting, what it can do, check again, disconnect). Linking an
  * account here is for the non-production test provider only (`testConnect`): no sign-in flow and no field that asks for a credential.
  */
 export function AccountsBoard({ tenantId, testConnect, testCredential, embedded = false, platform: only }: { tenantId: string; testConnect: boolean; testCredential: string; /** Only this network's accounts (a Settings Connections detail). */ platform?: SocialPlatform; /** Inside the Settings pop-up: its panel owns the heading. */ embedded?: boolean }) {
@@ -40,6 +41,7 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
   const data = useSocialData(tenantId), api = socialApi(tenantId);
   const [busy, setBusy] = useState<string | null>(null), [addOpen, setAddOpen] = useState(false), [platform, setPlatform] = useState<SocialPlatform>("instagram"), [error, setError] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<{ connection: ConnectionView; posts: number } | null>(null);
   // Closing the Settings pop-up tells the screen behind it to look again, however the account was connected.
   useEffect(() => embedded ? announceAccountsChanged : undefined, [embedded]);
   const shown = only ? data.connections.filter((connection) => connection.platform === only) : data.connections;
@@ -52,6 +54,17 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
     catch (cause) { // A refusal for the plan arrives as the server's own sentence.
       setError(cause instanceof SocialApiError && cause.unavailable ? t("notAvailableBody") : cause instanceof SocialApiError && cause.status === 403 && cause.said ? cause.said : reason(cause instanceof SocialApiError ? cause.code ?? "UNKNOWN" : "UNKNOWN")); }
     finally { setBusy(null); }
+  }
+  /** Ask how many waiting posts name the account first: the window says it before anything changes. */
+  async function askDisconnect(connection: ConnectionView) {
+    setBusy(connection.id); setError("");
+    try { setLeaving({ connection, posts: (await api.connectionUse(connection.id)).scheduledPosts }); }
+    catch (cause) { setError(reason(cause instanceof SocialApiError ? cause.code ?? "UNKNOWN" : "UNKNOWN")); }
+    finally { setBusy(null); }
+  }
+  async function disconnect(connection: ConnectionView) {
+    await api.disconnect(connection.id);
+    setOpenId(null); data.reload(); announceAccountsChanged();
   }
   async function add() {
     setBusy("add"); setError("");
@@ -92,10 +105,15 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
             id: key, kind: "value" as const, icon: Check, plain: true, label: caps(key), detail: level === "conditional" ? caps("conditional") : undefined,
             valueNode: <Check className="size-4 text-success" aria-hidden="true" /> })) },
           { id: "actions", rows: [{ id: "check", kind: "open", icon: RefreshCw, label: t("checkAgain"), disabled: busy === open.id || open.status !== "active",
-            onSelect: () => void patch(open, { refreshHealth: true }) }] },
+            onSelect: () => void patch(open, { refreshHealth: true }) },
+          ...(["active", "disabled"].includes(open.status) ? [{ id: "disconnect", kind: "open" as const, icon: Unplug, plain: true, destructive: true, label: t("disconnect"), disabled: busy === open.id,
+            onSelect: () => void askDisconnect(open) }] : [])] },
         ]} />
       </div>}
     </ResponsivePanel>
+    <ConfirmDialog open={leaving !== null} onOpenChange={(value) => { if (!value) setLeaving(null); }} title={leaving ? t("disconnectTitle", { name: nameOf(leaving.connection) }) : ""}
+      description={leaving ? t("disconnectBody", { count: leaving.posts }) : undefined} confirmLabel={t("disconnect")} cancelLabel={t("cancel")}
+      onConfirm={async () => { if (leaving) await disconnect(leaving.connection); }} />
     <Dialog open={addOpen} onOpenChange={(value) => { if (busy !== "add") setAddOpen(value); }}><DialogContent className="max-w-sm">
       <DialogHeader><DialogTitle>{t("addTest")}</DialogTitle><DialogDescription>{t("addTestLead")}</DialogDescription></DialogHeader>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

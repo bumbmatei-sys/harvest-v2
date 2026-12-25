@@ -148,6 +148,9 @@ export class FakeProvider implements SocialProvider, SocialSender {
     if (!this.accounts.some((a) => a.accountRef === accountRef)) throw new SocialProviderError("NOT_FOUND");
     return this.health.get(accountRef) ?? { accountRef, health: "healthy", code: null };
   }
+  /** The removals asked for. The account stays listed, as at a real provider where the person can sign in with it again. */
+  readonly removed: string[] = [];
+  async removeAccount(cred: SocialCredential, accountRef: string) { this.enter("removeAccount", cred); this.removed.push(accountRef); }
   async publishPost(cred: SocialCredential, request: PublishRequest): Promise<PublishResult> {
     this.enter("publishPost", cred, request.idempotencyKey);
     const existing = this.byKey.get(request.idempotencyKey);

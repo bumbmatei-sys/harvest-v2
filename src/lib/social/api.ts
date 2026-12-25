@@ -66,6 +66,8 @@ export const socialApi = (tenantId: string) => ({
   connections: (signal?: AbortSignal) => socialRequest<{ connections: ConnectionView[] }>(tenantId, "/connections", { signal }),
   link: (body: { provider: "fake"; credential: string; accountRef: string }) => socialRequest<{ connection: ConnectionView }>(tenantId, "/connections", { method: "POST", body }),
   patchConnection: (id: string, body: { enabled: boolean } | { refreshHealth: true }) => socialRequest<{ connection: ConnectionView }>(tenantId, `/connections/${id}`, { method: "PATCH", body }),
+  connectionUse: (id: string) => socialRequest<{ scheduledPosts: number }>(tenantId, `/connections/${id}`),
+  disconnect: (id: string) => socialRequest<{ disconnected: boolean }>(tenantId, `/connections/${id}`, { method: "DELETE" }),
   schedules: (signal?: AbortSignal) => socialRequest<{ schedules: Schedule[]; defaultScheduleId: string | null }>(tenantId, "/schedules", { signal }),
   createSchedule: (body: object) => socialRequest<{ schedule: Schedule }>(tenantId, "/schedules", { method: "POST", body }),
   updateSchedule: (id: string, body: object) => socialRequest<{ schedule: Schedule }>(tenantId, `/schedules/${id}`, { method: "PATCH", body }),

@@ -6189,7 +6189,10 @@
       "working": "Working",
       "notChecked": "Not checked yet",
       "use": "Use for posting",
-      "checkAgain": "Check again"
+      "checkAgain": "Check again",
+      "disconnect": "Disconnect",
+      "disconnectTitle": "Disconnect {name}?",
+      "disconnectBody": "{count, plural, =0 {No scheduled posts use it.} one {# scheduled post uses it and loses only this account. If no account is left, it becomes a draft.} other {# scheduled posts use it and lose only this account. A post with no account left becomes a draft.}} You can connect it again later."
     },
     "capabilities": {
       "post": "Post",
@@ -16331,6 +16334,7 @@
       "requested": "Approval requested",
       "approved": "Approved",
       "rejected": "Not approved",
+      "release_failed": "A removed social account could not be disconnected at the network",
       "sent": "Referral received",
       "accepted": "Referral accepted",
       "declined": "Referral declined",
