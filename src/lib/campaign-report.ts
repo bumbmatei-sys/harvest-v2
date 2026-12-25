@@ -10,6 +10,8 @@ export type ReportFigures = {
   team: number | null;
   followUp: { opened: number | null; connected: number | null } | null;
   budget: { currency: string; plannedCents: string; spentCents: string } | null;
+  /** WF-08: separate counts, never added together. Each is `null` when under five or not this reader's to see; absent on reports finished before. */
+  scans?: number | null; responses?: number | null; registrations?: number | null; attendance?: number | null; invited?: number | null; joined?: number | null;
 };
 export type ReportStatus = "draft" | "review" | "finished";
 export type ReportView = {
@@ -17,6 +19,8 @@ export type ReportView = {
   figures: ReportFigures;
   /** Money raised, one line per currency with gifts; null for a reader who may not see gifts (the gifts are still in the report). */
   raised: { currency: string; raisedCents: string }[] | null;
+  /** Pledges per currency, under the same rule as money raised. */
+  pledged: { currency: string; pledgedCents: string }[] | null;
   /** The evidence files this reader may see. */
   evidence: ReportFile[];
 };

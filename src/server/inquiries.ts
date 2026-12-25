@@ -28,7 +28,7 @@ function ministry<T>(db: Database, userId: string, rawTenant: string, run: (tx: 
 }
 function outcome(result: string): { outcome: SendOutcome } {
   if (result === "limited") throw new AccessError(429, message("Errors.communityWriteLimited"));
-  if (result === "sent" || result === "pending" || result === "unavailable") return { outcome: result };
+  if (result === "sent" || result === "pending" || result === "unavailable" || result === "wait") return { outcome: result };
   throw missing();
 }
 

@@ -1305,7 +1305,8 @@
     "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
     "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
     "ministryClosing": "This ministry is closing.",
-    "communityArchived": "This community is archived."
+    "communityArchived": "This community is archived.",
+    "inviteAgainLater": "This invitation cannot be sent again yet."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -14944,7 +14945,8 @@
       "copied": "Copied",
       "copyFailed": "Could not copy",
       "done": "Done",
-      "memberChosen": "Member"
+      "memberChosen": "Member",
+      "againFrom": "You can ask again from {date}"
     }
   },
   "MapPin": {
@@ -15153,7 +15155,8 @@
       "honorarium": "Honorarium",
       "paid": "Paid",
       "discuss": "Pay to discuss"
-    }
+    },
+    "againFrom": "You can ask again from {date}"
   },
   "Ministers": {
     "title": "Ministers",
@@ -19850,7 +19853,14 @@
     "evidence": "Files from this project",
     "addFile": "Add a file",
     "addingFile": "Adding the file",
-    "fileFailed": "The file could not be added"
+    "fileFailed": "The file could not be added",
+    "scans": "Scans",
+    "responses": "Responses",
+    "registrations": "Registrations",
+    "attendance": "Attendance",
+    "invited": "Invited to the team",
+    "joined": "Joined the team",
+    "pledged": "Pledged"
   },
   "Services": {
     "title": "Services",

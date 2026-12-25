@@ -33,6 +33,9 @@ function Figures({ report }: { report: ReportView }) {
     ...!f.events ? [] : [[t("events"), number(f.events)] as [string, string]],
     ...!f.team ? [] : [[t("team"), number(f.team)] as [string, string]],
     ...f.followUp === null || f.followUp.opened === 0 ? [] : [[t("askedFollowUp"), people(f.followUp.opened)], [t("connected"), people(f.followUp.connected)]] as [string, string][],
+    // Each its own count; none is derived from another. A count that is hidden (under five, or not this reader's) has no line.
+    ...(["scans", "responses", "registrations", "attendance", "invited", "joined"] as const).flatMap((key) => f[key] ? [[t(key), number(f[key]!)] as [string, string]] : []),
+    ...(report.pledged ?? []).map((line) => [report.pledged!.length > 1 ? `${t("pledged")} (${line.currency})` : t("pledged"), money(line.pledgedCents, line.currency)] as [string, string]),
     ...f.budget === null ? [] : [[t("planned"), money(f.budget.plannedCents, f.budget.currency)], [t("spent"), money(f.budget.spentCents, f.budget.currency)]] as [string, string][],
     ...(report.raised ?? []).map((line) => [report.raised!.length > 1 ? `${t("raised")} (${line.currency})` : t("raised"), money(line.raisedCents, line.currency)] as [string, string]),
   ];
@@ -127,10 +130,10 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
       {open.status === "draft"
         ? <EvidencePick tenantId={tenantId} campaignId={campaignId} files={view.files} chosen={chosen} disabled={busy} onChange={setPicked} onAdded={added} />
         : <Evidence tenantId={tenantId} files={open.evidence} />}
-      {(open.status === "draft" || view.finish) && <div data-density="comfortable"><Button type="button" className="h-12 w-full sm:h-9 sm:w-auto" disabled={busy || (open.status === "draft" && !summary.trim())}
+      {(open.status === "draft" || view.finish) && <div data-density="comfortable"><Button type="button" className="h-12 w-full rounded-full sm:h-9 sm:w-auto" disabled={busy || (open.status === "draft" && !summary.trim())}
         onClick={() => void act(open.status === "draft" ? "submit" : "finish")}>{t(open.status === "draft" ? "submit" : "finish")}</Button></div>}
     </CardContent></Card>}
-    {!open && view.write && !view.finished.length && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void act("start")}>{t("start")}</Button>}
+    {!open && view.write && !view.finished.length && <Button type="button" className="min-h-11 rounded-full" disabled={busy} onClick={() => void act("start")}>{t("start")}</Button>}
     {!open && !view.write && !view.finished.length && <p className="text-sm text-muted-foreground">{t("none")}</p>}
     {view.finished.map((report, index) => <Card key={report.id} className="py-4" data-report-finished={report.version}><CardContent className="space-y-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-center justify-between gap-x-2"><h2 className="text-base font-semibold">{t("version", { version: report.version })}</h2>

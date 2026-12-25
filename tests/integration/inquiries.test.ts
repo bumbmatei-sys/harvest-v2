@@ -181,6 +181,13 @@ it("lets the minister decline, once, and tells the church", async () => {
   expect(await act(declining, received.id, "decline", "Not this year")).toBe(true);
   expect(await act(declining, received.id, "accept")).toBe(false);
   expect((await invitations(pastor, church))!.find((row) => row.ministerId === profile)).toMatchObject({ status: "declined", reply: "Not this year" });
+  // The same ministry may ask them again only 30 days after the no, and is told from when.
+  expect(await invite(pastor, church, profile, "At once")).toBe("wait");
+  const { againFrom } = (await invitations(pastor, church))!.find((row) => row.ministerId === profile) as unknown as { againFrom: string };
+  expect(new Date(againFrom).getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+  await f.admin.query("update inquiries set answered_at = now() - interval '31 days' where sender_tenant_id = $1 and minister_id = $2", [church, profile]);
+  expect((await invitations(pastor, church))!.find((row) => row.ministerId === profile)).toMatchObject({ againFrom: null });
+  expect(await invite(pastor, church, profile, "A month on")).toBe("sent");
   await run(declining, sql`select public.account_delete('DELETE') as v`);
 });
 

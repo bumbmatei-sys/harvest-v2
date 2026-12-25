@@ -6369,6 +6369,8 @@ export const volunteerInvitations = pgTable("volunteer_invitations", {
   acceptedBy: text("accepted_by").references(() => users.id),
   // Set only when a leader picked a member: leaders then see that name, never the address.
   invitedMemberId: text("invited_member_id").references(() => users.id),
+  // A keyed hash of the typed address or picked person, kept after the address is gone so the 30-day wait can find it (0354).
+  repeatKey: text("repeat_key"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   check("volunteer_invitation_member", sql`${t.invitedMemberId} is null or ${t.status} = 'pending'`),
   foreignKey({ name: "volunteer_invitations_role_fk", columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("cascade"),
@@ -6432,6 +6434,8 @@ export const campaignReports = pgTable("campaign_reports", {
 
 export const campaignReportMoney = pgTable("campaign_report_money", {
   tenantId: uuid("tenant_id").notNull(), reportId: uuid("report_id").notNull(), currency: text("currency").notNull(), raisedCents: bigint("raised_cents", { mode: "bigint" }).notNull(),
+  // 0354 (WF-08): pledges open or accepted in this currency; never added to what was given.
+  pledgedCents: bigint("pledged_cents", { mode: "bigint" }).notNull().default(sql`0`),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.reportId, t.currency] }),
   foreignKey({ columns: [t.tenantId, t.reportId], foreignColumns: [campaignReports.tenantId, campaignReports.id] }).onDelete("cascade"),
 ]);
