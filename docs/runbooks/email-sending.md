@@ -13,7 +13,8 @@ State on 11 December 2026: the founder onboarded `theharvestos.com` in Cloudflar
 | Setting | Values | Default | Where |
 |---|---|---|---|
 | `EMAIL_PROVIDER` | `resend` or `cloudflare` | `resend` (also when unset or empty) | Worker variable. Production: `CF08_PRODUCTION_EMAIL_PROVIDER` in `cloudflare/production.json`. Staging: `CF07_STAGING_EMAIL_PROVIDER` in `cloudflare/staging.json` |
-| `EMAIL_FROM` | `Name <address>` or a bare address | none; required | The one sender setting. Both the From and the Reply-To come from it. Production: `CF08_PRODUCTION_EMAIL_FROM`; staging: `CF07_STAGING_EMAIL_FROM` (empty keeps the test fixture sender) |
+| `EMAIL_FROM` | `Name <address>` or a bare address | none; required | The one sender setting. Production: `CF08_PRODUCTION_EMAIL_FROM`; staging: `CF07_STAGING_EMAIL_FROM` (empty keeps the test fixture sender) |
+| `EMAIL_REPLY_TO` | one address, optional | the sender | Where replies go, apart from the sender (a `noreply` sender has no mailbox). Production: `CF08_PRODUCTION_EMAIL_REPLY_TO`; staging: `CF07_STAGING_EMAIL_REPLY_TO`. Not a secret, and no personal mailbox: a shared contact address only |
 | `SEND_EMAIL` | Workers `send_email` binding | absent while on Resend | Emitted in the generated Wrangler config only when the provider setting is `cloudflare` (or, on staging, when `CF07_STAGING_REAL_EMAIL_FROM` is set, see below), restricted with `allowed_sender_addresses` to the sender addresses in use. A deploy on Resend therefore never depends on an onboarded sending domain |
 | `RESEND_API_KEY` | Worker secret | required | Always required, so the backup is ready to switch back at any time |
 

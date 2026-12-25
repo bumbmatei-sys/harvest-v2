@@ -38,3 +38,14 @@ describe("where sign-in sends a person (no connect claim)", () => {
     for (const next of ["/workspaces", "/account/welcome", "/sign-in", "//evil.example.invalid", "/courses/intro-course?save=2", "/courses/intro-course?save=1&next=//evil.example.invalid", "/courses/intro-course/learn?save=1", "/products/study-guide?save=1"]) expect(isSafeSignInReturn(next), next).toBe(false);
   });
 });
+
+describe("a church profile link", () => {
+  const church = "/account/churches/0b9a4a44-1111-4222-8333-944444444444";
+  it("is a return path", () => {
+    expect(isSafeSignInReturn(church)).toBe(true);
+    expect(signInDestination(new URLSearchParams({ personal: "1", next: church }))).toBe(church);
+  });
+  it.each([`${church}/`, `${church}?x=1`, "/account/churches/", "/account/churches/abc", "/account/churches/../delete", `//elsewhere.example.test${church}`, `https://elsewhere.example.test${church}`])("is not %s", (next) => {
+    expect(isSafeSignInReturn(next)).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import { publicLinkUrls } from "./connect-links";
 import { publicFilePath } from "./files";
 import { bioPath } from "./link-in-bio";
 import { supportEmail } from "./support";
+import { websiteAllows } from "./website-address";
 
 export interface SiteAddressEnvironment {
   BETTER_AUTH_URL?: string;
@@ -77,6 +78,33 @@ export function metadataBase() {
   const app = appOriginIfConfigured();
   return app ? new URL(app) : undefined;
 }
+
+type Addresses = { app: string; marketing: string };
+type HostRequest = Pick<Request, "url" | "headers">;
+
+/** The separate website address, where public ministry pages also answer. Undefined while there is one address. */
+export const websiteOrigin = (addresses: Addresses) => addresses.marketing === addresses.app ? undefined : addresses.marketing;
+
+/** Judged by the Host header alone (never a forwarded one), without its case, a trailing dot or the default port. */
+export function onWebsiteHost(request: HostRequest, addresses: Addresses) {
+  const website = websiteOrigin(addresses);
+  if (!website) return false;
+  const url = new URL(website), port = url.protocol === "https:" ? ":443" : ":80";
+  const given = request.headers.get("host") ?? new URL(request.url).host;
+  return given.toLowerCase().replace(new RegExp(`${port}$`), "").replace(/\.(?=:\d+$|$)/, "") === url.host;
+}
+
+/** `onWebsiteHost` with the configured addresses; false while there is no separate website address. */
+export function onConfiguredWebsite(request: HostRequest) {
+  if (!siteAddressScope.getStore() && !process.env.MARKETING_ORIGIN?.trim()) return false;
+  return Boolean(appOriginIfConfigured()) && onWebsiteHost(request, siteAddresses());
+}
+
+/** The only address a visitor's write may come from: the one it was sent to. */
+export const visitorOrigin = (request: HostRequest, addresses: Addresses) => onWebsiteHost(request, addresses) ? addresses.marketing : addresses.app;
+
+/** What a link from a public page to the signed-in app starts with: the app address while the pages also answer elsewhere, else nothing. */
+export const publicAppBase = () => appOriginIfConfigured() && websiteOrigin(siteAddresses()) ? siteAddresses().app : "";
 
 /**
  * Optional address settings in a Worker deploy file (cloudflare/staging.json, cloudflare/production.json), named
@@ -179,9 +207,11 @@ export function acceptsLegacyCallback(request: Pick<Request, "url" | "method">, 
     (callbackPath.test(url.pathname) || (request.method === "POST" && oneClickPath.test(url.pathname)));
 }
 
-/** The host allow-list: a request is served on the app origin, or on an old origin only for a registered callback or a one-click POST. Old-origin pages get `legacyRedirect` first; every other host is refused. */
+/** The host allow-list: a request is served on the app origin, on the website address only for a public ministry page (website-address.ts), or on an old origin only for a registered callback or a one-click POST. Old-origin pages get `legacyRedirect` first; every other host is refused. */
 export function servesRequestOrigin(request: Pick<Request, "url" | "method">, addresses: ReturnType<typeof readSiteAddresses>) {
-  return new URL(request.url).origin === addresses.app || acceptsLegacyCallback(request, addresses);
+  const url = new URL(request.url);
+  if (url.origin === addresses.app) return true;
+  return (url.origin === websiteOrigin(addresses) && websiteAllows(request.method, url.pathname)) || acceptsLegacyCallback(request, addresses);
 }
 
 export function legacyRedirect(request: Pick<Request, "url" | "method">, addresses?: ReturnType<typeof readSiteAddresses>) {
