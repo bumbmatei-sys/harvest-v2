@@ -2486,6 +2486,13 @@
       "when": 1798238287689,
       "tag": "0386_product_file_names",
       "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1798238389131,
+      "tag": "0387_legal_acceptances",
+      "breakpoints": true
     }
   ]
 }
