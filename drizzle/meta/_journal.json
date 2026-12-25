@@ -2472,6 +2472,13 @@
       "when": 1798238269385,
       "tag": "0384_public_invitation_and_doc",
       "breakpoints": true
+    },
+    {
+      "idx": 385,
+      "version": "7",
+      "when": 1798238270385,
+      "tag": "0385_event_guest_list",
+      "breakpoints": true
     }
   ]
 }
