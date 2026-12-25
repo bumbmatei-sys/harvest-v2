@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 const InlineText = dynamic(() => import("@/components/newsletter/editor/inline-text"), { ssr: false });
 
 export const COVER = "cover";
+/** While editing: the typed words wear a frame that follows their shape, and the chosen card does not show a second edge. */
+const editingCss = "[data-email-canvas] [data-edit]:focus{outline:2px solid var(--hv-blue);outline-offset:3px}[data-email-canvas] [data-chosen] .em-card{box-shadow:none!important}";
 type TagNames = Record<"firstName" | "ministryName", string>;
 /** A name in brackets, as it reads while typing, back to its merge tag. */
 const coded = (value: string, names: TagNames) => (Object.keys(names) as (keyof TagNames)[]).reduce((text, key) => text.split(`[${names[key]}]`).join(`{{${key}}}`), value);
@@ -156,7 +158,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
 
   return <div data-email-canvas="" className="relative rounded-[20px] px-2 py-2 shadow-soft sm:px-4" style={{ fontFamily: read.font, background: read.canvas, color: emailColors.ink }} inert={disabled || undefined}>
     <style>{read.css}</style>
-    <style>{"[data-email-canvas] [data-edit]:focus{outline:2px solid var(--hv-blue);outline-offset:3px}[data-email-canvas] [data-chosen] .em-card{box-shadow:none!important}"}</style>
+    <style>{editingCss}</style>
     {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><button type="button" onClick={() => onPicture(COVER)} data-canvas-picture="" className="block w-full overflow-hidden rounded-[22px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {/* eslint-disable-next-line @next/next/no-img-element -- the email's own cover, shown as the reader gets it */}
       <img src={doc.cover.fileId ? publicFilePath(tenantId, doc.cover.fileId) : doc.cover.imageUrl} alt={doc.cover.alt} className="block h-auto w-full" /></button></div>

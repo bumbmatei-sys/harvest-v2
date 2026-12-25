@@ -10213,6 +10213,7 @@
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
+      "changeNamed": "Change: {name}",
       "noEvents": "No coming events.",
       "fromEvents": "Add from my events",
       "dragRow": "Move row {number}",

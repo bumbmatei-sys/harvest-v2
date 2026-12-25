@@ -12,6 +12,8 @@ import { fontStacks, httpsUrl, type BrandKit, type FontId } from "@/lib/email/bl
 import { tint } from "@/lib/email/colour";
 import { emailColors as K, emailSwatches } from "@/lib/email/email-theme-registry";
 
+/** The sample letters on each style. */
+const sample = "Aa";
 /** The three letter styles drawn, and the font each keeps. */
 const letters = [["modern", "helvetica"], ["classic", "georgia"], ["friendly", "trebuchet"]] as const;
 const corners = [["round", "pill"], ["soft", "soft"], ["square", "square"]] as const;
@@ -46,7 +48,7 @@ export function DesignPanel({ brand, onChange, onSave, saving, onDone }: { brand
       <ToggleGroup type="single" aria-labelledby={`${uid}-letters`} value={letters.find(([, font]) => font === brand.font)?.[0] ?? ""} spacing={2} className="grid w-full grid-cols-3"
         onValueChange={(next) => { const found = letters.find(([name]) => name === next); if (found) onChange({ font: found[1] as FontId }); }}>
         {letters.map(([name, font]) => <ToggleGroupItem key={name} value={name} className="h-auto w-full flex-col gap-0.5 rounded-2xl! border-2 border-transparent bg-muted py-3 data-[state=on]:border-primary data-[state=on]:bg-muted">
-          <span aria-hidden="true" className="text-[32px] leading-none font-bold" style={{ fontFamily: fontStacks[font] }}>Aa</span><span className="text-[15px] font-medium">{t(`letters.${name}`)}</span></ToggleGroupItem>)}
+          <span aria-hidden="true" className="text-[32px] leading-none font-bold" style={{ fontFamily: fontStacks[font] }}>{sample}</span><span className="text-[15px] font-medium">{t(`letters.${name}`)}</span></ToggleGroupItem>)}
       </ToggleGroup></div>
     <Segments label={t("buttonRadius")} value={corners.find(([, radius]) => radius === brand.buttonRadius)?.[0] ?? ""} options={corners.map(([name]) => [name, t(`corners.${name}`)] as const)}
       onChange={(next) => { const found = corners.find(([name]) => name === next); if (found) onChange({ buttonRadius: found[1] }); }} />

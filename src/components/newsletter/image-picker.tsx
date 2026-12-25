@@ -96,7 +96,7 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
         {shown ? <img src={shown} alt="" className="h-[54px] w-[74px] shrink-0 rounded-xl object-cover" data-testid="image-preview" />
           : <span className="grid h-[54px] w-[74px] shrink-0 place-items-center rounded-xl bg-muted" aria-hidden="true"><ImageIcon className="size-5 opacity-60" /></span>}
         <span className="min-w-0 flex-1 truncate text-[15px]">{chosen ? alt.trim() || f("ownPicture") : art ? f(`options.${art}`) : f("noPicture")}</span>
-        <Button type="button" variant="secondary" className="min-h-11 rounded-full px-4" disabled={busy} aria-label={`${f("change")}: ${label}`} onClick={() => setChanging(true)}>{f("change")}</Button>
+        <Button type="button" variant="secondary" className="min-h-11 rounded-full px-4" disabled={busy} aria-label={f("changeNamed", { name: label })} onClick={() => setChanging(true)}>{f("change")}</Button>
       </div>
       {suggestButton}
       <Dialog open={changing} onOpenChange={setChanging}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" aria-describedby={undefined} data-picture-dialog="">

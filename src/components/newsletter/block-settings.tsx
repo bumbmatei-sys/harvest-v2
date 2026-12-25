@@ -27,10 +27,10 @@ type ListRow = string | { front?: string; day?: string; icon?: RowIcon; color?: 
 /** What stands in front of a row, as the email draws it. */
 function RowFront({ item }: { item: ListRow }) {
   if (typeof item === "string") return null;
-  const box = "grid h-[52px] w-12 shrink-0 place-items-center overflow-hidden rounded-[14px] text-center text-white";
+  const box = "grid h-[52px] w-12 shrink-0 place-items-center overflow-hidden rounded-[14px] text-center";
   if (item.front === "date") { const { day, weekday } = readDay(item.day ?? "");
-    return <span aria-hidden="true" className={box} style={{ background: emailColors.day }}><span className="leading-tight font-bold uppercase">{weekday && <span className="block text-xs">{weekday}</span>}<span className="block text-xl">{day}</span></span></span>; }
-  if (item.front === "icon") return <span aria-hidden="true" className={box} style={{ background: rowColours[item.color ?? "teal"] }}><RowGlyph icon={item.icon ?? "check"} /></span>;
+    return <span aria-hidden="true" className={box} style={{ background: emailColors.day, color: emailColors.white }}><span className="leading-tight font-bold uppercase">{weekday && <span className="block text-xs">{weekday}</span>}<span className="block text-xl">{day}</span></span></span>; }
+  if (item.front === "icon") return <span aria-hidden="true" className={box} style={{ background: rowColours[item.color ?? "teal"], color: emailColors.white }}><RowGlyph icon={item.icon ?? "check"} /></span>;
   if (item.front !== "picture") return null;
   const picture = item.imageUrl || (item.art ? `/email/${item.art}.jpg` : "");
   // eslint-disable-next-line @next/next/no-img-element -- the row's own picture, shown small
