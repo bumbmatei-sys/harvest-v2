@@ -75,6 +75,8 @@ test("typing during a slow save is kept, and a deleted part comes back with Undo
     await route.continue();
   });
   await page.goto(url);
+  // A tap before the page is ready chooses nothing.
+  await expect(page.locator("[data-hydrated=true]")).toBeAttached();
   const heading = part(page, "hero").getByRole("textbox", { name: "Heading" });
   await part(page, "hero").click({ position: { x: 2, y: 2 } });
   const saving = page.waitForRequest((r) => r.method() === "PATCH" && r.url().includes("/newsletter/campaigns/"));
