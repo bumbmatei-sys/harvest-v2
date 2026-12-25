@@ -15720,9 +15720,28 @@
     "changeCover": "Change cover",
     "removeCover": "Remove cover",
     "harvestPage": "Harvest blog page",
+    "drawer": {
+      "when": "When",
+      "now": "Now",
+      "later": "Date and time",
+      "time": "Time",
+      "onBlog": "On your blog",
+      "social": "Make a social post too",
+      "socialNote": "A draft you can check first",
+      "newsletter": "Add to a newsletter",
+      "saveChanges": "Save changes",
+      "open": "Open",
+      "draftMade": "Draft made",
+      "made": {
+        "social": "Social post draft made.",
+        "newsletter": "Newsletter draft made."
+      },
+      "willUpdate": "Changes will be sent",
+      "leftAsIs": "Left as it is",
+      "connectWebsite": "Connect a website",
+      "connectUnavailable": "Not available yet"
+    },
     "external": {
-      "title": "Also publish to",
-      "empty": "No blogs connected",
       "timing": "Timing",
       "at": "Date and time",
       "on": "on {blog}",

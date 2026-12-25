@@ -254,7 +254,9 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
   await page.locator("[data-docs-menu]").getByRole("tab", { name: "This page" }).click();
   await page.locator("[data-docs-menu]").getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
   await page.locator("[data-docs-submenu]").getByRole("button", { name: "Schedule as blog" }).click();
-  await expect(page).toHaveURL(/\/blog\/[0-9a-f-]{36}\?step=publish/);
+  // The article opens with its Publish drawer (the editor then tidies the address).
+  await expect(page).toHaveURL(/\/blog\/[0-9a-f-]{36}/);
+  await expect(page.locator("[data-publish-drawer]")).toBeVisible({ timeout: 180_000 });
   const postUrl = page.url().replace(/\?.*$/, "");
 
   // Blog article editor on a phone: back and title in the shell, the actions in one menu, the same keyboard toolbar and insert drawer.
@@ -265,7 +267,7 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await expect(page.locator("[data-phone-back]")).toBeVisible();
     await check(page, "13-blog-editor", scheme);
     await page.locator("[data-blog-phone-menu]").click();
-    await expect(page.getByRole("menuitem", { name: "Schedule" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Publish", exact: true })).toBeVisible();
     await check(page, "14-blog-menu", scheme);
     await page.keyboard.press("Escape");
     await page.locator("[data-blog-body] .ProseMirror").click();

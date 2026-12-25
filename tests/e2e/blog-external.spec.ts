@@ -6,14 +6,15 @@ import { Client } from "pg";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
+import { openPublishDrawer } from "./helpers/publish-drawer";
 
 const expect = baseExpect.configure({ timeout: 20000 });
-// "Also publish to" on the native blog editor's Publish step and the blog copies in the Social Planner, against the real routes (the non-production
+// The connected websites in the article's Publish drawer and the blog copies in the Social Planner, against the real routes (the non-production
 // Publish gate with the in-memory fake). Connections and blogs are seeded synthetic rows; no sign-in or provider call is made. Worker outcomes are set in
 // the local database because no worker runs here. Axe at 1280 and 360 in light and dark.
 test.use({ actionTimeout: 20000, reducedMotion: "reduce" });
 const evidence = process.env.BLOG_EXTERNAL_SHOTS ?? "docs/screenshots/blog-external";
-// Tall viewports so the whole Publish step (the editor scrolls inside the shell) is in the evidence shots.
+// Tall viewports so the whole drawer is in the evidence shots.
 const sizes = [["phone", 360, 2400], ["desktop", 1280, 1800]] as const;
 const post = (page: Page, url: string, data: unknown = {}) => page.request.post(url, { headers: { origin }, data });
 const put = (page: Page, url: string, data: unknown) => page.request.put(url, { headers: { origin }, data });
@@ -42,7 +43,8 @@ async function audit(page: Page, name: string, restore: () => Promise<void>) {
 /** Every visible control in the section is at least 44px tall on a phone. */
 async function tapTargets(page: Page) {
   await page.setViewportSize({ width: 360, height: 800 });
-  for (const item of await page.locator("[data-blog-external] :is(button, a, select, input), [data-blog-harvest-page]").all()) {
+  // A switch is drawn small; its tap area is widened around it.
+  for (const item of await page.locator("[data-blog-external] :is(button:not([role=switch]), a, select, input)").all()) {
     if (!(await item.isVisible())) continue;
     const box = (await item.boundingBox())!;
     expect(box.height, await item.evaluate((el) => el.outerHTML.slice(0, 80))).toBeGreaterThanOrEqual(43.5);
@@ -76,20 +78,16 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     const saved = await (await put(page, `${blogApi}/posts/${created.id}`, { version: created.version, title, slug: "advent-hope", excerpt: "Waiting with hope this Advent.",
       seoTitle: "Advent at Grace", body })).json() as { version: number };
     const editor = `/workspaces/${tenant}/blog/${created.id}`;
-    const openPublish = async () => {
-      await expect(page.locator("[data-blog-body], [data-blog-state]").first()).toBeVisible({ timeout: 180_000 });
-      if (!(await page.locator("[data-blog-state]").isVisible())) await step(page, "Publish").click();
-      await expect(page.locator("[data-blog-state]")).toBeVisible();
-      await expect(page.locator("[data-blog-external]")).toBeVisible();
-      await expect(page.locator('[data-blog-external][aria-busy="true"]')).toHaveCount(0);
-    };
+    const section = page.locator("[data-blog-external]");
+    const openPublish = async () => { await openPublishDrawer(page); await expect(section).toBeVisible(); };
+    const main = page.locator("[data-publish-main]");
+    /** The drawer's main button, then the drawer again. */
+    const saveChanges = async () => { await expect(main).toHaveText("Save changes"); await main.click(); await expect(page.locator("[data-publish-drawer]")).toHaveCount(0); await openPublish(); };
 
     // ---- Empty state: no connected blog links to the account connections ----------------------------------------------
     await page.goto(editor);
     await openPublish();
-    const section = page.locator("[data-blog-external]");
-    await expect(page.getByRole("heading", { name: "Also publish to" })).toBeVisible();
-    await expect(section.getByText("No blogs connected")).toBeVisible();
+    await expect(section.getByText("Connect a website")).toBeVisible();
     await audit(page, "publish-empty", openPublish);
 
     // ---- Connect WordPress or Wix from the article ----------------------------------------------------------------------
@@ -165,7 +163,8 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     for (const platform of Object.keys(blogs) as (keyof typeof blogs)[]) {
       await expect(row(platform)).toContainText(blogs[platform]);
       await expect(row(platform)).toHaveAttribute("data-status", "none");
-      await expect(row(platform).getByText("Not sent")).toBeVisible();
+      // Connected websites are switched on for an article that is going out.
+      await expect(row(platform).getByRole("switch")).toBeChecked();
     }
     // Platform type only: the provider is never named.
     await expect(section).not.toContainText(/zernio/i);
@@ -179,21 +178,14 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     await expect(webflowMode.locator('option[value="same_time"]')).toBeDisabled();
     await expect(row("wordpress").getByLabel(/Timing/)).toHaveValue("same_time");
 
-    // ---- Modes: same time, draft and own time go to the queue through the real route ------------------------------------
-    await row("wordpress").getByRole("button", { name: "Send on Grace Journal" }).click();
-    await expect(page.getByText("Queued for Grace Journal").first()).toBeVisible();
-    await expect(row("wordpress")).toHaveAttribute("data-status", "queued");
+    // ---- Modes: same time, draft and own time go to the queue together with the drawer's main button --------------------
     await row("shopify").getByLabel(/Timing/).selectOption("draft");
-    await row("shopify").getByRole("button", { name: "Send on Grace Shop Notes" }).click();
-    await expect(row("shopify")).toHaveAttribute("data-status", "queued");
     await row("wix").getByLabel(/Timing/).selectOption("own_time");
-    const own = row("wix").getByLabel(/Date and time/);
+    const own = row("wix").getByLabel(/Date and time on/);
     await expect(own).toBeVisible();
     await own.fill(`${at.toISOString().slice(0, 10)}T18:30`);
-    await row("wix").getByRole("button", { name: "Send on Grace Stories" }).click();
-    await expect(row("wix")).toHaveAttribute("data-status", "queued");
-    await row("webflow").getByRole("button", { name: "Send on Grace Events" }).click();
-    await expect(row("webflow")).toHaveAttribute("data-status", "queued");
+    await saveChanges();
+    for (const platform of Object.keys(blogs) as (keyof typeof blogs)[]) await expect(row(platform)).toHaveAttribute("data-status", "queued");
     const deliveries = (await admin.query("select destination_id, mode, requested_at from blog_external_deliveries where tenant_id=$1", [tenant])).rows;
     const modeOf = (platform: string) => deliveries.find((d) => d.destination_id === destinations[platform])?.mode;
     expect([modeOf("wordpress"), modeOf("shopify"), modeOf("wix"), modeOf("webflow")]).toEqual(["same_time", "draft", "own_time", "draft"]);
@@ -216,43 +208,48 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     await expect(row("shopify").getByText("Draft", { exact: true }).first()).toBeVisible();
     await expect(row("wix").getByText("Published", { exact: true })).toBeVisible();
     await expect(row("webflow").getByText("Failed", { exact: true })).toBeVisible();
+    // A failed copy waits to be asked again.
+    await expect(row("webflow").getByRole("switch")).not.toBeChecked();
     await expect(row("wix").getByRole("link", { name: "Open copy on Grace Stories" })).toHaveAttribute("href", "https://stories.example.invalid/advent-hope");
-    // The copy is current: no update button until the article changes.
-    await expect(page.getByRole("button", { name: /^Update on / })).toHaveCount(0);
+    // The copy is current: nothing to send until the article changes.
+    await expect(section.getByText("Changes will be sent")).toHaveCount(0);
     await audit(page, "publish-statuses", openPublish);
 
-    // ---- The copy changed: "Update on <blog>" appears and queues an explicit update -------------------------------------
+    // ---- The copy changed: it goes with "Save changes", and only then ----------------------------------------------------
+    await page.keyboard.press("Escape");
     await step(page, "Settings and SEO").click();
     await page.getByLabel("Excerpt", { exact: true }).fill("Waiting with hope this Advent, together.");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Saved.").first()).toBeVisible();
-    await step(page, "Publish").click();
-    await expect(row("wix").getByRole("button", { name: "Update on Grace Stories" })).toBeVisible();
-    await expect(row("wordpress").getByRole("button", { name: "Update on Grace Journal" })).toBeVisible();
-    await expect(row("webflow").getByRole("button", { name: /^Update on / })).toHaveCount(0);
+    await openPublish();
+    await expect(row("wix")).toContainText("Changes will be sent");
+    await expect(row("wordpress")).toContainText("Changes will be sent");
     await admin.query("update blog_external_deliveries set status='changed_on_blog' where destination_id=$1", [destinations.shopify]);
     await page.reload();
     await openPublish();
     await expect(row("shopify").getByText("Changed on blog")).toBeVisible();
     await audit(page, "publish-update", openPublish);
-    await row("wix").getByRole("button", { name: "Update on Grace Stories" }).click();
+    await tapTargets(page);
+    // Left as it is when switched off.
+    await row("wordpress").getByRole("switch").click();
+    await expect(row("wordpress")).toContainText("Left as it is");
+    await saveChanges();
     await expect(row("wix")).toHaveAttribute("data-status", "queued");
+    await expect(row("wordpress")).toHaveAttribute("data-status", "scheduled_on_blog");
     const jobs = (await admin.query("select j.operation from blog_external_jobs j join blog_external_deliveries d on (d.tenant_id,d.id)=(j.tenant_id,j.delivery_id) where d.destination_id=$1 and j.finished_at is null", [destinations.wix])).rows;
     expect(jobs).toEqual([{ operation: "update" }]);
-    await tapTargets(page);
 
-    // ---- Harvest page off: saved with the article; the article keeps its schedule and copies ----------------------------
-    const harvestPage = page.getByRole("switch", { name: "Harvest blog page" });
-    await expect(harvestPage).toBeChecked();
-    await harvestPage.click();
-    await expect(harvestPage).not.toBeChecked();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved.").first()).toBeVisible();
+    // ---- "On your blog" off: saved with "Save changes"; the article keeps its schedule and copies --------------------------
+    const onBlog = page.getByRole("switch", { name: "On your blog" });
+    await expect(onBlog).toBeChecked();
+    await onBlog.click();
+    await expect(onBlog).not.toBeChecked();
+    // The WordPress copy still lags behind the article; it is left as it is here.
+    await row("wordpress").getByRole("switch").click();
+    await saveChanges();
     const stored = await (await page.request.get(`${blogApi}/posts/${created.id}`)).json() as { post: { harvestPage: boolean; status: string } };
     expect(stored.post).toMatchObject({ harvestPage: false, status: "scheduled" });
-    await page.reload();
-    await openPublish();
-    await expect(page.getByRole("switch", { name: "Harvest blog page" })).not.toBeChecked();
+    await expect(page.getByRole("switch", { name: "On your blog" })).not.toBeChecked();
     await expect(page.locator("[data-blog-destination]")).toHaveCount(4);
     await audit(page, "publish-harvest-page-off", openPublish);
 
