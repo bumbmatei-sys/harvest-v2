@@ -88,7 +88,8 @@ export function AdsLeads({ tenantId, initialTab }: { tenantId: string; initialTa
     <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
       {accounts.length > 1 && <NativeSelect value={account?.id ?? ""} onChange={(event) => { select(event.target.value); setLoaded(false); }} className="min-h-11 w-auto min-w-44 max-sm:w-full lg:min-h-9" aria-label={l("account.label")}>
         {accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</NativeSelect>}
-      {tab === "forms" ? <Button type="button" size="responsive" onClick={() => setCreating(true)} data-ads-new-form><Plus aria-hidden="true" />{t("forms.new")}</Button> : <>
+      {/* Nothing here can work without an ad account: the empty state below says what to do first. */}
+      {status === "ready" && !account ? null : tab === "forms" ? <Button type="button" size="responsive" onClick={() => setCreating(true)} data-ads-new-form><Plus aria-hidden="true" />{t("forms.new")}</Button> : <>
         <Button type="button" variant="outline" size="responsive" disabled={!accountId || busy === "sync"} onClick={() => void run("sync", () => api.syncLeads(accountId!), t("leads.refreshed"))}><RotateCw aria-hidden="true" />{t("leads.refresh")}</Button>
         <Button type="button" size="responsive" disabled={!accountId || unconverted === 0 || busy === "all"} onClick={() => void run("all", () => api.convertNewLeads(accountId!), t("leads.addedAll"))} data-ads-convert-all><UserPlus aria-hidden="true" />{t("leads.addAll", { count: unconverted })}</Button></>}
     </div>

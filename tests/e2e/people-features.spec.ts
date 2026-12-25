@@ -68,3 +68,29 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.screenshot({ path: `${dir}/people-features-direct-${width}.png` });
   });
 }
+
+// A switch is never turned off while it saves: the last choice is stored, also when the page is left at once.
+test("a people switch stays usable while it saves, and leaving at once keeps the last choice", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the settings pop-up ships with the unified menu");
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Riverside Chapel", audience: "church" } })).json()).tenantId as string;
+  const settings = `/workspaces/${tenant}/crm/people?settings=ministry/general`;
+  const toggle = page.locator('[data-settings-screen="ministry/general"]').getByRole("switch", { name: "Organizations" });
+  let release = () => {}, held = 0;
+  const gate = new Promise<void>((done) => { release = done; });
+  await page.route(`**/api/workspaces/${tenant}/people-features`, async (route) => { if (held++ === 0) await gate; await route.continue(); });
+  await page.goto(settings);
+  await toggle.click();
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  const last = page.waitForResponse((response) => response.url().endsWith("/people-features") && response.request().postDataJSON().organizations === true);
+  release();
+  await last;
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  await page.unroute(`**/api/workspaces/${tenant}/people-features`);
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+});

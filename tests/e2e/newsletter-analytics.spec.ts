@@ -58,13 +58,14 @@ test("analytics: empty state, aggregate figures, period, sort, small groups and 
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const base = `/workspaces/${tenant}/newsletter/analytics`;
 
-  // Empty: sending is off, so there is nothing to report. Tiles read zero and the empty state says why.
+  // Nothing sent yet: only the drawing and the way to write one; the figures come with the first sent newsletter.
   await page.goto(base);
   await expect(page.getByRole("heading", { name: "Analytics", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No sends yet" })).toBeVisible();
-  await expect(page.getByTestId("report-stat")).toHaveCount(7);
+  await expect(page.getByRole("link", { name: "New newsletter" })).toHaveAttribute("href", `/workspaces/${tenant}/newsletter/campaigns`);
+  await expect(page.getByTestId("report-stat")).toHaveCount(0);
   await expect(page.getByTestId("report-chart-daily")).toHaveCount(0);
-  await expect(page.getByTestId("analytics-footer")).toContainText("Link clicks are counted only when the owner turns it on");
+  await expect(page.getByTestId("analytics-footer")).toHaveCount(0);
   await page.screenshot({ path: `${evidence}/empty-desktop-light.png`, fullPage: true });
 
   // Nav: Analytics is the first Newsletter entry and is current; the Operations Campaigns entry (/campaigns) is not highlighted.

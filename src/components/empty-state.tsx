@@ -41,6 +41,6 @@ export function EmptyState({ icon: Icon, illustration, drawing, title, descripti
       <EmptyTitle className={compact ? "text-sm font-semibold" : "text-base font-semibold"} {...(headingLevel ? { role: "heading", "aria-level": headingLevel } : {})}>{title}</EmptyTitle>
       {description && <EmptyDescription>{description}</EmptyDescription>}
     </EmptyHeader>
-    {(action || secondary) && <EmptyContent data-density="comfortable" className="flex-row flex-wrap justify-center gap-2 [&_[data-button]]:text-sm max-lg:[&_[data-button]]:h-11">{action}{secondary}</EmptyContent>}
+    {(action || secondary) && <EmptyContent data-density="comfortable" className={cn("flex-row flex-wrap justify-center gap-2 [&_[data-button]]:text-sm max-lg:[&_[data-button]]:h-11", /* Under a drawing the buttons are round and stacked, each the full width, on a phone. */ (illustration || drawing) && "max-lg:flex-col max-lg:items-stretch max-lg:[&_[data-button]]:w-full max-lg:[&_[data-button]]:rounded-full")}>{action}{secondary}</EmptyContent>}
   </Empty>;
 }

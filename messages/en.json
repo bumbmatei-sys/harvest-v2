@@ -5529,7 +5529,8 @@
     "hoursBefore": "{count, plural, one {# hour before} other {# hours before}}",
     "minutesBefore": "{count, plural, one {# minute before} other {# minutes before}}",
     "calendar": "Calendar",
-    "change": "Change answer"
+    "change": "Change answer",
+    "from": "From {name}"
   },
   "PublicEvent": {
     "free": "Free",
@@ -10822,7 +10823,8 @@
     },
     "empty": {
       "title": "No sends yet",
-      "description": "Sending is off, so there is nothing to report. Figures appear here after the first campaign goes out."
+      "description": "Nothing was sent in this period.",
+      "action": "New newsletter"
     },
     "daily": {
       "title": "Daily activity",
@@ -12715,7 +12717,7 @@
     },
     "empty": {
       "noAccountsTitle": "No ad accounts yet",
-      "noAccounts": "Find the ad accounts reachable through your connected social accounts.",
+      "noAccounts": "Connect an account to start.",
       "find": "Find ad accounts",
       "finding": "Looking",
       "connect": "Connect social accounts",
