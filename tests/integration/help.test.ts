@@ -77,8 +77,8 @@ it("counts ten reports a day, three pictures a report, and one 'me too' a person
 });
 
 it("goes into the download and leaves with the account; fixed reports leave after twelve months", async () => {
-  const [{ v }] = await as<{ v: unknown }>(p.member, sql`select account_export() as v`).catch(() => [{ v: null }]);
-  if (v) expect(JSON.stringify(v)).toContain("Pages do not open");
+  const [{ v }] = await as<{ v: unknown }>(p.member, sql`select account_export() as v`);
+  expect(JSON.stringify(v)).toContain("Pages do not open");
   await f.admin.query("update help_reports set state='fixed', last_message_at=now()-interval '13 months' where user_id=$1", [p.owner]);
   expect((await f.admin.query("select help_purge() as n")).rows[0].n).toBe(1);
   expect((await f.admin.query("select count(*)::int as n from help_reports where user_id=$1", [p.owner])).rows[0].n).toBe(0);
