@@ -1,7 +1,10 @@
 import { latestBlogPosts, publicBioArticles } from "./blog";
 import { publicEventArt } from "./public-event-cover";
-import { publicMinistryEvent, publicMinistryEvents } from "./public-events";
+import { publicMinistryEvents } from "./public-events";
 import { eventsEnabled } from "./events";
+import { freeCatalogEnabled } from "./free-catalog-mode";
+import { publicCommunityPicture, publicCommunityPictureSrc } from "./community-pictures-public";
+import { getPublicCommunity } from "./community-joining";
 import { pickedEvents } from "../lib/bio-events";
 import { publicReportsEnabled } from "./public-reports-mode";
 import { blogEnabled } from "./blog-mode";
@@ -18,7 +21,7 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, bioClicks, bioMessages, bioPages, bioPageViews, ministryProfiles, catalogItems, communities, blogPosts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { isBrandTheme } from "../lib/theme-registry";
-import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttpsUrl, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
+import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttpsUrl, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, pickedCatalog, shownTabs, suggestHandle,
   type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock, factBlock, blockShown, type BioArticle, shownGiving } from "../lib/link-in-bio";
 import type { BioEventCard } from "../lib/link-in-bio";
 import type { GivingPublicMethod } from "../lib/ways-to-give";
@@ -405,11 +408,27 @@ export async function deleteBioMessage(db: Database, user: string, workspace: st
   });
 }
 
-/** What the owner may pick from: this ministry's communities and its currently published sign-up forms. */
-const bioArticle = (post: { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; readingMinutes: number }): BioArticle =>
-  ({ slug: post.slug, title: post.title, excerpt: post.excerpt, publishedAt: post.publishedAt, coverId: post.coverId, minutes: post.readingMinutes });
+async function communityCard(db: Database, slug: string) {
+  const [picture, page] = await Promise.all([publicCommunityPicture(db, slug).catch(() => null), getPublicCommunity(db, slug).catch(() => null)]);
+  return { picture: publicCommunityPictureSrc(slug, picture?.id), join: Boolean(page && (page.allowOpen || page.allowApply)) };
+}
+/** The course and product cards of a page (public columns only, decided in the database): a visitor's by handle, a page manager's by ministry. */
+async function catalogCards(db: Pick<Database, "execute">, handle: string | null, tenant: string | null, ids: string[] | null): Promise<BioCatalogCard[]> {
+  const list = ids?.length ? sql`array[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::uuid[]` : sql`null::uuid[]`;
+  const { rows: [row] } = await db.execute<{ items: BioCatalogCard[] }>(sql`select public.bio_public_catalog(${handle}, ${tenant}::uuid, ${list}) as items`);
+  return row?.items ?? [];
+}
+/** Everything listed, for the "See all" page; empty when the page is not published. */
+export async function publicBioCourses(db: Database, handle: string, env: Record<string, string | undefined> = process.env) {
+  if (!freeCatalogEnabled(env) || handleProblem(handle) !== null) return [];
+  return (await catalogCards(db, handle, null, null)).filter((card) => card.listed);
+}
 
-export type BioChoices = { /** The ministry's newest published articles (at most twelve) and the address of its article pages. */ articles?: BioArticle[]; blog?: string | null; /** This person may write articles. */ canWriteArticles?: boolean; /** The listed events that are not over, soonest first. */ events?: BioEventCard[]; /** This person may make events. */ canCreateEvents?: boolean; communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** Public pages show Report. */ reports?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
+/** What the owner may pick from: this ministry's communities and its currently published sign-up forms. */
+const bioArticle = (post: { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; readingMinutes: number; writer?: string | null }): BioArticle =>
+  ({ slug: post.slug, title: post.title, excerpt: post.excerpt, publishedAt: post.publishedAt, coverId: post.coverId, minutes: post.readingMinutes, writer: post.writer ?? undefined });
+
+export type BioChoices = { /** The ministry's newest published articles (at most twelve) and the address of its article pages. */ articles?: BioArticle[]; blog?: string | null; /** This person may write articles. */ canWriteArticles?: boolean; /** The listed events that are not over, soonest first. */ events?: BioEventCard[]; /** This person may make events. */ canCreateEvents?: boolean; /** The published courses and products a visitor could open, newest first. */ courses?: BioCatalogCard[]; /** This person may make courses. */ canCreateCourses?: boolean; communities: { id: string; name: string; status: string; slug?: string; tagline?: string | null; picture?: string | null; join?: boolean }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** Public pages show Report. */ reports?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
   /** 0134: the ministry's products and courses (any state; only published, not hidden ones reach visitors) and its live hosted forms other than sign-ups. */
   catalog?: { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; state: string; visibility: string }[]; forms?: { slug: string; title: string }[];
   /** Forms never published yet, which the builder can put on the page; whether this person may make forms, and whether a form can go live here. */
@@ -420,7 +439,7 @@ export type BioChoices = { /** The ministry's newest published articles (at most
 export async function bioChoices(db: Database, user: string, workspace: string): Promise<BioChoices> {
   requireLinkInBioEnabled();
   const choices = await withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId, role) => {
-    const list = await tx.select({ id: communities.id, name: communities.name, status: communities.status }).from(communities).where(eq(communities.tenantId, tenantId)).orderBy(communities.name);
+    const list = await tx.select({ id: communities.id, name: communities.name, status: communities.status, slug: communities.slug, tagline: communities.tagline }).from(communities).where(eq(communities.tenantId, tenantId)).orderBy(communities.name);
     const { rows } = await tx.execute<{ slug: string; title: string }>(sql`
       select a.slug, coalesce(nullif(p.definition->>'title', ''), f.name) as title from crm_form_addresses a
       join forms f on f.tenant_id = a.tenant_id and f.id = a.form_id and f.archived_at is null
@@ -458,7 +477,8 @@ export async function bioChoices(db: Database, user: string, workspace: string):
     const blocks = bioDefinitionSchema.safeParse(own?.draft).data?.blocks ?? [];
     const chosen = blocks.flatMap((block) => (block.type === "articles" ? block.slugs : []));
     const events = eventsEnabled() ? (await tx.execute<{ events: BioEventCard[] }>(sql`select public.bio_listed_events(${tenantId}::uuid) as events`)).rows[0].events : [];
-    return { chosen, events, canCreateEvents: eventsEnabled() && can(role, "communities:manage"), canWriteArticles: blogEnabled() && can(role, "blog:manage"), communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), reports: publicReportsEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
+    const courses = freeCatalogEnabled() ? await catalogCards(tx, null, tenantId, null) : [];
+    return { chosen, events, courses, canCreateCourses: freeCatalogEnabled() && can(role, "catalog:manage"), canCreateEvents: eventsEnabled() && can(role, "communities:manage"), canWriteArticles: blogEnabled() && can(role, "blog:manage"), communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), reports: publicReportsEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
   });
   // Read once that transaction has given its connection back: the published-only reader opens its own.
   const { chosen, ...rest } = choices, tenant = uuid.parse(workspace);
@@ -466,7 +486,8 @@ export async function bioChoices(db: Database, user: string, workspace: string):
   // A chosen article older than the newest twelve still shows its title and preview.
   const older = [...new Set(chosen)].filter((slug) => !published.some((post) => post.slug === slug));
   for (let from = 0; from < older.length; from += blogLimits.latest) published.push(...await latestBlogPosts(db, tenant, { slugs: older.slice(from, from + blogLimits.latest) }));
-  return { ...rest, articles: published.map(bioArticle), blog: published[0]?.handle ?? null };
+  const cards = await Promise.all(rest.communities.map(async (community) => ({ ...community, ...(community.status === "published" && community.slug ? await communityCard(db, community.slug) : {}) })));
+  return { ...rest, communities: cards, articles: published.map(bioArticle), blog: published[0]?.handle ?? null };
 }
 
 /** "Choose": every published article of the ministry whose title has these words, newest first, at most twelve. */
@@ -505,16 +526,26 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
   // Listed events that are not over, read now; a chosen one that ended or was taken off the page leaves by itself.
   const wantsEvents = definition.blocks.some((block) => block.type === "events" && !block.hidden);
   const listed: BioEventCard[] = wantsEvents ? (await publicMinistryEvents(db, handle, env)).map(({ slug, title, startsAt, timeZone, online, location, repeats }) => ({ slug, title, startsAt, timeZone, online, location, repeats })) : [];
-  // A chosen date of a repeating event that is over (or is not its next one) stands for the series' next date.
+  // A chosen date of a repeating event that is over, cancelled or not its next one stands for the series' next date.
   const unlisted = new Set(definition.blocks.flatMap((block) => (block.type === "events" && !block.hidden && block.mode === "chosen" ? block.slugs : [])).filter((slug) => !listed.some((event) => event.slug === slug)));
-  for (const slug of unlisted) {
-    const dates = (await publicMinistryEvent(db, handle, slug, env))?.dates;
-    const next = listed.find((event) => dates?.some((date) => date.slug === event.slug));
-    if (next) (next.was ??= []).push(slug);
+  if (unlisted.size) {
+    const { rows: [row] } = await db.execute<{ next: Record<string, string> }>(sql`select public.bio_public_event_follow(${handle}, array[${sql.join([...unlisted].map((slug) => sql`${slug}`), sql`, `)}]::text[]) as next`);
+    for (const [slug, next] of Object.entries(row?.next ?? {})) {
+      const event = listed.find((item) => item.slug === next);
+      if (event) (event.was ??= []).push(slug);
+    }
   }
   for (const event of new Set(definition.blocks.flatMap((block) => (block.type === "events" && !block.hidden ? pickedEvents(block, listed) : [])))) {
     event.cover = (await publicEventArt(db, handle, event.slug).catch(() => null))?.hasCover ?? false;
   }
+  // A community card carries what its own public page shows a signed-out visitor: the picture, and Join only where one can ask.
+  const communityFacts = new Map(await Promise.all(definition.blocks.flatMap((block) => {
+    const card = block.type === "community" && !block.hidden ? row.result!.communities[block.communityId] : undefined;
+    return card ? [communityCard(db, card.slug).then((found) => [card.slug, found] as const)] : [];
+  })));
+  // The newer courses blocks read their cards now; an item that is unpublished or closed to visitors leaves by itself.
+  const courseIds = definition.blocks.flatMap((block) => (block.type === "catalog" && block.mode && !block.hidden ? [block] : []));
+  const courses = courseIds.length && freeCatalogEnabled(env) ? await catalogCards(db, handle, null, courseIds.flatMap((block) => block.itemIds)) : [];
   // Only published articles, read now: a new one follows "latest" and an unpublished or deleted one is gone without publishing the page again.
   const articles = new Map(await Promise.all(definition.blocks.flatMap((block) => block.type === "articles" && !block.hidden
     ? [publicBioArticles(db, handle, block.mode === "chosen" ? block.slugs : null).then((found) => [block.id, found] as const)] : [])));
@@ -523,11 +554,15 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
     switch (block.type) {
       case "link": return [{ type: "link", id: block.id, label: block.label, url: block.url, icon: block.icon }];
       case "event": return [{ type: "event", id: block.id, title: block.title, when: block.when, url: block.url }];
-      case "community": { const card = row.result!.communities[block.communityId]; return card ? [{ type: "community", id: block.id, name: card.name, tagline: card.tagline, slug: card.slug }] : []; }
+      case "community": { const card = row.result!.communities[block.communityId]; return card ? [{ type: "community", id: block.id, name: card.name, tagline: card.tagline, slug: card.slug, ...communityFacts.get(card.slug) }] : []; }
       case "newsletter": return row.result!.signups.includes(block.slug) ? [{ type: "newsletter", id: block.id, slug: block.slug }] : [];
       case "message": return messages ? [{ type: "message", id: block.id, title: block.title }] : [];
       case "giving": { const methods = shownGiving(giving, block.off); return methods.length ? [{ type: "giving", id: block.id, title: block.title, look: block.look, methods }] : []; }
       case "catalog": case "files": {
+        if (block.type === "catalog" && block.mode) {
+          const picked = pickedCatalog(block, courses);
+          return picked.items.length ? [{ type: block.type, id: block.id, title: block.title, ...picked }] : [];
+        }
         // A file row is a download product; a course is never listed under PDFs and ebooks.
         const items = block.itemIds.flatMap((id) => { const card = row.result!.catalog?.[id]; return card && (block.type === "catalog" || card.kind === "download") ? [{ id, ...card }] : []; });
         return items.length ? [{ type: block.type, id: block.id, title: block.title, items }] : [];

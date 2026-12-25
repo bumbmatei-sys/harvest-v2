@@ -2237,3 +2237,7 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 ## Public sheet header (public page drawings, 24 Dec 2026)
 
 `src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.
+
+## Courses and products block, community card (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.

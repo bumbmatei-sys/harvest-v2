@@ -65,6 +65,7 @@ The website and the public pages share an address but are two separate programs.
 Rules for the app change:
 
 - On the website address the app answers only public `/@handle` pages, what those pages need to display, and their visitor actions: message, report, click count and newsletter sign-up. Sign-up uses `/api/f/{slug}` and its submit address, outside `/@`; it needs its own route or a path under `/@handle`. Everything else is refused there, including sign-in, `/api/auth` and every ministry or account page.
+- The public lists under a page are part of it: `/@handle/events` and `/@handle/courses`. They are pages only, with no visitor action. These words sit under a handle, so they collide with no handle or article address.
 - Each of those actions accepts the website address by its own exception. The shared `verifyOrigin` and the check in `src/proxy.ts` stay as strict as they are for everything else.
 - Links from these pages to forms, communities, products, files, sign-in and Follow carry the app's full address. Without a host they would open the website's "not found".
 - The app's service worker (`/sw.js`) and app manifest are never registered on the website address; they would take over the website.

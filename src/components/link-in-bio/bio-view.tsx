@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarDays, ClipboardList, ExternalLink, Link2, Play, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, ExternalLink, Link2, Play } from "lucide-react";
 import { CardRow, CardRows, RowIcon } from "@/components/cards/rows";
 import { Button } from "@/components/ui/button";
 import { useAppBase } from "@/components/public-ministry/app-base";
@@ -18,6 +18,7 @@ import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import { BioArticles } from "@/components/link-in-bio/blocks/bio-articles";
 import { BioEvents } from "@/components/link-in-bio/blocks/bio-events";
 import { BioCatalog } from "@/components/link-in-bio/blocks/bio-catalog";
+import { BioCommunity } from "@/components/link-in-bio/blocks/bio-community";
 import { BioAbout, BioText, BioServices } from "@/components/link-in-bio/blocks/bio-facts";
 import { BioPlaces, BioReach } from "@/components/link-in-bio/blocks/bio-places";
 import { BioContact } from "@/components/link-in-bio/blocks/bio-contact";
@@ -34,7 +35,7 @@ const host = (url: string) => { try { return new URL(url).hostname.replace(/^www
 function beacon(handle: string, block: string) {
   try { void fetch(`/@${encodeURIComponent(handle)}/click`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block }) }).catch(() => undefined); } catch { /* A click is never blocked by counting. */ }
 }
-const linkTypes = new Set<BioViewBlock["type"]>(["link", "event", "community", "form"]);
+const linkTypes = new Set<BioViewBlock["type"]>(["link", "event", "form"]);
 const wideTypes = new Set<BioViewBlock["type"]>(["articles", "catalog", "events", "files", "gallery"]);
 const besideTypes = new Set<BioViewBlock["type"]>(["services", "locations", "location", "contacts", "contact"]);
 /** Blocks in the owner's order, with neighbouring link rows grouped into one bordered list; `feature` is drawn as a card of its own. */
@@ -81,8 +82,6 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       title={<>{item.title}{opens}</>} line={<><span className="sr-only">{t("eventLabel")} </span>{item.when}</>} link={{ href: item.url, ...away, ...counted }} />;
     if (item.type === "form") return <CardRow key={item.id} extra={extra} level={2} lead={<RowIcon icon={ClipboardList} tone="green" />}
       title={item.title} link={{ href: `${app}/f/${item.slug}`, ...counted }} />;
-    if (item.type === "community") return <CardRow key={item.id} extra={extra} level={2} lead={<RowIcon icon={Users} tone="violet" />}
-      title={<><span className="sr-only">{t("communityLabel")} </span>{item.name}</>} line={item.tagline} link={{ href: `${app}/communities/${item.slug}`, ...counted }} />;
     return null;
   }
   const open = (id: string) => preview ? inert.onClick : () => beacon(handle, id);
@@ -92,8 +91,9 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
         link={{ href: item.url, target: "_blank", rel: "nofollow noopener noreferrer ugc", ...inert, onClick: open(item.id) }} />;
       case "newsletter": return preview ? <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{t("newsletterPlaceholder")}</div> : <HostedSignup slug={item.slug} endpoint={app ? `/@${encodeURIComponent(handle)}/signup/${encodeURIComponent(item.slug)}` : undefined} />;
       case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} />;
+      case "community": return <BioCommunity name={item.name} tagline={item.tagline} slug={item.slug} picture={item.picture} join={item.join} preview={preview} onOpen={open(item.id)} />;
       case "giving": return <div data-form-look="" data-accent-action="" data-bio-giving=""><WaysToGive methods={item.methods} look={item.look} title={item.title} ministryName={view.ministryName} inert={preview} /></div>;
-      case "catalog": return <BioCatalog title={item.title} items={item.items} preview={preview} onOpen={open(item.id)} />;
+      case "catalog": return <BioCatalog title={item.title} items={item.items} seeAll={item.seeAll} handle={handle} preview={preview} onOpen={open(item.id)} />;
       case "files": return <BioFileList title={item.title} items={item.items} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "video": return <section aria-label={item.title || t("videoLabel")} className="overflow-hidden rounded-2xl bg-card shadow-soft" data-bio-video="" onClickCapture={preview ? (event) => event.preventDefault() : () => beacon(handle, item.id)}>
         {preview ? <div className="flex aspect-video items-center justify-center bg-muted text-sm text-muted-foreground">{t("videoLabel")}</div> : <LessonVideoPlayer video={item.video} title={item.title || view.name} caption={item.title ? <h2 className="px-4 pt-3 text-base font-semibold break-words">{item.title}</h2> : undefined} />}
