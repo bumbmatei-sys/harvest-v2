@@ -1,5 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { directAddAllowed } from "../../src/server/access";
+import { syntheticInvitationSink } from "../../src/server/campaign-wizard-invitations";
+import { syntheticMinistryPayments } from "../../src/server/ministry-payments/provider";
+import { syntheticServingSink } from "../../src/server/serving";
 import { demoSeedTarget } from "../../scripts/demo-ministry-gate";
 import { qaPreviewDatabases, qaSeedDatabaseUrl } from "../../src/server/qa-database-allowlist";
 import { readSyntheticConnections } from "../../src/server/webhooks/synthetic";
@@ -74,5 +81,45 @@ describe("synthetic webhooks", () => {
   });
   it.each([...productionLike.filter((change) => !("DATABASE_URL" in change)), { HARVEST_ENV: "staging" }])("are refused under %o", (change) => {
     expect(readSyntheticConnections({ ...configured, ...change })).toEqual([]);
+  });
+});
+
+// The three other doors only a test server has: the local test mailbox, adding a member without an invitation, and pretend payments.
+describe("test-only doors are shut on a production build", () => {
+  const mail = { to: "someone@example.test", url: "http://127.0.0.1/x" };
+  const box = async () => join(await mkdtemp(join(tmpdir(), "u01-box-")), "mail.jsonl");
+  const written = (path: string) => readFile(path, "utf8").catch(() => null);
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([["serving", syntheticServingSink], ["project team", syntheticInvitationSink]] as const)("the %s invitation test mailbox takes mail on a test server and nothing on a production build", async (kind, sink) => {
+    const path = await box(), file = `${path}.${kind === "serving" ? "serving-invitations" : "campaign-invitations"}`;
+    vi.stubEnv("HARVEST_E2E_MAILBOX", path);
+    vi.stubEnv("NODE_ENV", "production");
+    await sink(mail as never);
+    expect(await written(file)).toBeNull();
+    vi.stubEnv("NODE_ENV", "test");
+    await sink(mail as never);
+    expect(await written(file)).toContain(mail.to);
+  });
+  it("adding a member directly is allowed on a test server with a test mailbox only", () => {
+    vi.stubEnv("HARVEST_E2E_MAILBOX", "/tmp/u01-box");
+    vi.stubEnv("NODE_ENV", "test");
+    expect(directAddAllowed()).toBe(true);
+    vi.stubEnv("NODE_ENV", "production");
+    expect(directAddAllowed()).toBe(false);
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("HARVEST_E2E_MAILBOX", "");
+    expect(directAddAllowed()).toBe(false);
+  });
+  it("pretend payments need their switch and are off on a production or staging build", () => {
+    vi.stubEnv("HARVEST_SYNTHETIC_MINISTRY_PAYMENTS", "1");
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("HARVEST_ENV", "test");
+    expect(syntheticMinistryPayments()).toBe(true);
+    vi.stubEnv("NODE_ENV", "production");
+    expect(syntheticMinistryPayments()).toBe(false);
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("HARVEST_ENV", "staging");
+    expect(syntheticMinistryPayments()).toBe(false);
   });
 });
