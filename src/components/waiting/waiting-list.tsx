@@ -38,7 +38,7 @@ export function WaitingList({ tenantId, rows, kind, tabs }: { tenantId: string; 
         <InitialsCircle name={row.name ?? "?"}>{row.name ? undefined : <User aria-hidden="true" className="size-4" />}</InitialsCircle>
         <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{row.name ?? t("unnamed")}</span>
           {/* What was asked may be cut short; the day never is. */}
-          <span className="flex text-xs text-muted-foreground">{about(row) ? <><span className="truncate">{about(row)}</span><span className="shrink-0 whitespace-pre">{t("thenSince", { date: row.when })}</span></>
+          <span className="flex text-xs text-muted-foreground">{about(row) ? <><span className="truncate">{t("aboutThen", { about: about(row) })}</span><span className="shrink-0 whitespace-pre">{t("thenSince", { date: row.when })}</span></>
             : <span>{t("since", { date: row.when })}</span>}</span></span>
         <Badge variant="secondary" className="shrink-0 lg:w-24 lg:justify-center">{t(`kinds.${row.kind}`)}</Badge>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground max-lg:hidden" />

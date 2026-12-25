@@ -19989,7 +19989,8 @@
     "filter": "Filter",
     "all": "All",
     "since": "Since {date}",
-    "thenSince": ", since {date}",
+    "aboutThen": "{about},",
+    "thenSince": " since {date}",
     "emptyKind": "Nothing of this kind is waiting",
     "showAll": "Show all",
     "roles": {
