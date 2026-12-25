@@ -66,6 +66,9 @@ type Context = {
   track?: (url: string) => string;
   /** Adds the footer line saying the ministry counts link clicks. */
   clicksCounted?: boolean;
+  /** The day the email is dated with, and the campaign's or ministry's time zone to write it in. */
+  sentOn?: Date;
+  timeZone?: string;
 };
 
 export function renderNewsletter(definition: unknown, context: Context) {

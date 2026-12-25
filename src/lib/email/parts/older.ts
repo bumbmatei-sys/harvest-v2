@@ -77,8 +77,8 @@ export const event = definePart(z.object({ ...base, type: z.literal("event"), ti
   summary: (block) => block.title,
   links: (block) => [{ label: block.buttonLabel, url: block.buttonUrl }],
   render(block, kit) {
-    const detail = [block.time, block.location].filter((value) => value.trim()).join(", "), btn = kit.button(block.buttonLabel, block.buttonUrl);
-    const list = block.title.trim() || detail ? kit.rows([{ front: "date", day: block.date, title: block.title, detail }], false) : empty;
+    const detail = [block.time, block.location].filter((value) => value.trim()).join(", "), btn = kit.button(block.buttonLabel, block.buttonUrl, "center", true);
+    const list = block.title.trim() || block.date.trim() || detail ? kit.rows([{ front: "date", day: block.date, title: block.title, detail }], false) : empty;
     if (!list.html && !btn.html) return empty;
     return { html: list.html + (btn.html ? kit.fullRow(`<div style="padding:0 0 14px">${btn.html}</div>`) : ""), text: [list.text, btn.text].filter(Boolean).join("\n") };
   },

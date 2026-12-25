@@ -16,7 +16,7 @@ export const header = definePart(z.object({ ...base, type: z.literal("header"), 
     const initials = kit.initials(title);
     const mark = logo ? `<img src="${kit.esc(logo)}" alt="" height="36" style="display:block;height:36px;width:auto;border:0;border-radius:10px">`
       : block.showLogo && initials ? kit.circle(36, seen(deep(kit.primary), K.defaultCanvas), onColor(seen(deep(kit.primary), K.defaultCanvas)), initials, "em-mark") : "";
-    const day = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(kit.sentOn);
+    const day = kit.sentDay;
     // Beside its logo or initials the name is in ink, as drawn; without a mark it carries the ministry's colour itself.
     const name = `<span class="${mark ? "em-ink" : "em-brand"}" style="font-family:${kit.font};font-size:16px;font-weight:600;letter-spacing:-0.01em;color:${mark ? kit.bgInk : kit.bgColorText};overflow-wrap:anywhere">${kit.esc(title)}</span>`;
     const cells = block.align === "center"
