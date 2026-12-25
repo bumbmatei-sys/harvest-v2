@@ -27,7 +27,7 @@ const badgeTone = defineStatusTones({ waiting: "warning", sent: "success", confl
  * and Scan pass. Works offline for the people already on screen; their actions wait on the device until the connection is back.
  */
 export function CheckInView({ tenantId, eventId, userId }: { tenantId: string; eventId: string; userId: string }) {
-  const t = useTranslations("CheckIn");
+  const t = useTranslations("CheckIn"), events = useTranslations("Events");
   const state = useCheckIn({ tenantId, eventId, userId });
   const [scan, setScan] = useState(false), [showWaiting, setShowWaiting] = useState(false);
   const [later, setLater] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function CheckInView({ tenantId, eventId, userId }: { tenantId: string; e
         <p className="text-sm text-muted-foreground" aria-live="polite" data-checkin-counts="">{state.counts ? t("counts", state.counts) : " "}</p>
       </div>
       <Indicator>
-        <Button type="button" className="min-h-11 lg:min-h-9" aria-label={state.waiting > 0 ? t("scanWaiting", { count: state.waiting }) : undefined} onClick={() => setScan(true)}>
+        <Button type="button" className="min-h-11 rounded-full lg:min-h-9" aria-label={state.waiting > 0 ? t("scanWaiting", { count: state.waiting }) : undefined} onClick={() => setScan(true)}>
           <ScanQrCode aria-hidden="true" />{t("scan")}
         </Button>
         <IndicatorBadge count={state.waiting} tone="warning" aria-hidden="true" data-testid="waiting-indicator" />
@@ -66,21 +66,26 @@ export function CheckInView({ tenantId, eventId, userId }: { tenantId: string; e
     {state.rows.length > 0 && <ItemGroup aria-label={t("title")} className="gap-0 rounded-xl border bg-card px-4 shadow-soft has-data-[size=sm]:gap-0">
       {state.rows.map(({ record, checkedIn, badge, busy, error }) => {
         const name = record.name || t("unnamed");
+        // At the door only someone who is going is checked in; anyone else is shown with their answer, as under Responses.
+        const coming = record.rsvp === "going" && record.eligible !== false;
         return <Item key={record.userId} role="listitem" size="sm" className="rounded-none border-x-0 border-t-0 border-b-border px-0 last:border-b-0" data-person={record.userId}>
           <ItemMedia><UserAvatar name={name} /></ItemMedia>
           <ItemContent className="min-w-0">
             <ItemTitle className="max-w-full truncate">{name}</ItemTitle>
+            {!coming && !checkedIn && <ItemDescription className="text-xs">{record.eligible !== false ? events(`rsvp.${record.rsvp}`) : events("seatLapsed")}</ItemDescription>}
             {(badge || error) && <ItemDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               {badge && <StatusBadge tone={badgeTone(badge)} label={t(`badge.${badge}`)} />}
               {error && <span className="text-destructive">{t(`errors.${error}`)}</span>}
             </ItemDescription>}
           </ItemContent>
           <ItemActions>
-            <Button type="button" variant={checkedIn ? "secondary" : "default"} className="min-h-11 min-w-28 lg:min-h-9" aria-pressed={checkedIn}
+            {!coming && !checkedIn ? record.eligible !== false && <Button type="button" variant="outline" className="min-h-11 min-w-28 rounded-full lg:min-h-9" disabled={!state.online} aria-disabled={busy || undefined}
+              aria-label={t("markGoingName", { name })} onClick={() => { if (!busy) void state.markGoing(record); }}>{busy ? <Spinner decorative size="sm" /> : null}{t("markGoing")}</Button>
+            : <Button type="button" variant={checkedIn ? "secondary" : "default"} className="min-h-11 min-w-28 rounded-full lg:min-h-9" aria-pressed={checkedIn}
               aria-label={checkedIn ? t("undoName", { name }) : t("checkInName", { name })} aria-disabled={busy || undefined}
               onClick={() => { if (!busy) void state.act({ record }, checkedIn ? "undo" : "check_in"); }}>
               {busy ? <Spinner decorative size="sm" /> : checkedIn ? <Check aria-hidden="true" /> : null}{t(checkedIn ? "checkedIn" : "checkIn")}
-            </Button>
+            </Button>}
           </ItemActions>
         </Item>;
       })}

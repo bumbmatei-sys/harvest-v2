@@ -17,7 +17,7 @@ export { eventsEnabled } from "./events-mode";
 const rsvpState = z.enum(["going", "maybe", "not_going", "waitlisted"]);
 type State = z.infer<typeof rsvpState>;
 type EventRecord = CalendarEvent & { timeZone: string; capacity: number | null; available: number | null; rsvp: State | null; rsvpVersion: number; canClaimSeat: boolean; reminderMinutes: number | null; location: string | null; waitlistEnabled: boolean; joinWindowMinutes?: number | null; coverFileId: string | null };
-type RosterEntry = { userId: string; state: State; eligible: boolean };
+type RosterEntry = { userId: string; name: string | null; state: State; eligible: boolean };
 type ReminderCandidate = { userId: string; eventVersion: number; rsvpVersion: number; dueAt: string };
 type Action = "list" | "get" | "save" | "publish" | "cancel" | "rsvp" | "join" | "preview_join" | "roster" | "reminder_candidates" | "link_community" | "unlink_community";
 type EventResponse<T> = { outcome: "ok"; data: T } | { outcome: "not_found" | "conflict" | "invalid" | "full" };
@@ -303,7 +303,7 @@ function eventCheckinsEnabled() {
   return eventsEnabled() && checkinScreenEnabled(env);
 }
 
-async function operateCheckin<T>(db: Database, user: string, tenantId: string, id: string, action: "list" | "apply" | "pass", input: object = {}) {
+async function operateCheckin<T>(db: Database, user: string, tenantId: string, id: string, action: "list" | "apply" | "pass" | "going", input: object = {}) {
   const tenant = uuid.safeParse(tenantId), event = uuid.safeParse(id);
   if (!eventCheckinsEnabled() || !tenant.success || !event.success) {
     throw new AccessError(404, message("Errors.communityNotFound"));
@@ -320,6 +320,12 @@ export async function listEventCheckins(db: Database, user: string, tenantId: st
     q: z.string().trim().max(255).refine(plainText).nullable().parse(q),
   };
   return resultData(await operateCheckin<EventResponse<CheckInPage>>(db, user, tenantId, id, "list", input));
+}
+
+/** Someone who did not say they were coming is at the door: they are marked as going, then checked in as anyone else. */
+export async function markEventGoing(db: Database, user: string, tenantId: string, id: string, body: unknown) {
+  const input = z.object({ userId: uuid }).strict().parse(body);
+  return resultData(await operateCheckin<EventResponse<{ record: unknown }>>(db, user, tenantId, id, "going", input));
 }
 
 export async function getEventCheckinPass(db: Database, user: string, tenantId: string, id: string) {

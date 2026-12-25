@@ -2402,6 +2402,13 @@
       "when": 1798206291006,
       "tag": "0374_first_week_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 424,
+      "version": "7",
+      "when": 1798219916893,
+      "tag": "0424_event_guest_list",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { notify } from "@/lib/toast";
-import { listCheckIns, retryable, sendCheckIn } from "@/lib/event-checkin/client";
+import { listCheckIns, retryable, sendCheckIn, sendGoing } from "@/lib/event-checkin/client";
 import { matchesAction, type CheckInAction, type CheckInRecord, type CheckInRejection, type CheckInRequest, type SendOutcome } from "@/lib/event-checkin/contract";
 import { backoff, deviceTime, flushQueue, memoryStore, openQueue, pendingConflicts, pickConflict, type CheckInQueue, type PendingConflict, type QueuedAction } from "@/lib/event-checkin/queue";
 import { idbStore } from "@/lib/event-checkin/idb-store";
@@ -146,6 +146,16 @@ export function useCheckIn({ tenantId, eventId, userId }: { tenantId: string; ev
       baseVersion: record?.version ?? 0, occurredAt: deviceTime(), name: record?.name ?? "", state: "waiting", attempts: 0, queuedAt: Date.now() });
   }, [eventId, send]);
 
+  /** "Mark as going" needs the server: the list and the count are read again from it. */
+  const going = useCallback(async (record: CheckInRecord) => {
+    setSending((value) => new Set(value).add(record.userId));
+    const fresh = await sendGoing(tenantId, eventId, record.userId);
+    setSending((value) => { const next = new Set(value); next.delete(record.userId); return next; });
+    if (!fresh) { notify.error(t("markGoingFailed")); return; }
+    applyRecord(fresh);
+    await refreshLive();
+  }, [applyRecord, eventId, refreshLive, t, tenantId]);
+
   const [chosen, setChosen] = useState<string | null>(null);
   const conflict = useMemo(() => pickConflict(pendingConflicts(memoryConflicts, entries), chosen), [chosen, entries, memoryConflicts]);
 
@@ -214,5 +224,5 @@ export function useCheckIn({ tenantId, eventId, userId }: { tenantId: string; ev
     return { ...counts, checkedIn: Math.max(0, counts.checkedIn + delta) };
   }, [counts, entries, records]);
 
-  return { rows: view, counts: shownCounts, cursor, query, setQuery, load, online, entries, waiting, conflict, choose: setChosen, act, resolve, discard, retry, reload, loadMore };
+  return { rows: view, counts: shownCounts, cursor, query, setQuery, load, online, entries, waiting, conflict, choose: setChosen, act, resolve, discard, retry, reload, loadMore, markGoing: going };
 }

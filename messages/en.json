@@ -5665,7 +5665,7 @@
     "seatLapsed": "Lapsed",
     "rosterEmpty": "No responses yet",
     "rosterNext": "Next page",
-    "unnamed": "Unnamed member",
+    "unnamed": "No name",
     "previewTime": "{range}, {zone}",
     "joinPlaceholder": "https://",
     "cover": {
@@ -16918,7 +16918,7 @@
     "alreadyCheckedIn": "Already checked in.",
     "passCheckedIn": "{name} checked in.",
     "passCheckedInUnnamed": "Pass checked in.",
-    "unnamed": "Unnamed",
+    "unnamed": "No name",
     "myPass": "My pass",
     "passTitle": "Your pass",
     "passValid": "Valid until {time}",
@@ -16928,7 +16928,10 @@
     "choose": "Choose",
     "chooseName": "Choose a version for {name}",
     "offlineWaiting": "Offline · {count, plural, one {# waiting to send} other {# waiting to send}}",
-    "actionAt": "{action} · {time}"
+    "actionAt": "{action} · {time}",
+    "markGoing": "Mark as going",
+    "markGoingName": "Mark {name} as going",
+    "markGoingFailed": "That did not save. Try again."
   },
   "SignOutConfirm": {
     "title": "{count, plural, one {# check-in hasn't been sent yet. Sign out anyway?} other {# check-ins haven't been sent yet. Sign out anyway?}}",

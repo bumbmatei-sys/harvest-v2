@@ -14,6 +14,8 @@ export const checkInRecord = z.object({
   userId: z.string().min(1).max(64),
   name: z.string().max(400),
   rsvp: z.enum(rsvpStates),
+  /** False only for a member who lost access to the event since answering. */
+  eligible: z.boolean().optional(),
   checkedIn: z.boolean(),
   checkedInAt: z.string().max(64).nullable(),
   method: z.enum(["tap", "qr"]).nullable(),

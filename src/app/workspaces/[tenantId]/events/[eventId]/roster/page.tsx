@@ -5,7 +5,6 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { getEvent, eventRoster } from "@/server/events";
-import { listCommunities, listCommunityMembers } from "@/server/communities";
 import { orNotFound, requireEvents } from "@/server/event-page";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
@@ -23,7 +22,7 @@ import type { EventItem } from "@/lib/event-view";
 
 type Props = { params: Promise<{ tenantId: string; eventId: string }>; searchParams: Promise<{ after?: string; view?: string }> };
 
-// C14: who responded, for owners and admins. The server returns ids, responses and whether the seat is still valid; names come from the communities' member lists.
+// C14: who responded, for owners and admins: each person's name, response and whether the seat is still theirs, members and public guests alike.
 export default async function EventRosterPage({ params, searchParams }: Props) {
   requireEvents();
   const session = await pageSession(), { tenantId, eventId } = await params, { after, view } = await searchParams;
@@ -32,15 +31,13 @@ export default async function EventRosterPage({ params, searchParams }: Props) {
   if (!workspace || !can(workspace.role, "communities:manage")) return <AccessState />;
   const event = await orNotFound(getEvent(db, session.user.id, tenantId, eventId)) as EventItem;
   const entries = await orNotFound(eventRoster(db, session.user.id, tenantId, eventId, after && after.length <= 255 ? after : null));
-  const names = new Map<string, string>();
-  for (const community of await listCommunities(db, session.user.id, tenantId)) for (const member of await listCommunityMembers(db, session.user.id, tenantId, community.id)) if (member.name.trim()) names.set(member.userId, member.name);
   const t = await getTranslations("Events"), back = `/workspaces/${tenantId}/events/${eventId}`;
   const next = entries.length === 100 ? `${back}/roster?after=${encodeURIComponent(entries[99].userId)}` : null;
   // The event's public address, when it is listed on a published ministry page.
   const listed = await getEventPublicPage(db, session.user.id, tenantId, eventId).catch(() => null);
   const bio = listed?.listed && listed.slug ? await ministryIdentity(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
   const url = event.status === "published" && listed?.slug && bio?.status === "published" ? `${bioLink(bio.handle)}/events/${encodeURIComponent(listed.slug)}` : null;
-  const table = <RosterTable entries={entries.map((entry) => ({ ...entry, name: names.get(entry.userId) ?? "" }))} next={next}
+  const table = <RosterTable entries={entries.map((entry) => ({ ...entry, name: entry.name?.trim() ?? "" }))} next={next}
     share={event.status === "published" ? <ShareEvent url={url} listHref={`${back}/edit?do=share`} title={event.title} /> : undefined} />;
   return <div className="min-w-0 space-y-4" data-builder-screen="">
     {/* Phone: the shared band, the title in the middle and the event under it. */}
