@@ -1,3 +1,4 @@
+import { FILE_MIME_TYPES } from "../lib/files";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
@@ -267,7 +268,7 @@ export async function changeOwnServing(db: Database, userId: string, raw: unknow
 }
 
 export type VolunteerService = { title: string; startsAt: string; arriveMinutes: number | null; timeZone: string;
-  parts: { kind: "song" | "reading" | "message" | "prayer" | "other"; title: string; minutes: number; who: string; songKey: string | null; note: string; mine: boolean }[];
+  parts: { kind: "song" | "reading" | "message" | "prayer" | "other"; title: string; minutes: number; who: string; songKey: string | null; note: string; mine: boolean; /** Sheet music or slides shared with the team, read in Harvest. */ file: { name: string; mime: string; position: number } | null }[];
   /** The reader's own coming shifts in this service, to answer here. */
   shifts: { slotId: string; startsAt: string; confirmed: boolean; timeChanged: boolean; newDate: boolean; declineRequested: boolean }[];
   /** Who else serves in it. */
@@ -278,6 +279,17 @@ export async function serviceForVolunteer(db: Database, userId: string, ministry
     sql`select public.service_for_volunteer(${uuid.parse(ministryId)}::uuid, ${uuid.parse(serviceId)}::uuid) as result`)).rows[0].result);
   if (!found) throw missing();
   return found;
+}
+
+/** The bytes of a shared part's file, for someone on that service's team only; read in Harvest, never a named download. */
+export async function openServiceFile(db: Database, userId: string, ministryId: string, serviceId: string, position: number,
+  open: (key: string) => Promise<ReadableStream<Uint8Array> | null>) {
+  const file = await withUser(db, userId, async (tx) => (await tx.execute<{ result: { key: string; mime: string; size: number } | null }>(
+    sql`select public.service_file(${uuid.parse(ministryId)}::uuid, ${uuid.parse(serviceId)}::uuid, ${z.int().min(0).max(99).parse(position)}) as result`)).rows[0].result);
+  const body = file && (FILE_MIME_TYPES as readonly string[]).includes(file.mime) ? await open(file.key) : null;
+  if (!file || !body) throw missing();
+  return new Response(body, { headers: { "Content-Type": file.mime, "Content-Length": String(file.size), "Content-Disposition": "inline",
+    "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
 }
 
 /** For the "Waiting" list: invitations still open, named as the team's own list names them. Leaders only. */

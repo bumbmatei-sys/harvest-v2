@@ -20,5 +20,5 @@ export default async function ServicePage({ params }: { params: Promise<{ tenant
   if (!data) return <AccessState />;
   // By the service, not by its date: once shared, its shifts stay on the shared day while a new date is still a draft.
   const roster = await getVolunteerRoster(getDb(), session.user.id, tenantId, { serviceId });
-  return <ServiceEditor key={data.service.id} tenantId={tenantId} service={data.service} roles={data.roles} team={serviceTeam(roster, serviceId, data.day, session.user.id, data.members)} />;
+  return <ServiceEditor key={data.service.id} tenantId={tenantId} service={data.service} roles={data.roles} files={data.files} team={serviceTeam(roster, serviceId, data.day, session.user.id, data.members)} />;
 }
