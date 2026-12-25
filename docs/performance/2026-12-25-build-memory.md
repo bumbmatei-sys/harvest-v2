@@ -18,6 +18,8 @@ processes together, read once a second. Nothing was deployed.
 
 The first six rows are `f36cc082`, the last two `6435e84f`.
 
+`npm run typecheck` on its own, with a 6 GB limit and nothing kept from an earlier run: 4.6 GB, 2.8 minutes. Both deploy workflows run it before the build.
+
 - Webpack is what needs the memory: more than 700 API addresses and all pages in one process. It uses whatever Node's limit allows, plus about 2 GB outside that limit.
 - Preview builds run on 2 CPUs and 8 GB, and already left the type check out. They were killed while compiling.
 - So `scripts/next-build.mjs` sets 4 GB on preview builds and in GitHub Actions, and leaves the type check there to the `typecheck` job. Both are needed together: with 4 GB the type check inside the build fails. A build on your own computer is unchanged.

@@ -111,7 +111,7 @@ Tried on 23 December: a production build with `HARVEST_ENV=production` and no sw
 GitHub gives a public repository machines with 4 CPUs and 16 GB; a private one gets 2 CPUs and 8 GB
 ([runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)), and its minutes count against the plan.
 
-- Memory is prepared: every build in Actions, both Worker deploys included, runs with a 4 GB limit and without a second type check (`scripts/next-build.mjs`). It peaked at 6.9 GB here (`docs/performance/2026-12-25-build-memory.md`). The type check stays in its own `typecheck` job.
+- Memory is prepared: every build in Actions, both Worker deploys included, runs with a 4 GB limit and without a second type check (`scripts/next-build.mjs`). It peaked at 6.9 GB here (`docs/performance/2026-12-25-build-memory.md`). The type check runs on its own with a 6 GB limit: in the `typecheck` job, and before the build in both deploys, so a type error still stops a deploy.
 - [ ] Not tried on such a machine. Run the whole CI once after the change, before anything depends on it. With half the CPUs the jobs take longer: check their time limits, above all the browser and database jobs.
 
 ## Repeat on the final commit
