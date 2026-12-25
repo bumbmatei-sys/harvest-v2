@@ -39,7 +39,7 @@ export function FormAnswersList({ tenantId, formId, title, count, rows, older, n
     return params.size ? `${base}?${params}` : base;
   };
   // The same shortening the page does, or a longer text would never match it and the page would read itself again and again.
-  const wanted = query.trim().slice(0, 100);
+  const wanted = query.trim().slice(0, 100).trim();
   useEffect(() => {
     if (wanted === q) return;
     const timer = setTimeout(() => router.replace(address({ q: wanted, week }), { scroll: false }), 300);
