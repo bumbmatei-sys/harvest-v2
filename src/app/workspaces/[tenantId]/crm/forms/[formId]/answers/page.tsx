@@ -19,7 +19,7 @@ export default async function FormAnswersPage({ params, searchParams }: { params
   const access = await answersAccess(tenantId, formId);
   if (!access) return <AccessState />;
   const one = (value: unknown) => (typeof value === "string" ? value : undefined);
-  const cursor = one(search.cursor), q = one(search.q)?.trim().slice(0, 100) || undefined, week = one(search.week) === "1";
+  const cursor = one(search.cursor), q = one(search.q)?.trim().slice(0, 100).trim() || undefined, week = one(search.week) === "1";
   const list = await orNotFound(listCrmFormAnswers(access.db, access.userId, tenantId, formId, { cursor, q, week }));
   const now = serverNow();
   // Worked out here, once, so the screen and its first paint in the browser agree.
