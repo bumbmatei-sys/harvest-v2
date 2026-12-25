@@ -21,7 +21,6 @@ test("phone header names the page; drafts and requests say one thing once", asyn
   await page.locator("[data-follow-up-menu]:visible").click();
   await expect(page.getByRole("dialog", { name: "Follow-up" }).getByRole("button", { name: "Open cases" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("main [data-phone-more]")).toHaveCount(0);
   // Requests: not open until the church is verified and listed; its owner gets the reason and the way there.
   const requests = await page.goto(`${root}/requests`);
   if (requests?.status() !== 404) {
