@@ -187,7 +187,7 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
 
   if (frame) return <div data-lesson-screen="">{frame({ menu, body, preview: () => setSheet("preview"), title: header })}{sheets}</div>;
 
-  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-lesson-screen="">
+  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-tablet-screen="editor" data-lesson-screen="">
     <BuilderHeader title={header} savedNote={savedNote} onBack={onBack} onPreview={() => setSheet("preview")}
       menu={menu} />
     {body}

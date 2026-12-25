@@ -10,13 +10,15 @@ export type SettingsAutosaveState = "idle" | "saving" | "saved" | "error" | "inc
  * A value waiting when the screen closes or the page is left is sent then, so `save` sends its request with `keepalive`. A waiting value is taken off
  * before it is sent, so coming back to the page never sends it again. A page that is closing never gets to the save after the one in flight, so the value
  * waiting behind it is sent beside it, with `leaving` set (a versioned save then names the version the first one is about to make). Schedule only what may be saved as it stands: leaving sends it.
+ * A save that must not land after a newer one passes `signal` to its request.
  * `save` returns false when the server refused the value, which shows as the error state; a thrown error does the same.
  */
-export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean) => Promise<boolean>, { delay = 700 }: { delay?: number } = {}) {
+export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean, signal?: AbortSignal) => Promise<boolean>, { delay = 700 }: { delay?: number } = {}) {
   const [state, setState] = useState<SettingsAutosaveState>("idle");
   const latest = useRef<{ value: T } | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), running = useRef(false), saveRef = useRef(save), mounted = useRef(true);
   useEffect(() => { saveRef.current = save; });
   const current = useRef<Promise<void>>(Promise.resolve());
+  const flight = useRef<AbortController | null>(null);
   // A value sent as the page closed and refused: a page the browser brings back says so instead of reading as saved.
   const refused = useRef(false);
   const run = useCallback((): Promise<void> => {
@@ -28,7 +30,10 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean) => Pr
       while (latest.current) {
         const { value } = latest.current;
         latest.current = null;
-        try { ok = await saveRef.current(value); } catch { ok = false; }
+        const stop = flight.current = new AbortController();
+        try { ok = await saveRef.current(value, false, stop.signal); } catch { ok = false; }
+        // Given up for the newer value that left with the page: that one says how it went.
+        if (stop.signal.aborted) ok = true;
         if (!ok) break;
       }
       running.current = false;
@@ -48,6 +53,8 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean) => Pr
     if (running.current && latest.current) {
       const { value } = latest.current;
       latest.current = null;
+      // A save that hands its request this signal gives it up here, so only the newest value is sent. One that does not is followed by this one.
+      flight.current?.abort();
       const lost = () => { refused.current = true; if (mounted.current) setState("error"); };
       void saveRef.current(value, true).then((ok) => { if (!ok) lost(); }, lost);
     }

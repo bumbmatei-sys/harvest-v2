@@ -192,7 +192,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
   }
   const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 
-  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="">
+  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-tablet-screen="editor">
     <BuilderHeader onRetry={onRetry} title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />
     {alerts}
     <div className="contents" onClickCapture={remember}>{header(setSection)}</div>

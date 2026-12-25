@@ -6,8 +6,7 @@ import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { AdsManager } from "@/components/ads/ads-manager";
-import { listAdAccounts } from "@/server/ads/accounts";
-import { adsRouteDeps } from "@/server/ads/gate";
+import { hasAdAccounts } from "@/server/ads/accounts";
 
 type Props = { params: Promise<{ tenantId: string }> };
 
@@ -18,7 +17,5 @@ export default async function AdsPage({ params }: Props) {
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "ads:manage")) return <AccessState />;
-  // With no ad account a phone draws this page with its own header, so it must be known at the first paint or the header would change under the finger.
-  const startsEmpty = await Promise.resolve().then(() => listAdAccounts(getDb(), session.user.id, tenantId, adsRouteDeps())).then((found) => found.accounts.length === 0, () => false);
-  return <AdsManager tenantId={tenantId} startsEmpty={startsEmpty} />;
+  return <AdsManager tenantId={tenantId} linked={await hasAdAccounts(getDb(), session.user.id, tenantId)} />;
 }

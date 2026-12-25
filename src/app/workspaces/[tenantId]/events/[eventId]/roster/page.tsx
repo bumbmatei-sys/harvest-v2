@@ -39,7 +39,7 @@ export default async function EventRosterPage({ params, searchParams }: Props) {
   const url = event.status === "published" && listed?.slug && bio?.status === "published" ? `${bioLink(bio.handle)}/events/${encodeURIComponent(listed.slug)}` : null;
   const table = <RosterTable entries={entries.map((entry) => ({ ...entry, name: entry.name?.trim() ?? "" }))} next={next}
     share={event.status === "published" ? <ShareEvent url={url} listHref={`${back}/edit?do=share`} title={event.title} /> : undefined} />;
-  return <div className="min-w-0 space-y-4" data-builder-screen="">
+  return <div className="min-w-0 space-y-4" data-builder-screen="" data-tablet-screen="editor">
     {/* Phone: the shared band, the title in the middle and the event under it. */}
     <div className="contents lg:hidden"><BuilderHeader title={t("rosterTitle")} savedNote={event.title} backHref={back} /></div>
     <header className="hidden items-center gap-3 lg:flex">

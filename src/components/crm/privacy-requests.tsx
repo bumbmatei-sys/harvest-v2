@@ -53,7 +53,7 @@ export function PrivacyRequests({ tenantId, requests, page, hasMore }: { tenantI
   const group = (title: string, items: PrivacyRequest[]) => items.length > 0 && <section aria-label={title} className="flex flex-col gap-2"><h2 className="px-1 text-sm font-medium text-muted-foreground">{title}</h2>
     <Card className="gap-0 overflow-hidden p-0"><ul>{items.map(item)}</ul></Card></section>;
 
-  return <div className="mx-auto flex w-full min-w-0 flex-col gap-3.5 pb-28 lg:max-w-3xl lg:pb-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="" data-privacy-requests="">
+  return <div className="mx-auto flex w-full min-w-0 flex-col gap-3.5 pb-28 lg:max-w-3xl lg:pb-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list" data-privacy-requests="">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={people}
       menu={<PhoneRoundButton label={t("new")} onClick={() => setAdding(true)} data-privacy-new=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <div className="max-lg:hidden"><Button asChild variant="ghost" className="-ms-3 min-h-11"><Link href={people} prefetch={false}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" />{t("back")}</Link></Button></div>
