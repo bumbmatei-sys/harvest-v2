@@ -6687,3 +6687,75 @@ export const ministryClosings = pgTable("ministry_closings", {
   closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
   closedBy: text("closed_by").references(() => users.id, { onDelete: "set null" }),
 });
+
+/** 0421 (Help): a problem or an idea a person sent to Harvest. Only its sender and Harvest staff read it; no ministry does. */
+export const helpReports = pgTable("help_reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** Sent by the device with the report: sending twice makes one report. */
+  clientKey: uuid("client_key").notNull(),
+  kind: text("kind").notNull(),
+  state: text("state").notNull().default("received"),
+  body: text("body").notNull(),
+  /** Exactly what "Details we add" showed; null when the person left them out. */
+  details: jsonb("details").$type<{ screen: string; version: string; device: string; browser: string; time: string }>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [unique("help_reports_once").on(t.userId, t.clientKey),
+  index("help_reports_state_idx").on(t.state, t.lastMessageAt),
+  check("help_reports_shape", sql`${t.kind} in ('problem','idea') and ${t.state} in ('received','working','fixed') and length(${t.body}) between 1 and 4000 and (${t.details} is null or pg_column_size(${t.details}) <= 2000)`)]);
+
+export const helpMessages = pgTable("help_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reportId: uuid("report_id").notNull().references(() => helpReports.id, { onDelete: "cascade" }),
+  fromStaff: boolean("from_staff").notNull().default(false),
+  authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Staff took the words away (they named other people); the person sees that they were removed. */
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+}, (t) => [index("help_messages_report_idx").on(t.reportId, t.createdAt), check("help_messages_body", sql`length(${t.body}) <= 4000`)]);
+
+/** At most three per report: a picture the person chose, re-encoded on their device and parsed by the server. The app role never selects the bytes. */
+export const helpPictures = pgTable("help_pictures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reportId: uuid("report_id").notNull().references(() => helpReports.id, { onDelete: "cascade" }),
+  bytes: bytea("bytes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+}, (t) => [index("help_pictures_report_idx").on(t.reportId), check("help_pictures_size", sql`${t.bytes} is null or octet_length(${t.bytes}) between 1 and 614400`)]);
+
+/** An answer or a change of state, written by the database for the report's sender. In the app only. */
+export const helpNotices = pgTable("help_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reportId: uuid("report_id").notNull().references(() => helpReports.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+}, (t) => [index("help_notices_user_idx").on(t.userId, t.createdAt), check("help_notices_kind", sql`${t.kind} in ('answer','state')`)]);
+
+/** A known issue, in Harvest's own words: it never names who reported it. Shown once published. */
+export const helpIssues = pgTable("help_issues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  body: text("body").notNull().default(""),
+  state: text("state").notNull().default("received"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("help_issues_shape", sql`length(${t.title}) between 1 and 200 and length(${t.body}) <= 2000 and ${t.state} in ('received','working','fixed')`)]);
+
+/** "This happens to me too": once per person. */
+export const helpIssueVotes = pgTable("help_issue_votes", {
+  issueId: uuid("issue_id").notNull().references(() => helpIssues.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.issueId, t.userId] })]);
+
+export const helpNews = pgTable("help_news", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  body: text("body").notNull().default(""),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("help_news_shape", sql`length(${t.title}) between 1 and 200 and length(${t.body}) <= 2000`)]);

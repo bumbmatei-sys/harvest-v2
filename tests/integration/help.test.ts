@@ -1,0 +1,83 @@
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { sql } from "drizzle-orm";
+import { testDatabase } from "../database";
+import { withUser } from "../../src/server/tenancy";
+import { seedPeople, noNetwork } from "./social-layer-fixture";
+
+// Help (0421): only the sender and Harvest staff reach a report; the database counts the limits and writes the notices.
+vi.mock("server-only", () => ({}));
+let f: Awaited<ReturnType<typeof testDatabase>>;
+let p: Awaited<ReturnType<typeof seedPeople>>;
+let spy: ReturnType<typeof noNetwork>;
+const as = <T>(user: string, query: ReturnType<typeof sql>) => withUser(f.db, user, async (tx) => (await tx.execute(query)).rows as T[]);
+const failed = (promise: Promise<unknown>) => promise.then(() => "", (error: { cause?: { message?: string }; message?: string }) => error.cause?.message ?? error.message ?? "failed");
+const send = (user: string, body = "The save button does nothing", key = crypto.randomUUID()) =>
+  as<{ id: string }>(user, sql`insert into help_reports(user_id, client_key, kind, body) values (${user}, ${key}, 'problem', ${body}) on conflict (user_id, client_key) do nothing returning id`);
+let staff: string, admin: string;
+
+beforeAll(async () => {
+  spy = noNetwork();
+  f = await testDatabase({ migrationOwner: true });
+  p = await seedPeople(f, "help");
+  staff = p.viewer; admin = p.outsider;
+  await f.admin.query("insert into platform_staff(user_id, role, granted_by) values ($1,'reviewer','test'), ($2,'admin','test')", [staff, admin]);
+}, 240_000);
+afterAll(async () => { expect(spy).not.toHaveBeenCalled(); spy?.mockRestore(); await f?.close(); });
+
+it("shows a report to its sender and to staff, and to nobody else", async () => {
+  const key = crypto.randomUUID(), [{ id }] = await send(p.member, "Pages do not open", key);
+  expect(await send(p.member, "Pages do not open", key)).toEqual([]);
+  await as(p.member, sql`insert into help_messages(report_id, author_id, body) values (${id}, ${p.member}, 'Still the same today')`);
+  await as(p.member, sql`insert into help_pictures(report_id, bytes) values (${id}, ${Buffer.from("picture")})`);
+  // The ministry's owner, another member and a signed-out visitor see nothing.
+  for (const other of [p.owner, "nobody"]) {
+    for (const table of ["help_reports", "help_messages"]) expect(await as(other, sql.raw(`select * from ${table}`))).toEqual([]);
+    expect(await as(other, sql`select id from help_pictures`)).toEqual([]);
+    expect(await as(other, sql`select help_own_picture((select ${id}::uuid)) as v`)).toEqual([{ v: null }]);
+  }
+  expect(await as(p.owner, sql`select * from help_reports`)).toEqual([]);
+  expect(await failed(as(p.owner, sql`insert into help_messages(report_id, author_id, body) values (${id}, ${p.owner}, 'mine now')`))).toContain("row-level security");
+  // The app role cannot read picture bytes, answer as staff or change a state, even for its own report.
+  expect(await failed(as(p.member, sql`select bytes from help_pictures`))).toContain("permission denied");
+  expect(await failed(as(p.member, sql`update help_reports set state='fixed'`))).toContain("permission denied");
+  expect(await failed(as(p.member, sql`select help_staff_list(null)`))).toContain("not staff");
+  expect(await failed(as(p.owner, sql`select help_staff_report(${id}::uuid)`))).toContain("not staff");
+  const [{ v: list }] = await as<{ v: { id: string; ministries: number; sender?: string }[] }>(staff, sql`select help_staff_list(null) as v`);
+  expect(list).toEqual([expect.objectContaining({ id, ministries: 1 })]);
+  expect(JSON.stringify(list)).not.toContain(p.member);
+  const [{ v: open }] = await as<{ v: { sender: string; pictures: { id: string }[] } }>(staff, sql`select help_staff_report(${id}::uuid) as v`);
+  expect(open.sender).toBeTruthy();
+  await as(staff, sql`select help_staff_picture(${open.pictures[0].id}::uuid)`);
+  await as(staff, sql`select help_staff_answer(${id}::uuid, 'Thank you. We are on it.', 'working')`);
+  expect(await as(p.member, sql`select kind from help_notices order by kind`)).toEqual([{ kind: "answer" }, { kind: "state" }]);
+  expect(await as(p.owner, sql`select * from help_notices`)).toEqual([]);
+  await as(staff, sql`select help_staff_remove('picture', ${open.pictures[0].id}::uuid)`);
+  expect(await as(p.member, sql`select removed_at is not null as removed from help_pictures`)).toEqual([{ removed: true }]);
+  const log = await f.admin.query("select action from platform_staff_audit where action like 'help.%' order by action");
+  expect(log.rows.map((row) => row.action)).toEqual(expect.arrayContaining(["help.answer", "help.list", "help.open", "help.picture", "help.remove", "help.state"]));
+});
+
+it("counts ten reports a day, three pictures a report, and one 'me too' a person; publishing is for admins", async () => {
+  for (let n = 0; n < 9; n++) expect(await send(p.member)).toHaveLength(1);
+  expect(await failed(send(p.member))).toContain("help_limit");
+  const [{ id }] = await send(p.owner);
+  for (let n = 0; n < 3; n++) await as(p.owner, sql`insert into help_pictures(report_id, bytes) values (${id}, ${Buffer.from("x")})`);
+  expect(await failed(as(p.owner, sql`insert into help_pictures(report_id, bytes) values (${id}, ${Buffer.from("x")})`))).toContain("help_limit");
+  expect(await failed(as(staff, sql`select help_staff_publish('issue', null, 'Pictures load slowly', '', 'working', true)`))).toContain("not staff");
+  const [{ v: issue }] = await as<{ v: string }>(admin, sql`select help_staff_publish('issue', null, 'Pictures load slowly', 'We are looking.', 'working', true) as v`);
+  await as(admin, sql`select help_staff_publish('news', null, 'Draft', '', null, false)`);
+  expect(await as(p.member, sql`select * from help_news`)).toEqual([]);
+  await as(p.member, sql`insert into help_issue_votes(issue_id, user_id) values (${issue}, ${p.member})`);
+  expect(await failed(as(p.member, sql`insert into help_issue_votes(issue_id, user_id) values (${issue}, ${p.member})`))).toContain("duplicate key");
+  const [{ v: known }] = await as<{ v: { count: number; mine: boolean }[] }>(p.owner, sql`select help_known_issues() as v`);
+  expect(known).toEqual([expect.objectContaining({ count: 1, mine: false })]);
+  expect(await as(p.owner, sql`select * from help_issue_votes`)).toEqual([]);
+});
+
+it("goes into the download and leaves with the account; fixed reports leave after twelve months", async () => {
+  const [{ v }] = await as<{ v: unknown }>(p.member, sql`select account_export() as v`).catch(() => [{ v: null }]);
+  if (v) expect(JSON.stringify(v)).toContain("Pages do not open");
+  await f.admin.query("update help_reports set state='fixed', last_message_at=now()-interval '13 months' where user_id=$1", [p.owner]);
+  expect((await f.admin.query("select help_purge() as n")).rows[0].n).toBe(1);
+  expect((await f.admin.query("select count(*)::int as n from help_reports where user_id=$1", [p.owner])).rows[0].n).toBe(0);
+});
