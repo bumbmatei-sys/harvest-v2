@@ -179,19 +179,33 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
 /** People features: Organizations and Pipelines in the menus, search and Create. Owners and admins switch them; nothing is deleted. */
 function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
   const t = useTranslations("SettingsScreens.ministry"), router = useRouter(), writable = ministry.role === "owner" || ministry.role === "admin";
-  const [shown, setShown] = useState({ organizations: ministry.organizations, pipelines: ministry.pipelines }), [busy, setBusy] = useState(false);
-  async function change(key: "organizations" | "pipelines", value: boolean) {
-    setShown((current) => ({ ...current, [key]: value })); setBusy(true);
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: value }) }).catch(() => null);
-    setBusy(false);
-    if (response?.status === 401) { router.replace("/sign-in"); return; }
-    if (response?.ok) { router.refresh(); return; }
-    setShown((current) => ({ ...current, [key]: !value })); notify.error(t("general.peopleFeaturesFailed"));
+  const [shown, setShown] = useState({ organizations: ministry.organizations, pipelines: ministry.pipelines });
+  // What is chosen and not sent yet. The switches stay usable while a save runs: the last choice is sent when it ends, or beside it when the page is left.
+  const waiting = useRef<Partial<typeof shown>>({});
+  const save = useSettingsAutosave<Partial<typeof shown>>(async (change) => {
+    waiting.current = {};
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change), keepalive: true }).catch(() => null);
+    if (response?.status === 401) { router.replace("/sign-in"); return true; }
+    if (response?.ok) { router.refresh(); return true; }
+    // Only what was refused and not chosen again since goes back.
+    setShown((current) => {
+      const back = { ...current };
+      for (const key of Object.keys(change) as (keyof typeof shown)[]) if (!(key in waiting.current)) back[key] = !change[key];
+      return back;
+    });
+    notify.error(t("general.peopleFeaturesFailed"));
+    return true;
+  });
+  function change(key: "organizations" | "pipelines", value: boolean) {
+    setShown((current) => ({ ...current, [key]: value }));
+    waiting.current = { ...waiting.current, [key]: value };
+    save.schedule(waiting.current);
+    save.flush();
   }
   return <>
     <SettingsList groups={[{ id: "people-features", label: t("general.peopleFeatures"), rows: [
-      { id: "organizations", kind: "switch", icon: Building2, label: t("general.organizations"), checked: shown.organizations, disabled: !writable || busy, onCheckedChange: (value) => void change("organizations", value) },
-      { id: "pipelines", kind: "switch", icon: Kanban, label: t("general.pipelines"), checked: shown.pipelines, disabled: !writable || busy, onCheckedChange: (value) => void change("pipelines", value) },
+      { id: "organizations", kind: "switch", icon: Building2, label: t("general.organizations"), checked: shown.organizations, disabled: !writable, onCheckedChange: (value) => change("organizations", value) },
+      { id: "pipelines", kind: "switch", icon: Kanban, label: t("general.pipelines"), checked: shown.pipelines, disabled: !writable, onCheckedChange: (value) => change("pipelines", value) },
     ] }]} />
     <p className="st-note">{t("general.peopleFeaturesNote")}</p>
   </>;

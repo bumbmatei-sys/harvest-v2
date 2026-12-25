@@ -38,13 +38,20 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
   }, [endpoint, attempt, request, apply]);
 
   // The queued value only says that something changed: what is sent is the draft as it is when the request leaves, so it never carries an id an earlier save replaced.
-  const auto = useSettingsAutosave<MinistryPageDraft>(async () => {
+  const putting = useRef(false);
+  const auto = useSettingsAutosave<MinistryPageDraft>(async (_, leaving) => {
     const read = readRef.current, draft = draftRef.current;
     if (!read || !draft) return true;
     const sending = sendableDraft(draft, read);
-    if (pageIssues(sending, versionRef.current).length) return true; // nothing sendable yet; the screen says it is not saved
+    // Leaving with a save still on its way: this one follows it, so it names the version that one is making. The server refuses it if it is not.
+    const version = versionRef.current + (leaving && putting.current ? 1 : 0);
+    if (pageIssues(sending, version).length) return true; // nothing sendable yet; the screen says it is not saved
     const unchanged = owner ? undefined : toDraft(read);
-    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(sending, versionRef.current, unchanged), keepalive: true });
+    putting.current = true;
+    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(sending, version, unchanged), keepalive: true });
+    if (leaving) return result.ok;
+    putting.current = false;
+    if (result.ok) versionRef.current = result.data.version;
     if (!result.ok) {
       if (result.status === 409) setState((current) => current.status === "ready" ? { ...current, conflict: true } : current);
       return false;

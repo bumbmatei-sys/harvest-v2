@@ -102,6 +102,13 @@ test("public ministry page", async ({ page, browser }) => {
   expect((await page.request.put(`/api/workspaces/${tenant}/fundraising/${fund.id}/page`, { headers: { origin }, data: { slug: `local-outreach-${handle}`.slice(0, 40), description: "Helps teams reach families in the city.", showAmount: true } })).status()).toBe(200);
   expect((await page.request.patch(`/api/workspaces/${tenant}/fundraising/${fund.id}`, { headers: { origin }, data: { version: 1, action: "open" } })).status()).toBe(200);
 
+  // Publish > Pages lists the ministry's own giving page, at its address, and opens the ways to give.
+  await page.goto(`/workspaces/${tenant}/pages`);
+  const ownRow = page.locator('[data-website-row="givePage"]');
+  await expect(ownRow).toContainText("Your giving page");
+  await expect(ownRow).toContainText(`/@${handle}/give`);
+  await expect(ownRow.locator("a")).toHaveAttribute("href", `/workspaces/${tenant}/giving/ways-to-give`);
+
   // Two public events, one in person and one online, and one that stays private.
   const day = (days: number, hour: number) => new Date(Date.now() + days * 86_400_000 + hour * 3_600_000).toISOString();
   const slugs: string[] = [];

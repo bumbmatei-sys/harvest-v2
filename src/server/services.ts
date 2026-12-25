@@ -3,9 +3,10 @@ import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, serviceOrders, serviceParts, services, volunteerAssignments, volunteerRoles, volunteerSlots, workspaceMembers, workspaces } from "../db/schema";
+import { auditLogs, files, serviceOrders, serviceParts, services, volunteerAssignments, volunteerRoles, volunteerSlots, workspaceMembers, workspaces } from "../db/schema";
 import { message } from "../i18n/messages";
 import { newOrderInput, newServiceInput, partInput, serviceInput, type ServicePart } from "../lib/service-order";
+import { eventsEnabled, getEvent, listComingEvents } from "./events";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -45,7 +46,7 @@ async function read(tx: Transaction, tenantId: string, id: string) {
   const [service] = await tx.select(columns).from(services).where(and(eq(services.tenantId, tenantId), eq(services.id, id), isNull(services.archivedAt)));
   if (!service) throw missing();
   const parts = await tx.select({ kind: serviceParts.kind, title: serviceParts.title, minutes: serviceParts.minutes, who: serviceParts.who, roleId: serviceParts.roleId,
-    songKey: serviceParts.songKey, note: serviceParts.note, noteShared: serviceParts.noteShared }).from(serviceParts)
+    songKey: serviceParts.songKey, note: serviceParts.note, noteShared: serviceParts.noteShared, fileId: serviceParts.fileId }).from(serviceParts)
     .where(and(eq(serviceParts.tenantId, tenantId), eq(serviceParts.serviceId, id))).orderBy(asc(serviceParts.position));
   return { ...service, startsAt: service.startsAt.toISOString(), sharedAt: service.sharedAt?.toISOString() ?? null, parts };
 }
@@ -66,7 +67,9 @@ export function getService(db: Database, user: string, tenant: string, id: strin
     const [workspace] = await tx.select({ zone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
     // The service's date where the ministry is: who is on a team that day can be asked.
     const day = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short", timeZone: workspace!.zone }).format(new Date(record.startsAt));
-    return { service: record, roles, members, day };
+    const attached = record.parts.map((part) => part.fileId).filter((file): file is string => file !== null);
+    const named = attached.length ? await tx.select({ id: files.id, name: files.name }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, attached))) : [];
+    return { service: record, roles, members, day, files: named };
   });
 }
 
@@ -92,6 +95,10 @@ export function createService(db: Database, user: string, tenant: string, raw: u
     // A role archived or removed since the order was saved is left off, not refused.
     const roles = new Set((await tx.select({ id: volunteerRoles.id }).from(volunteerRoles).where(eq(volunteerRoles.tenantId, tenantId))).map((role) => role.id));
     parts = parts.map((part) => part.roleId && !roles.has(part.roleId) ? { ...part, roleId: null } : part);
+    // The same for a file that has left Files since.
+    const kept = parts.map((part) => part.fileId).filter((file): file is string => file !== null);
+    const there = new Set(kept.length ? (await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, kept)))).map((file) => file.id) : []);
+    parts = parts.map((part) => part.fileId && !there.has(part.fileId) ? { ...part, fileId: null } : part);
     const [made] = await tx.insert(services).values({ tenantId, title: input.title, startsAt: new Date(input.startsAt), createdBy: user }).returning({ id: services.id });
     await writeParts(tx, tenantId, made!.id, parts);
     await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "service.create", targetId: made!.id });
@@ -120,6 +127,14 @@ async function moveTeam(tx: Transaction, tenantId: string, serviceId: string, se
   }
 }
 
+/** A file newly put on a part must be one of this ministry's ready private files. Ones already on the service stay as they are. */
+async function checkFiles(tx: Transaction, tenantId: string, parts: readonly ServicePart[], had: ReadonlySet<string> = new Set()) {
+  const wanted = [...new Set(parts.map((part) => part.fileId).filter((id): id is string => id !== null && !had.has(id)))];
+  if (!wanted.length) return;
+  const found = await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, wanted), eq(files.status, "ready"), eq(files.visibility, "private"), eq(files.socialUpload, false)));
+  if (found.length !== wanted.length) throw missing();
+}
+
 /** Saves the whole order at once, from the version the person was looking at. */
 export function saveService(db: Database, user: string, tenant: string, id: string, raw: unknown) {
   return planning(db, user, tenant, async (tx, tenantId) => {
@@ -130,6 +145,8 @@ export function saveService(db: Database, user: string, tenant: string, id: stri
     if (!current) throw missing();
     if (current.version !== input.version) throw conflict();
     await checkRoles(tx, tenantId, input.parts);
+    const had = await tx.select({ fileId: serviceParts.fileId }).from(serviceParts).where(and(eq(serviceParts.tenantId, tenantId), eq(serviceParts.serviceId, serviceId)));
+    await checkFiles(tx, tenantId, input.parts, new Set(had.map((part) => part.fileId).filter((file): file is string => file !== null)));
     await tx.update(services).set({ title: input.title, startsAt: new Date(input.startsAt), arriveMinutes: input.arriveMinutes, version: input.version + 1, updatedAt: new Date() })
       .where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId)));
     await tx.delete(serviceParts).where(and(eq(serviceParts.tenantId, tenantId), eq(serviceParts.serviceId, serviceId)));
@@ -188,4 +205,42 @@ export function shareService(db: Database, user: string, tenant: string, id: str
     await moveTeam(tx, tenantId, serviceId, { title: shared.title, startsAt: new Date(shared.startsAt), arriveMinutes: shared.arriveMinutes }, shared.parts.reduce((total, part) => total + part.minutes, 0), false);
     return { notified: row!.result.notified, others: row!.result.others };
   });
+}
+
+/** The events this service can be linked to (the ones the person may see, from today on) and the one it is linked to. */
+export async function serviceEventLink(db: Database, user: string, tenant: string, id: string, now = Date.now()) {
+  const serviceId = uuid.parse(id);
+  const linked = await planning(db, user, tenant, async (tx, tenantId) => {
+    const [service] = await tx.select({ eventId: services.eventId }).from(services).where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId), isNull(services.archivedAt)));
+    if (!service) throw missing();
+    return service.eventId;
+  });
+  if (!eventsEnabled()) return { event: null, choices: [] };
+  const coming = await listComingEvents(db, user, tenant, now).catch(hidden([]));
+  const name = (event: { id: string; title: string; startsAt: string }) => ({ id: event.id, title: event.title, startsAt: event.startsAt });
+  // A linked event the person may not open is never named.
+  const event = linked ? await getEvent(db, user, tenant, linked).then(name).catch(hidden(null)) : null;
+  return { event, choices: coming.filter((entry) => entry.status !== "cancelled").map(name).sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 50) };
+}
+const hidden = <T>(instead: T) => (error: unknown) => { if (error instanceof AccessError) return instead; throw error; };
+export type ServiceEventLink = Awaited<ReturnType<typeof serviceEventLink>>;
+
+/** Chooses or takes off the event. A link only: nothing of the order, the team or the event changes. */
+export async function linkServiceEvent(db: Database, user: string, tenant: string, id: string, raw: unknown) {
+  const serviceId = uuid.parse(id), { eventId } = z.strictObject({ eventId: z.uuid().nullable() }).parse(raw);
+  // Only an event the person may open.
+  if (eventId) await getEvent(db, user, tenant, eventId);
+  return planning(db, user, tenant, async (tx, tenantId) => {
+    const changed = await tx.update(services).set({ eventId }).where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId), isNull(services.archivedAt))).returning({ id: services.id });
+    if (!changed.length) throw missing();
+    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: eventId ? "service.event_link" : "service.event_unlink", targetId: serviceId });
+    return { ok: true as const };
+  });
+}
+
+/** The services linked to an event, for whoever plans services; anyone else gets none. */
+export function servicesForEvent(db: Database, user: string, tenant: string, eventId: string) {
+  return planning(db, user, tenant, (tx, tenantId) => tx.select({ id: services.id, title: services.title, startsAt: services.startsAt }).from(services)
+    .where(and(eq(services.tenantId, tenantId), eq(services.eventId, uuid.parse(eventId)), isNull(services.archivedAt))).orderBy(asc(services.startsAt)).limit(20))
+    .then((rows) => rows.map((row) => ({ ...row, startsAt: row.startsAt.toISOString() }))).catch(hidden([]));
 }

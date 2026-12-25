@@ -81,10 +81,10 @@ export function AdsRules({ tenantId }: { tenantId: string }) {
   if (status === "loading") body = <p role="status" className="text-sm text-muted-foreground">{t("loading")}</p>;
   else if (status === "unavailable") body = <EmptyState icon={ListChecks} title={l("states.unavailableTitle")} description={l("states.unavailable")} solid />;
   else if (status === "error") body = <Alert variant="destructive" role="alert"><AlertDescription>{l("states.error")}</AlertDescription></Alert>;
-  else if (!account) body = <EmptyState icon={ListChecks} title={l("empty.noAccountsTitle")} description={l("empty.noAccounts")} solid action={<Button asChild size="responsive"><Link href={base}>{l("empty.find")}</Link></Button>} />;
+  else if (!account) body = <EmptyState illustration="emptyAds" icon={ListChecks} title={l("empty.noAccountsTitle")} description={l("empty.noAccounts")} solid action={<Button asChild size="responsive"><Link href={base}>{l("empty.find")}</Link></Button>} />;
   else body = <div data-ads-rules-ready={loaded && busy === null ? "true" : undefined}>
     <DataTable label={t("label")} columns={columns} rows={rows} state={loaded ? "ready" : "loading"}
-      empty={<EmptyState icon={ListChecks} size="compact" title={t("emptyTitle")} description={t("empty")} action={<Button type="button" size="responsive" onClick={() => setCreating(true)}>{t("new")}</Button>} />} />
+      empty={<EmptyState illustration="emptyAds" icon={ListChecks} size="compact" title={t("emptyTitle")} description={t("empty")} action={<Button type="button" size="responsive" onClick={() => setCreating(true)}>{t("new")}</Button>} />} />
   </div>;
 
   return <div className="flex min-w-0 flex-col gap-6" data-testid="ads-rules-page">

@@ -181,7 +181,7 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
   expect(event.status(), await event.text()).toBeLessThan(300);
 
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
-  await page.getByRole("button", { name: "New campaign" }).click();
+  await page.getByRole("button", { name: "New newsletter" }).click();
   const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: /^Use / });
   if (await blank.count()) await blank.click();
   await expect(page.locator("[data-email-canvas]")).toBeVisible();
@@ -317,7 +317,7 @@ test("a renamed blank newsletter still has no subject", async ({ page }) => {
   test.setTimeout(300_000);
   const { tenant } = await draft(page);
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
-  await page.getByRole("button", { name: "New campaign" }).click();
+  await page.getByRole("button", { name: "New newsletter" }).click();
   const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: "Use Blank" });
   if (await blank.count()) await blank.click();
   await expect(page.locator("[data-email-canvas]")).toBeVisible();
@@ -388,7 +388,7 @@ test("pictures: the editor, a chosen text, Add, Next and a new empty newsletter"
   }
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("button", { name: "New campaign" }).click();
+  await page.getByRole("button", { name: "New newsletter" }).click();
   const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: "Use Blank" });
   if (await blank.count()) await blank.click();
   await expect(page.locator("[data-email-canvas]")).toBeVisible();

@@ -110,7 +110,7 @@ const volunteerViews = /\/volunteers\?(?:.*&)?tab=(?:teams|requests|availability
 export const navEntries: readonly NavEntry[] = [
   // Operations > People (the CRM).
   // People needs contact read access, which plain viewers lost before real data (#345); a CRM view grant keeps it. Viewers never see a dead link.
-  { id: "people", area: "crm", group: "crm", mode: "operations", label: "people", icon: UsersRound, path: "/crm/people", match: has("/crm/people"), sectionMatch: has("/contacts"), permission: "contacts:read" },
+  { id: "people", area: "crm", group: "crm", mode: "operations", label: "people", icon: UsersRound, path: "/crm/people", match: (p) => p.includes("/crm/people") || p.includes("/crm/privacy-requests"), sectionMatch: has("/contacts"), permission: "contacts:read" },
   { id: "companies", area: "crm", group: "crm", mode: "operations", label: "companies", icon: Building, path: "/crm/companies", match: has("/crm/companies"), offWhen: "organizationsOff" },
   { id: "pipelines", area: "crm", group: "crm", mode: "operations", label: "pipelines", icon: Kanban, path: "/crm/pipelines", match: (p) => p.includes("/crm/pipelines") || p.includes("/crm/deals"), offWhen: "pipelinesOff" },
   // CRM reports: read-only aggregates; owners and admins see ministry totals, members their own work, viewers never see a dead link.
@@ -186,8 +186,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "recurringGifts", group: "giving", mode: "operations", label: "recurringGifts", icon: Repeat, path: "/giving/recurring", match: under("/giving/recurring"), permission: "giving:record", feature: "fundraising" },
   { id: "givingImport", group: "giving", mode: "operations", label: "givingImport", icon: FileSpreadsheet, path: "/giving/import", match: under("/giving/import"), permission: "giving:record", feature: "fundraising" },
   { id: "receiptSettings", group: "giving", mode: "operations", label: "receiptSettings", icon: ScrollText, path: "/giving/receipt-settings", match: under("/giving/receipt-settings"), permission: "giving:record", feature: "fundraising" },
-  { id: "pledges", group: "giving", mode: "operations", status: "planned", label: "pledges", icon: Handshake, path: "/giving/pledges", match: under("/giving/pledges") },
-  { id: "donors", group: "giving", mode: "operations", status: "planned", label: "donors", icon: UserRoundCheck, path: "/giving/donors", match: under("/giving/donors") },
+  { id: "pledges", group: "giving", mode: "operations", label: "pledges", icon: Handshake, path: "/giving/pledges", match: under("/giving/pledges"), permission: "giving:read_donors", feature: "fundraising" },
+  { id: "donors", group: "giving", mode: "operations", label: "donors", icon: UserRoundCheck, path: "/giving/donors", match: under("/giving/donors"), permission: "giving:read_donors", feature: "fundraising" },
   { id: "funds", group: "giving", mode: "operations", status: "planned", label: "funds", icon: Wallet, path: "/giving/funds", match: under("/giving/funds") },
   { id: "givingPage", group: "giving", mode: "operations", status: "planned", label: "givingPage", icon: BadgeDollarSign, path: "/giving/page", match: under("/giving/page") },
   // Ways to give (CW-10): the ministry's own giving accounts. Owners and admins; hidden unless the server reports Giving open (never in production).

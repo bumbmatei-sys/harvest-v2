@@ -9,6 +9,7 @@ import { blogEnabled } from "./blog-mode";
 import { linkInBioEnabled } from "./link-in-bio-mode";
 import { eventsEnabled } from "./events-mode";
 import { givePageEnabled } from "./give-page-mode";
+import { publicGiveData } from "./public-give";
 
 /**
  * What the Website list shows about Your page and the Journal. Read only: unlike the editors' own reads it never creates the bio page or the blog, so
@@ -45,5 +46,8 @@ export async function publishedLandingCounts(db: Database, user: string, workspa
     allowed("campaigns:read", async (tx, tenantId) => (await tx.select({ n: count() }).from(connectLandingStates)
       .where(and(eq(connectLandingStates.tenantId, tenantId), isNotNull(connectLandingStates.publishedRevision))))[0].n),
   ]);
-  return { giving, eventPages, landings };
+  // The ministry's own giving page under the published page's address: listed once it has a way to give or a fundraiser to show.
+  const own = handle && await allowed("giving:manage", async () => true) ? await publicGiveData(db, handle) : null;
+  const givePage = own && (own.methods.length > 0 || own.funds.length > 0) ? handle : null;
+  return { giving, eventPages, landings, givePage };
 }

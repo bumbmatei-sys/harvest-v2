@@ -1,6 +1,7 @@
 /** Harvest-owned composition of the founder-approved course page drawing (docs/design/reference/learning), one tree for phone and computer. It uses the
  * installed shadcn Accordion, Avatar and Button, the landing's kit-derived review pieces and the shared landscape; no kit code of its own. */
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { AlignLeft, Check, ChevronRight, Play } from "lucide-react";
 import { CalmCover } from "@/components/cards/calm-cover";
@@ -19,7 +20,7 @@ import { ScrollHeader } from "./scroll-header";
 import { initials, noPhoto } from "./no-photo";
 import { CourseBackButton, CourseShareButton } from "./share-button";
 
-const card = "bg-card shadow-soft rounded-2xl";
+export const card = "bg-card shadow-soft rounded-2xl";
 const ministryLink = "rounded-sm outline-none underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 function Picture({ src, seed, className, cover }: { src: string | null; /** The course's address: it picks the landscape shown without a photo. */ seed: string; className: string; /** The course's own cover. */ cover?: boolean }) {
@@ -30,8 +31,55 @@ function Picture({ src, seed, className, cover }: { src: string | null; /** The 
   </div>;
 }
 
-function Heading({ id, children }: { id: string; children: React.ReactNode }) {
+export function Heading({ id, children }: { id: string; children: React.ReactNode }) {
   return <h2 id={id} className="mb-3 text-lg font-semibold tracking-tight">{children}</h2>;
+}
+
+/** What follows the thing itself on a course's and a product's page: the author, about, included, reviews, questions, the closing words and more from them. */
+export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teacher, quietReviews }: { /** Until someone has reviewed, no Reviews part: only the form, for who may write one. */ quietReviews?: boolean; slug: string; landing: PublicLanding; more: DiscoverCard[]; reviewForm?: React.ReactNode;
+  /** The about card shows its photo (not when the cover already swipes to it). */ aboutPhoto: boolean; /** The heading over the chosen author; a course calls them its teacher. */ teacher?: { heading: string; line: string } }) {
+  const t = useTranslations("CoursePage"), l = useTranslations("CatalogLanding");
+  const author = landing.shownAuthor ?? null, about = landing.about, hasAbout = Boolean(about.heading || about.body || about.photo);
+  const heading = teacher?.heading ?? t("teacher"), line = teacher?.line ?? t("teacherAt", { name: landing.host });
+  return <>
+        {author && <section aria-labelledby="course-teacher">
+          <Heading id="course-teacher">{heading}</Heading>
+          <Link href={author.href} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-course-teacher="">
+            <Avatar aria-hidden="true" className="size-12">{author.photoSrc && <AvatarImage src={author.photoSrc} alt="" />}<AvatarFallback className={noPhoto}>{initials(author.name)}</AvatarFallback></Avatar>
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{author.name}</span><span className="block truncate text-xs text-muted-foreground">{author.line || line}</span></span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </section>}
+        {hasAbout && <section aria-labelledby="course-about" data-course-about="" className={`${card} space-y-3 p-4`}>
+          {about.photo && aboutPhoto && <Picture seed={slug} src={`/api/catalog/${slug}/photo`} className="aspect-4/3 rounded-xl" />}
+          <h2 id="course-about" className="text-lg font-semibold tracking-tight">{about.heading || landing.host}</h2>
+          {about.body && <p className="text-sm whitespace-pre-line text-muted-foreground">{about.body}</p>}
+        </section>}
+        {landing.included.length > 0 && <section aria-labelledby="course-included">
+          <Heading id="course-included">{t("included")}</Heading>
+          <ul className={`${card} space-y-3 p-4`}>{landing.included.map((item, index) => <li key={index} className="flex items-start gap-3 text-sm"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" /><span className="min-w-0 break-words">{item}</span></li>)}</ul>
+        </section>}
+        {quietReviews && landing.reviews.length === 0 ? reviewForm : <LandingReviews compact reviews={landing.reviews} rating={landing.rating} form={reviewForm} />}
+        {landing.faq.length > 0 && <section aria-labelledby="course-questions">
+          <Heading id="course-questions">{l("faq.title")}</Heading>
+          <Accordion type="single" collapsible defaultValue="q-0" className={`${card} px-4`}>
+            {landing.faq.map((entry, index) => <AccordionItem key={index} value={`q-${index}`}>
+              <AccordionTrigger className="min-h-11 items-center py-3 text-sm hover:no-underline">{entry.question}</AccordionTrigger>
+              <AccordionContent><p className="text-sm whitespace-pre-line text-muted-foreground">{entry.answer}</p></AccordionContent>
+            </AccordionItem>)}
+          </Accordion>
+        </section>}
+        {landing.cta.quote && <blockquote className={`${card} p-4 text-sm text-pretty italic`}>{landing.cta.quote}</blockquote>}
+        {more.length > 0 && <section aria-labelledby="course-more">
+          <Heading id="course-more">{t("more", { name: landing.host })}</Heading>
+          <ul className={`${card} divide-y px-3`} data-course-more="">
+            {more.map((entry) => <li key={entry.id}><Link href={entry.type === "community" ? `/communities/${entry.slug}` : publicPath(entry.type === "course" ? "course" : "download", entry.slug)} prefetch={false} className="flex min-h-16 items-center gap-3 py-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <Picture seed={entry.slug} src={entry.coverUrl ?? null} className="size-12 shrink-0 rounded-xl" />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{entry.name}</span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            </Link></li>)}
+          </ul>
+        </section>}
+  </>;
 }
 
 export type CoursePageProps = {
@@ -44,7 +92,7 @@ export type CoursePageProps = {
 
 export async function CoursePage({ slug, landing, lessons, hasCover, price, more, link, backHref, reviewForm, action, progress, save }: CoursePageProps) {
   const t = await getTranslations("CoursePage"), l = await getTranslations("CatalogLanding");
-  const cover = hasCover ? publicCoverSrc(slug) : null, author = landing.shownAuthor ?? null;
+  const cover = hasCover ? publicCoverSrc(slug) : null;
   const pictures = [...(cover ? [cover] : []), ...(landing.about.photo ? [`/api/catalog/${slug}/photo`] : [])];
   const minutes = lessons.length > 0 && lessons.every((lesson) => lesson.minutes !== null) ? lessons.reduce((sum, lesson) => sum + (lesson.minutes ?? 0), 0) : null;
   const rating = landing.rating.average;
@@ -62,8 +110,6 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
   // The ministry's own page. The server fills `author` only with the chosen author's own yes; until then the ministry's name is plain words.
   const ministryHref = landing.author ? `/creators/${landing.author.tenantId}` : null;
   const intro = landing.subtitle || landing.summary;
-  const about = landing.about;
-  const hasAbout = Boolean(about.heading || about.body || about.photo);
 
   return <div className="min-w-0 pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-0" data-slot="catalog-landing" data-course-page="">
     <ScrollHeader title={landing.title} back={t("back")} share={t("share")} shareTitle={t("shareTitle")} link={link} fallback={backHref} />
@@ -103,43 +149,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
             </li>)}
           </ul>
         </section>}
-        {author && <section aria-labelledby="course-teacher">
-          <Heading id="course-teacher">{t("teacher")}</Heading>
-          <Link href={author.href} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-course-teacher="">
-            <Avatar aria-hidden="true" className="size-12">{author.photoSrc && <AvatarImage src={author.photoSrc} alt="" />}<AvatarFallback className={noPhoto}>{initials(author.name)}</AvatarFallback></Avatar>
-            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{author.name}</span><span className="block truncate text-xs text-muted-foreground">{author.line || t("teacherAt", { name: landing.host })}</span></span>
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          </Link>
-        </section>}
-        {hasAbout && <section aria-labelledby="course-about" data-course-about="" className={`${card} space-y-3 p-4`}>
-          {about.photo && pictures.length < 2 && <Picture seed={slug} src={`/api/catalog/${slug}/photo`} className="aspect-4/3 rounded-xl" />}
-          <h2 id="course-about" className="text-lg font-semibold tracking-tight">{about.heading || landing.host}</h2>
-          {about.body && <p className="text-sm whitespace-pre-line text-muted-foreground">{about.body}</p>}
-        </section>}
-        {landing.included.length > 0 && <section aria-labelledby="course-included">
-          <Heading id="course-included">{t("included")}</Heading>
-          <ul className={`${card} space-y-3 p-4`}>{landing.included.map((item, index) => <li key={index} className="flex items-start gap-3 text-sm"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" /><span className="min-w-0 break-words">{item}</span></li>)}</ul>
-        </section>}
-        <LandingReviews compact reviews={landing.reviews} rating={landing.rating} form={reviewForm} />
-        {landing.faq.length > 0 && <section aria-labelledby="course-questions">
-          <Heading id="course-questions">{l("faq.title")}</Heading>
-          <Accordion type="single" collapsible defaultValue="q-0" className={`${card} px-4`}>
-            {landing.faq.map((entry, index) => <AccordionItem key={index} value={`q-${index}`}>
-              <AccordionTrigger className="min-h-11 items-center py-3 text-sm hover:no-underline">{entry.question}</AccordionTrigger>
-              <AccordionContent><p className="text-sm whitespace-pre-line text-muted-foreground">{entry.answer}</p></AccordionContent>
-            </AccordionItem>)}
-          </Accordion>
-        </section>}
-        {landing.cta.quote && <blockquote className={`${card} p-4 text-sm text-pretty italic`}>{landing.cta.quote}</blockquote>}
-        {more.length > 0 && <section aria-labelledby="course-more">
-          <Heading id="course-more">{t("more", { name: landing.host })}</Heading>
-          <ul className={`${card} divide-y px-3`} data-course-more="">
-            {more.map((entry) => <li key={entry.id}><Link href={entry.type === "community" ? `/communities/${entry.slug}` : publicPath(entry.type === "course" ? "course" : "download", entry.slug)} prefetch={false} className="flex min-h-16 items-center gap-3 py-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <Picture seed={entry.slug} src={entry.coverUrl ?? null} className="size-12 shrink-0 rounded-xl" />
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{entry.name}</span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            </Link></li>)}
-          </ul>
-        </section>}
+        <PageSections slug={slug} landing={landing} more={more} reviewForm={reviewForm} aboutPhoto={pictures.length < 2} />
       </div>
       <aside className="hidden lg:block">
         <div className={`${card} sticky top-6 -mt-40 overflow-hidden`} data-course-card="">

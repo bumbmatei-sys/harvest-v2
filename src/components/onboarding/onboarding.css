@@ -169,6 +169,7 @@
 .ob-ticks { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: .9375rem; }
 .ob-ticks li { display: flex; gap: 10px; align-items: flex-start; }
 .ob-ticks li svg { width: 17px; height: 17px; color: var(--primary); flex: none; margin-top: 3px; }
+.ob-ticks li[data-soon], .ob-ticks li[data-soon] svg { color: var(--muted-foreground); }
 .ob-ask { display: contents; }
 .ob-pair { display: flex; flex-direction: column; gap: 12px; }
 /* Computer: the phone on the left, whole, and the step beside it. */

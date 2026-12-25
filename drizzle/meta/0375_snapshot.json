@@ -1,5 +1,5 @@
 {
-  "id": "fd974bda-86b0-431c-b44d-a56d1d28f453",
+  "id": "22ac45a6-7d7c-4b1d-88e8-7744c828c82a",
   "prevId": "58d1f813-e2dd-4fcd-955a-4258015a4b87",
   "version": "7",
   "dialect": "postgresql",
@@ -20920,7 +20920,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
         }
       },
       "isRLSEnabled": false
@@ -29783,15 +29783,15 @@
       "checkConstraints": {
         "crm_notification_target": {
           "name": "crm_notification_target",
-          "value": "num_nonnulls(\"crm_notifications\".\"task_id\", \"crm_notifications\".\"ownership_offer_id\", \"crm_notifications\".\"volunteer_slot_id\", \"crm_notifications\".\"volunteer_role_id\") = 1 and (\"crm_notifications\".\"kind\" = 'ownership_transfer') = (\"crm_notifications\".\"ownership_offer_id\" is not null) and (\"crm_notifications\".\"kind\" in ('volunteer_assigned','volunteer_changed','volunteer_reminder','volunteer_swap_requested','serving_unavailable')) = (\"crm_notifications\".\"volunteer_slot_id\" is not null) and (\"crm_notifications\".\"kind\" in ('serving_accepted','serving_declined')) = (\"crm_notifications\".\"volunteer_role_id\" is not null)"
+          "value": "num_nonnulls(\"crm_notifications\".\"task_id\", \"crm_notifications\".\"ownership_offer_id\", \"crm_notifications\".\"volunteer_slot_id\", \"crm_notifications\".\"volunteer_role_id\") = 1 and (\"crm_notifications\".\"kind\" = 'ownership_transfer') = (\"crm_notifications\".\"ownership_offer_id\" is not null) and (\"crm_notifications\".\"kind\" in ('volunteer_assigned','volunteer_changed','volunteer_cancelled','volunteer_reminder','volunteer_swap_requested','serving_unavailable')) = (\"crm_notifications\".\"volunteer_slot_id\" is not null) and (\"crm_notifications\".\"kind\" in ('serving_accepted','serving_declined')) = (\"crm_notifications\".\"volunteer_role_id\" is not null)"
         },
         "crm_notification_kind": {
           "name": "crm_notification_kind",
-          "value": "\"crm_notifications\".\"kind\" in ('task_assigned', 'task_due', 'task_overdue', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_reminder', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')"
+          "value": "\"crm_notifications\".\"kind\" in ('task_assigned', 'task_due', 'task_overdue', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_cancelled', 'volunteer_reminder', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')"
         },
         "crm_notification_due_at": {
           "name": "crm_notification_due_at",
-          "value": "(\"crm_notifications\".\"kind\" in ('task_assigned', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')) = (\"crm_notifications\".\"due_at\" is null)"
+          "value": "(\"crm_notifications\".\"kind\" in ('task_assigned', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_cancelled', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')) = (\"crm_notifications\".\"due_at\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -58214,6 +58214,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "missed_slot_ids": {
+          "name": "missed_slot_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
         }
       },
       "indexes": {
@@ -58826,6 +58833,18 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancel_message": {
+          "name": "cancel_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -58948,6 +58967,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "volunteer_slot_cancel_message": {
+          "name": "volunteer_slot_cancel_message",
+          "value": "\"volunteer_slots\".\"cancel_message\" is null or char_length(\"volunteer_slots\".\"cancel_message\") <= 500"
+        },
         "volunteer_slot_one_parent": {
           "name": "volunteer_slot_one_parent",
           "value": "num_nonnulls(\"volunteer_slots\".\"event_id\", \"volunteer_slots\".\"service_id\") <= 1"

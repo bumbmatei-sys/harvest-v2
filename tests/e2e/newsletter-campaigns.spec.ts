@@ -53,19 +53,19 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
 
   // List: empty, with the eight templates (plus blank) rendered from the blocks.
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
-  await expect(page.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
-  await expect(page.getByText("No campaigns yet").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Newsletter", exact: true })).toBeVisible();
+  await expect(page.getByText("No newsletters yet").filter({ visible: true })).toBeVisible();
   // The newsletter lives only under Public > Newsletter: its "Campaigns" link is the active item, and the Operations Campaigns entry (/campaigns) is neither highlighted nor repeated in the Newsletter group.
   if (unifiedNavOn) {
     // Unified menu: the newsletter's Campaigns is a tab of Publish's Content section (current, one of them); the Projects section (/campaigns) is not current.
-    const campaignTab = await tabItem(page, "Campaigns");
+    const campaignTab = await tabItem(page, "Newsletter");
     await expect(campaignTab).toHaveCount(1);
     await expect(campaignTab).toHaveAttribute("aria-current", "page");
     await expect(campaignTab).toHaveAttribute("href", `/workspaces/${tenant}/newsletter/campaigns`);
     await expect(page.locator('[data-sidebar="sidebar"]').first().locator(`a[href="/workspaces/${tenant}/campaigns"][aria-current="page"]`)).toHaveCount(0);
   } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();
-    const campaignLinks = sidebar.getByRole("link", { name: "Campaigns", exact: true });
+    const campaignLinks = sidebar.getByRole("link", { name: "Newsletter", exact: true });
     await expect(campaignLinks).toHaveCount(1);
     await expect(campaignLinks).toHaveAttribute("aria-current", "page");
     await expect(campaignLinks).toHaveAttribute("href", `/workspaces/${tenant}/newsletter/campaigns`);
@@ -84,7 +84,7 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await page.locator('section [data-template="weekly-update"]').getByRole("button", { name: "Use Weekly update" }).click();
   await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
   const editorUrl = page.url();
-  if (process.env.HARVEST_SHELL_MODES !== "disabled") await expect(page.getByRole("link", { name: "Back to campaigns" })).toBeVisible();
+  if (process.env.HARVEST_SHELL_MODES !== "disabled") await expect(page.getByRole("link", { name: "Back to newsletters" })).toBeVisible();
   await expect(row(page, "mail")).toContainText("Weekly update");
   expect(await order(page)).toEqual(["header", "hero", "text", "signoff", "title", "events", "verse", "title", "articles", "giving", "social", "footer"]);
   await part(page, "hero").click({ position: { x: 2, y: 2 } });
@@ -193,10 +193,12 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   // It was never renamed by hand, so it is listed under its subject. The campaign is in the list; search and sort work, and the saved draft reloads with its content.
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
   await expect(page.getByRole("link", { name: "Grace news this week" })).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search campaigns" }).fill("zzz");
-  await expect(page.getByText("No campaigns match your search")).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search campaigns" }).fill("grace");
-  await page.getByLabel("Sort").selectOption("status");
+  await page.getByRole("searchbox", { name: "Search newsletters" }).fill("zzz");
+  await expect(page.getByText("No newsletters match your search")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search newsletters" }).fill("grace");
+  await page.locator("[data-campaigns-sort]").click();
+  await page.getByRole("menuitemradio", { name: "Status" }).click();
+  await expect(page.locator("[data-newsletter-rows] [data-campaign-row]")).toHaveCount(1);
   await page.goto(editorUrl);
   await expect(row(page, "mail")).toContainText("Grace news this week");
   expect(errors).toEqual([]);
@@ -208,6 +210,6 @@ test("an empty list on a phone is right in the server's page, before anything ru
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
-  await expect(page.locator("[data-newsletter-empty]").getByRole("button", { name: "New campaign" })).toBeVisible();
+  await expect(page.locator("[data-newsletter-empty]").getByRole("button", { name: "New newsletter" })).toBeVisible();
   await context.close();
 });

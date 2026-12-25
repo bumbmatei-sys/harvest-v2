@@ -43,7 +43,6 @@ for (const width of [390, 1440]) {
 
 for (const width of [390, 1440]) {
   test(`a follow-up case takes a next action and a due date, shown in the queue at ${width}px`, async ({ page, browser }) => {
-    test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
     test.setTimeout(400_000);
     await mkdir(dir, { recursive: true });
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -97,7 +96,6 @@ for (const width of [390, 1440]) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`a ministry asks from a follow-up and only the person answers, ${scheme}`, async ({ page, browser }) => {
-    test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
     test.setTimeout(400_000);
     await mkdir(dir, { recursive: true });
     await page.emulateMedia({ colorScheme: scheme });

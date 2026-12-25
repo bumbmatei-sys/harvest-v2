@@ -23,8 +23,7 @@ import {
   MoreHorizontal,
   Plus,
   Search,
- Info,
-} from "lucide-react";
+ Info, Handshake } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { cn } from "@/lib/utils";
@@ -126,7 +125,7 @@ function StatusBadge({
  * campaign opens its page. On a phone (Harvest Mobile M4c, prototype fundraisingScreen) the shared PhoneListHead orders the search with the round add
  * button, the status pills and the count, and each campaign is a list-block22 card (cover band with the status, name, story, bar, raised of goal).
  */
-export function FundraisingList({ tenantId, rows: initialRows, canManage, campaigns }: { tenantId: string; rows: FundraisingRow[]; canManage: boolean; campaigns: { id: string; name: string }[] }) {
+export function FundraisingList({ tenantId, rows: initialRows, canManage, canSeePledges, campaigns }: { tenantId: string; rows: FundraisingRow[]; canManage: boolean; canSeePledges: boolean; campaigns: { id: string; name: string }[] }) {
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
   const [query, setQuery] = useRemembered<string>("search", ""), phoneList = usePhoneList();
   const unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu();
@@ -229,7 +228,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
     value: initialRows.filter((row) => row.status === status).length,
   }));
 
-  const create = canManage ? <Button className="max-lg:min-h-11" onClick={() => setCreating(true)}>
+  const create = canManage ? <Button data-round="" className="rounded-full px-5 max-lg:min-h-11" onClick={() => setCreating(true)}>
       <Plus />
       {t("new")}
     </Button> : null;
@@ -301,7 +300,8 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         <CardTitle><h1 className="flex items-center gap-1.5 text-page-title font-semibold tracking-tight">{t("title")}
           <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("about")}><Info aria-hidden="true" /></Button></PopoverTrigger>
             <PopoverContent align="start" className="w-72 text-sm font-normal tracking-normal text-muted-foreground" data-testid="fundraising-about">{t("recordOnly")}</PopoverContent></Popover></h1></CardTitle>
-        {create && <CardAction className="flex items-center gap-2">
+        {(create || canSeePledges) && <CardAction className="flex items-center gap-2">
+          {canSeePledges && <Button asChild variant="outline" data-round="" className="rounded-full px-5 max-lg:min-h-11" data-fundraising-pledges=""><Link href={`/workspaces/${tenantId}/giving/pledges`} prefetch={false}><Handshake />{t("pledges")}</Link></Button>}
           {create}
         </CardAction>}
       </CardHeader>
