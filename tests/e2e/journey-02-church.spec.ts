@@ -12,7 +12,6 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 
 for (const width of [390, 1440]) {
   test(`WF-02 church: a weekly gathering, a volunteer, a visitor who asked, and a group they may join, at ${width}px`, async ({ page, browser }) => {
-    test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
     test.setTimeout(500_000);
     await mkdir(dir, { recursive: true });
     const size = { width, height: width === 390 ? 844 : 900 };

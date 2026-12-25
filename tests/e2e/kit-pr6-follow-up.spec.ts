@@ -9,7 +9,6 @@ import { pageLink, tabItem, unifiedNavOn } from "./helpers/unified-nav";
 // Synthetic data, the local mock mailbox and the local intake mode only: nothing is sent.
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ reducedMotion: "reduce", actionTimeout: 20_000, navigationTimeout: 60_000, deviceScaleFactor: 2 });
-test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
 const widths = [360, 390, 768, 1280, 1440] as const;
 const evidence = "docs/screenshots/kit-pr6";
 
