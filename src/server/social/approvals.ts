@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
-import { socialApprovalNotices, socialApprovals, socialApprovalSettings, socialDrafts, socialPosts, workspaceMembers } from "../../db/schema";
+import { socialApprovalNotices, socialApprovals, socialApprovalSettings, socialDrafts, socialPosts, users, workspaceMembers } from "../../db/schema";
 import { AccessError, type Permission } from "../permissions";
 import { withTenant } from "../tenancy";
 import { auditPublish, publishConflict, publishInvalid, recordId, unavailable, versionInput } from "./publish-access";
@@ -29,7 +29,15 @@ export async function loadSettings(tx: Transaction, tenant: string) {
 }
 export const settingsView = (s: Awaited<ReturnType<typeof loadSettings>>) => ({ mode: s.mode, selfApproval: s.selfApproval, version: s.version });
 export function readApprovalSettings(db: Database, user: string, workspace: string, deps: SocialDeps) {
-  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant) => ({ settings: settingsView(await loadSettings(tx, tenant)) }));
+  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant, role) => {
+    const settings = await loadSettings(tx, tenant);
+    // Who can say yes to this person's request: the other owners and admins, and the person themself when the rule lets them.
+    const self = settings.selfApproval === "always" || settings.selfApproval === "owner_only" && role === "owner";
+    const members = await tx.select({ id: users.id, name: users.name }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(and(eq(workspaceMembers.tenantId, tenant), inArray(workspaceMembers.roleId, ["owner", "admin"]))).orderBy(asc(users.name), asc(users.id));
+    const approvers = members.filter((member) => member.id !== user || self).map((member) => ({ ...member, you: member.id === user }));
+    return { settings: settingsView(settings), approvers, canChange: role === "owner" };
+  });
 }
 const settingsInput = z.object({ mode: z.enum(["off", "required"]), selfApproval: z.enum(["never", "owner_only", "always"]), version: z.number().int().min(0).max(2_147_483_646) }).strict();
 /** Owner only. `version` is 0 while the ministry has never saved a setting. */
