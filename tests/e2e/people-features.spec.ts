@@ -81,7 +81,7 @@ test("a people switch stays usable while it saves, and leaving at once keeps the
   const toggle = page.locator('[data-settings-screen="ministry/general"]').getByRole("switch", { name: "Organizations" });
   let release = () => {}, held = 0;
   const gate = new Promise<void>((done) => { release = done; });
-  await page.route(`**/api/workspaces/${tenant}/people-features`, async (route) => { if (held++ === 0) await gate; await route.continue(); });
+  await page.route(`**/api/workspaces/${tenant}/people-features`, async (route) => { if (route.request().method() === "PATCH" && held++ === 0) await gate; await route.continue(); });
   await page.goto(settings);
   await toggle.click();
   await expect(toggle).toBeEnabled();
