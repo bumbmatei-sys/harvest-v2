@@ -13,6 +13,7 @@ import { discoverGateOpen } from "@/server/discover/gate";
 import { linkInBioEnabled } from "@/server/link-in-bio-mode";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { optionalSession } from "@/server/page-session";
+import { totalsReportEnabled } from "@/server/platform/first-week";
 import { staffRole } from "@/server/platform/staff";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,7 @@ export default async function PlatformHomePage() {
     { id: "reading-plans", open: bibleScreensEnabled() },
     { id: "churches", open: admin && churchDirectoryListingEnabled() },
     { id: "directory", open: admin && ministerDirectoryEnabled() },
+    { id: "totals", open: totalsReportEnabled() },
   ] as const;
   return <StaffPageFrame title={t("title")} skip={t("skip")} role={t("role")} openBadge={null}>
     <ItemGroup className="max-w-xl gap-2">
