@@ -6,7 +6,7 @@ import type { StatusTone } from "@/lib/status-tone";
 import type { HelpState } from "@/lib/help";
 import { cn } from "@/lib/utils";
 
-const tones = { violet: "bg-[var(--hv-tile-violet)]", blue: "bg-[var(--hv-tile-blue)]", green: "bg-[var(--hv-tile-green)]", orange: "bg-[var(--hv-tile-orange)]", slate: "bg-[var(--hv-tile-slate)]", red: "bg-destructive" } as const;
+const tones = { violet: "bg-[var(--hv-tile-violet)]", blue: "bg-[var(--hv-tile-blue)]", green: "bg-[var(--hv-tile-green)]", orange: "bg-[var(--hv-tile-orange)]", slate: "bg-[var(--hv-tile-slate)]", red: "bg-danger-fill" } as const;
 export type HelpTone = keyof typeof tones;
 
 /** The coloured square that stands before a Help row. */

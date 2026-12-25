@@ -69,7 +69,7 @@ export function HelpReportView({ id }: { id: string }) {
         : <Bubble key={message.id} align="end"><BubbleContent className="whitespace-pre-wrap">{message.removed ? t("removed") : message.text}</BubbleContent></Bubble>)}
     </div>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    <form className="mt-auto flex items-center gap-2 pt-2" onSubmit={(event) => { event.preventDefault(); if (text.trim()) void send(); }}>
+    <form className="mt-auto flex items-center gap-2 pt-2 lg:sticky lg:-bottom-6 lg:-mb-6 lg:bg-[var(--st-bg)] lg:pt-3 lg:pb-6" onSubmit={(event) => { event.preventDefault(); if (text.trim()) void send(); }}>
       <Input value={text} maxLength={helpLimits.text} onChange={(event) => setText(event.target.value)} placeholder={t("writeMessage")} aria-label={t("writeMessage")} className="h-12 rounded-full bg-card px-4 shadow-soft" />
       <Button type="submit" size="icon" className="size-12 shrink-0 rounded-full" aria-label={t("send")} disabled={busy || !text.trim()}><ArrowUp aria-hidden="true" /></Button>
     </form>

@@ -13,14 +13,10 @@ import { useRequest } from "@/hooks/use-request";
 import { encodeHelpPicture } from "@/lib/help-picture";
 import { helpLimits, helpTopics, helpWeights, type HelpKind } from "@/lib/help";
 import { choice, helpCard, Tile } from "./help-parts";
+import { screenName } from "@/lib/help-screen";
 
 type Details = { screen: string; version: string; device: string; browser: string; time: string };
 
-/** The screen the person is on, as words: the address without ids, so nothing about other people rides along. */
-export function screenName(pathname: string) {
-  const words = pathname.split("/").filter((part) => part && part !== "workspaces" && !/^[0-9a-f]{8}-/i.test(part) && /^[a-z-]{1,30}$/.test(part));
-  return (words.filter((word) => word !== "crm").slice(0, 2).join(" ").replace(/-/g, " ") || "Home").replace(/^./, (c) => c.toUpperCase()).slice(0, 60);
-}
 function deviceNow(version: string, screen: string): Details {
   const agent = navigator.userAgent;
   const browser = /Edg\//.test(agent) ? "Edge" : /Firefox\//.test(agent) ? "Firefox" : /Chrome\//.test(agent) ? "Chrome" : /Safari\//.test(agent) ? "Safari" : "Browser";
@@ -33,8 +29,8 @@ export function HelpReportForm({ kind, version, onSent, onCancel }: { kind: Help
   const [text, setText] = useState(""), [weight, setWeight] = useState<typeof helpWeights[number]>("going"), [topic, setTopic] = useState<typeof helpTopics[number] | null>(null);
   const [pictures, setPictures] = useState<{ blob: Blob; url: string }[]>([]), [leftOut, setLeftOut] = useState(false), [showing, setShowing] = useState(false);
   const [details, setDetails] = useState<Details | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  // Sending twice by accident makes one report.
-  const key = useRef<string | null>(null), input = useRef<HTMLInputElement>(null), urls = useRef<string[]>([]);
+  // Sending twice by accident makes one report: the same words keep the same key. Changed words get a new one.
+  const key = useRef<{ words: string; key: string } | null>(null), arrived = useRef<{ id: string; words: string } | null>(null), input = useRef<HTMLInputElement>(null), urls = useRef<string[]>([]);
   useEffect(() => { const timer = setTimeout(() => setDetails(deviceNow(version, screenName(pathname))), 0); return () => clearTimeout(timer); }, [version, pathname]);
   useEffect(() => { const held = urls.current; return () => held.forEach((url) => URL.revokeObjectURL(url)); }, []);
 
@@ -47,20 +43,30 @@ export function HelpReportForm({ kind, version, onSent, onCancel }: { kind: Help
       setPictures((list) => list.length >= helpLimits.pictures ? list : [...list, { blob, url }]);
     }
   }
+  /** Sends what has not arrived yet. After the report is in, changed words follow as a message and only the missing pictures are tried again. */
   async function send() {
     setBusy(true); setError("");
-    key.current ??= crypto.randomUUID();
-    const made = await request<{ id: string }>("/api/help/reports", { method: "POST", body: { clientKey: key.current, kind, text: text.trim(),
-      ...(kind === "problem" ? { weight, ...(leftOut || !details ? {} : { details }) } : topic ? { topic } : {}) } });
-    if (!made.ok) { setBusy(false); setError(made.error); return; }
-    let lost = false;
+    const words = text.trim();
+    const fail = (message: string) => { setBusy(false); setError(message); };
+    if (!arrived.current) {
+      const what = JSON.stringify([words, weight, topic, leftOut]);
+      if (key.current?.words !== what) key.current = { words: what, key: crypto.randomUUID() };
+      const made = await request<{ id: string }>("/api/help/reports", { method: "POST", body: { clientKey: key.current.key, kind, text: words,
+        ...(kind === "problem" ? { weight, ...(leftOut || !details ? {} : { details }) } : topic ? { topic } : {}) } });
+      if (!made.ok) return fail(made.error);
+      arrived.current = { id: made.data.id, words };
+    } else if (arrived.current.words !== words) {
+      const added = await request(`/api/help/reports/${arrived.current.id}`, { method: "POST", body: { text: words } });
+      if (!added.ok) return fail(added.error);
+      arrived.current.words = words;
+    }
     for (const picture of pictures) {
-      const response = await fetch(`/api/help/reports/${made.data.id}/pictures`, { method: "POST", headers: { "Content-Type": "image/webp" }, body: picture.blob });
-      if (!response.ok) lost = true;
+      // A dropped connection is the same as a refusal: the picture stays in the list for the next try.
+      const sent = await fetch(`/api/help/reports/${arrived.current.id}/pictures`, { method: "POST", headers: { "Content-Type": "image/webp" }, body: picture.blob }).then((response) => response.ok, () => false);
+      if (!sent) return fail(t("pictureLost"));
+      setPictures((list) => list.filter((one) => one !== picture));
     }
     setBusy(false);
-    // The report has arrived either way; a picture that did not is said, not hidden.
-    if (lost) { setError(t("pictureLost")); return; }
     onSent();
   }
   const rows = details && [[CalendarDays, "green", t("details.screen"), details.screen], [Info, "blue", t("details.version"), details.version], [Smartphone, "slate", t("details.device"), `${details.device}, ${details.browser}`],
@@ -91,7 +97,7 @@ export function HelpReportForm({ kind, version, onSent, onCancel }: { kind: Help
       <Tile icon={Smartphone} tone="slate" /><span className="min-w-0 flex-1"><span className="block font-semibold">{t("details.title")}</span><span className="block text-sm text-muted-foreground">{t(leftOut ? "details.leftOut" : "details.summary")}</span></span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></button>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    <div className="mt-auto flex flex-col gap-2 pt-2 lg:flex-row lg:justify-end">
+    <div className="mt-auto flex flex-col gap-2 pt-2 lg:sticky lg:-bottom-6 lg:-mb-6 lg:flex-row lg:justify-end lg:bg-[var(--st-bg)] lg:pt-3 lg:pb-6">
       <Button type="button" variant="secondary" className="min-h-11 rounded-full px-6 max-lg:hidden" onClick={onCancel}>{t("cancel")}</Button>
       <Button type="submit" className="h-12 rounded-full px-6 lg:h-11" disabled={busy || !text.trim()}>{busy && <Spinner decorative size="sm" />}{t("send")}</Button>
     </div>

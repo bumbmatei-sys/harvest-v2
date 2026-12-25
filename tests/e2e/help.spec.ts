@@ -51,6 +51,13 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await expect(details).not.toContainText(tenant);
   await look(page, "details");
   await page.keyboard.press("Escape");
+  // The connection drops on the picture: it is said and the button comes back. Words changed then follow as a message, and only the picture is tried again.
+  await page.route("**/api/help/reports/*/pictures", (route) => route.abort());
+  await form.getByRole("button", { name: "Send" }).click();
+  await expect(form.getByRole("alert")).toContainText("but a picture did not", { timeout: 120_000 });
+  await expect(form.getByRole("button", { name: "Send" })).toBeEnabled();
+  await page.unroute("**/api/help/reports/*/pictures");
+  await form.getByRole("textbox", { name: "What went wrong?" }).fill("It happens with large pictures.");
   await form.getByRole("button", { name: "Send" }).click();
   await expect(page.locator("[data-help-sent]")).toBeVisible({ timeout: 120_000 });
   await look(page, "sent");
@@ -104,6 +111,9 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await look(page, "home");
   await at(`help/reports/${report.id}`);
   await expect(page.locator("[data-help-view]")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true }).getByText("Your report", { exact: true }).first()).toBeVisible();
+  // Writing stays at the foot of the window.
+  await expect(page.getByRole("textbox", { name: "Write a message" })).toBeInViewport({ ratio: 1 });
   await look(page, "one");
 
   // Harvest staff: the list counts ministries and names nobody; the sender stands in the opened report.
@@ -114,19 +124,46 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await page.goto("/platform/help");
   const row = page.locator("[data-staff-report]");
   await expect(row).toContainText("1 ministry", { timeout: 180_000 });
+  await look(page, "staff-list");
   await row.click();
   const open = page.locator("[data-staff-open]");
   await expect(open).toContainText("What they wrote", { timeout: 120_000 });
+  await expect(open).toContainText("It happens with large pictures.");
+  await expect(open.locator("img")).toHaveCount(1);
+  await expect.poll(() => open.locator("img").evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(row).toHaveAttribute("aria-current", "true");
   await open.getByRole("textbox", { name: "Answer them" }).fill("Fixed in the next version.");
   await open.getByRole("button", { name: "Send answer" }).click();
   await expect(open.getByText("Fixed in the next version.")).toBeVisible();
-  await page.locator('[data-staff-published="news"]').getByRole("button", { name: "Add to What's new" }).click();
+  // The report scrolls by itself: the list stays on the screen beside it.
+  await open.getByRole("button", { name: "Send answer" }).scrollIntoViewIfNeeded();
+  await expect(row).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { name: "Problems and ideas" })).toBeInViewport({ ratio: 1 });
+  await open.evaluate((el) => { el.scrollTop = 0; });
+  await look(page, "staff-report");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await look(page, "staff-report");
+  await page.getByRole("button", { name: "Back to the list" }).click();
+  await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Fixed", exact: true }).click();
+  await look(page, "staff-empty");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("link", { name: "What's new" }).click();
+  await expect(page.locator('[data-staff-published="news"]')).toContainText("Read without internet", { timeout: 180_000 });
+  await page.getByRole("button", { name: "Add to What's new" }).click();
   const draft = page.locator("[data-staff-draft]");
   await draft.getByRole("textbox", { name: "Title" }).fill("Bible search finds more");
   await draft.getByRole("switch").click();
+  await look(page, "staff-write");
   await draft.getByRole("button", { name: "Save" }).click();
   await expect(page.locator('[data-staff-published="news"]')).toContainText("Bible search finds more");
-  await look(page, "staff");
+  await look(page, "staff-news");
+  await page.getByRole("link", { name: "Known issues" }).click();
+  await expect(page.locator('[data-staff-published="issue"]')).toContainText("Reminder came twice", { timeout: 180_000 });
+  await look(page, "staff-issues");
   await page.setViewportSize({ width: 390, height: 844 });
-  await look(page, "staff");
+  await look(page, "staff-issues");
+  await page.getByRole("button", { name: "Open the menu" }).click();
+  await expect(page.getByRole("link", { name: "Problems and ideas" })).toBeVisible();
+  await look(page, "staff-menu");
 });

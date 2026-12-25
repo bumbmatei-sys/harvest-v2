@@ -8217,7 +8217,8 @@
       "harvestBranding": "Show Harvest branding",
       "publicIdentity": "Public identity",
       "branding": "Branding"
-    }
+    },
+    "yourReport": "Your report"
   },
   "MembersSettings": {
     "listLabel": "Members",
@@ -20630,6 +20631,18 @@
     "signInAgain": "Sign in again to open the staff list.",
     "by": "from {name}",
     "ministriesScreen": "{count, plural, one {# ministry} other {# ministries}}, {screen}",
-    "detailsLine": "{screen}, app {version}, {device}, {browser}"
+    "detailsLine": "{screen}, app {version}, {device}, {browser}",
+    "menu": {
+      "label": "Harvest staff pages",
+      "open": "Open the menu",
+      "listings": "Listings",
+      "churches": "Churches",
+      "reports": "Reports"
+    },
+    "back": "Back to the list",
+    "more": "More for this message",
+    "morePicture": "More for picture {position}",
+    "remove": "Remove",
+    "addShort": "Add"
   }
 }

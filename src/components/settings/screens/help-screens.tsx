@@ -27,7 +27,7 @@ export function HelpScreens({ screen, item = null, ministry, supportEmail, help,
   const t = useTranslations("SettingsScreens.help"), list = useTranslations("SettingsDialog.screens"), root = useTranslations("SettingsDialog"), soon = useSoonRows();
   if (help && (screen === "report" || screen === "idea")) return <div className="h-full max-w-xl"><HelpReportForm key={screen} kind={screen === "report" ? "problem" : "idea"} version={help.version} onSent={() => onOpen("help/sent")} onCancel={() => onOpen("help")} /></div>;
   if (help && screen === "sent") return <HelpSentScreen onReports={() => onOpen("help/reports")} onDone={() => onOpen("help")} />;
-  if (help && screen === "reports") return <div className="h-full max-w-xl">{item ? <HelpReportView key={item} id={item} /> : <HelpReports onOpen={(id) => onOpen(`help/reports/${id}`)} />}</div>;
+  if (help && screen === "reports") return <div className="min-h-full max-w-xl">{item ? <HelpReportView key={item} id={item} /> : <HelpReports onOpen={(id) => onOpen(`help/reports/${id}`)} />}</div>;
   if (help && screen === "news") return <div className="max-w-xl"><HelpWhatsNew /></div>;
   if (help && screen === "issues") return <div className="max-w-xl"><HelpKnownIssues onReport={() => onOpen("help/report")} /></div>;
   if (screen === "faq") return <div className="max-w-xl" data-settings-screen="help/faq"><HelpFaq settings /></div>;
