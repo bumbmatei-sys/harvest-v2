@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { Illustration } from "@/components/illustration/illustration";
+import { FollowSystemTheme } from "@/components/theme-controls";
 import { Button } from "@/components/ui/button";
 
 /** Joining the Harvest team from an invitation link; the second check is set up right after. */
@@ -16,6 +17,7 @@ export function TeamJoinScreen({ invite }: { invite: string }) {
     setBusy(false); setFailed(true);
   }
   return <div className="flex min-h-dvh flex-col bg-background px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <FollowSystemTheme />
     <header className="flex items-center justify-center gap-2 py-6 text-base font-semibold lg:justify-start"><HarvestLogo className="size-6" />{t("brand")}</header>
     <main id="main-content" className="mx-auto flex w-full max-w-[440px] flex-1 flex-col items-center justify-center gap-3 pb-16 text-center">
       <Illustration name="emptyPeople" />

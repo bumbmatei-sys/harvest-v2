@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { createOTP } from "@better-auth/utils/otp";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
@@ -86,5 +86,31 @@ test("a team member sets up an authenticator app, sees the recovery codes once a
   await page.getByLabel("6-digit code").fill(await otp.hotp(step()));
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/platform$/);
+  await admin.end();
+});
+
+test("an invited person joins from the link and goes on to set up the check", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const admin = await discoverAdmin();
+  const ownerEmail = `team-${randomUUID()}@example.invalid`, email = `team-${randomUUID()}@example.invalid`;
+  await signIn(page, ownerEmail);
+  const owner = (await admin.q<{ id: string }>("select id from users where email = $1", [ownerEmail]))[0]!.id;
+  await admin.q("select public.platform_staff_grant($1, 'owner', 'e2e ops')", [owner]);
+  const token = randomUUID().replaceAll("-", "");
+  await admin.q("select set_config('app.platform_staff', 'on', false)");
+  await admin.q("insert into platform_invitations(email, role, token_hash, invited_by, expires_at) values ($1, 'helper', $2, $3, now() + interval '7 days')",
+    [email, createHash("sha256").update(token).digest("hex"), owner]);
+  await page.context().clearCookies();
+  await signIn(page, email);
+  await page.goto(`/platform/join?invite=${token}`);
+  await expect(page.getByRole("heading", { name: "Join the Harvest team" })).toBeVisible();
+  await look(page, "join");
+  await page.getByRole("button", { name: "Join" }).click();
+  await expect(page.getByRole("heading", { name: "Protect your team account" })).toBeVisible();
+  // Used once.
+  await page.goto(`/platform/join?invite=${token}`);
+  await page.getByRole("button", { name: "Join" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "can’t be used" })).toBeVisible();
   await admin.end();
 });

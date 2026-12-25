@@ -4,6 +4,7 @@ import { startAuthentication, startRegistration, type PublicKeyCredentialCreatio
 import { useTranslations } from "next-intl";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { Illustration } from "@/components/illustration/illustration";
+import { FollowSystemTheme } from "@/components/theme-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -77,6 +78,7 @@ export function SecondCheckScreen({ next, passkey, authenticator, signedInFresh,
   const body = step === "start" ? t(enrolled ? "lockBody" : "setupBody") : t(`${step === "signin" ? "signIn" : step}Body`);
   const field = step === "code" || step === "app" || step === "recovery";
   return <div className="flex min-h-dvh flex-col bg-background px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <FollowSystemTheme />
     <header className="flex items-center justify-center gap-2 py-6 text-base font-semibold lg:justify-start"><HarvestLogo className="size-6" />{t("brand")}</header>
     <main id="main-content" className="mx-auto flex w-full max-w-[440px] flex-1 flex-col items-center justify-center gap-3 pb-16 text-center">
       {(step === "start" || step === "signin") && <Illustration name={enrolled ? "emptyPeople" : "noAccess"} />}
