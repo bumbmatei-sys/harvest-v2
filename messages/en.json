@@ -236,7 +236,7 @@
     "courses": "Courses",
     "coaching": "Coaching",
     "coupons": "Coupons",
-    "newsletterCampaigns": "Campaigns",
+    "newsletterCampaigns": "Newsletter",
     "audience": "Audience",
     "signupForms": "Sign-up forms",
     "newsletterAnalytics": "Analytics",
@@ -306,7 +306,7 @@
       "fundraiser": "Set a fundraising goal",
       "expense": "Track ministry spending",
       "socialPost": "Prepare a post for your audience",
-      "newsletter": "Write an email campaign",
+      "newsletter": "Write an email newsletter",
       "automation": "Send emails automatically",
       "article": "Write and publish an article",
       "linkInBio": "Build your page",
@@ -10259,13 +10259,13 @@
     "templatesNeedEditor": "Only people who can edit this document can add a template."
   },
   "NewsletterCampaigns": {
-    "pageTitle": "Campaigns",
-    "heading": "Campaigns",
-    "newCampaign": "New campaign",
+    "pageTitle": "Newsletter",
+    "heading": "Newsletter",
+    "newCampaign": "New newsletter",
     "startFromTemplate": "Start from a template",
     "blank": "Blank",
     "blankHint": "Start with an empty email.",
-    "search": "Search campaigns",
+    "search": "Search newsletters",
     "sort": "Sort",
     "sortName": "Name",
     "sortStatus": "Status",
@@ -10279,10 +10279,10 @@
     "duplicate": "Duplicate",
     "menu": "Actions for {name}",
     "notScheduled": "Not scheduled",
-    "emptyTitle": "No campaigns yet",
+    "emptyTitle": "No newsletters yet",
     "emptyBody": "Pick a template above to write your first email.",
-    "noMatch": "No campaigns match your search",
-    "createFailed": "Could not create the campaign.",
+    "noMatch": "No newsletters match your search",
+    "createFailed": "Could not create the newsletter.",
     "pickTemplate": "Choose a template",
     "pickTemplateReplace": "Replace the email with this template? Your current blocks will be lost.",
     "useTemplate": "Use {name}",
@@ -10351,12 +10351,12 @@
       "cover": "Cover image"
     },
     "editor": {
-      "breadcrumb": "Campaigns",
+      "breadcrumb": "Newsletter",
       "write": "Write",
       "send": "Send",
-      "steps": "Campaign steps",
+      "steps": "Newsletter steps",
       "preview": "Preview",
-      "name": "Campaign name",
+      "name": "Newsletter name",
       "subject": "Subject",
       "previewText": "Preview text",
       "saving": "Saving",
@@ -10394,7 +10394,7 @@
       "dndOver": "{label} is over position {position} of {total}.",
       "dndEnd": "{label} dropped at position {position} of {total}.",
       "dndCancel": "Cancelled. {label} stays where it was.",
-      "back": "Back to campaigns",
+      "back": "Back to newsletters",
       "draft": "Draft",
       "insertField": "Insert {field}",
       "coverTitle": "Cover image",
@@ -10467,7 +10467,7 @@
       "linkOne": "Website",
       "linkTwo": "Watch",
       "note": "With gratitude,\n'{{ministryName}}'",
-      "name": "Untitled campaign",
+      "name": "Untitled newsletter",
       "subject": "Subject"
     },
     "design": {
@@ -10568,7 +10568,7 @@
     "preview": {
       "firstName": "Ana"
     },
-    "viewOnly": "Only owners and admins can write campaigns.",
+    "viewOnly": "Only owners and admins can write newsletters.",
     "analytics": "Analytics",
     "images": {
       "label": "Image",
@@ -10755,15 +10755,16 @@
     },
     "phone": {
       "more": "More actions",
-      "show": "Show campaigns",
+      "show": "Show newsletters",
       "chips": {
         "all": "All",
         "draft": "Draft",
         "scheduled": "Scheduled",
-        "sent": "Sent"
+        "sent": "Sent",
+        "drafts": "Drafts"
       },
-      "count": "{count, plural, one {# campaign} other {# campaigns}}",
-      "search": "Search newsletter…"
+      "count": "{count, plural, one {# newsletter} other {# newsletters}}",
+      "search": "Search newsletters"
     },
     "one": {
       "title": "Newsletter",
@@ -11014,7 +11015,7 @@
     "noAccess": "Only ministry owners and admins can see newsletter analytics.",
     "rateOfSent": "{rate}% of sent",
     "tiles": {
-      "campaigns": "Campaigns",
+      "campaigns": "Newsletters",
       "sent": "Sent",
       "delivered": "Delivered",
       "bounced": "Bounced",
@@ -11034,10 +11035,10 @@
       "day": "Day"
     },
     "table": {
-      "title": "Campaigns",
-      "campaign": "Campaign",
+      "title": "Newsletters",
+      "campaign": "Newsletter",
       "status": "Status",
-      "truncated": "Showing the {count} most recent campaigns."
+      "truncated": "Showing the {count} most recent newsletters."
     },
     "audience": {
       "title": "Audience now",
@@ -11056,15 +11057,15 @@
     },
     "footer": "Last {days} days, {start} to {end}, UTC. Figures are indicative: they come from mail provider reports and can arrive late. {clicks} Groups under 5 are not shown.",
     "back": "Analytics",
-    "openCampaign": "Open campaign",
+    "openCampaign": "Open newsletter",
     "notSent": {
       "title": "Not sent yet",
-      "description": "This campaign has not been sent, so there is nothing to report."
+      "description": "This newsletter has not been sent, so there is nothing to report."
     },
     "campaign": {
       "sinceSend": "Since send",
       "outcomeDay": "Each outcome on the day it was recorded.",
-      "outcomeCaption": "Campaign outcomes by the day they were recorded (UTC)",
+      "outcomeCaption": "Newsletter outcomes by the day they were recorded (UTC)",
       "archivedNote": "Each outcome on the day it was recorded. Records older than 90 days keep only totals, so their outcomes are not in this chart.",
       "statusTitle": "Delivery status",
       "statusCaption": "Delivery status counts",
@@ -17919,11 +17920,11 @@
       "noChange": "No change yet",
       "lastDays": "Last {days} days",
       "growth": "Audience growth",
-      "recent": "Recent campaigns",
+      "recent": "Recent newsletters",
       "seeAll": "See all",
       "noneTitle": "Nothing sent yet",
-      "none": "Sent campaigns show up here.",
-      "write": "Write a campaign",
+      "none": "Sent newsletters show up here.",
+      "write": "Write a newsletter",
       "recentMeta": "{sent} sent · {clicks} clicks",
       "hidden": "Fewer than 5",
       "noGrowth": "No audience figures for this range yet."

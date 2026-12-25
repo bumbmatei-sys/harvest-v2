@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item dashboard-shell8 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 2); its Quick Create button (nav-main) retrieved and approved 2026-12-04 for the desktop Create button. Local changes: docs/ui-sources.md. */
 "use client";
 import { UnifiedMenuProvider } from "@/components/phone-nav/unified-menu";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { DesktopSearch } from "@/components/shell/desktop-search";
 import { MinistryHeader } from "@/components/shell/ministry-header";
 import { RailFace, railEntry } from "@/components/shell/icon-rail";
@@ -447,7 +448,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const comfortable = /\/social\/inbox(\/|$)/.test(pathname);
   // Phone header (prototype): section list pages show the avatar, the section pills and search; every other page shows back, its title in a pill and its actions.
   // Ways to give and Volunteers are full screens with back and their own header button (founder drawings, 24 Dec 2026), so they have the page header, not the section pills.
-  const pills = Boolean(dock?.tab && dock.tab.sections.length > 0) && !pathname.endsWith("/giving/ways-to-give") && !pathname.endsWith("/volunteers");
+  // The newsletter list on a tablet is drawn the same way: back, its title and More, over the bottom bar.
+  const tabletPage = useMediaQuery("(min-width: 768px)") && pathname.endsWith("/newsletter/campaigns");
+  const pills = Boolean(dock?.tab && dock.tab.sections.length > 0) && !pathname.endsWith("/giving/ways-to-give") && !pathname.endsWith("/volunteers") && !tabletPage;
   // One task list opened from Task lists (founder drawings) keeps the list layout below, under a header with back and the list's name.
   const headerPills = pills && !(pathname.endsWith("/crm/tasks") && /^[0-9a-f-]{36}$/i.test(searchParams.get("project") ?? ""));
   async function signOut() {
