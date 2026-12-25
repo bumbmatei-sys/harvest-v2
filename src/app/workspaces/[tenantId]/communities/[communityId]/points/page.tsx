@@ -51,7 +51,7 @@ export default async function CommunityPointsPage({ params, searchParams }: { pa
   </div></ShellHeaderPortal>;
   if (!report.settings.enabled) return <div className="min-w-0 space-y-6">
     {heading}
-    <EmptyState icon={Trophy} title={t("off")} action={<PointsSettingsDialog target={target} settings={report.settings} trigger={<Button className="min-h-11">{t("turnOn")}</Button>} />} />
+    <EmptyState illustration="emptyPoints" icon={Trophy} title={t("off")} action={<PointsSettingsDialog target={target} settings={report.settings} trigger={<Button className="min-h-11">{t("turnOn")}</Button>} />} />
   </div>;
 
   const [days, members] = await Promise.all([

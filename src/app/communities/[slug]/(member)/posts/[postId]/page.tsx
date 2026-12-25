@@ -68,7 +68,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
     <article aria-label={post.title} className="cp-card cp-post">
       {post.pinned && <div className="cp-pinned"><Ic name="pin" />{tpp("pinned")}</div>}
       <div className="cp-row">
-        <Ava id={post.authorId ?? "former"} name={post.authorId ? post.authorName ?? "" : ""} />
+        <Ava id={post.authorId ?? "former"} name={post.authorId ? forumAuthorName(t, post.authorId, post.authorName) : ""} />
         <div className="cp-grow"><h3 className="cp-h3">{forumAuthorName(t, post.authorId, post.authorName)}</h3><small className="cp-small">{tpp("meta", { when: format.relativeTime(post.createdAt, now), category: category?.name ?? "" })}</small></div>
         {postMenu}
       </div>
@@ -87,7 +87,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
     </article>
     <Section title={tpp("commentsTitle", { count: comments.length })} />
     {comments.map((c) => { const name = forumAuthorName(t, c.authorId, c.authorName); return <div key={c.id} className="cp-card cp-pad cp-comment">
-      <div className="cp-row"><Ava id={c.authorId ?? "former"} name={c.authorId ? c.authorName ?? "" : ""} /><div className="cp-grow"><h3 className="cp-h3">{name}</h3><small className="cp-small">{format.relativeTime(c.createdAt, now)}</small></div></div>
+      <div className="cp-row"><Ava id={c.authorId ?? "former"} name={c.authorId ? name : ""} /><div className="cp-grow"><h3 className="cp-h3">{name}</h3><small className="cp-small">{format.relativeTime(c.createdAt, now)}</small></div></div>
       <p className="cp-p">{c.body}</p>
       <div className="cp-commentacts">
         <LikeButton className="text-muted-foreground h-auto min-h-11 px-2 text-sm" slug={context.slug} targetType="comment" targetId={c.id} likes={c.likes} liked={c.liked} disabled={post.likesOff || c.held || Boolean(muted)} label={name} />

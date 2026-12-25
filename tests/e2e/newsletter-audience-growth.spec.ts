@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
-import { seedAudienceSnapshots } from "../helpers/newsletter-analytics-seed";
+import { seedAudienceSnapshots, seedCampaign } from "../helpers/newsletter-analytics-seed";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter Analytics audience growth: daily counts only, seeded into the disposable test database. Nothing is sent.
@@ -38,6 +38,14 @@ test("analytics: audience growth chart, net change and no data yet", async ({ pa
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const base = `/workspaces/${tenant}/newsletter/analytics`;
+
+  // The figures show once something has been sent; this one is older than every period read here.
+  const seeding = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await seeding.connect();
+  try {
+    const owner = (await seeding.query("select user_id from workspace_members where tenant_id=$1 and role_id='owner'", [tenant])).rows[0].user_id as string;
+    await seedCampaign(seeding, { tenant, user: owner, name: "First letter", days: [{ day: daysAgo(60), accepted: 30, delivered: 30 }] });
+  } finally { await seeding.end(); }
 
   // Before any snapshot: the card says there is no data yet, never zero.
   await page.goto(base);
