@@ -11638,7 +11638,8 @@
       "courseSearch": "Search courses",
       "courseNew": "New course",
       "courseGone": "No longer open to visitors",
-      "courseAdd": "{count, plural, =0 {Done} one {Add # item} other {Add # items}}"
+      "courseAdd": "{count, plural, =0 {Done} one {Add # item} other {Add # items}}",
+      "stream": "Livestream"
     },
     "design": {
       "heading": "Design",
@@ -11805,7 +11806,10 @@
       "files": "{count, plural, one {# file} other {# files}}",
       "free": "Free",
       "noCourses": "Nothing to show yet.",
-      "join": "Join"
+      "join": "Join",
+      "liveNow": "Live now",
+      "watch": "Watch",
+      "streamLabel": "Livestream"
     },
     "mode": {
       "unavailable": "Your page is not available in this environment."
@@ -19776,7 +19780,8 @@
     "leave": "Leave",
     "goLive": "Go live",
     "endStream": "End livestream",
-    "setUpStream": "Manage livestream"
+    "setUpStream": "Manage livestream",
+    "showPublic": "Show on your public page"
   },
   "NextStep": {
     "button": "Next step",

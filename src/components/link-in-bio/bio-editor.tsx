@@ -96,6 +96,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "video": return validVideo({ provider: block.provider, id: block.videoId }) ? [{ type: "video", id: block.id, title: block.title, video: { provider: block.provider, id: block.videoId } }] : [];
       case "contact": return block.email || block.phone || block.whatsapp ? [{ type: "contact", id: block.id, email: block.email, phone: block.phone, whatsapp: block.whatsapp }] : [];
       case "location": return [{ type: "location", id: block.id, label: block.label, address: block.address || "…" }];
+      case "stream": return choices.stream ? [{ type: "stream", id: block.id, title: block.title, stream: choices.stream }] : [];
       case "live": return block.on ? [{ type: "live", id: block.id, title: block.title || "…", url: block.url }] : [];
       case "testimonials": return [{ type: "testimonials", id: block.id, items: block.items.map((x) => ({ ...x, quote: x.quote || "…", name: x.name || "…" })) }];
       case "gallery": return [{ type: "gallery", id: block.id, title: block.title, fileIds: block.fileIds }];
@@ -355,7 +356,9 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     { type: "about", make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
     { type: "services", make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
     { type: "locations", make: (id) => ({ type: "locations", id, hidden: false, tab: firstTab, title: t("blocks.locations") }) },
-    { type: "live", make: (id) => ({ type: "live", id, hidden: false, tab: firstTab, title: t("blocks.live"), url: "https://", on: false }) },
+    // The ministry's own livestream takes the typed Live block's place where livestreams are on; typed blocks already on a page stay.
+    choices.liveOn ? { type: "stream", make: (id) => ({ type: "stream", id, hidden: false, tab: firstTab, title: "" }) }
+      : { type: "live", make: (id) => ({ type: "live", id, hidden: false, tab: firstTab, title: t("blocks.live"), url: "https://", on: false }) },
     { type: "testimonials", make: (id) => ({ type: "testimonials", id, hidden: false, tab: firstTab, items: [{ id: newBlockId([]), quote: "", name: "", role: "" }] }) },
     // Rework PR 3. A gallery is added empty-titled and is saved once it holds a picture (the schema needs at least one).
     { type: "gallery", make: (id) => ({ type: "gallery", id, hidden: false, tab: firstTab, title: "", fileIds: [] }) },

@@ -142,6 +142,8 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("location"), id: blockId, hidden: z.boolean(), tab, label: plain(bioLimits.label).transform((value) => value.trim()), address: trimmed(bioLimits.address) }).strict(),
   // Live now: a link the owner switches on by hand; visitors see it, with a LIVE badge, only while it is on.
   z.object({ type: z.literal("live"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.label), url: httpsUrl, on: z.boolean() }).strict(),
+  // The ministry's own livestream (0389): the live or next announced one it chose to show; nothing when there is none.
+  z.object({ type: z.literal("stream"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
   z.object({ type: z.literal("testimonials"), id: blockId, hidden: z.boolean(), tab, items: z.array(z.object({ id: blockId, quote: trimmed(bioLimits.quote), name: trimmed(bioLimits.personName),
     role: plain(bioLimits.personName).transform((value) => value.trim()) }).strict()).min(1).max(bioLimits.testimonials).refine((list) => new Set(list.map((x) => x.id)).size === list.length) }).strict(),
   ...bioPr3BlockSchemas,
@@ -297,6 +299,7 @@ export type BioViewBlock =
   | { type: "contact"; id: string; email: string; phone: string; whatsapp: string }
   | { type: "location"; id: string; label: string; address: string }
   | { type: "live"; id: string; title: string; url: string }
+  | { type: "stream"; id: string; title: string; stream: BioStream }
   | { type: "testimonials"; id: string; items: { id: string; quote: string; name: string; role: string }[] }
   | { type: "gallery"; id: string; title: string; fileIds: string[] }
   | { type: "share"; id: string; title: string }
@@ -355,6 +358,9 @@ export type BioEventCard = { slug: string; title: string; startsAt: string; time
 export type BioCatalogCard = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string;
   /** Set by the newer block only: its picture, its lessons or files, and whether it costs nothing. `listed` is false for a by-link-only item. */
   cover?: boolean; count?: number; free?: boolean; listed?: boolean };
+
+/** All a visitor is told of a livestream: never its video, comments, viewers or names. `community` is the public address of its community. */
+export type BioStream = { id: string; title: string; startsAt: string; live: boolean; timeZone: string | null; community: string };
 
 /** What a "latest or choose" courses block shows: the newest three listed items, or the chosen ones still open to a visitor, in the owner's order. */
 export function pickedCatalog(block: { mode?: "latest" | "chosen"; itemIds: string[]; seeAll?: boolean }, cards: BioCatalogCard[]) {

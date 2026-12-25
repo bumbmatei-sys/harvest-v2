@@ -2388,6 +2388,13 @@
       "when": 1798193771420,
       "tag": "0383_bio_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 389,
+      "version": "7",
+      "when": 1798196634767,
+      "tag": "0389_bio_live",
+      "breakpoints": true
     }
   ]
 }

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import type { BioChoices } from "@/server/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
 
-type NewBlock = Extract<BioBlock, { type: "files" | "form" | "video" | "contact" | "location" | "live" | "testimonials" | "gallery" | "share" | "countdown" | "text" | "about" | "services" | "locations" | "contacts" }>;
+type NewBlock = Extract<BioBlock, { type: "files" | "form" | "video" | "contact" | "location" | "live" | "stream" | "testimonials" | "gallery" | "share" | "countdown" | "text" | "about" | "services" | "locations" | "contacts" }>;
 
 /** The editor fields of the block types added by the link in bio rework (PR 2). The older types keep their fields in the editor itself. */
 export function BioBlockFields({ block, patch, choices, issue, endpoint, galleryUrls }: { block: NewBlock; patch: (change: Record<string, unknown>) => void; choices: BioChoices; issue?: "url" | "required";
@@ -47,6 +47,8 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
         <Input id={id("cdu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} onChange={(e) => patch({ url: e.target.value })} onBlur={(e) => { if (e.target.value) patch({ url: withHttps(e.target.value) }); }} />
         {issue === "url" && <FieldError>{t("countdownProblem")}</FieldError>}</Field>
     </>;
+    case "stream": return <Field className="sm:col-span-2"><FieldLabel htmlFor={id("st")}>{t("sectionTitle")}</FieldLabel>
+      <Input id={id("st")} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patch({ title: e.target.value })} /></Field>;
     case "files": {
       const options = (choices.catalog ?? []).filter((item) => item.kind === "download");
       const toggle = (itemId: string, on: boolean) => patch({ itemIds: on ? [...block.itemIds, itemId] : block.itemIds.filter((x) => x !== itemId) });

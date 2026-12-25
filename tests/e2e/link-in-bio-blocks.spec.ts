@@ -52,6 +52,10 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
   expect((await page.request.put(profile, { headers: { origin }, data: { version: current.version, fields: { name: { value: "Hope Chapel", visibility: "public" },
     email: { value: "hello@example.invalid", visibility: "public" }, phone: { value: "+351 912 345 678", visibility: "public" } },
     locations: [{ name: "Main hall", address1: "Rua Augusta 1", city: "Lisboa", country: "PT", serviceTimes: ["Sunday 10:00"], primary: true, visibility: "public" }] } })).status()).toBe(200);
+  // A hand-typed Live block already on a page stays and works; new pages are offered the ministry's own livestream instead (checked below).
+  const bio = `/api/workspaces/${tenant}/link-in-bio`, typed = await (await page.request.get(bio)).json();
+  expect((await page.request.put(bio, { headers: { origin }, data: { version: typed.version, definition: { ...typed.draft, name: "Hope Chapel",
+    blocks: [{ type: "live", id: "live0001", hidden: false, tab: "home", title: "Live now", url: "https://example.org/old", on: false }] } } })).status()).toBe(200);
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
@@ -70,7 +74,10 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
   // Contact and Locations are filled from Settings (the facts set above), not typed on the page.
   await add("Contact");
   await add("Locations");
-  await add("Live now");
+  await page.getByRole("button", { name: "Add block" }).click();
+  await expect(page.getByRole("menuitem", { name: "Livestream" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Live now" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.getByLabel("Live stream link (https)").fill("https://example.org/live");
   await page.getByRole("switch", { name: /Live now/ }).click();
   await add("Testimonials");
