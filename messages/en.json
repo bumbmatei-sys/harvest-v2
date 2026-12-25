@@ -7533,7 +7533,7 @@
       "transferConfirm": "Send request",
       "sent": "Transfer request sent",
       "ownershipNote": "The current owner keeps control until the recipient accepts.",
-      "reauth": "For your security, sign in again before handing over the ministry.",
+      "reauth": "Sign in again before the owner changes.",
       "signInAgain": "Sign in again"
     },
     "ministry": {
@@ -17412,7 +17412,8 @@
     "actionAt": "{action} · {time}",
     "markGoing": "Mark as going",
     "markGoingName": "Mark {name} as going",
-    "markGoingFailed": "That did not save. Try again."
+    "markGoingFailed": "That did not save. Try again.",
+    "close": "Close"
   },
   "SignOutConfirm": {
     "title": "{count, plural, one {# check-in hasn't been sent yet. Sign out anyway?} other {# check-ins haven't been sent yet. Sign out anyway?}}",

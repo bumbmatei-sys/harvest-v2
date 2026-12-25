@@ -2284,3 +2284,6 @@ This replaces the `signin-form1` email step and the `dashboard-modal26` code ste
 ## Import people, drawn (founder's drawings, `docs/design/reference/ministry-tools`, 25 December 2026)
 
 No new kit item. `builder/screen-bar.tsx` is the drawn head and foot of a full screen (the builder's header band and one docked button; a title bar on a computer). `crm/imports/import-screen.tsx` uses the shared `AppTile`, `UserAvatar`, `Badge`, `Progress`, `PhoneSheet` drawers, `BuilderChoices`, `NativeSelect` and `AlertDialog`; choosing a file is the shared `QuickSheet`.
+## Check-in: the version choice in the shared phone drawer (25 Dec 2026)
+
+`conflict-dialog.tsx` (`dashboard-modal10`, approved 9 Dec 2026) keeps its radio cards and now sits in the shared `PhoneSheet` (a centred window from 1024px) instead of the dialog. No new kit item. The `warning` count of the shared `Indicator` is now written in the page colour, so it is readable on amber in light and dark.
