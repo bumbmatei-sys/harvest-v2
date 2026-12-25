@@ -13734,7 +13734,8 @@
       "title": "Discover review",
       "role": "Signed in as {role}",
       "roles": {
-        "reviewer": "reviewer",
+        "helper": "helper",
+        "owner": "owner",
         "admin": "admin"
       },
       "tabsLabel": "Review queue",
@@ -14473,7 +14474,8 @@
       "title": "Ways to give reports",
       "skip": "Skip to content",
       "roles": {
-        "reviewer": "Reviewer",
+        "helper": "Helper",
+        "owner": "Owner",
         "admin": "Admin"
       },
       "tableLabel": "Ways to give reports",
@@ -16017,7 +16019,8 @@
       "title": "Community reports",
       "skip": "Skip to content",
       "roles": {
-        "reviewer": "Reviewer",
+        "helper": "Helper",
+        "owner": "Owner",
         "admin": "Admin"
       },
       "tableLabel": "Community reports",
@@ -19511,7 +19514,8 @@
     "title": "Reading plan review",
     "skip": "Skip to the reading plans",
     "roles": {
-      "reviewer": "Reviewer",
+      "helper": "Helper",
+      "owner": "Owner",
       "admin": "Admin"
     },
     "tableLabel": "Reading plans",

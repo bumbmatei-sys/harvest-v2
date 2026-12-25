@@ -8,6 +8,7 @@ import { staffRole } from "@/server/platform/staff";
 import { StaffChurchReview } from "@/components/churches/staff-church-review";
 import { StaffPageFrame } from "@/components/platform/staff-page-frame";
 import { staffMetadata } from "@/server/platform/staff-metadata";
+import { roleAllows } from "@/lib/staff-roles";
 
 export const dynamic = "force-dynamic";
 export function generateMetadata(): Promise<Metadata> { return staffMetadata(churchDirectoryListingEnabled(), async () => (await getTranslations("ChurchStaff"))("title"), "admin"); }
@@ -17,7 +18,7 @@ export default async function StaffChurchesPage() {
   if (!churchDirectoryListingEnabled()) notFound();
   const session = await optionalSession().catch(() => null);
   if (!session) notFound();
-  if (await staffRole(getDb(), session.user.id).catch(() => null) !== "admin") notFound();
+  if (!roleAllows(await staffRole(getDb(), session.user.id).catch(() => null), "publish")) notFound();
   const t = await getTranslations("ChurchStaff");
   return <StaffPageFrame title={t("title")} skip={t("skip")} role={t("role")} openBadge={null}><StaffChurchReview /></StaffPageFrame>;
 }

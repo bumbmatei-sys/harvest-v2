@@ -8,6 +8,7 @@ import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { optionalSession } from "@/server/page-session";
 import { staffRole } from "@/server/platform/staff";
 import { staffMetadata } from "@/server/platform/staff-metadata";
+import { roleAllows } from "@/lib/staff-roles";
 
 export const dynamic = "force-dynamic";
 export function generateMetadata(): Promise<Metadata> { return staffMetadata(ministerDirectoryEnabled(), async () => (await getTranslations("DirectoryReports"))("title"), "admin"); }
@@ -16,7 +17,7 @@ export function generateMetadata(): Promise<Metadata> { return staffMetadata(min
 export default async function StaffDirectoryPage() {
   if (!ministerDirectoryEnabled()) notFound();
   const session = await optionalSession().catch(() => null);
-  if (!session || (await staffRole(getDb(), session.user.id).catch(() => null)) !== "admin") notFound();
+  if (!session || !roleAllows(await staffRole(getDb(), session.user.id).catch(() => null), "publish")) notFound();
   const t = await getTranslations("DirectoryReports");
   return <StaffPageFrame title={t("title")} skip={t("skip")} role={t("role")} openBadge={null}>
     <StaffDirectoryReports />

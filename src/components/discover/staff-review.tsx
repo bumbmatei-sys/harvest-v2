@@ -18,8 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { roleAllows, type StaffRole } from "@/lib/staff-roles";
 
-type Role = "reviewer" | "admin";
+type Role = StaffRole;
 type QueueState = "pending" | "approved" | "rejected" | "suspended";
 type Tab = QueueState | "reports";
 export type StaffReport = { id: string; tenantId: string; type: DiscoverType; resourceId: string; reason: string; note: string | null; createdAt: string };
@@ -110,7 +111,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 function ListingPanel({ item, role, onDone, date }: { item: QueueItem; role: Role; onDone: (message: string) => Promise<void>; date: (value: string) => string }) {
   const t = useTranslations("DiscoverScreens"), ministryTypes = useTranslations("ComponentsAudienceField");
   const [reason, setReason] = useState(""), [reasonError, setReasonError] = useState(false), [standingReason, setStandingReason] = useState(""), [standingError, setStandingError] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const admin = role === "admin", decided = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "reinstated" } as const;
+  const admin = roleAllows(role, "publish"), decided = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "reinstated" } as const;
   async function decide(decision: keyof typeof decided): Promise<string | void> {
     const body = { type: item.type, version: item.version, decision, ...(decision === "reject" || decision === "suspend" ? { reason: reason.trim() } : {}) };
     const result = await request<{ state: string }>(`/api/platform/discover/reviews/${item.id}/decision`, { method: "POST", body });
