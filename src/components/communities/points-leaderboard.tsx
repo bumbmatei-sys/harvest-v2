@@ -20,16 +20,18 @@ export type LeaderboardEntry = { userId: string; name: string; points: number; l
 
 /**
  * The leaderboard (kit `list-block6`, approved 5 Dec 2026): a card with the period toggle in its header and one ranked row per member (rank, initials,
- * name, level, points and a bar relative to the leader). Phones show the founder's drawing instead (podium, then plain rows). The server already left out hidden and former
+ * name, level, points and a bar relative to the leader). Phones, and the member screen at every width, show the founder's drawing instead (podium, then plain rows). The server already left out hidden and former
  * members and lists the top 100; `periodHref` is the page link the period is appended to (the server reads the period, so changing it navigates).
  */
-export function PointsLeaderboard({ entries, period, periodHref }: { entries: LeaderboardEntry[]; period: LeaderboardPeriod; /** The page link without the period value, e.g. `/communities/x/points?tab=leaderboard&period=`. */ periodHref: string }) {
+export function PointsLeaderboard({ entries, period, periodHref }: { entries: LeaderboardEntry[];
+  /** The ministry's Points page gives both and gets the period card on wide screens; without them the drawn list shows at every width. */
+  period?: LeaderboardPeriod; /** The page link without the period value, e.g. `/workspaces/x/communities/y/points?tab=leaderboard&period=`. */ periodHref?: string }) {
   const t = useTranslations("CommunityPoints.leaderboard"), p = useTranslations("CommunityPoints"), format = useFormatter(), router = useRouter();
   const top = entries[0]?.points ?? 0;
-  // Phones: the first three stand on a podium, second, first, third, once three people are listed.
+  // The first three stand on a podium, second, first, third, once three people are listed.
   const podium = entries.length >= 3 ? [1, 0, 2].map((index) => ({ entry: entries[index], place: index + 1 })) : [];
   const person = (entry: LeaderboardEntry) => entry.name.trim() || t("unnamed");
-  // Phones (drawn): the podium on the page itself, then the others in one card; no period choice.
+  // Drawn: the podium on the page itself, then the others in one card; no period choice.
   const phone = entries.length === 0 ? <div className={cn(eventCard, "p-4")}><EmptyState icon={Trophy} title={t("empty")} size="compact" /></div> : <>
     {podium.length > 0 && <ol className="grid grid-cols-3 items-end gap-2" data-podium="">
       {podium.map(({ entry, place }) => <li key={entry.userId} className="min-w-0">
@@ -52,6 +54,8 @@ export function PointsLeaderboard({ entries, period, periodHref }: { entries: Le
       </li>)}
     </ol>}
   </>;
+  const drawn = <div className="space-y-3" data-leaderboard-drawn="">{phone}</div>;
+  if (!period || !periodHref) return <div data-testid="points-leaderboard">{drawn}</div>;
   return <div data-testid="points-leaderboard"><Card className="gap-2 max-lg:hidden">
     <CardHeader className="items-center">
       <CardTitle><h2 className="text-base font-semibold">{t("label")}</h2></CardTitle>
@@ -85,5 +89,5 @@ export function PointsLeaderboard({ entries, period, periodHref }: { entries: Le
         </ol>}
     </CardContent>
   </Card>
-  <div className="space-y-3 lg:hidden" data-leaderboard-phone="">{phone}</div></div>;
+  <div className="lg:hidden">{drawn}</div></div>;
 }
