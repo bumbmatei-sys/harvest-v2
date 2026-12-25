@@ -106,6 +106,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/authors` | GET, PUT | GET, PUT |
 | `/api/account/bible/saved` | GET, POST, DELETE | GET, POST, DELETE |
 | `/api/account/bible/saved/upload` | POST | POST |
+| `/api/account/blocked` | GET | GET |
 | `/api/account/calendar` | GET | GET |
 | `/api/account/churches` | GET, POST | GET, POST |
 | `/api/account/churches/[tenantId]` | GET | GET |
@@ -117,6 +118,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/community-invites/[inviteId]` | DELETE | DELETE |
 | `/api/account/data` | POST | POST |
 | `/api/account/delete` | GET, POST | GET, POST |
+| `/api/account/devices` | GET, DELETE | GET, DELETE |
 | `/api/account/donation-receipts` | GET | GET |
 | `/api/account/donation-receipts/[receiptId]/manage` | POST | POST |
 | `/api/account/email` | POST, PUT | — |

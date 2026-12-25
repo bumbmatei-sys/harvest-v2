@@ -9,7 +9,7 @@ import { planCatalog, planExtras } from "../../src/lib/plan-catalog";
 
 // Settings > Plan and usage (owners only, 17 Dec 2026): the owner sees the plan, every meter (a meter at warn80 and a full one), and the plan cards;
 // a phone sees full-screen rows and each plan's own view; an admin and a member are refused; a plan-limit refusal from a real create action opens
-// "Limit reached" (See plans for the owner, a line for everyone else). Synthetic data only; the limit refusal is answered by a route stub because
+// "Limit reached" (See plans for the owner, "Ask an owner" for everyone else). Synthetic data only; the limit refusal is answered by a route stub because
 // enforcement is off on the test server. Desktop 1440 and phone 390, light and dark, axe and 44px checks. Screenshots go to PLAN_SHOTS; never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
@@ -19,7 +19,7 @@ const headers = { origin };
 const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en")}`;
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
 const panel = (page: Page) => page.locator("[data-plan-panel]");
-const limitDialog = (page: Page) => page.getByRole("dialog", { name: "Limit reached", exact: true });
+const limitDialog = (page: Page) => page.getByRole("dialog", { name: "You've reached your limit", exact: true });
 
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
@@ -160,7 +160,7 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await page.getByLabel("Full name").fill("Synthetic Limit Person");
   await page.getByRole("button", { name: "Save person", exact: true }).click();
   await expect(limitDialog(page)).toBeVisible();
-  await expect(limitDialog(page)).toContainText("Your ministry’s plan allows 100 people.");
+  await expect(limitDialog(page)).toContainText("100 of 100");
   await expect(limitDialog(page).getByRole("button", { name: "See plans", exact: true })).toBeVisible();
   await expect(page.getByText("Could not save this person. Try again.")).toHaveCount(0);
   await expect(page.locator('input[name="name"]')).toHaveValue("Synthetic Limit Person");
@@ -182,7 +182,7 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await page.getByRole("button", { name: "Save person", exact: true }).click();
   await expect(limitDialog(page)).toBeVisible();
   await audit(page, "plan-limit-phone-390", true, "[role=dialog]");
-  await limitDialog(page).getByRole("button", { name: "Not now", exact: true }).click();
+  await limitDialog(page).getByRole("button", { name: "Close", exact: true }).click();
   await expect(limitDialog(page)).toHaveCount(0);
   await page.unroute(`**${api}/contacts`);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -202,7 +202,7 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await ben.page.getByRole("button", { name: "Add person", exact: true }).first().click();
   await ben.page.getByLabel("Full name").fill("Synthetic Limit Admin");
   await ben.page.getByRole("button", { name: "Save person", exact: true }).click();
-  await expect(limitDialog(ben.page)).toContainText("Ask a ministry owner to review the plan.");
+  await expect(limitDialog(ben.page)).toContainText("Ask an owner");
   await expect(limitDialog(ben.page).getByRole("button", { name: "See plans", exact: true })).toHaveCount(0);
 
   expect(errors, "page errors").toEqual([]);

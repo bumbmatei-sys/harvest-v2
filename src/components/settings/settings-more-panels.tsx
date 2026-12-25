@@ -50,7 +50,8 @@ export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: 
   const t = useTranslations("SettingsDialog.panels"), list = useTranslations("SettingsDialog.screens"), soon = useSoonRows();
   const permissions: SettingsListRow[] = [
     ...(shell.settings.rights ? [{ id: "rights", kind: "link" as const, icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" }] : soon(ShieldCheck, ["responsePreferences"])),
-    ...soon(HeartHandshake, ["servingDirectory"]), ...soon(Ban, ["blocked"]), ...soon(Link2, ["connectedApps"]),
+    ...soon(HeartHandshake, ["servingDirectory"]),
+    { id: "blocked", kind: "open", icon: Ban, label: list("privacy/blocked"), onSelect: () => onOpen("privacy/blocked") }, ...soon(Link2, ["connectedApps"]),
   ];
   return <div className="max-w-xl">
     <SettingsList groups={[
@@ -80,11 +81,11 @@ export function PersonalDataScreen({ shell }: { shell: SettingsShell }) {
   </div>;
 }
 
-/** Security: this session's Sign out and Sign out everywhere (each device's own session list has no screen yet). */
+/** Security: the signed-in devices screen, this session's Sign out and Sign out everywhere. */
 export function SecurityPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
-  const t = useTranslations("SettingsDialog"), everywhere = useSignOutEverywhere(), soon = useSoonRows();
+  const t = useTranslations("SettingsDialog"), everywhere = useSignOutEverywhere();
   return <div className="max-w-xl">
-    <SettingsList groups={[rows("sessions", soon(Smartphone, ["sessions"]), t("panels.activeSessions")), rows("access", [
+    <SettingsList groups={[rows("sessions", [{ id: "devices", kind: "open", icon: Smartphone, label: t("screens.security/devices"), onSelect: () => onOpen("security/devices") }], t("panels.activeSessions")), rows("access", [
       { id: "email", kind: "open", icon: Mail, label: t("panels.signInEmail"), value: shell.email, onSelect: () => onOpen("account/email") },
       ...(shell.onSignOut ? [{ id: "sign-out", kind: "open", icon: LogOut, label: t("home.signOut"), disabled: shell.signingOut, onSelect: shell.onSignOut } as const] : []),
       everywhere.row,

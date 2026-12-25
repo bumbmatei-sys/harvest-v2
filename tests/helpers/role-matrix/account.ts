@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, eventNotices, userProfiles, users, workspaceMembers, workspaces, notificationMutes, workspaceAuthors, onboardingResume } from "@/db/schema";
+import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, eventNotices, userProfiles, users, workspaceMembers, workspaces, notificationMutes, workspaceAuthors, onboardingResume, sessions } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
@@ -174,6 +174,18 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],
     prepare: () => ({ body: { action: "create", title: "Synthetic prayer" } }),
     verify: text => expect(JSON.parse(text)).toMatchObject({ title: "Synthetic prayer", version: 1 }) },
+  // The person's own devices and blocks: every signed-in actor sees only their own.
+  { path: "/api/account/blocked", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ people: [] }) },
+  { path: "/api/account/devices", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text).devices.filter((device: { current: boolean }) => device.current)).toHaveLength(1) },
+  { path: "/api/account/devices", method: "DELETE", ...account, tables: [sessions],
+    prepare: async ({ admin }, _, actor) => {
+      // A second device for the actor, so there is one to sign out.
+      if (actor.user) await admin.query("insert into sessions (id, token, user_id, expires_at) values ($1, $1, $2, now() + interval '1 day')", [randomUUID(), actor.user]);
+      return { body: { others: true } };
+    },
+    verify: text => expect(JSON.parse(text)).toEqual({ ok: true }) },
   { path: "/api/account/pins", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ pins: [] }) },
   { path: "/api/account/pins", method: "POST", ...account, tables: [personalPins],
