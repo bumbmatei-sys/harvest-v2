@@ -1,5 +1,6 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/post-item.tsx. Harvest changes: the kit card's client parts (the "..." menu, the like and comment actions with the like count, the comment input) wired to the existing forum routes in place of local state; the menu holds copy link, edit, pin, delete, remove and report; save, share, hide and unfollow are dropped; replies stay plain text with the forum's length limit. Notes: docs/ui-sources.md. */
 "use client";
+import { MemberInitials } from "@/components/communities/member-initials";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -21,7 +22,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "@/components/crm/request";
 import { PostComposer, type ComposerCategory, type ComposerInitial, type ComposerPerson } from "@/components/forum/post-composer";
 import { ReportDialog } from "@/components/communities/report-dialog";
-import { memberInitials } from "@/lib/community-members";
 import { forumLimits } from "@/lib/forum";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -176,7 +176,7 @@ export function ReplyForm({ slug, postId, me }: { slug: string; postId: string; 
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex items-center gap-2">
       <Avatar className="size-7">
-        <AvatarFallback aria-hidden="true">{memberInitials(me)}</AvatarFallback>
+        <AvatarFallback aria-hidden="true"><MemberInitials name={me} /></AvatarFallback>
       </Avatar>
       <Label htmlFor="reply-body" className="sr-only">{t("reply")}</Label>
       <Textarea

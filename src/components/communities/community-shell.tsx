@@ -99,11 +99,12 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
             <h1 className="text-page-title truncate font-semibold tracking-tight">{name}</h1>
             {section && <p className="text-muted-foreground truncate text-sm">{label(section)}</p>}
           </div>
-          {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
+          {/* The ministry shell already has its bell above: the community's own list opens from words, not a second bell. */}
+          {notifications && <NotificationBell words slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
         </div>
         <PillRow id={`community-${slug}`} label={t("navigation")} items={pills} className="w-fit max-w-full" />
       </div>
-      <div id="community-main" tabIndex={-1} className="mt-6 min-w-0 outline-none has-[[data-surface=sunken]]:bg-muted">
+      <div id="community-main" tabIndex={-1} className="mt-6 min-w-0 outline-none">
         <ChatUnreadContext.Provider value={setBadge}>{children}</ChatUnreadContext.Provider>
       </div>
     </CommunityEmbedScope>;

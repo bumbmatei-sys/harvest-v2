@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { PreviewCard } from "@/components/builder/preview-card";
 import { CalmCover } from "@/components/cards/calm-cover";
@@ -38,8 +39,8 @@ export function CommunityPageView({ data, join, preview = false, framed = false,
     </div>
     {data.joining !== "invite" && <p {...mark("admission")} className="text-sm text-muted-foreground" data-community-joining={data.joining}>{t(`who.${data.joining}`)}</p>}
     {data.description && <p {...mark("description")} className="whitespace-pre-line text-sm break-words">{data.description}</p>}
-    {data.rulesList.length > 0 && <details {...mark("rules")} open={preview ? true : undefined} className="rounded-[18px] border border-border bg-card px-4 shadow-soft">
-      <summary className="flex min-h-11 cursor-pointer items-center font-medium">{t("rules")}</summary>
+    {data.rulesList.length > 0 && <details {...mark("rules")} open={preview ? true : undefined} className="group rounded-[18px] border border-border bg-card px-4 shadow-soft">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-medium">{t("rules")}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 rtl:rotate-180" /></summary>
       <ol className="list-decimal space-y-1 pb-4 pl-5 text-sm">{data.rulesList.map((rule, i) => <li key={i} className="break-words">{rule}</li>)}</ol>
     </details>}
     <div {...mark("admission")} className="pt-1 pb-4 text-center text-sm text-muted-foreground [&_a]:h-12 [&_a]:w-full [&_a]:rounded-full [&_button]:h-12 [&_button]:w-full [&_button]:rounded-full" data-community-join="">{join}</div>

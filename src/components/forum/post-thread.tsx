@@ -1,4 +1,5 @@
 /** Derived from Shadcn UI Kit item social-media-post3 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Community screens). Kit code; local changes: docs/ui-sources.md. */
+import { MemberInitials } from "@/components/communities/member-initials";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -17,7 +18,6 @@ import { Separator } from "@/components/ui/separator";
 import { PostEngagement } from "@/components/forum/forum-actions";
 import { forumAuthorName, HiddenByHarvest, type PostCardData } from "@/components/forum/post-card";
 import { LinkedItemCards, PostDetailsByline, PostLocation, PostPhotos } from "@/components/forum/post-details";
-import { memberInitials } from "@/lib/community-members";
 
 /**
  * A post on its own page as the kit's post with comments: author header with the category and the actions menu, the full post and
@@ -39,7 +39,7 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
         <CardHeader className="flex flex-row items-start justify-between gap-3">
           <div className="flex min-w-0 gap-3">
             <Avatar className="size-10">
-              <AvatarFallback aria-hidden="true">{memberInitials(post.authorId ? post.authorName ?? "" : "")}</AvatarFallback>
+              <AvatarFallback aria-hidden="true"><MemberInitials name={post.authorId ? post.authorName ?? "" : ""} /></AvatarFallback>
             </Avatar>
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-1 text-sm">
@@ -130,7 +130,7 @@ export function PostComment({ authorId, authorName, body, createdAt, like, badge
   return (
     <li className="flex w-full gap-3">
       <Avatar>
-        <AvatarFallback aria-hidden="true">{memberInitials(authorId ? authorName ?? "" : "")}</AvatarFallback>
+        <AvatarFallback aria-hidden="true"><MemberInitials name={authorId ? authorName ?? "" : ""} /></AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-start justify-between">
