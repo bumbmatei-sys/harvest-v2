@@ -5125,7 +5125,8 @@
     },
     "reportedWhen": "{reason}, reported {when}",
     "openCount": "Open, {count}",
-    "done": "Done"
+    "done": "Done",
+    "emptyDone": "Nothing decided yet"
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",

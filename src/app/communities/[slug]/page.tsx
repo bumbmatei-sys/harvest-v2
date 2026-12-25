@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { Button } from "@/components/ui/button";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { getPublicCommunity, joinedCommunities } from "@/server/community-joining";
-import { publicCommunityPicture, publicCommunityPictureSrc } from "@/server/community-pictures-public";
+import { publicCommunityCover, publicCommunityPicture, publicCommunityPictureSrc } from "@/server/community-pictures-public";
 import { publicReadCharge } from "@/server/public-read-limit";
 import { communityCanJoin } from "@/lib/editor-preview";
 import { landingJoinCode } from "@/lib/connect-landing";
@@ -47,12 +47,14 @@ export default async function CommunityPage({ params, searchParams }: Props) {
   const member = session ? (await joinedCommunities(getDb(), session.user.id)).some((joined) => joined.slug === community.slug) : false;
   // The picture follows the page's rule without an invitation: a hidden community opened through one shows the initials. A failed read does too.
   const picture = publicCommunityPictureSrc(community.slug, (await publicCommunityPicture(getDb(), community.slug).catch(() => null))?.id);
+  const cover = await publicCommunityCover(getDb(), community.slug).catch(() => null);
+  const coverUrl = cover ? `/communities/${encodeURIComponent(community.slug)}/cover?v=${cover.id}` : null;
   const invited = community.invited ? invite : undefined, canJoin = communityCanJoin({ invited: Boolean(invited), allowOpen: community.allowOpen, allowApply: community.allowApply });
   // C20: a QR page code (link-level, never a person) is kept through sign-in so a join from that page adds one to its count.
   const qr = !invited && typeof rawQr === "string" && landingJoinCode.safeParse(rawQr).success ? rawQr : undefined;
   const back = `/communities/${community.slug}${invited ? `?invite=${invited}` : qr ? `?qr=${qr}` : ""}`;
   return <PublicFrame personal notice={false}>
-    <CommunityPageView className="mx-auto max-w-xl" data={{ slug: community.slug, joining: community.allowApply ? "apply" : community.allowOpen ? "open" : "invite", name: community.name, tagline: community.tagline, description: community.description, rulesList: community.rulesList, hostName: community.hostName, picture }}
+    <CommunityPageView className="mx-auto max-w-xl" data={{ slug: community.slug, joining: community.allowApply ? "apply" : community.allowOpen ? "open" : "invite", name: community.name, tagline: community.tagline, description: community.description, rulesList: community.rulesList, hostName: community.hostName, picture, coverUrl }}
       join={member ? <Button asChild className="min-h-11"><Link href={`/communities/${community.slug}/home`} prefetch={false}>{t("open")}</Link></Button> : canJoin ? <JoinDialog slug={community.slug} name={community.name} rules={community.rulesList} rulesVersion={community.rulesVersion}
         questions={community.joinQuestions} questionsVersion={community.questionsVersion} apply={community.allowApply} invite={invited} qr={qr}
         signedIn={Boolean(session)} signInHref={`/sign-in?personal=1&next=${encodeURIComponent(back)}`} />
