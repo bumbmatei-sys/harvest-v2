@@ -16,7 +16,9 @@ export function PlanLimitDialog({ refusal, canSeePlans, remove, onClose, onSeePl
 }) {
   const t = useTranslations("Plans"), amount = useAmount();
   return <PhoneSheet open={refusal !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <PhoneSheetContent title={t("dialog.title")} closeLabel={t("dialog.close")} className="overflow-y-auto" data-plan-limit-dialog="">
+    <PhoneSheetContent title={t("dialog.title")} closeLabel={t("dialog.close")} className="overflow-y-auto" data-plan-limit-dialog=""
+      // Focus rests on the window itself when it opens, so no control shows a focus ring before anyone has used the keyboard.
+      onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}>
       {refusal && <div className="flex flex-col gap-3">
         <div className="rounded-2xl bg-muted p-4" data-plan-limit-meter="">
           <p className="text-sm text-muted-foreground first-letter:uppercase">{t(`meters.${refusal.meter}`)}</p>

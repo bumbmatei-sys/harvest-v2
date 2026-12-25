@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { LaptopIcon, SmartphoneIcon } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
@@ -51,7 +52,7 @@ export function DevicesScreen() {
   const row = (device: Device) => {
     const Icon = device.handheld ? SmartphoneIcon : LaptopIcon;
     return <div key={device.id} className="flex min-h-16 items-center gap-3 px-4 py-2" data-device={device.current ? "this" : "other"}>
-      <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${device.current ? "bg-success text-background" : "bg-[var(--hv-blue)] text-primary-foreground"}`}><Icon className="size-5" aria-hidden="true" /></span>
+      <AppTile app={{ icon: Icon, tone: device.current ? "green" : "blue" }} className="size-11 rounded-xl" />
       <span className="min-w-0 flex-1"><span className="block text-base font-semibold break-words">{name(device)}</span><span className="block text-sm text-muted-foreground">{device.current ? t("activeNow") : lastUsed(device)}</span></span>
       {!device.current && <Button variant="secondary" className="min-h-11 shrink-0 rounded-full" disabled={busy === device.id} onClick={() => void signOut(device)} aria-label={t("signOutName", { device: name(device) })}>
         {busy === device.id && <Spinner decorative size="sm" />}{t("signOut")}
@@ -60,11 +61,11 @@ export function DevicesScreen() {
   };
   return <div className="flex max-w-xl flex-col gap-2" data-settings-screen="security/devices">
     <h3 className="px-1 text-sm font-medium text-muted-foreground">{t("thisDevice")}</h3>
-    <Card className="gap-0 divide-y border-0 py-0 shadow-soft">{mine.map(row)}</Card>
+    <Card className="gap-0 divide-y border-0 py-0 shadow-soft in-data-[slot=dialog-content]:shadow-soft">{mine.map(row)}</Card>
     {others.length > 0 && <>
       <h3 className="mt-3 px-1 text-sm font-medium text-muted-foreground">{t("otherDevices")}</h3>
-      <Card className="gap-0 divide-y border-0 py-0 shadow-soft">{others.map(row)}</Card>
-      <Button variant="ghost" className="mt-3 min-h-12 w-full rounded-full bg-muted text-base font-semibold text-destructive hover:bg-muted/80 hover:text-destructive" onClick={() => setAsking(true)}>{t("signOutOthers")}</Button>
+      <Card className="gap-0 divide-y border-0 py-0 shadow-soft in-data-[slot=dialog-content]:shadow-soft">{others.map(row)}</Card>
+      <Button variant="ghost" className="mt-3 min-h-12 w-full rounded-full bg-foreground/[0.07] text-base font-semibold text-[color-mix(in_oklab,var(--destructive)_70%,red)] hover:bg-foreground/10 hover:text-destructive dark:bg-muted dark:text-destructive" onClick={() => setAsking(true)}>{t("signOutOthers")}</Button>
     </>}
     <ConfirmDialog open={asking} onOpenChange={setAsking} title={t("confirmTitle")} confirmLabel={t("confirm")} cancelLabel={t("cancel")} onConfirm={signOutOthers} />
   </div>;

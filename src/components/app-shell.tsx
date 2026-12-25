@@ -40,7 +40,7 @@ import { signOut as signOutDevice } from "@/lib/sign-out";
 import { clearCheckInsForOtherMinistry } from "@/lib/event-checkin/idb-store";
 import { NotificationsMenu } from "@/components/crm/tasks/notifications-menu";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { ThemeToggle, WorkspaceTheme } from "@/components/theme-controls";
+import { ThemeToggle, WorkspaceTheme, FollowSystemTheme } from "@/components/theme-controls";
 import type { BrandTheme } from "@/lib/theme";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -558,6 +558,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   return <SettingsProvider shell={{ email, name: displayName, onSignOut: () => void signOut(), signingOut: busy, tenantId: workspace ? selected : undefined, ministryName: workspace?.name, role: workspace?.role, audience: workspace?.audience, timeZone: workspace?.timeZone, brandTheme: workspace ? brandTheme : undefined, features, settings }}>
     <QuickCreateProvider ministryName={workspace?.name}>{withPane}</QuickCreateProvider>
     {/* The one "Limit reached" handler for every screen (plan-limit refusals from any API call). */}
+    {/* "System" follows the device while the page is open, also on a phone, where no theme control is mounted. */}
+    <FollowSystemTheme />
     <PlanLimitListener canSeePlans={workspace?.role === "owner"} role={workspace?.role} />
   </SettingsProvider>;
 }

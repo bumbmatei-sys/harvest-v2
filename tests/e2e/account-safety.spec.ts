@@ -14,6 +14,8 @@ async function pictures(page: Page, name: string, within: string) {
   for (const [label, width, height] of [["phone", 390, 844], ["computer", 1440, 900]] as const) for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
+    // The page follows the device's light or dark while open; wait for it before the picture.
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).include(within).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -84,6 +86,7 @@ test("blocked people, signed-in devices and the limit sheet", async ({ page }) =
   await expect(sheet).toContainText("3 of 3");
   await expect(sheet.getByRole("button", { name: "See plans" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Remove an account" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Close" })).not.toBeFocused();
   await pictures(page, "limit", "[data-plan-limit-dialog]");
   await sheet.getByRole("button", { name: "Remove an account" }).click();
   await expect(sheet).toHaveCount(0);
