@@ -42,7 +42,7 @@ function TryIt({ rule, onOpen }: { rule: AutoDmRule; onOpen: () => void }) {
   const word = rule.match.keywords[0];
   const reply = rule.response.text.trim() ? renderAutoDm(rule.response.text, "Example") : "";
   return <button type="button" onClick={onOpen} data-testid="open-test-mode" aria-label={t("phone.tryOpen")}
-    className="block w-full rounded-2xl bg-action/10 p-4 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    className="block w-full rounded-2xl bg-[var(--hv-slot)] p-4 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
     <span className="mb-3 block text-[13px] font-semibold text-muted-foreground">{t("phone.tryIt")}</span>
     <span data-testid="dm-preview" className="block">
       {word && <span className={cn(bubble, "bg-card text-foreground")}>{word}</span>}
@@ -53,13 +53,13 @@ function TryIt({ rule, onOpen }: { rule: AutoDmRule; onOpen: () => void }) {
   </button>;
 }
 
-export function RulePhone({ title, state, menu, notice, activity, rule, issues, onPart, onTry, main, leave }: {
+export function RulePhone({ title, state, menu, notice, activity, rule, issues, showIssues, onPart, onTry, main, leave }: {
   title: string; state: string;
   menu: { id: string; label: string; onSelect: () => void }[];
   notice: React.ReactNode;
   /** Set on the activity view: it takes the place of the rows. */
   activity: React.ReactNode | null;
-  rule: AutoDmRule; issues: Record<StepId, string[]>; onPart: (part: RulePart) => void; onTry: () => void;
+  rule: AutoDmRule; issues: Record<StepId, string[]>; /** Not on a brand-new message until the person tried to create it. */ showIssues: boolean; onPart: (part: RulePart) => void; onTry: () => void;
   main: { label: string; onPress: () => void; disabled: boolean; busy: boolean; outline?: boolean; note?: string; testId: string } | null;
   leave: { onBack: () => void; open: boolean; setOpen: (open: boolean) => void; confirm: () => void };
 }) {
@@ -73,7 +73,7 @@ export function RulePhone({ title, state, menu, notice, activity, rule, issues, 
         {notice}
         {activity ?? <>
           <Card className="gap-0 overflow-hidden p-0 shadow-soft">
-            {parts.map((part) => { const missing = issues[part.id].length; return <button key={part.id} type="button" onClick={() => onPart(part.id)} data-rule-row={part.id} data-state={missing ? "attention" : "done"}
+            {parts.map((part) => { const missing = showIssues ? issues[part.id].length : 0; return <button key={part.id} type="button" onClick={() => onPart(part.id)} data-rule-row={part.id} data-state={missing ? "attention" : "done"}
               className="flex min-h-16 w-full items-center gap-3 border-b border-border px-4 py-3 text-start outline-none last:border-b-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
               <AppTile app={{ icon: part.icon, tone: part.tone }} className="size-10 rounded-xl" />
               <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t(part.label)}</span><span className="block truncate text-[13px] text-muted-foreground">{summaries[part.id]}</span>
@@ -87,7 +87,7 @@ export function RulePhone({ title, state, menu, notice, activity, rule, issues, 
       {main && !activity && <div className="shrink-0 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {main.note && <p className="pb-2 text-center text-xs text-muted-foreground">{main.note}</p>}
         <Button type="button" variant={main.outline ? "outline" : "default"} data-accent-action={main.outline ? undefined : ""} data-round="" data-testid={main.testId}
-          className="min-h-12 w-full rounded-full text-[15px] font-semibold aria-disabled:opacity-60" aria-disabled={main.disabled || main.busy || undefined} onClick={() => { if (!main.disabled && !main.busy) main.onPress(); }}>
+          className="min-h-12 w-full rounded-full text-[15px] font-semibold aria-disabled:opacity-60" aria-disabled={main.disabled || main.busy || undefined} onClick={() => { if (!main.busy) main.onPress(); }}>
           {main.busy && <Spinner />}{main.label}</Button>
       </div>}
     </div>

@@ -6869,7 +6869,12 @@
         "skip": "in working hours",
         "away": "away message when closed"
       },
-      "limitsLine": "{count, plural, one {Once per person} other {# times per person}}, {hours}"
+      "limitsLine": "{count, plural, one {Once per person} other {# times per person}}, {hours}",
+      "newTitle": "New automatic message",
+      "create": "Create",
+      "save": "Save",
+      "created": "Created. It is off.",
+      "name": "Message name"
     }
   },
   "SocialInbox": {

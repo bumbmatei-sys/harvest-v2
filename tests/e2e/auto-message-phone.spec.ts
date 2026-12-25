@@ -36,13 +36,20 @@ for (const scheme of ["light", "dark"] as const) test(`automatic message on a ph
 
   await page.goto(`${base}/new`);
   await expect(page.locator("[data-rule-row]")).toHaveCount(4);
-  await expect(row("trigger")).toHaveAttribute("data-state", "attention");
+  // A new message is not told off before anyone tried to create it.
+  await expect(page.getByText("New automatic message")).toBeVisible();
+  await expect(page.getByText(/to fix/)).toHaveCount(0);
+  await expect(page.getByTestId("save-rule")).toHaveText("Create");
   await expect(page.getByTestId("save-rule")).toHaveAttribute("aria-disabled", "true");
+  await page.getByTestId("save-rule").click({ force: true });
+  await expect(page.getByText(/to fix/).first()).toBeVisible();
   await shot("new");
 
   await row("trigger").click();
-  await panel.getByLabel("Rule name").fill("Welcome message");
+  await panel.getByLabel("Message name").fill("Welcome message");
   await shot("when-sheet");
+  const paint = await panel.getByRole("button", { name: "Done" }).evaluate((node) => getComputedStyle(node).backgroundColor + getComputedStyle(node, "::before").backgroundColor);
+  expect(paint).not.toContain("rgb(23, 111, 230)");
   await done();
   await expect(row("trigger")).toContainText("Someone comments on any post");
   await row("match").click();
@@ -81,7 +88,7 @@ for (const scheme of ["light", "dark"] as const) test(`automatic message on a ph
   await expect(page.locator("[data-detail-subtitle]")).toHaveText("Off, saved");
   await expect(page.getByTestId("start-review")).toHaveText("Turn on");
   expect(await smallTouchTargets(page, { scope: "[data-phone-rule]", heightOnly: true })).toEqual([]);
-  await expect(page.getByText("Rule created. It is off.")).toBeHidden({ timeout: 20_000 });
+  await expect(page.getByText("Created. It is off.")).toBeHidden({ timeout: 20_000 });
   await shot("saved");
 
   // Turning on goes through the same review as before.

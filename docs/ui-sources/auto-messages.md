@@ -10,6 +10,6 @@ Built to the founder's drawing (`docs/design/reference/social`, frame "Automatic
 | "Try it" card | Harvest composition on theme tokens; opens the existing test drawer |
 | Main button | shared `Button` (blue) |
 
-Differences from the drawing: the "Sending is switched off" bar stays while sending is off; "Limits and hours" names the hours mode (the hours themselves are set per account); a new or changed message shows "Create rule" or "Save rule" before "Turn on"; turning on still goes through the review.
+Differences from the drawing: the "Sending is switched off" bar stays while sending is off; "Limits and hours" names the hours mode (the hours themselves are set per account); a new or changed message shows "Create" or "Save" before "Turn on"; turning on still goes through the review.
 
 Below 1024px only. The desktop editor is unchanged (no desktop drawing).

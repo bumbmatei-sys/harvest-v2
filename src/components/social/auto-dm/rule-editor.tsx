@@ -72,6 +72,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
   // A link to one part (the Templates tab), or coming back from writing a post, opens that part's sheet.
   const [part, setPart] = useState<RulePart | null>(() => params.get("post") ? "trigger" : ["trigger", "match", "response", "limits"].includes(linked) ? linked as RulePart : null);
   const guard = useUnsavedChangesGuard(phone && (dirty || busy));
+  const [tried, setTried] = useState(false);
 
   useEffect(() => { // Opening a step by its link (Templates tab) scrolls to it.
     const id = window.location.hash.slice(1);
@@ -108,7 +109,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
       const nextRule = ruleOf(done.rule);
       setBasedOn(null); setInitial({ rule: nextRule, connectionId }); setRule(nextRule); setAttestedFor(nextRule.serviceOnly ? templateKey(nextRule) : null);
       onChanged(done.rule);
-      notify.success(existing ? (wasOn ? t("editor.savedOff") : t("editor.saved")) : t("editor.created"));
+      notify.success(existing ? (wasOn ? t("editor.savedOff") : t("editor.saved")) : t(phone ? "phone.created" : "editor.created"));
       if (!existing) router.push(`/workspaces/${tenantId}/social/auto-dm/${done.rule.id}`);
     } catch (cause) { setError(reason(cause)); } finally { setBusy(false); }
   }
@@ -128,7 +129,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
     <EnableReview tenantId={tenantId} rule={existing} account={account} open={reviewing} onOpenChange={setReviewing} onEnabled={(done) => { onChanged(done); notify.success(t("list.enabledToast", { name: done.name })); }} />
   </>;
   const errorAlert = error && <Alert variant="destructive" role="alert" data-testid="editor-error"><AlertDescription>{error}</AlertDescription></Alert>;
-  const trigger = <TriggerStep rule={rule} update={update} accounts={accounts} connectionId={connectionId} onConnection={changeConnection} locked={!!existing} posts={posts} issues={issues.trigger} onNewPost={writePost} />;
+  const trigger = <TriggerStep rule={rule} update={update} accounts={accounts} connectionId={connectionId} onConnection={changeConnection} locked={!!existing} posts={posts} issues={issues.trigger} onNewPost={writePost} nameLabel={phone ? t("phone.name") : undefined} />;
   const match = <MatchStep rule={rule} update={update} issues={issues.match} />;
   const response = <ResponseStep rule={rule} update={update} issues={issues.response} attested={effective.serviceOnly} onAttest={(value) => setAttestedFor(value ? templateKey(rule) : null)}
     mediaName={mediaName} onMedia={(file) => void attach(file)} uploading={uploading} mediaError={mediaError} />;
@@ -139,9 +140,9 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
 
   if (phone) {
     const on = existing?.enabled ?? false, activity = view?.tab === "activity" ? view.activity : null;
-    const main = !existing || dirty ? { label: existing ? t("editor.save") : t("editor.create"), onPress: () => void save(), disabled: !complete, busy, testId: "save-rule", note: on ? t("editor.afterSaveExisting") : undefined }
+    const main = !existing || dirty ? { label: existing ? t("phone.save") : t("phone.create"), onPress: () => { if (complete) void save(); else setTried(true); }, disabled: !complete, busy, testId: "save-rule", note: on ? t("editor.afterSaveExisting") : undefined }
       : on ? { label: t("editor.turnOff"), onPress: () => void turnOff(), disabled: false, busy, outline: true, testId: "turn-off" }
-      : { label: t("phone.turnOn"), onPress: () => setReviewing(true), disabled: !complete, busy, testId: "start-review" };
+      : { label: t("phone.turnOn"), onPress: () => { if (complete) setReviewing(true); }, disabled: !complete, busy, testId: "start-review" };
     const menu = [
       { id: "test", label: t("phone.tryOpen"), onSelect: () => setTesting(true) },
       ...(existing && view ? [view.tab === "activity" ? { id: "settings", label: t("rule.settings"), onSelect: () => view.setTab("settings") } : { id: "activity", label: t("rule.activity"), onSelect: () => view.setTab("activity") }] : []),
@@ -151,11 +152,11 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
     const sheets: Record<RulePart, React.ReactNode> = { trigger, match, response, limits };
     const titles: Record<RulePart, string> = { trigger: t("phone.when"), match: t("phone.words"), response: t("phone.reply"), limits: t("phone.limits") };
     return <>
-      <RulePhone title={existing ? existing.name : t("newRule")} state={t(`phone.state.${!existing ? "new" : on ? (dirty ? "onUnsaved" : "on") : dirty ? "offUnsaved" : "offSaved"}`)} menu={menu}
-        notice={<><HardOffNotice />{errorAlert}</>} activity={activity} rule={effective} issues={issues} onPart={setPart} onTry={() => setTesting(true)} main={main}
+      <RulePhone title={existing ? existing.name : t("phone.newTitle")} state={t(`phone.state.${!existing ? "new" : on ? (dirty ? "onUnsaved" : "on") : dirty ? "offUnsaved" : "offSaved"}`)} menu={menu}
+        notice={<><HardOffNotice />{errorAlert}</>} activity={activity} rule={effective} issues={issues} showIssues={!!existing || tried} onPart={setPart} onTry={() => setTesting(true)} main={main}
         leave={{ onBack: () => { if (!navigationBlocked(listHref)) router.push(listHref); }, open: guard.destination !== null, setOpen: (open) => { if (!open) guard.setDestination(null); }, confirm: guard.leave }} />
       <ResponsivePanel open={part !== null} onOpenChange={(open) => { if (!open) setPart(null); }} title={part ? titles[part] : ""} name="data-rule-panel"
-        footer={<Button type="button" data-accent-action="" data-round="" className="min-h-12 w-full rounded-full font-semibold" onClick={() => setPart(null)}>{t("phone.done")}</Button>}>
+        footer={<Button type="button" data-round="" className="min-h-12 w-full rounded-full font-semibold" onClick={() => setPart(null)}>{t("phone.done")}</Button>}>
         {part && <div className="space-y-4 [&_[data-slot=native-select-wrapper]]:w-full" data-testid={`step-${part}`}>{sheets[part]}</div>}
       </ResponsivePanel>
       {testDrawer}
