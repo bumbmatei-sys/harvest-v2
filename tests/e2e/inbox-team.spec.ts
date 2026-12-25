@@ -40,7 +40,8 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
     // The conversation changes while a note is on its way (as the read mark on opening can): the note still saves, on what is there now.
     const item = new URL(page.url()).searchParams.get("item")!, api = `/api/workspaces/${tenant}/social/inbox/items/${item}`;
     const read = async () => (await (await page.request.get(`${api}/conversation`)).json()).item as { version: number; labelIds: string[] };
-    const moveOn = async (value: boolean) => expect((await page.request.patch(api, { headers: { origin }, data: { version: (await read()).version, change: { action: "star", value } } })).ok()).toBe(true);
+    // The read mark can land between the read and the write: on a version conflict, read again.
+    const moveOn = async (value: boolean) => expect.poll(async () => (await page.request.patch(api, { headers: { origin }, data: { version: (await read()).version, change: { action: "star", value } } })).status()).toBe(200);
     let meanwhile: (() => Promise<unknown>) | null = null;
     await page.route(`**${api}/notes`, async (route) => {
       if (route.request().method() === "POST" && meanwhile) { const act = meanwhile; meanwhile = null; await act(); }
