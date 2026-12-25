@@ -12119,7 +12119,7 @@
   },
   "WebsiteHub": {
     "searchPages": "Search pages…",
-    "givingPages": "Giving pages",
+    "givingPages": "Fundraiser pages",
     "eventPages": "Event pages",
     "qrPages": "QR landing pages",
     "pageCount": "{count, plural, one {# published page} other {# published pages}}",

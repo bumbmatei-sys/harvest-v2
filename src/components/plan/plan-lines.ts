@@ -21,3 +21,9 @@ export function usePlanLines() {
     ];
   };
 }
+
+/** A line sold with the plan and not built yet: it is shown with a grey clock, not the tick of what works today. */
+export function useSoonLine() {
+  const t = useTranslations("Plans.lines");
+  return (line: string) => line === t("websiteSoon") || line === t("domainSoon");
+}
