@@ -27,7 +27,7 @@ export function rowTiles({ font, ink, muted, table, card, line, merge, esc, mult
       return { html: box(rowColours[item.color ?? "teal"], glyph ? `<img src="${esc(glyph)}" alt="" width="24" height="24" style="display:inline-block;width:24px;height:24px;border:0">` : ""), width: 48 };
     }
     const picture = item.front === "picture" ? pictureOf(item) : null;
-    return picture ? { html: `<img src="${esc(picture)}" alt="${alt({ alt: item.alt ?? "", decorative: item.decorative })}" width="92" height="76" style="display:block;width:92px;height:76px;object-fit:cover;border-radius:14px;border:0">`, width: 92 } : { html: "", width: 0 };
+    return picture ? { html: `<img src="${esc(picture)}" alt="${alt({ alt: item.alt ?? "", decorative: item.decorative })}" width="92" height="76" style="display:block;font-family:${font};font-size:12px;color:${muted};aspect-ratio:auto;width:92px;height:76px;object-fit:cover;border-radius:14px;border:0">`, width: 92 } : { html: "", width: 0 };
   }
   return (items: readonly Row[], arrows: boolean, icons: Record<RowIcon, string>): Part => {
     const shown = items.filter((item) => item.title.trim() || item.detail?.trim());

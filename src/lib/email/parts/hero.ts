@@ -32,10 +32,10 @@ export const hero = definePart(z.object({ ...base, type: z.literal("hero"), imag
         + `<tr><td height="40" align="right" valign="top" style="height:40px;padding:0 14px 0 0">${block.length?.trim() ? `<span style="display:inline-block;padding:3px 10px;border-radius:99px;background:${K.playBackdrop};font-family:${kit.font};font-size:13px;line-height:18px;font-weight:600;color:${K.white}">${kit.esc(block.length)}</span>` : ""}</td></tr></table>`;
       picture = kit.overPicture(url, height, 0, kit.merge(block.alt) || kit.merge(block.heading), inner, sizeClass);
     }
-    const kicker = kit.p(block.kicker ?? "", kit.line(16, 22, 600, kit.colorText, `margin-bottom:8px;${centred}`), "em-kick");
+    const kicker = kit.p(block.kicker ?? "", kit.line(16, 22, 600, open ? kit.bgColorText : kit.colorText, `margin-bottom:8px;${centred}`), "em-kick");
     const size = open ? 52 : story ? 21 : 42;
-    const heading = block.heading.trim() ? `<${story ? "h3" : "h1"} class="em-ink ${open ? "em-title" : story ? "em-story" : "em-h1"}" style="${kit.line(size, Math.round(size * (story ? 1.25 : 1.1)), 700, kit.ink, `letter-spacing:-${story ? "0.025" : "0.038"}em;text-wrap:balance;margin-bottom:${open ? 0 : story ? 8 : 12}px;${centred}`)}">${kit.esc(block.heading)}</${story ? "h3" : "h1"}>` : "";
-    const lead = kit.p(block.text, open ? kit.line(21, 30, 400, kit.ink, "letter-spacing:-0.015em;padding-top:16px") : kit.line(17, 26, 400, kit.muted, centre ? `text-wrap:balance;${centred}` : ""), open ? "em-ink em-lead" : "em-muted");
+    const heading = block.heading.trim() ? `<${story ? "h3" : "h1"} class="em-ink ${open ? "em-title" : story ? "em-story" : "em-h1"}" style="${kit.line(size, Math.round(size * (story ? 1.25 : 1.1)), 700, open ? kit.bgInk : kit.ink, `letter-spacing:-${story ? "0.025" : "0.038"}em;text-wrap:balance;margin-bottom:${open ? 0 : story ? 8 : 12}px;${centred}`)}">${kit.esc(block.heading)}</${story ? "h3" : "h1"}>` : "";
+    const lead = kit.p(block.text, open ? kit.line(21, 30, 400, kit.bgInk, "letter-spacing:-0.015em;padding-top:16px") : kit.line(17, 26, 400, kit.muted, centre ? `text-wrap:balance;${centred}` : ""), open ? "em-ink em-lead" : "em-muted");
     const actions = btn.html ? `<div style="padding-top:22px">${btn.html}</div>` : "";
     const words = [kit.merge(block.kicker ?? ""), kit.merge(block.heading), kit.merge(block.text), btn.text].filter(Boolean).join("\n");
     if (open) return { html: kit.fullRow(`${picture ? `<div class="em-bleed">${picture.replace('style="', 'style="border-radius:26px;')}</div>` : ""}<div class="em-letter" style="padding:${picture ? 30 : 14}px 14px ${kit.after === "text" ? 0 : 20}px">${kicker}${heading}${lead}${actions}</div>`), text: words };

@@ -34,8 +34,8 @@ export const video = definePart(z.object({ ...base, type: z.literal("video"), th
     const play = `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" valign="middle" width="64" height="64" style="width:64px;height:64px;border-radius:32px;background:${K.playBackdrop};color:${K.white};font-family:Arial,sans-serif;font-size:28px;line-height:64px;text-align:center">&#x25B6;</td></tr></table>`;
     const inner = link ? `<a href="${kit.esc(link)}" target="_blank" aria-label="${kit.esc(label)}" style="display:block;text-decoration:none">${play}</a>` : play;
     const picture = thumb ? kit.overPicture(thumb, 320, 22, label, `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="320" align="center" valign="middle" style="height:320px">${inner}</td></tr></table>`, "em-video") : "";
-    const watch = link ? `<p style="margin:10px 6px 0;font-family:${kit.font};font-size:15px"><a href="${kit.esc(link)}" class="em-brand" style="color:${kit.linkText};font-weight:600">${kit.esc(sharedMessage("NewsletterEmail.watchVideo"))}</a></p>` : "";
-    return { html: kit.fullRow(`<div style="margin:0 0 14px">${picture}${kit.p(block.caption, kit.line(14, 20, 400, kit.muted, "margin:10px 6px 0"), "em-muted")}${watch}</div>`),
+    const watch = link ? `<p style="margin:10px 6px 0;font-family:${kit.font};font-size:15px"><a href="${kit.esc(link)}" class="em-brand" style="color:${kit.bgColorText};font-weight:600">${kit.esc(sharedMessage("NewsletterEmail.watchVideo"))}</a></p>` : "";
+    return { html: kit.fullRow(`<div style="margin:0 0 14px">${picture}${kit.p(block.caption, kit.line(14, 20, 400, kit.bgMuted, "margin:10px 6px 0"), "em-muted")}${watch}</div>`),
       text: [kit.merge(block.caption), link ? `${sharedMessage("NewsletterEmail.watchVideo")}: ${link}` : ""].filter(Boolean).join("\n") };
   },
 });
@@ -48,6 +48,12 @@ export const imageText = definePart(z.object({ ...base, type: z.literal("imageTe
   pictures: (block) => [block],
   render(block, kit) {
     const own = Boolean(block.fileId || block.imageUrl);
+    const picture = own ? kit.source(block.fileId, block.imageUrl) : null;
+    if (block.side === "right" && picture) {
+      const words = `${kit.p(block.heading, kit.line(16.5, 21, 600))}${kit.p(block.text, kit.line(14.5, 20, 400, kit.muted, "margin-top:2px"), "em-muted")}`;
+      return { html: kit.card(kit.table(`<tr><td valign="middle" style="padding:13px 14px 13px 16px">${words}</td><td width="92" valign="middle" style="width:92px;padding:13px 16px 13px 0"><img src="${kit.esc(picture)}" alt="${kit.alt(block)}" width="92" height="76" style="display:block;width:92px;height:76px;object-fit:cover;border-radius:14px;border:0"></td></tr>`)),
+        text: [kit.merge(block.heading), kit.merge(block.text)].filter(Boolean).join("\n") };
+    }
     return block.heading.trim() || block.text.trim() || own ? kit.rows([{ front: own ? "picture" : "none", imageUrl: block.imageUrl, fileId: block.fileId, alt: block.alt, decorative: block.decorative, title: block.heading, detail: block.text }], false) : empty;
   },
 });
@@ -58,7 +64,7 @@ export const columns = definePart(z.object({ ...base, type: z.literal("columns")
   fields: [["leftHeading", "text"], ["leftText", "area"], ["rightHeading", "text"], ["rightText", "area"]],
   summary: (block) => block.leftHeading,
   render(block, kit) {
-    const column = (heading: string, copy: string) => `${heading.trim() ? `<h2 class="em-ink" style="${kit.line(21, 27, 650, kit.ink, "margin:30px 4px 12px")}">${kit.esc(heading)}</h2>` : ""}${kit.p(copy, kit.line(17, 26, 400, kit.ink, "margin:0 4px 8px"))}`;
+    const column = (heading: string, copy: string) => `${heading.trim() ? `<h2 class="em-ink" style="${kit.line(21, 27, 650, kit.bgInk, "margin:30px 4px 12px")}">${kit.esc(heading)}</h2>` : ""}${kit.p(copy, kit.line(17, 26, 400, kit.bgInk, "margin:0 4px 8px"))}`;
     return { html: kit.fullRow(column(block.leftHeading, block.leftText) + column(block.rightHeading, block.rightText)),
       text: [block.leftHeading, block.leftText, block.rightHeading, block.rightText].map(kit.merge).filter(Boolean).join("\n\n") };
   },
@@ -99,5 +105,5 @@ export const footer = definePart(z.object({ ...base, type: z.literal("footer"), 
   create: (id, c) => ({ id, type: "footer", note: c("note") }),
   fields: [["note", "area"]],
   summary: (block) => block.note,
-  render: (block, kit) => ({ html: block.note.trim() ? kit.fullRow(`<div class="em-letter" style="padding:24px 14px 0">${kit.p(block.note, kit.line(17, 26))}</div>`) : "", text: kit.merge(block.note) }),
+  render: (block, kit) => ({ html: block.note.trim() ? kit.fullRow(`<div class="em-letter" style="padding:24px 14px 0">${kit.p(block.note, kit.line(17, 26, 400, kit.bgInk))}</div>`) : "", text: kit.merge(block.note) }),
 });
