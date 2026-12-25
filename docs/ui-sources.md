@@ -2266,3 +2266,10 @@ No new kit item. The rota is a day grid of the shared `Card`, with `InitialsCirc
 Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
 
 The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.
+
+## Sign-in with the landscape (25 Dec 2026)
+
+Harvest-owned layout from the founder's approved drawing (`docs/design/reference/sign-in`, version B); no kit code is copied. One component, `src/components/sign-in/sign-in-steps.tsx` (with `sign-in-steps.css`), draws the email step and the code step for both `/sign-in` and the first-run onboarding. It composes the shared shadcn `Button`, `Input` and `InputOTP`, the existing `CalmCover` landscape (`dusk`) and `HarvestLogo`. The verse is Matthew 5:16 (King James Version, public domain).
+
+This replaces the `signin-form1` email step and the `dashboard-modal26` code step of 17 Dec 2026 (`src/app/sign-in/page.tsx` no longer derives from a kit file and `code-step.tsx` is removed), so their two `kitProvenance` rows are removed. The sign-in behaviour is unchanged.
+

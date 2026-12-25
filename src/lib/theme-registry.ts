@@ -3227,6 +3227,8 @@ export const CALM_COVERS = {
 
 /** Words on a picture: the shade under them and their own colour. The same in every palette and in light and dark, as the picture under them is. */
 export const ON_PICTURE = { shade: "#000000b8", text: "#ffffff" } as const;
+/** The white plate that carries the wheat and the name over a landscape, with its own dark ink: the same in light and dark. */
+export const ON_PICTURE_PLATE = { fill: "#fffffff2", ink: "#1b2126" } as const;
 
 /** Email initials circles: six clear colours, each passing AA with white letters in both themes; the same person always gets the same one. */
 export const mailAvatarColors = ["#be123c", "#1d4ed8", "#047857", "#6d28d9", "#c2410c", "#0e7490"] as const;
