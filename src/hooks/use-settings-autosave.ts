@@ -17,6 +17,8 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean) => Pr
   const latest = useRef<{ value: T } | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), running = useRef(false), saveRef = useRef(save), mounted = useRef(true);
   useEffect(() => { saveRef.current = save; });
   const current = useRef<Promise<void>>(Promise.resolve());
+  // A value sent as the page closed and refused: a page the browser brings back says so instead of reading as saved.
+  const refused = useRef(false);
   const run = useCallback((): Promise<void> => {
     if (running.current || !latest.current) return current.current;
     running.current = true;
@@ -30,12 +32,13 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean) => Pr
         if (!ok) break;
       }
       running.current = false;
-      if (mounted.current) setState(ok ? "saved" : "error");
+      if (mounted.current) setState(ok && !refused.current ? "saved" : "error");
     })();
     return current.current;
   }, []);
   const schedule = useCallback((value: T) => {
     latest.current = { value };
+    refused.current = false;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { timer.current = null; void run(); }, delay);
   }, [delay, run]);
@@ -45,13 +48,16 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean) => Pr
     if (running.current && latest.current) {
       const { value } = latest.current;
       latest.current = null;
-      void saveRef.current(value, true).catch(() => undefined);
+      const lost = () => { refused.current = true; if (mounted.current) setState("error"); };
+      void saveRef.current(value, true).then((ok) => { if (!ok) lost(); }, lost);
     }
   }, [flush]);
   useEffect(() => {
     mounted.current = true;
+    const back = (event: PageTransitionEvent) => { if (event.persisted && refused.current) setState("error"); };
     window.addEventListener("pagehide", leave);
-    return () => { window.removeEventListener("pagehide", leave); mounted.current = false; flush(); };
+    window.addEventListener("pageshow", back);
+    return () => { window.removeEventListener("pagehide", leave); window.removeEventListener("pageshow", back); mounted.current = false; flush(); };
   }, [flush, leave]);
   /** Saves anything waiting and resolves once nothing is in flight, for an action that must run after it. */
   const settle = useCallback(async () => { flush(); await current.current; }, [flush]);

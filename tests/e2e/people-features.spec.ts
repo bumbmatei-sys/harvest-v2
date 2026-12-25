@@ -33,8 +33,11 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
       const toggle = screen.getByRole("switch", { name });
       await expect(toggle).toBeChecked();
       await expect(toggle).toBeEnabled();
+      // The switch never goes grey, so only the server's answer says it is stored; leaving before it would read the old menus.
+      const saved = page.waitForResponse((response) => response.url().endsWith("/people-features") && response.ok());
       await toggle.click();
       await expect(toggle).not.toBeChecked();
+      await saved;
       await expect(toggle).toBeEnabled();
     }
     await page.screenshot({ path: `${dir}/people-features-${width}.png` });

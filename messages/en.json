@@ -18288,6 +18288,7 @@
       "comments": "{count, plural, one {# comment} other {# comments}}"
     },
     "products": {
+      "empty": "No products yet",
       "title": "Products",
       "manage": "Manage",
       "subtitle": "Learn and grow with {name}.",
