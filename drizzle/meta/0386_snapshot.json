@@ -1,6 +1,6 @@
 {
   "id": "bbffe0ef-cbd0-48d5-83fa-630525cb84f7",
-  "prevId": "fdf2a676-1856-40e9-a7fd-5a74eb9e7f47",
+  "prevId": "876f0ad1-2da7-4812-93b3-011b2424353d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19550,6 +19550,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "public_page": {
+          "name": "public_page",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "started_at": {
           "name": "started_at",
