@@ -11431,7 +11431,6 @@
     },
     "tools": {
       "recommended": "Recommended",
-      "comingLater": "Coming later",
       "toggle": "Enable {name}"
     },
     "review": {
