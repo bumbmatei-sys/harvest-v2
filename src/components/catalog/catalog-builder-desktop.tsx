@@ -13,6 +13,7 @@ import { ImageSlot } from "@/components/image-slot";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -159,9 +160,9 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
           className="field-sizing-content min-h-11 w-full min-w-0 resize-none rounded-md bg-transparent px-1 py-2 text-base text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
       </div>
     </section>
-    {item && <div className={card}><button type="button" onClick={() => setPanel("author")} data-builder-author="" className="flex min-h-15 w-full items-center gap-3 px-3.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
-      <AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span>
+    {item && <div className={card}><button type="button" onClick={() => setPanel("author")} data-builder-author="" aria-busy={props.authorRow.loading || undefined} aria-label={props.authorRow.loading ? props.authorRow.name : undefined} className="flex min-h-15 w-full items-center gap-3 px-3.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
+      {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span></>}
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></button></div>}
     <h2 className="px-1 pt-1 text-sm font-bold">{b(course ? "lessons" : "files")}</h2>
     {course ? rows : fileList}

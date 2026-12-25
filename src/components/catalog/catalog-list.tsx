@@ -33,7 +33,7 @@ const pageSize = 50;
  * status badge, and the editor and the public page as row actions. The server pages by item id (50 at a time), so "Load more" follows its cursor.
  * Members and viewers see the same rows and no create or edit control.
  */
-export function CatalogList({ tenantId, kind, initial, canManage, add, start, lead }: { tenantId: string; kind: KindFilter; initial: CatalogRow[]; canManage: boolean; /** The header's round add button. */ add?: React.ReactNode; /** The computer's page chips, on one row with the list's own. */ lead?: React.ReactNode; /** The start steps, shown on phones while there is nothing to list. */ start?: React.ReactNode }) {
+export function CatalogList({ tenantId, kind, initial, canManage, add, start }: { tenantId: string; kind: KindFilter; initial: CatalogRow[]; canManage: boolean; /** The header's round add button. */ add?: React.ReactNode; /** The start steps, shown on phones while there is nothing to list. */ start?: React.ReactNode }) {
   const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList(), menu = useUnifiedMenu(), narrow = useNarrow();
   const [rows, setRows] = useState(initial), [more, setMore] = useState(initial.length === pageSize), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [tab, setTab] = useRemembered<KindFilter>("tab", kind, ["all", "course", "download"]), [query, setQuery] = useRemembered<string>("search", "");
@@ -119,7 +119,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start, le
   return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {(canManage || kind === "all") && actions}
-    <div className="flex items-center gap-x-4 overflow-x-auto [scrollbar-width:none] max-lg:hidden [&>*]:shrink-0" data-catalog-chips="">{lead}{!none && (kind === "all" ? <ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={kindChips} /> : <ToolViewChips view={view} onView={setView} label={t("kindTabs")} />)}</div>
+    {!none && <div className="max-lg:hidden" data-catalog-chips="">{kind === "all" ? <ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={kindChips} /> : <ToolViewChips view={view} onView={setView} label={t("kindTabs")} />}</div>}
     {/* The search stays on phones with nothing listed yet, as in the other tools. */}
     {none && searchLead("relative hidden phone-list:block")}
     {none && start && <div className="hidden pb-4 phone-list:block">{start}</div>}

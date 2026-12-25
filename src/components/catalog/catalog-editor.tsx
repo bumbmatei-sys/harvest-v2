@@ -53,6 +53,8 @@ import {
 
 type Shelf = { id: string; name: string };
 const never = () => () => {};
+/** Where a refused first publish waits for the draft it made to open. */
+const refusedKey = (id: string) => `harvest-catalog-refused:${id}`;
 /** The editor's three visibilities as the access screen names them: listed is Public, unlisted is Link only, hidden is Community members (shown on the shelves chosen). */
 const choiceOf = (visibility: CatalogForm["visibility"]): Exclude<AccessChoice, "draft"> => (visibility === "listed" ? "public" : visibility === "unlisted" ? "unlisted" : "community");
 const visibilityOf = { public: "listed", unlisted: "unlisted", community: "hidden" } as const;
@@ -84,7 +86,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [step, setStep] = useState<EditorStepId>("details");
   const nextCourse = useNextCourse(tenantId, kind === "course" && writable && item ? item.id : null);
   const [follows, setFollows] = useState(() => (initial ? addressFollowsTitle(initial) : true));
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(false), [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(() => (initial && typeof window !== "undefined" ? window.sessionStorage.getItem(refusedKey(initial.id)) ?? "" : "")), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(false), [attempted, setAttempted] = useState(false);
   const [archiving, setArchiving] = useState(false), [shelfBusy, setShelfBusy] = useState<string | null>(null), [accessOpen, setAccessOpen] = useState(false);
   const dirty = !sameForm(form, saved);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy);
@@ -96,6 +98,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const author = useItemAuthor(tenantId, writable && initial ? initial.id : null);
   // A new course made with a first lesson opens on it.
   const asked = useSearchParams(), [openLesson, setOpenLesson] = useState<string | null>(() => (asked.get("lesson") ? form.lessons[0]?.key ?? null : null));
+  useEffect(() => { if (initial) window.sessionStorage.removeItem(refusedKey(initial.id)); }, [initial]);
   // The address forgets it once read, so a reload or a shared link shows the course.
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -183,7 +186,10 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       if (!created.ok) { fail(created); if (created.details?.reason === "address_unavailable") setStep("details"); return null; }
       made.current = true;
       // A new one published straight away: the draft first, then its state; a refusal leaves the draft, which opens and says why.
-      if (publish) await request<Moved>(`${endpoint}/${created.data.id}/state`, { method: "PUT", body: { version: created.data.version, state: "published" } });
+      if (publish) {
+        const moved = await request<Moved>(`${endpoint}/${created.data.id}/state`, { method: "PUT", body: { version: created.data.version, state: "published" } });
+        if (!moved.ok) sessionStorage.setItem(refusedKey(created.data.id), moved.error);
+      }
       const query = new URLSearchParams({ ...(origin ? { community: origin.id } : {}), ...then }).toString();
       setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}${query ? `?${query}` : ""}`);
       return null;
@@ -384,7 +390,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       author: <AuthorPanel author={author} ministry={host} editable={editable} />,
       authorRow: (() => {
         // Until the choice is known no name is shown: a wrong one would be worse than none.
-        if (!author.data) return { name: shared(author.failed ? "author.loadFailed" : "author.loading"), line: shared("author.author"), userId: null };
+        if (!author.data) return { name: shared(author.failed ? "author.loadFailed" : "author.loading"), line: shared("author.author"), userId: null, loading: !author.failed };
         const chosen = author.data.authors.find((row) => row.userId === author.data!.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), userId: chosen.userId } : { name: host, line: shared("author.ministry"), userId: null };
       })(),
       setStructure,

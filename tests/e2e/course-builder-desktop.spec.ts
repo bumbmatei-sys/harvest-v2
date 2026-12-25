@@ -93,4 +93,8 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   await expect(leave).toBeVisible();
   await leave.getByRole("button", { name: /stay/i }).click();
   await expect(builder.locator("#builder-summary")).toHaveValue("Typed and not saved.");
+  // What is typed after publishing is saved.
+  await builder.locator("[data-builder-publish]").click();
+  const summary = async () => (await (await page.request.get(`/api/workspaces/${tenant}/catalog/${page.url().split("/").pop()!.split("?")[0]}`)).json() as { summary: string }).summary;
+  await expect.poll(summary, { timeout: 60_000 }).toBe("Typed and not saved.");
 });

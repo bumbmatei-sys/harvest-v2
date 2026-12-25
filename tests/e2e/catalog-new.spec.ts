@@ -74,3 +74,31 @@ test("new products and courses open the new builder and save", async ({ page }) 
   await expect(page.locator("[data-builder-publish]")).toBeVisible({ timeout: 90_000 });
   await look(page, "new-product-phone");
 });
+
+test("a new course locks its fields while it is made, and a refused first publish says why", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const response = await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" }, timeout: 120_000 });
+  const tenant = (await response.json() as { tenantId: string }).tenantId, root = `/workspaces/${tenant}/products`;
+  // A slow save: nothing can be typed into what is about to be replaced.
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(`**/api/workspaces/${tenant}/catalog`, async (route) => { if (route.request().method() === "POST") await held; await route.continue(); });
+  await page.goto(`${root}/new/course`, { timeout: 120_000 });
+  const builder = page.locator("[data-course-builder]");
+  await builder.locator("#builder-title").fill("Slow to save");
+  await builder.getByRole("button", { name: /Add text lesson/i }).click();
+  await expect(builder.locator("#builder-title")).toBeDisabled();
+  await expect(builder.locator("#builder-summary")).toBeDisabled();
+  release();
+  await expect(page.locator("[data-course-lesson]")).toBeVisible({ timeout: 90_000 });
+  await page.unroute(`**/api/workspaces/${tenant}/catalog`);
+  // A refused publish of a brand-new product opens its draft with the reason.
+  await page.route("**/catalog/*/state", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "That could not be published just now." }) }));
+  await page.goto(`${root}/new/download`);
+  await builder.locator("#builder-title").fill("Refused guide");
+  await builder.locator("[data-builder-publish]").click();
+  await page.locator("[data-builder-confirm]").click();
+  await expect(page).toHaveURL(new RegExp(`${root}/[0-9a-f-]{36}$`), { timeout: 90_000 });
+  await expect(page.getByRole("alert").filter({ hasText: "That could not be published just now." })).toBeVisible({ timeout: 90_000 });
+});
