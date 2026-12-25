@@ -387,7 +387,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const t = useTranslations("ComponentsAppShell");
   const pathname = usePathname(), router = useRouter(), searchParams = useSearchParams();
   // The phone menu tells Volunteers' views apart by ?tab= (they are pages of its dropdown); every other page is matched by its path alone.
-  const navPath = pathname.endsWith("/volunteers") && searchParams.get("tab") ? `${pathname}?tab=${searchParams.get("tab")}` : pathname;
+  // The Audience's sub-lists (Subscribed, Bounced, a list, a group) are the same list screen as Audience, not pages under it.
+  const navPath = pathname.endsWith("/volunteers") && searchParams.get("tab") ? `${pathname}?tab=${searchParams.get("tab")}` : pathname.replace(/(\/newsletter\/audience)\/.+$/, "$1");
   const hydrated = useHydrated();
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");

@@ -2,7 +2,7 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,14 @@ export function AudienceLens({ tenantId, counts, lists, groups, current, canMana
   const [dialog, setDialog] = useState<Target | null>(null);
   const [name, setName] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [removing, setRemoving] = useState<Target | null>(null);
+  // On a phone the strip scrolls sideways: the chosen chip is brought into view.
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = strip.current, chosen = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !chosen) return;
+    const box = nav.getBoundingClientRect(), chip = chosen.getBoundingClientRect();
+    nav.scrollLeft += chip.left - box.left - (box.width - chip.width) / 2;
+  }, [current]);
   function open(next: Target) { setDialog(next); setName(next.name); setError(""); }
   async function save(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,7 +60,7 @@ export function AudienceLens({ tenantId, counts, lists, groups, current, canMana
     router.refresh();
   }
   return <section aria-label={t("lens")} className="space-y-3">
-    <nav aria-label={t("statusNav")} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:flex-wrap lg:overflow-visible">
+    <nav ref={strip} aria-label={t("statusNav")} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:flex-wrap lg:overflow-visible">
       {statusKeys.map((key) => <Link key={key} href={key === "all" ? base : `${base}/${key}`} aria-current={current === key ? "page" : undefined} className={cn(pill, current === key ? active : idle)}>
         {t(`status.${key}`)}<Badge variant="secondary" className="rounded-md tabular-nums">{counts[key].toLocaleString()}</Badge></Link>)}
     </nav>
