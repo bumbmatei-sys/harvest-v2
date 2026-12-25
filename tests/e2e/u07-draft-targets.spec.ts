@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { openPublishDrawer } from "./helpers/publish-drawer";
 
 // U07-03: an article made from a project stays a draft until the person has been asked about who it names or shows. Synthetic records only.
 const expect = base.configure({ timeout: 30_000 });
@@ -25,15 +26,10 @@ for (const [width, scheme] of [[390, "light"], [390, "dark"], [1440, "light"], [
     const status = async () => (await (await page.request.get(`/api/workspaces/${tenant}/blog/posts/${href.split("/").at(-1)}`)).json()).post.status as string;
     await page.goto(href);
     await expect(page.locator("[data-draft-origin]").getByText(/Harvest week/).filter({ visible: true })).toBeVisible();
-    const publish = async () => {
-      if (width === 390) {
-        await page.locator("[data-blog-phone-menu]").click();
-        await page.getByRole("menuitem", { name: "Publish now" }).click();
-      } else await page.getByRole("button", { name: "Publish now" }).click();
-    };
+    const publish = async () => (await openPublishDrawer(page)).locator("[data-publish-main]").click();
     // The first tap can land before the page is ready: tap again only while no question is open.
     const question = page.locator("[data-names-question], [role=alertdialog]").filter({ visible: true });
-    await expect(async () => { if (!await question.isVisible()) await publish(); await expect(question).toContainText("Did everyone named or shown agree?", { timeout: 5_000 }); }).toPass({ timeout: 90_000 });
+    await expect(async () => { if (!await question.filter({ hasText: "agree?" }).isVisible()) await publish(); await expect(question).toContainText("Did everyone named or shown agree?", { timeout: 5_000 }); }).toPass({ timeout: 90_000 });
     await settleForAxe(page);
     await page.screenshot({ path: `${dir}/u07-names-question-${width}-${scheme}.png` });
     await question.getByRole("button", { name: "Not yet, keep as draft" }).click();

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { contacts, crmRightsRequests } from "../db/schema";
@@ -41,8 +41,11 @@ async function assertLinkable(tx: Transaction, tenant: string, contactId: string
 export function listRightsRequests(db: Database, user: string, workspace: string, page: string | null) {
   const offset = (z.coerce.number().int().min(1).max(10_000).parse(page ?? 1) - 1) * 50;
   return withTenant(db, user, z.uuid().parse(workspace), "connect:privacy", async (tx, tenant) => {
-    const rows = await tx.select().from(crmRightsRequests).where(eq(crmRightsRequests.tenantId, tenant))
-      .orderBy(desc(crmRightsRequests.receivedAt), desc(crmRightsRequests.id)).limit(51).offset(offset);
+    const rows = await tx.select({ ...getTableColumns(crmRightsRequests), contactName: contacts.name }).from(crmRightsRequests)
+      .leftJoin(contacts, and(eq(contacts.tenantId, crmRightsRequests.tenantId), eq(contacts.id, crmRightsRequests.contactId), isNull(contacts.erasedAt)))
+      .where(eq(crmRightsRequests.tenantId, tenant))
+      // Open ones first, the most urgent on top, across every page; then the closed ones, newest first.
+      .orderBy(sql`${crmRightsRequests.outcome} is not null`, sql`case when ${crmRightsRequests.outcome} is null then ${crmRightsRequests.deadline} end`, desc(crmRightsRequests.receivedAt), desc(crmRightsRequests.id)).limit(51).offset(offset);
     return { requests: rows.slice(0, 50), hasMore: rows.length > 50 };
   });
 }

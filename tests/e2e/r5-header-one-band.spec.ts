@@ -82,7 +82,7 @@ test("Header band: chips without a search stay at the top, the header catches ta
   await page.goto(`${root}/store/access`);
   // The Store's page chips are drawn for wide screens only; a phone's first chips are this screen's own.
   const chips = page.locator("[data-store-access] [data-chip]").filter({ visible: true });
-  await expect(chips).toHaveText(["All", "Communities", "Courses", "Downloads"]);
+  await expect(chips).toHaveText(["All", "Communities", "Courses", "Resources"]);
   expect((await chips.first().boundingBox())!.y).toBeLessThan(140);
 
   // An empty spot of the header, with a row scrolled under it, opens nothing.
