@@ -70,7 +70,9 @@ test("a course page: facts, lessons without ids, teacher, one free action; a pri
       await anon.evaluate(() => scrollTo(0, document.body.scrollHeight));
       const bar = (await anon.locator("[data-course-footer]").boundingBox())!, last = (await anon.locator("[data-course-page] > div").nth(1).boundingBox())!;
       expect(last.y + last.height, "clear of the button").toBeLessThanOrEqual(bar.y - 20);
-      // Scrolled, the header band with Back, the course's name and Share stays.
+      // Scrolled, the header band with Back, the course's name and Share stays. (With no reviews yet the page is short: a shorter window scrolls it far enough.)
+      await anon.setViewportSize({ width, height: 520 });
+      await anon.evaluate(() => scrollTo(0, document.body.scrollHeight));
       await expect(anon.locator("[data-course-header]")).toContainText("Foundations of faith");
       // The shared header band: the band's grey, not the page's colour, with the rounded curve under it, and the circles stand out on it.
       const band = await anon.locator("[data-course-header]").evaluate((node) => ({ band: getComputedStyle(node).backgroundColor, page: getComputedStyle(document.body).backgroundColor,

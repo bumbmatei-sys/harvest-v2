@@ -44,7 +44,7 @@ export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teac
         {author && <section aria-labelledby="course-teacher">
           <Heading id="course-teacher">{heading}</Heading>
           <Link href={author.href} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-course-teacher="">
-            <UserAvatar name={author.name} image={author.photoSrc} colored className="size-12" />
+            <UserAvatar name={author.name} image={author.photoSrc} colored className="size-12 [&_[data-slot=avatar-fallback]]:text-[19px] [&_[data-slot=avatar-fallback]]:font-bold" />
             <span className="min-w-0 flex-1"><span className="block truncate font-medium">{author.name}</span><span className="block truncate text-xs text-muted-foreground">{author.line || line}</span></span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           </Link>
@@ -123,7 +123,8 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
       <div className="min-w-0 space-y-8">
         <header className="space-y-3">
           <div className="hidden items-center gap-3 lg:flex">
-            <UserAvatar name={landing.host} colored className="size-11" />
+            {/* Large bold initials: white on the shared colours is readable at that size. */}
+            <UserAvatar name={landing.host} colored className="size-11 [&_[data-slot=avatar-fallback]]:text-[19px] [&_[data-slot=avatar-fallback]]:font-bold" />
             <div><p className="text-sm font-semibold">{ministryHref ? <Link href={ministryHref} prefetch={false} className={ministryLink}>{landing.host}</Link> : landing.host}</p><p className="text-xs text-muted-foreground">{t("course")}</p></div>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-balance break-words lg:text-4xl">{landing.title}</h1>
