@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { useAppBase } from "@/components/public-ministry/app-base";
 import { CardPicture, wholeLink } from "@/components/cards/card-parts";
 import { Card } from "@/components/ui/card";
-import { ArticleRowBody, articleCover, useArticleLine } from "@/components/link-in-bio/blocks/article-row";
+import { ArticleRowBody, articleCover, PhotoMark, useArticleLine } from "@/components/link-in-bio/blocks/article-row";
 import type { BioArticle } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 
@@ -31,11 +31,11 @@ export function BioArticles({ title, blog, posts, seeAll, preview = false, onOpe
     </div>}
     <div {...mark}><a {...link(first)} className={cn("block rounded-xl", wholeLink)} data-bio-article="feature">
       <Card className={cn("gap-0 overflow-hidden border-0 py-0", side[beside].card)}>
-        <CardPicture picture={articleCover(blog, first, app)} seed={first.slug} className={cn("aspect-[15/8]", side[beside].picture)} />
+        <div className={cn("relative aspect-[15/8]", side[beside].picture)}><CardPicture picture={articleCover(blog, first, app)} seed={first.slug} className="size-full" /><PhotoMark post={first} /></div>
         <div className={cn("min-w-0 px-4 py-3", side[beside].words)}>
           <Title className="text-[17px] leading-snug font-bold break-words">{first.title}</Title>
           {first.excerpt && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{first.excerpt}</p>}
-          <p className="mt-1.5 text-[13px] text-muted-foreground" suppressHydrationWarning>{[first.photos ? null : first.writer, line(first)].filter(Boolean).join(" · ")}</p>
+          <p className="mt-1.5 text-[13px] text-muted-foreground" suppressHydrationWarning>{[first.writer, line(first)].filter(Boolean).join(" · ")}</p>
         </div>
       </Card>
     </a></div>

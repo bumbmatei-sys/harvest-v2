@@ -63,7 +63,9 @@ test("write a mission report with an album, publish it and read it", async ({ pa
 
   // The album: eight photos at once.
   const files = await pictures(page, 8);
-  await page.locator("[data-album-add]").click();
+  // A report starts with the place for its album.
+  await page.locator("[data-album-block]").click();
+  await expect(page.locator("[data-album-input]").first()).toBeEnabled();
   await page.locator("[data-album-input]").first().setInputFiles(files);
   const side = page.locator("[data-album-side]");
   await expect(side.locator("[data-album-tile]")).toHaveCount(8, { timeout: 120_000 });

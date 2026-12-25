@@ -5,7 +5,7 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, blogAlbumPhotos, blogPosts, blogSettings, campaigns, users, workspaces, linkedDrafts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { blogHandleProblem, blogImageIds, blogLimits, blogPostInput, blogPublishInput, blogSettingsInput, blogSlugProblem, BlogBodyError, derivedExcerpt,
-  publishProblems, sanitizeBlogBody, slugFromTitle, type BlogCard, type BlogFeedItem, type BlogIndexView, type BlogLatestPost, type BlogPostView, type BlogStatus } from "../lib/blog";
+  publishProblems, sanitizeBlogBody, slugFromTitle, type ArticleKind, type BlogCard, type BlogFeedItem, type BlogIndexView, type BlogLatestPost, type BlogPostView, type BlogStatus } from "../lib/blog";
 import { DocContentError, emptyContent, type DocContent } from "../lib/docs";
 import { suggestHandle } from "../lib/link-in-bio";
 import { timeZoneOrDefault } from "../lib/time-zone";
@@ -120,6 +120,8 @@ export async function createBlogPost(db: Database, user: string, workspace: stri
   requireBlogEnabled();
   let body = emptyContent();
   if (seed) { try { body = sanitizeBlogBody(seed.body); } catch (error) { refusedBody(error); } }
+  // A mission report starts with a line to write on and the place for its album.
+  else if (campaignId) body = { type: "doc", content: [{ type: "paragraph" }, { type: "blogAlbum" }] };
   return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId) => {
     await settingsRow(tx, tenantId, user);
     if (campaignId) {
@@ -278,22 +280,22 @@ export async function plannerArticles(db: Database, user: string, workspace: str
 }
 
 // ---- Public -----------------------------------------------------------------------------------------------------------------------------------------------
-type RawCard = { slug: string; title: string; excerpt: string | null; publishedAt: string; coverId: string | null; lead: string; words: number; photos?: number };
+type RawCard = { slug: string; title: string; excerpt: string | null; publishedAt: string; coverId: string | null; lead: string; words: number; photos?: number; report?: boolean };
 const card = (raw: RawCard): BlogCard => ({ slug: raw.slug, title: raw.title, excerpt: derivedExcerpt(raw.excerpt, { type: "doc", content: [{ type: "paragraph", content: raw.lead ? [{ type: "text", text: raw.lead }] : [] }] }),
-  publishedAt: iso(raw.publishedAt)!, hasCover: Boolean(raw.coverId), coverId: raw.coverId, readingMinutes: raw.words === 0 ? 0 : Math.max(1, Math.ceil(raw.words / 200)), ...(raw.photos ? { photos: raw.photos } : {}) });
+  publishedAt: iso(raw.publishedAt)!, hasCover: Boolean(raw.coverId), coverId: raw.coverId, readingMinutes: raw.words === 0 ? 0 : Math.max(1, Math.ceil(raw.words / 200)), ...(raw.photos ? { photos: raw.photos } : {}), ...(raw.report ? { report: true } : {}) });
 const handleOk = (handle: string) => /^[a-z0-9-]{3,30}$/.test(handle);
 async function definer<T>(db: Database, query: ReturnType<typeof sql>): Promise<T | null> {
   return db.transaction(async (tx) => (await tx.execute<{ v: T | null }>(query)).rows[0]?.v ?? null);
 }
 
 /** A page of the blog's published articles, newest first. Null for an unknown address or a page past the end (other than the first). */
-export async function publicBlogIndex(db: Database, handle: string, page = 1): Promise<BlogIndexView | null> {
+export async function publicBlogIndex(db: Database, handle: string, page = 1, kind?: ArticleKind): Promise<BlogIndexView | null> {
   if (!blogEnabled() || !handleOk(handle) || !Number.isInteger(page) || page < 1 || page > 10_000) return null;
-  const raw = await definer<{ handle: string; title: string; intro: string | null; total: number; posts: RawCard[] }>(db, sql`select public.blog_public_index(${handle}, ${page}, ${blogLimits.pageSize}) as v`);
+  const raw = await definer<{ handle: string; title: string; intro: string | null; total: number; reports: number; articles: number; posts: RawCard[] }>(db, sql`select public.blog_public_index(${handle}, ${page}, ${blogLimits.pageSize}, ${kind ?? null}) as v`);
   if (!raw) return null;
   const pages = Math.max(1, Math.ceil(raw.total / blogLimits.pageSize));
   if (page > pages) return null;
-  return { handle: raw.handle, title: raw.title, intro: raw.intro, page, pages, total: raw.total, posts: await withWriters(db, raw.handle, raw.posts.map(card)) };
+  return { handle: raw.handle, title: raw.title, intro: raw.intro, page, pages, total: raw.total, reports: raw.reports, articles: raw.articles, ...(kind ? { kind } : {}), posts: await withWriters(db, raw.handle, raw.posts.map(card)) };
 }
 
 /** One published article with up to three more. Null when it is not published (draft, scheduled, unknown: the same answer). */
@@ -328,11 +330,11 @@ export async function publicBlogImage(db: Database, handle: string, fileId: stri
 }
 
 /** The page's Articles block for a visitor: up to three published articles of the ministry whose page has this address, and how many it has in all. */
-export async function publicBioArticles(db: Database, bioHandle: string, slugs: readonly string[] | null): Promise<{ handle: string; total: number; posts: BlogCard[] } | null> {
+export async function publicBioArticles(db: Database, bioHandle: string, slugs: readonly string[] | null, kind?: ArticleKind): Promise<{ handle: string; total: number; posts: BlogCard[] } | null> {
   if (!blogEnabled()) return null;
   const chosen = slugs?.filter((s) => blogSlugProblem(s) === null) ?? null;
   if (chosen && chosen.length === 0) return null;
-  const raw = await definer<{ handle: string; total: number; posts: RawCard[] }>(db, sql`select public.bio_public_articles(${bioHandle}, ${chosen ? sql`array[${sql.join(chosen.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
+  const raw = await definer<{ handle: string; total: number; posts: RawCard[] }>(db, sql`select public.bio_public_articles(${bioHandle}, ${chosen ? sql`array[${sql.join(chosen.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}, ${kind ?? null}) as v`);
   return raw ? { handle: raw.handle, total: raw.total, posts: await withWriters(db, raw.handle, raw.posts.map(card)) } : null;
 }
 
@@ -353,12 +355,12 @@ export async function publicPageForBlog(db: Database, blogHandle: string): Promi
  * Interface for the link-in-bio "blog" block: a ministry's newest published articles (`limit`, 1 to 12), or the chosen ones by address in the given order.
  * Published content only, so the public page and the owner's preview can both call it. An empty list when the ministry has no blog or the module is off.
  */
-export async function latestBlogPosts(db: Database, tenantId: string, options: { limit?: number; slugs?: readonly string[] } = {}): Promise<BlogLatestPost[]> {
+export async function latestBlogPosts(db: Database, tenantId: string, options: { limit?: number; slugs?: readonly string[]; kind?: ArticleKind } = {}): Promise<BlogLatestPost[]> {
   if (!blogEnabled() || !uuid.safeParse(tenantId).success) return [];
   const limit = Math.min(blogLimits.latest, Math.max(1, Math.trunc(options.limit ?? 3)));
   const slugs = (options.slugs ?? []).filter((s) => blogSlugProblem(s) === null).slice(0, blogLimits.latest);
-  const raw = await definer<(RawCard & { handle: string })[]>(db, sql`select public.blog_public_latest(${tenantId}::uuid, ${limit}, ${slugs.length ? sql`array[${sql.join(slugs.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
-  const posts = (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, readingMinutes: c.readingMinutes, path: `/blog/${r.handle}/${c.slug}`, ...(c.photos ? { photos: c.photos } : {}) }; });
+  const raw = await definer<(RawCard & { handle: string })[]>(db, sql`select public.blog_public_latest(${tenantId}::uuid, ${limit}, ${slugs.length ? sql`array[${sql.join(slugs.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}, ${options.kind ?? null}) as v`);
+  const posts = (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, readingMinutes: c.readingMinutes, path: `/blog/${r.handle}/${c.slug}`, ...(c.photos ? { photos: c.photos } : {}), ...(c.report ? { report: true } : {}) }; });
   return posts.length ? withWriters(db, posts[0].handle, posts) : posts;
 }
 

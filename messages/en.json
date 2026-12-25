@@ -11639,7 +11639,13 @@
       "courseNew": "New course",
       "courseGone": "No longer open to visitors",
       "courseAdd": "{count, plural, =0 {Done} one {Add # item} other {Add # items}}",
-      "stream": "Livestream"
+      "stream": "Livestream",
+      "articleShow": "Show",
+      "articleShows": {
+        "all": "Everything",
+        "articles": "Articles",
+        "reports": "Mission reports"
+      }
     },
     "design": {
       "heading": "Design",
@@ -15723,7 +15729,13 @@
       "back": "Back",
       "album": "Album",
       "albumOpen": "Open photo {position} of {count}",
-      "albumMore": "+{count}"
+      "albumMore": "+{count}",
+      "show": "Show",
+      "kinds": {
+        "all": "All",
+        "articles": "Articles",
+        "reports": "Mission reports"
+      }
     },
     "planner": {
       "article": "Article",
@@ -15818,7 +15830,13 @@
       "asks": "This report has names and {count, plural, one {# photo} other {# photos}}.",
       "back": "Back to the article",
       "more": "+{count}"
-    }
+    },
+    "new": "New",
+    "writeArticle": "Write an article",
+    "missionReport": "Mission report",
+    "chooseTrip": "Which trip?",
+    "noTrips": "Make a project for the trip first.",
+    "toProjects": "Projects"
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",

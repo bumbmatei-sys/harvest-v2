@@ -111,7 +111,9 @@ export const bioPr3BlockSchemas = [
   // A countdown to a moment (UTC), with an optional https link once it has started.
   // Articles (founder drawings, 24 Dec): the newest three published articles, or up to three chosen ones in the owner's order, with "See all".
   z.object({ type: z.literal("articles"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), mode: z.enum(["latest", "chosen"]),
-    slugs: z.array(z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/)).max(3), seeAll: z.boolean() }).strict(),
+    slugs: z.array(z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/)).max(3), seeAll: z.boolean(),
+    // "Show": absent means everything; else only articles, or only mission reports.
+    show: z.enum(["articles", "reports"]).optional() }).strict(),
   // Events (founder drawings, 24 Dec): the next three listed events, or up to three chosen ones in the owner's order, with "See all".
   z.object({ type: z.literal("events"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), mode: z.enum(["latest", "chosen"]),
     slugs: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80)).max(3), seeAll: z.boolean() }).strict(),
@@ -284,7 +286,9 @@ export function fieldIssues(definition: BioDefinition): Record<string, "url" | "
 
 // ---- What a visitor sees (public page and the live preview) ---------------------------------------------------------------------------------------
 /** A published article as the page shows it: no body and no author. */
-export type BioArticle = { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; minutes: number; /** Named only with the writer's own yes for articles. */ writer?: string; /** Photos in its album: a mission report. */ photos?: number };
+export type BioArticle = { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; minutes: number; /** Named only with the writer's own yes for articles. */ writer?: string; /** Photos in its album. */ photos?: number; /** A mission report. */ report?: boolean };
+/** Whether an article belongs in a block that shows one kind, or everything. */
+export const shownIn = (show: "articles" | "reports" | undefined, post: { report?: boolean }) => !show || Boolean(post.report) === (show === "reports");
 
 export type BioViewBlock =
   | { type: "link"; id: string; label: string; url: string; icon: BioIcon | null }

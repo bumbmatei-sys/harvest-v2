@@ -16,7 +16,8 @@ export const blogAlbumNode = Node.create({
   name: "blogAlbum", group: "block", atom: true, selectable: true, draggable: true,
   parseHTML() { return [{ tag: "figure[data-blog-album]" }]; },
   renderHTML({ HTMLAttributes }) { return ["figure", mergeAttributes(HTMLAttributes, { "data-blog-album": "" })]; },
-  addNodeView() { return ReactNodeViewRenderer((props: ReactNodeViewProps) => <AlbumView {...props} />); },
+  // A tap on the block opens the album: the editor must not also try to place a cursor there.
+  addNodeView() { return ReactNodeViewRenderer((props: ReactNodeViewProps) => <AlbumView {...props} />, { stopEvent: ({ event }) => /^(mouse|pointer|touch|click)/.test(event.type) }); },
 });
 
 function AlbumView({ selected }: ReactNodeViewProps) {

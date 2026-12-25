@@ -121,13 +121,83 @@ BEGIN
   END LOOP;
 END $$;--> statement-breakpoint
 -- A card says how many photos the article's album has ("Mission report, 24 photos").
+-- A mission report: an article on a trip, or with an album. The public lists can show one kind or both.
+CREATE FUNCTION public.blog_is_report(p public.blog_posts) RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT p.campaign_id IS NOT NULL OR EXISTS (SELECT FROM public.blog_album_photos a WHERE a.tenant_id = p.tenant_id AND a.post_id = p.id AND a.chosen)
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.blog_is_report(public.blog_posts) FROM PUBLIC, harvest_app;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.blog_card(p public.blog_posts) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE body text := pg_catalog.btrim(pg_catalog.array_to_string(ARRAY(SELECT t #>> '{}' FROM pg_catalog.jsonb_path_query(p.body, 'strict $.**.text') AS t), ' '));
 BEGIN
   RETURN pg_catalog.jsonb_build_object('slug', p.slug, 'title', p.title, 'excerpt', p.excerpt, 'publishedAt', p.published_at, 'coverId', p.cover_file_id,
     'lead', pg_catalog.left(body, 400), 'words', CASE WHEN body = '' THEN 0 ELSE pg_catalog.cardinality(pg_catalog.regexp_split_to_array(body, '\s+')) END,
-    'photos', (SELECT count(*) FROM public.blog_album_photos a WHERE a.tenant_id = p.tenant_id AND a.post_id = p.id AND a.chosen));
+    'photos', (SELECT count(*) FROM public.blog_album_photos a WHERE a.tenant_id = p.tenant_id AND a.post_id = p.id AND a.chosen), 'report', public.blog_is_report(p));
 END $$;--> statement-breakpoint
+-- The public lists take a kind ('articles', 'reports' or both). Same rules and same columns as before (0151, 0367).
+DROP FUNCTION public.blog_public_index(text, integer, integer);--> statement-breakpoint
+CREATE FUNCTION public.blog_public_index(p_handle text, p_page integer, p_size integer, p_kind text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior jsonb := public.blog_scope_clear(); blog public.blog_settings; result jsonb; total integer; reports integer; everything integer;
+  size integer := least(greatest(coalesce(p_size, 12), 1), 50); page integer := least(greatest(coalesce(p_page, 1), 1), 10000);
+BEGIN
+  blog := public.blog_scoped(p_handle);
+  IF blog.tenant_id IS NOT NULL THEN
+    SELECT count(*)::integer, count(*) FILTER (WHERE public.blog_is_report(p))::integer INTO everything, reports FROM public.blog_posts p WHERE p.tenant_id = blog.tenant_id AND p.status = 'published' AND p.harvest_page;
+    total := CASE p_kind WHEN 'reports' THEN reports WHEN 'articles' THEN everything - reports ELSE everything END;
+    result := pg_catalog.jsonb_build_object('handle', blog.handle, 'title', blog.title, 'intro', blog.intro, 'total', total, 'reports', reports, 'articles', everything - reports,
+      'posts', coalesce((SELECT pg_catalog.jsonb_agg(public.blog_card(p) ORDER BY p.published_at DESC, p.id) FROM (SELECT * FROM public.blog_posts p
+        WHERE p.tenant_id = blog.tenant_id AND p.status = 'published' AND p.harvest_page AND (p_kind IS NULL OR public.blog_is_report(p) = (p_kind = 'reports')) ORDER BY p.published_at DESC, p.id LIMIT size OFFSET (page - 1) * size) p), '[]'::jsonb));
+  END IF;
+  PERFORM public.blog_scope_restore(prior);
+  RETURN result;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.blog_public_index(text, integer, integer, text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.blog_public_index(text, integer, integer, text) TO harvest_app;--> statement-breakpoint
+DROP FUNCTION public.blog_public_latest(uuid, integer, text[]);--> statement-breakpoint
+CREATE FUNCTION public.blog_public_latest(p_tenant uuid, p_limit integer, p_slugs text[], p_kind text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior jsonb := public.blog_scope_clear(); blog public.blog_settings; result jsonb := '[]'::jsonb; size integer := least(greatest(coalesce(p_limit, 3), 1), 12);
+BEGIN
+  IF p_tenant IS NOT NULL AND coalesce(cardinality(p_slugs), 0) <= 12 THEN
+    PERFORM pg_catalog.set_config('app.blog_public_tenant', p_tenant::text, true);
+    SELECT * INTO blog FROM public.blog_settings b WHERE b.tenant_id = p_tenant;
+    IF FOUND THEN
+      IF p_slugs IS NULL OR cardinality(p_slugs) = 0 THEN
+        SELECT coalesce(pg_catalog.jsonb_agg(public.blog_card(p) || pg_catalog.jsonb_build_object('handle', blog.handle) ORDER BY p.published_at DESC, p.id), '[]'::jsonb) INTO result
+          FROM (SELECT * FROM public.blog_posts p WHERE p.tenant_id = p_tenant AND p.status = 'published' AND p.harvest_page AND (p_kind IS NULL OR public.blog_is_report(p) = (p_kind = 'reports')) ORDER BY p.published_at DESC, p.id LIMIT size) p;
+      ELSE
+        SELECT coalesce(pg_catalog.jsonb_agg(public.blog_card(p) || pg_catalog.jsonb_build_object('handle', blog.handle) ORDER BY s.ord), '[]'::jsonb) INTO result
+          FROM pg_catalog.unnest(p_slugs) WITH ORDINALITY AS s(slug, ord) JOIN public.blog_posts p ON p.tenant_id = p_tenant AND p.slug = s.slug AND p.status = 'published' AND p.harvest_page
+            AND (p_kind IS NULL OR public.blog_is_report(p) = (p_kind = 'reports'));
+      END IF;
+    END IF;
+  END IF;
+  PERFORM public.blog_scope_restore(prior);
+  RETURN result;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.blog_public_latest(uuid, integer, text[], text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.blog_public_latest(uuid, integer, text[], text) TO harvest_app;--> statement-breakpoint
+DROP FUNCTION public.bio_public_articles(text, text[]);--> statement-breakpoint
+CREATE FUNCTION public.bio_public_articles(p_handle text, p_slugs text[], p_kind text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior jsonb := public.bio_scope_clear(false); ministry uuid; cards jsonb; listed jsonb; result jsonb;
+BEGIN
+  IF public.valid_bio_handle(p_handle) IS TRUE THEN
+    PERFORM set_config('app.bio_handle', p_handle, true);
+    SELECT tenant_id INTO ministry FROM public.bio_pages WHERE handle = p_handle AND status = 'published';
+  END IF;
+  PERFORM public.bio_scope_restore(prior);
+  IF ministry IS NOT NULL THEN
+    cards := public.blog_public_latest(ministry, 3, p_slugs, p_kind);
+    IF jsonb_array_length(cards) > 0 THEN
+      listed := public.blog_public_index(cards->0->>'handle', 1, 1, p_kind);
+      result := jsonb_build_object('handle', cards->0->>'handle', 'total', coalesce((listed->>'total')::integer, 0), 'posts', cards);
+    END IF;
+  END IF;
+  RETURN result;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.bio_public_articles(text, text[], text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.bio_public_articles(text, text[], text) TO harvest_app;--> statement-breakpoint
 -- Who added a photo is detached when their account is deleted (the photo stays with the ministry) and is part of Download my data.
 DO $$
 DECLARE definition text; patched text;

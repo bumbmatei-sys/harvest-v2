@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
-import { changeBlogPostState, createBlogPost, publicBlogImage, publicBlogIndex, saveBlogPost } from "../../src/server/blog";
+import { changeBlogPostState, createBlogPost, latestBlogPosts, publicBlogImage, publicBlogIndex, saveBlogPost } from "../../src/server/blog";
 import { publicBlogAlbum, readAlbum, saveAlbum, type ReadStored } from "../../src/server/blog-album";
 import { createCampaign } from "../../src/server/campaigns";
 import { withTenant } from "../../src/server/tenancy";
@@ -87,4 +87,22 @@ it("leaves the article when its project goes and the photos when their adder's a
   await album(post.id, [photos[0]]);
   await f.admin.query("delete from campaigns where tenant_id=$1 and id=$2", [p.tenant, project.id]);
   expect((await readAlbum(f.db, p.owner, p.tenant, post.id))).toMatchObject({ project: null, photos: [{ fileId: photos[0] }] });
+});
+
+it("starts a report with a place for its album, and lets the public lists show one kind or both", async () => {
+  const project = await createCampaign(f.db, p.owner, p.tenant, { name: "Kinds trip", type: "mission_trip" }, crypto.randomUUID());
+  const draft = await createBlogPost(f.db, p.owner, p.tenant, undefined, project.id);
+  expect((draft.body.content ?? []).map((node) => node.type)).toEqual(["paragraph", "blogAlbum"]);
+  const out = async (title: string, campaignId?: string) => { const post = await report(title, campaignId); return changeBlogPostState(f.db, p.owner, p.tenant, post.id, { action: "publish", version: post.version, namesChecked: true }); };
+  const trip = await out("A report without photos yet", project.id), plain = await out("Just an article");
+  const handle = (await f.admin.query("select handle from blog_settings where tenant_id=$1", [p.tenant])).rows[0].handle as string;
+  const slugs = async (kind?: "articles" | "reports") => (await publicBlogIndex(f.db, handle, 1, kind))!.posts.map((card) => card.slug);
+  expect(await slugs("reports")).toContain(trip.slug);
+  expect(await slugs("reports")).not.toContain(plain.slug);
+  expect(await slugs("articles")).toContain(plain.slug);
+  expect(await slugs("articles")).not.toContain(trip.slug);
+  const all = (await publicBlogIndex(f.db, handle))!;
+  expect(all.total).toBe(all.reports! + all.articles!);
+  expect((await latestBlogPosts(f.db, p.tenant, { kind: "articles", limit: 12 })).every((card) => !card.report)).toBe(true);
+  expect((await latestBlogPosts(f.db, p.tenant, { kind: "reports", slugs: [trip.slug, plain.slug] })).map((card) => card.slug)).toEqual([trip.slug]);
 });

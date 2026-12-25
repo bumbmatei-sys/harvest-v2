@@ -101,7 +101,8 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
 
   // Blog editor: the title wraps, and on a phone Publish now is in the actions menu.
   await page.goto(`${base}/blog`);
-  await page.getByRole("button", { name: "New article" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "Write an article" }).click();
   await expect(page).toHaveURL(new RegExp(`${base}/blog/[0-9a-f-]{36}$`), { timeout: 180_000 });
   await page.getByLabel("Title", { exact: true }).fill("Advent hope for every home in our neighbourhood");
   await page.setViewportSize({ width: 390, height: 900 });

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 /** Choosing many photos at once from the device. */
 export function AlbumFileInput({ state, inputRef }: { state: AlbumState; inputRef: React.RefObject<HTMLInputElement | null> }) {
   const t = useTranslations("Blog.album");
-  return <input ref={inputRef} type="file" multiple accept={coverMimes.join(",")} className="sr-only" tabIndex={-1} aria-label={t("add")} disabled={Boolean(state.busy)} data-album-input
+  return <input ref={inputRef} type="file" multiple accept={coverMimes.join(",")} className="sr-only" tabIndex={-1} aria-label={t("add")} disabled={!state.album || Boolean(state.busy)} data-album-input
     onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; if (files.length) void state.add(files); }} />;
 }
 
@@ -61,7 +61,7 @@ export function AlbumPanel({ tenantId, state, coverId, onCover, narrow = false }
     </>}
     {narrow && <AlbumFileInput state={state} inputRef={input} />}
     {/* The phone screen has its "+" in the title bar. */}
-    {narrow ? <Button type="button" variant="secondary" className="h-12 w-full rounded-full" disabled={Boolean(state.busy) || photos.length >= albumLimits.photos} onClick={() => input.current?.click()}>
+    {narrow ? <Button type="button" variant="secondary" className="h-12 w-full rounded-full" disabled={!state.album || Boolean(state.busy) || photos.length >= albumLimits.photos} onClick={() => input.current?.click()}>
       {state.busy ? <><Spinner decorative size="sm" />{state.busy}</> : <><Plus aria-hidden="true" />{t("add")}</>}</Button>
       : state.busy ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner decorative size="sm" />{state.busy}</p> : null}
     <p role="status" className="sr-only">{state.busy}</p>
@@ -101,7 +101,7 @@ export function AlbumScreen({ open, onOpenChange, tenantId, state, coverId, onCo
       <div className="flex items-center gap-3 p-3">
         <Button type="button" variant="secondary" size="icon" className="size-11 rounded-full" aria-label={t("back")} onClick={() => onOpenChange(false)}><ChevronLeft aria-hidden="true" /></Button>
         <div className="min-w-0 flex-1 text-center"><DialogTitle className="text-base font-semibold">{t("title")}</DialogTitle><DialogDescription className="text-xs">{t("count", { count })}</DialogDescription></div>
-        <Button type="button" variant="secondary" size="icon" className="size-11 rounded-full" aria-label={t("add")} disabled={Boolean(state.busy) || count >= albumLimits.photos} onClick={() => input.current?.click()}><Plus aria-hidden="true" /></Button>
+        <Button type="button" variant="secondary" size="icon" className="size-11 rounded-full" aria-label={t("add")} disabled={!state.album || Boolean(state.busy) || count >= albumLimits.photos} onClick={() => input.current?.click()}><Plus aria-hidden="true" /></Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <AlbumFileInput state={state} inputRef={input} />
