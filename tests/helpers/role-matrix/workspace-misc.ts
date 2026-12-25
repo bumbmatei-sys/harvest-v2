@@ -56,6 +56,8 @@ export const workspaceMiscCases = areaCases<Records>("", [
   // Connect privacy records and Discover listings.
   row("/connect/contact-decrypt-audit", "GET", p("connect:privacy", 404), 200),
   row("/connect/links", "GET", p("campaigns:read", 403), 200),
+  // Data and security's CSV files: each kind asks for its own screen's permission; the events file stands for the route here.
+  { ...row("/exports/[kind]", "GET", p("communities:manage", 403), 200), prepare: () => ({ params: { kind: "events" }, body: undefined }) } as MatrixCase<Records>,
   row("/connect/responses", "GET", p("connect:privacy", 403), 200),
   row("/discover/listings", "GET", p("catalog:manage", 404), 200),
   // Docs attachments and page shares, read through the doc's own visibility.
