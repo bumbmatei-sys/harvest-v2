@@ -38,7 +38,8 @@ export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor
   const chips = [{ id: "all", label: t("tabs.all"), active: query.state === "all" && !query.view, href: to({}) },
     ...(campaign ? [] : views.map((view) => ({ id: view, label: t(`views.${view}`), active: query.view === view, href: to({ view }) })))];
   // The server searches every case this person may see, not only the rows on screen; the page follows the typing.
-  const wanted = search.trim();
+  // The same shortening the page does, or a longer text would never match it and the page would read itself again and again.
+  const wanted = search.trim().slice(0, 100);
   useEffect(() => {
     if (campaign || wanted === (query.q ?? "")) return;
     const timer = setTimeout(() => router.replace(queueHref(base, { ...query, q: wanted || undefined, cursor: undefined }), { scroll: false }), 300);

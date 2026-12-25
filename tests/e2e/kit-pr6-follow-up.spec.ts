@@ -103,6 +103,18 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await page.getByRole("textbox", { name: "Search people" }).fill("esther");
       await expect(page).toHaveURL(/q=esther/);
       await expect(caseLinks(page)).toHaveCount(1);
+      // A text longer than the page keeps (150 characters, past the field's own limit) searches once and settles.
+    let reads = 0;
+    const count = (request: { url(): string; headers(): Record<string, string> }) => { if (request.headers()["rsc"] && request.url().includes("q=aaaa")) reads += 1; };
+    page.on("request", count);
+    await page.getByRole("textbox", { name: "Search people" }).evaluate((input: HTMLInputElement) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "a".repeat(150));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(page).toHaveURL(new RegExp("q=a{100}(&|$)"), { timeout: 30_000 });
+    await page.waitForTimeout(3_000);
+    expect(reads).toBeLessThanOrEqual(2);
+    page.off("request", count);
       await page.getByRole("textbox", { name: "Search people" }).fill("");
       await expect(caseLinks(page)).toHaveCount(5);
       // Opening cases is idempotent: nothing new to open, nothing sent.
