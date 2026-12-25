@@ -2,7 +2,7 @@
 
 A checklist for the release, not an approval. Merging into `main`, every production migration run and the deploy each need the founder's approval.
 
-Written 22 December 2026; measured again on 23 December 2026 on package 2 (pull request #889, measured at `7e2d4270`, merged into `ui-rework` as `f86851d7`: migrations up to `0318`). What joins after that is not in the numbers below: repeat the marked checks on the final commit.
+Written 22 December 2026; measured again on 23 December 2026 on package 2 (pull request #889, measured at `7e2d4270`, merged into `ui-rework` as `f86851d7`: migrations up to `0318`). The migration run was repeated on 26 December after package 12 (`ea62bed5`, up to `0383`, see "Measured again"). What joins after that is not in the numbers below: repeat the marked checks on the final commit.
 
 ## First: which migration is the database at?
 
@@ -33,7 +33,7 @@ Keep the time between the two steps short.
 ## The way back
 
 - A migration run that fails rolls itself back.
-- Bad code: roll the Worker back and keep the schema. The volunteer roster is then limited for members, as described above.
+- Bad code: roll the Worker back and keep the schema. The volunteer roster is then limited for members, as described above, and reading plans fail in the old code (`0330`).
 - Restore the database only if a migration is at fault (`cloudflare-production.md`). Data written after the restore point is lost.
 
 ## Locks
@@ -46,11 +46,32 @@ Measured on 23 December on a local database at `main`'s state with 50,000 people
 - closed for reading and writing until the end: `audit_logs`, `workspaces`, `workspace_members`, `user_profiles`, `contacts`, `companies`, `opportunities`, `crm_pipelines`, `communities`, `community_memberships`, `community_member_invite_referrals`, `community_view_presence`, `campaigns`, `campaign_drafts`, `events`, `event_public_pages`, `event_rsvps`, `volunteers` and the volunteer tables, `ministry_profiles`, `ministry_profile_fields`, `ministry_locations`, `church_directory_entries`, `home_layouts`, `bio_pages`, `blog_settings`, `newsletter_subscribers`, `social_inbox_items`, `social_inbox_notes`;
 - closed for writing until the end: 59 more, among them `users`, `accounts` and `sessions` (`0282` puts its deletion guard on them).
 
-No table or column is removed. The run waits for any long transaction that uses one of these tables, and everyone else then waits behind it: check that none is open first.
+### Measured again after package 12
+
+Local databases, a migration owner without special rights:
+
+- empty, `0000` to `0383`: 352 migrations, 4.7 seconds; the slowest, `0113`, 0.18 seconds;
+- from `main`'s `0256` with 1,000,000 audit rows, 100,000 people, 99,000 community memberships and 50,000 accounts: 104 migrations, 1.5 seconds; the slowest, `0319`, 0.21 seconds;
+- 275 databases filled by `main`'s own tests: 272 went through, and no existing table lost or gained rows except five new clean-up rules. The other three stopped because those tests give a function to another owner (see the checks below);
+- 72 tables are closed for reading and writing until the end, now also `files` and `crm_tasks`; 56 more are closed for writing. `event_rsvps` in bulk was not measured.
+
+One column is removed: `0330` drops `personal_reading_plans.done`. The run waits for any long transaction that uses one of these tables, and everyone else then waits behind it: check that none is open first.
 
 Run at a quiet time.
 
 ## Checks before the run
+
+- [ ] Every function in `public` belongs to the migration owner. If one does not, the run stops at `0261` or `0293` and rolls back. This must return no row:
+
+  ```sql
+  select p.oid::regprocedure, p.proowner::regrole from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and p.proowner <> current_user::regrole
+    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
+  ```
+
+- [ ] The roles `harvest_app` and `harvest_worker` exist before the run. Six of the new migrations give the worker its rights only when the role is there.
+- [ ] Settings added since package 2 are decided for production: the reply-to address, public reports, the totals report, the public file check, the map file and its bucket. `docs/setup/switches.md` has the switches.
+- [ ] Staging: the support address in `cloudflare/staging.json` still has the old domain. `map-tiles-upload.yml` can only run from `main`.
 
 - [ ] The production migration owner may run `account_lock_present` (added in `0272`). It takes a row lock on `users`, which needs `UPDATE` on that table. After the run, this must return `true`:
 
