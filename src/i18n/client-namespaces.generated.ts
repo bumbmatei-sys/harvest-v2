@@ -28,7 +28,7 @@ export const scopeNamespaces = {
   "profile": [],
   "resources": [],
   "s": ["Intake","Invitations","LandingEditor"],
-  "shared-docs": [],
+  "shared-docs": ["Docs","ShareLink"],
   "sign-in": ["AppSignInPage"],
   "subscribe": ["CrmForms.field","CrmForms.public","NewsletterForms.hosted"],
   "welcome": ["Connect","Creator","Events","Onboarding"],

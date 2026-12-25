@@ -7372,6 +7372,8 @@
       "leaveBody": "You will lose access to {ministry}. Your personal account remains available.",
       "leaveConfirm": "Leave",
       "pendingInvitations": "Pending invitations",
+      "saidNo": "Said no",
+      "declinedInvitations": "Declined",
       "noInvitations": "No pending invitations",
       "noInvitationsBody": "Invite someone to work with you.",
       "manageInvitation": "Manage invitation",
@@ -10141,7 +10143,14 @@
       "private": "Private"
     },
     "newTemplate": "New template",
-    "templatesNeedEditor": "Only people who can edit this document can add a template."
+    "templatesNeedEditor": "Only people who can edit this document can add a template.",
+    "sharedWithYou": "Shared with you",
+    "sharedChanged": "Changed on {date}",
+    "sharedPdf": "Save as PDF",
+    "sharedShare": "Share",
+    "sharedMore": "More",
+    "sharedDone": "Done",
+    "sharedNotDone": "Not done"
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -14072,19 +14081,59 @@
   },
   "MinistryInvitation": {
     "metaTitle": "Ministry invitation",
-    "title": "Join this ministry?",
-    "body": "Accept to join the ministry's team.",
-    "accept": "Accept invitation",
-    "signedInAs": "Signed in as {email}",
-    "acceptedTitle": "Invitation accepted",
-    "acceptedBody": "You are now part of this ministry.",
+    "loading": "Opening your invitation",
+    "back": "Back",
+    "closePage": "Close",
+    "title": "{ministry} invites you to the team",
+    "from": "From {name}",
+    "yourRole": "Your role: {role}",
+    "roles": {
+      "admin": {
+        "name": "Admin",
+        "line": "Manage the ministry, its people and content"
+      },
+      "member": {
+        "name": "Member",
+        "line": "Work with people, tasks and documents"
+      },
+      "viewer": {
+        "name": "Viewer",
+        "line": "See shared information without changing it"
+      },
+      "collaborator": {
+        "name": "Collaborator",
+        "line": ""
+      },
+      "guest": {
+        "name": "Guest",
+        "line": "Only documents shared with you"
+      }
+    },
+    "seesTitle": "What the ministry sees",
+    "sees": "Your name and email address",
+    "yoursTitle": "What stays yours",
+    "yours": "Bible, notes and messages",
+    "forUntil": "For {email}, until {date}",
+    "join": "Join",
+    "decline": "No, thank you",
+    "signIn": "Sign in",
+    "switch": "Use another account",
+    "home": "Go to Harvest",
     "open": "Open ministry",
-    "notFoundTitle": "Invitation not found",
-    "notFoundBody": "This invitation is not for this account or was already used.",
-    "expiredTitle": "Invitation expired",
-    "expiredBody": "Ask the ministry for a new invitation.",
-    "closedTitle": "Invitation closed",
-    "closedBody": "This invitation is no longer open."
+    "signedInAs": "Signed in as {email}",
+    "signedOutTitle": "Sign in to see your invitation",
+    "signedOutBody": "Use the email address the invitation was sent to.",
+    "otherTitle": "This invitation is for another account",
+    "otherBody": "It was sent to {email}.",
+    "acceptedTitle": "You joined",
+    "acceptedBody": "You are now part of this ministry.",
+    "declinedTitle": "You said no",
+    "failedTitle": "We couldn't open your invitation",
+    "failedBody": "Check your connection and try again.",
+    "retry": "Try again",
+    "declinedBody": "The invitation is closed.",
+    "closedTitle": "This invitation can't be used",
+    "closedBody": "Ask the ministry for a new one."
   },
   "CampaignBoards": {
     "dashboard": {
