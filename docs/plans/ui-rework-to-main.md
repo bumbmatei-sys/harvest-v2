@@ -103,7 +103,7 @@ Tried on 23 December: a production build with `HARVEST_ENV=production` and no sw
 | --- | --- | --- | --- |
 | Upload | not noted | 32.6 MiB | 50 MiB (Cloudflare's limit: 64 MiB) |
 | Upload, compressed | 7.1 MiB | 7.6 MiB | none, for information |
-| Server module | 24.5 MiB | 26.8 MiB | 27.7 MiB |
+| Server module | 24.5 MiB | 26.8 MiB | 30 MiB |
 | Start-up | 151 ms | 252 ms (another machine) | 400 ms (Cloudflare's limit: 1 s) |
 
 ## Making the repository private

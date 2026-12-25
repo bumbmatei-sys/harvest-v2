@@ -14,9 +14,15 @@ import { join } from "node:path";
 const budget = Number(process.env.CF_STARTUP_BUDGET_MS ?? 400);
 const uploadBudgetMiB = Number(process.env.CF_UPLOAD_BUDGET_MIB ?? 50);
 // The whole server module (server.mjs) is what a fresh Worker copy loads on its first request; startup below only profiles the small main module, so it
-// cannot see this file grow. The budget is about how long that first visitor waits, not a Cloudflare limit; what each MiB costs is in
-// docs/performance/2026-12-25-build-memory.md.
-const serverBudgetMiB = Number(process.env.CF_SERVER_BUDGET_MIB ?? 27.7);
+// cannot see this file grow. The budget is about how long that first visitor waits, not a Cloudflare limit. Measured on one machine
+// (docs/performance/2026-12-25-build-memory.md), first request in ms, the middle of three rounds:
+//   25.5 MiB (19 December) 1414
+//   26.8 MiB (25 December) 1586
+//   32.0 MiB (with filler) 1904
+// When it reaches 30 MiB, look at what was added; do not raise this again.
+const serverBudgetMiB = Number(process.env.CF_SERVER_BUDGET_MIB ?? 30);
+// `ui-rework` at 6435e84f, 25 December 2026. Every run prints the difference, so growth is seen before it reaches the budget.
+const serverReferenceMiB = 26.8;
 const runs = 3;
 const wrangler = "cloudflare/tooling/node_modules/.bin/wrangler";
 const env = { ...process.env, WRANGLER_SEND_METRICS: "false" };
@@ -41,7 +47,7 @@ try {
   if (partStart < 4 || partEnd < 0) throw new Error("Could not find the server.mjs part in the Worker bundle");
   const serverMiB = (partEnd - partStart) / 1048576;
   const repeated = (source.slice(partStart, partEnd).match(/"\/[^"\n]+":\{id:\d+,name:"[^"]*",chunks:(?:\[\]|[A-Za-z_$][\w$]*),async:!?[01]\}/g) ?? []).reduce((sum, entry) => sum + entry.length, 0) / 1048576;
-  console.log(`Worker server module (server.mjs): ${serverMiB.toFixed(1)} MiB; budget ${serverBudgetMiB} MiB; client-module map entries in it: ${repeated.toFixed(1)} MiB (stored per page, not shared)`);
+  console.log(`Worker server module (server.mjs): ${serverMiB.toFixed(1)} MiB; budget ${serverBudgetMiB} MiB; ${serverMiB >= serverReferenceMiB ? "+" : ""}${(serverMiB - serverReferenceMiB).toFixed(1)} MiB since 25 December; client-module map entries in it: ${repeated.toFixed(1)} MiB (stored per page, not shared)`);
   if (!(serverMiB <= serverBudgetMiB)) {
     console.error("The server module is over budget. A fresh Worker copy loads all of it on its first request; look at what was added (docs/performance/2026-12-19-u01.md).");
     process.exitCode = 1;

@@ -73,7 +73,7 @@ the same way. Local startup profile: about 930 ms before, about 200 ms after (`w
   (`HARVEST_WORKER_BUILD=1`, set by `scripts/cf-build.sh`) lifts that cap and the 20 kB minimum chunk size, giving about
   6.96 MB compressed. `pdfjs-dist` is aliased away for server builds (browser only), and `/dev/ui` (always 404 in
   production) no longer bundles the showcase. Since 4 September 2026 Cloudflare counts the size before compression only, 64 MiB on every plan
-  ([limits](https://developers.cloudflare.com/workers/platform/limits/)): `scripts/cf-check-startup.mjs` fails above 50 MiB in total, or 27.7 MiB for
+  ([limits](https://developers.cloudflare.com/workers/platform/limits/)): `scripts/cf-check-startup.mjs` fails above 50 MiB in total, or 30 MiB for
   `server.mjs`, and prints the compressed size for information (32.6 MiB, 26.8 MiB and 7.6 MiB on 25 December).
 
 ## Hosted check

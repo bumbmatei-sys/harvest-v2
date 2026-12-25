@@ -37,3 +37,5 @@ Cloudflare's limit is 64 MiB before compression, on every plan ([limits](https:/
 | `6435e84f` with generated filler code | 32.0 MiB | 1903, 1904, 1933 ms | about 80 ms |
 
 So each MiB costs the first visitor of a fresh Worker roughly 60 ms (an estimate: filler is not real code). These are figures from one machine, not from Cloudflare.
+
+The budget for `server.mjs` is therefore 30 MiB, about 0.2 s more than today. When it is reached, look at what was added instead of raising it. The check prints the difference to today's 26.8 MiB in every run.
