@@ -1,6 +1,6 @@
 # The newsletter editor and its blocks
 
-Drawn on 25 December 2026 after the founder's request: "Make sure to design the blocks so I can replicate all these and do them as I want." **Waiting for the founder's approval.** Synthetic data only.
+Drawn on 25 December 2026 after the founder's request: "Make sure to design the blocks so I can replicate all these and do them as I want." **Approved by the founder on 25 December 2026** ("Yes these are amazing. Make the newsletter as in depth as you know."); more blocks are being drawn at the same request. Synthetic data only.
 
 - The nine newsletters in `../email` are made only of these blocks. A person can start from a blank newsletter and rebuild each of them; a test does exactly that.
 - `canvas`: tap a block to choose it. The bar moves it up or down, copies it, deletes it (with Undo) or opens its options. "+" between two blocks adds one there. Text can also be typed in the email itself.
