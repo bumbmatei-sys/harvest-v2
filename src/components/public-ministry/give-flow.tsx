@@ -16,7 +16,7 @@ import type { PublicGiveData } from "@/server/public-give";
  * The public give page: the ministry's own ways to give, directly (founder drawings, 24 Dec 2026). There is no amount step until a payment provider is
  * connected; an address that still carries an amount or a fund opens the same page. Nothing is collected, sent or stored here and no payment is taken.
  */
-export function GiveFlow({ model, give }: { model: PublicMinistryModel; give: PublicGiveData }) {
+export function GiveFlow({ model, give, reports = false }: { model: PublicMinistryModel; give: PublicGiveData; /** The reports switch. */ reports?: boolean }) {
   const t = useTranslations("PublicGive"), tm = useTranslations("PublicMinistry"), tp = useTranslations("LinkInBio.public");
   const router = useRouter(), [sharing, setSharing] = useState(false);
   const base = `/@${encodeURIComponent(model.handle)}`;
@@ -30,7 +30,7 @@ export function GiveFlow({ model, give }: { model: PublicMinistryModel; give: Pu
           : <p className="my-2.5 text-muted-foreground">{t("noWays")}</p>}
       </main>
       <footer className="flex min-h-11 items-center justify-between gap-4 px-5 pt-4 text-[13px] text-muted-foreground" data-bio-footer="">
-        <span>{tp("madeWith")}</span><ReportGiving plain url={`${base}/report`} />
+        <span>{tp("madeWith")}</span>{reports && <ReportGiving plain url={`${base}/report`} />}
       </footer>
     </div>
     <ShareLinkDialog open={sharing} onOpenChange={setSharing} link={`${model.shareUrl}/give`} title={model.name} />

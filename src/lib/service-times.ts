@@ -1,5 +1,5 @@
 /**
- * Typed service lines beside planned services (founder, 24 Dec 2026): a planned service replaces only the typed lines of its own weekday. A line for another
+ * Typed service lines beside planned services (orchestrator decision, 24 Dec 2026): a planned service replaces only the typed lines of its own weekday. A line for another
  * day ("Wednesday prayer 7pm") stays, and so does a line whose day cannot be read. One rule for the public page, the church page and Settings.
  */
 const days = ["mon(?:day)?", "tue(?:s|sday)?", "wed(?:s|nesday)?", "thu(?:r|rs|rsday)?", "fri(?:day)?", "sat(?:urday)?", "sun(?:day)?"];

@@ -1,5 +1,6 @@
 "use client";
 import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
+import { ArticleBlockFields } from "@/components/link-in-bio/article-block-fields";
 import { previewFrame } from "@/components/builder/preview-card";
 import { GiveBlockFields } from "@/components/link-in-bio/give-block-fields";
 import type { GivingPublicMethod } from "@/lib/ways-to-give";
@@ -56,7 +57,7 @@ import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-s
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
 import { followSettings, liveSettings, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 import { shownGiving, bioHandleLocked, bioIcons, bioPhotoAligns, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
-  factBlock, isFactBlock, savableDefinition, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes } from "@/lib/link-in-bio";
+  factBlock, isFactBlock, savableDefinition, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioArticle, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
 import type { BioChoices, BioOwnerView } from "@/server/link-in-bio";
@@ -94,13 +95,17 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "share": return [{ type: "share", id: block.id, title: block.title || "…" }];
       case "text": return [{ type: "text", id: block.id, title: block.title, body: block.body || "…" }];
       case "about": case "services": case "locations": case "contacts": return factBlock(block, facts);
+      case "articles": {
+        const posts = block.mode === "chosen" ? block.slugs.flatMap((slug) => choices.articles?.find((post) => post.slug === slug) ?? []) : (choices.articles ?? []).slice(0, 3);
+        return posts.length ? [{ type: "articles", id: block.id, title: block.title, blog: choices.blog ?? "", seeAll: block.seeAll && (choices.articles?.length ?? 0) > posts.length, posts }] : [];
+      }
       case "countdown": return Number.isNaN(Date.parse(block.at)) ? [] : [{ type: "countdown", id: block.id, title: block.title || "…", at: block.at, url: block.url }];
     }
   };
   const tabs = shownTabs(definition, definition.blocks).map((t) => ({ ...t, blocks: t.blocks.flatMap(project) })).filter((t) => t.blocks.length > 0);
   return { handle: "", ministryName, name: definition.name || "…", bio: oneLine(definition.bio), tabs, layout: definition.layout, showCover: definition.cover, photoAlign: definition.photoAlign,
     iconStyle: definition.iconStyle, hasPhoto, hasCover: definition.cover && hasCover, scheme: definition.scheme, buttons: definition.buttons,
-    brandTheme: brandTheme as BioView["brandTheme"], socials: definition.socials.filter((s) => /^https:\/\//.test(s.url)) };
+    reports: choices.reports, brandTheme: brandTheme as BioView["brandTheme"], socials: definition.socials.filter((s) => /^https:\/\//.test(s.url)) };
 }
 
 /** Signed previews of the page's gallery pictures (one request per picture, again while a picture still waits for its safety check). */
@@ -316,6 +321,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     // Rework PR 3. A gallery is added empty-titled and is saved once it holds a picture (the schema needs at least one).
     { type: "gallery", make: (id) => ({ type: "gallery", id, hidden: false, tab: firstTab, title: "", fileIds: [] }) },
     { type: "share", make: (id) => ({ type: "share", id, hidden: false, tab: firstTab, title: t("blocks.share") }) },
+    { type: "articles", make: (id) => ({ type: "articles", id, hidden: false, tab: firstTab, title: t("blocks.articles"), mode: "latest", slugs: [], seeAll: true }) },
     { type: "countdown", make: (id) => ({ type: "countdown", id, hidden: false, tab: firstTab, title: "", at: new Date(opened + 7 * 86_400_000).toISOString().slice(0, 16) + ":00.000Z", url: "" }) },
   ];
 
@@ -355,7 +361,14 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   // The preview shows what the page will: its own value, else the Settings one.
   const shown = useMemo(() => ({ ...definition, name: definition.name || live.name || "", bio: definition.bio || (definition.subtitle ? "" : live.bio ?? ""),
     socials: definition.socials.length ? definition.socials : live.socials }), [definition, live]);
-  const liveChoices = useMemo(() => (addedGiving.length ? { ...choices, giving: [...(choices.giving ?? []), ...addedGiving] } : choices), [choices, addedGiving]);
+  // Older articles found by search are kept after the newest ones, so "Latest" stays as it is.
+  const [foundArticles, setFoundArticles] = useState<BioArticle[]>([]);
+  const liveChoices = useMemo(() => {
+    if (!addedGiving.length && !foundArticles.length) return choices;
+    const articles = [...(choices.articles ?? [])];
+    for (const post of foundArticles) if (!articles.some((other) => other.slug === post.slug)) articles.push(post);
+    return { ...choices, giving: [...(choices.giving ?? []), ...addedGiving], articles, blog: choices.blog };
+  }, [choices, addedGiving, foundArticles]);
   const view = useMemo(() => draftView(shown, liveChoices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts), [shown, liveChoices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const previewFollow = choices.follows ? <Button type="button" variant="outline" tabIndex={-1} className="h-12 w-full rounded-full border-0 bg-card text-base shadow-soft">{t("public.follow")}</Button> : undefined;
@@ -391,6 +404,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <p className="self-end text-sm text-muted-foreground">{data.messagesAvailable ? t("blocks.messageHint") : t("blocks.messageOff")}</p></>);
       case "giving": return wrap(<GiveBlockFields block={block} problem={bad === "required"} tenantId={tenantId} methods={liveChoices.giving ?? []} canAdd={Boolean(choices.canAddGiving)}
         onChange={(patch) => patchBlock(block.id, patch)} onAdded={(method) => setAddedGiving((list) => [...list, method])} />);
+      case "articles": return wrap(<ArticleBlockFields block={block} tenantId={tenantId} articles={liveChoices.articles ?? []} onFound={(post) => setFoundArticles((list) => [...list, post])} blog={choices.blog ?? ""} canWrite={Boolean(choices.canWriteArticles)}
+        onChange={(patch) => patchBlock(block.id, patch)} />);
       case "event": return wrap(<>
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`et-${block.id}`}>{t("blocks.eventTitle")}</FieldLabel>
           <Input id={`et-${block.id}`} className="min-h-11" maxLength={bioLimits.eventTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} /></Field>
@@ -501,7 +516,10 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         {tabOptions && (block.type !== "giving" || view.tabs.length > 1) && <Field><FieldLabel htmlFor={`tab-${block.id}`}>{t("blocks.tab")}</FieldLabel>
           <NativeSelect id={`tab-${block.id}`} className="min-h-11 w-full" value={block.tab} onChange={(e) => patchBlock(block.id, { tab: e.target.value as BioTabId })}>
             {tabOptions.map((tab) => <option key={tab.id} value={tab.id}>{tab.name}</option>)}</NativeSelect></Field>}
-        {phone && block.type === "giving" && <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base">{t("blocks.giveDone")}</Button></PhoneSheetClose>}</div>);
+        {phone && block.type === "giving" && <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base">{t("blocks.giveDone")}</Button></PhoneSheetClose>}
+        {/* The articles fields are taller than the drawer: Done stays in view, with room under it. */}
+        {phone && block.type === "articles" && <div className="sticky bottom-0 z-10 bg-[var(--hv-sheet)] pt-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-[var(--hv-sheet)]">
+          <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base" data-article-done="">{t("blocks.giveDone")}</Button></PhoneSheetClose></div>}</div>);
     };
     // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).
     const viewed = new Map(data.pageViews.map((row) => [row.day, row.views]));

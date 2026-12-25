@@ -1,6 +1,6 @@
 import { chargeRateLimit, rateLimitResponse, type RateLimitCharge } from "./request-rate-limit";
 import { getDb, type Database } from "../db/client";
-import { bioVisitorKey } from "./link-in-bio-public";
+import { bioVisitorKey } from "./link-in-bio-visitor";
 import { workerSettings } from "./worker-settings";
 
 /**

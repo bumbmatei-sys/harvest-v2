@@ -11515,7 +11515,20 @@
       "giveTiles": "Tiles",
       "giveShow": "Show",
       "giveHeading": "Title",
-      "giveDone": "Done"
+      "giveDone": "Done",
+      "articles": "Articles",
+      "articleWhich": "Which articles",
+      "articleLatest": "Latest 3",
+      "articleChoose": "Choose",
+      "articlePick": "Choose articles",
+      "articleCount": "{count} of {max}",
+      "articleSeeAll": "Show “See all”",
+      "articleSearch": "Search articles",
+      "articleNew": "New article",
+      "articleAdd": "{count, plural, =0 {Done} one {Add # article} other {Add # articles}}",
+      "articleDrag": "Move {title}",
+      "articleRemove": "Remove {title}",
+      "articleGone": "No longer published"
     },
     "design": {
       "heading": "Design",
@@ -11670,7 +11683,10 @@
       "give": "Give",
       "madeWith": "Made with Harvest",
       "follow": "Follow",
-      "getDirections": "Get directions"
+      "getDirections": "Get directions",
+      "articlesLabel": "Articles",
+      "seeAll": "See all",
+      "readingTime": "{count} min"
     },
     "mode": {
       "unavailable": "Your page is not available in this environment."
@@ -15575,7 +15591,9 @@
       "linkCopied": "Link copied",
       "copyFailed": "Could not copy the link.",
       "give": "Give",
-      "writerMinutes": "{writer}, {minutes}"
+      "writerMinutes": "{writer}, {minutes}",
+      "articles": "Articles",
+      "back": "Back"
     },
     "planner": {
       "article": "Article",

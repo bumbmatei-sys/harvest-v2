@@ -2204,6 +2204,10 @@ No new kit item. `src/components/builder/` (the phone builder every editor share
 
 `docs/design/reference/giving/` replaces the earlier layouts of these kit-derived files; no new kit item was installed. `ways-to-give-manager.tsx` (list-block29 rows: tile, name, switch; drag with `@dnd-kit`, preview in the Harvest `PreviewCard`), `ways-to-give.tsx` (payment-methods1 card, now rows or tiles), `ways-to-give-add.tsx` (dashboard-modal22 fields). `ways-to-give-details.tsx` and `ways-to-give-panel.tsx` are Harvest compositions of `PhoneDrawer`, `Dialog` and `CopyButton`. Brand tile colors: `givingTileColors` in the theme registry.
 
+## Articles block and article list (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `bio-articles.tsx`, `article-row.tsx`, `article-block-fields.tsx` (shared phone drawer or Dialog, `@dnd-kit` for the order) and `blog-article-list.tsx`. No kit item installed.
+
 ## Onboarding pictures (23 Dec 2026)
 
 `src/components/onboarding/art.ts` and `step-picture.tsx`: the founder's approved drawings (`docs/design/reference/onboarding-new/ministry-final` and `personal-final`), ported from their `draw.cjs` with types added. No kit code. `tests/unit/onboarding-art.test.ts` compares every picture with the drawing pages. The pictures keep their own colours in both themes (dark only dims the landscape), so this one file is exempt from the colour guard. The social network marks are the path data the drawings read from `pl.txt`.
@@ -2226,3 +2230,6 @@ Settings > General preferences keeps the goal with the shared `FieldCard` and `N
 ## Missing screens: the guest's side of events (founder's drawings, `docs/design/reference/missing-screens`, 24 December 2026)
 
 No new kit item. `my-registration.tsx` uses the shared phone detail header (now with an optional second line, in the shared grey band), `Card`, `AppTile`, `Button` and the check-in code of "My pass"; once a guest has answered, the public event page heads the visitor view's card with the answer (`Change` reopens the buttons) and shows the calendar as its own shared `Button`; `cancelled-event.tsx` uses the shared visitor event view; `join-online.tsx` and the waiting list use the shared `Button` and `AppTile`; the cancel message is the shared `Textarea` in the existing `ConfirmDialog` and series sheet. Events over several days read as their days, and the one address field shows as the place and the rest of the address.
+## Public sheet header (public page drawings, 24 Dec 2026)
+
+`src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.
