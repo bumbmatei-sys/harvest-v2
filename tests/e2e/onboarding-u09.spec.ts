@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
-import { adminClient } from "./helpers/follow-up";
+// The privileged connection of the disposable database, written by the test server itself: it is there in CI as well as locally.
+import { discoverAdmin } from "./helpers/discover";
 
 // U09-07, what the first-run specs did not cover yet: leaving halfway and coming back, a slow connection, people and ministries from before, a lost save of
 // the lists, and reduced motion. Phone and computer. Synthetic data only; nothing is sent.
@@ -65,9 +66,10 @@ for (const width of [390, 1440]) {
     // Days later, on another device: nothing was made, Home offers to go on, and going on lands on the question they left.
     const later = await visitor(browser, width);
     try {
-      const admin = await adminClient();
-      await admin?.query("update otp_cooldowns set sent_at = now() - interval '61 seconds' where email = $1", [email]);
-      await admin?.end();
+      // The first code was asked for just now; move it past the one-minute wait.
+      const admin = await discoverAdmin();
+      try { await admin.q("update otp_cooldowns set sent_at = now() - interval '61 seconds' where email = $1", [email]); }
+      finally { await admin.end(); }
       expect((await later.page.request.post("/api/auth/email-otp/send-verification-otp", { headers, data: { email, type: "sign-in" } })).status()).toBe(200);
       let again = "";
       await expect.poll(async () => { again = await code(email); return again.length; }).toBe(6);
@@ -118,12 +120,11 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     const email = `u09-before-${randomUUID()}@example.invalid`;
     await signIn(page, email);
-    const admin = await adminClient();
-    test.skip(!admin, "needs the local TEST_DATABASE_URL admin connection");
+    const admin = await discoverAdmin();
     // An account that had finished its profile before First steps existed, and a ministry made without the start.
     try {
-      await admin!.query("insert into user_profiles (user_id, onboarding_completed_at) select id, now() - interval '200 days' from users where email = $1 on conflict (user_id) do update set onboarding_completed_at = excluded.onboarding_completed_at, first_steps = null", [email]);
-    } finally { await admin!.end(); }
+      await admin.q("insert into user_profiles (user_id, onboarding_completed_at) select id, now() - interval '200 days' from users where email = $1 on conflict (user_id) do update set onboarding_completed_at = excluded.onboarding_completed_at, first_steps = null", [email]);
+    } finally { await admin.end(); }
     await page.goto("/account/welcome");
     await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeAttached();
     await expect(page.locator("[data-first-steps], [data-finish-setup]")).toHaveCount(0);
@@ -157,10 +158,9 @@ for (const width of [390, 1440]) {
     await page.goto(`/workspaces/${tenant}/home`);
     await hideIn("First steps");
     // The first list done (marked on this disposable database): the second list appears, and loses its save the same way.
-    const admin = await adminClient();
-    test.skip(!admin, "needs the local TEST_DATABASE_URL admin connection");
-    try { await admin!.query("update ministry_first_steps set steps_done = $2 where tenant_id = $1", [tenant, JSON.stringify(["ways", "gift", "receipt", "team"])]); }
-    finally { await admin!.end(); }
+    const admin = await discoverAdmin();
+    try { await admin.q("update ministry_first_steps set steps_done = $2 where tenant_id = $1", [tenant, JSON.stringify(["ways", "gift", "receipt", "team"])]); }
+    finally { await admin.end(); }
     await page.reload();
     await hideIn("Next steps");
     const done = page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
