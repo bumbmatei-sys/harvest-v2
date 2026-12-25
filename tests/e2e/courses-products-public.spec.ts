@@ -88,19 +88,21 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   expect((await learner.request.get(inlineUrl)).status()).toBe(404);
   await learner.getByRole("button", { name: "Get for free" }).click();
   const list = learner.getByRole("list", { name: "Files" });
-  await expect(list.getByText("welcome-guide.txt")).toBeVisible();
+  await expect(list.getByText("welcome-guide")).toBeVisible();
 
   const link = await learner.request.get(fileRoute);
   expect(link.status()).toBe(200);
   expect(await link.json()).toEqual({ url: inlineUrl });
+  // It opens in Harvest's reader from the same authorised stream: never a page of its own and never a named file.
   const [response] = await Promise.all([
-    learner.waitForResponse((candidate) => candidate.url() === inlineUrl && candidate.request().isNavigationRequest()),
-    list.getByRole("button", { name: "Download welcome-guide.txt" }).click(),
+    learner.waitForResponse((candidate) => candidate.url() === inlineUrl),
+    list.getByRole("button", { name: "Open welcome-guide.txt" }).click(),
   ]);
   expect(response.status()).toBe(200);
+  expect(response.request().isNavigationRequest()).toBe(false);
   expect(response.headers()["content-disposition"]).toBe("inline");
   expect(response.headers()["content-type"]).toBe("text/plain");
-  await expect(learner.locator("body")).toContainText("Welcome guide");
+  await expect(learner.getByRole("dialog")).toContainText("Welcome guide");
 });
 
 test("public and learner screens: axe, no sideways scroll and screenshots at 360, 768 and 1280 in light and dark", async ({ page: owner, browser }) => {
@@ -121,7 +123,7 @@ test("public and learner screens: axe, no sideways scroll and screenshots at 360
       if (learner.viewportSize()!.width < 1024) await expect(async () => { await learner.locator("[data-phone-course] [data-lesson-row]").first().click({ timeout: 3_000 }); await learner.waitForURL(/lesson=/, { timeout: 3_000 }); }).toPass({ timeout: 30_000 });
       await expect(learner.locator("p:visible", { hasText: "Lesson 1 of 2" }).first()).toBeVisible();
     }],
-    ["learner-download", learner, `/products/${downloadSlug}`, async () => { await expect(tree(learner).getByText("welcome-guide.txt")).toBeVisible(); }],
+    ["learner-download", learner, `/products/${downloadSlug}`, async () => { await expect(tree(learner).getByText("welcome-guide", { exact: true })).toBeVisible(); }],
     ["discover-courses", visitor, "/discover?type=course", async () => { await expect(visitor.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible(); }],
   ];
   for (const scheme of ["light", "dark"] as const) {

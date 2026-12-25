@@ -38,8 +38,8 @@ test("person page consent controls follow the role", async ({ page, browser }) =
   const grant = { channel: "email", status: "granted", purpose: "newsletter", noticeVersion: "notice-v1", source: "Synthetic form", evidence: "Synthetic evidence" };
   expect((await api(page, "post", `${apiRoot}/contacts/${person}/consents`, grant)).status).toBe(201);
 
-  const optIn = (p: Page) => p.getByRole("button", { name: /^Record opt-in for/ });
-  const withdrawal = (p: Page) => p.getByRole("button", { name: /^Record withdrawal for/ });
+  const optIn = (p: Page) => p.getByRole("button", { name: /^Record permission for/ });
+  const withdrawal = (p: Page) => p.getByRole("button", { name: /^Record no for/ });
   const recordConsent = (p: Page) => p.getByRole("button", { name: "Record consent", exact: true });
 
   // Owner: grant and withdraw.
@@ -71,7 +71,7 @@ test("person page consent controls follow the role", async ({ page, browser }) =
   await expect(optIn(other)).toHaveCount(0);
   for (const button of await withdrawal(other).all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   for (const mode of ["light", "dark"] as const) { await setMode(other, mode); await audit(other, `member-${mode}`); }
-  await other.getByRole("button", { name: "Record withdrawal for Newsletter" }).click(); // the granted row
+  await other.getByRole("button", { name: "Record no for Newsletter" }).click(); // the granted row
   const dialog = other.getByRole("dialog", { name: "Record consent" });
   await expect(dialog.getByRole("combobox", { name: "Status", exact: true })).toHaveText("Withdrawn");
   await dialog.getByRole("combobox", { name: "Status", exact: true }).click();
@@ -112,8 +112,8 @@ test("a purpose with nothing recorded offers a withdrawal from its row", async (
   const workspace = await api(page, "post", "/api/workspaces", { audience: "church", name: "Harvest row withdrawal ministry" });
   const tenantId = workspace.body.tenantId as string, root = `/workspaces/${tenantId}`, apiRoot = `/api${root}`;
   const person = (await api(page, "post", `${apiRoot}/contacts`, { name: "Synthetic Ana Costa", email: "ana@example.test" })).body.id as string;
-  const optIn = (p: Page) => p.getByRole("button", { name: /^Record opt-in for/ });
-  const withdrawal = (p: Page) => p.getByRole("button", { name: /^Record withdrawal for/ });
+  const optIn = (p: Page) => p.getByRole("button", { name: /^Record permission for/ });
+  const withdrawal = (p: Page) => p.getByRole("button", { name: /^Record no for/ });
 
   // Owner: nothing is recorded, so all three rows offer both choices.
   await page.goto(`${root}/crm/people/${person}`);
@@ -131,7 +131,7 @@ test("a purpose with nothing recorded offers a withdrawal from its row", async (
   await expect(withdrawal(other)).toHaveCount(3);
   for (const button of await withdrawal(other).all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   for (const mode of ["light", "dark"] as const) { await setMode(other, mode); await audit(other, `member-none-${mode}`); }
-  await other.getByRole("button", { name: "Record withdrawal for Newsletter" }).click();
+  await other.getByRole("button", { name: "Record no for Newsletter" }).click();
   const dialog = other.getByRole("dialog", { name: "Record consent" });
   await expect(dialog.getByRole("combobox", { name: "Status", exact: true })).toHaveText("Withdrawn");
   await dialog.getByRole("combobox", { name: "Status", exact: true }).click();
