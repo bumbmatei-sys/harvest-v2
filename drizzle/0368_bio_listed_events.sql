@@ -7,8 +7,9 @@ BEGIN
   IF actor IS NULL OR p_tenant IS NULL OR NOT EXISTS (SELECT FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor AND public.bio_role_can(public.access_role(m.tenant_id, m.user_id, 'website', m.role_id))) THEN RETURN result; END IF;
   PERFORM set_config('app.events_tenant', p_tenant::text, true);
   SELECT coalesce(jsonb_agg(jsonb_build_object('slug', q.slug, 'title', q.title, 'startsAt', q.starts_at, 'timeZone', q.time_zone, 'online', q.online,
-      'location', CASE WHEN q.online OR NOT q.show_location THEN NULL ELSE q.location END) ORDER BY q.starts_at, q.slug), '[]'::jsonb) INTO result
-  FROM (SELECT p.slug, e.title, e.starts_at, e.time_zone, p.online, p.show_location, e.location
+      'location', CASE WHEN q.online OR NOT q.show_location THEN NULL ELSE q.location END)
+      || CASE WHEN q.repeats IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('repeats', q.repeats) END ORDER BY q.starts_at, q.slug), '[]'::jsonb) INTO result
+  FROM (SELECT p.slug, e.title, e.starts_at, e.time_zone, p.online, p.show_location, e.location, public.events_public_series(e) ->> 'repeats' AS repeats
     FROM public.event_public_pages p JOIN public.events e ON e.tenant_id = p.tenant_id AND e.id = p.event_id
     WHERE p.tenant_id = p_tenant AND p.listed AND e.status = 'published' AND e.ends_at > clock_timestamp()
     ORDER BY e.starts_at, p.slug LIMIT 50) q;

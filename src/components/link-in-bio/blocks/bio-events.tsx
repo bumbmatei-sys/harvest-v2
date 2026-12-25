@@ -18,7 +18,10 @@ export function EventDay({ event, className }: { event: BioEventCard; className?
 
 export function useEventLine() {
   const t = useTranslations("LinkInBio.public"), locale = useLocale();
-  return (event: BioEventCard) => [formatTime(event.startsAt, event.timeZone, locale), event.online ? t("online") : event.location].filter(Boolean).join(" · ");
+  // A repeating event says how it repeats ("Every Saturday") where a single one says where.
+  return (event: BioEventCard) => [formatTime(event.startsAt, event.timeZone, locale), event.repeats
+    ? t("repeats", { frequency: event.repeats, day: new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: event.timeZone }).format(new Date(event.startsAt)) })
+    : event.online ? t("online") : event.location].filter(Boolean).join(" · ");
 }
 
 export function EventRowBody({ event }: { event: BioEventCard }) {

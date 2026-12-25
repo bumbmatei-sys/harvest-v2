@@ -11795,6 +11795,7 @@
       "articlesLabel": "Articles",
       "eventsLabel": "Events",
       "noEvents": "No upcoming events",
+      "repeats": "{frequency, select, weekly {Every {day}} biweekly {Every two weeks} other {Every month}}",
       "online": "Online",
       "seeAll": "See all",
       "readingTime": "{count} min"

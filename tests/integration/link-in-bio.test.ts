@@ -7,8 +7,8 @@ import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bi
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { publicPageForBlog } from "../../src/server/blog";
-import { saveEvent, transitionEvent } from "../../src/server/events";
-import { setEventPublicPage } from "../../src/server/public-events";
+import { repeatEvent, saveEvent, transitionEvent } from "../../src/server/events";
+import { publicMinistryEvents, setEventPublicPage } from "../../src/server/public-events";
 import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
 import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
@@ -839,5 +839,16 @@ describe("events on the page", () => {
     expect(await shown({})).toEqual({ titles: ["Gathering 1", "Gathering 2", "Gathering 4"], seeAll: true });
     expect(await shown({ mode: "chosen", slugs: [slugs[3], slugs[0], "no-such-event"] })).toEqual({ titles: ["Gathering 5", "Gathering 1"], seeAll: true });
     expect(await shown({ mode: "chosen", slugs: ["no-such-event"] })).toBeNull();
+  });
+  it("says how a repeating event repeats, to the editor and on the page", async () => {
+    const id = randomUUID(), start = Date.now() + 36 * 3_600_000;
+    await saveEvent(db(), people.owner, people.tenant, id, { version: 0, title: "Open table", description: "", timeZone: "UTC", startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString() });
+    await transitionEvent(db(), people.owner, people.tenant, id, { action: "publish", version: 1 });
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    await repeatEvent(db(), people.owner, people.tenant, id, { version: 2, frequency: "weekly", until: new Date(start + 15 * 86_400_000).toISOString().slice(0, 10) });
+    const offered = (await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table");
+    expect(offered.length).toBeGreaterThan(1);
+    expect(new Set(offered.map((e) => e.repeats))).toEqual(new Set(["weekly"]));
+    expect((await publicMinistryEvents(db(), "grace-church")).filter((e) => e.title === "Open table")[0].repeats).toBe("weekly");
   });
 });

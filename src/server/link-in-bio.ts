@@ -504,7 +504,7 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
   const giving = definition.blocks.some((block) => block.type === "giving" && !block.hidden) ? await bioGivingMethods(db, handle, env) : [];
   // Listed events that are not over, read now; a chosen one that ended or was taken off the page leaves by itself.
   const wantsEvents = definition.blocks.some((block) => block.type === "events" && !block.hidden);
-  const listed: BioEventCard[] = wantsEvents ? (await publicMinistryEvents(db, handle, env)).map(({ slug, title, startsAt, timeZone, online, location }) => ({ slug, title, startsAt, timeZone, online, location })) : [];
+  const listed: BioEventCard[] = wantsEvents ? (await publicMinistryEvents(db, handle, env)).map(({ slug, title, startsAt, timeZone, online, location, repeats }) => ({ slug, title, startsAt, timeZone, online, location, repeats })) : [];
   for (const event of new Set(definition.blocks.flatMap((block) => (block.type === "events" && !block.hidden ? pickedEvents(block, listed) : [])))) {
     event.cover = (await publicEventArt(db, handle, event.slug).catch(() => null))?.hasCover ?? false;
   }

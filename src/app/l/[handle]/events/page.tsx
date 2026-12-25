@@ -20,7 +20,7 @@ export default async function EventListPage({ params }: Props) {
   const { handle } = await params, db = getDb();
   const view = await getPublicBio(db, handle);
   if (!view) notFound();
-  const events = (await publicMinistryEvents(db, handle)).map(({ slug, title, startsAt, timeZone, online, location }) => ({ slug, title, startsAt, timeZone, online, location, cover: false }));
+  const events = (await publicMinistryEvents(db, handle)).map(({ slug, title, startsAt, timeZone, online, location, repeats }) => ({ slug, title, startsAt, timeZone, online, location, repeats, cover: false }));
   if (events[0]) events[0].cover = (await publicEventArt(db, handle, events[0].slug).catch(() => null))?.hasCover ?? false;
   const brand = view.brandTheme && isBrandTheme(view.brandTheme) ? view.brandTheme : "original";
   const script = `(function(){var d=document.documentElement,s=${JSON.stringify(view.scheme)},m=s==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;d.dataset.brandTheme=${JSON.stringify(brand)};d.dataset.theme=m;d.classList.toggle('dark',m==='dark')})()`;
