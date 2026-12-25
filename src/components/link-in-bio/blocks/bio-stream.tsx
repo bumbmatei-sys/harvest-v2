@@ -1,4 +1,4 @@
-/** Harvest-owned, from the drawings of 24 Dec 2026: the live or announced livestream as a card with its badge and Watch, on the shared media card. */
+/** Harvest-owned, from the drawings of 24 Dec 2026: the live or announced livestream as a card with its badge; Watch only while live, View before, on the shared media card. */
 "use client";
 import { useLocale, useTranslations } from "next-intl";
 import { MediaCard } from "@/components/cards/media-cards";
@@ -15,8 +15,8 @@ export function BioStreamCard({ title, handle, stream, preview, onOpen }: { titl
   return <section aria-label={title || t("streamLabel")} className="space-y-2.5" data-bio-stream={stream.live ? "live" : "announced"}>
     {title && <h2 className="px-1 text-[15px] font-bold">{title}</h2>}
     <MediaCard seed={stream.id} title={stream.title} level={title ? 3 : 2} link={link}
-      badge={stream.live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive px-3 py-1 text-xs font-bold text-destructive-foreground"><span className="size-1.5 rounded-full bg-destructive-foreground motion-safe:animate-pulse" aria-hidden="true" />{t("liveNow")}</span> : null}
+      badge={stream.live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--live-red)] px-3 py-1 text-xs font-bold text-[var(--live-red-fg)]"><span className="size-1.5 rounded-full bg-[var(--live-red-fg)] motion-safe:animate-pulse" aria-hidden="true" />{t("liveNow")}</span> : null}
       line={<span suppressHydrationWarning>{[stream.live ? "" : day, formatTime(stream.startsAt, zone, locale)].filter(Boolean).join(" · ")}</span>}
-      action={<Button asChild data-accent-action="" className="min-h-11 rounded-full px-5"><a {...link} tabIndex={-1} aria-hidden="true">{t("watch")}</a></Button>} />
+      action={<Button asChild data-accent-action="" className="min-h-11 rounded-full px-5"><a {...link} tabIndex={-1} aria-hidden="true">{stream.live ? t("watch") : t("view")}</a></Button>} />
   </section>;
 }

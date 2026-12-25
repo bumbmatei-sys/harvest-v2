@@ -19781,7 +19781,8 @@
     "goLive": "Go live",
     "endStream": "End livestream",
     "setUpStream": "Manage livestream",
-    "showPublic": "Show on your public page"
+    "showPublic": "Show on your public page",
+    "noPublicPage": "This community has no public page"
   },
   "NextStep": {
     "button": "Next step",

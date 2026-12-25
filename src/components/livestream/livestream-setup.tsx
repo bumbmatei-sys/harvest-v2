@@ -122,10 +122,11 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
     </button>
   </li>;
-  const toggle = (id: string, icon: typeof Link2, tone: PhoneTone, label: string, on: boolean, change: (value: boolean) => void, disabled = false) => <li className="border-b border-[var(--hv-row-line)] last:border-b-0">
+  const toggle = (id: string, icon: typeof Link2, tone: PhoneTone, label: string, on: boolean, change: (value: boolean) => void, disabled = false, reason?: string) => <li className="border-b border-[var(--hv-row-line)] last:border-b-0">
     <Label htmlFor={`live-${id}`} className="flex min-h-16 items-center gap-3 px-3 font-normal" data-live-row={id}>
       <AppTile app={{ icon, tone }} className="size-9" />
-      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{label}</span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] leading-snug font-semibold">{label}</span>
+        {reason && <span className="block text-xs leading-snug text-muted-foreground">{reason}</span>}</span>
       <Switch id={`live-${id}`} checked={on} onCheckedChange={change} disabled={cancelled || disabled} />
     </Label>
   </li>;
@@ -170,7 +171,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
         {row("comments", MessageSquare, "green", t("comments"), t(`commentModes.${draft.commentsMode}`), () => setPanel("comments"), cancelled)}
         {prayerOn && toggle("prayers", HeartHandshake, "violet", t("prayerRequests"), draft.prayers, (value) => set("prayers", value))}
         {toggle("give", Gift, "rose", t("giveButton"), draft.giveUrl !== "", (value) => { if (value) setPanel("give"); else set("giveUrl", ""); })}
-        {toggle("public", Globe, "blue", t("showPublic"), publicCommunity && draft.publicPage, (value) => set("publicPage", value), !publicCommunity)}
+        {toggle("public", Globe, "blue", t("showPublic"), publicCommunity && draft.publicPage, (value) => set("publicPage", value), !publicCommunity, publicCommunity ? undefined : t("noPublicPage"))}
         {row("reminder", Bell, "gold", t("remindMembers"), t(`reminder.${draft.reminder ?? "off"}`), () => setPanel("reminder"), cancelled)}
       </ul>
     </section>

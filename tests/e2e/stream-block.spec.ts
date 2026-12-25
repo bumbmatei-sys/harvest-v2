@@ -73,8 +73,18 @@ test("a manager shows a livestream on the public page and a visitor is sent to t
   const pub = await visitor.newPage(), card = pub.locator("[data-bio-stream]");
   await pub.goto(`/@${handle}`);
   await expect(card).toContainText("Sunday service");
-  await expect(card.getByText("Watch", { exact: true })).toBeVisible();
+  // Before it starts the button says View; while it is on, Watch.
+  await expect(card.getByText("View", { exact: true })).toBeVisible();
   await look(pub, "page", [[390, 844], [1440, 900]]);
+  const read = await (await page.request.get(`/api/communities/${slug}/live/${stream.id}`)).json();
+  const current = (read as { version: number }).version;
+  await send("put", `/api/communities/${slug}/live/${stream.id}`, { title: "Sunday service", videoUrl: "https://youtu.be/dQw4w9WgXcQ",
+    scheduledStart: new Date(Date.now() - 60_000).toISOString(), state: "live", version: current });
+  await pub.reload();
+  await expect(card).toHaveAttribute("data-bio-stream", "live");
+  await expect(card).toContainText("Live now");
+  await expect(card.getByText("Watch", { exact: true })).toBeVisible();
+  await look(pub, "live", [[390, 844], [1440, 900]]);
   // A visitor lands on the community's public page; a signed-in member of it on the stream.
   await card.getByRole("link", { name: "Sunday service" }).click();
   await expect(pub).toHaveURL(new RegExp(`/communities/${slug}$`), { timeout: 120_000 });
