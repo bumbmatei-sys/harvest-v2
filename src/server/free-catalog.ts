@@ -486,7 +486,7 @@ export async function getPublicCatalogItem(db: Database, slug: string, user?: st
   return { ...item, ...openCardPrice(price ?? null, priceLabel) };
 }
 export const enrolInCatalogItem = (db: Database, user: string, slug: string) => access<{ enrolled: true }>(db, slug, "enrol", user);
-/** The person ends their own enrolment (0417). Progress and notes stay; joining again works while the course is open to them. 404 if never joined. */
+/** The person ends their own enrolment (0389). Progress and notes stay; joining again works while the course is open to them. 404 if never joined. */
 export async function leaveCourse(db: Database, user: string, slug: string) {
   ensureEnabled();
   if (!slugSchema.safeParse(slug).success) throw notFound();

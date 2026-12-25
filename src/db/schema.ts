@@ -3540,7 +3540,7 @@ export const catalogEnrolments = pgTable("catalog_enrolments", {
   tenantId: uuid("tenant_id").notNull(), itemId: uuid("item_id").notNull(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   enrolledAt: timestamp("enrolled_at", { withTimezone: true }).notNull().defaultNow(),
-  /** Set while the person has left the course (0417); cleared when they join again. Progress and notes stay. */
+  /** Set while the person has left the course (0389); cleared when they join again. Progress and notes stay. */
   leftAt: timestamp("left_at", { withTimezone: true }),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.itemId, t.userId] }),

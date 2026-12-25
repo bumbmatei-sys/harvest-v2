@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// "Leave course" (0417), phone and computer. Synthetic data only.
+// "Leave course" (0389), phone and computer. Synthetic data only.
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const shots = process.env.HARVEST_E2E_SHOTS ?? "docs/screenshots/course-leave";

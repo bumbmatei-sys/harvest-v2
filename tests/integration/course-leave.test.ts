@@ -10,7 +10,7 @@ import {
 } from "../../src/server/free-catalog";
 import { withUser } from "../../src/server/tenancy";
 
-// "Leave course" (0417).
+// "Leave course" (0389).
 const learners = Array.from({ length: 7 }, (_, n) => `cl-learner-${n}`);
 const people = ["cl-owner", "cl-stranger", ...learners];
 const [owner, stranger] = people;
