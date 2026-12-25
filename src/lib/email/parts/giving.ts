@@ -12,7 +12,7 @@ export const giving = definePart(z.object({ ...base, type: z.literal("giving"), 
   summary: (block) => block.heading,
   links: (block) => [{ label: block.buttonLabel, url: block.buttonUrl }],
   render(block, kit) {
-    const btn = kit.button(block.buttonLabel, block.buttonUrl), goal = amount(block.goal ?? "");
+    const btn = kit.button(block.buttonLabel, block.buttonUrl, "left"), goal = amount(block.goal ?? "");
     if (!block.heading.trim() && !block.text.trim() && !btn.html && !goal) return empty;
     const share = goal ? Math.max(0, Math.min(100, Math.round((amount(block.raised ?? "") / goal) * 100))) : 0;
     const day = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(kit.sentOn);

@@ -19,7 +19,7 @@ export type EmailKit = {
   line(size: number, height: number, weight?: number, colour?: string, extra?: string): string;
   p(value: string, style: string, classes?: string): string;
   fullRow(inner: string): string; table(rows: string, attrs?: string, style?: string): string; card(inner: string, margin?: string): string;
-  button(label: string, href: string): Part;
+  button(label: string, href: string, align?: "center" | "left"): Part;
   /** A validated content link as it goes into the message. */
   link(url: string | undefined): string | null;
   source(fileId: string | undefined, link: string | undefined): string | null;
