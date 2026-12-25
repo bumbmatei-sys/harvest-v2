@@ -90,6 +90,15 @@ export async function searchEvents(db: Database, user: string, tenantId: string,
     (await tx.execute<{ result: { id: string; title: string; community: string | null }[] }>(sql`select public.events_search(${tenantId}::uuid, ${q}) as result`)).rows[0].result);
 }
 
+/** Every event from `from` for `days`, read in windows of 99 days (the list action's limit), each event once. */
+export async function listEventsBetween(db: Database, user: string, tenantId: string, from: Date, days: number) {
+  const tenant = uuid.parse(tenantId), step = 99 * 86_400_000, at = (n: number) => new Date(from.getTime() + n * step).toISOString();
+  const windows = JSON.stringify(Array.from({ length: Math.ceil(days / 99) }, (_, n) => ({ from: at(n), to: at(n + 1) })));
+  const rows = await withEventActor(db, user, tenant, async (tx) => (await tx.execute<{ result: EventResponse<EventRecord[]> }>(
+    sql`select public.events_operate(${tenant}::uuid, null::uuid, 'list', w.value) as result from jsonb_array_elements(${windows}::jsonb) with ordinality as w(value, n) order by w.n`)).rows);
+  return [...new Map(rows.flatMap((row) => resultData(row.result)).map((event) => [event.id, event])).values()];
+}
+
 /** Every event from `now` on, for about five years: the list action takes at most 100 days, so consecutive windows are read in one statement. */
 export async function listComingEvents(db: Database, user: string, tenantId: string, now: number) {
   const tenant = uuid.safeParse(tenantId);

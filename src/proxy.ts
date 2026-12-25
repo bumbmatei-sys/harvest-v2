@@ -36,7 +36,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(target, 301);
   }
   const response = NextResponse.next({ request: { headers } });
-  if (path.startsWith("/@") || path.startsWith("/creators/") || /^\/(?:c|s|f|subscribe|give)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|communities\/unsubscribe|invitations\/accept)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
+  if (path.startsWith("/@") || path.startsWith("/creators/") || /^\/(?:c|s|f|subscribe|give)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|newsletter\/unsubscribe|communities\/unsubscribe|invitations\/accept)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
   return response;
 }
 // Public pages and API reads also need legacy-origin redirects. The redirect helper handles the callback exceptions.

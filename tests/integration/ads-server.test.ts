@@ -406,7 +406,7 @@ it("keeps ad leads for 90 days only and erases them by email or phone for an own
   // Another ministry's lead with the same email is untouched, and the audit holds a count only.
   expect((await q("select count(*)::int n from ads_leads where lead_ref='l-other'")).rows[0].n).toBe(1);
   const audits = await q("select metadata from audit_logs where action='ads.leads_erase' and tenant_id=$1", [p.tenant]);
-  expect(JSON.stringify(audits.rows)).not.toMatch(/example\.test|1555/);
+  expect(JSON.stringify(audits.rows).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "")).not.toMatch(/example\.test|1555/);
   expect((await q("select count(*)::int n from ads_leads where lead_ref in ('l-mail','l-phone')")).rows[0].n).toBe(0);
 });
 

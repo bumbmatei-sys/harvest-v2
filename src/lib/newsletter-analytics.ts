@@ -25,6 +25,8 @@ export type AnalyticsOverview = {
   days: DayPoint[];
   campaigns: CampaignFigures[];
   campaignsTruncated: boolean;
+  /** Whether this ministry has ever sent (or started sending) a newsletter, in any period. */
+  sentAny: boolean;
   audience: AudienceFigures;
   /** Daily audience counts from the snapshots, for the growth chart and net change. */
   growth: AudienceGrowth;

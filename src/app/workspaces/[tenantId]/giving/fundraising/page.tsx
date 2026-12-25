@@ -24,6 +24,6 @@ export default async function FundraisingPage({ params }: { params: Promise<{ te
   const canManage = can(workspace.role, "fundraising:manage");
   const campaigns = canManage && can(workspace.role, "campaigns:read") ? (await listCampaigns(db, session.user.id, tenantId).catch(denied))?.campaigns ?? [] : [];
   return <div className="min-w-0 space-y-6">
-    <FundraisingList tenantId={tenantId} rows={rows} canManage={canManage} campaigns={campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name }))} />
+    <FundraisingList tenantId={tenantId} rows={rows} canManage={canManage} canSeePledges={can(workspace.role, "giving:read_donors")} campaigns={campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name }))} />
   </div>;
 }

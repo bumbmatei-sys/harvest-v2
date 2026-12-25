@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { startersFor, unticked } from "@/lib/campaign-starters";
-import { departmentKeys, moduleKeys, type WizardStep } from "@/lib/campaign-wizard";
+import { departmentKeys, listedModuleKeys, type WizardStep } from "@/lib/campaign-wizard";
 import { currencyDigits, outreachKeys, parseMoney, type DraftView, type WizardForm } from "@/lib/campaign-wizard-form";
 import type { Issue } from "@/lib/campaign-wizard";
 import { formatCurrency } from "@/lib/money";
@@ -36,7 +36,7 @@ export function ReviewStep({ form, draft, people, issues, serverIssues, onEdit, 
   const starters = startersFor(form.type, form.leaders.departments), ts = useTranslations("CampaignStarters");
   const room = draft.taskRoom, offeredTasks = starters.filter((item) => !item.milestone);
   const off = unticked(starters, skipped, room), full = room != null && offeredTasks.filter((item) => !off.includes(item.key)).length >= room;
-  const modules = moduleKeys.filter((key) => form.tools.modules.includes(key));
+  const modules = listedModuleKeys.filter((key) => form.tools.modules.includes(key));
   const section = (id: WizardStep, title: string, body: React.ReactNode) => <section key={id} aria-labelledby={`review-${id}`} className="space-y-3 rounded-xl border bg-card p-4">
     <div className="flex items-center justify-between gap-3"><h3 id={`review-${id}`} className="text-sm font-semibold">{title}</h3>
       <Button type="button" variant="outline" className="min-h-11" aria-label={tr("editLabel", { step: title })} onClick={() => onEdit(id)}>{tr("edit")}</Button></div>

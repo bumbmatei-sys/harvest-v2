@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -198,6 +199,18 @@ test("settings members: team, invite, invitations, member access, remove, owners
   await offer();
   await open(ben.page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
   await expect(ben.page.locator("[data-ownership-request]")).toBeVisible();
+  // A sign-in older than 15 minutes must sign in again before taking the ministry over; nothing changes.
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  const age = (minutes: number) => admin.query("update sessions set created_at = now() - make_interval(mins => $2) where user_id = (select id from users where email = $1)", [ben.email, minutes]);
+  try {
+    await age(20);
+    await ben.page.getByRole("button", { name: "Accept ownership" }).click();
+    await expect(ben.page.getByRole("alert").filter({ hasText: "sign in again" })).toBeVisible();
+    await expect(ben.page.getByRole("button", { name: "Sign in again", exact: true })).toBeVisible();
+    await audit(ben.page, "access-1280-ownership-reauth", false);
+    await age(0);
+  } finally { await admin.end(); }
   await ben.page.getByRole("button", { name: "Accept ownership" }).click();
   await toast(ben.page, "You are now the owner");
   const roles = ((await (await ben.page.request.get(access)).json()) as { email: string; role: string }[]);

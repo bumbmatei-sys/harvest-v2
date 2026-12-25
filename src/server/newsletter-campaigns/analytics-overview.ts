@@ -57,7 +57,7 @@ export async function newsletterAnalyticsOverview(db: Database, actor: string, w
     }
     const snapshots = await tx.execute<SnapshotRow>(sql`
       select * from public.newsletter_audience_growth(${tenant}::uuid,${range.from}::date,${range.until}::date)`);
-    return { overall, rows, clicks, truncated: candidates.length > maxCampaigns, snapshots: snapshots.rows };
+    return { overall, rows, clicks, sentAny: candidates.length > 0, truncated: candidates.length > maxCampaigns, snapshots: snapshots.rows };
   });
   const byDay = new Map(report.overall.days.map((day) => [day.day, day]));
   const days = eachDay(range).map((day) => {
@@ -65,7 +65,7 @@ export async function newsletterAnalyticsOverview(db: Database, actor: string, w
     return { day, counts: found ? counts(found as Report["totals"]) : { sent: 0, delivered: 0, bounced: 0, complained: 0, unsubscribed: 0 } };
   });
   const status = (await audienceOverview(db, actor, workspace)).counts;
-  return { period, range, generatedAt: now.toISOString(), totals: counts(report.overall.totals), days, campaigns: report.rows, campaignsTruncated: report.truncated,
+  return { period, range, generatedAt: now.toISOString(), totals: counts(report.overall.totals), days, campaigns: report.rows, campaignsTruncated: report.truncated, sentAny: report.sentAny,
     audience: { subscribed: hideSmall(status.subscribed), unsubscribed: hideSmall(status.unsubscribed), suppressed: hideSmall(status.suppressed) },
     clicks: clickFigures(report.clicks, eachDay(range)),
     growth: audienceGrowth(range, report.snapshots) };
