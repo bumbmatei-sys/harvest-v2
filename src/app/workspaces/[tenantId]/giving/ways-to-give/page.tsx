@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { editorFacts } from "@/server/link-in-bio-facts";
+import { liveSettings } from "@/lib/link-in-bio-settings";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -31,7 +33,10 @@ export default async function WaysToGivePage({ params }: { params: Promise<{ ten
   const standing = await givingStandingFor(db, user, tenantId);
   // The computer's preview: the published page's own head where there is one, else the ministry's name alone.
   const own = await peekBioHandle(db, user, tenantId).catch(denied), handle = own?.handle ?? null;
-  const view: BioView = (handle ? await lookupPublicBio(db, handle) : null) ?? { handle: handle ?? tenantId, ministryName: workspace.name, name: workspace.name, bio: "", tabs: [], layout: "single",
+  const published = handle ? await lookupPublicBio(db, handle) : null;
+  // Before the page is published the preview takes the picture and cover from Settings, as the page editor does.
+  const taken = await editorFacts(db, user, tenantId, published ? "published" : "draft"), live = liveSettings(taken.settings, taken.settingsLive);
+  const view: BioView = published ?? { handle: handle ?? tenantId, ministryName: workspace.name, name: workspace.name, bio: "", tabs: [], layout: "single",
     showCover: true, photoAlign: "center", iconStyle: "outline", hasPhoto: false, hasCover: false, scheme: "auto", buttons: "filled", brandTheme: null, socials: [] };
-  return <WaysToGiveManager tenantId={tenantId} ministryName={workspace.name} initial={methods} standing={standing} page={{ view, handle: handle ?? tenantId, photoFileId: own?.photoFileId ?? null, coverFileId: own?.coverFileId ?? null, follows: churchDirectoryListingEnabled() }} />;
+  return <WaysToGiveManager tenantId={tenantId} ministryName={workspace.name} initial={methods} standing={standing} page={{ view, handle: handle ?? tenantId, photoFileId: own?.photoFileId ?? null, coverFileId: own?.coverFileId ?? null, follows: churchDirectoryListingEnabled(), logo: live.logo, cover: live.cover }} />;
 }
