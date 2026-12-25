@@ -18,6 +18,7 @@ import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import { BioArticles } from "@/components/link-in-bio/blocks/bio-articles";
 import { BioEvents } from "@/components/link-in-bio/blocks/bio-events";
 import { BioCatalog } from "@/components/link-in-bio/blocks/bio-catalog";
+import { BioStreamCard } from "@/components/link-in-bio/blocks/bio-stream";
 import { BioCommunity } from "@/components/link-in-bio/blocks/bio-community";
 import { BioAbout, BioText, BioServices } from "@/components/link-in-bio/blocks/bio-facts";
 import { BioPlaces, BioReach } from "@/components/link-in-bio/blocks/bio-places";
@@ -100,9 +101,10 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
         {preview && item.title && <h2 className="px-4 py-3 text-base font-semibold break-words">{item.title}</h2>}</section>;
       case "contact": return <BioContact email={item.email} phone={item.phone} whatsapp={item.whatsapp} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "location": return <BioLocation label={item.label} address={item.address} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
+      case "stream": return <BioStreamCard title={item.title} handle={handle} stream={item.stream} preview={preview} onOpen={open(item.id)} />;
       case "live": return <a href={item.url} target="_blank" rel="nofollow noopener noreferrer ugc" {...inert} onClick={open(item.id)} data-bio-live
         className="flex min-h-12 items-center gap-3 rounded-xl border border-destructive/40 bg-card px-4 py-3 text-card-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-destructive px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-destructive-foreground" data-bio-live-badge><span className="size-1.5 rounded-full bg-destructive-foreground motion-safe:animate-pulse" aria-hidden="true" />{t("live")}</span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[var(--live-red)] px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[var(--live-red-fg)]" data-bio-live-badge><span className="size-1.5 rounded-full bg-[var(--live-red-fg)] motion-safe:animate-pulse" aria-hidden="true" />{t("live")}</span>
         <span className="min-w-0 flex-1 break-words text-base font-medium">{item.title}</span><ExternalLink className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="sr-only">{t("openLink")}</span></a>;
       case "testimonials": return <BioTestimonials items={item.items} />;
       case "gallery": return <BioGallery title={item.title} fileIds={item.fileIds} preview={preview} src={(id) => preview ? galleryUrls?.[id] ?? null : `/@${encodeURIComponent(handle)}/gallery/${id}`} />;

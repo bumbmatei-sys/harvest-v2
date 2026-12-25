@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, CalendarDays, Eye, Camera, ChevronRight, Ellipsis, FileText, Gift, HeartHandshake, Link2, MessageSquare, Bell, RadioTower, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, Eye, Camera, ChevronRight, Ellipsis, FileText, Gift, Globe, HeartHandshake, Link2, MessageSquare, Bell, RadioTower, Save, Trash2 } from "lucide-react";
 import { BuilderChoices, BuilderHeader, builderFields, builderMainButton } from "@/components/builder/builder-phone";
 import { PreviewCard } from "@/components/builder/preview-card";
 import { LiveNotesPicker, type NotesDoc } from "@/components/communities/live/live-notes-picker";
@@ -27,18 +27,18 @@ import { LiveCover, liveCoverSrc } from "./live-cover";
 import { useLiveTime } from "./live-time";
 
 export type SetupEvent = { id: string; title: string; provider_video_id: string; scheduled_start: string; scheduled_end: string | null; state: LiveState;
-  comments_mode: (typeof liveCommentsModes)[number]; version: number; cover_file_id: string | null; prayers_enabled: boolean; reminder_minutes: number | null };
-type Draft = { title: string; videoUrl: string; start: string; commentsMode: (typeof liveCommentsModes)[number]; prayers: boolean; giveUrl: string; reminder: 15 | 60 | 1440 | null; coverFileId: string | null; notes: NotesDoc | null };
+  comments_mode: (typeof liveCommentsModes)[number]; version: number; cover_file_id: string | null; prayers_enabled: boolean; reminder_minutes: number | null; public_page?: boolean };
+type Draft = { title: string; videoUrl: string; start: string; commentsMode: (typeof liveCommentsModes)[number]; prayers: boolean; giveUrl: string; reminder: 15 | 60 | 1440 | null; coverFileId: string | null; notes: NotesDoc | null; publicPage: boolean };
 type Panel = "video" | "start" | "comments" | "give" | "reminder" | "menu" | null;
 
 const fromEvent = (event: SetupEvent | null, giveUrl: string, notes: NotesDoc | null, zone: string): Draft => event
   ? { title: event.title, videoUrl: `https://youtu.be/${event.provider_video_id}`, start: toZonedInput(event.scheduled_start, zone), commentsMode: event.comments_mode, prayers: event.prayers_enabled,
-    giveUrl, reminder: event.reminder_minutes as Draft["reminder"], coverFileId: event.cover_file_id, notes }
-  : { title: "", videoUrl: "", start: "", commentsMode: "held", prayers: true, giveUrl: "", reminder: 15, coverFileId: null, notes: null };
+    giveUrl, reminder: event.reminder_minutes as Draft["reminder"], coverFileId: event.cover_file_id, notes, publicPage: Boolean(event.public_page) }
+  : { title: "", videoUrl: "", start: "", commentsMode: "held", prayers: true, giveUrl: "", reminder: 15, coverFileId: null, notes: null, publicPage: false };
 
-export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, notesOn, prayerOn, controlRoom }: {
+export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, notesOn, prayerOn, controlRoom, publicCommunity }: {
   tenantId: string; community: { id: string; slug: string; name: string }; event: SetupEvent | null; giveUrl: string; notes: NotesDoc | null;
-  /** Sermon notes and prayer requests are on in this environment; the control room is open to this person. */ notesOn: boolean; prayerOn: boolean; controlRoom: boolean }) {
+  /** Sermon notes and prayer requests are on in this environment; the control room is open to this person. */ notesOn: boolean; prayerOn: boolean; controlRoom: boolean; /** The community has a public page. */ publicCommunity: boolean }) {
   const t = useTranslations("Livestream"), states = useTranslations("CommunityLive.states"), common = useTranslations("ComponentsAppShell"), time = useLiveTime(), request = useRequest(), router = useRouter();
   const [draft, setDraft] = useState<Draft>(() => fromEvent(event, giveUrl, notes, time.zone)), [saved, setSaved] = useState(event), [savedGive, setSavedGive] = useState(giveUrl);
   // Sent only when changed here: a note this person can't open, or one in the trash, must not be taken away by saving a title.
@@ -78,6 +78,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
     const endpoint = `/api/communities/${community.slug}/live`;
     const body = { title: draft.title.trim(), videoUrl: draft.videoUrl.trim(), scheduledStart: saved && started ? saved.scheduled_start : startIso, scheduledEnd: saved?.scheduled_end ?? null,
       state, commentsMode: draft.commentsMode, version: saved?.version ?? 0, ...(notesOn && (draft.notes?.id ?? null) !== savedNotes ? { notesDocId: draft.notes?.id ?? null } : {}),
+      ...(publicCommunity && draft.publicPage !== Boolean(saved?.public_page) ? { publicPage: draft.publicPage } : {}),
       options: { coverFileId: draft.coverFileId, prayersEnabled: draft.prayers, reminderMinutes: draft.reminder } };
     const result = await request<SetupEvent>(saved ? `${endpoint}/${saved.id}` : endpoint, { method: saved ? "PUT" : "POST", body });
     if (!result.ok) { setBusy(false); setError(result.error); return; }
@@ -121,11 +122,12 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
     </button>
   </li>;
-  const toggle = (id: string, icon: typeof Link2, tone: PhoneTone, label: string, on: boolean, change: (value: boolean) => void) => <li className="border-b border-[var(--hv-row-line)] last:border-b-0">
+  const toggle = (id: string, icon: typeof Link2, tone: PhoneTone, label: string, on: boolean, change: (value: boolean) => void, disabled = false, reason?: string) => <li className="border-b border-[var(--hv-row-line)] last:border-b-0">
     <Label htmlFor={`live-${id}`} className="flex min-h-16 items-center gap-3 px-3 font-normal" data-live-row={id}>
       <AppTile app={{ icon, tone }} className="size-9" />
-      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{label}</span>
-      <Switch id={`live-${id}`} checked={on} onCheckedChange={change} disabled={cancelled} />
+      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] leading-snug font-semibold">{label}</span>
+        {reason && <span className="block text-xs leading-snug text-muted-foreground">{reason}</span>}</span>
+      <Switch id={`live-${id}`} checked={on} onCheckedChange={change} disabled={cancelled || disabled} />
     </Label>
   </li>;
   const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
@@ -169,6 +171,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
         {row("comments", MessageSquare, "green", t("comments"), t(`commentModes.${draft.commentsMode}`), () => setPanel("comments"), cancelled)}
         {prayerOn && toggle("prayers", HeartHandshake, "violet", t("prayerRequests"), draft.prayers, (value) => set("prayers", value))}
         {toggle("give", Gift, "rose", t("giveButton"), draft.giveUrl !== "", (value) => { if (value) setPanel("give"); else set("giveUrl", ""); })}
+        {toggle("public", Globe, "blue", t("showPublic"), publicCommunity && draft.publicPage, (value) => set("publicPage", value), !publicCommunity, publicCommunity ? undefined : t("noPublicPage"))}
         {row("reminder", Bell, "gold", t("remindMembers"), t(`reminder.${draft.reminder ?? "off"}`), () => setPanel("reminder"), cancelled)}
       </ul>
     </section>
