@@ -16,6 +16,7 @@ import { testDatabase } from "../database";
 import { inviteToServe, listServingInvitations, respondToServing, servingMine } from "../../src/server/serving";
 import { changeVolunteerRoster } from "../../src/server/volunteer-roster";
 import { actOnChurchInquiry, actOnInvitation, churchInquiryCount } from "../../src/server/inquiries";
+import { passSecondCheck } from "../staff-check";
 
 const staff = "iq-staff", pastor = "iq-pastor", member = "iq-member", other = "iq-other", asker = "iq-asker", listed = "iq-listed", quiet = "iq-quiet";
 const today = new Date().toISOString().slice(0, 10);
@@ -41,6 +42,7 @@ const listing = (name: string, extra: Partial<MinisterProfileInput> = {}): Minis
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values([staff, pastor, member, other, asker, listed, quiet].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);
   church = await ministry(pastor, true);

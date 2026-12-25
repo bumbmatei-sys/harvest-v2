@@ -4882,14 +4882,39 @@ export const communityDailyCounts = pgTable("community_daily_counts", {
 
 // Harvest staff (0103). A person who works for Harvest, not for a ministry. Rows are written only by the grant and revoke functions, which run from an ops script as the migration owner:
 // there is no self-serve path and no application role can read or write these tables. Staff reach only Discover review data, through definer functions that check this table.
-export const platformStaffRoles = ["reviewer", "admin"] as const;
+export const platformStaffRoles = ["owner", "admin", "helper"] as const;
 export const platformStaff = pgTable("platform_staff", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), role: text("role").$type<typeof platformStaffRoles[number]>().notNull(), grantedBy: text("granted_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), revokedAt: timestamp("revoked_at", { withTimezone: true }),
-}, (t) => [check("platform_staff_shape", sql`${t.role} in ('reviewer','admin') and length(${t.grantedBy}) between 1 and 200`)]);
+}, (t) => [check("platform_staff_shape", sql`${t.role} in ('owner','admin','helper') and length(${t.grantedBy}) between 1 and 200`)]);
 /** 0374: one month of the first week totals, already suppressed. Written once by `platform_first_week_totals` and never changed; no application grant. */
 export const platformFirstWeekMonths = pgTable("platform_first_week_months", {
   month: date("month").primaryKey(), totals: jsonb("totals").notNull(), countedAt: timestamp("counted_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** 0422: the second check of Harvest staff (docs/decisions/2026-12-25-harvest-team-area.md). Written only by definer functions; no application grant. */
+export const platformSecondChecks = pgTable("platform_second_checks", {
+  sessionId: text("session_id").primaryKey().references(() => sessions.id, { onDelete: "cascade" }), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  method: text("method").notNull(), checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("platform_second_checks_user_idx").on(t.userId), check("platform_second_checks_shape", sql`${t.method} in ('passkey','authenticator','recovery','setup')`)]);
+export const platformPasskeys = pgTable("platform_passkeys", {
+  credentialId: text("credential_id").primaryKey(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), publicKey: text("public_key").notNull(),
+  counter: bigint("counter", { mode: "number" }).notNull().default(0), transports: jsonb("transports").notNull().default([]), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("platform_passkeys_user_idx").on(t.userId), check("platform_passkeys_shape", sql`length(${t.credentialId}) between 1 and 1400 and length(${t.publicKey}) between 1 and 2000`)]);
+export const platformAuthenticators = pgTable("platform_authenticators", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), secret: text("secret").notNull(), lastStep: bigint("last_step", { mode: "number" }).notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("platform_authenticators_shape", sql`length(${t.secret}) between 1 and 500`)]);
+export const platformRecoveryCodes = pgTable("platform_recovery_codes", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), codeHash: text("code_hash").notNull(), usedAt: timestamp("used_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.userId, t.codeHash] })]);
+export const platformChallenges = pgTable("platform_challenges", {
+  sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }), purpose: text("purpose").notNull(), challenge: text("challenge").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.sessionId, t.purpose] }), check("platform_challenges_shape", sql`${t.purpose} in ('setup','check') and length(${t.challenge}) between 1 and 500`)]);
+export const platformCheckAttempts = pgTable("platform_check_attempts", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), failures: integer("failures").notNull().default(0), locks: integer("locks").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
 });
 
 export const platformStaffAudit = pgTable("platform_staff_audit", {

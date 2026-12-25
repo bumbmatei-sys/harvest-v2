@@ -13,7 +13,7 @@ export async function discoverAdmin() {
     /** The review queue is global, so a spec that counts rows starts from an empty one (other specs in the same run approve listings of their own). */
     async reset() { await q("delete from discover_reports"); await q("delete from discover_controls"); await q("delete from discover_ministry_standing"); },
     /** Grant a Harvest staff role to a signed-in test user (the ops script does this in a real deployment). */
-    async grantStaff(email: string, role: "reviewer" | "admin") { await q("select public.platform_staff_grant($1, $2, $3)", [await userId(email), role, "e2e ops"]); },
+    async grantStaff(email: string, role: "helper" | "admin" | "owner") { await q("select public.platform_staff_grant($1, $2, $3)", [await userId(email), role, "e2e ops"]); },
     /** A reviewer decision made directly in the database (approve, reject, suspend, reinstate). */
     async decide(type: string, id: string, decision: "approve" | "reject" | "suspend" | "reinstate", reason: string | null = null) {
       const [control] = await q<{ tenant_id: string; version: number }>("select tenant_id, version from discover_controls where resource_type = $1 and resource_id = $2", [type, id]);

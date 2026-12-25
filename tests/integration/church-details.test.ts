@@ -7,6 +7,7 @@ import { publicMinistryProfile, saveMinistryProfile } from "../../src/server/min
 import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 // Pastor's name and services with a day, time and name (0284): shown only when public, kept when a save leaves them out.
 const staff = "cd-staff", owner = "cd-owner", person = "cd-person";
@@ -21,6 +22,7 @@ const views = async () => ({ card: await directoryChurch(f.db, tenant), page: (a
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values([staff, owner, person].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);
   tenant = (await createWorkspace(f.db, owner, "Details Church", "church")).tenantId;

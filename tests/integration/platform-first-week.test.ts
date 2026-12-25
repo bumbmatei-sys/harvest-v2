@@ -5,6 +5,7 @@ import { users } from "../../src/db/schema";
 import { containedSteps, reportedStepIds, stepIds } from "../../src/lib/first-steps";
 import { firstWeekTotals, totalsReportEnabled } from "../../src/server/platform/first-week";
 import { createWorkspace } from "../../src/server/workspaces";
+import { passSecondCheck } from "../staff-check";
 
 // U09-07 totals report: counts only, groups under ten never shown or worked out, a month counted once and then fixed, Harvest staff only, each opening logged. Synthetic rows.
 let f: Awaited<ReturnType<typeof testDatabase>>;
@@ -44,8 +45,9 @@ const month = async (back: number) => (await firstWeekTotals(f.db, staff)).month
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values([staff, owner, member].map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
-  await f.admin.query("select public.platform_staff_grant($1, 'reviewer', 'ops@harvest')", [staff]);
+  await f.admin.query("select public.platform_staff_grant($1, 'helper', 'ops@harvest')", [staff]);
   // Nine, ten and eleven ministries in three months; then the shapes that would let a small group be worked out.
   await ministries(1, many(9, { done: ["people"] }));
   await ministries(2, [...many(10, { done: ["people", "page"], next: ["page"], hidden: false }), { done: [] }]);
@@ -150,7 +152,7 @@ describe("the first week totals", () => {
     await expect(firstWeekTotals(f.db, staff)).rejects.toMatchObject({ cause: { message: expect.stringContaining("not staff") } });
   });
   it("leaves no read open behind it and cannot be reached without the function", async () => {
-    await f.admin.query("select public.platform_staff_grant($1, 'reviewer', 'ops@harvest')", [staff]);
+    await f.admin.query("select public.platform_staff_grant($1, 'helper', 'ops@harvest')", [staff]);
     const client = await f.pool.connect();
     try {
       await client.query("begin");
