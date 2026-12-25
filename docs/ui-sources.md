@@ -2237,3 +2237,7 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 ## Public sheet header (public page drawings, 24 Dec 2026)
 
 `src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.
+
+## Missing screens: task lists (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. `/crm/tasks/lists` uses the shared phone header and its action slot, `ToolRows`, `Card`, `EmptyState`; the list sheet is the shared quick-create sheet with the shared `RadioGroup` drawn as the three color dots. Rename, color and archive sit in the list's own tasks (header menu), so the drawn screen keeps its chevrons.
