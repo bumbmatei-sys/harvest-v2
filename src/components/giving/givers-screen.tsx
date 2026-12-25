@@ -27,7 +27,7 @@ export function GiversScreen({ tenantId, year, givers, canRecord }: { tenantId: 
   return <MoneyScreen title={t("title")} status={String(year)} back={`/workspaces/${tenantId}/giving/gifts`} backLabel={t("back")} data-givers="">
     {recording && <QuickGift tenantId={tenantId} onSaved={() => router.refresh()} onClose={() => setRecording(false)} />}
     {givers.length === 0 ? <EmptyState icon={Users} illustration="emptyGiving" title={t("empty")}
-      action={canRecord ? <Button type="button" className="min-h-11" onClick={() => setRecording(true)}><Plus aria-hidden="true" />{t("recordGift")}</Button> : undefined} /> : <>
+      action={canRecord ? <Button type="button" data-round="" className="min-h-11 rounded-full px-5 max-lg:min-h-12 max-lg:w-full" onClick={() => setRecording(true)}><Plus aria-hidden="true" />{t("recordGift")}</Button> : undefined} /> : <>
       <div className="relative"><Search aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(event) => setQuery(event.target.value)} className="h-12 rounded-full bg-card ps-11 shadow-soft" /></div>
       <ChipRow label={t("show")} labelHidden className="mx-0 px-0" chips={(["all", "recurring", "first"] as const).map((id) => ({ id, label: t(id), active: tab === id, onSelect: () => setTab(id) }))} />

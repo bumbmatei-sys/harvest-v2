@@ -51,11 +51,11 @@ export function PledgesScreen({ tenantId, pledges, fundraisers, canRecord, canCr
 
   return <MoneyScreen title={t("title")} back={`/workspaces/${tenantId}/giving/fundraising`} backLabel={t("back")} data-pledges=""
     phoneAction={add ? <PhoneRoundButton label={t("new")} onClick={() => setAdding(true)} data-pledge-new=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton> : undefined}
-    action={add ? <Button type="button" className="min-h-11" onClick={() => setAdding(true)} data-pledge-new=""><Plus aria-hidden="true" />{t("new")}</Button> : undefined}>
+    action={add ? <Button type="button" data-round="" className="min-h-11 rounded-full px-5" onClick={() => setAdding(true)} data-pledge-new=""><Plus aria-hidden="true" />{t("new")}</Button> : undefined}>
     {pledges.length === 0 ? <EmptyState icon={Handshake} illustration="emptyGiving" title={t("empty")} action={add
-      ? <Button type="button" className="min-h-11" onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("new")}</Button>
+      ? <Button type="button" data-round="" className="min-h-11 rounded-full px-5 max-lg:min-h-12 max-lg:w-full" onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("new")}</Button>
       // A pledge belongs to a fundraiser: without one, the way forward is to make one.
-      : canCreate && !fundraisers.length ? <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/giving/fundraising?create=fundraiser`}><Plus aria-hidden="true" />{t("newFundraiser")}</Link></Button> : undefined} /> : <>
+      : canCreate && !fundraisers.length ? <Button asChild data-round="" className="min-h-11 rounded-full px-5 max-lg:min-h-12 max-lg:w-full"><Link href={`/workspaces/${tenantId}/giving/fundraising?create=fundraiser`}><Plus aria-hidden="true" />{t("newFundraiser")}</Link></Button> : undefined} /> : <>
       {totals.map((total) => <Card key={total.currency} className="gap-2 p-4" data-pledge-total={total.currency}>
         <span className="text-sm text-muted-foreground">{t("stillOpen")}</span>
         <span className="text-3xl font-bold tabular-nums">{money(total.open, total.currency)}</span>

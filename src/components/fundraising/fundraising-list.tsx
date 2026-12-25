@@ -228,7 +228,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, canSee
     value: initialRows.filter((row) => row.status === status).length,
   }));
 
-  const create = canManage ? <Button className="max-lg:min-h-11" onClick={() => setCreating(true)}>
+  const create = canManage ? <Button data-round="" className="rounded-full px-5 max-lg:min-h-11" onClick={() => setCreating(true)}>
       <Plus />
       {t("new")}
     </Button> : null;
@@ -301,7 +301,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, canSee
           <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("about")}><Info aria-hidden="true" /></Button></PopoverTrigger>
             <PopoverContent align="start" className="w-72 text-sm font-normal tracking-normal text-muted-foreground" data-testid="fundraising-about">{t("recordOnly")}</PopoverContent></Popover></h1></CardTitle>
         {(create || canSeePledges) && <CardAction className="flex items-center gap-2">
-          {canSeePledges && <Button asChild variant="outline" className="max-lg:min-h-11" data-fundraising-pledges=""><Link href={`/workspaces/${tenantId}/giving/pledges`} prefetch={false}><Handshake />{t("pledges")}</Link></Button>}
+          {canSeePledges && <Button asChild variant="outline" data-round="" className="rounded-full px-5 max-lg:min-h-11" data-fundraising-pledges=""><Link href={`/workspaces/${tenantId}/giving/pledges`} prefetch={false}><Handshake />{t("pledges")}</Link></Button>}
           {create}
         </CardAction>}
       </CardHeader>

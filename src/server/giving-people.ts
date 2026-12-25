@@ -15,10 +15,17 @@ export type Giver = { key: string; contactId: string | null; name: string | null
 
 const dead = sql`exists (select 1 from public.giving_ledger_entries r where (r.tenant_id, r.correction_of) = (g.tenant_id, g.id) and r.kind = 'reversal')`;
 
-/** The currencies the ministry's gifts are recorded in, its own first: the one with the most gifts. There is no currency setting yet. */
+/**
+ * The ministry's currencies, its own first: the one with the most gifts (corrections do not count), then, with no gifts, those of its fundraisers,
+ * pledges and recurring gifts. There is no currency setting yet.
+ */
 async function currencyOrder(tx: Transaction, tenantId: string) {
-  return (await tx.execute<{ currency: string }>(sql`select currency from public.giving_ledger_entries where tenant_id = ${tenantId}
-    group by currency order by count(*) desc, currency`)).rows.map((row) => row.currency);
+  return (await tx.execute<{ currency: string }>(sql`select currency from (
+      select currency, 1 as gift from public.giving_ledger_entries where tenant_id = ${tenantId} and kind = 'gift'
+      union all select currency, 0 from public.fundraising_campaigns where tenant_id = ${tenantId}
+      union all select currency, 0 from public.fundraising_pledges where tenant_id = ${tenantId}
+      union all select currency, 0 from public.giving_recurrences where tenant_id = ${tenantId}
+    ) used group by currency order by sum(gift) desc, count(*) desc, currency`)).rows.map((row) => row.currency);
 }
 
 /** Every pledge of the ministry with what has been given towards it. Owners, admins and whoever may read givers; audited. */
@@ -50,9 +57,9 @@ export function listGivers(db: Database, userId: string, workspace: string) {
       with gifts as (
         select ${giftContact} as contact_id, case when ${giftContact} is null then ${supporterName} end as typed, g.currency, g.amount_cents, g.gift_date,
           (g.kind = 'gift' and not ${dead}) as counts,
-          -- A correction counts in the year of the gift it corrects, so nobody shows a minus here. The ledger and statements keep their own dates.
-          case when g.correction_of is null then g.gift_date else coalesce((select o.gift_date from public.giving_ledger_entries o
-            where o.tenant_id = g.tenant_id and o.id = g.correction_of), g.gift_date) end as counted_on
+          -- A reversal counts in the year of the gift it takes back, so nobody shows a minus here; a replacement gift keeps its own date.
+          case when g.kind = 'reversal' then coalesce((select o.gift_date from public.giving_ledger_entries o
+            where o.tenant_id = g.tenant_id and o.id = g.correction_of), g.gift_date) else g.gift_date end as counted_on
         from public.giving_ledger_entries g ${giftAttribution}
         where g.tenant_id = ${tenantId}
       ), givers as (
@@ -94,6 +101,6 @@ export function giftTotals(db: Database, userId: string, workspace: string) {
       where tenant_id = ${tenantId} and frequency = 'monthly' and starts_on <= ${today}::date and (ends_on is null or ends_on >= ${today}::date) group by currency order by currency`)).rows);
     // The currency an empty total is written in.
     const monthEnd = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).toISOString().slice(0, 10);
-    return { thisMonth: await since(month, monthEnd), thisYear: await since(year, today), everyMonth: monthly, monthStart: month, monthEnd, currency: order[0] ?? "USD" };
+    return { thisMonth: await since(month, monthEnd), thisYear: await since(year, `${today.slice(0, 4)}-12-31`), everyMonth: monthly, monthStart: month, monthEnd, currency: order[0] ?? "USD" };
   });
 }
