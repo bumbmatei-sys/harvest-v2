@@ -186,8 +186,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "recurringGifts", group: "giving", mode: "operations", label: "recurringGifts", icon: Repeat, path: "/giving/recurring", match: under("/giving/recurring"), permission: "giving:record", feature: "fundraising" },
   { id: "givingImport", group: "giving", mode: "operations", label: "givingImport", icon: FileSpreadsheet, path: "/giving/import", match: under("/giving/import"), permission: "giving:record", feature: "fundraising" },
   { id: "receiptSettings", group: "giving", mode: "operations", label: "receiptSettings", icon: ScrollText, path: "/giving/receipt-settings", match: under("/giving/receipt-settings"), permission: "giving:record", feature: "fundraising" },
-  { id: "pledges", group: "giving", mode: "operations", status: "planned", label: "pledges", icon: Handshake, path: "/giving/pledges", match: under("/giving/pledges") },
-  { id: "donors", group: "giving", mode: "operations", status: "planned", label: "donors", icon: UserRoundCheck, path: "/giving/donors", match: under("/giving/donors") },
+  { id: "pledges", group: "giving", mode: "operations", label: "pledges", icon: Handshake, path: "/giving/pledges", match: under("/giving/pledges"), permission: "giving:read_donors", feature: "fundraising" },
+  { id: "donors", group: "giving", mode: "operations", label: "donors", icon: UserRoundCheck, path: "/giving/donors", match: under("/giving/donors"), permission: "giving:read_donors", feature: "fundraising" },
   { id: "funds", group: "giving", mode: "operations", status: "planned", label: "funds", icon: Wallet, path: "/giving/funds", match: under("/giving/funds") },
   { id: "givingPage", group: "giving", mode: "operations", status: "planned", label: "givingPage", icon: BadgeDollarSign, path: "/giving/page", match: under("/giving/page") },
   // Ways to give (CW-10): the ministry's own giving accounts. Owners and admins; hidden unless the server reports Giving open (never in production).

@@ -5,7 +5,6 @@ import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { ChipRow } from "@/components/discover/discover-chips";
-import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,6 +28,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -37,6 +37,7 @@ import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
 
 type State = "recorded" | "reversed";
+type GiftTotals = { thisMonth: { currency: string; cents: string }[]; thisYear: { currency: string; cents: string }[]; everyMonth: { currency: string; cents: string }[]; monthStart: string };
 
 /**
  * Giving > Gifts: every gift and gift correction (the ledger's income rows, newest first, 50 at a time), with Record gift for a general gift (no
@@ -44,8 +45,8 @@ type State = "recorded" | "reversed";
  * campaign, where it is corrected. Corrections are read-only. Desktop: the CRM list header over the shared DataTable; phone: PhoneListHead with
  * the search and the round add button, the count, then the rows by day; a row opens the entry full screen.
  */
-export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
-  tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; fundraising: { id: string; title: string }[];
+export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals }: {
+  tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; fundraising: { id: string; title: string }[]; /** Above the list on a computer. */ totals: GiftTotals;
 }) {
   const t = useTranslations("ManualGiving"), l = useTranslations("Ledger");
   const format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter();
@@ -54,7 +55,8 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const [recent, setRecent] = useState(false), unified = useUnifiedPhone(), menu = useUnifiedMenu();
   const [query, setQuery] = useRemembered<string>("search", ""), [open, setOpen] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [correcting, setCorrecting] = useState<LedgerEntry | null>(null), [refunding, setRefunding] = useState<LedgerEntry | null>(null);
-  const seq = useRef(0), search = useRef(""), byRecorded = useRef(false);
+  const seq = useRef(0), search = useRef(""), byRecorded = useRef(false), from = useRef<string | undefined>(undefined);
+  const [month, setMonth] = useState(false);
   useCreateIntent("gift", () => setCreating(true));
 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
@@ -77,7 +79,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const load = useCallback(async (offset = 0) => {
     const mine = ++seq.current;
     if (offset) setMore(true); else setState("loading");
-    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income" }, { offset }, search.current, byRecorded.current ? "recorded" : undefined)}`, { method: "GET" });
+    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income", from: from.current }, { offset }, search.current, byRecorded.current ? "recorded" : undefined)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
     if (!result.ok) { setState("error"); return; }
@@ -100,6 +102,14 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [recent, load]);
+  // "This month" asks the server for the gifts dated in it.
+  useEffect(() => {
+    const wanted = month ? totals.monthStart : undefined;
+    if (wanted === from.current) return;
+    from.current = wanted;
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [month, totals.monthStart, load]);
   const shown = page.entries;
   const count = page.count;
   const stateBadge = (entry: LedgerEntry) => {
@@ -134,6 +144,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     { id: "destination", header: t("columns.destination"), showFrom: "@md" },
     { id: "status", header: t("columns.status"), showFrom: "@lg" },
     { id: "date", header: t("columns.date") },
+    { id: "method", header: t("columns.method"), showFrom: "@lg" },
     { id: "amount", header: t("columns.amount"), align: "end" },
     { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions" },
   ];
@@ -149,6 +160,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
         destination: <span className="text-muted-foreground">{destination(entry)}</span>,
         status: <StatusBadge tone={badge.tone} label={badge.label} dot />,
         date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}</span>,
+        method: <span className="text-muted-foreground">{entry.method}</span>,
         amount: <div className="text-right font-medium">{amount(entry)}</div>,
         actions: <div className="flex justify-end">
           <DropdownMenu>
@@ -217,7 +229,17 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     </div>
 
     <div className="space-y-3 phone-list:hidden">
-      <ToolViewChips view={recent ? "recent" : "all"} onView={(next) => setRecent(next === "recent")} label={t("showList")} />
+      {/* What came in, a line for each currency: they are never added together. */}
+      <div className="grid gap-3 sm:grid-cols-3" data-gift-totals="">{([["thisMonth", totals.thisMonth], ["thisYear", totals.thisYear], ["everyMonth", totals.everyMonth]] as const).map(([key, amounts]) => <Card key={key} className="gap-1 p-4">
+        <span className="text-sm text-muted-foreground">{t(`totals.${key}`)}</span>
+        {amounts.length ? amounts.map((item) => <span key={item.currency} className="text-2xl font-bold tabular-nums">{formatCents(item.cents, item.currency, locale)}</span>) : <span className="text-2xl font-bold">{t("totals.none")}</span>}
+      </Card>)}</div>
+      <div data-tool-views=""><ChipRow label={t("showList")} labelHidden className="mx-0 px-0" chips={[
+        { id: "all", label: t("chipAll"), active: !recent && !month, onSelect: () => { setRecent(false); setMonth(false); } },
+        { id: "month", label: t("chipMonth"), active: month, onSelect: () => setMonth((value) => !value) },
+        { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent((value) => !value) },
+        { id: "recurring", label: t("chipRecurring"), active: false, href: `/workspaces/${tenantId}/giving/recurring` },
+      ]} /></div>
       <DataTable label={t("listLabel")} columns={columns} rows={tableRows} state={state} error={failed} loadingLabel={t("loading")}
         toolbar={{ search: <InputGroup className="w-full max-lg:min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="max-lg:min-h-11" /></InputGroup> }}

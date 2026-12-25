@@ -1,0 +1,83 @@
+import { sql } from "drizzle-orm";
+import type { Database } from "../db/client";
+import { auditLogs } from "../db/schema";
+import { uuidInput } from "../lib/contact-input";
+import { zonedIsoDate } from "../lib/time-zone";
+import { giftAttribution, giftContact, supporterName } from "./giving-history";
+import { ministryTimeZone } from "./ministry-time-zone";
+import { can } from "./permissions";
+import { withTenant } from "./tenancy";
+
+/** Money of one currency, in cents. Amounts of different currencies are never added together. */
+export type Money = { currency: string; cents: string };
+export type MinistryPledge = { id: string; fundraisingId: string; fundraising: string; name: string | null; contactId: string | null; amountCents: string; giftedCents: string; currency: string; status: "pending" | "accepted" | "cancelled"; expectedOn: string | null; version: number };
+export type Giver = { key: string; contactId: string | null; name: string | null; currency: string; cents: string; gifts: number; lastOn: string; firstOn: string; recurring: boolean; monthly: boolean };
+
+const dead = sql`exists (select 1 from public.giving_ledger_entries r where (r.tenant_id, r.correction_of) = (g.tenant_id, g.id) and r.kind = 'reversal')`;
+
+/** Every pledge of the ministry with what has been given towards it. Owners, admins and whoever may read givers; audited. */
+export function listMinistryPledges(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "giving:read_donors", async (tx, tenantId, _role, access) => {
+    const contacts = can(access, "contacts:read");
+    const { rows } = await tx.execute<MinistryPledge>(sql`
+      select p.id, p.fundraising_id as "fundraisingId", f.title as fundraising, ${contacts ? sql`coalesce(c.name, p.supporter_name)` : sql`p.supporter_name`} as name,
+        ${contacts ? sql`c.id` : sql`null::uuid`} as "contactId", p.amount_cents::text as "amountCents",
+        coalesce((select sum(g.amount_cents) from public.giving_ledger_entries g where g.tenant_id = p.tenant_id and g.pledge_id = p.id), 0)::text as "giftedCents",
+        p.currency, p.status, p.expected_on::text as "expectedOn", p.version
+      from public.fundraising_pledges p
+      join public.fundraising_campaigns f on (f.tenant_id, f.id) = (p.tenant_id, p.fundraising_id)
+      left join public.contacts c on c.tenant_id = p.tenant_id and c.id = p.contact_id and c.erased_at is null
+      where p.tenant_id = ${tenantId}
+      order by p.expected_on nulls last, p.created_at, p.id`);
+    const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId));
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "giving.donors.read", metadata: { view: "pledges" } });
+    return { pledges: rows, today };
+  });
+}
+
+/** One row per giver and currency for a year, the largest first. Gifts with nobody named are not a giver. Owners, admins and readers of givers; audited. */
+export function listGivers(db: Database, userId: string, workspace: string, year: number) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "giving:read_donors", async (tx, tenantId, _role, access) => {
+    const contacts = can(access, "contacts:read");
+    const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId));
+    const { rows } = await tx.execute<Giver>(sql`
+      with gifts as (
+        select ${giftContact} as contact_id, case when ${giftContact} is null then ${supporterName} end as typed, g.currency, g.amount_cents, g.gift_date,
+          (g.kind = 'gift' and not ${dead}) as counts
+        from public.giving_ledger_entries g ${giftAttribution}
+        where g.tenant_id = ${tenantId}
+      ), givers as (
+        select coalesce(contact_id::text, 'name:' || lower(typed)) as key, (array_agg(contact_id))[1] as contact_id, max(typed) as typed, currency,
+          coalesce(sum(amount_cents) filter (where gift_date >= make_date(${year}, 1, 1) and gift_date < make_date(${year + 1}, 1, 1)), 0) as cents,
+          count(*) filter (where counts and gift_date >= make_date(${year}, 1, 1) and gift_date < make_date(${year + 1}, 1, 1))::int as gifts,
+          max(gift_date) filter (where counts and gift_date < make_date(${year + 1}, 1, 1)) as last_on,
+          min(gift_date) filter (where counts) as first_on
+        from gifts where contact_id is not null or typed is not null
+        group by coalesce(contact_id::text, 'name:' || lower(typed)), currency
+      )
+      select v.key || ':' || v.currency as key, ${contacts ? sql`c.id` : sql`null::uuid`} as "contactId",
+        case when v.contact_id is null then v.typed else ${contacts ? sql`c.name` : sql`null::text`} end as name,
+        v.currency, v.cents::text as cents, v.gifts, v.last_on::text as "lastOn", v.first_on::text as "firstOn",
+        exists (select 1 from public.giving_recurrences r where r.tenant_id = ${tenantId} and (r.ends_on is null or r.ends_on >= ${today}::date) and r.currency = v.currency
+          and (r.contact_id = v.contact_id or (v.contact_id is null and lower(r.supporter_name) = lower(v.typed)))) as recurring,
+        exists (select 1 from public.giving_recurrences r where r.tenant_id = ${tenantId} and r.frequency = 'monthly' and (r.ends_on is null or r.ends_on >= ${today}::date) and r.currency = v.currency
+          and (r.contact_id = v.contact_id or (v.contact_id is null and lower(r.supporter_name) = lower(v.typed)))) as monthly
+      from givers v left join public.contacts c on c.tenant_id = ${tenantId} and c.id = v.contact_id and c.erased_at is null
+      where v.gifts > 0
+      order by v.cents desc, v.key`);
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "giving.donors.read", metadata: { view: "givers" } });
+    return { givers: rows, year };
+  });
+}
+
+/** The totals above the gifts list: this month, this year, and what is set to come every month. No names, so no donor read. */
+export function giftTotals(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
+    const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId)), month = `${today.slice(0, 7)}-01`, year = `${today.slice(0, 4)}-01-01`;
+    const since = async (from: string) => (await tx.execute<Money>(sql`select currency, sum(amount_cents)::text as cents from public.giving_ledger_entries
+      where tenant_id = ${tenantId} and gift_date >= ${from}::date and gift_date <= ${today}::date group by currency order by currency`)).rows;
+    const monthly = (await tx.execute<Money>(sql`select currency, sum(amount_cents)::text as cents from public.giving_recurrences
+      where tenant_id = ${tenantId} and frequency = 'monthly' and starts_on <= ${today}::date and (ends_on is null or ends_on >= ${today}::date) group by currency order by currency`)).rows;
+    return { thisMonth: await since(month), thisYear: await since(year), everyMonth: monthly, monthStart: month };
+  });
+}
