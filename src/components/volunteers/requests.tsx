@@ -26,7 +26,10 @@ export function RequestsView({ context }: { context: RosterContext }) {
   // Phones: the review cards (tables7 rows as cards, Approve and Reject in each card's footer) and the filter as chips.
   const phone = useMediaQuery("(max-width: 1023.98px)");
   const person = (userId: string | null) => userId ? names.users[userId] ?? null : null;
-  const list = [...roster.requests].filter((request) => filter === "all" || request.state === "pending").sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // Pending means still answerable: the shift is to come and not called off, as the number on the tab counts.
+  const [opened] = useState(() => Date.now());
+  const open = (request: RosterRequest) => roster.slots.some((slot) => slot.id === request.slotId && !slot.cancelledAt && Date.parse(slot.startsAt) > opened);
+  const list = [...roster.requests].filter((request) => filter === "all" || (request.state === "pending" && open(request))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const waiting = (request: RosterRequest) => request.kind === "swap" && !request.replacementAcceptedAt;
 
   const columns: DataTableColumn[] = [
@@ -64,7 +67,8 @@ export function RequestsView({ context }: { context: RosterContext }) {
       <ToggleGroupItem value="pending" className="max-lg:min-h-11">{t("requests.tabs.pending")}</ToggleGroupItem>
       <ToggleGroupItem value="all" className="max-lg:min-h-11">{t("requests.tabs.all")}</ToggleGroupItem>
     </ToggleGroup>}
-    <DataTable label={t("requests.listLabel")} columns={columns} rows={rows} layout={phone ? "cards" : "auto"}
-      empty={<EmptyState icon={ArrowLeftRight} title={filter === "pending" ? t("requests.emptyPending") : t("requests.empty")} size="compact" />} />
+    {/* Nothing to review: the words alone, with no card around them. */}
+    {rows.length ? <DataTable label={t("requests.listLabel")} columns={columns} rows={rows} layout={phone ? "cards" : "auto"} empty={null} />
+      : <EmptyState icon={ArrowLeftRight} title={filter === "pending" ? t("requests.emptyPending") : t("requests.empty")} size="compact" className="border-0" />}
   </div>;
 }

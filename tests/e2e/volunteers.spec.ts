@@ -5,8 +5,6 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { expectFullWidthShell } from "./helpers/layout";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { tabNames, unifiedNavOn } from "./helpers/unified-nav";
-import { phoneListOrderProblems } from "./helpers/phone-list-order";
 
 // Ministry > Volunteers (ministry administration screens, 5 Dec 2026): the rota by day, the week grid, teams, requests and availability at 1280, 390
 // and 360, light and dark, with axe, sideways-scroll and 44px checks. Staff make a team, add a member, create an open shift, assign someone marked
@@ -17,14 +15,9 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 const dir = process.env.VOL_SHOTS ?? "test-results/vol-shots";
 // CI uploads audit-shots/ for the review of the new team form and team search (390 and 1440, dark and light).
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
-const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("main [data-volunteers-tabs] a"); return !!field && Object.keys(field).some((key) => key.startsWith("__react")); });
+const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("main [data-volunteers-tabs] button"); return !!field && Object.keys(field).some((key) => key.startsWith("__react")); });
 
 /** The gap between the unified phone's search field and what follows it (the header band takes the first 12px). */
-const belowSearch = async (page: Page, selector: string) => {
-  const field = (await page.locator('[data-phone-list-head] [data-phone-slot="lead"]').boundingBox())!, next = (await page.locator(selector).boundingBox())!;
-  return next.y - (field.y + field.height);
-};
-
 const between = async (page: Page, above: string, below: string) => {
   const a = (await page.locator(above).boundingBox())!, b = (await page.locator(below).boundingBox())!;
   return b.y - (a.y + a.height);
@@ -59,8 +52,13 @@ async function toast(page: Page, text: string | RegExp) {
   await page.mouse.move(1, 1);
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
 }
-async function rowMenu(page: Page, title: string, item: string) {
-  await page.getByRole("button", { name: `Actions for ${title}` }).click();
+/** A shift's actions are on the shift itself: "Assign people" is its button, the rest sit in the menu beside it. */
+async function shiftAction(page: Page, title: string, item: string) {
+  const sheet = page.locator("[data-shift-sheet]");
+  // The shift stays open behind its own dialogs.
+  if (!await sheet.isVisible()) await page.locator(`[data-shift-row="${title}"] button`).click();
+  if (item === "Assign people") { await sheet.getByRole("button", { name: item }).click(); return; }
+  await sheet.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: item }).click();
 }
 
@@ -168,24 +166,26 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await shiftDialog.getByRole("button", { name: "Save" }).click();
   await expect(shiftDialog).toBeHidden();
   await expect(page.locator('[data-shift-row="Sunday welcome"]')).toBeVisible();
-  await rowMenu(page, "Sunday welcome", "Assign people");
+  await shiftAction(page, "Sunday welcome", "Assign people");
   const assign = page.getByRole("dialog", { name: "Assign people" });
   await assign.getByRole("button", { name: "Assign Cara Lind" }).click();
   await toast(page, "Saved with a warning: Marked unavailable that day");
   await expect(assign.getByText("Assigned")).toBeVisible();
   await assign.getByRole("button", { name: "Done" }).click();
-  await rowMenu(page, "Sunday welcome", "Edit");
+  await shiftAction(page, "Sunday welcome", "Edit");
   const edit = page.getByRole("dialog", { name: "Edit shift" });
   await expect(edit.getByLabel("Title")).toHaveValue("Sunday welcome");
   await edit.getByLabel("People needed").fill("4");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
-  await expect(page.locator("main").getByText("1 of 4")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-shift-row="Sunday welcome"]')).toContainText("3 missing");
 
   // Only a leader assigns (founder, 22 Dec 2026): staff put Ana and Ben on the shift. Ana cannot open the roster or put herself on anything.
-  await rowMenu(page, "Sunday welcome", "Assign people");
+  await shiftAction(page, "Sunday welcome", "Assign people");
   for (const name of ["Ana Pop", "Ben Stone"]) { await assign.getByRole("button", { name: `Assign ${name}` }).click(); await expect(assign.getByRole("button", { name: `Assign ${name}` })).toHaveCount(0); }
   await assign.getByRole("button", { name: "Done" }).click();
+  await page.keyboard.press("Escape");
   await ana.goto(`${base}?tab=rota&day=${day}`);
   await expect(ana.getByRole("heading", { level: 1 })).toHaveText(/access/i);
   await expect(ana.getByRole("link", { name: "Volunteers" })).toHaveCount(0);
@@ -204,15 +204,11 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await page.locator("main").getByRole("button", { name: "Approve" }).click();
   await expect(page.locator("main").getByText("No pending requests").first()).toBeVisible();
 
-  // The rota with people on it: the list by day and the week grid, light and dark.
+  // The shifts with people on them: a card for each day, light and dark.
   await page.goto(`${base}?tab=rota&day=${day}`);
   await hydrated(page);
   await expect(page.locator('[data-shift-row="Sunday welcome"]')).toBeVisible();
   await audit(page, "vol-1280-rota", false);
-  await page.getByRole("radio", { name: "Week" }).click();
-  await expect(page.locator("[data-rota-week]")).toBeVisible();
-  await audit(page, "vol-1280-week", false);
-  await page.getByRole("radio", { name: "List" }).click();
   await page.locator('[data-shift-row="Sunday welcome"] button').click();
   const sheet = page.locator("[data-shift-sheet]");
   await expect(sheet.getByText("Ben Stone")).toBeVisible();
@@ -242,23 +238,17 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
     await phone.goto(`${base}?tab=rota&day=${day}`);
     await hydrated(phone);
     expect((await phone.getByRole("heading", { name: "Volunteers", level: 1 }).boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
-    await expect(phone.locator("[data-shell-header-page] button")).toHaveCount(0);
-    if (unifiedNavOn) {
-      // The unified phone has no second tab row: the four views are pages of the Volunteers dropdown.
-      await expect(phone.locator("[data-volunteers-tabs]")).toBeHidden();
-      expect((await tabNames(phone)).filter((name) => ["Rota", "Teams", "Requests", "Availability"].includes(name))).toEqual(["Rota", "Teams", "Requests", "Availability"]);
-    } else {
-      await expect(phone.locator("[data-volunteers-tabs] a")).toHaveCount(4);
-      expect(await phone.locator("[data-volunteers-tabs] a").evaluateAll((pills) => pills.filter((pill) => { const r = pill.getBoundingClientRect(), list = pill.closest("ul")!.getBoundingClientRect(); return r.left < list.left - 0.5 || r.right > list.right + 0.5 || pill.scrollWidth > pill.clientWidth + 1; }).map((pill) => pill.textContent)), `${width} truncated pills`).toEqual([]);
-      expect(await phoneListOrderProblems(phone), `${width} list order`).toEqual([]);
-    }
-    if (unifiedNavOn) expect(await belowSearch(phone, "[data-volunteers-period]"), `${width} week row below the search band`).toBeGreaterThanOrEqual(27);
+    // The drawn header: back, the title and one menu; the joined switch's four views are each a 44px target with nothing cut off.
+    await expect(phone.locator("[data-phone-title]")).toContainText("Volunteers");
+    await expect(phone.locator("[data-shell-header-page] button")).toHaveCount(1);
+    const views = phone.locator("[data-volunteers-tabs]").getByRole("tab");
+    await expect(views).toHaveCount(4);
+    expect(await views.evaluateAll((all) => all.filter((view) => view.getBoundingClientRect().height < 44 || view.scrollWidth > view.clientWidth + 1).map((view) => view.textContent)), `${width} views`).toEqual([]);
     await audit(phone, `vol-${width}-rota`, true, width === 360 ? ["light"] : ["light", "dark"]);
   }
   await phone.setViewportSize({ width: 390, height: 844 });
   await phone.goto(`${base}?tab=rota&day=${day}`);
   await hydrated(phone);
-  if (unifiedNavOn) expect(await between(phone, "[data-volunteers-period]", "[data-rota-list]"), "week row above the shifts").toBeGreaterThanOrEqual(15);
   await phone.locator('[data-shift-row="Sunday welcome"] button').click();
   const phoneSheet = phone.locator("[data-shift-sheet]");
   await expect(phoneSheet).toBeVisible();
@@ -274,8 +264,6 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
     await phone.goto(`${base}?tab=${tab}&day=${day}`);
     await hydrated(phone);
     await audit(phone, `vol-390-${tab}`, true);
-    if (unifiedNavOn && tab === "availability") expect(await between(phone, "[data-volunteers-period]", "[data-availability]"), "month row above the calendar").toBeGreaterThanOrEqual(15);
-    if (unifiedNavOn && tab === "teams") expect(await belowSearch(phone, "[data-teams]"), "teams list below the search band").toBeGreaterThanOrEqual(27);
     if (tab === "teams") for (const mode of ["light", "dark"] as const) { await scheme(phone, mode); await phone.screenshot({ path: `audit-shots/volunteers-teams-390-${mode}.png` }); }
   }
   await phone.context().close();

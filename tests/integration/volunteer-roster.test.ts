@@ -201,6 +201,20 @@ it("deletes only a shift nobody answered, and reminds each person once, from sta
   expect((await servingMine(f.db, third)).ministries.flatMap(item => item.teams).map(item => item.roleId)).toContain(team);
 });
 
+it("counts on the Requests tab only what its Pending list can show", async () => {
+  const team = (await run(owner, { action: "role", name: "Count team" })).id!;
+  const coming = await slot("Still to come", { roleId: team }), gone = await slot("Long past", { roleId: team }), off = await slot("Called off later", { roleId: team });
+  const before = (await roster(admin)).pending;
+  for (const shift of [coming, gone, off]) {
+    await run(admin, { action: "assign", slotId: shift.id, userId: member });
+    await run(member, { action: "decline", slotId: shift.id });
+  }
+  expect((await roster(admin)).pending).toBe(before + 3);
+  await f.admin.query("update volunteer_slots set starts_at = starts_at - interval '60 days', ends_at = ends_at - interval '60 days', service_date = service_date - 60 where id = $1", [gone.id]);
+  await run(admin, { action: "cancel", slotId: off.id });
+  expect((await roster(admin)).pending).toBe(before + 1);
+});
+
 it("enforces the collaborator grant in roster row policies and the assignment operation", async () => {
   const manager = "roster-manager", reader = "roster-reader", noGrant = "roster-no-grant";
   await f.db.insert(users).values([manager, reader, noGrant].map(id => ({ id, name: id, email: `${id}@example.invalid` })));
