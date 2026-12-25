@@ -56,3 +56,15 @@ it("is in the account download and goes when the account is deleted, leaving the
   expect(await stored(ana)).toEqual([]);
   expect(await stored(ben)).toHaveLength(3);
 });
+
+it("records only the versions the person was shown, and refuses any other", async () => {
+  await f.db.insert(users).values({ id: "legal-cara", name: "Cara", email: "legal-cara@example.invalid", emailVerified: true });
+  const shown = [{ id: "terms" as const, version: "1" }, { id: "privacy" as const, version: "0" }];
+  expect(await agreeToLegal(f.db, "legal-cara", shown)).toBe(false);
+  expect(await agreeToLegal(f.db, "legal-cara", [])).toBe(false);
+  expect(await stored("legal-cara")).toEqual([]);
+  expect(await agreeToLegal(f.db, "legal-cara", [{ id: "privacy", version: "1" }])).toBe(true);
+  expect((await stored("legal-cara")).map((row) => row.document)).toEqual(["privacy"]);
+  expect(await pendingLegal(f.db, "legal-cara")).toEqual(["terms", "guidelines"]);
+});
+

@@ -12,14 +12,17 @@ import type { LegalId } from "@/content/legal/documents";
 /** Never over the first steps, nor the screens where a person takes their data or deletes their account without agreeing. */
 const open_without = /^\/account\/(?:onboarding|profile|delete|privacy)(?:\/|$)/;
 
-export function LegalPrompt({ texts }: { texts: { id: LegalId; changed?: string }[] }) {
+export function LegalPrompt({ texts }: { texts: { id: LegalId; version: string; changed?: string }[] }) {
   const t = useTranslations("Legal"), path = usePathname();
   const [agreed, setAgreed] = useState(false), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   async function agree() {
     setBusy(true); setFailed(false);
-    const ok = await fetch("/api/account/legal", { method: "POST" }).then((response) => response.ok, () => false);
+    const response = await fetch("/api/account/legal", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texts: texts.map(({ id, version }) => ({ id, version })) }) }).catch(() => null);
+    // A newer text has come out since this was shown: the page is read again, to show that one.
+    if (response?.status === 409) { window.location.reload(); return; }
     setBusy(false);
-    if (ok) setAgreed(true); else setFailed(true);
+    if (response?.ok) setAgreed(true); else setFailed(true);
   }
   return <PhoneSheet open={!agreed && !open_without.test(path)}>
     <PhoneSheetContent title={t("promptTitle")} closeLabel={t("back")} staysOpen data-legal-prompt="" className="overflow-y-auto">

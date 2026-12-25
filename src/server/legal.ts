@@ -13,9 +13,14 @@ export function pendingLegal(db: Database, userId: string): Promise<LegalId[]> {
   });
 }
 
-/** Records the current version of every text for this person; agreeing again changes nothing. */
-export async function agreeToLegal(db: Database, userId: string): Promise<void> {
+/**
+ * Records the versions this person was shown (all the current ones at sign-up); agreeing again changes nothing. Records nothing and answers false
+ * when a shown version is no longer the current one: nobody agrees to a text they have not seen.
+ */
+export async function agreeToLegal(db: Database, userId: string, shown: readonly { id: LegalId; version: string }[] = legalIds.map((id) => ({ id, version: legalDocuments[id].version }))): Promise<boolean> {
+  if (!shown.length || shown.some(({ id, version }) => legalDocuments[id].version !== version)) return false;
   // Named columns only: the app may not write the time, which is the database's.
-  const rows = sql.join(legalIds.map((id) => sql`(${userId}, ${id}, ${legalDocuments[id].version})`), sql`, `);
+  const rows = sql.join(shown.map(({ id, version }) => sql`(${userId}, ${id}, ${version})`), sql`, `);
   await withUser(db, userId, (tx) => tx.execute(sql`insert into legal_acceptances (user_id, document, version) values ${rows} on conflict do nothing`));
+  return true;
 }

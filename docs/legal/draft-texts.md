@@ -91,15 +91,20 @@ For what a ministry keeps about the people it reaches, the ministry decides and 
 ### What we keep
 
 - Your account: name, email address, sign-ins, language and settings, and a photo or town if you add them.
+- With each sign-in: your IP address and your browser.
+- If you connect a mailbox, calendar or file storage: what is needed to show it to you in Harvest.
+- How fast pages load, only if speed measurements are turned on.
 - What you do: memberships, posts, messages, course progress, notes, event answers and volunteering.
 - What a ministry adds about you: contact details, notes, tasks, follow-up, gifts it recorded and what you agreed to be contacted about.
 - What keeps the service safe: a record of important actions and short-lived counts that stop abuse.
 
 ### Information about faith
 
-Some of this can show your religious beliefs, which the law protects more strictly. When a form or request from a ministry asks for this, you say yes with your own box, and you can take it back at any time.
+Some of this can show your religious beliefs, which the law protects more strictly. A ministry’s form asks you to agree with a box you tick yourself, and a prayer request has its own box. You can take back what you agreed to.
 
-We never guess your beliefs, never use faith information for advertising, and never share it between ministries.
+We never guess your beliefs.
+
+[Gap: question for the lawyer: does religious information need its own box?]
 
 
 ### Why we use it
@@ -112,7 +117,9 @@ We never guess your beliefs, never use faith information for advertising, and ne
 
 People in a ministry see what their role allows. Members of a community see what you post there. Public pages show only what a ministry published.
 
-We do not sell your information.
+Your information goes from one ministry to another only when you agree, for example when a church refers you to another church: then your first name, your email address or phone number, and a note if one is added.
+
+We do not sell your information or use it for our own advertising.
 
 
 ### Companies that help us
@@ -120,6 +127,8 @@ We do not sell your information.
 We use other companies to run parts of Harvest: a database host in the European Union, a hosting and file storage network, and services that deliver email from the United States. If a ministry connects social accounts, a social publishing service handles those posts and messages.
 
 Where information leaves the European Union or the United Kingdom, it goes under the protections the law provides for that.
+
+A page with a video loads it from YouTube, Vimeo or VK, which then see your IP address and browser.
 
 [Gap: the named list of these companies, where each one keeps information, and the signed agreements]
 
@@ -139,8 +148,12 @@ Your account lasts until you delete it. These are our limits for other informati
 - Closed follow-up cases and most activity records: 12 months. Records of gifts, payments and consent: 10 years.
 - Newsletter delivery and click records: 90 days, then only totals.
 - Declined community applications: 90 days. Deleted chat and direct messages: 30 days.
+- Prayer requests and prayers sent during a live stream, also on its prayer wall: 90 days. Your own prayer list: until you delete it or your account.
+- Messages to ministers and churches: 180 days after they are answered, or one year if nobody answers.
+- Reports about a minister’s profile: 180 days after they are dealt with. Direct messages kept as evidence of a report: up to 180 days after the decision.
+- [Gap: how long other reports are kept]
 - Backups: at most 30 days.
-- [Gap: some of these deletions are built but not yet running on a schedule; confirm before this text is published]
+- [Gap: the clean-up jobs behind all of these limits are not yet running on a schedule; confirm before this text is published]
 
 ### Leaving and deleting
 
