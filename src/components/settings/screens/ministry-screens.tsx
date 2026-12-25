@@ -183,7 +183,13 @@ function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
   // A save that left with the page may land after the next page is drawn: what was chosen is remembered here until it is answered.
   const left = `harvest:people-features:${ministry.tenantId}`, inFlight = useRef<Partial<typeof shown>>({}), shownRef = useRef(shown);
   useEffect(() => { shownRef.current = shown; }, [shown]);
-  const refresh = router.refresh, chosen = useRef(false);
+  const refresh = router.refresh, chosen = useRef(false), leftPage = useRef(false);
+  // A page that is going may still hear the reply, after the next page was drawn without it: from then on the remembered choice is that page's to remove.
+  useEffect(() => {
+    const going = () => { leftPage.current = true; }, back = () => { leftPage.current = false; };
+    window.addEventListener("pagehide", going); window.addEventListener("pageshow", back);
+    return () => { window.removeEventListener("pagehide", going); window.removeEventListener("pageshow", back); };
+  }, []);
   useEffect(() => {
     const kept = sessionStorage.getItem(left);
     if (!kept) return;
@@ -208,8 +214,8 @@ function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
     sessionStorage.setItem(left, JSON.stringify(shownRef.current));
     const response = await fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true, signal }).catch(() => null);
     if (signal?.aborted) return true;
-    // Answered: nothing is left to remember (a page that is going never gets here).
-    if (response) sessionStorage.removeItem(left);
+    // Answered on a page that stays: nothing is left to remember.
+    if (response && !leftPage.current) sessionStorage.removeItem(left);
     if (response?.status === 401) { router.replace("/sign-in"); return true; }
     if (response?.ok) { router.refresh(); return true; }
     // Only what was refused and not chosen again since goes back.
