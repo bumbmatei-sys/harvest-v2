@@ -11,6 +11,8 @@ export type ReportStat = {
   description?: string;
   /** Formatted figure, or null when the server withheld it (fewer than 5). */
   value: string | null;
+  /** The value is words ("Not counted"), not a figure: drawn small, as a withheld one is. */
+  words?: boolean;
   target?: string;
   /** 0 to 1 draws a bar; null draws an empty track; omitted draws no bar. */
   ratio?: number | null;
@@ -54,7 +56,7 @@ export function ReportStatCards({ stats, columns = 4 }: { stats: readonly Report
             <div className="flex flex-wrap items-baseline gap-1.5">
               {item.value === null
                 ? <span className="text-muted-foreground text-lg font-semibold" data-testid="report-hidden">{t("hidden")}</span>
-                : <span className="text-[28px] leading-tight font-semibold tabular-nums lg:text-3xl" data-testid="report-value">{item.value}</span>}
+                : <span className={cn("font-semibold", item.words ? "text-muted-foreground text-lg" : "text-[28px] leading-tight tabular-nums lg:text-3xl")} data-testid="report-value">{item.value}</span>}
               {item.value !== null && item.target && <span className="text-muted-foreground text-xs sm:text-sm">{item.target}</span>}
             </div>
             {item.ratio !== undefined && <TickProgress ratio={item.value === null ? null : item.ratio} color={item.color} label={item.name} />}

@@ -14,7 +14,7 @@ import { listOfflineFiles, offlineChanged, offlineOwnerKey, offlineSupported, re
 import { notify } from "@/lib/toast";
 
 /** Who is signed in. Without internet the session cannot be asked, so it is whoever this device's copies belong to. */
-async function currentUser() {
+export async function currentUser() {
   const session = await authClient.getSession().catch(() => null);
   if (session && !session.error) return session.data?.user.id ?? null;
   try { return window.localStorage.getItem(offlineOwnerKey); } catch { return null; }

@@ -70,7 +70,7 @@ function Row({ id, icon, tone, label, detail, wide, value, wideValue, problem, o
 }
 
 export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people }: { tenantId: string; initial: DraftView; canDiscard: boolean; listHref: string; people: WizardPerson[] }) {
-  const t = useTranslations("CampaignWizard"), tp = useTranslations("CampaignWizard.page"), common = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter(), shownName = useShownName();
+  const t = useTranslations("CampaignWizard"), tp = useTranslations("CampaignWizard.page"), tb = useTranslations("CampaignWizard.budget"), common = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter(), shownName = useShownName();
   const endpoint = `/api/workspaces/${tenantId}/campaigns/drafts/${initial.id}`;
   const [draft, setDraft] = useState(initial), [form, setForm] = useState(() => formFromDraft(initial));
   const [open, setOpen] = useState<Section | null>(null), [pressed, setPressed] = useState(false);
@@ -199,15 +199,20 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
   const typeName = form.type === "custom_project" ? t("somethingElse") : form.type ? t(`types.${form.type}.label`) : "";
   const nameProblem = attempted.basics && !form.basics.name.trim();
   const rowTitle: Record<Section, string> = { type: tp("type"), basics: tp("about"), place: tp("whereWhen"), leaders: tp("team"), tools: tp("tools"), starters: tp("starters"), budget: tp("budget"), connect: tp("fundraising"), cover: tp("cover") };
-  // What stops the project being created, each as the part that holds it: what is missing, and after a press what cannot be saved.
+  // What stops the project being created: what is missing, each as the part that holds it, and after a press each value that cannot be saved, said
+  // as what is wrong with it.
   const blocking = pressed ? (issues.length ? issues : serverIssues) : serverIssues;
-  const unsaved: Section[] = !pressed ? [] : editableSteps.flatMap((step) => {
+  const missing = [...new Set<Section | "name">(blocking.map((issue) => issue.code === "NAME_REQUIRED" ? "name" as const : sectionOf(issue.step)))];
+  const amount = tb("amountProblem", { digits: currencyDigits(form.budget.currency) });
+  const wrong: { part: Section; field: string; problem: string }[] = !pressed ? [] : editableSteps.flatMap((step) => {
     const payload = stepPayload(step, form);
     if (payload.ok || step === "type" || step === "basics") return [];
-    if (step !== "budget") return [step];
-    return [...("estimated" in payload.problems || "currency" in payload.problems ? ["budget" as const] : []), ...("goal" in payload.problems ? ["connect" as const] : [])];
+    if (step === "budget") return [...(payload.problems.estimated || payload.problems.currency ? [{ part: "budget" as const, field: tp("budget"), problem: amount }] : []),
+      ...(payload.problems.goal ? [{ part: "connect" as const, field: tb("goal"), problem: amount }] : [])];
+    const [field, code] = Object.entries(payload.problems)[0]!;
+    return [{ part: step as Section, field: field === "endDate" ? t("place.endDate") : rowTitle[step as Section], problem: t(`problems.${code as "INVALID"}`) }];
   });
-  const parts = [...new Set<Section | "name">([...blocking.map((issue) => issue.code === "NAME_REQUIRED" ? "name" as const : sectionOf(issue.step)), ...unsaved])];
+  const parts = [...new Set<Section | "name">([...missing, ...wrong.map((entry) => entry.part)])];
   const bad = (part: Section) => parts.includes(part) || Object.keys(part === "connect" ? {} : problemsOf(part)).length > 0;
   const moneyProblems = problemsOf("budget"), badMoney = { budget: Boolean(moneyProblems.estimated || moneyProblems.currency), connect: Boolean(moneyProblems.goal) };
   // The name is on the page itself; every other part is in a row's drawer.
@@ -248,9 +253,14 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
         <AlertDescription className="flex flex-wrap items-center gap-3">{t("conflictBody")}<Button variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button></AlertDescription></Alert>}
       {error && !conflict && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
         {saveState === "error" && <Button variant="outline" className="min-h-11" onClick={() => void flush()}>{t("retry")}</Button>}</AlertDescription></Alert>}
-      {parts.length > 0 && <Alert variant="destructive" role="alert" data-project-blocked=""><CircleAlert aria-hidden="true" /><AlertTitle>{t("review.blockedTitle")}</AlertTitle>
-        <AlertDescription><ul className="flex flex-wrap gap-x-4">{parts.map((part) => <li key={part}>
-          <Button type="button" variant="link" data-round="" className="h-auto min-h-11 p-0 underline" onClick={() => goTo(part)}>{part === "name" ? t("basics.name") : rowTitle[part]}</Button></li>)}</ul></AlertDescription></Alert>}
+      {parts.length > 0 && <Alert variant="destructive" role="alert" data-project-blocked=""><CircleAlert aria-hidden="true" />
+        {missing.length > 0 && <AlertTitle>{t("review.blockedTitle")}</AlertTitle>}
+        <AlertDescription>
+          {missing.length > 0 && <ul className="flex flex-wrap gap-x-4">{missing.map((part) => <li key={part}>
+            <Button type="button" variant="link" data-round="" className="h-auto min-h-11 p-0 underline" onClick={() => goTo(part)}>{part === "name" ? t("basics.name") : rowTitle[part]}</Button></li>)}</ul>}
+          {wrong.map((entry) => <p key={entry.field} className="flex flex-wrap items-center gap-x-3" data-project-wrong="">{tp("wrongValue", { field: entry.field, problem: entry.problem })}
+            <Button type="button" variant="link" data-round="" className="h-auto min-h-11 p-0 underline" onClick={() => goTo(entry.part)}>{rowTitle[entry.part]}</Button></p>)}
+        </AlertDescription></Alert>}
     </div>}
 
     <div className={cn(drawerCard, "shrink-0")} data-project-card="">

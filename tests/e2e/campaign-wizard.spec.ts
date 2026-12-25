@@ -29,7 +29,8 @@ async function expectAccessible(page: Page) {
 /** Opens a part's drawer from its row. */
 async function openRow(page: Page, id: string) {
   await hydrated(page);
-  await page.locator(`[data-project-row="${id}"]`).click();
+  // The open part is kept in the address, so after a reload its drawer opens by itself and the row is behind it.
+  if (new URL(page.url()).searchParams.get("step") !== id) await page.locator(`[data-project-row="${id}"]`).click();
   await expect(page.locator(`[data-project-drawer="${id}"]`)).toBeVisible();
 }
 async function closeDrawer(page: Page) {
@@ -785,6 +786,9 @@ test("budget: an amount in the currency's units, settings only, and a goal that 
   await closeDrawer(page);
   await page.getByRole("button", { name: "Create project" }).click();
   const blocked = page.locator("[data-project-blocked]");
+  // It says what is wrong with the goal, not that something is still to be added.
+  await expect(blocked).toContainText("Goal: Enter a plain number");
+  await expect(blocked).not.toContainText("Add these before you create the project");
   await expect(blocked.getByRole("button")).toHaveText(["Giving and sign-up"]);
   await expect(row(page, "connect")).toContainText("Needs attention");
   await expect(row(page, "budget")).not.toContainText("Needs attention");

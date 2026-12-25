@@ -16,6 +16,8 @@ export type LedgerEntry = {
   currency: string;
   amountCents: string;
   note: string | null;
+  /** How a gift was given, as it was typed; null for an expense. */
+  method?: string | null;
   version: number | null;
   voidedAt: string | null;
   /** When it was added to the ledger (the phone's Recent order). */

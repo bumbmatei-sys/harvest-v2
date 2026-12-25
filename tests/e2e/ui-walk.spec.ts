@@ -12,8 +12,8 @@ test("phone header names the page; drafts and requests say one thing once", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [path, name] of [["giving/gifts", "Gifts"], ["giving/recurring", "Recurring gifts"], ["giving/ways-to-give", "Ways to give"], ["connect/follow-up", "Follow-up"], ["crm/people", "People"], ["giving/fundraising", "Fundraising"], ["volunteers", "Volunteers"]] as const) {
     await page.goto(`${root}/${path}`);
-    // Ways to give and Follow-up are full screens with their own back button, so the name stands in the screen's header, not beside the profile.
-    const title = path === "giving/ways-to-give" ? page.locator("[data-shell-header] [data-title-words]")
+    // Ways to give, Volunteers and Follow-up are full screens with their own back button, so the name stands in the screen's header, not beside the profile.
+    const title = path === "giving/ways-to-give" || path === "volunteers" ? page.locator("[data-shell-header] [data-title-words]")
       : path === "connect/follow-up" ? page.locator("[data-builder-title]:visible") : page.locator("[data-phone-destination]");
     await expect(title, path).toBeVisible();
     await expect(title, path).toHaveText(name);

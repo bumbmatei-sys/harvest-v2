@@ -156,7 +156,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await close(m);
       // Consent: a member may record a withdrawal, never an opt-in; follow-up consent is shown as text.
       await m.locator('[data-case-row="consent"]:visible').first().click();
-      await expect(m.getByRole("list", { name: "Follow-up consent" }).getByText("Opted in", { exact: true })).toBeVisible();
+      await expect(m.getByRole("list", { name: "Follow-up consent" }).getByText("Said yes", { exact: true })).toBeVisible();
       await expect(m.getByRole("button", { name: /^Record no for/ })).toHaveCount(1);
       await expect(m.getByRole("button", { name: /^Record permission for/ })).toHaveCount(0);
       await close(m);

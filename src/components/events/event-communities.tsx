@@ -3,10 +3,9 @@ import { useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCrmRequest } from "@/components/crm/request";
+import { InitialsCircle } from "@/components/initials-circle";
 import { NameSheet } from "@/components/quick-create/name-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { memberInitials } from "@/lib/community-members";
 import { newCommunity } from "@/lib/new-community";
 import { cn } from "@/lib/utils";
 
@@ -34,13 +33,13 @@ export function EventCommunities({ tenantId, endpoint, value, onChange, disabled
   return <div className="grid gap-3">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <ul className="rounded-[18px] bg-[var(--hv-field)] px-3">
-      {value.map((item) => <li key={item.id} className="border-b border-[var(--hv-row-line)]"><button type="button" role="checkbox" aria-checked={item.shown} aria-label={item.name} disabled={disabled || !!busy} onClick={() => void place(item.id, !item.shown)} className={row}>
-        <Avatar><AvatarFallback aria-hidden="true">{memberInitials(item.name)}</AvatarFallback></Avatar>
+      {value.map((item) => <li key={item.id} className="border-b border-foreground/10"><button type="button" role="checkbox" aria-checked={item.shown} aria-label={item.name} disabled={disabled || !!busy} onClick={() => void place(item.id, !item.shown)} className={row}>
+        <InitialsCircle name={item.name} className="size-8" />
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{item.name}</span>{item.members !== null && <span className="block text-xs text-muted-foreground">{t("members_count", { count: item.members })}</span>}</span>
         <Check aria-hidden="true" className={cn("size-5 shrink-0 text-[var(--hv-blue)]", !item.shown && "invisible")} />
       </button></li>)}
-      {/* The plus is blue; the words keep the text colour, which is readable on the grey box in light. */}
-      <li><button type="button" disabled={disabled || !!busy} onClick={() => setNaming(true)} className={cn(row, "text-sm font-medium")}><span className="grid size-8 shrink-0 place-items-center"><Plus aria-hidden="true" className="size-5 text-[var(--hv-blue)]" /></span>{t("newCommunity")}</button></li>
+      {/* Blue, deepened in light (and lifted at night) so the words stay readable on the grey box. */}
+      <li><button type="button" disabled={disabled || !!busy} onClick={() => setNaming(true)} className={cn(row, "text-sm font-medium text-[color-mix(in_srgb,var(--hv-blue),black_22%)] dark:text-[color-mix(in_srgb,var(--hv-blue),white_35%)]")}><span className="grid size-8 shrink-0 place-items-center"><Plus aria-hidden="true" className="size-5" /></span>{t("newCommunity")}</button></li>
     </ul>
     <NameSheet open={naming} onOpenChange={setNaming} title={t("newCommunity")} label={t("communityName")} submitLabel={t("createCommunity")} onSubmit={create} />
   </div>;

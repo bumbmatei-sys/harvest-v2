@@ -26,7 +26,8 @@ async function expectNoLightEdges(page: Page, selector: string) {
 /** The dev server renders first and hydrates after: a click before React attaches is lost. */
 async function openRow(page: Page, id: string) {
   await page.waitForFunction(() => { const button = document.querySelector("[data-project-create]"); return !!button && Object.keys(button).some((key) => key.startsWith("__reactProps")); });
-  await page.locator(`[data-project-row="${id}"]`).click();
+  // The open part is kept in the address, so after a reload its drawer opens by itself and the row is behind it.
+  if (new URL(page.url()).searchParams.get("step") !== id) await page.locator(`[data-project-row="${id}"]`).click();
   await expect(page.locator(`[data-project-drawer="${id}"]`)).toBeVisible();
 }
 const closeRow = async (page: Page) => { await page.locator("[data-project-drawer]").locator("[data-project-done]").click(); await expect(page.locator("[data-project-drawer]")).toHaveCount(0); };

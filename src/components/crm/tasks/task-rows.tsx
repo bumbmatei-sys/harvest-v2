@@ -22,7 +22,7 @@ export type TaskRowData = {
   id: string; version: number; title: string; body: string; status: TaskStatus; priority: TaskPriority; dueAt: Date | string | null;
   assigneeUserId: string | null; assigneeName: string | null; contactId: string | null; contactName: string | null;
   companyId: string | null; companyName: string | null; opportunityId: string | null; dealName: string | null;
-  projectName?: string | null; repeat?: string;
+  projectId?: string | null; projectName?: string | null; repeat?: string;
 };
 
 /**
@@ -113,7 +113,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
         {end && <span data-task-end className={cn("hidden shrink-0 self-center text-xs text-muted-foreground phone-list:block", overdue && "text-destructive")}>{end}</span>}
         <TaskDialog tenantId={tenantId} members={members} currentUserId={currentUserId} rowCover readOnly={!writable}
           sheet={{ done: status === "done", busy: ticked !== undefined, line, links: sheetLinks, onToggle: () => void toggle(task, status !== "done") }} task={{
-          id: task.id, version: task.version, title: task.title, body: task.body, priority: task.priority, dueAt: task.dueAt, assigneeUserId: task.assigneeUserId,
+          id: task.id, version: task.version, projectId: task.projectId, title: task.title, body: task.body, priority: task.priority, dueAt: task.dueAt, assigneeUserId: task.assigneeUserId,
           contact: task.contactId ? { id: task.contactId, label: task.contactName ?? t("unavailableRecord") } : null,
           company: task.companyId ? { id: task.companyId, label: task.companyName ?? t("unavailableRecord") } : null,
           deal: task.opportunityId ? { id: task.opportunityId, label: task.dealName ?? t("unavailableRecord") } : null,

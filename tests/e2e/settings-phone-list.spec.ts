@@ -162,7 +162,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await settings(page).getByRole("tab", { name: "Personal" }).click();
   await row(page, "security").click();
-  expect(await settings(page).locator("[data-settings-row]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-settings-row")))).toEqual(["soon-sessions", "email", "sign-out", "sign-out-everywhere"]);
+  expect(await settings(page).locator("[data-settings-row]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-settings-row")))).toEqual(["devices", "email", "sign-out", "sign-out-everywhere"]);
   await audit(page, "security", true);
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await settings(page).getByRole("tab", { name: "Personal" }).click();
