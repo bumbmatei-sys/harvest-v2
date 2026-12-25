@@ -41,6 +41,10 @@ import { AdMessages } from "./art/ad-messages";
 import { AdConversions } from "./art/ad-conversions";
 import { AdAppPromotion } from "./art/ad-app-promotion";
 import { AdObjective } from "./art/ad-objective";
+import { HelpSent } from "./art/help-sent";
+import { HelpOffline } from "./art/help-offline";
+import { HelpServing } from "./art/help-serving";
+import { HelpAllWell } from "./art/help-all-well";
 
 /**
  * The illustration registry (founder exception, 11 Dec 2026: the one set of pictures drawn in code). Each name maps to one small SVG component in ./art,
@@ -65,6 +69,10 @@ export const illustrations = {
   emptyPurchases: EmptyPurchases,
   emptyChart: EmptyChart,
   emptyConnect: EmptyConnect,
+  helpSent: HelpSent,
+  helpOffline: HelpOffline,
+  helpServing: HelpServing,
+  helpAllWell: HelpAllWell,
   success: Success,
   error: ErrorArt,
   noAccess: NoAccess,
@@ -103,6 +111,7 @@ export const illustrationGroups = {
   forms: ["coverSignUp", "coverPrayerRequest", "coverVolunteer"],
   newsletter: ["coverAnnouncement", "coverWeeklyUpdate", "coverEventInvite"],
   ads: ["adAwareness", "adTraffic", "adEngagement", "adVideoViews", "adLeadGeneration", "adMessages", "adConversions", "adAppPromotion", "adObjective"],
+  help: ["helpSent", "helpOffline", "helpServing", "helpAllWell"],
 } as const satisfies Record<string, readonly IllustrationName[]>;
 export type IllustrationGroup = keyof typeof illustrationGroups;
 export const illustrationGroupEntries = Object.entries(illustrationGroups) as [IllustrationGroup, readonly IllustrationName[]][];

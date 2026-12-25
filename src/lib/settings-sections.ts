@@ -15,7 +15,7 @@ export type SettingsGroupId = "you" | "ministry" | "activity" | "support";
 export type SettingsContext = "ministry" | "personal";
 export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; icon: LucideIcon; /** Absent: shown in both views. */ context?: SettingsContext };
 /** What the server tells the shell about the settings screens that exist: communities the person can edit a profile in, and the non-production test credential. */
-export type ShellSettings = { /** Where to write for help, from the deploy settings. */ supportEmail?: string | null; communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; /** The viewer's own id, shown read only on the Account screen. */ accountId?: string; socialTestCredential?: string };
+export type ShellSettings = { /** Where to write for help, from the deploy settings. */ supportEmail?: string | null; /** Help's reports, news and known issues are on (off in production until the collection gate). */ help?: { version: string }; communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; /** The viewer's own id, shown read only on the Account screen. */ accountId?: string; socialTestCredential?: string };
 
 const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => boolean })[] = [
   { id: "profile", group: "you", icon: UserRound, visible: () => true },
@@ -77,7 +77,7 @@ export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
   ministry: ["public", "branding", "locations", "general", "social", "church", "automatic"],
-  help: ["faq", "start", "soon"],
+  help: ["faq", "start", "soon", "report", "idea", "sent", "reports", "news", "issues"],
   privacy: ["data"],
   modules: ["crm", "projects", "finance", "giving", "events", "communities", "courses", "store", "social", "publishing", "newsletter", "connect", "chat", "volunteers", "files", "website"],
   members: ["member", "invitations", "ownership"],

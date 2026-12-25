@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ChevronRight } from "lucide-react";
+import { helpEnabled } from "@/server/help";
 import { StaffPageFrame } from "@/components/platform/staff-page-frame";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { getDb } from "@/db/client";
@@ -37,6 +38,7 @@ export default async function PlatformHomePage() {
     { id: "churches", open: admin && churchDirectoryListingEnabled() },
     { id: "directory", open: admin && ministerDirectoryEnabled() },
     { id: "totals", open: totalsReportEnabled() },
+    { id: "help", open: helpEnabled() },
   ] as const;
   return <StaffPageFrame title={t("title")} skip={t("skip")} role={t("role")} openBadge={null}>
     <ItemGroup className="max-w-xl gap-2">
