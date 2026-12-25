@@ -173,6 +173,7 @@ export const socialOpsCases = areaCases<Records>("/social", ads).concat(areaCase
     } },
   { path: "/approvals/notices", method: "GET", ...approvals, prepare: ids },
   { path: "/approvals/settings", method: "GET", ...approvals, prepare: ids },
+  { path: "/approvals/waiting", method: "GET", ...approvals, prepare: ids },
   { path: "/approvals/settings", method: "PUT", ...permit("social:approvals_settings", 404), tables: [socialApprovalSettings, socialApprovalNotices],
     prepare: async (fixture, records) => {
       const { rows } = await fixture.admin.query("SELECT coalesce(max(version), 0) AS version FROM social_approval_settings WHERE tenant_id = $1", [fixture.people.tenant]);

@@ -26,7 +26,7 @@ export function EmptyState({ icon: Icon, illustration, drawing, title, descripti
   /** `compact` fits inside a card or tab; `standard` fills a page section. */
   size?: "compact" | "standard";
   /** Exposes the title as a heading of this level; leave unset when a heading would break the page outline. */
-  headingLevel?: 2 | 3 | 4;
+  headingLevel?: 1 | 2 | 3 | 4;
   /** Solid card surface instead of the default dashed outline, from 1024px; a phone draws no box around an empty page. */
   solid?: boolean;
   /** The coloured app tile at every width, as the phone draws it (the personal tools on a computer). */
@@ -34,13 +34,13 @@ export function EmptyState({ icon: Icon, illustration, drawing, title, descripti
   className?: string;
 }) {
   const compact = size === "compact";
-  return <Empty data-size={size} className={cn("border max-lg:border-0", solid ? "border-solid bg-card max-lg:bg-transparent" : /* A drawing stands on its own tile: no dashed box around it. */ illustration || drawing ? "border-0" : "border-dashed", /* Inside a card the card is the box: no second, dashed one on a computer. */ "[[data-slot=card]_&]:lg:border-0", compact ? "gap-4 p-5 md:p-5" : "min-h-[240px] p-6 md:p-12", "max-lg:gap-3 max-lg:px-5 max-lg:pt-10 max-lg:pb-8", className)}>
+  return <Empty data-size={size} className={cn("border max-lg:border-0", /* A drawing stands on its own tile: no card and no dashed box around it, on a phone or a computer. */ illustration || drawing ? "border-0" : solid ? "border-solid bg-card max-lg:bg-transparent" : "border-dashed", /* Inside a card the card is the box: no second, dashed one on a computer. */ "[[data-slot=card]_&]:lg:border-0", compact ? "gap-4 p-5 md:p-5" : "min-h-[240px] p-6 md:p-12", "max-lg:gap-3 max-lg:px-5 max-lg:pt-10 max-lg:pb-8", className)}>
     <EmptyHeader>
       {drawing ? <EmptyMedia>{drawing}</EmptyMedia> : illustration ? <EmptyMedia><Illustration name={illustration} size={compact ? "sm" : "md"} /></EmptyMedia>
         : Icon && <EmptyMedia variant="icon" className={cn("max-lg:size-14 max-lg:rounded-[17px] max-lg:bg-[var(--hv-tile-blue)] max-lg:text-[var(--hv-tile-fg)] max-lg:[&_svg]:size-7", tile && "lg:size-14 lg:rounded-[17px] lg:bg-[var(--hv-tile-blue)] lg:text-[var(--hv-tile-fg)] lg:[&_svg:not([class*='size-'])]:size-7")}><Icon aria-hidden="true" /></EmptyMedia>}
       <EmptyTitle className={compact ? "text-sm font-semibold" : "text-base font-semibold"} {...(headingLevel ? { role: "heading", "aria-level": headingLevel } : {})}>{title}</EmptyTitle>
       {description && <EmptyDescription>{description}</EmptyDescription>}
     </EmptyHeader>
-    {(action || secondary) && <EmptyContent data-density="comfortable" className="flex-row flex-wrap justify-center gap-2 [&_[data-button]]:text-sm max-lg:[&_[data-button]]:h-11">{action}{secondary}</EmptyContent>}
+    {(action || secondary) && <EmptyContent data-density="comfortable" className={cn("flex-row flex-wrap justify-center gap-2 [&_[data-button]]:text-sm max-lg:[&_[data-button]]:h-11", /* Under a drawing the buttons are round and stacked, each the full width, on a phone. */ (illustration || drawing) && "max-lg:flex-col max-lg:items-stretch max-lg:[&_[data-button]]:w-full max-lg:[&_[data-button]]:rounded-full")}>{action}{secondary}</EmptyContent>}
   </Empty>;
 }

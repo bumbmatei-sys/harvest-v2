@@ -55,7 +55,7 @@ export function FormAnswersList({ tenantId, formId, title, count, rows, older, n
     <header className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
       <div className="min-w-0"><h1 className="truncate text-2xl font-semibold">{title}</h1>
         <p data-phone-keep="" className="text-sm text-muted-foreground">{t("count", { count })}</p></div>
-      {count > 0 && <Button asChild variant="outline" className="min-h-11"><a href={file} download data-answers-export=""><Download aria-hidden="true" />{t("export")}</a></Button>}
+      {count > 0 && <Button asChild variant="outline" data-round="" className="min-h-11 rounded-full"><a href={file} download data-answers-export=""><Download aria-hidden="true" />{t("export")}</a></Button>}
     </header>
     {count === 0 ? <EmptyState icon={User} illustration="emptyList" title={t("empty")} /> : <>
       <div className="relative">

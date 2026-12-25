@@ -5,6 +5,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { AxeBuilder } from "@axe-core/playwright";
 import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
+import { openPublishDrawer } from "./helpers/publish-drawer";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -69,13 +70,13 @@ test("the public article: cover, writer only after their yes, the linked fundrai
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
     await audit(page, "plain");
 
-    // ---- The writer's own yes, in the publish step -------------------------------------------------------------------------------
+    // ---- The writer's own yes, in the Publish drawer -------------------------------------------------------------------------------
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     await page.goto(`/workspaces/${tenant}/blog/${article}`);
     await expect(page.locator("[data-blog-body], [data-blog-state]").first()).toBeVisible({ timeout: 180_000 });
-    await page.getByRole("button", { name: /^Publish\s+(Done|Current|Needs|Not started|Completed|Upcoming)/ }).or(page.getByRole("tab", { name: /^Publish\s/ })).first().click();
-    const choice = page.getByRole("switch", { name: "Show my name on my articles" });
+    const drawer = await openPublishDrawer(page);
+    const choice = drawer.getByRole("switch", { name: "Show my name on my articles" });
     await expect(choice).not.toBeChecked();
     await choice.click();
     await expect(choice).toBeChecked();

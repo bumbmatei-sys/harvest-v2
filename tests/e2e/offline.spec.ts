@@ -28,7 +28,7 @@ test("offline navigation uses a public fallback without caching workspace or API
     const keys = await caches.keys();
     return (await Promise.all(keys.map(async (key) => (await (await caches.open(key)).keys()).map((request) => new URL(request.url).pathname)))).flat();
   });
-  expect(cached.sort()).toEqual(["/offline.css", "/icons/icon-192.png", "/icons/icon-512.png", "/offline.html"].sort());
+  expect(cached.sort()).toEqual(["/offline.css", "/offline/app.js", "/offline/pdf.worker.min.mjs", "/icons/icon-192.png", "/icons/icon-512.png", "/offline.html"].sort());
   await mkdir("docs/screenshots/pr03", { recursive: true });
   await page.screenshot({ path: "docs/screenshots/pr03/offline.png", fullPage: true });
   for (const brand of BRAND_THEMES) for (const mode of COLOR_MODES) {

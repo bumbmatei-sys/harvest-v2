@@ -8,6 +8,9 @@ import { changeMemberAccess } from "../../src/server/access";
 import { listContacts } from "../../src/server/contacts";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { changeVolunteerRoster, getVolunteerRoster, volunteerNotifications } from "../../src/server/volunteer-roster";
+import { ministryFeed } from "../../src/server/notification-feed";
+import { listPersonalServing } from "../../src/server/personal-serving";
+import { changeOwnServing, servingMine } from "../../src/server/serving";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { callAs } from "../helpers/definer-call";
 
@@ -129,6 +132,87 @@ it("resolves decline requests, queues data-only reminders and hides archived rol
   expect(await asMember(member, sql`select id from volunteer_roles where id = ${roleId}::uuid`)).toEqual([]);
   expect(await asMember(member, sql`select id from volunteer_slots where role_id = ${roleId}::uuid`)).toEqual([]);
   await expect(f.workerPool.query("select * from volunteer_slots")).rejects.toMatchObject({ code: "42501" });
+});
+
+it("calls a shift off: the people are told once, go on seeing it, and nothing else is done to it", async () => {
+  const team = (await run(owner, { action: "role", name: "Cancel team" })).id!;
+  const shift = await slot("Called off", { roleId: team, needed: 3 }), empty = await slot("Nobody on it", { roleId: team });
+  const later = await slot("Same hour", { roleId: team, needed: 2 });
+  await run(admin, { action: "assign", slotId: shift.id, userId: member });
+  await run(admin, { action: "assign", slotId: shift.id, userId: admin });
+  await run(member, { action: "decline", slotId: shift.id });
+  await run(admin, { action: "reminder", slotId: shift.id, dueAt: `${day}T07:00:00Z` });
+  await expect(run(member, { action: "cancel", slotId: shift.id })).rejects.toMatchObject(missing);
+  await run(admin, { action: "cancel", slotId: shift.id, message: "The hall is closed." });
+  await run(owner, { action: "cancel", slotId: shift.id, message: "A second press" });
+  await run(admin, { action: "cancel", slotId: empty.id });
+
+  const notices = (await volunteerNotifications(f.db, member, tenant)).items!.filter(item => item.slotId === shift.id);
+  expect(notices.filter(item => item.kind === "volunteer_cancelled")).toHaveLength(1);
+  // Whoever pressed Cancel is not told about their own press, and a reminder sent before stops showing in the bell.
+  expect((await volunteerNotifications(f.db, admin, tenant)).items!.filter(item => item.slotId === shift.id && item.kind === "volunteer_cancelled")).toEqual([]);
+  const bell = (await ministryFeed(f.db, member, tenant)).items.filter(item => item.subject === "Called off");
+  expect(bell.map(item => item.kind).sort()).toEqual(["volunteer_assigned", "volunteer_cancelled"]);
+
+  // The people on it still see it, with the leader's words; an empty one is gone from the schedule.
+  expect((await listPersonalServing(f.db, member)).find(row => row.slotId === shift.id)).toMatchObject({ cancelMessage: "The hall is closed.", pending: null });
+  expect((await servingMine(f.db, member)).ministries.flatMap(item => item.shifts).find(row => row.slotId === shift.id))
+    .toMatchObject({ cancelled: true, cancelMessage: "The hall is closed.", declineRequested: false });
+  const staff = await roster(admin);
+  expect(staff.slots.find(row => row.id === shift.id)).toMatchObject({ filled: 2, cancelMessage: "The hall is closed." });
+  expect(staff.slots.find(row => row.id === empty.id)).toBeUndefined();
+
+  const refused = { status: 409 };
+  await expect(run(admin, { action: "assign", slotId: shift.id, userId: otherMember })).rejects.toMatchObject(refused);
+  await expect(run(member, { action: "decline", slotId: shift.id })).rejects.toMatchObject(refused);
+  await expect(run(admin, { action: "reminder", slotId: shift.id, dueAt: `${day}T06:00:00Z` })).rejects.toMatchObject(refused);
+  await expect(slot("Renamed", { id: shift.id, roleId: team })).rejects.toMatchObject(refused);
+  for (const action of ["decline", "confirm"] as const) {
+    await expect(changeOwnServing(f.db, member, action === "confirm" ? { action, ministryId: tenant, slotId: shift.id, startsAt } : { action, ministryId: tenant, slotId: shift.id }))
+      .rejects.toMatchObject(missing);
+  }
+  // Its hour is free again.
+  expect(await run(admin, { action: "assign", slotId: later.id, userId: admin })).toMatchObject({ warnings: [] });
+});
+
+it("deletes only a shift nobody answered, and reminds each person once, from staff or the team's leader", async () => {
+  const team = (await run(owner, { action: "role", name: "Lead team" })).id!;
+  await run(admin, { action: "volunteer", roleId: team, userId: third, startDate: day });
+  await f.admin.query("update volunteers set leader = true where tenant_id=$1 and role_id=$2 and user_id=$3", [tenant, team, third]);
+  const shift = await slot("Led shift", { roleId: team, needed: 3 }), empty = await slot("Delete me", { roleId: team }), history = await slot("Once held", { roleId: team });
+  await run(admin, { action: "assign", slotId: shift.id, userId: otherMember });
+  await expect(run(admin, { action: "delete", slotId: shift.id })).rejects.toMatchObject({ status: 409 });
+  await run(admin, { action: "delete", slotId: empty.id });
+  expect((await f.admin.query("select count(*)::int as n from volunteer_slots where id=$1", [empty.id])).rows[0].n).toBe(0);
+  // Someone was taken off it: their notice still points at it, so it is kept out of sight instead.
+  const held = await run(admin, { action: "assign", slotId: history.id, userId: member });
+  await run(admin, { action: "remove", slotId: history.id, assignmentId: held.id });
+  await run(admin, { action: "delete", slotId: history.id });
+  expect((await roster(admin)).slots.map(row => row.id)).not.toContain(history.id);
+
+  // Only staff or this team's leader; a member on another shift is neither.
+  await expect(run(member, { action: "reminder", slotId: shift.id, dueAt: `${day}T06:00:00Z` })).rejects.toMatchObject(missing);
+  expect(await run(third, { action: "reminder", slotId: shift.id, dueAt: `${day}T06:00:00Z` })).toMatchObject({ sent: true });
+  expect(await run(admin, { action: "reminder", slotId: shift.id, dueAt: `${day}T07:00:00Z` })).toMatchObject({ sent: false });
+  await run(admin, { action: "assign", slotId: shift.id, userId: member });
+  expect(await run(admin, { action: "reminder", slotId: shift.id, dueAt: `${day}T08:00:00Z` })).toMatchObject({ sent: true });
+  const count = await f.admin.query("select recipient_user_id, count(*)::int as n from crm_notifications where volunteer_slot_id=$1 and kind='volunteer_reminder' group by 1", [shift.id]);
+  expect(count.rows.map(row => row.n)).toEqual([1, 1]);
+  expect((await servingMine(f.db, third)).ministries.flatMap(item => item.teams).map(item => item.roleId)).toContain(team);
+});
+
+it("counts on the Requests tab only what its Pending list can show", async () => {
+  const team = (await run(owner, { action: "role", name: "Count team" })).id!;
+  const coming = await slot("Still to come", { roleId: team }), gone = await slot("Long past", { roleId: team }), off = await slot("Called off later", { roleId: team });
+  const before = (await roster(admin)).pending;
+  for (const shift of [coming, gone, off]) {
+    await run(admin, { action: "assign", slotId: shift.id, userId: member });
+    await run(member, { action: "decline", slotId: shift.id });
+  }
+  expect((await roster(admin)).pending).toBe(before + 3);
+  await f.admin.query("update volunteer_slots set starts_at = starts_at - interval '60 days', ends_at = ends_at - interval '60 days', service_date = service_date - 60 where id = $1", [gone.id]);
+  await run(admin, { action: "cancel", slotId: off.id });
+  expect((await roster(admin)).pending).toBe(before + 1);
 });
 
 it("enforces the collaborator grant in roster row policies and the assignment operation", async () => {

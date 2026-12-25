@@ -862,7 +862,7 @@ export const crmNotes = pgTable("crm_notes", {
   check("crm_note_target", sql`num_nonnulls(${t.contactId}, ${t.companyId}, ${t.opportunityId}) = 1`),
   check("crm_note_body", sql`length(btrim(${t.body})) between 1 and 10000`),
   check("crm_note_version", sql`${t.version} >= 1`)]);
-export const crmNotificationKinds = ["task_assigned", "task_due", "task_overdue", "ownership_transfer", "volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_swap_requested", "serving_accepted", "serving_declined", "serving_unavailable"] as const;
+export const crmNotificationKinds = ["task_assigned", "task_due", "task_overdue", "ownership_transfer", "volunteer_assigned", "volunteer_changed", "volunteer_cancelled", "volunteer_reminder", "volunteer_swap_requested", "serving_accepted", "serving_declined", "serving_unavailable"] as const;
 export const crmNotifications = pgTable("crm_notifications", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   recipientUserId: text("recipient_user_id").notNull().references(() => users.id),
@@ -882,9 +882,9 @@ export const crmNotifications = pgTable("crm_notifications", {
   foreignKey({ columns: [t.tenantId, t.volunteerRoleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("cascade"),
   index("crm_notifications_recipient_idx").on(t.tenantId, t.recipientUserId, t.readAt, t.createdAt),
   uniqueIndex("crm_notifications_due_unique").on(t.tenantId, t.taskId, t.recipientUserId, t.kind, t.dueAt).where(sql`${t.kind} in ('task_due', 'task_overdue')`),
-  check("crm_notification_target", sql`num_nonnulls(${t.taskId}, ${t.ownershipOfferId}, ${t.volunteerSlotId}, ${t.volunteerRoleId}) = 1 and (${t.kind} = 'ownership_transfer') = (${t.ownershipOfferId} is not null) and (${t.kind} in ('volunteer_assigned','volunteer_changed','volunteer_reminder','volunteer_swap_requested','serving_unavailable')) = (${t.volunteerSlotId} is not null) and (${t.kind} in ('serving_accepted','serving_declined')) = (${t.volunteerRoleId} is not null)`),
-  check("crm_notification_kind", sql`${t.kind} in ('task_assigned', 'task_due', 'task_overdue', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_reminder', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')`),
-  check("crm_notification_due_at", sql`(${t.kind} in ('task_assigned', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')) = (${t.dueAt} is null)`),
+  check("crm_notification_target", sql`num_nonnulls(${t.taskId}, ${t.ownershipOfferId}, ${t.volunteerSlotId}, ${t.volunteerRoleId}) = 1 and (${t.kind} = 'ownership_transfer') = (${t.ownershipOfferId} is not null) and (${t.kind} in ('volunteer_assigned','volunteer_changed','volunteer_cancelled','volunteer_reminder','volunteer_swap_requested','serving_unavailable')) = (${t.volunteerSlotId} is not null) and (${t.kind} in ('serving_accepted','serving_declined')) = (${t.volunteerRoleId} is not null)`),
+  check("crm_notification_kind", sql`${t.kind} in ('task_assigned', 'task_due', 'task_overdue', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_cancelled', 'volunteer_reminder', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')`),
+  check("crm_notification_due_at", sql`(${t.kind} in ('task_assigned', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_cancelled', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')) = (${t.dueAt} is null)`),
   uniqueIndex("crm_notification_volunteer_reminder").on(t.tenantId, t.volunteerSlotId, t.recipientUserId, t.dueAt).where(sql`${t.kind} = 'volunteer_reminder'`),
 ]);
 // Per-person on/off for each due/overdue kind in one ministry (default on; in-app only).
@@ -993,7 +993,10 @@ export const files = pgTable("files", {
   ownerId: text("owner_id").notNull(),
   key: text("key").notNull(), name: text("name").notNull(), mime: text("mime").notNull(),
   size: bigint("size", { mode: "number" }).notNull(), checksum: text("checksum").notNull(),
-  status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready"] }).notNull().default("pending"),
+  // 0379: a public PDF's pages, read on the server at upload.
+  pageCount: integer("page_count"),
+  // "sample": a "Look inside" page picture, set by the server only; it is in no picker or file list and no file address serves it.
+  status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready", "sample"] }).notNull().default("pending"),
   visibility: text("visibility", { enum: ["private", "public"] }).notNull().default("private"),
   socialUpload: boolean("social_upload").notNull().default(false),
   mediaMetadata: jsonb("media_metadata").$type<MediaMetadata>(),
@@ -1005,9 +1008,10 @@ export const files = pgTable("files", {
 }, (t) => [
   uniqueIndex("files_key_idx").on(t.key), unique("files_tenant_id_id_unique").on(t.tenantId, t.id), index("files_tenant_created_idx").on(t.tenantId, t.createdAt),
   foreignKey({ columns: [t.tenantId, t.ownerId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
+  check("files_page_count", sql`${t.pageCount} between 1 and 100000`),
   check("files_size", sql`${t.size} BETWEEN 1 AND (case when ${t.socialUpload} then ${sql.raw(String(socialUploadLimits.fileBytes))} else 10485760 end)`),
   check("files_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`),
-  check("files_status", sql`${t.status} IN ('pending', 'uploaded', 'quarantined', 'ready')`),
+  check("files_status", sql`${t.status} IN ('pending', 'uploaded', 'quarantined', 'ready', 'sample')`),
   check("files_visibility", sql`${t.visibility} IN ('private', 'public')`),
   check("files_mime", sql`(${t.socialUpload} and ${t.mime} IN (${sql.raw(socialMediaMimes.map(mime => "'" + mime + "'").join(", "))}))
     or (not ${t.socialUpload} and ${t.mime} IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain'))`),
@@ -3362,6 +3366,8 @@ export const newsletterPreferenceTokens = pgTable("newsletter_preference_tokens"
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   // HC-DEC5: the suppression fingerprint of the address the link was issued for, so unsubscribe needs no plain address.
   suppressionHash: text("suppression_hash"), suppressionKeyVersion: text("suppression_key_version"),
+  // The address the link went to, masked (m•••@example.org), for the confirm page. Filled by a trigger from the issuing transaction.
+  emailHint: text("email_hint"),
 }, (t) => [
   check("newsletter_preference_token_suppression", sql`(${t.suppressionHash} is null) = (${t.suppressionKeyVersion} is null) and (${t.suppressionHash} is null or ${t.suppressionHash} ~ '^[0-9a-f]{64}$')`),
   foreignKey({ columns: [t.tenantId, t.subscriberId], foreignColumns: [newsletterSubscribers.tenantId, newsletterSubscribers.id] }).onDelete("cascade"),
@@ -3562,6 +3568,10 @@ export const catalogLandings = pgTable("catalog_landings", {
   aboutHeading: text("about_heading").notNull().default(""),
   aboutBody: text("about_body").notNull().default(""),
   aboutPhotoId: uuid("about_photo_id"),
+  // 0391: "Look inside": pictures of the first pages of the product's PDF, chosen by the owner; only these reach visitors.
+  sampleFileIds: uuid("sample_file_ids").array().notNull().default(sql`ARRAY[]::uuid[]`),
+  // The product file they were made from; once it is no longer the product's, they are not shown.
+  sampleSourceId: uuid("sample_source_id"),
   faq: jsonb("faq").$type<{ question: string; answer: string }[]>().notNull().default(sql`'[]'::jsonb`),
   ctaQuote: text("cta_quote").notNull().default(""),
   ctaLabel: text("cta_label").notNull().default(""),
@@ -5714,6 +5724,9 @@ export const volunteerSlots = pgTable("volunteer_slots", {
   open: boolean("open").notNull().default(false),
   // 0339: the service this shift belongs to (the team of a service order).
   serviceId: uuid("service_id"),
+  // A cancelled shift keeps who was on it, so they still see it with the message.
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelMessage: text("cancel_message"),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("set null"),
@@ -5722,6 +5735,7 @@ export const volunteerSlots = pgTable("volunteer_slots", {
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }),
   index("volunteer_slot_date").on(t.tenantId, t.serviceDate, t.id),
+  check("volunteer_slot_cancel_message", sql`${t.cancelMessage} is null or char_length(${t.cancelMessage}) <= 500`),
   check("volunteer_slot_one_parent", sql`num_nonnulls(${t.eventId}, ${t.serviceId}) <= 1`),
   check("volunteer_slot_details", sql`length(btrim(${t.title})) between 1 and 120 and ${t.needed} between 1 and 500 and ${t.endsAt} > ${t.startsAt}`),
 ]);
@@ -6390,6 +6404,8 @@ export const volunteerInvitations = pgTable("volunteer_invitations", {
   invitedMemberId: text("invited_member_id").references(() => users.id),
   // A keyed hash of the typed address or picked person, kept after the address is gone so the 30-day wait can find it (0354).
   repeatKey: text("repeat_key"),
+  // Invited shifts that were full at the moment of the yes (0375), so the leader sees who is still without one.
+  missedSlotIds: uuid("missed_slot_ids").array().notNull().default(sql`'{}'::uuid[]`),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   check("volunteer_invitation_member", sql`${t.invitedMemberId} is null or ${t.status} = 'pending'`),
   foreignKey({ name: "volunteer_invitations_role_fk", columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("cascade"),
@@ -6655,8 +6671,9 @@ export const serviceOrders = pgTable("service_orders", {
 /** 0341: what the team sees of a service's order, written only by `service_share`. No person's id. */
 export const serviceSharedParts = pgTable("service_shared_parts", {
   tenantId: uuid("tenant_id").notNull(), serviceId: uuid("service_id").notNull(), position: integer("position").notNull(), kind: text("kind").notNull(), title: text("title").notNull(),
-  minutes: integer("minutes").notNull(), who: text("who").notNull().default(""), roleId: uuid("role_id"), songKey: text("song_key"), note: text("note").notNull().default(""),
+  minutes: integer("minutes").notNull(), who: text("who").notNull().default(""), roleId: uuid("role_id"), songKey: text("song_key"), note: text("note").notNull().default(""), fileId: uuid("file_id"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.serviceId, t.position] }),
+  foreignKey({ columns: [t.tenantId, t.fileId], foreignColumns: [files.tenantId, files.id] }).onDelete("set null"),
   foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("set null")]);
 

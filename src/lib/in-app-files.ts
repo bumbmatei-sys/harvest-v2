@@ -43,16 +43,5 @@ export function viewerMime(file: { mime: string | null; name: string }) {
   return known[ext] ?? "application/octet-stream";
 }
 
-/**
- * Where a file's bytes come from: `harvest` is Harvest's own authorised address (the lesson attachment route), so the file opens in the in-app viewer
- * and can be saved offline; `external` is a product (download) file, whose address today points at external storage, so it keeps its current
- * behaviour (the browser opens that address). This is the single seam: when the same-origin route for product files lands, return `harvest` for
- * products too and every screen (Library resource, Downloads, the product page, Store access) switches to the in-app viewer and offline copies.
- */
-export type FileSource = "harvest" | "external";
-export function resolveFileSource(file: { source: "lesson" | "product" }): FileSource {
-  return file.source === "lesson" ? "harvest" : "external";
-}
-
 /** Text shown at most (characters): a longer text file is cut here. */
 export const textViewLimit = 200_000;

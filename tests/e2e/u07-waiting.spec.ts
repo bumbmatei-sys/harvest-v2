@@ -13,7 +13,6 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 const dir = process.env.U07_SHOTS ?? "audit-shots";
 
 test("waiting shows each open question and invitation, opens it, and filters by kind", async ({ page, browser }) => {
-  test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
   test.setTimeout(400_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -78,6 +77,7 @@ test("with nothing asked, waiting says so", async ({ page }) => {
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/connect/waiting`);
   await expect(page.getByText("Nobody is waiting")).toBeVisible();
+  await expect(page.locator('[data-slot="empty"] svg[data-illustration="emptyWaiting"]')).toBeVisible();
   await settleForAxe(page);
   await page.screenshot({ path: `${dir}/u07-waiting-empty-390.png` });
 });

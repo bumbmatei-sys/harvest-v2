@@ -30,6 +30,7 @@ const open: Record<string, string> = {
   "src/app/account/welcome/page.tsx": "the signed-in Home",
   "src/app/api/account/data/route.ts": "download my data",
   "src/app/api/account/delete/route.ts": "deleting the account",
+  "src/app/api/account/devices/route.ts": "the person's own signed-in devices, and signing them out",
   "src/app/api/account/email/route.ts": "changing the sign-in email",
   "src/app/api/account/home-prefs/route.ts": "which apps the person pinned",
   "src/app/api/account/first-steps/route.ts": "the account's own \"First steps\" card",

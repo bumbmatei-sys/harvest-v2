@@ -15,7 +15,7 @@ import { promotionalFlags, ruleTemplates, sym } from "@/lib/social/auto-dm-ui";
  */
 export function TemplatesPanel({ tenantId, rules }: { tenantId: string; rules: readonly AutoDmRuleView[] }) {
   const t = useTranslations("SocialAutoDm.templates"), labels = useRuleLabels(), base = `/workspaces/${tenantId}/social/auto-dm`;
-  if (rules.length === 0) return <EmptyState icon={FileCheck2} solid title={t("emptyTitle")} description={t("empty")} />;
+  if (rules.length === 0) return <EmptyState illustration="emptyReplies" icon={FileCheck2} solid title={t("emptyTitle")} description={t("empty")} />;
   return <section aria-label={t("title")} className="space-y-3" data-testid="templates-panel">
     <p className="text-sm text-muted-foreground">{t("lead")}</p>
     <ul className="space-y-3">{rules.flatMap((rule) => ruleTemplates(rule).map((item) => {

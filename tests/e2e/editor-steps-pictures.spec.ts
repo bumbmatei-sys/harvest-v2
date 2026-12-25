@@ -70,10 +70,9 @@ test("editor steps and member pages: what the design review asked for, on a phon
   await expect(page.locator("[data-slot=my-purchases] [data-slot=listing-card]")).toHaveCount(1);
   await picture(page, "purchases", 1440);
   await page.goto(`/products/${slug}`);
-  // The hero's button and the closing one both go to the files.
-  const download = page.locator("[data-slot=catalog-landing]").getByRole("link", { name: "Download", exact: true });
-  await expect(download).toHaveCount(2);
-  for (const link of await download.all()) await expect(link).toHaveAttribute("href", "#catalog-files");
+  // Someone who has it reads it from here: the files and "Read now".
+  await expect(page.locator("[data-product-page=owned]").getByRole("list", { name: "Files" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Read now" }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Get it now" })).toHaveCount(0);
   await picture(page, "download-owned", 1440);
 });
