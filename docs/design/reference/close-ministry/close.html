@@ -51,7 +51,19 @@
 .dk .bar2{display:flex;gap:10px;align-items:center;margin-bottom:14px}.dk .bar2 .fld{width:300px;min-height:42px;background:var(--card);box-shadow:var(--sh);border-radius:99px;font-size:15px}.dk .bar2 .chips{margin:0}.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.wk{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.wk .card{padding:0 0 4px}.wk h3{font-size:14px;color:var(--mu);font-weight:500;margin:0 4px 8px}.sh{padding:14px 14px 10px;position:relative}.sh+.sh{border-top:1px solid var(--bd)}.sh b{font-weight:600;display:block}.sh small{color:var(--mu);font-size:13.5px}.sh .ps{display:flex;margin-top:10px;align-items:center}.sh .ps .pa{width:32px;height:32px;font-size:12px;margin-right:-6px;box-shadow:0 0 0 2px var(--card)}.sh .tag{margin-left:auto}
 .st{padding:16px 18px}.st small{color:var(--mu)}.st h2{font-size:25px;letter-spacing:-.03em;margin-top:2px}.good{background:#e3efe6;color:#24613f}[data-theme=dark] .good{background:#1d3a2a;color:#a6dcbd}.sum3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}.co{width:150px;color:var(--mu);font-size:14.5px}
 .bub{max-width:270px;padding:11px 15px;border-radius:20px;background:var(--card);box-shadow:var(--sh);margin-bottom:10px;font-size:15.5px}.bub.me{margin-left:auto;background:var(--p);color:#fff;box-shadow:none}.nt{background:#fbf0d3;color:#5a4413;border-radius:18px;padding:12px 15px;margin:14px 0}.nt small{display:block;font-size:13px;opacity:.8;margin-bottom:3px}[data-theme=dark] .nt{background:#40361d;color:#f1dfac}
-.dk .am{width:84px}.dk .row .tag{min-width:86px;text-align:center}.dk .row .co{width:160px}</style></head><body><script>
+.dk .am{width:84px}.dk .row .tag{min-width:86px;text-align:center}.dk .row .co{width:160px}
+:root{--pc:#fff;--pl:#e2e8f0;--pm:#94a3b8;--pt:.13;--ps:.16}[data-theme=dark]{--pc:#f1f5f9;--pl:#cbd5e1;--pm:#64748b;--pt:.26;--ps:.45}
+.art{width:216px;height:202px;margin:0 auto;display:block}.art.sm{width:150px;height:140px}
+.wm{display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:16px;color:var(--fg)}.wm img{width:26px;height:26px;object-fit:contain}
+.ph .wm{position:absolute;top:26px;inset-inline:0}.ct h1{text-wrap:balance;margin-top:14px}.ct>p,.sub{text-wrap:pretty}
+.hd h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hd.w{grid-template-columns:52px 1fr 52px}
+.left{padding:16px 18px 18px;text-align:start;margin-bottom:18px}.left .top{display:flex;align-items:baseline;gap:7px}.left .top b{font-size:32px;letter-spacing:-.04em;line-height:1;font-weight:650}.left .top span{font-weight:500}.left .bar{height:10px;border-radius:9px;background:var(--pill);margin:14px 0 9px;overflow:hidden}.left .bar i{display:block;height:100%;border-radius:9px;background:var(--p)}.left .ends{display:flex;justify-content:space-between;color:var(--mu);font-size:13.5px}
+.tml{position:relative;padding-left:34px}.tml section{position:relative;padding-bottom:18px}.tml section:last-child{padding-bottom:0}.tml section::before{content:"";position:absolute;left:-23px;top:24px;bottom:-4px;width:2px;background:var(--bd);border-radius:2px}.tml section:last-child::before{display:none}.tml .dt{position:absolute;left:-32px;top:2px;width:20px;height:20px;border-radius:99px;display:grid;place-items:center;color:#fff}.tml .dt svg{width:12px;height:12px;stroke-width:2.6}.tml h3{font-size:16px;font-weight:600;letter-spacing:-.01em;margin-bottom:9px;display:flex;justify-content:space-between;align-items:baseline}.tml h3 span{font-weight:400;font-size:13.5px;color:var(--mu)}
+.tml .row{min-height:58px;padding:8px 13px}.tml .tl{width:36px;height:36px;border-radius:11px}.tml .row b{font-size:15.5px}.tml .row small{font-size:13px}
+.act{min-height:44px;padding:0 17px;border-radius:99px;display:grid;place-items:center;background:var(--soft);color:var(--softfg);font-weight:600;font-size:14.5px;white-space:nowrap}
+.act.dn{background:none;color:var(--ok);padding:0 6px;display:flex;gap:6px;align-items:center}.act.dn svg{width:17px}
+.dkp{width:1440px;height:900px;background:var(--bg);position:relative}.dkp .wm{position:absolute;left:32px;top:28px;font-size:17px}.dkp .bx{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;text-align:center}.dkp h1{font-size:30px;letter-spacing:-.035em;margin:14px 0 8px}.dkp .bx>p{color:var(--mu);margin-bottom:22px}
+</style></head><body><script>
 const q=new URLSearchParams(location.search),s=q.get("s")||"row";document.documentElement.dataset.theme=q.get("theme")||"light";
 const I=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const X=I('<path d="M18 6 6 18M6 6l12 12"/>'),BACK=I('<path d="M19 12H5m7-7-7 7 7 7"/>'),R=I('<path d="m9 18 6-6-6-6"/>'),BIN=I('<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>'),
@@ -65,44 +77,64 @@ const head=(t,sub)=>`<div class="hd"><span class="rd">${BACK}</span><h1>${t}${su
 const phone=(t,body,dock="")=>`<div class="ph">${head(t)}<div class="sheet">${body}</div>${dock?`<div class="dock">${dock}</div>`:""}</div>`;
 const drawer=(under,t,d)=>`<div class="ph">${under}<div class="dim"></div><div class="dr"><div class="dh"><h2>${t}</h2><i>${X}</i></div>${d}</div></div>`;
 const center=(icon,color,h,p,more)=>`<div class="ct"><span class="tl" style="width:64px;height:64px;border-radius:20px;margin:0 auto;background:${color}">${icon}</span><h1>${h}</h1><p>${p}</p>${more}</div>`;
-/* 1. The row, owner only */
+
+const IG=`<svg viewBox="0 0 24 24" style="width:21px;height:21px" fill="#fff"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg>`,OKI=I('<path d="m5 12 5 5 9-10"/>'),LOCK=I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>');
+const wm=t=>`<div class="wm"><img src="../../../../public/brand/harvest-wheat.png" alt="">${t||"Harvest"}</div>`;
+/* drawings: little pieces of the app, the approved style of 23 Dec */
+let k=0;const art=(color,f,sm)=>{const id="a"+(++k);return `<svg class="art${sm?" sm":""}" viewBox="0 0 160 150"><defs><filter id="${id}" x="0" y="0" width="160" height="150" filterUnits="userSpaceOnUse"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0f172a" style="flood-opacity:var(--ps)"/></filter></defs><rect x="10" y="18" width="140" height="116" rx="28" fill="${color}" style="opacity:var(--pt)"/>${f(g=>`<g filter="url(#${id})">${g}</g>`)}</svg>`};
+const rc=(x,y,w,h,r,f,o="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" style="fill:${f}" ${o}/>`,ci=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" style="fill:${f}"/>`;
+const C="var(--pc)",L="var(--pl)",M="var(--pm)";
+const pageCard=(s,col)=>rc(44,30,72,18,9,C,'opacity=".55"')+s(rc(32,39,82,80,10,C))+rc(39,46,68,24,6,"#e0e7ff")+`<path d="M44 70l13-13 9 9 12-15 19 19z" fill="#a5b4fc"/>`+ci(50,53,3.4,"#f59e0b")+ci(73,73,9,C)+ci(73,73,7,col)+rc(56,87,34,5,2.5,M)+rc(48,97,50,4,2,L)+rc(56,106,34,7,3.5,L);
+/* a page with a calendar that still has days left */
+const A_CLOSE=()=>art("#e11d48",s=>pageCard(s,"#94a3b8")+s(rc(92,72,46,46,10,C))+`<path d="M92 86v-4a10 10 0 0 1 10-10h26a10 10 0 0 1 10 10v4z" fill="#ef4444"/>`+[0,1,2,3].map(x=>[0,1].map(y=>ci(101+x*9.4,95+y*10,2.7,x+4*y<2?M:L)).join("")).join("")+`<circle cx="129.200" cy="105" r="5" fill="none" stroke="#ef4444" stroke-width="2"/>`);
+/* hourglass over the days */
+const A_WAIT=()=>art("#d97706",s=>rc(48,28,64,18,9,C,'opacity=".55"')+s(rc(46,34,68,66,12,C))+rc(62,42,36,5,2.5,"#d97706")+rc(62,87,36,5,2.5,"#d97706")+`<path d="M66 47h28c0 12-10 14-10 20s10 8 10 20H66c0-12 10-14 10-20s-10-8-10-20z" fill="#e0e7ff"/><path d="M71 53h18c-2 6-7 8-9 13-2-5-7-7-9-13z" fill="#f59e0b"/><path d="M67 87c1-7 7-9 13-11 6 2 12 4 13 11z" fill="#f59e0b"/>`+s(rc(30,106,100,18,9,C))+[0,1,2,3,4,5,6].map(i=>rc(39+i*12,112,8,6,3,i<2?"#d97706":L)).join(""));
+/* what stays the person's: Bible, note, heart */
+const A_YOURS=()=>art("#4f46e5",s=>rc(46,28,68,18,9,C,'opacity=".55"')+s(rc(28,42,58,72,10,"#4f46e5"))+rc(34,42,4,72,0,"rgba(255,255,255,.22)")+rc(58.500,58,5,28,2.5,"#fff")+rc(51,66,20,5,2.5,"#fff")+s(rc(78,36,54,46,10,C))+rc(87,46,28,5,2.5,M)+rc(87,56,36,4,2,L)+rc(87,64,30,4,2,L)+rc(87,72,20,4,2,"#a5b4fc")+s(rc(74,92,62,26,13,C))+`<path transform="translate(90 105.500) scale(.62)" d="M0 9 C-14 0 -10 -10 -4.500 -10 C-1.500 -10 0 -7.500 0 -6 C0 -7.500 1.500 -10 4.500 -10 C10 -10 14 0 0 9Z" fill="#ef4444"/>`+rc(103,100,24,4,2,M)+rc(103,107,16,4,2,L));
+/* open again */
+const A_OPEN=()=>art("#059669",s=>pageCard(s,"#2563eb")+rc(56,106,34,7,3.5,"#2563eb")+s(ci(118,92,17,C))+ci(118,92,12.5,"#059669")+`<path d="M112 92.500l4.200 4.200 8-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`);
+/* sign in again */
+const A_LOCK=()=>art("#2563eb",s=>rc(46,30,68,18,9,C,'opacity=".55"')+s(rc(40,38,80,82,12,C))+`<path d="M70 66v-6a10 10 0 0 1 20 0v6" fill="none" stroke="#94a3b8" stroke-width="4.500" stroke-linecap="round"/>`+rc(63,65,34,27,8,"#2563eb")+ci(80,76,3.4,"#fff")+rc(78.500,77,3,8,1.500,"#fff")+[0,1,2,3,4].map(i=>ci(62+i*9,105,2.8,i<3?M:L)).join(""));
+const headW=t=>head(t).replace('class="hd"','class="hd w"');
+const phoneW=(t,body,dock="")=>phone(t,body,dock).replace('class="hd"','class="hd w"');
 const zone=lb("Ownership")+card(row(tl(SWAP,"#c87a2c"),"Transfer ownership","",R))+lb("Before you go")+card(row(tl(DL,"#5b7fe8"),"Export ministry data","",R))+lb("Danger zone")+card(row(tl(BIN,RED),`<span class="red">Close this ministry</span>`,"Only you, the owner",R));
-/* 2. What happens */
-const what=lb("Stops today")+card(row(tl(GLOBE,"#5b7fe8"),"Your public pages","Website, give page, courses, communities")+row(tl(MAIL,"#c87a2c"),"Everything that sends","Newsletters, posts, reminders, ads")+row(tl(CAL,"#35a184"),"Events","Cancelled. People are told in the app")+row(tl(LINK,"#8a63c9"),"Connected accounts","Disconnected. Your plan ends"))+lb("Until January 24")+card(row(tl(BOOK,"#35a184"),"People keep their courses","And the downloads they already have"))+lb("Kept by law")+card(row(tl(PAPER,"#6b7280"),"Gifts and receipts","10 years")+row(tl(NO,"#6b7280"),"Who said stop","Coded, without names"));
-const note=`<p style="color:var(--mu);font-size:14px;margin:14px 4px 0">Posts already on other sites stay there. Other owners and admins are told.</p>`;
-/* 3. Confirm */
-const again=`<p class="sub">First, sign in again. It keeps a shared or forgotten device from closing your ministry.</p>${btn("Sign in again","dark")}<div style="height:10px"></div>${btn("Cancel","q")}`;
-const typed=(word,action)=>`<span class="fl" style="margin-top:0">Type <b>Grace Church</b> to confirm</span><div class="fld f"><span class="v">${word}</span></div><div style="height:16px"></div>${action}<div style="height:10px"></div>${btn("Cancel","q")}`;
-const confirm=`<p class="sub">It closes today and is erased on January 24. Until then you can keep it.</p>`+typed("Grace Church",redBtn("Close this ministry"));
-/* 4. While closing, the owner */
-const closingBody=center(CLOCK,RED,"Closes for good on January 24","Grace Church is closed to everyone. Nothing is erased yet.",btn("Keep this ministry","main")+`<div style="height:10px"></div>`+btn("Switch ministry","q"));
-/* 5. A member */
-const memberBody=center(CLOCK,"#6b7280","Grace Church is closing","It closes for good on January 24. Your account, Bible, notes and prayers stay yours.",btn("Your courses and downloads","main")+`<div style="height:10px"></div>`+btn("Go to my home","q"));
-/* 6. After keeping it */
-const putBack=`<span class="tag p">Put back</span>`,linkAgain=`<span class="tag p">Link again</span>`;
-const after=`<p class="sub" style="margin:0 10px 6px">Your pages are back as they were. Messages cancelled while closed stay cancelled.</p>`+lb("Cancelled events")+card(row(tl(CAL,"#35a184"),"Sunday service","December 28, 10:00 AM",putBack)+row(tl(CAL,"#35a184"),"Youth night","January 2, 7:00 PM",putBack))+lb("Connected accounts")+card(row(tl(MAIL,"#5b7fe8"),"Church email","",linkAgain)+row(tl(HEART,"#c87a2c"),"Instagram","",linkAgain));
-/* computer */
-const nav=(on)=>`<div class="nv"><div class="who">Grace Church</div><div class="sr">Search</div><div class="cr">+ Create</div>${["Home","Connect","Inbox","Publish","Manage","Discover"].map(a=>`<a>${a}</a>`).join("")}</div>`;
+const sec=(i,c,t,d,b)=>`<section><span class="dt" style="background:${c}">${i}</span><h3>${t}<span>${d}</span></h3>${card(b)}</section>`;
+const s1=sec(NO,RED,"Stops today","December 25",row(tl(GLOBE,"#5b7fe8"),"Your public pages","Website, courses, communities")+row(tl(MAIL,"#c87a2c"),"Everything that sends","Newsletters, posts, reminders, ads")+row(tl(CAL,"#35a184"),"Events","Cancelled. People are told in the app")+row(tl(LINK,"#8a63c9"),"Connected accounts","Disconnected. Your plan ends"));
+const s2=sec(CLOCK,"#c87a2c","You can change your mind","30 days",row(tl(BOOK,"#35a184"),"People keep their courses","And the downloads they already have"));
+const s3=sec(BIN,"#6b7280","Erased for good","January 24",row(tl(PAPER,"#6b7280"),"Gifts and receipts","Kept 10 years")+row(tl(NO,"#6b7280"),"People who said no to emails","Kept as a code, without names"));
+const note=`<p style="color:var(--mu);font-size:13.5px;margin:14px 4px 0;text-align:center">Posts already on other sites stay there.<br>Other owners and admins are told.</p>`;
+const what=`<div class="tml">${s1+s2+s3}</div>`;
+const again=`<div style="margin-top:-8px">${art?A_LOCK().replace('class="art"','class="art sm"'):""}</div><p class="sub" style="margin-top:8px">First, sign in again, so nobody else can close it from your device.</p>${btn("Sign in again","dark")}<div style="height:10px"></div>${btn("Cancel","q")}`;
+const confirm=`<div style="margin-top:-8px">${A_CLOSE().replace('class="art"','class="art sm"')}</div><p class="sub" style="margin-top:8px">It closes today. Until January 24 you can still change your mind.</p><span class="fl" style="margin-top:0">Type <b>Grace Church</b> to confirm</span><div class="fld f"><span class="v">Grace Church</span></div><div style="height:16px"></div>${redBtn("Close this ministry")}<div style="height:10px"></div>${btn("Cancel","q")}`;
+const left=`<div class="card left"><div class="top"><b>27</b><span>days left to change your mind</span></div><div class="bar"><i style="width:90%"></i></div><div class="ends"><span>Closed December 25</span><span>Erased January 24</span></div></div>`;
+const gap='<div style="height:10px"></div>';
+const closingIn=`${A_WAIT()}<h1>Grace Church is closed</h1><p>Nothing is erased yet.</p>${left}${btn("Keep this ministry","main")}${gap}${btn("Switch ministry","q")}`;
+const memberIn=`${A_YOURS()}<h1>Grace Church is closing</h1><p>On January 24 it closes for good. Your account, Bible, notes and prayers stay yours.</p>${btn("Your courses and downloads","main")}${gap}${btn("Go to my home","q")}`;
+const full=b=>`<div class="ph">${`<div class="ct" style="padding-top:40px">${b}</div>`}${wm()}</div>`;
+const wide=b=>`<div class="dkp">${wm()}<div class="bx">${b}</div></div>`;
+const act=t=>`<span class="act">${t}</span>`,dn=t=>`<span class="act dn">${OKI}${t}</span>`;
+const lists=lb("Cancelled events")+card(row(tl(CAL,"#35a184"),"Sunday service","December 28, 10:00 AM",dn("Back"))+row(tl(CAL,"#35a184"),"Youth night","January 2, 7:00 PM",act("Put back")))+lb("Connected accounts")+card(row(tl(MAIL,"#5b7fe8"),"Church email","",act("Link again"))+row(`<span class="tl" style="background:linear-gradient(45deg,#feda75,#fa7e1e 28%,#d62976 55%,#962fbf 80%,#4f5bd5)">${IG}</span>`,"Instagram","",act("Link again")));
+const hello=`<div style="text-align:center;margin-top:-4px">${A_OPEN().replace('class="art"','class="art sm"')}<h2 style="font-size:23px;letter-spacing:-.03em;margin-top:6px">Welcome back</h2><p style="color:var(--mu);margin-top:4px;text-wrap:balance">Your pages are open again. Cancelled messages stay cancelled.</p></div>`;
+const nav=(on)=>`<div class="nv"><div class="who"><img src="../../../../public/brand/harvest-wheat.png" alt="" style="background:none;padding:0">Grace Church</div><div class="sr">Search</div><div class="cr">+ Create</div>${["Home","Connect","Inbox","Publish","Manage","Discover"].map(a=>`<a>${a}</a>`).join("")}</div>`;
 const desk=(body,over="")=>`<div class="dk" style="position:relative">${nav()}<div class="mn">${body}</div>${over}</div>`;
 const settingsUnder=`<div class="cr1">Grace Church</div><div class="tt"><h1>Home</h1></div>`;
-const win=(t,b,w=520)=>`<div class="dim"></div><div class="win" style="width:${w}px;max-height:860px;overflow:hidden"><div class="dh"><h2>${t}</h2><i>${X}</i></div>${b}</div>`;
-const page=b=>`<div class="ct" style="height:900px;width:1440px;background:var(--bg)"><div style="width:420px;margin:0 auto">${b}</div></div>`;
-const inner=h=>h.replace('class="ct"','class="ct" style="height:auto;padding:0;background:none"');
+const win=(t,b,w=520)=>`<div class="dim"></div><div class="win" style="width:${w}px;max-height:880px;overflow:hidden"><div class="dh"><h2>${t}</h2><i>${X}</i></div>${b}</div>`;
+const under=headW("Close this ministry")+`<div class="sheet">${what}</div>`;
 const S={
- row:()=>phone("Data and danger zone",zone),
- what:()=>phone("Close this ministry",`<div style="margin-top:-18px">${what}${note}</div>`,btn("Continue","dark")),
- again:()=>drawer(head("Close this ministry")+`<div class="sheet">${what}</div>`,"Close this ministry",again),
- confirm:()=>drawer(head("Close this ministry")+`<div class="sheet">${what}</div>`,"Close this ministry",confirm),
- closing:()=>`<div class="ph">${closingBody}</div>`,
- keep:()=>drawer(closingBody,"Keep this ministry",`<p class="sub">It opens again today. Signing in again comes first, as when closing.</p>`+typed("Grace Church",btn("Keep this ministry","main"))),
- member:()=>`<div class="ph">${memberBody}</div>`,
- kept:()=>phone("Grace Church is open",after,btn("Done","dark")),
+ row:()=>phoneW("Data and danger zone",zone),
+ what:()=>`<div class="ph" style="height:900px">${headW("Close this ministry")}<div class="sheet">${what}${note}</div><div class="dock">${btn("Continue","dark")}</div></div>`,
+ again:()=>drawer(under,"Close this ministry",again),
+ confirm:()=>drawer(under,"Close this ministry",confirm),
+ closing:()=>full(closingIn),
+ keep:()=>drawer(full(closingIn),"Keep this ministry",`<div style="margin-top:-8px">${A_OPEN().replace('class="art"','class="art sm"')}</div><p class="sub" style="margin-top:8px">It opens again today. Just sign in once more.</p>${btn("Sign in and keep it","main")}${gap}${btn("Cancel","q")}`),
+ member:()=>full(memberIn),
+ kept:()=>phoneW("Grace Church",hello+lists,btn("Done","dark")),
  drow:()=>desk(settingsUnder,win("Data and danger zone",zone)),
- dwhat:()=>desk(settingsUnder,win("Close this ministry",`<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:-14px"><div>${what.split(lb("Until January 24"))[0]}</div><div>${lb("Until January 24")+what.split(lb("Until January 24"))[1]}${note}</div></div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">${btn("Cancel","q","min-height:44px;padding:0 22px")}${btn("Continue","dark","min-height:44px;padding:0 22px")}</div>`,900)),
+ dwhat:()=>desk(settingsUnder,win("Close this ministry",`<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 26px"><div class="tml">${s1}</div><div class="tml">${s2+s3}</div></div>${note}<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">${btn("Cancel","q","min-height:44px;padding:0 22px")}${btn("Continue","dark","min-height:44px;padding:0 22px")}</div>`,940)),
  dconfirm:()=>desk(settingsUnder,win("Close this ministry",confirm,470)),
- dclosing:()=>page(inner(closingBody)),
- dmember:()=>page(inner(memberBody)),
- dkept:()=>desk(`<div class="cr1">Grace Church</div><div class="tt"><h1>Grace Church is open</h1>${btn("Done","dark","min-height:42px;padding:0 22px")}</div><div style="max-width:760px">${after.replace('class="sub" style="margin:0 10px 6px"','class="sub" style="text-align:start;margin:0 4px 6px"')}</div>`)
+ dclosing:()=>wide(closingIn),
+ dmember:()=>wide(memberIn),
+ dkept:()=>desk(settingsUnder,win("Grace Church",hello+lists+`<div style="height:18px"></div>`+btn("Done","dark"),520))
 };
 document.body.innerHTML=S[s]();
 </script></body></html>
