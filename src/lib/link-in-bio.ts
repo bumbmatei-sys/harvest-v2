@@ -1,3 +1,4 @@
+import type { SeriesFrequency } from "./event-series";
 import { addressLine } from "./directions";
 import { z } from "zod";
 import type { GivingPublicMethod } from "./ways-to-give";
@@ -7,7 +8,7 @@ import { validVideo, videoProviders, type LessonVideo } from "./lesson-video";
 // Link in bio: one public page per ministry (docs/plans/link-in-bio.md). Everything here is pure: the draft definition, its limits, the handle rules and the
 // projection the public page and the owner's live preview share. Nothing here reads or stores anything.
 
-export const bioLimits = { /** "Choose" lists this many of the newest articles; search finds the others. */ articleChoices: 12, blocks: 20, socials: 8, name: 100, bio: 500, label: 80, url: 2048, eventTitle: 100, eventWhen: 60, messageTitle: 60,
+export const bioLimits = { /** "Choose" lists this many of the newest ones; search finds the others. */ pickChoices: 12, blocks: 20, socials: 8, name: 100, bio: 500, label: 80, url: 2048, eventTitle: 100, eventWhen: 60, messageTitle: 60,
   subtitle: 80, details: 8, detailValue: 100, senderName: 100, senderEmail: 254, messageBody: 2000, tabs: 6, tabLabel: 24, bioLine: 160,
   catalogItems: 6, fileItems: 10, videoTitle: 100, address: 240, testimonials: 6, quote: 400, personName: 80, phone: 24,
   galleryPhotos: 12, galleryFiles: 60, textBody: 600 } as const;
@@ -111,6 +112,9 @@ export const bioPr3BlockSchemas = [
   // Articles (founder drawings, 24 Dec): the newest three published articles, or up to three chosen ones in the owner's order, with "See all".
   z.object({ type: z.literal("articles"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), mode: z.enum(["latest", "chosen"]),
     slugs: z.array(z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/)).max(3), seeAll: z.boolean() }).strict(),
+  // Events (founder drawings, 24 Dec): the next three listed events, or up to three chosen ones in the owner's order, with "See all".
+  z.object({ type: z.literal("events"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), mode: z.enum(["latest", "chosen"]),
+    slugs: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80)).max(3), seeAll: z.boolean() }).strict(),
   z.object({ type: z.literal("countdown"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.label), at: z.iso.datetime({ offset: true }), url: z.union([z.literal(""), httpsUrl]) }).strict(),
 ] as const;
 export const bioBlockSchema = z.discriminatedUnion("type", [
@@ -297,6 +301,7 @@ export type BioViewBlock =
   | { type: "countdown"; id: string; title: string; at: string; url: string }
   /** `blog` is the address of the ministry's article pages; `seeAll` is true only where there is more to see than the block shows. */
   | { type: "articles"; id: string; title: string; blog: string; seeAll: boolean; posts: BioArticle[] }
+  | { type: "events"; id: string; title: string; seeAll: boolean; events: BioEventCard[] }
   | { type: "about"; id: string; title: string; text: string; denomination: string }
   | { type: "services"; id: string; title: string; groups: { place: string; times: string[]; services: BioPlace["services"] }[] }
   | { type: "locations"; id: string; title: string; places: BioPlace[] }
@@ -341,6 +346,8 @@ export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefine
     .filter((group) => group.times.length > 0 || group.services.length > 0);
   return groups.length ? [{ type: "services", ...head, groups }] : [];
 }
+/** A listed event as the page shows it: its public address, when and where. `cover` only when a visitor may see its picture. */
+export type BioEventCard = { slug: string; title: string; startsAt: string; timeZone: string; online: boolean; location: string | null; cover?: boolean; /** A repeating event: how it repeats, said in place of where. */ repeats?: SeriesFrequency; /** Other dates of the same series that were chosen or are over: they now stand for this one. */ was?: string[] };
 /** A product or course as the public page shows it: only fields its own public page shows. */
 export type BioCatalogCard = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string };
 

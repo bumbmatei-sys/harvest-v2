@@ -420,6 +420,8 @@ const tablesWithoutClassifiedUserColumns = [
   "social_auto_dm_jobs",
   "social_inbox_hours",
   "social_inbox_saved_replies",
+  // A removed ministry account still to be taken off the network: no person in it.
+  "social_releases",
   "social_webhook_events",
   "webhook_resource_states",
   // Licensed reference text and edition metadata have no account relationship.

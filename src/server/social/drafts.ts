@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { removedAccounts } from "./removed-accounts";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
@@ -141,9 +142,11 @@ export function changeDraft(db: Database, user: string, workspace: string, id: s
     const retryDrafts: { deliveryId: string; draftId: string }[] = [];
     if (input.action === "duplicate" || input.action === "editAfterAttempt") {
       if (input.action === "editAfterAttempt" && !children.some(child => child.firstAttemptAt)) throw publishConflict("NO_ATTEMPT");
-      const document = input.action === "duplicate" ? draft.document : input.document ?? {
-        ...draft.document,
-        connectionIds: draft.document.connectionIds.filter(connectionId =>
+      const removed = await removedAccounts(tx, tenant);
+      const kept = { ...draft.document, connectionIds: draft.document.connectionIds.filter(connectionId => !removed.has(connectionId)) };
+      const document = input.action === "duplicate" ? kept : input.document ?? {
+        ...kept,
+        connectionIds: kept.connectionIds.filter(connectionId =>
           !children.some(child => child.connectionId === connectionId && (child.status === "published" || child.status === "publishing" || child.status === "unknown"))),
       };
       const { previews } = await inspectComposer(tx, tenant, document);
@@ -203,13 +206,18 @@ export function changeDraft(db: Database, user: string, workspace: string, id: s
         version: post.version + 1, updatedAt: sql`now()` }).where(and(eq(socialPosts.tenantId, tenant), eq(socialPosts.id, post.id)));
       await tx.update(socialDrafts).set(version(draft)).where(draftKey(tenant, id));
     } else {
+      let document = draft.document;
       if (input.action === "move") {
-        if (draft.status !== "submitted" || !children.length ||
-          children.some(child => child.status !== "scheduled" || child.firstAttemptAt)) throw publishConflict("DELIVERY_ALREADY_ATTEMPTED");
+        // A removed account and its cancelled delivery are left out: the rest of the post can still be moved as a whole.
+        const removed = await removedAccounts(tx, tenant);
+        const waiting = children.filter(child => !(child.status === "cancelled" && removed.has(child.connectionId)));
+        if (draft.status !== "submitted" || !waiting.length ||
+          waiting.some(child => child.status !== "scheduled" || child.firstAttemptAt)) throw publishConflict("DELIVERY_ALREADY_ATTEMPTED");
+        document = { ...document, connectionIds: document.connectionIds.filter(connectionId => !removed.has(connectionId)) };
       } else if (draft.status !== "draft") {
         throw publishConflict("DRAFT_ALREADY_SUBMITTED");
       }
-      const { previews } = await inspectComposer(tx, tenant, draft.document);
+      const { previews } = await inspectComposer(tx, tenant, document);
       requireReady(previews);
       if (input.action === "review") {
         const reviewToken = randomBytes(32).toString("base64url");

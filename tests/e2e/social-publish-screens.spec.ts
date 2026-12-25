@@ -152,15 +152,26 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   }
   expect((await page.request.post(`${api}/schedules`, { headers: { origin }, data: { name: "Ministry schedule", timezone: "UTC", slots: [0, 1, 2, 3, 4, 5, 6].flatMap((day) => [{ day, time: "09:00" }, { day, time: "17:30" }]) } })).status()).toBe(201);
   await page.reload();
-  await expect(page.getByTestId("account-card")).toHaveCount(5);
-  const instagramCard = page.locator('[data-testid="account-card"][data-platform="instagram"]');
-  await expect(instagramCard.getByText("Not checked")).toBeVisible();
-  await expect(instagramCard.getByRole("listitem").filter({ hasText: "First comment" })).toHaveAttribute("data-level", "supported");
-  await expect(page.locator('[data-testid="account-card"][data-platform="telegram"]').getByRole("listitem").filter({ hasText: "First comment" })).toHaveAttribute("data-level", "unavailable");
-  await instagramCard.getByRole("button", { name: "Check health" }).click();
-  await expect(page.getByText("Account updated").first()).toBeVisible();
-  await expect(instagramCard.getByText("Healthy")).toBeVisible();
-  await audit(page, "accounts", { ready: async () => { await expect(page.getByTestId("account-card")).toHaveCount(5); await expect(page.getByTestId("marker-legend")).toBeVisible(); } });
+  const rows = page.getByTestId("accounts-list").locator("[data-account]");
+  await expect(rows).toHaveCount(5);
+  const panel = page.locator("[data-account-panel]"), card = page.getByTestId("account-card");
+  const openRow = async (platform: string) => { await page.getByTestId("accounts-list").getByRole("button").filter({ has: page.locator(`[data-account="${platform}"]`) }).click(); await expect(card).toHaveAttribute("data-platform", platform); };
+  await openRow("instagram");
+  await expect(card.getByTestId("account-status")).toHaveText("Not checked yet");
+  await expect(card.getByText("First comment", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Check again" }).click();
+  await expect(card.getByTestId("account-status")).toHaveText("Working");
+  await card.getByRole("switch").click();
+  await expect(card.getByTestId("account-status")).toHaveText("Not used for posting");
+  await card.getByRole("switch").click();
+  await expect(card.getByTestId("account-status")).toHaveText("Working");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  // What a network does not allow is not listed.
+  await openRow("telegram");
+  await expect(card.getByText("First comment", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await audit(page, "accounts", { ready: async () => { await expect(rows).toHaveCount(5); } });
 
   // ---- Sidebar: the Social media group (Public mode) and Social accounts in the Settings pop-up ----------------------------------------
   const sidebar = page.getByRole("complementary", { name: "Ministry sidebar" });

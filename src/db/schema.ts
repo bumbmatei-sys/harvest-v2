@@ -4786,13 +4786,25 @@ export const socialApprovals = pgTable("social_approvals", {
 ]);
 export const socialApprovalNotices = pgTable("social_approval_notices", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), recipientUserId: text("recipient_user_id").notNull().references(() => users.id),
-  approvalId: uuid("approval_id").notNull(), kind: text("kind").$type<"requested" | "approved" | "rejected">().notNull(), readAt: timestamp("read_at", { withTimezone: true }),
+  /** Null only for `release_failed` (0368): a disconnected account the provider never confirmed. */
+  approvalId: uuid("approval_id"), kind: text("kind").$type<"requested" | "approved" | "rejected" | "release_failed">().notNull(), readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ name: "social_approval_notices_approval_fk", columns: [t.tenantId, t.approvalId], foreignColumns: [socialApprovals.tenantId, socialApprovals.id] }),
   index("social_approval_notices_inbox_idx").on(t.tenantId, t.recipientUserId, t.readAt, t.createdAt),
-  check("social_approval_notices_kind", sql`${t.kind} in ('requested','approved','rejected')`),
+  check("social_approval_notices_kind", sql`${t.kind} in ('requested','approved','rejected','release_failed') and (${t.kind} = 'release_failed') = (${t.approvalId} is null)`),
 ]);
+/**
+ * 0368: an account disconnected here that the provider has not confirmed yet. The database writes a row when a connection is revoked; the posting
+ * worker removes the account at the provider and deletes the row. Waits grow with each try; after the last one owners and admins are told.
+ */
+export const socialReleases = pgTable("social_releases", {
+  id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  connectionId: uuid("connection_id").notNull(), provider: text("provider").notNull(), externalAccountRef: text("external_account_ref").notNull(),
+  credentialEnvelope: jsonb("credential_envelope").$type<Record<string, unknown>>().notNull(),
+  tries: integer("tries").notNull().default(0), nextTryAt: timestamp("next_try_at", { withTimezone: true }).notNull().defaultNow(),
+  gaveUpAt: timestamp("gave_up_at", { withTimezone: true }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("social_releases_account_idx").on(t.provider, t.externalAccountRef), index("social_releases_due_idx").on(t.nextTryAt)]);
 // Discover controls (0100): owner metadata and the platform review state, one row per listed-or-requested resource. A community's opt-in stays its canonical column;
 // a course or product has no such column, so its opt-in lives here. Owners can request and withdraw; only the platform functions approve, reject, suspend or reinstate.
 export const discoverControls = pgTable("discover_controls", {

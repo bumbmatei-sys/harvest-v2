@@ -97,15 +97,22 @@ export function SecurityPanel({ shell, onOpen }: { shell: SettingsShell; onOpen:
 export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; screen: string | null; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog"), tenant = shell.tenantId;
   if (!tenant) return null;
+  /** Where a module's row leads for this viewer, or null while there is nothing there yet. */
+  const leads = ([, target]: ModuleRow): { kind: "open"; onSelect: () => void } | { kind: "link"; href: string } | null => {
+    if (target?.startsWith("open:")) return { kind: "open", onSelect: () => onOpen(target.slice(5)) };
+    const entry = target?.startsWith("nav:") ? navEntries.find((item) => item.id === target.slice(4)) : undefined;
+    if (entry && visibleTo(entry, shell.role, shell.audience, shell.features)) return { kind: "link", href: `/workspaces/${tenant}${entry.path}` };
+    // Organizations switched off: the switch that brings them back.
+    if (target === "nav:companies" && shell.features.includes("organizationsOff") && (shell.role === "owner" || shell.role === "admin")) return { kind: "open", onSelect: () => onOpen("ministry/general") };
+    if (target === "inbox" && can(shell.role ?? "", "social:inbox") && shell.features.includes("social")) return { kind: "link", href: `/workspaces/${tenant}/social/inbox?view=settings` };
+    if (target === "schedules" && can(shell.role ?? "", "social:schedule") && shell.features.includes("social")) return { kind: "link", href: `/workspaces/${tenant}/social/planner?schedules=1` };
+    return null;
+  };
   const open = settingsModules.find((module) => module.id === screen);
   if (open) {
-    const row = ([id, target]: ModuleRow): SettingsListRow => {
-      const base = { id, icon: open.icon, label: t(`moduleRows.${id}`) };
-      if (target?.startsWith("open:")) return { ...base, kind: "open", onSelect: () => onOpen(target.slice(5)) };
-      const entry = target?.startsWith("nav:") ? navEntries.find((item) => item.id === target.slice(4)) : undefined;
-      if (entry && visibleTo(entry, shell.role, shell.audience, shell.features)) return { ...base, kind: "link", href: `/workspaces/${tenant}${entry.path}` };
-      if (target === "inbox" && can(shell.role ?? "", "social:inbox") && shell.features.includes("social")) return { ...base, kind: "link", href: `/workspaces/${tenant}/social/inbox?view=settings` };
-      return { id: `soon-${id}`, kind: "value", icon: open.icon, label: base.label, value: t("comingSoon") };
+    const row = (entry: ModuleRow): SettingsListRow => {
+      const [id] = entry, base = { id, icon: open.icon, label: t(`moduleRows.${id}`) }, to = leads(entry);
+      return to ? { ...base, ...to } : { id: `soon-${id}`, kind: "value", icon: open.icon, label: base.label, value: t("comingSoon") };
     };
     return <div className="max-w-xl" data-settings-screen={`modules/${open.id}`}>
       <SettingsList groups={[rows("links", open.rows.map(row), t("panels.modulePreferences", { module: t(`screens.modules/${open.id as "crm"}`) })), ...(open.more ? [rows(open.more[0], open.more[1].map(row), t(`panels.moduleGroups.${open.more[0] as "more"}`))] : [])]} /></div>;

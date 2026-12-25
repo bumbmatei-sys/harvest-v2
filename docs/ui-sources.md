@@ -1751,7 +1751,7 @@ Kit items (approved 17 Dec 2026 under the kit item approval gate; registry JSON 
 | --- | --- | --- | --- |
 | `kpi-card2` | removed 24 Dec 2026 (was `src/components/plan/usage-meter.tsx`) | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
 | `pricing15` | removed 24 Dec 2026 (was `src/components/plan/plan-cards.tsx`) | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
-| `dashboard-dropdown6` | `src/components/plan/plan-usage-menu.tsx` | Only the plan usage line and its upgrade action (a disabled menu item, Coming soon) in the owner's account menu | 4 of 34 (11%) |
+| `dashboard-dropdown6` | removed 25 Dec 2026 (was `src/components/plan/plan-usage-menu.tsx`) | The owner's menu line it served is now the account menu's own plan row and Upgrade | 4 of 34 (11%) |
 | `dashboard-modal10` | `src/components/plan/plan-limit-dialog.tsx` (also `src/components/events/check-in/conflict-dialog.tsx`, approved 9 Dec 2026) | "Limit reached" for a plan-limit refusal; See plans for owners | 8 of 27 (29%) |
 
 Reuse, no new kit item: the settings list rows (`SettingsList`, list-block2 family) for the phone plan and usage rows and plan detail; the shared Card (shadow-soft), Badge, Button, Tabs, Dialog, Skeleton and Alert; the settings pop-up's section list (`src/lib/settings-sections.ts`, section `plan`, owner only).
@@ -2213,6 +2213,10 @@ Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`:
 `src/components/onboarding/art.ts` and `step-picture.tsx`: the founder's approved drawings (`docs/design/reference/onboarding-new/ministry-final` and `personal-final`), ported from their `draw.cjs` with types added. No kit code. `tests/unit/onboarding-art.test.ts` compares every picture with the drawing pages. The pictures keep their own colours in both themes (dark only dims the landscape), so this one file is exempt from the colour guard. The social network marks are the path data the drawings read from `pl.txt`.
 
 The plan page (`src/components/onboarding/plan-step.tsx`, founder's yes on 24 Dec 2026): look, plan names (Free, Starter, Pro, Max) and the four pictures (`public/onboarding/plan-*.webp`, the drawing's files unchanged) from `docs/design/reference/onboarding-new/plan-page`. No kit code. Figures come from `src/lib/plan-catalog.ts`. "Tell me when it opens" waits for the table that stores it; no dead button.
+
+## Events block and public event list (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-events.tsx`, `event-block-fields.tsx`, `public-ministry/event-list.tsx`, and `pick-block-fields.tsx` (the "latest or choose" controls the Articles block already had, now shared). No kit item installed. The drawing's "Going" button is not used: the whole card opens the event, where answering already works.
 
 Pricing screens (founder approval of 24 Dec 2026, `docs/design/reference/pricing`): the onboarding plan page and Settings > Plan and usage (`src/components/plan/plan-panel.tsx`, `plan-price.tsx`, `plan-lines.ts`) use the installed shadcn Card, Button, Badge, Progress and ToggleGroup. No kit code.
 

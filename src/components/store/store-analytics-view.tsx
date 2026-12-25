@@ -1,6 +1,7 @@
 /** Harvest-owned composition of approved kit-derived parts (Harvest Mobile M8, approved 10 Dec 2026): stat-card12 (PhoneStatPair), chart69 (PhoneViewsChart) and list-block5 (StoreTopItems). No kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
 import { useFormatter, useTranslations } from "next-intl";
+import { ChartColumn } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneStatPair, type PhoneStat } from "@/components/social/phone/phone-stat-pair";
 import { PhoneViewsChart } from "@/components/charts/lazy-charts";
@@ -25,9 +26,11 @@ export function StoreAnalyticsView({ tenantId, report }: { tenantId: string; rep
   const withheld = summary.enrolments === null || summary.joins === null || !plotted;
   const range = `${format.dateTime(new Date(`${report.from}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric" })} – ${format.dateTime(new Date(`${report.through}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })}`;
   return <div className="space-y-4" data-store-analytics="">
-    <p className="text-xs text-muted-foreground" data-store-range="">{t("rangeDates", { range: t("range"), dates: range })}{withheld && <span className="block" data-store-withheld="">{t("withheld")}</span>}</p>
+    <p className="text-xs text-muted-foreground" data-store-range="">{t("rangeDates", { range: t("range"), dates: range })}{withheld && plotted && <span className="block" data-store-withheld="">{t("withheld")}</span>}</p>
     <PhoneStatPair stats={[stat("enrolments", summary.enrolments, "var(--chart-1)"), stat("joins", summary.joins, "var(--chart-2)")]} format={(value) => format.number(value)} periodLabel={t("range")} />
-    <PhoneViewsChart title={t("perDay")} points={points} timezone="UTC" unavailableLabel={t("missing")} />
+    {/* With too few people there is no line to draw: say why instead of showing an empty chart. Nothing at all yet is said below. */}
+    {plotted ? <PhoneViewsChart title={t("perDay")} points={points} timezone="UTC" unavailableLabel={t("missing")} />
+      : summary.top.length > 0 && <div data-store-withheld=""><EmptyState icon={ChartColumn} title={t("withheld")} headingLevel={2} size="compact" /></div>}
     {summary.top.length
       ? <StoreTopItems title={t("top")} description={t("topRange")} items={summary.top.map((item) => ({ id: item.id, title: item.title, kind: item.kind, kindLabel: t(`kinds.${item.kind}`),
         value: item.count === null ? t("hidden") : format.number(item.count),

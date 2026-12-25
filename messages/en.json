@@ -180,6 +180,7 @@
     "ministrySettings": "Ministry settings",
     "communities": "Communities",
     "followUp": "Follow-up",
+    "waiting": "Waiting",
     "connect": "Connect",
     "qrAndLinks": "QR codes and links",
     "responses": "Responses",
@@ -990,8 +991,6 @@
       "mb": "{value} MB"
     },
     "menu": {
-      "line": "{plan} · {used} of {limit} {meter}",
-      "lineUnlimited": "{plan} · {used} {meter}",
       "unavailable": "Plan unavailable"
     },
     "dialog": {
@@ -2897,8 +2896,6 @@
     "owner": "Owner",
     "mission": "Goal or mission",
     "notSet": "Not set",
-    "dashboardTitle": "Your project starts here",
-    "dashboardDescription": "This dashboard is ready for project planning. Setup and tools will arrive in later releases.",
     "draftNote": "This project is a private, unpublished draft.",
     "you": "You",
     "workspaceMember": "A ministry member",
@@ -3214,7 +3211,7 @@
     "phoneUnavailable": "Email is supported in this test slice. Phone contact needs a separate reviewed consent contract.",
     "adminNotice": "Test forms accept synthetic details only. Real visitor response collection remains disabled.",
     "retryHelp": "Your submitted details are kept for a safe retry. Keep this recovery code if the outcome is uncertain. If the form changed or expired, reload to start a new request.",
-    "connectionBody": "Choose an optional next step with the choices in the test form, or continue with free resources. Each choice is separate.",
+    "connectionBody": "Choose an optional next step in the form, or continue with free resources. Each choice is separate.",
     "rightsInvalid": "Check the private recovery code and selected action.",
     "draftVersion": "{name} (draft)"
   },
@@ -5593,6 +5590,7 @@
     "seatsLeft": "{count, plural, one {# seat left} other {# seats left}}",
     "seatsTotal": "{count, plural, one {# seat} other {# seats}}",
     "when": "When",
+    "where": "Where",
     "seats": "Seats",
     "about": "About",
     "yourResponse": "Your response",
@@ -6171,19 +6169,8 @@
       "unavailable": "Unavailable",
       "loadFailed": "Could not load accounts.",
       "retry": "Try again",
-      "available": "Available",
-      "health": {
-        "healthy": "Healthy",
-        "degraded": "Degraded",
-        "failing": "Failing",
-        "unknown": "Not checked"
-      },
       "checked": "Checked {time}",
-      "capabilities": "What this account can do",
-      "enabled": "Enable {name}",
-      "enabledLabel": "Enabled",
-      "checkHealth": "Check health",
-      "updated": "Account updated",
+      "capabilities": "What it can do",
       "addTest": "Add test account",
       "addTestLead": "Adds a synthetic account that never sends anything.",
       "platform": "Platform",
@@ -6193,7 +6180,17 @@
       "addFailed": "Could not add the account.",
       "unavailableState": "Unavailable",
       "notAvailableBody": "Publishing is not available for your account right now.",
-      "subtitle": "The accounts this ministry has connected."
+      "subtitle": "The accounts this ministry has connected.",
+      "connect": "Connect an account",
+      "needsAttention": "Needs attention",
+      "off": "Not used for posting",
+      "working": "Working",
+      "notChecked": "Not checked yet",
+      "use": "Use for posting",
+      "checkAgain": "Check again",
+      "disconnect": "Disconnect",
+      "disconnectTitle": "Disconnect {name}?",
+      "disconnectBody": "{count, plural, =0 {No scheduled posts use it.} one {# scheduled post uses it and loses only this account. If no account is left, it becomes a draft.} other {# scheduled posts use it and lose only this account. A post with no account left becomes a draft.}} You can connect it again later."
     },
     "capabilities": {
       "post": "Post",
@@ -10001,7 +9998,6 @@
     "shareExport": "Share / Export",
     "shareWithAdmins": "Share with other admins",
     "shareOnWeb": "Share on the web",
-    "shareToLivestream": "Share to Livestream",
     "scheduleAsBlog": "Schedule as blog",
     "exportWord": "Export as Word (.docx)",
     "comingSoon": "Coming soon",
@@ -11616,6 +11612,14 @@
       "giveShow": "Show",
       "giveHeading": "Title",
       "giveDone": "Done",
+      "events": "Events",
+      "eventWhich": "Which events",
+      "eventNext": "Next 3",
+      "eventPick": "Choose events",
+      "eventSearch": "Search events",
+      "eventNew": "New event",
+      "eventAdd": "{count, plural, =0 {Done} one {Add # event} other {Add # events}}",
+      "eventGone": "No longer listed",
       "articles": "Articles",
       "articleWhich": "Which articles",
       "articleLatest": "Latest 3",
@@ -11785,6 +11789,10 @@
       "follow": "Follow",
       "getDirections": "Get directions",
       "articlesLabel": "Articles",
+      "eventsLabel": "Events",
+      "noEvents": "No upcoming events",
+      "repeats": "{frequency, select, weekly {Every {day}} biweekly {Every two weeks} other {Every month}}",
+      "online": "Online",
       "seeAll": "See all",
       "readingTime": "{count} min"
     },
@@ -13955,7 +13963,10 @@
     "retry": "Try again",
     "signedInAs": "Signed in as {email}",
     "placed": "You are the {role} of {department}.",
-    "open": "Open the project draft"
+    "open": "Open the project draft",
+    "home": "Go to Home",
+    "switchAccount": "Use another account",
+    "signOutFailed": "Could not sign out. Check your connection and try again."
   },
   "MinistryInvitation": {
     "metaTitle": "Ministry invitation",
@@ -16335,6 +16346,7 @@
       "requested": "Approval requested",
       "approved": "Approved",
       "rejected": "Not approved",
+      "release_failed": "A removed social account could not be disconnected at the network",
       "sent": "Referral received",
       "accepted": "Referral accepted",
       "declined": "Referral declined",
@@ -19466,6 +19478,19 @@
     "deleteFewFollowers": "A few people follow this plan and will lose their progress.",
     "stillTyping": "Not sent: your latest changes weren’t saved yet. Try again."
   },
+  "PlatformHome": {
+    "title": "Staff pages",
+    "skip": "Skip to content",
+    "role": "Harvest staff",
+    "pages": {
+      "discover": "Discover review",
+      "communities": "Community takedowns",
+      "giving": "Ways to give",
+      "reading-plans": "Reading plans",
+      "churches": "Church listings",
+      "directory": "Directory reports"
+    }
+  },
   "ReadingPlanStaff": {
     "title": "Reading plan review",
     "skip": "Skip to the reading plans",
@@ -19981,6 +20006,42 @@
     "kindMinistry": "Ministry",
     "kindMissionary": "Missionary",
     "kindIn": "{kind} in {city}"
+  },
+  "Waiting": {
+    "title": "Waiting",
+    "search": "Search people",
+    "filter": "Filter",
+    "all": "All",
+    "since": "Since {date}",
+    "aboutThen": "{about},",
+    "thenSince": " since {date}",
+    "emptyKind": "Nothing of this kind is waiting",
+    "showAll": "Show all",
+    "roles": {
+      "admin": "Admin",
+      "member": "Member",
+      "viewer": "Viewer",
+      "collaborator": "Collaborator",
+      "guest": "Guest"
+    },
+    "unnamed": "Follow-up request",
+    "empty": "Nobody is waiting",
+    "noMatch": "Nobody by that name",
+    "tabsLabel": "Connections",
+    "tabs": {
+      "followUp": "Follow-up",
+      "links": "Links",
+      "responses": "Responses",
+      "waiting": "Waiting",
+      "referrals": "Referrals"
+    },
+    "kinds": {
+      "serving": "Serving",
+      "invitation": "Invitation",
+      "question": "Question",
+      "referral": "Referral",
+      "team": "Team"
+    }
   },
   "AutomaticSteps": {
     "steps": {

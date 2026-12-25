@@ -22,7 +22,7 @@ type SalesData = { landing: SalesLanding; reviews: SalesReview[]; images: { id: 
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslations("Catalog"))("productsTitle") }; }
 
-export default async function CatalogItemPage({ params }: { params: Promise<{ tenantId: string; itemId: string }> }) {
+export default async function CatalogItemPage({ params, searchParams }: { params: Promise<{ tenantId: string; itemId: string }>; searchParams: Promise<{ community?: string | string[] }> }) {
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession(), { tenantId, itemId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
@@ -44,7 +44,8 @@ export default async function CatalogItemPage({ params }: { params: Promise<{ te
   const [landing, images] = writable ? await Promise.all([getLanding(db, session.user.id, tenantId, itemId).catch(denied), listLandingImages(db, session.user.id, tenantId).catch(denied)]) : [null, null];
   const sales = landing ? JSON.parse(JSON.stringify({ landing: landing.landing, reviews: landing.reviews, images: images ?? [] })) as SalesData : null;
   const everPublished = writable && item.kind === "course" ? await wasEverPublished(db, session.user.id, tenantId, itemId).catch(denied) : false;
-  return <CatalogEditor everPublished={everPublished ?? true} progress={progress} memberCounts={memberCounts} shareLink={catalogLink(item.kind, item.slug)} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
+  const { community } = await searchParams;
+  return <CatalogEditor fromCommunity={typeof community === "string" ? community : undefined} everPublished={everPublished ?? true} progress={progress} memberCounts={memberCounts} shareLink={catalogLink(item.kind, item.slug)} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
     initial={JSON.parse(JSON.stringify(item)) as CatalogItem} communities={(communities ?? []).map(({ id, name }) => ({ id, name }))}
     files={JSON.parse(JSON.stringify(files ?? [])) as CatalogFile[]} sales={sales} />;
 }

@@ -189,8 +189,9 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await menu.getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
     const options = menu.locator("[data-docs-submenu]");
     for (const name of ["Share with other admins", "Share on the web", "Export as Word (.docx)", "PDF", "Markdown", "HTML"]) await expect(options.getByRole(name === "PDF" || name.startsWith("Export") || name === "Markdown" || name === "HTML" ? "link" : "button", { name, exact: true })).toBeVisible();
-    await expect(options.locator("[data-coming-soon]")).toHaveCount(2);
-    await expect(options.locator("[data-coming-soon]").first()).toContainText("Share to Livestream");
+    // Nothing that is not built is offered here.
+    await expect(options.locator("[data-coming-soon]")).toHaveCount(0);
+    await expect(options.getByRole("button", { name: "Share to Livestream" })).toHaveCount(0);
     await targets(page, "[data-docs-menu]");
     await check(page, "10-menu-share-export", scheme);
 

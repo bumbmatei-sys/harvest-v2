@@ -9,6 +9,8 @@ import { repeatEvent, saveEvent, transitionEvent, transitionEventSeries } from "
 import { archiveCommunity, createCommunity, grantCommunityAccess } from "../../src/server/communities";
 import { changeMinistryPlan, checkCapacity, getMinistryUsage, ministryPlan, requireFeature } from "../../src/server/plans";
 import { withTenant } from "../../src/server/tenancy";
+import { setConnectionEnabled } from "../../src/server/social/service";
+import { depsFor, newFake } from "./social-layer-fixture";
 import { planLimit, meterIds, type MeterId } from "../../src/lib/plan-catalog";
 
 vi.mock("server-only", () => ({}));
@@ -235,6 +237,16 @@ describe("external blog connections are not social networks", () => {
     await expect(withTenant(fixture.db, "owner-d", tenantD, "plan:read", (tx, id) => requireFeature(tx, id, "externalBlogs"))).resolves.toBeUndefined();
     expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(0);
     await connect("instagram", "synthetic-account");
+    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(1);
+    // Off, add another, on again must not pass Starter's one place; a blog switched on again takes none.
+    const deps = depsFor(newFake());
+    const rows = await fixture.admin.query("select id, platform from social_connections where tenant_id = $1", [tenantD]);
+    const of = (platform: string) => rows.rows.find((row) => row.platform === platform)!.id as string;
+    await setConnectionEnabled(fixture.db, "owner-d", tenantD, of("instagram"), false, deps);
+    await setConnectionEnabled(fixture.db, "owner-d", tenantD, of("wordpress"), false, deps);
+    await connect("facebook", "synthetic-second");
+    await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("instagram"), true, deps)).rejects.toMatchObject({ status: 403, details: { reason: "plan_limit" } });
+    await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("wordpress"), true, deps)).resolves.toMatchObject({ connection: { status: "active" } });
     expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(1);
   });
 });

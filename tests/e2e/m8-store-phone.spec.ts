@@ -111,17 +111,17 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThanOrEqual(dockTop);
 
     // Analytics, small counts first: the download has one enrolment, so the server withholds its row and every day with activity; the enrolments
-    // total includes it and is withheld too (so no shown row can be subtracted from it), and the chart shows its hidden state, never a flat line.
+    // total includes it and is withheld too (so no shown row can be subtracted from it), and no chart is drawn (never a flat line): a note stands in its place.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/store/analytics`);
     const enrolments = phone.locator('[data-testid=stat-card][data-metric="Enrolments"]'), joins = phone.locator('[data-testid=stat-card][data-metric="Community joins"]');
-    // Why is said once, under the range; the tile and the chart show a dash.
+    // Why is said once, where the chart would be; the tile shows a dash.
     await expect(phone.locator("[data-store-withheld]")).toHaveText("Shown from 5 people");
     await expect(phone.getByText("Shown from 5 people")).toHaveCount(1);
     await expect(enrolments).toContainText("–");
     await expect(enrolments.locator("[data-testid=stat-value]")).toHaveCount(0);
     await expect(joins.locator("[data-testid=stat-value]")).toHaveText("6");
-    await expect(phone.getByTestId("series-unavailable")).toHaveText("–");
+    await expect(phone.locator("[data-testid=series-chart], [data-testid=series-unavailable]")).toHaveCount(0);
     await expect(phone.getByTestId("store-top-items").getByRole("listitem")).toHaveText([/Bible basics.*6/, /Young adults.*6/, /Prayer guide.*Fewer than 5/]);
     await audit(phone, "analytics-390-withheld");
     // Four more downloads: every count is 5 or more, so the pair, the daily series and every row are shown.

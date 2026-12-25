@@ -1,4 +1,8 @@
 import { latestBlogPosts, publicBioArticles } from "./blog";
+import { publicEventArt } from "./public-event-cover";
+import { publicMinistryEvent, publicMinistryEvents } from "./public-events";
+import { eventsEnabled } from "./events";
+import { pickedEvents } from "../lib/bio-events";
 import { publicReportsEnabled } from "./public-reports-mode";
 import { blogEnabled } from "./blog-mode";
 import { blogLimits } from "../lib/blog";
@@ -16,6 +20,7 @@ import { message } from "../i18n/messages";
 import { isBrandTheme } from "../lib/theme-registry";
 import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttpsUrl, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
   type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock, factBlock, blockShown, type BioArticle, shownGiving } from "../lib/link-in-bio";
+import type { BioEventCard } from "../lib/link-in-bio";
 import type { GivingPublicMethod } from "../lib/ways-to-give";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
@@ -404,7 +409,7 @@ export async function deleteBioMessage(db: Database, user: string, workspace: st
 const bioArticle = (post: { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; readingMinutes: number }): BioArticle =>
   ({ slug: post.slug, title: post.title, excerpt: post.excerpt, publishedAt: post.publishedAt, coverId: post.coverId, minutes: post.readingMinutes });
 
-export type BioChoices = { /** The ministry's newest published articles (at most twelve) and the address of its article pages. */ articles?: BioArticle[]; blog?: string | null; /** This person may write articles. */ canWriteArticles?: boolean; communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** Public pages show Report. */ reports?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
+export type BioChoices = { /** The ministry's newest published articles (at most twelve) and the address of its article pages. */ articles?: BioArticle[]; blog?: string | null; /** This person may write articles. */ canWriteArticles?: boolean; /** The listed events that are not over, soonest first. */ events?: BioEventCard[]; /** This person may make events. */ canCreateEvents?: boolean; communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** Public pages show Report. */ reports?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
   /** 0134: the ministry's products and courses (any state; only published, not hidden ones reach visitors) and its live hosted forms other than sign-ups. */
   catalog?: { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; state: string; visibility: string }[]; forms?: { slug: string; title: string }[];
   /** Forms never published yet, which the builder can put on the page; whether this person may make forms, and whether a form can go live here. */
@@ -452,7 +457,8 @@ export async function bioChoices(db: Database, user: string, workspace: string):
     const [own] = await tx.select({ draft: bioPages.draft }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
     const blocks = bioDefinitionSchema.safeParse(own?.draft).data?.blocks ?? [];
     const chosen = blocks.flatMap((block) => (block.type === "articles" ? block.slugs : []));
-    return { chosen, canWriteArticles: blogEnabled() && can(role, "blog:manage"), communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), reports: publicReportsEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
+    const events = eventsEnabled() ? (await tx.execute<{ events: BioEventCard[] }>(sql`select public.bio_listed_events(${tenantId}::uuid) as events`)).rows[0].events : [];
+    return { chosen, events, canCreateEvents: eventsEnabled() && can(role, "communities:manage"), canWriteArticles: blogEnabled() && can(role, "blog:manage"), communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), reports: publicReportsEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
   });
   // Read once that transaction has given its connection back: the published-only reader opens its own.
   const { chosen, ...rest } = choices, tenant = uuid.parse(workspace);
@@ -496,6 +502,19 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
   const { definition } = { definition: parsed.data };
   const messages = bioMessagesKey(env) !== null;
   const giving = definition.blocks.some((block) => block.type === "giving" && !block.hidden) ? await bioGivingMethods(db, handle, env) : [];
+  // Listed events that are not over, read now; a chosen one that ended or was taken off the page leaves by itself.
+  const wantsEvents = definition.blocks.some((block) => block.type === "events" && !block.hidden);
+  const listed: BioEventCard[] = wantsEvents ? (await publicMinistryEvents(db, handle, env)).map(({ slug, title, startsAt, timeZone, online, location, repeats }) => ({ slug, title, startsAt, timeZone, online, location, repeats })) : [];
+  // A chosen date of a repeating event that is over (or is not its next one) stands for the series' next date.
+  const unlisted = new Set(definition.blocks.flatMap((block) => (block.type === "events" && !block.hidden && block.mode === "chosen" ? block.slugs : [])).filter((slug) => !listed.some((event) => event.slug === slug)));
+  for (const slug of unlisted) {
+    const dates = (await publicMinistryEvent(db, handle, slug, env))?.dates;
+    const next = listed.find((event) => dates?.some((date) => date.slug === event.slug));
+    if (next) (next.was ??= []).push(slug);
+  }
+  for (const event of new Set(definition.blocks.flatMap((block) => (block.type === "events" && !block.hidden ? pickedEvents(block, listed) : [])))) {
+    event.cover = (await publicEventArt(db, handle, event.slug).catch(() => null))?.hasCover ?? false;
+  }
   // Only published articles, read now: a new one follows "latest" and an unpublished or deleted one is gone without publishing the page again.
   const articles = new Map(await Promise.all(definition.blocks.flatMap((block) => block.type === "articles" && !block.hidden
     ? [publicBioArticles(db, handle, block.mode === "chosen" ? block.slugs : null).then((found) => [block.id, found] as const)] : [])));
@@ -525,6 +544,10 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
       case "share": return [{ type: "share", id: block.id, title: block.title }];
       case "text": return block.body.trim() ? [{ type: "text", id: block.id, title: block.title, body: block.body }] : [];
       case "countdown": return [{ type: "countdown", id: block.id, title: block.title, at: block.at, url: block.url }];
+      case "events": {
+        const shown = pickedEvents(block, listed);
+        return shown.length ? [{ type: "events", id: block.id, title: block.title, seeAll: block.seeAll && listed.length > shown.length, events: shown }] : [];
+      }
       case "articles": {
         const found = articles.get(block.id);
         return found ? [{ type: "articles", id: block.id, title: block.title, blog: found.handle, seeAll: block.seeAll && found.total > found.posts.length, posts: found.posts.map(bioArticle) }] : [];

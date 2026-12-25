@@ -5,7 +5,7 @@ name: CI
 # It is the only CI: CircleCI was removed on 25 Nov 2026.
 # A draft pull request into any branch other than main runs only the quick checks (lint, typecheck, unit tests, build). Marking it ready for review
 # starts the full suite on that head. Pull requests into main always run everything, because GitHub counts a skipped required check as passed.
-# GitHub doesn't enforce the full suite on ui-rework: the person who merges confirms that all 15 jobs of the newest run succeeded, none skipped.
+# GitHub doesn't enforce the full suite on ui-rework: the person who merges confirms that all 17 jobs of the newest run succeeded, none skipped.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -69,7 +69,7 @@ jobs:
 
   # Two halves of the database suite, side by side, each with its own Postgres: in one job it outgrew its time limit. Nothing is left out.
   database:
-    name: ${{ matrix.shard == 1 && 'migrations and RLS' || 'migrations and RLS 2/2' }}
+    name: migrations and RLS ${{ matrix.shard }}/2
     strategy:
       fail-fast: false
       matrix:
@@ -112,6 +112,19 @@ jobs:
       # U01-01: the access and privacy rehearsal, on a fresh database of the same server (under a minute).
       - run: npx vitest run --project rehearsal
         if: matrix.shard == 1
+
+  # One name for both halves, which is the check main's rules require. It runs even when a half fails or is cancelled, and passes only if both passed.
+  database_result:
+    name: migrations and RLS
+    needs: database
+    if: ${{ always() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Both halves passed
+        env:
+          RESULT: ${{ needs.database.result }}
+        run: test "$RESULT" = success
 
   browser_earlier_menu:
     # Production still runs the earlier menus until the founder enables HARVEST_UNIFIED_NAV there, so the specs that describe them run with the switch off:
