@@ -103,15 +103,18 @@ export async function supersedeApprovals(tx: Transaction, tenant: string, draftI
   for (const row of rows) await audit(tx, tenant, actor, "superseded", row.id);
 }
 
-const requestInput = z.object({ draftId: z.uuid().optional(), postId: z.uuid().optional(), /** The requester's own yes, recorded with the request, where the ministry's rule lets it count. */ approve: z.literal(true).optional() }).strict().refine(v => (v.draftId === undefined) !== (v.postId === undefined));
+const requestInput = z.object({ draftId: z.uuid().optional(), postId: z.uuid().optional(), /** The requester's own yes, recorded with the request, where the ministry's rule lets it count. */ approve: z.literal(true).optional(),
+  /** The draft the person saw. Their own yes always names it, so it never lands on words saved after they looked. */ version: versionInput.optional() }).strict()
+  .refine(v => (v.draftId === undefined) !== (v.postId === undefined)).refine(v => !v.approve || v.draftId !== undefined && v.version !== undefined);
 export async function requestApproval(db: Database, user: string, workspace: string, raw: unknown, deps: SocialDeps) {
   const parsed = requestInput.safeParse(raw);
   if (!parsed.success) throw publishInvalid("APPROVAL_REQUEST_INVALID");
-  const { draftId = null, postId = null, approve = false } = parsed.data;
+  const { draftId = null, postId = null, approve = false, version } = parsed.data;
   return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant, role) => {
     if (draftId) {
-      const [draft] = await tx.select({ status: socialDrafts.status }).from(socialDrafts).where(and(eq(socialDrafts.tenantId, tenant), eq(socialDrafts.id, draftId))).for("update");
+      const [draft] = await tx.select({ status: socialDrafts.status, version: socialDrafts.version }).from(socialDrafts).where(and(eq(socialDrafts.tenantId, tenant), eq(socialDrafts.id, draftId))).for("update");
       if (!draft) throw unavailable();
+      if (approve && draft.version !== version) throw publishConflict();
       if (draft.status === "cancelled") throw publishConflict("DRAFT_CANCELLED");
     } else {
       const [post] = await tx.select({ status: socialPosts.status, draftId: socialPosts.draftId }).from(socialPosts).where(and(eq(socialPosts.tenantId, tenant), eq(socialPosts.id, postId!))).for("update");

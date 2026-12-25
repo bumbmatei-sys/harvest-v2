@@ -243,8 +243,9 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     await persist(); setAsking({ target });
     return true;
   }
-  async function sayYesMyself(draftId: string) {
-    if (approvalRule?.settings.mode === "required" && approvalRule.selfCounts) await api.requestApproval(draftId, true);
+  /** The yes names the version on screen: words someone else saved meanwhile are refused, not approved. */
+  async function sayYesMyself(draft: { id: string; version: number }) {
+    if (approvalRule?.settings.mode === "required" && approvalRule.selfCounts) await api.requestApproval(draft.id, { approve: true, version: draft.version });
   }
   /** Saves, schedules when a time was chosen (the post then waits), and asks the approvers. */
   async function sendForApproval(): Promise<string | null> {
@@ -261,7 +262,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   }
   async function doSchedule(target: Target) {
     if (await heldForApproval(target)) { setScheduleOpen(false); return; }
-    await run("schedule", async () => { const saved = await persist(); await sayYesMyself(saved.id); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
+    await run("schedule", async () => { const saved = await persist(); await sayYesMyself(saved); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
       notify.success(t("scheduledToast")); if (back) router.push(backHref(tenantId, back, postFor(done.draft.destinations))); });
   }
   const startPublish = () => void run("publish", async () => {
@@ -273,7 +274,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   async function confirmPublish() {
     if (!review || !draft) return;
     try {
-      await sayYesMyself(draft.id);
+      await sayYesMyself({ id: draft.id, version: review.version });
       const done = await api.change(draft.id, { action: "publishNow", version: review.version, reviewToken: review.token, timezone: browserTimeZone() });
       void createAutoDmRules(done.draft.destinations);
       setResult({ id: done.draft.id, version: done.draft.version, deliveries: done.draft.destinations }); setReview(null); setWhenTarget(null); setState(emptyComposer(state.type)); setDraft(null); draftRef.current = null; setSavedText(""); setOpened((value) => value + 1); setPreviews([]); data.reload();

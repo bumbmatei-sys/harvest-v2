@@ -85,7 +85,8 @@ export const socialApi = (tenantId: string) => ({
   preview: (document: ComposerInput, signal?: AbortSignal) => socialRequest<{ destinations: DestinationPreview[]; missingMedia: boolean }>(tenantId, "/drafts/preview", { method: "POST", body: document, signal }),
   approvalRule: (signal?: AbortSignal) => socialRequest<ApprovalRule>(tenantId, "/approvals/settings", { signal }),
   saveApprovalRule: (body: ApprovalSettingsView) => socialRequest<{ settings: ApprovalSettingsView }>(tenantId, "/approvals/settings", { method: "PUT", body }),
-  requestApproval: (draftId: string, approve?: true) => socialRequest<{ approval: ApprovalView }>(tenantId, "/approvals", { method: "POST", body: { draftId, approve } }),
+  /** `mine` is the person's own yes to exactly that version of the draft; without it the approvers are asked. */
+  requestApproval: (draftId: string, mine?: { approve: true; version: number }) => socialRequest<{ approval: ApprovalView }>(tenantId, "/approvals", { method: "POST", body: { draftId, ...mine } }),
   waiting: (page: number, first: string | null, signal?: AbortSignal) => socialRequest<{ posts: WaitingPost[]; next: number | null; firstGone: boolean }>(tenantId, `/approvals/waiting?${new URLSearchParams({ page: String(page), ...(first ? { first } : {}) })}`, { signal }),
   approvedDrafts: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=approved", { signal }),
   approvals: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=pending", { signal }),

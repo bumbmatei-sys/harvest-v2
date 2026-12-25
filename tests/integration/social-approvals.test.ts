@@ -270,12 +270,12 @@ it("keeps one ministry's approvals invisible to another", async () => {
 it("records a person's own yes with their request only where the rule lets it count", async () => {
   await setMode("required", "owner_only");
   const mine = (await saveDraft(f.db, p.owner, p.tenant, doc(), deps)).draft;
-  const out = await requestApproval(f.db, p.owner, p.tenant, { draftId: mine.id, approve: true }, deps);
+  const out = await requestApproval(f.db, p.owner, p.tenant, { draftId: mine.id, approve: true, version: mine.version }, deps);
   expect(out.approval).toMatchObject({ status: "approved", requestedBy: p.owner, decidedBy: p.owner });
   expect((await q("select count(*)::int n from social_approval_notices")).rows[0].n).toBe(0);
   // An admin's own yes does not count here: nothing is kept.
   const theirs = (await saveDraft(f.db, p.admin, p.tenant, doc(), deps)).draft;
-  await expect(requestApproval(f.db, p.admin, p.tenant, { draftId: theirs.id, approve: true }, deps)).rejects.toMatchObject({ status: 409, details: { code: "SELF_APPROVAL_NOT_ALLOWED" } });
+  await expect(requestApproval(f.db, p.admin, p.tenant, { draftId: theirs.id, approve: true, version: theirs.version }, deps)).rejects.toMatchObject({ status: 409, details: { code: "SELF_APPROVAL_NOT_ALLOWED" } });
   expect((await q("select count(*)::int n from social_approvals where draft_id=$1", [theirs.id])).rows[0].n).toBe(0);
   expect((await readApprovalSettings(f.db, p.owner, p.tenant, deps)).selfCounts).toBe(true);
   const forAdmin = await readApprovalSettings(f.db, p.admin, p.tenant, deps);
@@ -303,4 +303,15 @@ it("lists every waiting post whatever its date, soonest first and paged, with th
   await decide(made[21], 1, { decision: "approve" });
   expect((await listWaitingPosts(f.db, p.admin, p.tenant, { first: made[21] }, deps)).firstGone).toBe(true);
   for (const user of [p.member, p.viewer, p.outsider]) await expect(listWaitingPosts(f.db, user, p.tenant, {}, deps)).rejects.toMatchObject({ status: 404 });
+});
+
+it("gives a person's own yes only to the version they saw", async () => {
+  await setMode("required", "owner_only");
+  const seen = (await saveDraft(f.db, p.owner, p.tenant, doc(["facebook"], "OWNER TEXT"), deps)).draft;
+  const theirs = await changeDraft(f.db, p.admin, p.tenant, seen.id, { action: "save", version: seen.version, document: doc(["facebook"], "OTHER TEXT") }, deps);
+  await expect(requestApproval(f.db, p.owner, p.tenant, { draftId: seen.id, approve: true, version: seen.version }, deps)).rejects.toMatchObject({ status: 409, details: { code: "STALE_VERSION" } });
+  expect((await q("select count(*)::int n from social_approvals where draft_id=$1", [seen.id])).rows[0].n).toBe(0);
+  await expect(changeDraft(f.db, p.admin, p.tenant, seen.id, { action: "schedule", version: theirs.draft.version, target: when() }, deps)).resolves.toBeDefined();
+  expect((await run()).claimed).toBe(0); // the other words wait for a yes nobody has given
+  await expect(requestApproval(f.db, p.owner, p.tenant, { draftId: seen.id, approve: true }, deps)).rejects.toMatchObject({ status: 422 });
 });
