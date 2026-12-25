@@ -7,9 +7,10 @@ import { StaffPageFrame } from "@/components/platform/staff-page-frame";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { optionalSession } from "@/server/page-session";
 import { staffRole } from "@/server/platform/staff";
+import { staffMetadata } from "@/server/platform/staff-metadata";
 
 export const dynamic = "force-dynamic";
-export async function generateMetadata(): Promise<Metadata> { const t = await getTranslations("DirectoryReports"); return { title: t("title"), robots: { index: false, follow: false } }; }
+export function generateMetadata(): Promise<Metadata> { return staffMetadata(ministerDirectoryEnabled(), async () => (await getTranslations("DirectoryReports"))("title"), "admin"); }
 
 // Harvest staff admins only. Everyone else gets the neutral 404 of an unknown page; nothing links here. Off with the ministers directory.
 export default async function StaffDirectoryPage() {
