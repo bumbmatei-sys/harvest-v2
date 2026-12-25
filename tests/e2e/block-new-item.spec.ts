@@ -7,7 +7,7 @@ test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const expect = check.configure({ timeout: 30_000 });
 
 const kinds = [
-  { type: "events", id: "block001", name: "Events", button: "New event", to: /\/events$/ },
+  { type: "events", id: "block001", name: "Events", button: "New event", to: /\/events\/new$/ },
   { type: "articles", id: "block002", name: "Articles", button: "New article", to: /\/blog\/[0-9a-f-]{36}$/ },
 ] as const;
 

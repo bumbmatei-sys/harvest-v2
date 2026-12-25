@@ -28,14 +28,16 @@ import { Toaster } from "@/components/ui/sonner";
 import { SignOutConfirmHost } from "@/components/sign-out-confirm";
 import { ThemeRestore } from "@/components/theme-restore";
 import { themeStyles } from "@/lib/theme-registry";
-import { metadataBase } from "@/lib/site-address";
+import { metadataBase, publicAppBase } from "@/lib/site-address";
 import "./globals.css";
 import { MotionProvider } from "@/components/motion-provider";
 /** Edge to edge (founder, 26 Nov): pages draw under the notch and home bar; each shell, bar and sheet keeps its content clear with env(safe-area-inset-*). */
 export const viewport: Viewport = { viewportFit: "cover", colorScheme: "light dark" };
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
-  return { metadataBase: metadataBase(), title: t("title"), description: t("description"), icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon-180.png" } };
+  // The icons come from the app address, so a page shown on the website address asks the website for nothing of the app's.
+  const from = publicAppBase();
+  return { metadataBase: metadataBase(), title: t("title"), description: t("description"), icons: { icon: `${from}/icons/icon-192.png`, apple: `${from}/icons/apple-touch-icon-180.png` } };
 }
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
@@ -53,5 +55,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       if (!(error instanceof AccessError)) console.error("workspace_theme_load_failed");
     }
   }
-  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} /><RegisterServiceWorker /><OfflineAccessCheck />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider><ReaderZoneProvider initial={await readerZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  // On the website address the app registers no service worker and reports no speed data: it would take over the website (proxy.ts).
+  const onWebsite = requestHeaders.get("x-harvest-website") === "1";
+  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} />{!onWebsite && <RegisterServiceWorker />}{!onWebsite && <OfflineAccessCheck />}{!onWebsite && webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider><ReaderZoneProvider initial={await readerZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }
