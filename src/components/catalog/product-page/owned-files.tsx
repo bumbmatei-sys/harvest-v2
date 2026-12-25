@@ -9,7 +9,7 @@ import { useOfflineSupported } from "@/components/library/resource-parts";
 import { circle } from "@/components/catalog/course-page/share-button";
 import { ShareLinkDialog } from "@/components/share-link-dialog";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { announce } from "@/lib/announce";
 import { fileSizeFormat } from "@/lib/catalog";
@@ -82,20 +82,21 @@ export function ReadNow({ file }: { file: OwnedFile }) {
   return <Button type="button" className="min-h-13 w-full rounded-full text-base" onClick={() => open(file)}>{t("readNow")}</Button>;
 }
 
-/** The phone's "…": share, and keep the files on this device or take them off. */
-export function OwnedMenu({ link, shareTitle }: { link: string; shareTitle: string }) {
-  const t = useTranslations("ProductPage"), l = useTranslations("Library"), { saved, supported, busy, keep, drop } = useOwned();
-  const [sharing, setSharing] = useState(false);
+/** The phone's "…": share, and keep the files on this device or take them off, in the shared drawer. */
+export function OwnedMenu({ title, link, shareTitle }: { title: string; link: string; shareTitle: string }) {
+  const t = useTranslations("ProductPage"), l = useTranslations("Library"), common = useTranslations("ComponentsAppShell"), { saved, supported, busy, keep, drop } = useOwned();
+  const [open, setOpen] = useState(false), [sharing, setSharing] = useState(false);
+  const pick = (act: () => void) => () => { setOpen(false); act(); };
   return <>
-    <DropdownMenu>
+    <PhoneSheet open={open} onOpenChange={setOpen}>
       {/* The same circle as Back beside it. */}
-      <DropdownMenuTrigger asChild><Button type="button" variant="secondary" size="icon" data-round="" aria-label={l("more")} className={circle} data-product-more="">{busy ? <Spinner decorative size="sm" /> : <Ellipsis aria-hidden="true" />}</Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem className="min-h-11" onSelect={() => setSharing(true)}><Share aria-hidden="true" />{t("share")}</DropdownMenuItem>
-        {supported && (saved.size > 0 ? <DropdownMenuItem className="min-h-11" onSelect={drop}><Trash2 aria-hidden="true" />{l("removeOffline")}</DropdownMenuItem>
-          : <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={keep}><Download aria-hidden="true" />{l("saveOffline")}</DropdownMenuItem>)}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      <PhoneSheetTrigger asChild><Button type="button" variant="secondary" size="icon" data-round="" aria-label={l("more")} className={circle} data-product-more="">{busy ? <Spinner decorative size="sm" /> : <Ellipsis aria-hidden="true" />}</Button></PhoneSheetTrigger>
+      <PhoneSheetContent title={title} closeLabel={common("phoneBack")}>
+        <button type="button" className={phoneSheetOption} onClick={pick(() => setSharing(true))}><Share aria-hidden="true" />{t("share")}</button>
+        {supported && (saved.size > 0 ? <button type="button" className={phoneSheetOption} onClick={pick(drop)}><Trash2 aria-hidden="true" />{l("removeOffline")}</button>
+          : <button type="button" className={phoneSheetOption} disabled={busy} onClick={pick(keep)}><Download aria-hidden="true" />{l("saveOffline")}</button>)}
+      </PhoneSheetContent>
+    </PhoneSheet>
     <ShareLinkDialog open={sharing} onOpenChange={setSharing} link={link} title={shareTitle} />
   </>;
 }

@@ -23,3 +23,36 @@ BEGIN
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.catalog_landing_files(text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.catalog_landing_files(text) TO harvest_app;
+--> statement-breakpoint
+-- A ministry's own team does not review its own products (25 Dec): anyone who may edit them is neither offered a review nor can save one. Reviews already there stay.
+CREATE FUNCTION public.catalog_own_team(p_tenant uuid) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); team boolean := false;
+  previous_tenant text := coalesce(current_setting('app.tenant_id', true), ''); previous_access text := coalesce(current_setting('app.access_tenant', true), '');
+BEGIN
+  IF actor IS NULL THEN RETURN false; END IF;
+  PERFORM set_config('app.tenant_id', p_tenant::text, true);
+  PERFORM set_config('app.access_tenant', p_tenant::text, true);
+  team := EXISTS (SELECT FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = actor
+    AND public.access_role(m.tenant_id, m.user_id, 'catalog', m.role_id) IN ('owner', 'admin'));
+  PERFORM set_config('app.tenant_id', previous_tenant, true);
+  PERFORM set_config('app.access_tenant', previous_access, true);
+  RETURN team;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.catalog_own_team(uuid) FROM PUBLIC, harvest_app;--> statement-breakpoint
+-- Both review functions are patched in place, so every other rule of theirs stays.
+DO $$
+DECLARE def text; patched text; r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('public.catalog_review_save(text,integer,text)', 'IF eligible THEN', E'eligible := eligible AND NOT (item.kind = ''download'' AND public.catalog_own_team(item.tenant_id));\n  IF eligible THEN'),
+    ('public.catalog_landing(text)', 'result := jsonb_build_object(''slug''', E'IF item.kind = ''download'' AND public.catalog_own_team(item.tenant_id) THEN eligible := false; mine := NULL; END IF;\n  result := jsonb_build_object(''slug''')
+  ) AS v(target, anchor, added) LOOP
+    def := pg_catalog.pg_get_functiondef(r.target::regprocedure);
+    patched := pg_catalog.replace(def, r.anchor, r.added);
+    IF pg_catalog.length(patched) - pg_catalog.length(def) <> pg_catalog.length(r.added) - pg_catalog.length(r.anchor) THEN
+      RAISE EXCEPTION '%: expected exactly one place to patch', r.target;
+    END IF;
+    EXECUTE patched;
+  END LOOP;
+END $$;

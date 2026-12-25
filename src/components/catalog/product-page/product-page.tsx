@@ -61,11 +61,11 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
       <div className="relative z-10 flex items-center gap-3 px-4 dark:[--hv-segment:color-mix(in_srgb,var(--foreground)_9%,var(--hv-header))]">
         <CourseBackButton label={c("back")} fallback={backHref} />
         <p className="min-w-0 flex-1 truncate text-center font-semibold">{files ? landing.title : null}</p>
-        {files ? <OwnedMenu link={link} shareTitle={t("shareTitle")} /> : <CourseShareButton round link={link} title={t("shareTitle")} label={c("share")} />}
+        {files ? <OwnedMenu title={landing.title} link={link} shareTitle={t("shareTitle")} /> : <CourseShareButton round link={link} title={t("shareTitle")} label={c("share")} />}
       </div>
       {!files && <div className="-mt-7"><ProductBook slug={slug} title={landing.title} cover={cover} /></div>}
     </div>
-    <div className="relative z-10 grid min-w-0 gap-8 max-lg:-mx-4 max-lg:-mt-6 max-lg:rounded-t-3xl max-lg:bg-background max-lg:px-4 max-lg:pt-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:px-10 lg:pt-8">
+    <div className="relative z-10 grid min-w-0 gap-8 max-lg:-mx-4 max-lg:-mt-6 max-lg:rounded-t-3xl max-lg:bg-background max-lg:px-4 max-lg:pt-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:pt-8">
       <div className="min-w-0 space-y-8">
         <header className="space-y-3">
           {/* The ministry's name is in the page's own header on a computer. */}
@@ -87,11 +87,12 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
         {files && <OwnedFiles files={files} label={p("files")} />}
         {!files && landing.body && <section aria-label={t("about")} className="min-w-0"><RichTextView format="doc" doc={landing.body} className="min-h-0! text-base" /></section>}
         {!files && lookInside}
-        {files && <section aria-labelledby="product-ministry" className="space-y-2">
+        {/* Only where there is a public page to go to: without one the row would just repeat the name. */}
+        {files && ministryHref && <section aria-labelledby="product-ministry" className="space-y-2">
           <h2 id="product-ministry" className="text-sm font-semibold text-muted-foreground">{t("samePeople")}</h2>
-          {ministryHref ? <Link href={ministryHref} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-product-ministry="">
+          <Link href={ministryHref} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-product-ministry="">
             {ministry}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          </Link> : <div className={`${card} flex min-h-16 items-center gap-3 p-4`} data-product-ministry="">{ministry}</div>}
+          </Link>
         </section>}
         <PageSections slug={slug} landing={landing} more={more} reviewForm={reviewForm} aboutPhoto teacher={{ heading: t("author"), line: landing.host }} quietReviews />
       </div>

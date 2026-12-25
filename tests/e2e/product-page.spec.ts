@@ -75,7 +75,7 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
       await expect(page.locator("[data-product-by]")).toHaveText("Ebook by Grace Church");
       await expect(page.locator("[data-product-facts] li")).toContainText(["3", "kB"]);
     }
-    await expect(page.getByRole("link", { name: "Sign in to get it" }).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sign in to get it for free" }).filter({ visible: true })).toBeVisible();
     await expect(root.getByText(/download/i)).toHaveCount(0);
     // Nobody has reviewed yet: a visitor sees no Reviews part.
     await expect(root.getByRole("heading", { name: "Reviews" })).toHaveCount(0);
@@ -94,14 +94,27 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     // After getting it: in the Library, read now, and kept offline from its row.
     await expect(phone ? page.getByRole("status").filter({ hasText: "It is in your Library" }) : page.locator("[data-product-card]").getByText("It is in your Library")).toBeVisible();
     await expect(page.locator("[data-file-line]").first()).not.toContainText("saved offline");
-    if (phone) { await page.locator("[data-product-more]").click(); await page.getByRole("menuitem", { name: "Save offline" }).click(); }
+    if (phone) { await page.locator("[data-product-more]").click(); await page.getByRole("dialog").getByRole("button", { name: "Save offline" }).click(); }
     else await page.locator("[data-product-save]").click();
     await expect(page.locator("[data-file-line]").filter({ hasText: "saved offline" })).toHaveCount(3);
     await expect(page.getByRole("button", { name: "Open Cards to print" })).toBeVisible();
-    await expect(page.locator("[data-product-ministry]")).toContainText("Grace Church");
+    // No public page for this ministry yet: no row that would only repeat its name.
+    await expect(page.locator("[data-product-ministry]")).toHaveCount(0);
     await expect(page.locator("[data-review-row]")).toBeVisible();
     await expect(root.getByText(/download/i)).toHaveCount(0);
     await check(page, `owned-${width}-${mode}`);
+    // The review opens in the shared drawer on a phone and a centred dialog on a computer.
+    await page.locator("[data-review-row]").click();
+    await expect(page.locator('[data-slot="phone-sheet"]').getByRole("heading", { name: "Write a review" })).toBeVisible();
+    await check(page, `review-${width}-${mode}`);
+    await page.locator("[data-sheet-dismiss]").click();
+    await expect(page.locator('[data-slot="phone-sheet"]')).toHaveCount(0);
+    // On a computer the top bar, the page and the line at the foot share their edges.
+    if (!phone) {
+      const left = async (selector: string) => Math.round((await page.locator(selector).first().boundingBox())!.x);
+      const [header, text, foot] = [await left("header nav"), await left("[data-product-page] h1"), await left("footer p")];
+      expect([text, foot]).toEqual([header, header]);
+    }
     await button("Read now").click();
     await expect(reader.locator("canvas[data-pdf-page]")).toHaveCount(24);
     await context.close();
