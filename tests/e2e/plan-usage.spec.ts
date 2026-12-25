@@ -99,13 +99,22 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await starter.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${dir}/plan-cards-desktop-1440-light.png` });
 
-  // The owner's profile menu carries the plan line and a disabled Coming soon action.
+  // The owner's profile menu carries the plan line and Upgrade, which opens Plan and usage (billing is not open: no checkout or payment link).
+  const upgrade = page.getByRole("menuitem", { name: /^Upgrade/ });
+  const upgradeOpensPlan = async () => {
+    await page.getByRole("button", { name: "Account menu", exact: true }).click();
+    await expect(page.locator("[data-plan-usage]")).toContainText("Free plan");
+    await expect(page.locator("[data-plan-usage]")).toContainText("81 of 100 people");
+    await expect(upgrade).toBeEnabled();
+    await expect(upgrade).toContainText("Coming soon");
+    await expect(page.locator("[data-account-menu] a[href*='checkout'], [data-account-menu] a[href*='billing']")).toHaveCount(0);
+    await upgrade.click();
+    await expect(panel(page)).toBeVisible();
+    await expect(panel(page).locator("[data-plan-current]")).toContainText("Free");
+    await expect(panel(page).locator("a[href*='checkout'], a[href*='billing']")).toHaveCount(0);
+  };
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Account menu", exact: true }).click();
-  await expect(page.locator("[data-plan-usage]")).toContainText("Free plan");
-  await expect(page.locator("[data-plan-usage]")).toContainText("81 of 100 people");
-  await expect(page.getByRole("menuitem", { name: /^Upgrade/ })).toHaveAttribute("aria-disabled", "true");
-  await expect(page.getByRole("menuitem", { name: /^Upgrade/ })).toContainText("Coming soon");
+  await upgradeOpensPlan();
   await page.keyboard.press("Escape");
 
   // Phone, 390: full-screen rows; a plan opens its own view and goes back to the list.
