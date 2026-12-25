@@ -59,7 +59,7 @@ test("new products and courses open the new builder and save", async ({ page }) 
   await expect(phone.locator("[data-builder-publish]")).toBeVisible({ timeout: 90_000 });
   await look(page, "new-course-phone");
   await phone.locator('[data-builder-profile]').click();
-  await page.locator("#product-title").fill("Foundations of faith");
+  await page.locator("#product-title").fill("Praying at home");
   await page.keyboard.press("Escape");
   await page.locator("[data-builder-add]").click();
   await page.locator('[data-builder-tile="text"]').click();

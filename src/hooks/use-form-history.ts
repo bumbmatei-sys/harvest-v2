@@ -7,9 +7,11 @@ import type { CatalogForm } from "@/lib/catalog";
 const content = (form: CatalogForm) => JSON.stringify(form, (key, value) => (key === "id" ? undefined : value));
 
 /** Undo and redo over the course form, without a second copy of the form: every new content of `form` becomes a step, typing in one go. */
-export function useFormHistory(form: CatalogForm, apply: (next: CatalogForm) => boolean) {
-  const [history, setHistory] = useState<History<CatalogForm>>(() => startHistory(form));
-  if (history.present !== form) {
+/** `epoch` starts the history again when it changes: after publishing, an older address or visibility can no longer be saved. */
+export function useFormHistory(form: CatalogForm, apply: (next: CatalogForm) => boolean, epoch: string) {
+  const [history, setHistory] = useState<History<CatalogForm>>(() => startHistory(form)), [begun, setBegun] = useState(epoch);
+  if (begun !== epoch) { setBegun(epoch); setHistory(startHistory(form)); }
+  else if (history.present !== form) {
     // eslint-disable-next-line react-hooks/purity -- the time only groups a burst of typing into one step
     setHistory(content(history.present) === content(form) ? { ...history, present: form } : commit(history, form, Date.now(), "edit"));
   }

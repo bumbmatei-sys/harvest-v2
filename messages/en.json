@@ -12568,7 +12568,7 @@
       "textLesson": "Text {label}",
       "fullLessons": "No more than {max} lessons.",
       "structure": "Sections and names",
-      "whoCanJoin": "Who can join",
+      "whoCanJoin": "Who can take it",
       "linked": "Linked projects",
       "progress": "Learner progress",
       "publishCourse": "Publish course",
@@ -12599,7 +12599,8 @@
       "newProduct": "New product",
       "productTitlePlaceholder": "Product title",
       "productSummaryPlaceholder": "Say in a line what it is.",
-      "removeFile": "Remove"
+      "removeFile": "Remove",
+      "stayHidden": "{count, plural, one {# lesson stays hidden} other {# lessons stay hidden}}"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -12625,7 +12626,9 @@
       "length": "Length",
       "lengthMinutes": "Minutes",
       "minutes": "{minutes} min",
-      "placeholder": "Write something for your learners, or leave it empty."
+      "placeholder": "Write something for your learners, or leave it empty.",
+      "changeVideo": "Change video",
+      "fileActions": "Actions for {name}"
     },
     "remove": {
       "title": "Remove this lesson?",
@@ -19669,7 +19672,9 @@
     },
     "partner": "Partner",
     "markPartner": "Mark as partner",
-    "unmarkPartner": "Not a partner"
+    "unmarkPartner": "Not a partner",
+    "noProjects": "No projects yet",
+    "newProject": "New project"
   },
   "ServingInvites": {
     "homeChurchAsk": "Set {name} as your home church?",

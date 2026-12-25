@@ -172,7 +172,8 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await phone.setViewportSize({ width: 390, height: 844 });
     phone.once("dialog", (dialog) => void dialog.accept());
     await phone.goto(`${root}/products/new/download`);
-    await expect(phone.locator("[data-editor-phone-steps] [data-layout=rail]")).toBeVisible();
+    // A new product is the builder at once.
+    await expect(phone.locator("[data-builder-publish]")).toBeVisible();
     await audit(phone, "editor-390-new-download");
 
     // Communities: list-block29 rows, New community full screen, the editor's steps as pills, its More menu with Points, no breadcrumb.

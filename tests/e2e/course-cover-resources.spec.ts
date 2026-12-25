@@ -97,6 +97,11 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   await expect(lesson.locator("[data-lesson-settings]")).toContainText("prayer-guide.txt");
   // The video link is optional: a text lesson has no link field until asked.
   await expect(owner.getByLabel("Video link")).toHaveCount(0);
+  // The video lesson keeps its link: its cover is shown, and the player loads only after a tap.
+  await owner.locator("[data-builder-open]").nth(1).click();
+  await expect(lesson.locator("[data-lesson-video-facade]")).toBeVisible();
+  await expect(lesson.locator("iframe")).toHaveCount(0);
+  await open();
   await expect.poll(async () => JSON.stringify(await (await owner.request.get(`${api}/catalog/${created.id}`)).json()), { timeout: 60_000 }).toContain('"attachmentFileIds":["');
   await owner.reload();
   await hydrated(owner);

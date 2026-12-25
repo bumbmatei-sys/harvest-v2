@@ -151,9 +151,9 @@ export function useCatalogSections(props: CatalogBuilderProps, narrow = false): 
   return [
     { id: "details", title: b("details"), meta: narrow ? undefined : publicPath(kind, form.slug), icon: Type, tone: "blue", body: <>
       <Field><FieldLabel htmlFor="product-title">{t("fields.title")}</FieldLabel>
-        <Input id="product-title" className="min-h-11" value={form.title} maxLength={120} disabled={!editable} onChange={(event) => props.onTitle(event.target.value)} /></Field>
+        <Input id="product-title" className="min-h-11" value={form.title} maxLength={120} disabled={!editable || (props.busy && !item)} onChange={(event) => props.onTitle(event.target.value)} /></Field>
       <Field><FieldLabel htmlFor="product-summary">{t("fields.summaryOptional")}</FieldLabel>
-        <Textarea id="product-summary" rows={4} value={form.summary} maxLength={2000} disabled={!editable} onChange={(event) => set("summary", event.target.value)} /></Field>
+        <Textarea id="product-summary" rows={4} value={form.summary} maxLength={2000} disabled={!editable || (props.busy && !item)} onChange={(event) => set("summary", event.target.value)} /></Field>
       <Field><FieldLabel htmlFor="product-address">{t("fields.address")}</FieldLabel>
         <Input id="product-address" className="min-h-11" dir="ltr" value={form.slug} maxLength={60} readOnly={!editable || published} onChange={(event) => props.onAddress(event.target.value.toLowerCase())} />
         <p className="text-xs break-all text-muted-foreground">{address}</p></Field>
@@ -263,7 +263,8 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
       sections={sections}
       publish={{ label: published ? (dirty ? b("saveChanges") : b("published")) : course ? b("publishCourse") : t("publish"), title: b("publishTitle"), disabled: !editable || busy || (published && !dirty), open: publishing,
         onOpenChange: (open) => { if (published) { if (open) props.onSave(); } else setPublishing(open); }, problems,
-        body: <p className="text-sm break-all text-muted-foreground">{address}</p>,
+        body: <><p className="text-sm break-all text-muted-foreground">{address}</p>
+          {course && form.lessons.some((lesson) => !lesson.published) && <p className="text-sm" data-builder-hidden="">{b("stayHidden", { count: form.lessons.filter((lesson) => !lesson.published).length })}</p>}</>,
         onConfirm: () => { setPublishing(false); props.onPublish(); } }} />
     <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={shared("files.chooseFile")} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
     <PhoneSheet open={library} onOpenChange={setLibrary}>

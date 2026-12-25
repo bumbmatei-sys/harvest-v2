@@ -54,14 +54,43 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   await expect(rows).toHaveCount(2);
   await expect(page.locator('[data-course-preview="course"]')).toContainText("Reading together", { timeout: 60_000 });
   await builder.locator("#builder-summary").fill("Three short lessons for anyone new to church. Come as you are.");
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.locator("[data-course-builder] header").getByRole("button", { name: "Undo" }).click();
   await expect(builder.locator("#builder-summary")).toHaveValue("Three short lessons for anyone new to church.");
   await page.getByRole("button", { name: "Redo" }).click();
   await expect(builder.locator("#builder-summary")).toHaveValue(/Come as you are/);
   await look(page, "course");
+  // Undo with a lesson open refills the writing field: the next letter does not bring the undone text back.
+  await rows.first().locator("[data-builder-open]").click();
+  const writing = page.getByRole("textbox", { name: "Write the lesson" }), undo = page.locator("[data-course-builder] header").getByRole("button", { name: "Undo" });
+  const stored = async () => JSON.stringify(await (await page.request.get(`/api/workspaces/${tenant}/catalog/${page.url().split("/").pop()!.split("?")[0]}`)).json());
+  await writing.click();
+  await page.keyboard.type("Keep this.");
+  await expect.poll(stored, { timeout: 60_000 }).toContain("Keep this.");
+  await page.waitForTimeout(1_200);
+  await writing.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Second part.");
+  await expect.poll(stored, { timeout: 60_000 }).toContain("Second part.");
+  await undo.click();
+  await expect(writing).not.toContainText("Second part.");
+  await writing.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await expect.poll(stored, { timeout: 60_000 }).toContain("Keep this.!");
+  expect(await stored()).not.toContain("Second part.");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   // Publishing needs a lesson learners can see.
   await builder.locator("[data-builder-publish]").click();
   const sheet = page.locator("[data-builder-publish-drawer]");
   await sheet.locator("[data-builder-confirm]").click();
   await expect(builder.locator("[data-builder-publish]")).toHaveText("Published", { timeout: 90_000 });
+  // Publishing starts the history again: an older address could no longer be saved.
+  await expect(page.locator("[data-course-builder] header").getByRole("button", { name: "Undo" })).toBeDisabled();
+  // Leaving a published course with something typed and not saved asks first.
+  await builder.locator("#builder-summary").fill("Typed and not saved.");
+  await builder.getByRole("link", { name: "Back" }).click();
+  const leave = page.getByRole("alertdialog");
+  await expect(leave).toBeVisible();
+  await leave.getByRole("button", { name: /stay/i }).click();
+  await expect(builder.locator("#builder-summary")).toHaveValue("Typed and not saved.");
 });

@@ -40,7 +40,8 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   // A failed load says so and offers another try; no name is guessed meanwhile.
   await page.route("**/author", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
   await page.reload();
-  await expect(screen.locator("[data-builder-author]")).toContainText("Couldn't load the author");
+  // The author is read after the page loads; a cold server takes longer than the default wait.
+  await expect(screen.locator("[data-builder-author]")).toContainText("Couldn't load the author", { timeout: 30_000 });
   await screen.locator("[data-builder-author]").click();
   await page.unroute("**/author");
   await page.getByRole("button", { name: "Try again" }).click();

@@ -52,7 +52,7 @@ function SettingRow({ section, value, onOpen }: { section: BuilderSection; value
 export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
   const { kind, form, item, editable, dirty, busy, set, history, open } = props, course = kind === "course";
   const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder"), shared = useTranslations("Catalog"), app = useTranslations("ComponentsAppShell");
-  const [panel, setPanel] = useState<string | null>(null), [previewing, setPreviewing] = useState(false), [publishing, setPublishing] = useState(false), [adding, setAdding] = useState(false), [coverGone, setCoverGone] = useState(false);
+  const [panel, setPanel] = useState<string | null>(null), [previewing, setPreviewing] = useState(false), [publishing, setPublishing] = useState(false), [adding, setAdding] = useState(false), [goneUrl, setGoneUrl] = useState<string | null>(null);
   const published = item?.state === "published";
   const covers = useCatalogCover({ ...props, item });
   const lessons = useCatalogLessons(props);
@@ -69,11 +69,11 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
   const lesson: LessonForm | undefined = form.lessons[at];
   const title = form.title.trim() || b(course ? "newCourse" : "newProduct");
   const addLesson = (video: boolean) => { setAdding(false); if (item) lessons.addOne(video); else props.onCreate(video ? "video" : "text"); };
-  const full = !editable;
+  const full = !editable, locked = !editable || (busy && !item);
 
   const menu = open ? open.menu : <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56" sheetTitle={t("moreActions")}>
-      {editable && <DropdownMenuItem className="min-h-11" disabled={busy || !dirty} onSelect={props.onSave}><Save aria-hidden="true" />{t("saveDraft")}</DropdownMenuItem>}
+      {editable && dirty && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={props.onSave}><Save aria-hidden="true" />{t("saveDraft")}</DropdownMenuItem>}
       <DropdownMenuItem className="min-h-11" onSelect={() => setPanel("details")}><Type aria-hidden="true" />{b("details")}</DropdownMenuItem>
       {(["structure", "progress"] as const).map((id) => { const section = item && byId(id); return section ? <DropdownMenuItem key={id} className="min-h-11" onSelect={() => setPanel(id)}><section.icon aria-hidden="true" />{section.title}</DropdownMenuItem> : null; })}
       {published && <DropdownMenuItem asChild className="min-h-11"><a href={publicPath(kind, form.slug)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openPage")}</a></DropdownMenuItem>}
@@ -81,31 +81,32 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
       {item && editable && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={props.onArchive}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>}
     </DropdownMenuContent></DropdownMenu>;
 
-  const cover = (seed: string, className: string) => (covers.url && !coverGone
+  const cover = (seed: string, className: string) => (covers.url && covers.url !== goneUrl
     // eslint-disable-next-line @next/next/no-img-element -- the owner's own picture, through our address
-    ? <img src={covers.url} alt="" onError={() => setCoverGone(true)} className={cn("block w-full object-cover", className)} />
+    ? <img src={covers.url} alt="" onError={() => setGoneUrl(covers.url)} className={cn("block w-full object-cover", className)} />
     : <span className={cn("block w-full", className, item ? "" : "bg-muted")}>{item && <CalmCover seed={seed} className="h-full" />}</span>);
   const tile = (row: LessonForm) => (row.videoUrl.trim() ? { icon: SolidPlay, tone: "rose" as PhoneTone } : { icon: AlignLeft, tone: "blue" as PhoneTone });
 
-  const downloadPreview = (framed: boolean) => <PreviewCard framed={framed} data-course-preview="download" cover={cover(form.slug || kind, "h-48")} chip={item ? shared("free") : undefined}>
+  // The drawn card is as tall as the window allows, with the learner's button at its foot.
+  const tall = (framed: boolean) => (framed ? "h-[min(46.625rem,calc(100dvh-10rem))]" : undefined);
+  const action = (label: string) => (item ? <span className="grid min-h-12 place-items-center rounded-full bg-primary font-semibold text-primary-foreground">{label}</span>
+    : <Button type="button" disabled data-round="" className="h-12 w-full rounded-full font-semibold">{label}</Button>);
+  const downloadPreview = (framed: boolean) => <PreviewCard framed={framed} className={tall(framed)} footer={action(shared("previewGet"))} data-course-preview="download" cover={cover(form.slug || kind, "h-48")} chip={item ? shared("free") : undefined}>
     <h2 className={cn("text-xl font-bold tracking-tight break-words", !form.title.trim() && "text-muted-foreground")}>{form.title.trim() || b("productTitlePlaceholder")}</h2>
     {props.by !== null && <p className="text-sm text-muted-foreground break-words" data-preview-by="">{shared("by", { host: props.by })}</p>}
     {form.summary.trim() && <p className="text-sm break-words">{form.summary}</p>}
     {chosen.length > 0 && <><h3 className="text-sm font-bold">{b("files")}</h3><ul className={card}>{chosen.map((file) => <li key={file.id} className="flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] px-3 last:border-b-0">
       <AppTile app={fileLooks(file.mime)} className="size-8" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{file.name}</span><span className="block text-xs text-muted-foreground">{size(file)}</span></span></li>)}</ul></>}
-    <p className="sticky bottom-0 bg-background pt-2 pb-4">{item ? <span className="grid min-h-12 place-items-center rounded-full bg-primary font-semibold text-primary-foreground">{shared("previewGet")}</span>
-      : <Button type="button" disabled data-round="" className="h-12 w-full rounded-full font-semibold">{shared("previewGet")}</Button>}</p>
   </PreviewCard>;
   /** What a learner sees: the course, or the open lesson. */
-  const preview = (framed: boolean) => !course ? downloadPreview(framed) : lesson ? <PreviewCard framed={framed} data-course-preview="lesson" cover={<span className="relative block">{cover(form.slug || kind, "h-48")}
+  const preview = (framed: boolean) => !course ? downloadPreview(framed) : lesson ? <PreviewCard framed={framed} className={tall(framed)} footer={action(b("completeLesson"))} data-course-preview="lesson" cover={<span className="relative block">{cover(form.slug || kind, "h-48")}
     {lesson.videoUrl.trim() && <span aria-hidden="true" className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-foreground/60 text-background"><Play className="size-6" fill="currentColor" /></span>}</span>}>
     <p className="text-sm text-muted-foreground">{b("lessonOf", { number: Math.max(1, shown.findIndex((row) => row.key === lesson.key) + 1), total: Math.max(1, shown.length) })}</p>
     <h2 className="text-xl font-bold break-words">{lesson.title || lessons.lessonName}</h2>
     <div className="min-w-0 text-sm break-words"><RichTextView doc={lesson.body} format="doc" /></div>
     {lesson.attachmentFileIds.map((id) => props.files.find((file) => file.id === id)).map((file) => file && <p key={file.id} className={cn(card, "flex min-h-13 items-center gap-3 px-3 text-sm font-semibold")}>
       <AppTile app={{ icon: Paperclip, tone: "gold" }} className="size-8" /><span className="min-w-0 truncate">{file.name}</span></p>)}
-    <p className="sticky bottom-0 bg-background pt-2 pb-4"><span className="grid min-h-12 place-items-center rounded-full bg-primary font-semibold text-primary-foreground">{b("completeLesson")}</span></p>
-  </PreviewCard> : <PreviewCard framed={framed} data-course-preview="course" cover={cover(form.slug || kind, "h-48")} chip={item ? shared("free") : undefined}>
+  </PreviewCard> : <PreviewCard framed={framed} className={tall(framed)} footer={action(b("startFree"))} data-course-preview="course" cover={cover(form.slug || kind, "h-48")} chip={item ? shared("free") : undefined}>
     <h2 className={cn("text-xl font-bold tracking-tight break-words", !form.title.trim() && "text-muted-foreground")}>{form.title.trim() || b("courseTitlePlaceholder")}</h2>
     {props.by !== null && <p className="text-sm text-muted-foreground break-words" data-preview-by="">{b("courseBy", { name: props.by })}</p>}
     {shown.length > 0 && <dl className="grid grid-cols-2 gap-2 text-center">
@@ -115,8 +116,6 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
     {form.summary.trim() && <p className="text-sm break-words">{form.summary}</p>}
     {shown.length > 0 && <><h3 className="text-sm font-bold">{b("lessons")}</h3><ul className={card}>{shown.map((row) => <li key={row.key} className="flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] px-3 last:border-b-0">
       <AppTile app={tile(row)} className="size-8" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{row.title || lessons.lessonName}</span><span className="block truncate text-xs text-muted-foreground">{lessons.kindLine(row)}</span></span></li>)}</ul></>}
-    <p className="sticky bottom-0 bg-background pt-2 pb-4">{item ? <span className="grid min-h-12 place-items-center rounded-full bg-primary font-semibold text-primary-foreground">{b("startFree")}</span>
-      : <Button type="button" disabled data-round="" className="h-12 w-full rounded-full font-semibold">{b("startFree")}</Button>}</p>
   </PreviewCard>;
 
   const rows = <div className={card}>
@@ -154,9 +153,9 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
         : <button type="button" onClick={() => props.onCreate()} disabled={busy} data-course-add-cover="" className="flex h-36 w-full flex-col items-center justify-center gap-2 bg-muted text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
           <Camera aria-hidden="true" className="size-5" />{b("addCover")}</button>}
       <div className="grid gap-1 p-3">
-        <input id="builder-title" aria-label={t("fields.title")} placeholder={b(course ? "courseTitlePlaceholder" : "productTitlePlaceholder")} value={form.title} maxLength={120} disabled={!editable} onChange={(event) => props.onTitle(event.target.value)}
+        <input id="builder-title" aria-label={t("fields.title")} placeholder={b(course ? "courseTitlePlaceholder" : "productTitlePlaceholder")} value={form.title} maxLength={120} disabled={locked} onChange={(event) => props.onTitle(event.target.value)}
           className="min-h-11 w-full min-w-0 rounded-md bg-transparent px-1 text-2xl font-bold tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50" />
-        <textarea id="builder-summary" aria-label={t("fields.summaryOptional")} placeholder={b(course ? "summaryPlaceholder" : "productSummaryPlaceholder")} value={form.summary} maxLength={2000} rows={1} disabled={!editable} onChange={(event) => set("summary", event.target.value)}
+        <textarea id="builder-summary" aria-label={t("fields.summaryOptional")} placeholder={b(course ? "summaryPlaceholder" : "productSummaryPlaceholder")} value={form.summary} maxLength={2000} rows={1} disabled={locked} onChange={(event) => set("summary", event.target.value)}
           className="field-sizing-content min-h-11 w-full min-w-0 resize-none rounded-md bg-transparent px-1 py-2 text-base text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
       </div>
     </section>
@@ -173,7 +172,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
 
   const drawer = panel ? byId(panel) : undefined;
   return <div className="flex min-w-0 flex-col gap-4 pb-6" data-builder-screen="" data-course-builder="">
-    <header className="sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2 border-b border-border bg-background px-4 py-3 xl:px-6">
+    <header className="sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2 bg-background px-4 py-3 xl:px-6">
       {open ? <PhoneRoundButton label={b("back")} onClick={open.onBack}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>
         : <PhoneRoundButton asChild label={b("back")}><Link href={props.backHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>}
       <div className="min-w-0 flex-1 ps-1">
@@ -188,12 +187,13 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
         onClick={() => { if (published) props.onSave(); else setPublishing(true); }}>{published ? (dirty ? b("saveChanges") : b("published")) : course ? b("publishCourse") : t("publish")}</Button>}
     </header>
     {props.alerts}
-    <div className={cn("grid min-w-0 items-start gap-6", open ? "grid-cols-[minmax(0,15rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,17rem)_minmax(0,34rem)_minmax(0,1fr)]" : "grid-cols-[minmax(0,32.5rem)_minmax(0,1fr)]")}>
+    {/* The learner's view only where about 300px is left for it; otherwise it is behind "Preview". */}
+    <div className="@container min-w-0"><div className={cn("grid min-w-0 gap-6", open ? "grid-cols-[minmax(0,15rem)_minmax(0,1fr)] @[63rem]:grid-cols-[minmax(0,15rem)_minmax(0,34rem)_minmax(18.75rem,1fr)]" : "grid-cols-1 @[53rem]:grid-cols-[minmax(0,32.5rem)_minmax(18.75rem,1fr)]")}>
       {open ? <><nav aria-label={b("lessons")}>{rows}</nav><div className="flex min-w-0 flex-col gap-4" data-course-lesson="">{open.body}</div></> : column}
-      <aside aria-label={t("preview")} className={cn("justify-center self-stretch rounded-[18px] bg-muted p-6", open ? "hidden xl:flex" : "flex")}>
+      <aside aria-label={t("preview")} className={cn("hidden min-h-[calc(100dvh-10rem)] justify-center self-stretch rounded-[18px] bg-muted p-6", open ? "@[63rem]:flex" : "@[53rem]:flex")}>
         <div className="sticky top-24 flex h-fit w-full justify-center">{preview(true)}</div>
       </aside>
-    </div>
+    </div></div>
 
     <PhoneSheet open={Boolean(drawer) || panel === "author" || panel === "details"} onOpenChange={(next) => { if (!next) setPanel(null); }}>
       {panel && <PhoneSheetContent fit title={(drawer ?? byId("details"))?.title ?? b("details")} closeLabel={app("phoneBack")} className={cn("overflow-y-auto", panel === "sales" && "lg:max-w-2xl!")} data-builder-panel={panel}>
@@ -206,6 +206,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
       <PhoneSheetContent fit title={b("publishTitle")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-publish-drawer="">
         <div className="flex flex-col gap-4">
           <p className="text-sm break-all text-muted-foreground">{props.shareLink ? new URL(props.shareLink).host : ""}{publicPath(kind, form.slug)}</p>
+          {course && form.lessons.length > shown.length && <p className="text-sm" data-builder-hidden="">{b("stayHidden", { count: form.lessons.length - shown.length })}</p>}
           {props.problems.length > 0 && <ul className="overflow-hidden rounded-xl border" data-builder-problems="">{props.problems.map((problem) => <li key={problem.key} className="border-b border-[var(--hv-row-line)] last:border-b-0">
             <button type="button" onClick={() => { setPublishing(false); if (problem.row) props.onOpenLesson?.(problem.row); else if (problem.section) setPanel(problem.section); else if (problem.add) setAdding(true); }}
               className="flex min-h-12 w-full items-center gap-3 px-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"><span className="min-w-0 flex-1">{problem.text}</span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" /></button></li>)}</ul>}

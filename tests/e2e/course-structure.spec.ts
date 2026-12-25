@@ -81,6 +81,12 @@ test("owner names and builds levels and sections with a video lesson; the learne
   await lesson.getByRole("button", { name: "Paste a link" }).click();
   await video.fill("javascript:alert(1)");
   await expect(lesson.getByText("Use a supported video link.")).toBeVisible();
+  // A bad link holds the save back: nothing is stored while it is there.
+  await lesson.getByLabel("Lesson title").fill("Praying every day");
+  await page.waitForTimeout(3_000);
+  expect(await read()).not.toContain("Praying every day");
+  await expect(page.getByRole("status").filter({ hasText: "Not saved yet" }).first()).toBeVisible();
+  await lesson.getByLabel("Lesson title").fill("Praying daily");
   await video.fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s");
   await expect.poll(read, { timeout: 90_000 }).toContain('"id":"dQw4w9WgXcQ"');
 

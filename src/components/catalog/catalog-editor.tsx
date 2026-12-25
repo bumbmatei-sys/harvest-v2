@@ -181,6 +181,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     if (!target) {
       const created = await request<Saved>(endpoint, { method: "POST", body: draftPayload(kind, titled(now)) });
       if (!created.ok) { fail(created); if (created.details?.reason === "address_unavailable") setStep("details"); return null; }
+      made.current = true;
       // A new one published straight away: the draft first, then its state; a refusal leaves the draft, which opens and says why.
       if (publish) await request<Moved>(`${endpoint}/${created.data.id}/state`, { method: "PUT", body: { version: created.data.version, state: "published" } });
       const query = new URLSearchParams({ ...(origin ? { community: origin.id } : {}), ...then }).toString();
@@ -250,24 +251,31 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     } else fail(result);
     setBusy(false);
   }
+  const made = useRef(false);
   /** A new one in a builder: saved once it has a title, with its first lesson when one was asked for. */
   async function create(first?: "video" | "text") {
     if (!formRef.current.title.trim()) { setAttempted(true); setError(t("problems.title")); document.getElementById("builder-title")?.focus(); return; }
     setBusy(true); setError("");
+    const before = formRef.current;
     if (first) {
-      const value = formRef.current, lesson = { ...newLesson(), title: `${lessonName} 1`.slice(0, 120) };
-      formRef.current = { ...value, ...addLesson({ levels: value.levels, sections: value.sections, lessons: value.lessons }, lesson) };
+      const lesson = { ...newLesson(), title: `${lessonName} 1`.slice(0, 120) };
+      formRef.current = { ...before, ...addLesson({ levels: before.levels, sections: before.sections, lessons: before.lessons }, lesson) };
       setForm(formRef.current);
     }
+    made.current = false;
     await save(undefined, first ? { lesson: "1", ...(first === "video" ? { video: "1" } : {}) } : {});
+    // A save that was refused takes the first lesson back, so trying again does not add a second.
+    if (first && !made.current) { formRef.current = before; setForm(before); }
     setBusy(false);
   }
   // Undo may not take away a lesson people have progress in without the usual yes.
+  // Undo and redo give the writing field its text again.
+  const [revision, setRevision] = useState(0);
   const history = useFormHistory(form, (next) => {
     const gone = guarded ? form.lessons.find((lesson) => lesson.id && !agreed.current.has(lesson.id) && !next.lessons.some((row) => row.key === lesson.key)) : undefined;
-    if (gone) { setRemoving({ key: gone.key, then: () => setForm(next) }); return false; }
-    setNotice(""); setForm(next); return true;
-  });
+    if (gone) { setRemoving({ key: gone.key, then: () => { setForm(next); setRevision((value) => value + 1); } }); return false; }
+    setNotice(""); setForm(next); setRevision((value) => value + 1); return true;
+  }, state);
   function discard() { setForm(saved); setFollows(item ? addressFollowsTitle(item) : true); setNotice(""); setError(""); setConflict(false); setAttempted(false); }
 
   async function toggleShelf(community: Shelf, on: boolean) {
@@ -429,7 +437,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   if (!hydrated && editable) return <div aria-busy="true" data-builder-loading="" className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-64 w-full" /></div>;
   if (builder && lessonAt >= 0) {
     const lesson = form.lessons[lessonAt], structure = { levels: form.levels, sections: form.sections, lessons: form.lessons };
-    const screen = (frame?: React.ComponentProps<typeof LessonScreen>["frame"]) => <><LessonScreen frame={frame} key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || videoLessons.has(lesson.key)}
+    const screen = (frame?: React.ComponentProps<typeof LessonScreen>["frame"]) => <><LessonScreen frame={frame} revision={revision} key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || videoLessons.has(lesson.key)}
         disabled={!editable} savedNote={saveNote} onSaveChanges={saveChanges} saveBusy={busy} files={files} onFiles={setFiles} alerts={alerts}
         patch={(change) => patchLesson(lesson.key, change)} onBack={() => setOpenLesson(null)}
         canUp={canMoveLesson(structure, lesson.key, -1)} canDown={canMoveLesson(structure, lesson.key, 1)} onMove={(by) => setStructure(moveLesson(structure, lesson.key, by))}
