@@ -51,7 +51,7 @@ test("every add window has the same shape", async ({ page }) => {
       ["giving/ledger", "Add expense", "Add expense"],
       ["giving/recurring", "Add recurring gift", "Add a recurring gift"],
       ["volunteers", "New shift", "New shift"],
-      ["giving/ways-to-give", "Add method", "Add a way to give"],
+      ["giving/ways-to-give", "Add a way to give", "Add a way to give"],
       ["giving/fundraising", "New fundraising campaign", "New fundraising campaign"],
       [`crm/people/${contact}`, "Record consent", "Record consent"],
       ["newsletter/sender", "Add address", "Add address"],
@@ -67,6 +67,15 @@ test("every add window has the same shape", async ({ page }) => {
       await expect(open, path).toBeVisible();
       await hydrated(page, "main button");
       await open.click();
+      if (title === "Add a way to give") {
+        // Its first step is a choice of where to give, with no main button (founder drawings, 24 Dec 2026); the shape rules hold for the form it leads to.
+        const chooser = page.getByRole("dialog", { name: title });
+        await expect(chooser.locator("[data-giving-choices]"), path).toBeVisible();
+        await expect(chooser.getByRole("button", { name: "Cancel", exact: true }), `${title}: no Cancel`).toHaveCount(0);
+        await chooser.locator('[data-giving-choice="paypal"]').click();
+        await check(page, "PayPal");
+        continue;
+      }
       await check(page, title);
     }
   }
