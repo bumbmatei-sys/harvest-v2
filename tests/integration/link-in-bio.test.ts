@@ -7,9 +7,8 @@ import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bi
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { publicPageForBlog } from "../../src/server/blog";
-import { pickedEvents } from "../../src/lib/bio-events";
 import { repeatEvent, saveEvent, transitionEvent } from "../../src/server/events";
-import { publicMinistryEvents, setEventPublicPage } from "../../src/server/public-events";
+import { publicMinistryEvent, publicMinistryEvents, setEventPublicPage } from "../../src/server/public-events";
 import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
 import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
@@ -848,18 +847,22 @@ describe("events on the page", () => {
     await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
     await repeatEvent(db(), people.owner, people.tenant, id, { version: 2, frequency: "weekly", until: new Date(start + 15 * 86_400_000).toISOString().slice(0, 10) });
     const offered = (await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table");
-    expect(offered.length).toBeGreaterThan(1);
-    expect(new Set(offered.map((e) => e.repeats))).toEqual(new Set(["weekly"]));
+    expect(offered[0].repeats).toBe("weekly");
     expect((await publicMinistryEvents(db(), "grace-church")).filter((e) => e.title === "Open table")[0].repeats).toBe("weekly");
-    // "Next 3" shows the series once, with its next date; the list behind "See all" keeps every date.
-    expect(new Set(offered.map((e) => e.series)).size).toBe(1);
-    const next = pickedEvents({ mode: "latest", slugs: [] }, (await bioChoices(db(), people.owner, people.tenant)).events!);
-    expect(next.filter((e) => e.title === "Open table").map((e) => e.startsAt)).toEqual([offered[0].startsAt]);
-    expect(next).toHaveLength(3);
-    version = (await getBioPage(db(), people.owner, people.tenant)).version;
-    await save(people.owner, undefined, def([{ type: "events", id: "evt00001", hidden: false, tab: "home", title: "Events", mode: "latest", slugs: [], seeAll: true }]));
-    await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
-    const block = (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "events");
-    expect(block?.type === "events" && block.events.filter((e) => e.title === "Open table")).toHaveLength(1);
+    // A series is one entry, at its next date, in the editor as on the public list; a choice of one of its dates follows it, also once that date is over.
+    expect(offered).toHaveLength(1);
+    const chosen = async (slug: string) => {
+      version = (await getBioPage(db(), people.owner, people.tenant)).version;
+      await save(people.owner, undefined, def([{ type: "events", id: "evt00001", hidden: false, tab: "home", title: "Events", mode: "chosen", slugs: [slug], seeAll: true }]));
+      await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version });
+      const block = (await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).find((b) => b.type === "events");
+      return block?.type === "events" ? block.events.map((e) => e.slug) : [];
+    };
+    const all = (await publicMinistryEvent(db(), "grace-church", offered[0].slug))!.dates!.map((date) => date.slug);
+    expect(await chosen(all[1])).toEqual([all[0]]);
+    await fixture.admin.query("update events set starts_at = now() - interval '3 hours', ends_at = now() - interval '2 hours' where tenant_id = $1 and id = (select event_id from event_public_pages where tenant_id = $1 and slug = $2)", [people.tenant, all[0]]);
+    expect(await chosen(all[0])).toEqual([all[1]]);
+    const after = (await bioChoices(db(), people.owner, people.tenant)).events!.filter((e) => e.title === "Open table");
+    expect(after.map((e) => [e.slug, e.was])).toEqual([[all[1], [all[0]]]]);
   });
 });

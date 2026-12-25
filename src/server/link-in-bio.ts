@@ -1,6 +1,6 @@
 import { latestBlogPosts, publicBioArticles } from "./blog";
 import { publicEventArt } from "./public-event-cover";
-import { publicMinistryEvents } from "./public-events";
+import { publicMinistryEvent, publicMinistryEvents } from "./public-events";
 import { eventsEnabled } from "./events";
 import { pickedEvents } from "../lib/bio-events";
 import { publicReportsEnabled } from "./public-reports-mode";
@@ -504,7 +504,14 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
   const giving = definition.blocks.some((block) => block.type === "giving" && !block.hidden) ? await bioGivingMethods(db, handle, env) : [];
   // Listed events that are not over, read now; a chosen one that ended or was taken off the page leaves by itself.
   const wantsEvents = definition.blocks.some((block) => block.type === "events" && !block.hidden);
-  const listed: BioEventCard[] = wantsEvents ? (await publicMinistryEvents(db, handle, env)).map(({ slug, title, startsAt, timeZone, online, location, repeats, dates }) => ({ slug, title, startsAt, timeZone, online, location, repeats, series: dates?.[0]?.slug })) : [];
+  const listed: BioEventCard[] = wantsEvents ? (await publicMinistryEvents(db, handle, env)).map(({ slug, title, startsAt, timeZone, online, location, repeats }) => ({ slug, title, startsAt, timeZone, online, location, repeats })) : [];
+  // A chosen date of a repeating event that is over (or is not its next one) stands for the series' next date.
+  const unlisted = new Set(definition.blocks.flatMap((block) => (block.type === "events" && !block.hidden && block.mode === "chosen" ? block.slugs : [])).filter((slug) => !listed.some((event) => event.slug === slug)));
+  for (const slug of unlisted) {
+    const dates = (await publicMinistryEvent(db, handle, slug, env))?.dates;
+    const next = listed.find((event) => dates?.some((date) => date.slug === event.slug));
+    if (next) (next.was ??= []).push(slug);
+  }
   for (const event of new Set(definition.blocks.flatMap((block) => (block.type === "events" && !block.hidden ? pickedEvents(block, listed) : [])))) {
     event.cover = (await publicEventArt(db, handle, event.slug).catch(() => null))?.hasCover ?? false;
   }
