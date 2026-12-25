@@ -17862,8 +17862,7 @@
         "notifications": "Each community has its own notification settings, in that community's bell. Your notices from every community are in Notifications.",
         "data": "Open Preferences. Download my data saves a copy of your data; Delete account removes your account."
       }
-    },
-    "applicationSettingsSoon": "Coming soon"
+    }
   },
   "CatalogPhone": {
     "title": "Discover",

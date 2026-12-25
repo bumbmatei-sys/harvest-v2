@@ -15,6 +15,7 @@ import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
 import { cn } from "@/lib/utils";
+import { eventsEnabled } from "@/server/events-mode";
 import { PersonalCalendar } from "@/components/calendar/personal-calendar";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,6 @@ export default async function MyCalendar({ searchParams }: { searchParams: Promi
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4"><PageTitle pair="calendar" current="all" only={communitiesEnabled() ? undefined : ["all"]} />
-    <PersonalCalendar openReminder={typeof open === "string" ? open : undefined} startDay={typeof day === "string" ? day : undefined} clocks={await clockLocale(session.user.id)} /></div>
+    <PersonalCalendar sync={eventsEnabled()} openReminder={typeof open === "string" ? open : undefined} startDay={typeof day === "string" ? day : undefined} clocks={await clockLocale(session.user.id)} /></div>
   </DiscoverFrame>;
 }
