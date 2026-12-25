@@ -989,10 +989,8 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 
 | Piece | Kit item | Harvest file | Notes |
 | --- | --- | --- | --- |
-| Rota by day, row menu, people avatars | tables23 (premium) on the shared `DataTable` | `src/components/volunteers/rota.tsx` | 13 of 147 lines identical (8%). DataTable gained optional group headings (`groups`, a heading row per day with its count; cards mode too), unit tested; no TanStack Table. |
+| Rota by day | none since 25 December 2026 | `src/components/volunteers/rota.tsx` | Drawn day cards (see "Missing screens: Volunteers"); tables23 is no longer used. |
 | Group headings in DataTable | tables23 layout | `src/components/data-table.tsx`, `src/lib/data-table.ts` (`groupRows`) | Shared, optional; existing tables unchanged. The file keeps its tables14 header. |
-| My shifts | dashboard-dropdown2 row style (approved 3 Dec) | `rota.tsx` | Accept or decline a swap, withdraw, can't serve, ask for a swap. |
-| Week grid (from 1024px) | shared `WeekView` (Office Calendar) | `rota.tsx` | List or Week toggle; the phone keeps the list by day. |
 | Shift detail | shared right `Sheet`, `PhoneDetailHeader`, `PhoneRoundButton` (button-group15) | `src/components/volunteers/shift-sheet.tsx` | Full screen on a phone; staff Edit and Assign in the More menu. |
 | New or edit shift, new or edit team | form-layout18 (premium) | `src/components/volunteers/shift-dialog.tsx`, `role-dialog.tsx` | 11 of 89 (12%) and 14 of 61 (22%). datetime-local start and end in the ministry's time zone, as the event form; no react-hook-form. |
 | Assign people | dashboard-modal17 (premium, registry file modal-dialogs/21) | `src/components/volunteers/assign-dialog.tsx` | 7 of 51 (13%). The swap dialog was removed with swaps (22 Dec 2026). |
@@ -2243,3 +2241,7 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 No new kit item. The shift menu is the shared `DropdownMenu` and shift sheet; cancelling uses the shared phone sheet (a dialog on a computer) with `PersonRow` and `Textarea`, deleting the shared `ConfirmDialog`; "Duplicate" opens the shared quick-create shift sheet filled from the shift. The cancelled state is the shared `Badge`. The full-shift note on Serving (taken from the parked `claude/u07-handoffs` work) is the shared `Card` and `Button`.
 
 The shift panel was redrawn to the same page (25 December, orchestrator review): the phone header band with title and day, a soft `Card` with the team's `AppTile` and `InitialsCircle` rows carrying each answer (`StatusBadge`), the menu as a `PhoneSheet` with a grey rounded group, and on a computer "Assign people" beside a `DropdownMenu` of the rest.
+
+## Missing screens: Volunteers (founder's drawings "tvol" and "vol", `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. The rota is a day grid of the shared `Card`, with `InitialsCircle` stacks and `StatusBadge` tags (Full, how many are missing, Cancelled); the joined switch is the shared `Tabs` with `SegmentedTabsList`. On a phone the page has the shared page header (Back, title, menu). The week grid and its List or Week toggle, and the My shifts card, are no longer on this page (a person's own shifts are in Serving).
