@@ -2325,6 +2325,13 @@
       "when": 1798157019897,
       "tag": "0363_ministry_closing_public",
       "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1798157089464,
+      "tag": "0364_event_guest_screens",
+      "breakpoints": true
     }
   ]
 }
