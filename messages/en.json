@@ -19943,7 +19943,8 @@
     "others": "{count, plural, one {# other} other {# others}}",
     "inKey": "in {key}",
     "minutes": "{count} min",
-    "change": "Change"
+    "change": "Change",
+    "openFile": "Open {name}"
   },
   "Accessibility": {
     "step_free": "Step-free entrance",
@@ -20200,7 +20201,7 @@
     "noTeam": "No team",
     "songKey": "Key",
     "note": "Note",
-    "teamCanSee": "Team can see this",
+    "teamCanSee": "Team can see the note",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "removePart": "Remove",
@@ -20255,7 +20256,15 @@
     "reachNotice": "Get a notice",
     "reachServing": "See it under Serving",
     "reachNone": "Can't see it (no account)",
-    "reachNobody": "Nobody has been asked yet."
+    "reachNobody": "Nobody has been asked yet.",
+    "file": "File",
+    "addFile": "Add a file",
+    "removeFile": "Remove the file",
+    "linkEvent": "Link an event",
+    "eventLine": "Event: {title}, {day}",
+    "eventChoice": "{title}, {day}",
+    "noEvent": "No event",
+    "linkedServices": "Services"
   },
   "HostedForm": {
     "pageTitle": "Form",
