@@ -51,7 +51,7 @@ The ministry's own APIs (everything behind `withTenant`) refuse staff too from d
 - Staff and members can sign in and see one screen: the ministry is closing on a date. Only the owner can undo.
 - Members and learners keep their own accounts, their Bible, notes, prayers and reading plans, which are not the ministry's.
 - They keep the courses and downloads from this ministry that they already have until day 30. Its community and everything else close on day 0.
-- **Undo** (owner, fresh sign-in, type the name): the ministry reopens. Connected accounts must be linked again, cancelled sends stay cancelled, and pages come back as they were.
+- **Undo** (owner, fresh sign-in; no typed name, undoing is easy, founder 25 Dec): the ministry reopens. Connected accounts must be linked again, cancelled sends stay cancelled, and pages come back as they were.
 
 ## Day 30: erasing
 

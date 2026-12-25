@@ -1304,6 +1304,7 @@
     "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
     "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
     "ministryClosing": "This ministry is closing.",
+    "closeMinistryName": "Type the ministry’s name exactly as shown.",
     "communityArchived": "This community is archived.",
     "inviteAgainLater": "This invitation cannot be sent again yet."
   },

@@ -2402,6 +2402,13 @@
       "when": 1798206291006,
       "tag": "0374_first_week_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 421,
+      "version": "7",
+      "when": 1798225071586,
+      "tag": "0421_ministry_closing_server",
+      "breakpoints": true
     }
   ]
 }

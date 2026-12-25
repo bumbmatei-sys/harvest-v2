@@ -8,6 +8,7 @@ import { eventFeed } from "../../src/server/event-notices";
 import { getEventCheckinPass, saveEvent, transitionEvent } from "../../src/server/events";
 import { myEventLink, myRegistration } from "../../src/server/my-events";
 import { personalCalendar } from "../../src/server/personal-calendar";
+import { closeMinistry, keepMinistry } from "../../src/server/ministry-closing";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
@@ -137,5 +138,24 @@ describe("news that must not get lost", () => {
     await rsvpPublicEvent(db(), people.viewer, handle, camp.slug, { state: "waitlisted" });
     await saveEvent(db(), people.owner, people.tenant, camp.id, { version: await version(camp.id), title: "Small room", description: "Together.", timeZone: "UTC", startsAt: when(20), endsAt: when(120), capacity: null, joinUrl: null, location: "Main hall" });
     expect((await eventFeed(db(), people.viewer)).filter((item) => item.subject === "Small room").map((item) => item.kind)).toContain("event_seat_free");
+  });
+});
+
+describe("a closing ministry", () => {
+  it("gives no join link, registration or check-in code until it is kept", async () => {
+    const { id, slug } = await event("Closing evening", { joinUrl: link, location: null });
+    await rsvpPublicEvent(db(), people.outsider, handle, slug, { state: "going" });
+    const theirs = async () => ({
+      link: (await myEventLink(db(), people.outsider, people.tenant, id))?.url ?? null,
+      // The public page is gone, so asking it is refused outright.
+      publicLink: await publicEventLink(db(), people.outsider, handle, slug).then((got) => got?.url ?? null, () => null),
+      registration: await myRegistration(db(), people.outsider, people.tenant, id),
+      pass: await getEventCheckinPass(db(), people.outsider, people.tenant, id).then(() => true, () => false),
+    });
+    expect(await theirs()).toMatchObject({ link, publicLink: link, registration: { rsvp: "going" }, pass: true });
+    await closeMinistry(db(), people.owner, people.tenant, new Date(), { name: "guests ministry" });
+    expect(await theirs()).toEqual({ link: null, publicLink: null, registration: null, pass: false });
+    await keepMinistry(db(), people.owner, people.tenant, new Date());
+    expect(await theirs()).toMatchObject({ link, publicLink: link, registration: { rsvp: "going" }, pass: true });
   });
 });
