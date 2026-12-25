@@ -1,6 +1,6 @@
 {
-  "id": "f09bb963-7c1d-4c1c-b3d9-3053995719fe",
-  "prevId": "5e9f68b8-5c32-4527-991f-94c4971c2408",
+  "id": "3d676a81-c4e8-4860-8bc0-ee03c5b84094",
+  "prevId": "121c1e88-6247-48ef-9627-0877b481f189",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19551,13 +19551,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "public_page": {
-          "name": "public_page",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "started_at": {
           "name": "started_at",
           "type": "timestamp with time zone",
@@ -20920,7 +20913,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false

@@ -1,6 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
+import { useAppBase } from "@/components/public-ministry/app-base";
 import { MediaCard } from "@/components/cards/media-cards";
 import { cn } from "@/lib/utils";
 import { publicCoverSrc, publicPath } from "@/lib/catalog";
@@ -17,7 +18,7 @@ export function useCourseLine() {
 export function BioCatalog({ title, items, preview, onOpen, handle, seeAll = false, headingLevel = 2 }: {
   title: string; items: BioCatalogCard[]; preview: boolean; onOpen?: (event: React.MouseEvent) => void; handle: string; seeAll?: boolean; headingLevel?: 1 | 2;
 }) {
-  const t = useTranslations("LinkInBio.public"), line = useCourseLine();
+  const t = useTranslations("LinkInBio.public"), line = useCourseLine(), app = useAppBase();
   const stop = preview ? (event: React.MouseEvent) => event.preventDefault() : undefined;
   // An odd number would leave a hole beside the last card: the first is wide instead (not for a block saved earlier, which stays as it was).
   const lead = items.length > 1 && items.length % 2 === 1 && items[0].count !== undefined;
@@ -29,7 +30,7 @@ export function BioCatalog({ title, items, preview, onOpen, handle, seeAll = fal
     </div>}
     {/* Two cards side by side; no prices on the page. */}
     <ul className={cn("grid gap-3", items.length > 1 && "grid-cols-2")}>{items.map((item, at) => <li key={item.id} className={cn("min-w-0", lead && at === 0 && "col-span-2")}>
-      <MediaCard seed={item.id} picture={item.cover ? publicCoverSrc(item.slug) : null} title={item.title} line={line(item)} level={headingLevel === 1 ? 2 : 3} compact={items.length > 1 && !(lead && at === 0)} link={{ href: publicPath(item.kind, item.slug), tabIndex: preview ? -1 : undefined, onClick: onOpen, "aria-label": t("viewFile", { title: item.title }) }} />
+      <MediaCard seed={item.id} picture={item.cover ? `${app}${publicCoverSrc(item.slug)}` : null} title={item.title} line={line(item)} level={headingLevel === 1 ? 2 : 3} compact={items.length > 1 && !(lead && at === 0)} link={{ href: `${app}${publicPath(item.kind, item.slug)}`, tabIndex: preview ? -1 : undefined, onClick: onOpen, "aria-label": t("viewFile", { title: item.title }) }} />
     </li>)}</ul>
   </section>;
 }

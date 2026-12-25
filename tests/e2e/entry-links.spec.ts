@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Client } from "pg";
 import { expect as check, test, type Browser, type Page } from "./helpers/test";
+import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 
 // U09-01 and U09-06: a link from outside lands where it points, for a new person and an existing one, now or later,
@@ -154,5 +155,136 @@ test("a community QR link: new and existing people land on the community, not in
   await publish(false);
   const late = await visitor(browser, errors, "entry-late@example.invalid");
   try { expect((await late.page.goto(link))?.status()).toBe(404); } finally { await late.context.close(); }
+  expect(errors).toEqual([]);
+});
+
+/** Signs in on the page as a new or an existing person; the existing one signed in a moment ago, so this disposable database's clock moves past the wait. */
+async function arrive(page: Page, email: string, known: boolean) {
+  if (known) {
+    const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+    await admin.connect();
+    try { await admin.query("update otp_cooldowns set sent_at = now() - interval '61 seconds' where email = $1", [email]); } finally { await admin.end(); }
+  }
+  await signInHere(page, email);
+}
+const sizes = [["new", false, 390, 844], ["existing", true, 1440, 900]] as const;
+/** A link whose target was withdrawn: the page says so and offers a way on. */
+async function gone(page: Page, link: string) {
+  await page.goto(link);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to home" }).click();
+  await expect(page).not.toHaveURL(new RegExp(`${link}$`));
+}
+
+test("a course link: new and existing people come back to the course, enrol only by their own press, and a withdrawn course says so", async ({ page, browser }) => {
+  test.setTimeout(400_000);
+  const errors: string[] = [];
+  await signIn(page, `entry-teacher-${randomUUID()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/catalog`, slug = `entry-course-${Date.now().toString(36)}`, link = `/courses/${slug}`;
+  const course = await (await page.request.post(api, { headers, data: { kind: "course", slug, title: "First steps", summary: "Two short lessons.", visibility: "listed",
+    lessons: [{ title: "Welcome", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Welcome." }] }] }, published: true }] } })).json() as { id: string; version: number };
+  const live = await page.request.put(`${api}/${course.id}/state`, { headers, data: { version: course.version, state: "published" } });
+  expect(live.status()).toBe(200);
+  const version = ((await live.json()) as { version: number }).version;
+
+  for (const [kind, known, width, height] of sizes) {
+    const email = `entry-course-${kind}-${randomUUID()}@example.invalid`;
+    const person = await visitor(browser, errors, email);
+    try {
+      await person.page.setViewportSize({ width, height });
+      if (known) { await signIn(person.page, email); await person.context.clearCookies(); }
+      await person.page.goto(link);
+      // A phone keeps the action in the bar at the bottom, a computer in the card beside the course.
+      const action = person.page.locator(width < 1024 ? "[data-course-footer]" : "[data-course-card]");
+      await action.getByRole("link", { name: "Start for free" }).click();
+      await expect(person.page).toHaveURL(new RegExp(`/sign-in\\?personal=1&next=${encodeURIComponent(link)}$`));
+      await arrive(person.page, email, known);
+      // Back on the course, in no first run, and not enrolled: enrolling is their own press.
+      await expect(person.page).toHaveURL(new RegExp(`${link}$`));
+      await expect(person.page.locator("[data-onboarding]")).toHaveCount(0);
+      expect((await person.page.request.get(`/api/catalog/${slug}/content`)).status()).toBe(404);
+      // Return later: the same link, the same place, then the press.
+      await person.page.goto("about:blank");
+      await person.page.goto(link);
+      await action.getByRole("button", { name: "Start for free" }).click();
+      await expect(person.page).toHaveURL(new RegExp(`${link}/learn`));
+      expect((await person.page.request.get(`/api/catalog/${slug}/content`)).status()).toBe(200);
+    } finally { await person.context.close(); }
+  }
+
+  // The lessons link, signed out, returns to the lessons; someone not enrolled lands on the course page instead.
+  const later = `entry-course-later-${randomUUID()}@example.invalid`;
+  const third = await visitor(browser, errors, later);
+  try {
+    await third.page.goto(`${link}/learn`);
+    await expect(third.page).toHaveURL(/\/sign-in\?personal=1&next=/);
+    await arrive(third.page, later, false);
+    await expect(third.page).toHaveURL(new RegExp(`${link}$`));
+
+    // Withdrawn: a signed-in person and a visitor are both told, with a way on; an old sign-in address still returns there and nowhere else.
+    expect((await page.request.put(`${api}/${course.id}/state`, { headers, data: { version, state: "draft" } })).status()).toBe(200);
+    await gone(third.page, link);
+  } finally { await third.context.close(); }
+  const late = await visitor(browser, errors, "entry-course-late@example.invalid");
+  try { await gone(late.page, link); } finally { await late.context.close(); }
+  expect(errors).toEqual([]);
+});
+
+test("a church profile link: new and existing people come back to the church, choose nothing by opening it, and a delisted church says so", async ({ page, browser }) => {
+  test.setTimeout(400_000);
+  const errors: string[] = [];
+  await signIn(page, `entry-pastor-${randomUUID()}@example.invalid`);
+  const church = `Entry Chapel ${randomUUID().slice(0, 4)}`;
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: church, audience: "church" } })).json()).tenantId as string;
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: true, fields: { name: { value: church, visibility: "public" } },
+    locations: [{ name: "Hall", address1: "1 Example Road", city: "Exampleton", country: "Testland", primary: true, visibility: "public" }] } })).ok()).toBe(true);
+  expect((await page.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
+  const admin = await discoverAdmin();
+  await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [tenant]);
+  const link = `/account/churches/${tenant}`;
+  const mine = async (person: Page) => (await (await person.request.get(`/api/account/churches/${tenant}`)).json() as { church: { home: boolean }; following?: boolean });
+
+  for (const [kind, known, width, height] of sizes) {
+    const email = `entry-church-${kind}-${randomUUID()}@example.invalid`;
+    const person = await visitor(browser, errors, email);
+    try {
+      await person.page.setViewportSize({ width, height });
+      if (known) { await signIn(person.page, email); await person.context.clearCookies(); }
+      await person.page.goto(link);
+      await expect(person.page).toHaveURL(new RegExp(`/sign-in\\?personal=1&next=${encodeURIComponent(link)}$`));
+      await arrive(person.page, email, known);
+      await expect(person.page).toHaveURL(new RegExp(`${link}$`));
+      await expect(person.page.locator("[data-church-page]")).toContainText(church);
+      await expect(person.page.locator("[data-onboarding]")).toHaveCount(0);
+      // Opening it chose nothing: not their home church, not followed.
+      const now = await mine(person.page);
+      expect([now.church.home, now.following ?? false]).toEqual([false, false]);
+      await person.page.goto("about:blank");
+      await person.page.goto(link);
+      await expect(person.page.locator("[data-church-page]")).toContainText(church);
+    } finally { await person.context.close(); }
+  }
+
+  // Delisted: told, with a way on, signed in or after signing in.
+  expect((await page.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: false } })).ok()).toBe(true);
+  const email = `entry-church-late-${randomUUID()}@example.invalid`;
+  const late = await visitor(browser, errors, email);
+  try {
+    await late.page.goto(link);
+    await arrive(late.page, email, false);
+    await expect(late.page).toHaveURL(new RegExp(`${link}$`));
+    await gone(late.page, link);
+  } finally { await late.context.close(); }
+  // No return address leads to another site, whatever shape it is given. Each from its own address, so the code limit is not what is tested.
+  for (const next of ["https://elsewhere.example.test", "//elsewhere.example.test", `${link}/../../../\\elsewhere.example.test`, `https://elsewhere.example.test${link}`]) {
+    const other = `entry-away-${randomUUID()}@example.invalid`, away = await visitor(browser, errors, other);
+    try {
+      await away.page.goto(`/sign-in?personal=1&next=${encodeURIComponent(next)}`);
+      await arrive(away.page, other, false);
+      // A new account with no address to return to goes to the free app (its Home or first steps), on this site.
+      await expect(away.page).toHaveURL(new RegExp(`^${origin}/account/`));
+    } finally { await away.context.close(); }
+  }
   expect(errors).toEqual([]);
 });
