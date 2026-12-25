@@ -44,7 +44,7 @@ export const workspaceMiscCases = areaCases<Records>("", [
   // Catalog and community pictures and shelves.
   row("/catalog/[itemId]/cover", "GET", p("catalog:manage", 403), 404),
   row("/catalog/[itemId]/look-inside", "GET", p("catalog:manage", 403), 404),
-  row("/catalog/[itemId]/look-inside", "POST", p("catalog:manage", 403), 404, { fileId: "11111111-1111-4111-8111-111111111111" }),
+  row("/catalog/[itemId]/look-inside", "POST", p("catalog:manage", 404), 404, { fileId: "11111111-1111-4111-8111-111111111111" }),
   row("/catalog/[itemId]/next", "GET", p("catalog:manage", 403), 404),
   row("/communities/[communityId]/catalog", "PUT", p("catalog:manage", 404), 400, {}, [catalogItems, communities]),
   row("/communities/[communityId]/picture", "GET", p("communities:read", 403), 404),
