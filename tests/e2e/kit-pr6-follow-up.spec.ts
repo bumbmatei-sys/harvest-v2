@@ -158,8 +158,8 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       // Consent: a member may record a withdrawal, never an opt-in; follow-up consent is shown as text.
       await m.locator('[data-case-row="consent"]:visible').first().click();
       await expect(m.getByRole("list", { name: "Follow-up consent" }).getByText("Opted in", { exact: true })).toBeVisible();
-      await expect(m.getByRole("button", { name: /^Record withdrawal for/ })).toHaveCount(1);
-      await expect(m.getByRole("button", { name: /^Record opt-in for/ })).toHaveCount(0);
+      await expect(m.getByRole("button", { name: /^Record no for/ })).toHaveCount(1);
+      await expect(m.getByRole("button", { name: /^Record permission for/ })).toHaveCount(0);
       await close(m);
       await menu(m);
       await sheet(m, "menu").getByRole("button", { name: "Mark attempted" }).click();
@@ -223,7 +223,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await expect(sheet(a, "menu").getByRole("button", { name: "Withdraw", exact: true })).toBeVisible();
       await close(a);
       await a.locator("[data-case-channel]:visible").first().click();
-      await expect(a.getByRole("button", { name: /^Record opt-in for/ }).or(a.getByRole("button", { name: /^Record withdrawal for/ }))).toHaveCount(1);
+      await expect(a.getByRole("button", { name: /^Record permission for/ }).or(a.getByRole("button", { name: /^Record no for/ }))).toHaveCount(1);
     });
 
     await test.step("owner withdraws a case after a confirmation; a withdrawn case has no controls", async () => {
