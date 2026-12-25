@@ -2507,6 +2507,13 @@
       "when": 1798242236732,
       "tag": "0389_leave_course",
       "breakpoints": true
+    },
+    {
+      "idx": 390,
+      "version": "7",
+      "when": 1798242279771,
+      "tag": "0390_blog_album",
+      "breakpoints": true
     }
   ]
 }
