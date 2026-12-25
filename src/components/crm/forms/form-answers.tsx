@@ -38,7 +38,8 @@ export function FormAnswersList({ tenantId, formId, title, count, rows, older, n
     if (next.cursor) params.set("cursor", next.cursor);
     return params.size ? `${base}?${params}` : base;
   };
-  const wanted = query.trim();
+  // The same shortening the page does, or a longer text would never match it and the page would read itself again and again.
+  const wanted = query.trim().slice(0, 100);
   useEffect(() => {
     if (wanted === q) return;
     const timer = setTimeout(() => router.replace(address({ q: wanted, week }), { scroll: false }), 300);
@@ -59,7 +60,7 @@ export function FormAnswersList({ tenantId, formId, title, count, rows, older, n
     {count === 0 ? <EmptyState icon={User} illustration="emptyList" title={t("empty")} /> : <>
       <div className="relative">
         <Search aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="h-12 rounded-full bg-card ps-11 shadow-soft" />
+        <Input type="search" maxLength={100} value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="h-12 rounded-full bg-card ps-11 shadow-soft" />
       </div>
       <ChipRow label={t("show")} labelHidden className="mx-0 px-0" chips={[{ id: "all", label: t("all"), active: !week, onSelect: () => choose(false) }, { id: "week", label: t("week"), active: week, onSelect: () => choose(true) }]} />
       {rows.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} /> : <Card className="gap-0 overflow-hidden p-0">
