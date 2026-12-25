@@ -1,4 +1,4 @@
-/** Harvest-owned: the year's givers (missing screens `givers`). No kit code; the shared screen frame, chips, search and rows. One row for each currency a person gave in. */
+/** Harvest-owned: the year's givers (missing screens `givers`). No kit code; the shared screen frame, chips, search and rows. One row for each person; a second currency is a second amount under the first. */
 "use client";
 import { useState } from "react";
 import Link from "next/link";
@@ -13,7 +13,7 @@ import { formatCents } from "@/lib/fundraising";
 import { cn } from "@/lib/utils";
 import { line, MoneyScreen, rowClass } from "./giving-people-parts";
 
-export type GiverItem = { key: string; contactId: string | null; name: string | null; currency: string; cents: string; /** "Every month", "3 gifts, last on November 8", worded by the server. */ about: string; recurring: boolean; first: boolean };
+export type GiverItem = { key: string; contactId: string | null; name: string | null; amounts: { currency: string; cents: string }[]; /** "Every month", "3 gifts, last on November 8", worded by the server. */ about: string; recurring: boolean; first: boolean };
 
 export function GiversScreen({ tenantId, year, givers }: { tenantId: string; year: number; givers: GiverItem[] }) {
   const t = useTranslations("GivingPeople.givers"), locale = useLocale();
@@ -29,7 +29,7 @@ export function GiversScreen({ tenantId, year, givers }: { tenantId: string; yea
         const inside = <>
           <InitialsCircle name={giver.name ?? "?"}>{giver.name ? undefined : <User aria-hidden="true" className="size-4" />}</InitialsCircle>
           <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{giver.name ?? t("noName")}</span><span className="block truncate text-sm text-muted-foreground">{giver.about}</span></span>
-          <span className="shrink-0 text-[15px] font-semibold tabular-nums">{formatCents(giver.cents, giver.currency, locale)}</span>
+          <span className="flex shrink-0 flex-col items-end text-[15px] font-semibold tabular-nums">{giver.amounts.map((amount) => <span key={amount.currency}>{formatCents(amount.cents, amount.currency, locale)}</span>)}</span>
         </>;
         return <li key={giver.key} className={line} data-giver={giver.name ?? ""}>{giver.contactId
           ? <Link href={`/workspaces/${tenantId}/crm/people/${giver.contactId}`} prefetch={false} className={cn(rowClass, "hover:bg-accent/40")}>{inside}</Link>

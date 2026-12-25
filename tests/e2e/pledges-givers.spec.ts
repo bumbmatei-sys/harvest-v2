@@ -85,14 +85,16 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
   await page.goto(`/workspaces/${tenant}/giving/donors`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const givers = page.locator("[data-givers]");
-  await expect(givers.locator('[data-giver="Esther Nkem"]')).toHaveCount(2);
+  await expect(givers.locator('[data-giver="Esther Nkem"]')).toHaveCount(1);
+  await expect(givers.locator('[data-giver="Esther Nkem"]')).toContainText("$80.00");
+  await expect(givers.locator('[data-giver="Esther Nkem"]')).toContainText("€50.00");
   await expect(givers.locator('[data-giver="Ruth Cole"]')).toContainText("Every month");
   await look(page, "givers", "[data-givers]");
   await givers.getByRole("button", { name: "Recurring" }).click();
   await expect(givers.locator("[data-giver]")).toHaveCount(1);
   await givers.getByRole("button", { name: "All", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search givers" }).fill("esth");
-  await expect(givers.locator("[data-giver]")).toHaveCount(2);
+  await expect(givers.locator("[data-giver]")).toHaveCount(1);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/workspaces/${tenant}/giving/gifts`);

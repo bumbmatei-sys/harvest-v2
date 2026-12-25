@@ -32,10 +32,17 @@ export default async function GiversPage({ params }: { params: Promise<{ tenantI
   if (!list) return <AccessState />;
   const t = await getTranslations("GivingPeople.givers"), format = await getFormatter();
   const day = (value: string) => format.dateTime(printableDay(value), { month: "long", day: "numeric" });
-  const givers: GiverItem[] = list.givers.map((giver) => {
-    const first = giver.firstOn >= `${year}-01-01`;
-    return { key: giver.key, contactId: giver.contactId, name: giver.name, currency: giver.currency, cents: giver.cents, recurring: giver.recurring, first,
-      about: giver.recurring ? t(giver.monthly ? "everyMonth" : "recurring") : first && giver.gifts === 1 ? t("firstGift", { date: day(giver.lastOn) }) : t("gifts", { count: giver.gifts, date: day(giver.lastOn) }) };
+  // The query has one row for each currency; a person is shown once, with their amounts side by side and never added.
+  const people = new Map<string, typeof list.givers>();
+  for (const row of list.givers) {
+    const person = row.key.slice(0, -row.currency.length - 1);
+    people.set(person, [...(people.get(person) ?? []), row]);
+  }
+  const givers: GiverItem[] = [...people].map(([key, rows]) => {
+    const gifts = rows.reduce((sum, row) => sum + row.gifts, 0), lastOn = rows.map((row) => row.lastOn).sort().at(-1)!;
+    const recurring = rows.some((row) => row.recurring), first = rows.every((row) => row.firstOn >= `${year}-01-01`);
+    return { key, contactId: rows[0]!.contactId, name: rows[0]!.name, amounts: rows.map(({ currency, cents }) => ({ currency, cents })), recurring, first,
+      about: recurring ? t(rows.some((row) => row.monthly) ? "everyMonth" : "recurring") : first && gifts === 1 ? t("firstGift", { date: day(lastOn) }) : t("gifts", { count: gifts, date: day(lastOn) }) };
   });
   return <GiversScreen tenantId={tenantId} year={year} givers={givers} />;
 }
