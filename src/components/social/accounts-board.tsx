@@ -28,7 +28,7 @@ const abilities = (caps: Capabilities): { key: string; level: Level }[] => [
   { key: "comments", level: levelOf(caps.comments) }, { key: "dms", level: levelOf(caps.dms) },
 ];
 /** Something is wrong: the provider says the account is failing or degraded, or it cannot be used although nobody switched it off. */
-const needsAttention = (connection: ConnectionView) => connection.health === "failing" || connection.health === "degraded"
+export const needsAttention = (connection: ConnectionView) => connection.health === "failing" || connection.health === "degraded"
   || (connection.status === "active" && connection.availability !== "available");
 const nameOf = (connection: ConnectionView) => connection.displayName ?? platformLabels[connection.platform];
 
@@ -72,13 +72,14 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
     catch (cause) { setError(cause instanceof SocialApiError && cause.conflict ? t("alreadyLinked") : t("addFailed")); }
     finally { setBusy(null); }
   }
+  const openAdd = () => { setError(""); setPlatform(postable.find((value) => !taken.has(value)) ?? "instagram"); setAddOpen(true); };
   const header = embedded ? null : <div><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>;
   if (data.state === "loading") return <div className="max-w-xl space-y-4" aria-busy="true">{header}<Skeleton className="h-40 w-full" /></div>;
   if (data.state === "unavailable") return <div className="space-y-4">{header}<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("notAvailableBody")} solid /></div>;
   if (data.state === "error") return <div className="space-y-4">{header}<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert></div>;
   const rows: SettingsListRow[] = [
     ...(testConnect ? [{ id: "connect", kind: "open" as const, icon: Plus, label: t("connect"),
-      onSelect: () => { setError(""); setPlatform(postable.find((value) => !taken.has(value)) ?? "instagram"); setAddOpen(true); } }] : []),
+      onSelect: openAdd }] : []),
     ...shown.map((connection) => ({ id: connection.id, kind: "open" as const, icon: Plus, label: nameOf(connection), detail: platformLabels[connection.platform],
       leading: <span data-account={connection.platform}><PlatformLogo colored platform={connection.platform} className="size-5" /></span>,
       valueNode: needsAttention(connection) ? <span className="text-sm font-medium text-destructive">{t("needsAttention")}</span> : undefined,
@@ -87,9 +88,9 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
   return <div className="min-w-0 max-w-xl space-y-4">
     {header}
     {error && !open && !addOpen && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {shown.length === 0 && !testConnect ? <EmptyState illustration="emptyConnect" icon={ShieldAlert} title={t("empty")} description={t("emptyNoConnect")} solid />
+    {shown.length === 0 ? <EmptyState illustration="emptyConnect" icon={ShieldAlert} title={t("empty")} description={testConnect ? undefined : t("emptyNoConnect")} solid
+      action={testConnect ? <Button type="button" size="responsive" onClick={openAdd}><Plus aria-hidden="true" />{t("connect")}</Button> : undefined} />
       : <div data-testid="accounts-list"><SettingsList groups={[{ id: "accounts", rows }]} /></div>}
-    {shown.length === 0 && testConnect && <p className="px-1 text-sm text-muted-foreground">{t("empty")}</p>}
     <ResponsivePanel open={open !== null} onOpenChange={(value) => { if (!value) setOpenId(null); }} title={open ? nameOf(open) : ""} name="data-account-panel" busy={busy !== null}>
       {open && <div className="space-y-4 px-1" data-testid="account-card" data-platform={open.platform}>
         <div className="space-y-1 px-1">
@@ -104,7 +105,7 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
           { id: "abilities", label: t("capabilities"), rows: abilities(open.capabilities).filter(({ level }) => level !== "unavailable").map(({ key, level }) => ({
             id: key, kind: "value" as const, icon: Check, plain: true, label: caps(key), detail: level === "conditional" ? caps("conditional") : undefined,
             valueNode: <Check className="size-4 text-success" aria-hidden="true" /> })) },
-          { id: "actions", rows: [{ id: "check", kind: "open", icon: RefreshCw, label: t("checkAgain"), disabled: busy === open.id || open.status !== "active",
+          { id: "actions", rows: [{ id: "check", kind: "open", icon: RefreshCw, label: t("checkAgain"), chevron: false, disabled: busy === open.id || open.status !== "active",
             onSelect: () => void patch(open, { refreshHealth: true }) },
           ...(["active", "disabled"].includes(open.status) ? [{ id: "disconnect", kind: "open" as const, icon: Unplug, plain: true, destructive: true, label: t("disconnect"), disabled: busy === open.id,
             onSelect: () => void askDisconnect(open) }] : [])] },

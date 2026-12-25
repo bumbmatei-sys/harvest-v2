@@ -1,5 +1,6 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
+import { Client } from "pg";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
@@ -19,6 +20,16 @@ test("social accounts: list, drawer and disconnect on a phone and a computer", a
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   releaseAfter(tenant);
   const api = `/api/workspaces/${tenant}/social`, send = (path: string, data: unknown) => page.request.post(`${api}${path}`, { headers: { origin }, data });
+  // With no account yet: the drawing, the sentence and the one button.
+  for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/workspaces/${tenant}/social/accounts`);
+    await expect(page.getByText("No accounts connected")).toBeVisible();
+    await expect(page.locator("[data-illustration]").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Connect an account" })).toHaveCount(1);
+    await expect(page.getByTestId("accounts-list")).toHaveCount(0);
+    await page.screenshot({ path: `${shots}/empty-${width}.png`, animations: "disabled" });
+  }
   const ids: Record<string, string> = {};
   for (const platform of ["facebook", "linkedin"]) {
     const linked = await send("/connections", { provider: "fake", credential: "harvest-test-credential", accountRef: `test-${platform}` });
@@ -70,4 +81,11 @@ test("social accounts: list, drawer and disconnect on a phone and a computer", a
   // The post that had only this account is a draft again.
   const status = await (await page.request.get(`${api}/publishing-status?draftId=${draft.id}`)).json() as { items: { state: string }[] };
   expect(status.items.map((item) => item.state)).toEqual(["draft"]);
+
+  // Settings, Connections says the same as this page for an account that needs attention.
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  try { await admin.query("update social_connections set health = 'failing', version = version + 1 where id = $1", [ids.linkedin]); } finally { await admin.end(); }
+  await page.goto(`/workspaces/${tenant}/crm/people?settings=connections`);
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^LinkedIn.*Needs attention/ })).toBeVisible();
 });

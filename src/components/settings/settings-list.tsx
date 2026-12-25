@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 /** Inside the Settings pop-up the lists draw as the founder's reference (settings.css); elsewhere they keep the shared kit look. */
 export const ReferenceChrome = createContext(false);
 
-type RowBase = { id: string; label: string; icon: LucideIcon; /** A long label beside "Coming soon": closer spacing keeps it on one line. */ tight?: boolean; /** A destructive row keeps its chevron (a row that opens a confirmation, not one that acts at once). */ chevron?: boolean; /** No tile at all: the reference's Notifications switches are the label and the switch only. */ plain?: boolean; /** Replaces the icon tile (a person's avatar). */ leading?: React.ReactNode; /** Replaces the value text (a badge). */ valueNode?: React.ReactNode; /** A letter shown in the tile instead of the icon (a person's initial). */ initial?: string; /** A second, quieter line under the label (the reference's detail). */ detail?: string; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
+type RowBase = { id: string; label: string; icon: LucideIcon; /** A long label beside "Coming soon": closer spacing keeps it on one line. */ tight?: boolean; /** A destructive row keeps its chevron (a row that opens a confirmation, not one that acts at once); `false` takes it off a row that acts in place. */ chevron?: boolean; /** No tile at all: the reference's Notifications switches are the label and the switch only. */ plain?: boolean; /** Replaces the icon tile (a person's avatar). */ leading?: React.ReactNode; /** Replaces the value text (a badge). */ valueNode?: React.ReactNode; /** A letter shown in the tile instead of the icon (a person's initial). */ initial?: string; /** A second, quieter line under the label (the reference's detail). */ detail?: string; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
 /** A row that opens something (`onSelect`), follows a link (`href`), turns a setting on or off (`checked`), only shows a value, or shows a value to copy (an ID). */
 export type SettingsListRow = RowBase & (
   | { kind: "open"; onSelect: () => void; disabled?: boolean }
@@ -59,7 +59,7 @@ function CopyButton({ name, value }: { name: string; value: string }) {
 
 function ListRow({ item }: { item: SettingsListRow }) {
   if (item.kind === "switch") return <SwitchRow item={item} />;
-  const chevron = item.destructive ? undefined : <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+  const chevron = item.destructive || item.chevron === false ? undefined : <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
   if (item.kind === "value" || item.kind === "copy") return <Item role="listitem" size="sm" variant="outline" className={row} data-settings-row={item.id}><RowInner item={item} end={item.kind === "copy" ? <CopyButton name={item.label} value={item.value} /> : undefined} /></Item>;
   return <div role="listitem" className="border-b last:border-b-0">
     <Item size="sm" variant="outline" className={cn(row, "border-0 hover:bg-muted/60")} asChild data-settings-row={item.id}>
@@ -82,7 +82,7 @@ function ReferenceRow({ item }: { item: SettingsListRow }) {
   if (item.kind === "switch") return <label htmlFor={id} className={`${cls} st-switch-row`} data-settings-row={item.id}>{tile}{label}{value}<Switch id={id} checked={item.checked} disabled={item.disabled} onCheckedChange={item.onCheckedChange} className="after:absolute after:inset-0 after:content-['']" /></label>;
   if (item.kind === "value") return <div className={cls} data-settings-row={item.id}>{tile}{label}{value}</div>;
   if (item.kind === "copy") return <div className={cls} data-settings-row={item.id}>{tile}{label}{value}<CopyButton name={item.label} value={item.value} /></div>;
-  const chevron = item.destructive && !item.chevron ? null : <span className="st-chev"><ChevronRight className="size-[17px] rtl:rotate-180" aria-hidden="true" /></span>;
+  const chevron = item.chevron === false || (item.destructive && !item.chevron) ? null : <span className="st-chev"><ChevronRight className="size-[17px] rtl:rotate-180" aria-hidden="true" /></span>;
   if (item.kind === "link") return <Link href={item.href} prefetch={false} className={cls} data-settings-row={item.id}>{tile}{label}{value}{chevron}</Link>;
   return <button type="button" className={cls} onClick={item.onSelect} disabled={item.disabled} data-settings-row={item.id}>{tile}{label}{value}{chevron}</button>;
 }
