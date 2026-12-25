@@ -8,7 +8,8 @@ import { discoverAdmin } from "./helpers/discover";
 // U09-07, what the first-run specs did not cover yet: leaving halfway and coming back, a slow connection, people and ministries from before, a lost save of
 // the lists, and reduced motion. Phone and computer. Synthetic data only; nothing is sent.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+// No service worker: once one controls a reloaded page, a save can leave past `page.route`, and a save meant to be lost is then really made.
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", serviceWorkers: "block" });
 const headers = { origin };
 
 async function visitor(browser: Browser, width: number) {
@@ -145,10 +146,12 @@ for (const width of [390, 1440]) {
     const hideIn = async (title: string) => {
       const card = shownCard(page);
       await expect(card.getByRole("heading", { name: title })).toBeVisible();
-      await page.route("**/first-steps", (route) => route.request().method() === "PUT" ? route.abort("connectionfailed") : route.fallback());
+      let lost = 0;
+      await page.route("**/first-steps", (route) => { if (route.request().method() !== "PUT") return route.fallback(); lost += 1; return route.abort("connectionfailed"); });
       await card.getByRole("button", { name: "More" }).click();
       await page.getByRole("menuitem", { name: "Hide First steps" }).click();
-      // The card comes back with a message: nothing was saved.
+      // The save was the one that got lost; then the card comes back with a message: nothing was saved.
+      await expect.poll(() => lost).toBe(1);
       await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
       await expect(card).toBeVisible();
       await page.unroute("**/first-steps");
