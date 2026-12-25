@@ -9,7 +9,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useRequest } from "@/hooks/use-request";
 import type { CatalogFile } from "@/lib/catalog";
 
-export function PartFile({ tenantId, fileId, name, onChange, children }: { /** The note field: the attach button stands beside it, so a part without a file is no taller. */ children: React.ReactNode; tenantId: string; fileId: string | null; /** The attached file's name, when it is known. */ name: string | null; onChange: (id: string | null, name: string | null) => void }) {
+export function PartFile({ tenantId, fileId, name, onChange, children, under }: { /** What belongs right under the note, above the file. */ under?: React.ReactNode; /** The note field: the attach button stands beside it, so a part without a file is no taller. */ children: React.ReactNode; tenantId: string; fileId: string | null; /** The attached file's name, when it is known. */ name: string | null; onChange: (id: string | null, name: string | null) => void }) {
   const t = useTranslations("Services"), request = useRequest();
   const [files, setFiles] = useState<CatalogFile[] | null>(null), [loading, setLoading] = useState(false), [error, setError] = useState("");
   async function open() {
@@ -24,6 +24,7 @@ export function PartFile({ tenantId, fileId, name, onChange, children }: { /** T
       {!fileId && !files && <Button type="button" variant="secondary" size="icon" data-round="" className="size-11 shrink-0 rounded-full" aria-label={t("addFile")} disabled={loading} onClick={() => void open()}>
         {loading ? <Spinner decorative size="sm" /> : <Paperclip aria-hidden="true" />}</Button>}
     </div>
+    {under}
     {fileId && <div className="flex min-h-11 items-center gap-2 rounded-xl border px-3"><FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate text-sm">{name ?? t("file")}</span>
       <Button type="button" variant="ghost" size="icon" className="-me-2 size-11 shrink-0 rounded-full" aria-label={t("removeFile")} onClick={() => { onChange(null, null); setFiles(null); }}><X aria-hidden="true" /></Button></div>}

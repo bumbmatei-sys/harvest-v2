@@ -1,12 +1,13 @@
 /** Harvest-owned composition of the event page's card and row: the services linked to this event, for whoever plans services. No new kit code. */
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { ChevronRight, ListMusic } from "lucide-react";
 
 export async function EventServices({ tenantId, services, zone }: { tenantId: string; services: { id: string; title: string; startsAt: string }[]; zone: string }) {
   if (!services.length) return null;
-  const t = await getTranslations("Services");
-  const when = (value: string) => new Intl.DateTimeFormat("en", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(new Date(value));
+  const t = await getTranslations("Services"), format = await getFormatter();
+  // The same clock as the event page above it.
+  const when = (value: string) => format.dateTime(new Date(value), { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: zone });
   return <section aria-labelledby="event-services" className="space-y-2" data-event-services="">
     <h2 id="event-services" className="px-1 text-sm font-semibold text-muted-foreground">{t("linkedServices")}</h2>
     <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-soft">{services.map((service) => <li key={service.id}>

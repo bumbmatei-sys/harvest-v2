@@ -59,7 +59,7 @@ function PartRow({ part, time, onOpen }: { part: Part; time: string; onOpen: () 
 }
 
 /** One service's order: every part's time is worked out from the start and the minutes above it, so moving or changing one moves all after it. */
-export function ServiceEditor({ tenantId, service, roles, team, files = [] }: { tenantId: string; service: ServiceRecord; roles: { id: string; name: string; archived: boolean }[]; team: ServiceTeam; /** Names of the files on parts. */ files?: { id: string; name: string }[] }) {
+export function ServiceEditor({ tenantId, service, roles, team, files = [], event: initialLink }: { /** The linked event, read with the page so its line does not arrive later. */ event: ServiceEventLink; tenantId: string; service: ServiceRecord; roles: { id: string; name: string; archived: boolean }[]; team: ServiceTeam; /** Names of the files on parts. */ files?: { id: string; name: string }[] }) {
   const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), time = useServiceTime(), request = useRequest(), router = useRouter();
   const counter = useRef(0);
   const initial = (): Draft => ({ title: service.title, startsAt: service.startsAt, arriveMinutes: service.arriveMinutes, parts: service.parts.map((part, index) => ({ ...part, key: `p${index}` })) });
@@ -70,8 +70,8 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [] }: { 
   const [sharedVersion, setSharedVersion] = useState(service.sharedAt ? service.sharedVersion : null), [current, setCurrent] = useState(service.version), [sharing, setSharing] = useState(false), [told, setTold] = useState("");
   const [editing, setEditing] = useState<{ part: Part; was: Part; fresh: boolean } | null>(null), [details, setDetails] = useState<Omit<Draft, "parts" | "startsAt"> & { starts: string }>({ title: "", arriveMinutes: null, starts: "" }), [panel, setPanel] = useState<"menu" | "details" | "order" | "event" | null>(null);
   const [fileNames, setFileNames] = useState<Record<string, string>>(() => Object.fromEntries(files.map((file) => [file.id, file.name])));
-  // The linked event and the ones to choose from; null until read (and where events are off, there are none).
-  const [link, setLink] = useState<ServiceEventLink | null>(null);
+  // The linked event and the ones to choose from (none where events are off).
+  const [link, setLink] = useState(initialLink);
   const [orderName, setOrderName] = useState(""), [confirming, setConfirming] = useState(false);
   const [reaching, setReaching] = useState(false), [newTeam, setNewTeam] = useState(false);
   const base = `/workspaces/${tenantId}/services`, endpoint = `/api/workspaces/${tenantId}/services/${service.id}`;
@@ -118,18 +118,11 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [] }: { 
     // Once, as the editor opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => {
-    let live = true;
-    void request<ServiceEventLink>(`${endpoint}/event`, { method: "GET" }).then((result) => { if (live && result.ok) setLink(result.data); });
-    return () => { live = false; };
-    // Once, as the editor opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   async function chooseEvent(eventId: string | null) {
     setError("");
     const result = await request(`${endpoint}/event`, { method: "PUT", body: { eventId } });
     if (!result.ok) { setError(result.error); return; }
-    setLink((old) => old && { ...old, event: old.choices.find((choice) => choice.id === eventId) ?? null });
+    setLink((old) => ({ ...old, event: old.choices.find((choice) => choice.id === eventId) ?? null }));
     setPanel(null);
   }
   const { starts, ends } = partTimes(draft.startsAt, draft.parts);
@@ -228,7 +221,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [] }: { 
     {told && <p role="status" className="rounded-2xl border px-4 py-3 text-sm" data-service-told="">{told}</p>}
     {conflict ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"><span>{t("changedElsewhere")}</span><Button type="button" data-round="" className="min-h-11" onClick={() => window.location.reload()}>{t("reload")}</Button></div>
       : error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    {link?.event && <Link href={`/workspaces/${tenantId}/events/${link.event.id}`} prefetch={false} data-service-event=""
+    {link.event && <Link href={`/workspaces/${tenantId}/events/${link.event.id}`} prefetch={false} data-service-event=""
       className="flex min-h-11 items-center gap-2 rounded-2xl border bg-card px-4 py-2 text-sm shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{t("eventLine", { title: link.event.title, day: time.day(link.event.startsAt) })}</span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></Link>}
@@ -288,10 +281,11 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [] }: { 
             </NativeSelect></Label>}
           </div>
           <PartFile tenantId={tenantId} fileId={editing.part.fileId} name={editing.part.fileId ? fileNames[editing.part.fileId] ?? null : null}
-            onChange={(fileId, name) => { if (fileId && name) setFileNames((old) => ({ ...old, [fileId]: name })); change({ fileId }); }}>
+            onChange={(fileId, name) => { if (fileId && name) setFileNames((old) => ({ ...old, [fileId]: name })); change({ fileId }); }}
+            // Right under the note it speaks of: the file is shared with the team either way.
+            under={<Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>}>
             <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={2} className="min-h-16! resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
           </PartFile>
-          <Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>
           {!editing.fresh && <div className="mb-5 grid grid-cols-3 gap-2" data-service-part-actions="">
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => shift(-1)}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position < 0 || position === draft.parts.length - 1} onClick={() => shift(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
@@ -310,10 +304,10 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [] }: { 
         {panel === "menu" && <div className="flex flex-col">
           <button type="button" className={phoneSheetOption} onClick={openDetails}><Settings2 aria-hidden="true" />{t("details")}</button>
           {draft.parts.length > 0 && <button type="button" className={phoneSheetOption} onClick={() => { setOrderName(draft.title); setPanel("order"); }}><Repeat aria-hidden="true" />{t("saveAsOrder")}</button>}
-          {link && (link.choices.length > 0 || link.event) && <button type="button" className={phoneSheetOption} onClick={() => setPanel("event")}><CalendarDays aria-hidden="true" />{t("linkEvent")}</button>}
+          {(link.choices.length > 0 || link.event) && <button type="button" className={phoneSheetOption} onClick={() => setPanel("event")}><CalendarDays aria-hidden="true" />{t("linkEvent")}</button>}
           <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => { setPanel(null); setConfirming(true); }}><Trash2 aria-hidden="true" />{t("delete")}</button>
         </div>}
-        {panel === "event" && link && <div className="flex flex-col">
+        {panel === "event" && <div className="flex flex-col">
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {link.event && <button type="button" className={phoneSheetOption} onClick={() => void chooseEvent(null)}><X aria-hidden="true" />{t("noEvent")}</button>}
           {link.choices.map((choice) => <button key={choice.id} type="button" className={phoneSheetOption} aria-pressed={link.event?.id === choice.id} onClick={() => void chooseEvent(choice.id)}>
