@@ -164,10 +164,15 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await scheme(member, "light");
   await member.evaluate(() => window.scrollTo(0, 0));
 
-  // The account sheet (navigation reference): the name and the short list; everything else is one step further.
+  // The personal Home draws one picture, on the left; it opens the one "Your account" sheet: the person, their ministries and the short list.
   const menu = await openAccountMenu(member);
-  await expect(menu.locator("[data-account-identity]")).toContainText("Personal account");
-  for (const name of ["Switch ministry", "Settings", "Customize Home", "Notifications", "Help and support", "Sign out"]) await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) }).or(menu.getByRole("link", { name: new RegExp(`^${name}`) }))).toBeVisible();
+  await expect(member.locator("[data-free-phone-header] [data-free-account]")).toHaveCount(0);
+  await expect(menu.locator("[data-account-identity]")).toContainText("@");
+  await expect(menu.locator("[data-account-identity]")).toHaveAttribute("href", "/account/welcome");
+  await expect(menu.getByRole("link", { name: /Start a ministry/ })).toContainText("Set up a ministry");
+  // Home has its own buttons for these two, and the ministries are already listed.
+  for (const name of ["Switch ministry", "Customize Home", "Notifications"]) await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) })).toHaveCount(0);
+  for (const name of ["Settings", "Help and support", "Sign out"]) await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) }).or(menu.getByRole("link", { name: new RegExp(`^${name}`) }))).toBeVisible();
   await audit(member, "account-menu");
   // Nothing of the old list is lost: Settings holds these.
   await menu.getByRole("button", { name: /^Settings/ }).click();
@@ -179,8 +184,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   const before = errors.length;
   await member.route("**/api/workspaces", (route) => route.fulfill({ status: 500, json: { error: "synthetic" } }));
   await member.goto("/account/welcome");
-  await (await openAccountMenu(member)).getByRole("button", { name: /^Switch ministry/ }).click();
-  const failing = member.locator("[data-phone-switcher]");
+  const failing = await openAccountMenu(member);
   await expect(failing.getByRole("alert")).toHaveText("Could not load your ministries.");
   await expect(failing.getByRole("link", { name: /Start a ministry/ })).toHaveCount(0);
   await member.unroute("**/api/workspaces");
@@ -188,9 +192,12 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   expect(errors.splice(before)).toEqual([expect.stringContaining("500 (Internal Server Error)")]);
   await failing.getByRole("button", { name: "Try again" }).click();
   await expect(failing.getByRole("link", { name: /Start a ministry/ })).toBeVisible();
-  await member.goto("/account/welcome");
-  await (await openAccountMenu(member)).getByRole("button", { name: /^Switch ministry/ }).click();
-  await expect(member.locator("[data-phone-switcher]").getByRole("link", { name: /Start a ministry/ })).toContainText("Set up a ministry");
+  await member.keyboard.press("Escape");
+  // Another personal page shows its title on the left and keeps the picture on the right: the same sheet, with Customize Home and Notifications.
+  await member.goto("/account/prayer");
+  const elsewhere = await openAccountMenu(member);
+  await expect(elsewhere.getByRole("link", { name: /Start a ministry/ })).toBeVisible();
+  for (const name of ["Settings", "Customize Home", "Notifications"]) await expect(elsewhere.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
   await member.keyboard.press("Escape");
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
 

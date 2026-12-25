@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { socialApi, SocialApiError, type Delivery, type DestinationPreview, type Target } from "@/lib/social/api";
 import { autoDmApi } from "@/lib/social/auto-dm-api";
 import { autoDmReady, commentRuleFor, emptyComposerAutoDm, supportsAutoDm, type ComposerAutoDm } from "@/lib/social/auto-dm-composer";
-import { buildDocument, emptyComposer, mediaMode, removeFromPost, rootAttachments, stateFromDocument, uploading, usedKeys, type Attachment, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
+import { buildDocument, emptyComposer, mediaMode, removeFromPost, rootAttachments, showDraftFiles, stateFromDocument, uploading, usedKeys, type Attachment, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { mediaKind } from "@/lib/social/media";
 import { acceptsMime, PutError, uploadMedia } from "@/lib/social/media-upload";
 import { notify } from "@/lib/toast";
@@ -89,6 +89,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
       setState(restored); setAutoDm({ ...emptyComposerAutoDm(), ...stored.document.kept?.autoDm });
       setWhenTarget(stored.document.kept?.when ? { kind: "time", ...stored.document.kept.when } : null); setDraft({ id: stored.id, version: stored.version }); draftRef.current = { id: stored.id, version: stored.version };
       setSavedText(JSON.stringify(buildDocument(restored, data.connections, stored.document.kept?.autoDm, stored.document.kept?.when && { scheduledFor: stored.document.kept.when.scheduledFor, timezone: stored.document.kept.when.timezone }))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false); setShownDraft(initialDraftId);
+      // The pictures come after the draft: until then, and when a file is gone, its card shows an icon.
+      if (restored.attachments.length) void api.draftFiles(initialDraftId).then(({ files }) => setState((current) => showDraftFiles(current, files))).catch(() => undefined);
     }).catch(() => { setError(t("draftMissing")); setShownDraft(initialDraftId); });
   }, [api, data.connections, data.state, initialDraftId, t]);
 

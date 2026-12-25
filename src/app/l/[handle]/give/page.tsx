@@ -8,7 +8,7 @@ import { ministryModel } from "@/server/public-ministry";
 import { publicGiveData } from "@/server/public-give";
 import { GiveFlow } from "@/components/public-ministry/give-flow";
 
-// The public Give flow: the amount, then the ministry's own ways to give. No payment is taken, nothing is sent or stored. Same 404 for a missing or unpublished page.
+// The public give page: the ministry's own ways to give. No payment is taken, nothing is sent or stored. Same 404 for a missing or unpublished page.
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ handle: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

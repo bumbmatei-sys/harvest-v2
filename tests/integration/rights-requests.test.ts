@@ -19,6 +19,9 @@ import { listContacts } from "../../src/server/contacts";
 import { users } from "../../src/db/schema";
 import type { ConsentChannel, ConsentPurpose } from "../../src/lib/consent-purposes";
 
+// Account deletion releases Office accounts, whose module is for the server only.
+vi.mock("server-only", () => ({}));
+
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let p: Awaited<ReturnType<typeof seedPeople>>;
 const denied = (operation: Promise<unknown>) => expect(operation).rejects.toMatchObject({ status: 403 });

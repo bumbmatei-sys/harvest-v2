@@ -221,7 +221,8 @@ export async function setCampaignStatus(db: Database, userId: string, workspace:
     if (!current) throw new AccessError(404, message("Campaigns.notFound"));
     if (current.status === status) return { id, status };
     if (status === "active") {
-      const issues = placeIssues(current);
+      // A project edited after quick create has its place as one line, without a country.
+      const issues = placeIssues({ ...current, country: current.country ?? current.cityRegion });
       if (issues.length) throw new AccessError(409, message("Campaigns.notReady"), { issues: issues.map((issue) => issue.code).join(",") });
     }
     // Activation is the capacity event for projects; drafts and archives do not count.

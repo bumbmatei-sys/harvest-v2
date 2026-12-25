@@ -17,6 +17,7 @@ import { ReviewStatus, type StatusAction } from "@/components/newsletter/review-
 import { ScheduleTimePicker } from "@/components/newsletter/schedule-time-picker";
 import { useRecipientEstimate, type SenderOption, type When } from "@/components/newsletter/send-step";
 import type { InboxCheck } from "@/lib/email/inbox-check";
+import { newsletterMissed } from "@/lib/newsletter-late";
 import { formatScheduled, NEWSLETTER_SCHEDULE_HORIZON_MS, scheduleInputValue, zonedSchedule } from "@/lib/newsletter-schedule";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
@@ -84,6 +85,9 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
   const blocking = items.filter((item) => item.level === "fail");
   const ready = blocking.length === 0 && !busy;
   const scheduled = dispatch.state === "scheduled", finished = !["draft", "reviewed", "scheduled"].includes(dispatch.state);
+  // A newsletter a day past its time never goes, so it is not called scheduled.
+  const [openedAt] = useState(() => Date.now());
+  const missed = newsletterMissed(dispatch.state, dispatch.scheduledAt, openedAt);
 
   const explain = (result: { error: string; details?: Record<string, string | number> }) => {
     const code = String(result.details?.code ?? "");
@@ -145,7 +149,7 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
     } catch { return { date: iso.slice(0, 10), time: iso.slice(11, 16) }; }
   };
   const statusActions: StatusAction[] = [
-    ...(scheduled && !changing ? [{ id: "change" as const, label: t("changeTime"), onClick: () => setChanging(true) }] : []),
+    ...(scheduled && !changing && !missed ? [{ id: "change" as const, label: t("changeTime"), onClick: () => setChanging(true) }] : []),
     ...(scheduled ? [{ id: "cancel" as const, label: t("cancelSchedule"), onClick: () => setCancelOpen(true) }] : []),
     ...(finished || scheduled ? [{ id: "duplicate" as const, label: t("duplicate"), onClick: () => void duplicate(), disabled: working }] : []),
   ];
@@ -158,9 +162,9 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
   const errorLine = error && <Alert variant="destructive" role="alert" data-review-error><AlertDescription>{error}</AlertDescription></Alert>;
   const test_ = testResult ? (testResult.ok ? t("testSent", { time: new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) }) : t("testFailed")) : undefined;
 
-  const status = <ReviewStatus title={t("statusTitle")} state={dispatch.state} stateLabel={s(dispatch.state as "draft")}
-    tone={scheduled ? "live" : dispatch.state === "cancelled" ? "off" : "warn"} moreLabel={t("moreActions")}
-    description={scheduled ? t("queued") : dispatch.state === "cancelled" ? t("cancelledBody") : undefined}
+  const status = <ReviewStatus title={t("statusTitle")} state={dispatch.state} stateLabel={s((missed ? "missed" : dispatch.state) as "draft")}
+    tone={missed ? "danger" : scheduled ? "live" : dispatch.state === "cancelled" ? "off" : "warn"} moreLabel={t("moreActions")}
+    description={missed ? t("missed") : scheduled ? t("queued") : dispatch.state === "cancelled" ? t("cancelledBody") : undefined}
     stats={scheduled && dispatch.scheduledAt ? [{ key: "date", label: t("statusDate"), value: scheduledParts(dispatch.scheduledAt).date },
       { key: "time", label: t("statusTime"), value: scheduledParts(dispatch.scheduledAt).time }, { key: "zone", label: t("statusZone"), value: zone }] : undefined}
     recipients={scheduled && estimate && listIds.length ? { label: t("recipients"), value: t("statusOf", { eligible: estimate.eligible, selected: estimate.selected }),
@@ -177,7 +181,9 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
 
   return <div className="space-y-3" data-send-panel={mode}>
     {errorLine}
-    {mode === "status" ? <div data-sending-off="">{status}{!scheduled && <p className="text-center text-xs text-muted-foreground">{t("offShort")}</p>}</div> : <>
+    {mode === "status" ? <div className="space-y-3" data-sending-off="">{status}
+      {/* A newsletter that was not sent needs one thing: a new time. */}
+      {missed && !changing && <Button type="button" className={cn(builderMainButton, "h-[50px]")} onClick={() => setChanging(true)} data-change-missed="">{t("changeTime")}</Button>}{!scheduled && <p className="text-center text-xs text-muted-foreground">{t("offShort")}</p>}</div> : <>
       <div>
         <EditorRow id="send-audience" icon={Users} tone="green" title={audienceName} missing={audienceMissing !== ""} sub={audienceMissing || (!estimate ? t("counting") : t("saidYes", { count: estimate.eligible }))} onClick={() => onPlace("audience")} />
         <EditorRow id="send-when" icon={Clock} tone="violet" title={t("when")} missing={timeMissing !== ""} sub={timeMissing || whenText} onClick={() => onPlace("when")} />

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, blogPosts, blogSettings, users, workspaces } from "../db/schema";
+import { auditLogs, blogPosts, blogSettings, users, workspaces, linkedDrafts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { blogHandleProblem, blogImageIds, blogLimits, blogPostInput, blogPublishInput, blogSettingsInput, blogSlugProblem, BlogBodyError, derivedExcerpt,
   publishProblems, sanitizeBlogBody, slugFromTitle, type BlogCard, type BlogFeedItem, type BlogIndexView, type BlogLatestPost, type BlogPostView, type BlogStatus } from "../lib/blog";
@@ -10,6 +10,7 @@ import { DocContentError, emptyContent, type DocContent } from "../lib/docs";
 import { suggestHandle } from "../lib/link-in-bio";
 import { timeZoneOrDefault } from "../lib/time-zone";
 import { blogEnabled } from "./blog-mode";
+import { givePageEnabled } from "./give-page-mode";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -216,6 +217,12 @@ export async function changeBlogPostState(db: Database, user: string, workspace:
       if (current.status === "published") throw stale();
       const problems = publishProblems(current);
       if (problems.length) throw new AccessError(400, message("Errors.blogNotReady"), { reason: `missing_${problems[0]}` });
+      // A story made from a project, event or document is asked about before it goes out (U07-03). A "yes" never gets here: it stays a draft.
+      if (!input.namesChecked) {
+        const [made] = await tx.select({ id: linkedDrafts.id }).from(linkedDrafts)
+          .where(and(eq(linkedDrafts.tenantId, tenantId), eq(linkedDrafts.targetKind, "article"), eq(linkedDrafts.targetId, id))).limit(1);
+        if (made) throw new AccessError(409, message("Errors.blogNamesQuestion"), { reason: "names_question" });
+      }
     }
     if (input.action === "unschedule" && current.status !== "scheduled") throw stale();
     if (input.action === "unpublish" && current.status !== "published") throw stale();
@@ -284,12 +291,14 @@ export async function publicBlogIndex(db: Database, handle: string, page = 1): P
 /** One published article with up to three more. Null when it is not published (draft, scheduled, unknown: the same answer). */
 export async function publicBlogPost(db: Database, handle: string, slug: string): Promise<BlogPostView | null> {
   if (!blogEnabled() || !handleOk(handle) || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
-  const raw = await definer<RawCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string; blog: { handle: string; title: string }; more: RawCard[] }>(db,
+  const raw = await definer<RawCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string; blog: { handle: string; title: string }; more: (RawCard & { writer: string | null })[];
+    writer: BlogPostView["writer"]; closing: BlogPostView["closing"] }>(db,
     sql`select public.blog_public_post(${handle}, ${slug}) as v`);
   if (!raw) return null;
   let body: DocContent;
   try { body = sanitizeBlogBody(raw.body); } catch { body = emptyContent(); }
-  return { ...card(raw), body, seoTitle: raw.seoTitle, seoDescription: raw.seoDescription, shareId: raw.shareId, updatedAt: iso(raw.updatedAt)!, blog: raw.blog, more: raw.more.map(card) };
+  return { ...card(raw), body, seoTitle: raw.seoTitle, seoDescription: raw.seoDescription, shareId: raw.shareId, updatedAt: iso(raw.updatedAt)!, blog: raw.blog, summary: raw.excerpt, more: raw.more.map((other) => ({ ...card(other), writer: other.writer })),
+    writer: raw.writer, closing: givePageEnabled() ? raw.closing : null };
 }
 
 /** The feed's blog and newest articles (with bodies). Null for an unknown address. */

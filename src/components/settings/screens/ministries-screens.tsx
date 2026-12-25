@@ -67,7 +67,7 @@ export function MinistriesScreens({ currentTenantId, item, onOpen, onTitle }: { 
     ...(!ownsMinistry(list) ? [{ id: "start", rows: [{ id: "start-ministry", kind: "link" as const, icon: Plus, label: t("startMinistry"), href: "/workspaces/new" }] }] : []),
   ];
   return <div className="max-w-xl" data-settings-screen="ministries">
-    <p className="st-intro">{list.length === 0 ? t("noMinistries") : s("intro")}</p>
+    {list.length === 0 && <p className="st-intro">{t("noMinistries")}</p>}
     <SettingsList groups={groups} />
   </div>;
 }

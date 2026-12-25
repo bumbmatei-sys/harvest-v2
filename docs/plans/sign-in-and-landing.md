@@ -173,7 +173,7 @@ An account with no plan is a free account: it uses the free app and owns no mini
 
 If checkout is cancelled or fails, they go back to the plans page and nothing is created. If they leave during step 3, the ministry still appears once the confirmation arrives, and the next sign-in opens it.
 
-People can also start on the marketing site (theharvestos.com): it sends them to buy a plan, through this same sign-in page and then the plans page (G5).
+People can also start on the marketing site (theharvest.io): it sends them to buy a plan, through this same sign-in page and then the plans page (G5).
 
 ### Rules that hold
 

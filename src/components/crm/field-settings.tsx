@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -20,16 +20,16 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "./request";
-import { phoneFormDialog } from "@/lib/phone-form";
 
 export type SettingsField = { id: string; key: string; label: string; description: string; type: FieldType; required: boolean; options: FieldOption[]; relationTarget: ObjectType | null; archived: boolean; version: number };
 type DraftOption = FieldOption & { existing: boolean };
 
-function FieldDialog({ tenantId, objectType, field, open, onOpenChange }: { tenantId: string; objectType: ObjectType; field: SettingsField | null; open: boolean; onOpenChange: (value: boolean) => void }) {
+function FieldDialog({ tenantId, objectType, field, open, onOpenChange, takenKeys = [] }: { takenKeys?: string[]; tenantId: string; objectType: ObjectType; field: SettingsField | null; open: boolean; onOpenChange: (value: boolean) => void }) {
+  const drawer = useTranslations("ComponentsPhoneDrawer");
   const t = useTranslations("Crm");
   const router = useRouter();
   const crmRequest = useCrmRequest();
-  const [label, setLabel] = useState(field?.label ?? ""), [key, setKey] = useState(field?.key ?? ""), [keyTouched, setKeyTouched] = useState(false);
+  const [label, setLabel] = useState(field?.label ?? ""), key = field?.key ?? "";
   const [type, setType] = useState<FieldType>(field?.type ?? "text"), [target, setTarget] = useState<ObjectType>(field?.relationTarget ?? "person");
   const [description, setDescription] = useState(field?.description ?? ""), [required, setRequired] = useState(field?.required ?? false);
   const [options, setOptions] = useState<DraftOption[]>(field?.options.map((option) => ({ ...option, existing: true })) ?? []);
@@ -46,6 +46,13 @@ function FieldDialog({ tenantId, objectType, field, open, onOpenChange }: { tena
       return { value, label: item.label.trim() };
     });
   }
+  /** A label used before gets the next free key, so a hidden key never stops the field from being made. */
+  function freeKey(from: string) {
+    const base = slugifyKey(from.trim());
+    let next = base, suffix = 2;
+    while (takenKeys.includes(next)) next = `${base.slice(0, 36)}_${suffix++}`;
+    return next;
+  }
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const list = choice ? optionValues(options.filter((item) => item.label.trim())) : [];
@@ -53,22 +60,22 @@ function FieldDialog({ tenantId, objectType, field, open, onOpenChange }: { tena
     setBusy(true);
     const result = field
       ? await crmRequest(`/api/workspaces/${tenantId}/crm/fields/${field.id}`, { method: "PATCH", body: { label: label.trim(), description: description.trim(), required, ...(choice ? { options: list } : {}), version: field.version } })
-      : await crmRequest(`/api/workspaces/${tenantId}/crm/fields`, { method: "POST", body: { objectType, label: label.trim(), key: key || slugifyKey(label), type, description: description.trim(), required, options: list, relationTarget: type === "relation" ? target : null } });
+      : await crmRequest(`/api/workspaces/${tenantId}/crm/fields`, { method: "POST", body: { objectType, label: label.trim(), key: freeKey(label), type, description: description.trim(), required, options: list, relationTarget: type === "relation" ? target : null } });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
     onOpenChange(false); router.refresh();
   }
-  return <Dialog open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}>
-    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[480px]", phoneFormDialog)}>
-      <DialogHeader><DialogTitle>{field ? t("editFieldTitle", { field: field.label }) : t("newField")}</DialogTitle><DialogDescription>{field ? t("editFieldDescription") : t("newFieldDescription")}</DialogDescription></DialogHeader>
+  return <PhoneSheet open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}>
+    <PhoneSheetContent fit busy={busy} title={field ? t("editFieldTitle", { field: field.label }) : t("newField")} closeLabel={drawer("close")} className="overflow-y-auto" data-phone-form="">
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="field-label">{t("fieldLabel")}</FieldLabel>
-          <Input id="field-label" required maxLength={60} value={label} autoFocus onChange={(event) => { setLabel(event.target.value); if (!field && !keyTouched) setKey(event.target.value.trim() ? slugifyKey(event.target.value) : ""); }} /></Field>
-        <Field className="gap-2"><FieldLabel htmlFor="field-key">{t("fieldKey")}</FieldLabel>
-          <Input id="field-key" value={key} maxLength={40} pattern="[a-z][a-z0-9_]{0,39}" disabled={!!field} required={!field} className="font-mono text-xs" aria-describedby="field-key-help" onChange={(event) => { setKeyTouched(true); setKey(event.target.value); }} />
-          <FieldDescription id="field-key-help">{t("fieldKeyHelp")}</FieldDescription></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+          <Input id="field-label" required maxLength={60} value={label} autoFocus onChange={(event) => { setLabel(event.target.value); }} /></Field>
+        {/* The key is made from the label; it is shown with the field's own details only. */}
+        {field && <Field className="gap-2"><FieldLabel htmlFor="field-key">{t("fieldKey")}</FieldLabel>
+          <Input id="field-key" value={key} maxLength={40} disabled className="font-mono text-xs" aria-describedby="field-key-help" readOnly />
+          <FieldDescription id="field-key-help">{t("fieldKeyHelp")}</FieldDescription></Field>}
+        <div className="grid gap-4">
           <Field className="gap-2"><FieldLabel htmlFor="field-type">{t("fieldType")}</FieldLabel>
             <NativeSelect id="field-type" value={type} disabled={!!field} onChange={(event) => { setType(event.target.value as FieldType); setError(""); }} className="w-full">
               {fieldTypes.map((item) => <NativeSelectOption key={item} value={item}>{t(`fieldTypes.${item}`)}</NativeSelectOption>)}
@@ -88,13 +95,13 @@ function FieldDialog({ tenantId, objectType, field, open, onOpenChange }: { tena
           {field && <p className="text-xs text-muted-foreground">{t("optionsInUseHelp")}</p>}
         </fieldset>}
         <Field className="gap-2"><FieldLabel htmlFor="field-description">{t("description")} <span className="text-xs text-muted-foreground">{t("optional")}</span></FieldLabel>
-          <Textarea id="field-description" value={description} maxLength={280} onChange={(event) => setDescription(event.target.value)} className="min-h-16" /></Field>
+          <Textarea id="field-description" value={description} maxLength={280} onChange={(event) => setDescription(event.target.value)} className="min-h-16 resize-none" /></Field>
         <Label className="flex items-start gap-2 font-normal"><Checkbox checked={required} onCheckedChange={(value) => setRequired(value === true)} className="mt-0.5" />
           <span><span className="block text-sm">{t("requiredField")}</span><span className="block text-xs text-muted-foreground">{t("requiredFieldHelp")}</span></span></Label>
-        <DialogFooter><DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : field ? t("saveChanges") : t("createField")}</Button></DialogFooter>
+        <div><Button className="w-full" disabled={busy || !label.trim() || (choice && !options.some((item) => item.label.trim()))}>{busy ? t("saving") : field ? t("saveChanges") : t("createField")}</Button></div>
       </form>
-    </DialogContent>
-  </Dialog>;
+    </PhoneSheetContent>
+  </PhoneSheet>;
 }
 
 /** Field definitions for one object type. Owners and admins manage them; everyone else reads. */
@@ -144,7 +151,7 @@ export function FieldSettings({ tenantId, objectType, fields, writable }: { tena
       {writable && <EmptyContent><Button size="responsive" className="lg:h-8 lg:px-3" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("newField")}</Button></EmptyContent>}
     </Empty>}
     <p className="text-xs leading-relaxed text-muted-foreground">{t("archiveHelp")}</p>
-    {creating && <FieldDialog key="new" tenantId={tenantId} objectType={objectType} field={null} open onOpenChange={setCreating} />}
+    {creating && <FieldDialog key="new" tenantId={tenantId} objectType={objectType} field={null} takenKeys={fields.map((item) => item.key)} open onOpenChange={setCreating} />}
     {editing && <FieldDialog key={editing.id} tenantId={tenantId} objectType={objectType} field={editing} open onOpenChange={(value) => { if (!value) setEditing(null); }} />}
   </div>;
 }

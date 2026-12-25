@@ -25,7 +25,6 @@ export function ConnectionsScreens({ shell, screen, item, onOpen }: { shell: Set
     ...(parts.referrals ? [{ id: "referrals", kind: "open" as const, icon: Waypoints, label: list("connections/referrals"), onSelect: () => onOpen("connections/referrals") }] : []),
   ];
   return <div className="flex max-w-xl flex-col gap-5" data-settings-screen="connections">
-    <p className="st-intro" style={{ marginBottom: 0 }}>{intro("intro")}</p>
     {parts.social && <SocialNetworks tenantId={shell.tenantId} testCredential={shell.settings.socialTestCredential} inbox={can(shell.role ?? "", "social:inbox")} platform={null} onOpen={onOpen} />}
     <SettingsList groups={[
       { id: "productivity", label: intro("productivity"), rows: soon(Mail, ["mailAccount"]) },

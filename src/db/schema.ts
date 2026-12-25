@@ -43,6 +43,10 @@ export const userProfiles = pgTable("user_profiles", {
   personalWelcomeClosedAt: timestamp("personal_welcome_closed_at", { withTimezone: true }),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
+  /** 0350: the personal Home's "First steps". Null for accounts from before it. */
+  firstSteps: text("first_steps").$type<"shown" | "hidden">(),
+  nextSteps: jsonb("next_steps").$type<string[]>(),
+  stepsDone: jsonb("steps_done").$type<string[]>(),
   communityCalendarHash: text("community_calendar_hash"),
   communityCalendarCreatedAt: timestamp("community_calendar_created_at", { withTimezone: true }),
   // Settings rework: the person's own photo, a small re-encoded WebP kept on the profile row so it is deleted and exported with it. The app role
@@ -52,6 +56,7 @@ export const userProfiles = pgTable("user_profiles", {
   photoHash: text("photo_hash"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("user_profiles_community_calendar_hash_idx").on(t.communityCalendarHash).where(sql`${t.communityCalendarHash} is not null`),
+  check("user_profile_first_steps", sql`${t.firstSteps} is null or ${t.firstSteps} in ('shown', 'hidden')`),
   check("user_profile_community_calendar", sql`(${t.communityCalendarHash} is null and ${t.communityCalendarCreatedAt} is null)
     or (${t.communityCalendarHash} is not null and ${t.communityCalendarCreatedAt} is not null and ${t.communityCalendarHash} ~ '^[0-9a-f]{64}$')`),
   check("user_profile_bio", sql`length(${t.bio}) between 1 and 500`),
@@ -1811,7 +1816,11 @@ export const followUpCases = pgTable("followup_cases", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   stateChangedAt: timestamp("state_changed_at", { withTimezone: true }).notNull().defaultNow(),
   assignedAt: timestamp("assigned_at", { withTimezone: true }),
+  // 0352 (U07-07): what is to be done next and by which day. No free text; written only through followup_plan_case.
+  dueOn: date("due_on"),
+  nextAction: text("next_action").$type<"call" | "message" | "meet">(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  check("followup_case_next_action", sql`${t.nextAction} in ('call', 'message', 'meet')`),
   foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
   foreignKey({ columns: [t.tenantId, t.responseId], foreignColumns: [campaignResponses.tenantId, campaignResponses.id] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
@@ -1827,6 +1836,29 @@ export const followUpCases = pgTable("followup_cases", {
     or (${t.state} in ('requested', 'awaiting_assignment', 'withdrawn') and ${t.assigneeId} is null) or ${t.state} in ('no_response', 'connected', 'closed')`),
   check("followup_case_assigned_at", sql`(${t.assigneeId} is null) or (${t.assignedAt} is not null)`),
   check("followup_case_version", sql`${t.version} >= 1`)]);
+
+// 0352 (U07-01/02): from a follow-up, a ministry asks a person whether they would like one of its communities, courses or reading plans. The person
+// answers in the app; nothing is joined or started by the question, and each thing is asked once, so a No is final. The names are copied in because
+// the person may not belong to the ministry. Written and read only through the followup_offer_* definers; the application role has no grant.
+export const followUpOfferKinds = ["community", "course", "plan"] as const;
+export const followUpOffers = pgTable("followup_offers", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), caseId: uuid("case_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<typeof followUpOfferKinds[number]>().notNull(), targetId: uuid("target_id").notNull(),
+  title: text("title").notNull(), path: text("path").notNull(), ministry: text("ministry").notNull(),
+  status: text("status").$type<"waiting" | "yes" | "no" | "withdrawn">().notNull().default("waiting"),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ name: "followup_offers_case_fk", columns: [t.tenantId, t.caseId], foreignColumns: [followUpCases.tenantId, followUpCases.id] }).onDelete("cascade"),
+  uniqueIndex("followup_offers_once").on(t.tenantId, t.userId, t.kind, t.targetId),
+  index("followup_offers_case_idx").on(t.tenantId, t.caseId),
+  index("followup_offers_person_idx").on(t.userId, t.status),
+  check("followup_offer_kind", sql`${t.kind} in ('community', 'course', 'plan')`),
+  check("followup_offer_status", sql`${t.status} in ('waiting', 'yes', 'no', 'withdrawn')`),
+  check("followup_offer_text", sql`length(${t.title}) between 1 and 200 and length(${t.ministry}) between 1 and 200`),
+  check("followup_offer_path", sql`${t.path} ~ '^/(communities|courses|bible/plans)/[a-z0-9/-]+$'`)]);
 
 // Communities (ADR 0013, C02/C03). Visibility, admission and pricing are independent settings.
 // Member access is enforced by RLS through an active community_memberships row; staff access by tenant.
@@ -2008,6 +2040,8 @@ export const communityInvites = pgTable("community_invites", {
   redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
   redeemedBy: text("redeemed_by").references(() => users.id, { onDelete: "set null" }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  /** The invited person said no; the invitation is also revoked. */
+  declinedAt: timestamp("declined_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
@@ -2032,6 +2066,8 @@ export const communityApplications = pgTable("community_applications", {
   reviewerNote: text("reviewer_note"),
   decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
+  /** The applicant removed a declined application from their own list; the community's record stays until it is purged. */
+  dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -2587,7 +2623,8 @@ export const officeConnections = pgTable("office_connections", {
   unique("office_connection_owner_key").on(t.tenantId, t.ownerUserId, t.id),
   uniqueIndex("office_connection_personal_kind_idx").on(t.tenantId, t.ownerUserId, t.kind).where(sql`${t.platform} is not null and ${t.kind} <> 'files'`),
   uniqueIndex("office_connection_personal_files_platform_idx").on(t.tenantId, t.ownerUserId, t.kind, t.platform).where(sql`${t.platform} is not null and ${t.kind} = 'files'`),
-  uniqueIndex("office_connection_provider_account_idx").on(t.provider, t.externalAccountRef).where(sql`${t.platform} is not null`),
+  // One account serves several uses of one person in one ministry, so this is no unique index: a trigger (office_one_account) keeps an account to its person.
+  index("office_connection_provider_account_idx").on(t.provider, t.externalAccountRef).where(sql`${t.platform} is not null`),
   foreignKey({ name: "office_connection_member_fk", columns: [t.tenantId, t.ownerUserId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   check("office_connection_kind", sql`${t.kind} in ('mail', 'calendar', 'files')`),
   check("office_connection_provider", sql`${t.provider} in ('fake', 'zernio')`),
@@ -2598,6 +2635,29 @@ export const officeConnections = pgTable("office_connections", {
     and ((${t.platform} is null and ${t.profileRef} is null and ${t.noticeVersion} is null and ${t.grants} = 0 and ${t.health} = 'reconnect_needed')
       or (${t.platform} is not null and ${t.platform} in ('google','microsoft') and ${t.profileRef} is not null and length(${t.profileRef}) between 1 and 200 and ${t.noticeVersion} is not null and ${t.noticeVersion} > 0))
     and (${t.health} <> 'healthy' or ${t.grants} <> 0)`),
+]);
+
+/** Accounts still to be disconnected at the provider. It outlives the membership and the ministry rows, so it has no foreign keys. Written by database
+ * triggers and read through definer functions only (office_release_claim and friends). */
+export const officeReleases = pgTable("office_releases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  ownerUserId: text("owner_user_id").notNull(),
+  provider: text("provider").$type<"fake" | "zernio">().notNull(),
+  platform: text("platform").$type<"google" | "microsoft">().notNull(),
+  profileRef: text("profile_ref").notNull(),
+  kind: text("kind").$type<"mail" | "calendar" | "files">().notNull(),
+  /** Null while only an unfinished handoff is known. */
+  externalAccountRef: text("external_account_ref"),
+  handoffRef: text("handoff_ref"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  nextTryAt: timestamp("next_try_at", { withTimezone: true }).notNull().defaultNow(),
+  tries: integer("tries").notNull().default(0),
+}, t => [
+  uniqueIndex("office_release_account_idx").on(t.provider, t.externalAccountRef).where(sql`${t.externalAccountRef} is not null`),
+  index("office_release_due_idx").on(t.nextTryAt),
+  check("office_release_shape", sql`${t.externalAccountRef} is not null or ${t.handoffRef} is not null`),
 ]);
 
 // Events created in Harvest, so only those can be edited or deleted. References and a time only: no title, notes or attendees, and no link to a contact.
@@ -3329,7 +3389,12 @@ export const catalogItems = pgTable("catalog_items", {
   authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
   // 0130: a course's own names for its levels, sections and lessons ("Module", "Week"). Null is the default label.
   levelLabel: text("level_label"), sectionLabel: text("section_label"), lessonLabel: text("lesson_label"),
+  // 0353 (U07-04): a course of the same ministry offered to a learner who finishes this one. Offered only; nobody is enrolled by it.
+  nextItemId: uuid("next_item_id"),
 }, (t) => [
+  // The SQL migration limits SET NULL to next_item_id.
+  foreignKey({ name: "catalog_item_next_fk", columns: [t.tenantId, t.nextItemId], foreignColumns: [t.tenantId, t.id] }).onDelete("set null"),
+  check("catalog_item_next", sql`${t.nextItemId} is null or (${t.kind} = 'course' and ${t.nextItemId} <> ${t.id})`),
   primaryKey({ columns: [t.tenantId, t.id] }), unique().on(t.tenantId, t.id, t.kind),
   check("catalog_item_labels", sql`(${t.kind} = 'course' or (${t.levelLabel} is null and ${t.sectionLabel} is null and ${t.lessonLabel} is null))
     and (${t.levelLabel} is null or (length(trim(${t.levelLabel})) between 1 and 24 and ${t.levelLabel} = btrim(${t.levelLabel}) and ${t.levelLabel} !~ '[[:cntrl:]]'))
@@ -4298,6 +4363,39 @@ export const docShares = pgTable("doc_shares", {
   role: text("role").$type<"view" | "comment" | "edit">().notNull(), createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.docId, t.userId] }), foreignKey({ name: "doc_shares_doc_fk", columns: [t.tenantId, t.docId], foreignColumns: [docs.tenantId, docs.id] }).onDelete("cascade"), foreignKey({ name: "doc_shares_owner_fk", columns: [t.docId, t.ownerId], foreignColumns: [docs.id, docs.ownerId] }).onDelete("cascade"), check("doc_shares_role_known", sql`${t.role} in ('view','comment','edit')`)]);
+/** 0348: the unfinished onboarding answers of one person (own row only). Lists match src/lib/onboarding-store.ts. */
+export const onboardingResume = pgTable("onboarding_resume", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  audience: text("audience").$type<Audience>(), goal: text("goal").$type<"connect" | "events" | "giving" | "community">(), ministryName: text("ministry_name"),
+  step: text("step").$type<"type" | "goal" | "name" | "plan">().notNull(),
+  wishPlan: text("wish_plan").$type<"starter" | "pro" | "organization">(), wishInterval: text("wish_interval").$type<"month" | "year">(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("onboarding_resume_audience", sql`${t.audience} is null or ${t.audience} in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')`),
+  check("onboarding_resume_goal", sql`${t.goal} is null or ${t.goal} in ('connect', 'events', 'giving', 'community')`),
+  check("onboarding_resume_name", sql`${t.ministryName} is null or (length(${t.ministryName}) between 1 and 120 and ${t.ministryName} = btrim(${t.ministryName}) and ${t.ministryName} !~ '[[:cntrl:]]')`),
+  check("onboarding_resume_step", sql`${t.step} in ('type', 'goal', 'name', 'plan')`),
+  check("onboarding_resume_wish_plan", sql`${t.wishPlan} is null or ${t.wishPlan} in ('starter', 'pro', 'organization')`),
+  check("onboarding_resume_wish_interval", sql`${t.wishInterval} is null or ${t.wishInterval} in ('month', 'year')`),
+]);
+/** 0348: "I want Starter", one per ministry, read and written by its current owner only. */
+export const planWishes = pgTable("plan_wishes", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  plan: text("plan").$type<"starter" | "pro" | "organization">().notNull(), createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  billingInterval: text("billing_interval").$type<"month" | "year">(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("plan_wishes_plan", sql`${t.plan} in ('starter', 'pro', 'organization')`),
+  check("plan_wishes_interval", sql`${t.billingInterval} is null or ${t.billingInterval} in ('month', 'year')`),
+]);
+/** 0348: the goal chosen at the start and whether "First steps" was hidden. Owners and admins only; ministries from before have no row. */
+export const ministryFirstSteps = pgTable("ministry_first_steps", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  goal: text("goal").$type<"connect" | "events" | "giving" | "community">(), hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  // The second list once it has started, with the goal and type it was made for: it appears once.
+  nextSteps: jsonb("next_steps").$type<{ for: string; steps: string[] }>(),
+  // Steps once seen done: a record deleted later (form answers are kept 90 days) never unticks one.
+  stepsDone: jsonb("steps_done").$type<string[]>(),
+}, (t) => [check("ministry_first_steps_goal", sql`${t.goal} is null or ${t.goal} in ('connect', 'events', 'giving', 'community')`)]);
+
 /** "Share this page": one person gets view, comment or edit on one page of a doc, and no access to the rest of it. Same denormalised owner as `doc_shares`, for the same reason. */
 export const docPageShares = pgTable("doc_page_shares", {
   tenantId: uuid("tenant_id").notNull(), docId: uuid("doc_id").notNull(), pageId: uuid("page_id").notNull(),
@@ -4823,7 +4921,7 @@ export const givingMethods = pgTable("giving_methods", {
   check("giving_methods_bic", sql`${t.bic} is null or ${t.bic} ~ '^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$'`),
   check("giving_methods_shape", sql`case
     when ${t.kind} = 'bank_transfer' then ${t.iban} is not null and ${t.accountHolder} is not null and ${t.url} is null and ${t.handle} is null
-    when ${t.kind} = 'zelle' then ${t.handle} is not null and ${t.url} is null and ${t.iban} is null and ${t.bic} is null and ${t.accountHolder} is null
+    when ${t.kind} = 'zelle' then ${t.handle} is not null and ${t.url} is null and ${t.iban} is null and ${t.bic} is null
     when ${t.kind} in ('venmo','revolut','cash_app') then (${t.url} is null) <> (${t.handle} is null) and ${t.iban} is null and ${t.bic} is null and ${t.accountHolder} is null
     else ${t.url} is not null and ${t.handle} is null and ${t.iban} is null and ${t.bic} is null and ${t.accountHolder} is null end`)]);
 // Harvest staff takedown of a ministry's public giving details (CW-10). Written only by the staff definers; owners and admins read their own row. While hidden,
@@ -6282,6 +6380,8 @@ export const volunteerInviteBlocks = pgTable("volunteer_invite_blocks", {
 export const campaignLinks = pgTable("campaign_links", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), campaignId: uuid("campaign_id").notNull(),
   courseId: uuid("course_id"), fileId: uuid("file_id"), docId: uuid("doc_id"), articleId: uuid("article_id"), formId: uuid("form_id"), contactId: uuid("contact_id"),
+  // 0353 (U07-05): a linked person who is a partner of the project. A label only: it gives no access and says nothing about money.
+  partner: boolean("partner").notNull().default(false),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
@@ -6296,6 +6396,7 @@ export const campaignLinks = pgTable("campaign_links", {
   unique("campaign_links_course").on(t.tenantId, t.campaignId, t.courseId), unique("campaign_links_file").on(t.tenantId, t.campaignId, t.fileId),
   unique("campaign_links_doc").on(t.tenantId, t.campaignId, t.docId), unique("campaign_links_article").on(t.tenantId, t.campaignId, t.articleId),
   unique("campaign_links_form").on(t.tenantId, t.campaignId, t.formId), unique("campaign_links_contact").on(t.tenantId, t.campaignId, t.contactId),
+  check("campaign_link_partner", sql`not ${t.partner} or ${t.contactId} is not null`),
   check("campaign_link_one_target", sql`num_nonnulls(${t.courseId}, ${t.fileId}, ${t.docId}, ${t.articleId}, ${t.formId}, ${t.contactId}) = 1`),
 ]);
 
@@ -6310,7 +6411,10 @@ export const campaignReports = pgTable("campaign_reports", {
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }), finishedBy: text("finished_by").references(() => users.id, { onDelete: "set null" }),
   finishedAt: timestamp("finished_at", { withTimezone: true }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // 0353 (U07-05): files of the project picked as evidence for this version. Ids only; names are read under the reader's own file access.
+  evidence: uuid("evidence").array().notNull().default(sql`'{}'`),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  check("campaign_report_evidence", sql`cardinality(${t.evidence}) <= 20`),
   foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
   unique("campaign_reports_version").on(t.tenantId, t.campaignId, t.version),
   uniqueIndex("campaign_reports_open").on(t.tenantId, t.campaignId).where(sql`${t.status} <> 'finished'`),
@@ -6432,7 +6536,7 @@ export const linkedDrafts = pgTable("linked_drafts", {
   sourceHash: text("source_hash").notNull(),
   lines: jsonb("lines").$type<import("../lib/linked-drafts").Line[]>().notNull(),
   keptHash: text("kept_hash"),
-  targetKind: text("target_kind", { enum: ["social", "newsletter", "lesson"] }).notNull(),
+  targetKind: text("target_kind", { enum: ["social", "newsletter", "lesson", "article", "workbook", "report"] }).notNull(),
   targetId: uuid("target_id"),
   targetPart: uuid("target_part"),
   requestId: uuid("request_id").notNull(),
@@ -6441,7 +6545,7 @@ export const linkedDrafts = pgTable("linked_drafts", {
   unique("linked_drafts_request").on(t.tenantId, t.requestId),
   index("linked_drafts_source_idx").on(t.tenantId, t.sourceKind, t.sourceId),
   index("linked_drafts_target_idx").on(t.tenantId, t.targetKind, t.targetId),
-  check("linked_drafts_kinds", sql`${t.sourceKind} in ('article','event','doc','project') and ${t.targetKind} in ('social','newsletter','lesson')
+  check("linked_drafts_kinds", sql`${t.sourceKind} in ('article','event','doc','project') and ${t.targetKind} in ('social','newsletter','lesson','article','workbook','report')
     and ${t.sourceHash} ~ '^[0-9a-f]{64}$'`),
 ]);
 
@@ -6450,6 +6554,8 @@ export const workspaceAuthors = pgTable("workspace_authors", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   shown: boolean("shown").notNull().default(false),
+  /** 0365: the person's own yes to being named on the ministry's articles, apart from courses and products. */
+  articles: boolean("articles").notNull().default(false),
   line: text("line"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.userId] }), index("workspace_authors_user_idx").on(t.userId),

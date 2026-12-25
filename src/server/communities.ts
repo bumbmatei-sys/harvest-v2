@@ -274,7 +274,7 @@ export async function syncListing(tx: Transaction, tenantId: string, communityId
 
 const inviteInput = z.object({ email: z.email().max(320) }).strict();
 const inviteDays = 14;
-export type InviteStatus = "pending" | "redeemed" | "revoked" | "expired";
+export type InviteStatus = "pending" | "redeemed" | "declined" | "revoked" | "expired";
 
 /** Creates a personal invitation link (C08). The token is returned once, inside the path; only hashes are stored. */
 export async function createInvite(db: Database, userId: string, workspace: string, communityId: string, raw: unknown) {
@@ -300,7 +300,7 @@ export function listInvites(db: Database, userId: string, workspace: string, com
       .orderBy(desc(communityInvites.createdAt)).limit(200);
     const now = Date.now();
     return rows.map((r) => ({ id: r.id, emailHint: r.emailHint, expiresAt: r.expiresAt,
-      status: (r.redeemedAt ? "redeemed" : r.revokedAt ? "revoked" : r.expiresAt.getTime() <= now ? "expired" : "pending") as InviteStatus }));
+      status: (r.redeemedAt ? "redeemed" : r.declinedAt ? "declined" : r.revokedAt ? "revoked" : r.expiresAt.getTime() <= now ? "expired" : "pending") as InviteStatus }));
   });
 }
 

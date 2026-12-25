@@ -1,3 +1,5 @@
+import { givePageEnabled } from "./give-page-mode";
+import { churchDirectoryListingEnabled } from "./church-directory";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
@@ -9,7 +11,7 @@ import { auditLogs, bioClicks, bioMessages, bioPages, bioPageViews, ministryProf
 import { message } from "../i18n/messages";
 import { isBrandTheme } from "../lib/theme-registry";
 import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttpsUrl, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
-  type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock, factBlock, blockShown } from "../lib/link-in-bio";
+  type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock, factBlock, blockShown, shownGiving } from "../lib/link-in-bio";
 import type { GivingPublicMethod } from "../lib/ways-to-give";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
@@ -20,6 +22,7 @@ import { can } from "../lib/permissions";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
 import { bioGivingMethods, managerGivingPreview } from "./ways-to-give";
+import { waysToGiveEnabled } from "./ways-to-give-mode";
 import { suppressSmall } from "../lib/connect-retention";
 import { bioViewVisitor } from "./link-in-bio-visitor";
 import { workerSettings } from "./worker-settings";
@@ -145,11 +148,11 @@ export async function ministryIdentity(db: Database, user: string, workspace: st
 }
 
 /** The ministry's public handle for Settings rows: a read that creates nothing (no page, no reserved handle, no audit entry). Null while there is no page. */
-export async function peekBioHandle(db: Database, user: string, workspace: string): Promise<{ handle: string | null }> {
+export async function peekBioHandle(db: Database, user: string, workspace: string): Promise<{ handle: string | null; photoFileId: string | null; coverFileId: string | null }> {
   requireLinkInBioEnabled();
   return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
-    const [row] = await tx.select({ handle: bioPages.handle }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
-    return { handle: row?.handle ?? null };
+    const [row] = await tx.select({ handle: bioPages.handle, photoFileId: bioPages.photoFileId, coverFileId: bioPages.coverFileId }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
+    return { handle: row?.handle ?? null, photoFileId: row?.photoFileId ?? null, coverFileId: row?.coverFileId ?? null };
   });
 }
 
@@ -394,7 +397,7 @@ export async function deleteBioMessage(db: Database, user: string, workspace: st
 }
 
 /** What the owner may pick from: this ministry's communities and its currently published sign-up forms. */
-export type BioChoices = { communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[];
+export type BioChoices = { communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
   /** 0134: the ministry's products and courses (any state; only published, not hidden ones reach visitors) and its live hosted forms other than sign-ups. */
   catalog?: { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; state: string; visibility: string }[]; forms?: { slug: string; title: string }[];
   /** Forms never published yet, which the builder can put on the page; whether this person may make forms, and whether a form can go live here. */
@@ -436,7 +439,10 @@ export async function bioChoices(db: Database, user: string, workspace: string):
     const goneForms = archived.map((form) => form.id);
     const canCreateSignups = newsletterEnabled() && can(role, "newsletter:manage");
     const lists = canCreateSignups ? (await tx.execute<{ id: string; name: string }>(sql`select id::text as id, name from newsletter_lists where tenant_id = ${tenantId} and archived_at is null order by created_at, id limit 100`)).rows : [];
-    return { communities: list, signups: rows, giving, catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
+    // As on the live page: a published fundraiser with its own public page brings the Give button.
+    const givePage = givePageEnabled() && (await tx.execute(sql`select 1 from fundraising_pages f join fundraising_campaigns c on c.tenant_id = f.tenant_id and c.id = f.fundraising_id
+      where f.tenant_id = ${tenantId} and c.status = 'published' limit 1`)).rows.length > 0;
+    return { communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
   });
 }
 
@@ -470,7 +476,7 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
       case "community": { const card = row.result!.communities[block.communityId]; return card ? [{ type: "community", id: block.id, name: card.name, tagline: card.tagline, slug: card.slug }] : []; }
       case "newsletter": return row.result!.signups.includes(block.slug) ? [{ type: "newsletter", id: block.id, slug: block.slug }] : [];
       case "message": return messages ? [{ type: "message", id: block.id, title: block.title }] : [];
-      case "giving": return giving.length ? [{ type: "giving", id: block.id, title: block.title, methods: giving }] : [];
+      case "giving": { const methods = shownGiving(giving, block.off); return methods.length ? [{ type: "giving", id: block.id, title: block.title, look: block.look, methods }] : []; }
       case "catalog": case "files": {
         // A file row is a download product; a course is never listed under PDFs and ebooks.
         const items = block.itemIds.flatMap((id) => { const card = row.result!.catalog?.[id]; return card && (block.type === "catalog" || card.kind === "download") ? [{ id, ...card }] : []; });

@@ -126,6 +126,11 @@ export async function setEventPlacement(db: Database, user: string, tenantId: st
   await shareWithSeries(db, user, tenantId, id, "communities");
   return result;
 }
+/** The communities an event is shown in. Read by the same people who may change it. */
+export async function eventCommunityIds(db: Database, user: string, tenantId: string, eventId: string) {
+  return withUser(db, user, async (tx) => resultData((await tx.execute<{ result: EventResponse<string[]> }>(
+    sql`select public.event_community_ids(${uuid.parse(tenantId)}::uuid, ${uuid.parse(eventId)}::uuid) result`)).rows[0].result));
+}
 // `until` null means the repeat has no end. Left out of a change, the end date stays as it is.
 const until = z.iso.date().nullable();
 const scope = z.enum(["following", "all"]);

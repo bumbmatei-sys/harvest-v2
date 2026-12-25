@@ -7,6 +7,7 @@ import { message } from "../i18n/messages";
 import { budgetSummaryOf } from "./campaign-budget";
 import { workSummaryOf } from "./campaign-boards";
 import { listCampaignEvents } from "./campaign-events";
+import { projectFilesOf } from "./campaign-links";
 import { listCampaignTeam } from "./campaign-team";
 import { campaignFollowUpCounts } from "./follow-up-cases";
 import { campaignIncomeByCurrency } from "./ministry-ledger";
@@ -76,14 +77,17 @@ export async function getCampaignReport(db: Database, userId: string, workspace:
       .where(and(eq(campaignReports.tenantId, tenantId), eq(campaignReports.campaignId, campaign))).orderBy(desc(campaignReports.version));
     const stored = money ? await tx.select().from(campaignReportMoney).where(eq(campaignReportMoney.tenantId, tenantId)).orderBy(campaignReportMoney.currency) : [];
     const storedFor = (report: string) => money ? stored.filter((row) => row.reportId === report).map((row) => ({ currency: row.currency, raisedCents: row.raisedCents.toString() })) : null;
+    const files = await projectFilesOf(tx, tenantId, access, campaign);
     // A finished report keeps the follow-up totals; only those who may see follow-up are shown them.
     const view = (row: typeof rows[number], figures: ReportFigures, raised: ReportView["raised"]): ReportView => ({
       id: row.report.id, version: row.report.version, status: row.report.status, summary: row.report.summary, revision: row.report.revision,
-      finishedAt: row.report.finishedAt?.toISOString() ?? null, finishedByName: row.finishedByName?.trim() || null, figures: followUp ? figures : { ...figures, followUp: null }, raised });
+      finishedAt: row.report.finishedAt?.toISOString() ?? null, finishedByName: row.finishedByName?.trim() || null, figures: followUp ? figures : { ...figures, followUp: null }, raised,
+      // A file the reader may not see, or that left the project, is left out whole.
+      evidence: files.filter((file) => row.report.evidence.includes(file.id)) });
     let open: ReportView | null = null;
     const current = rows.find((row) => row.report.status !== "finished");
     if (current && write) open = view(current, await figuresOf(tx, tenantId, campaign, other), money ? await campaignIncomeByCurrency(tx, tenantId, campaign) : null);
-    return { open, write, finish: !archived && can(access, "campaigns:activate"),
+    return { open, write, files: open?.status === "draft" ? files : [], finish: !archived && can(access, "campaigns:activate"),
       finished: rows.filter((row) => row.report.status === "finished").map((row) => view(row, row.report.figures as ReportFigures, storedFor(row.report.id))) };
   });
 }
@@ -95,7 +99,7 @@ export async function getCampaignReport(db: Database, userId: string, workspace:
 export async function changeCampaignReport(db: Database, userId: string, workspace: string, campaignId: string, raw: unknown) {
   const tenant = uuidInput.parse(workspace), campaign = uuidInput.parse(campaignId), input = reportAction.parse(raw);
   const counted = input.action === "finish" ? await fullFigures(db, userId, tenant, campaign) : null;
-  await withTenant(db, userId, tenant, input.action === "finish" || input.action === "revise" ? "campaigns:activate" : "campaigns:write", async (tx, tenantId) => {
+  await withTenant(db, userId, tenant, input.action === "finish" || input.action === "revise" ? "campaigns:activate" : "campaigns:write", async (tx, tenantId, _role, access) => {
     if ((await campaignRow(tx, tenantId, campaign)).archivedAt) throw missing();
     // One writer at a time per project, so two starts make one draft.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`report:${campaign}`}, 0))`);
@@ -105,7 +109,7 @@ export async function changeCampaignReport(db: Database, userId: string, workspa
       if (current) return;
       const [last] = await tx.select().from(campaignReports).where(where).orderBy(desc(campaignReports.version)).limit(1);
       if (input.action === "start" ? last : !last) return;
-      const [next] = await tx.insert(campaignReports).values({ tenantId, campaignId: campaign, version: (last?.version ?? 0) + 1, summary: last?.summary ?? "", createdBy: userId }).returning({ id: campaignReports.id });
+      const [next] = await tx.insert(campaignReports).values({ tenantId, campaignId: campaign, version: (last?.version ?? 0) + 1, summary: last?.summary ?? "", evidence: last?.evidence ?? [], createdBy: userId }).returning({ id: campaignReports.id });
       if (input.action === "revise") {
         await tx.update(campaignReports).set({ status: "review", revision: 2, updatedAt: new Date() }).where(and(where, eq(campaignReports.id, next.id)));
         await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "campaign.report.revise", targetId: next.id, metadata: { campaign } });
@@ -116,13 +120,20 @@ export async function changeCampaignReport(db: Database, userId: string, workspa
       if (!current || current.revision !== input.revision || (input.action === "finish" ? current.status !== "review" : input.action === "reopen" ? current.status !== "review" : current.status !== "draft")) throw stale();
       const summary = current.status === "draft" && input.summary !== undefined ? input.summary : current.summary;
       const finishing = input.action === "finish";
+      let evidence = current.evidence;
+      if (current.status === "draft" && input.evidence) {
+        // Only the project's files this person may see can be picked, and a pick they cannot see is left as it was.
+        const mine = new Set((await projectFilesOf(tx, tenantId, access, campaign)).map((file) => file.id));
+        if (input.evidence.some((id) => !mine.has(id))) throw missing();
+        evidence = [...current.evidence.filter((id) => !mine.has(id)), ...new Set(input.evidence)].slice(0, 20);
+      }
       if (finishing) {
         if (counted!.raised.length) await tx.insert(campaignReportMoney).values(counted!.raised.map((line) => ({ tenantId, reportId: current.id, currency: line.currency, raisedCents: BigInt(line.raisedCents) })));
         const { figures } = counted!;
         await tx.update(campaignReports).set({ status: "finished", figures, summary, revision: current.revision + 1, finishedBy: userId, finishedAt: new Date(), updatedAt: new Date() })
           .where(and(where, eq(campaignReports.id, current.id)));
       } else {
-        await tx.update(campaignReports).set({ status: next[input.action], summary, revision: current.revision + 1, updatedAt: new Date() }).where(and(where, eq(campaignReports.id, current.id)));
+        await tx.update(campaignReports).set({ status: next[input.action], summary, evidence, revision: current.revision + 1, updatedAt: new Date() }).where(and(where, eq(campaignReports.id, current.id)));
       }
       await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: `campaign.report.${input.action}`, targetId: current.id, metadata: { campaign } });
     }

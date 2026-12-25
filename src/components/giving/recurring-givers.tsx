@@ -64,7 +64,8 @@ import { DataTable, type DataTableColumn, type DataTableRow } from "@/components
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { GeneralGiftDialog, RecurrenceDialog, RecurrenceEndDialog, type GiftDefaults } from "@/components/fundraising/giving-dialogs";
+import { RecurrenceDialog, RecurrenceEndDialog } from "@/components/fundraising/giving-dialogs";
+import { QuickGift, type GiftDefaults } from "@/components/quick-create/quick-gift";
 import { formatCents } from "@/lib/fundraising";
 import { joinParts } from "@/lib/social/join";
 import { dayDate } from "@/lib/ministry-ledger";
@@ -94,8 +95,8 @@ const statusTone: Record<Status, "danger" | "success" | "neutral"> = {
  * orders the search with the round add button, the status pills (All, Not recorded yet, Settled, Ended) and the count; the card frame, totals and the
  * desktop toolbar are dropped and the rows are the DataTable's phone cards.
  */
-export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
-  tenantId: string; list: RecurrenceList; names: Record<string, string>; campaigns: { id: string; name: string }[]; today: string;
+export function RecurringGivers({ tenantId, list, names, today }: {
+  tenantId: string; list: RecurrenceList; names: Record<string, string>; today: string;
 }) {
   const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale();
   const router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu(), firstPaint = useFirstPaint();
@@ -451,8 +452,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
       <RecurrenceDialog endpoint={endpoint} tenantId={tenantId} open={creating} onOpenChange={setCreating} onSaved={refresh} />
       {changing && <RecurrenceEndDialog key={changing.id} endpoint={`${endpoint}/${changing.id}`} endsOn={changing.endsOn} open
         onOpenChange={(value) => { if (!value) setChanging(null); }} onSaved={() => { setChanging(null); refresh(); }} />}
-      {recording && <GeneralGiftDialog key={JSON.stringify(recording)} endpoint={`/api/workspaces/${tenantId}/giving`} tenantId={tenantId} campaigns={campaigns} defaults={recording} open
-        onOpenChange={(value) => { if (!value) setRecording(null); }} onSaved={() => { setRecording(null); refresh(); }} />}
+      {recording && <QuickGift key={JSON.stringify(recording)} tenantId={tenantId} defaults={recording} onSaved={() => { setRecording(null); refresh(); }} onClose={() => setRecording(null)} />}
       <ConfirmDialog open={ending !== null} onOpenChange={(value) => { if (!value) setEnding(null); }} title={t("recurring.endTitle")} description={t("recurring.endDescription")}
         confirmLabel={t("recurring.end")} cancelLabel={t("cancel")} busyLabel={t("recurring.ending")} failedLabel={t("recurring.endFailed")}
         onConfirm={async () => {

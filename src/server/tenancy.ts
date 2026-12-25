@@ -33,6 +33,15 @@ export const lockOwnership = (tx: Transaction, tenantId: string) =>
  * ministry, and the query also filters by the verified user id). No other statement runs before that check, and a failed check throws,
  * which rolls the transaction (and both settings, which are SET LOCAL) back.
  */
+/** The whole of a capability check for a member's access token: the role's permission and, where the feature has one, the ministry's feature access. */
+export function requireAccess(tenant: string, tenantId: string, access: string, permission: Permission): void {
+  requirePermission(access, permission);
+  const feature = featureAccessFor(permission);
+  if (feature && !canAccessFeature(tenant, { tenantId, access }, feature.key, feature.level)) {
+    throw new AccessError(403, message("Errors.workspaceAccessDenied"));
+  }
+}
+
 export async function withTenant<T>(db: Database, userId: string, workspaceHint: string, permission: Permission,
   run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>, options: { changesOwnership?: boolean } = {}) {
   if (!userId) throw new AccessError(401, message("Errors.signInToContinue"));
@@ -56,11 +65,7 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
       const grants: AccessGrants = {}; for (const row of rows) grants[row.area] = row.level;
       access = roleToken("collaborator", grants); effective = effectiveRoleFor(grants, permission);
     }
-    requirePermission(access, permission);
-    const feature = featureAccessFor(permission);
-    if (feature && !canAccessFeature(tenant, { tenantId: locked.tenantId, access }, feature.key, feature.level)) {
-      throw new AccessError(403, message("Errors.workspaceAccessDenied"));
-    }
+    requireAccess(tenant, locked.tenantId, access, permission);
     return run(tx, locked.tenantId, effective, access);
   });
 }

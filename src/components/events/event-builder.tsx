@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } fro
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { ArrowLeft, Ban, Camera, ChevronRight, Clock, Copy, Ellipsis, Eye, Link2, Mail, MapPin, Repeat, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Ban, Camera, ChevronRight, Clock, Copy, Ellipsis, Eye, Link2, Mail, MapPin, Repeat, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { BuilderChoices, builderFields, builderMainButton } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { LinkedRecords } from "@/components/campaigns/linked-records";
@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NextStep, NextStepForm, NextStepItems } from "@/components/next-step/next-step";
 import type { NextStepAction } from "@/lib/next-step";
 import { useCrmRequest } from "@/components/crm/request";
+import { EventCommunities, type EventCommunity } from "./event-communities";
 import { DatePicker } from "@/components/date-field";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { SeriesDates, SeriesScopeSheet, type SeriesScope } from "@/components/events/event-series";
@@ -44,7 +45,7 @@ import type { EventPublicPage } from "@/server/public-events";
 
 type SaveResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
 type SeriesChange = { event: EventItem; created: string[]; changed?: number };
-type Panel = "cover" | "when" | "repeat" | "place" | "who" | "linked" | "posts" | "preview" | null;
+type Panel = "cover" | "when" | "repeat" | "place" | "who" | "communities" | "linked" | "posts" | "preview" | null;
 const same = (a: EventFields, b: EventFields) => (Object.keys(a) as (keyof EventFields)[]).every((key) => a[key] === b[key]);
 const never = () => () => {};
 const hidden: EventPublicPage = { listed: false, online: false, showLocation: false, slug: null };
@@ -70,11 +71,12 @@ function Moment({ id, label, value, onChange, disabled, invalid }: { id: string;
   </div>;
 }
 
-export function EventBuilder({ tenantId, ministry, eventId, initial, initialFields, initialPage, listHref, rosterHref, teamHref, copiedJoinLink, intent, nextSteps = [] }: {
+export function EventBuilder({ tenantId, ministry, eventId, initial, initialFields, initialPage, listHref, rosterHref, teamHref, copiedJoinLink, intent, communities, nextSteps = [] }: {
   tenantId: string; ministry: { name: string; logoUrl: string | null }; eventId: string; initial: EventItem | null; initialFields: EventFields;
   initialPage: EventPublicPage | null; listHref: string; rosterHref: string | null; /** The event's own page, once it is published. */ teamHref: string;
   /** Duplicate only: the join link carried over from the original, named so it is noticed. */ copiedJoinLink?: string;
   /** Chosen on the event's page: open that question, or where it is listed, straight away. */ intent?: "cancel" | "end" | "share";
+  /** The ministry's communities for a saved event; left out where there are none to choose. */ communities?: EventCommunity[];
   /** "Next step" actions this member may take from a saved event. */ nextSteps?: NextStepAction[];
 }) {
   const [stepping, setStepping] = useState<NextStepAction | null>(null);
@@ -85,6 +87,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   const [panel, setPanel] = useState<Panel>(intent === "share" ? "who" : null), [coverBusy, setCoverBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(intent === "cancel" && !initial?.series), [endHelp, setEndHelp] = useState(intent === "end" && !!initial?.series);
   const [ask, setAsk] = useState<"save" | "publish" | "cancel" | "end" | null>(intent === "cancel" && initial?.series ? "cancel" : null), [revision, setRevision] = useState(0);
+  const [shownIn, setShownIn] = useState(communities ?? []);
   const [info, setInfo] = useState<SeriesInfo | null>(null);
   // The version the next save builds on; a save that is still running has already moved it.
   const current = useRef(initial);
@@ -321,6 +324,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         <Input id="event-capacity" inputMode="numeric" value={fields.capacity} placeholder={events("noLimit")} disabled={cancelled} aria-invalid={problems.includes("capacity") || undefined} onChange={(event) => set("capacity", event.target.value.replace(/\D/g, "").slice(0, 9))} />
         {problems.includes("capacity") && <FieldError>{events("invalidCapacity")}</FieldError>}</Field>
     </div> },
+    communities: { title: t("showIn"), body: data && <EventCommunities tenantId={tenantId} endpoint={endpoint} value={shownIn} onChange={setShownIn} disabled={cancelled} /> },
     linked: { title: t("linked"), body: data && <LinkedRecords tenantId={tenantId} record={{ kind: "event", id: data.id }} drafts={false} bare /> },
     posts: { title: t("posts"), body: data && <SourceDrafts tenantId={tenantId} source="event" sourceId={data.id} /> },
     preview: { title: events("preview"), body: <div className="overflow-hidden rounded-[20px] border border-border bg-background">{visitor(false)}</div> },
@@ -362,6 +366,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         </ul>
         <ul className={eventCard}>
           <Row id="who" icon={Users} tone="green" title={t("who")} detail={page.listed ? t("publicMembers") : t("members")} value={fields.capacity ? t("places", { count: Number(fields.capacity) }) : events("noLimit")} onClick={() => setPanel("who")} />
+          {data && communities && <Row id="communities" icon={UsersRound} tone="blue" title={t("showIn")} detail={joinParts(shownIn.filter((item) => item.shown).map((item) => item.name)) || t("noCommunity")} onClick={() => setPanel("communities")} />}
         </ul>
         {data && <ul className={eventCard}>
           <Row id="linked" icon={Link2} tone="blue" title={t("linked")} detail={what(behind?.linked ?? [])} onClick={() => setPanel("linked")} />

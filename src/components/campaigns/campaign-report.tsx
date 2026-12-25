@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { notify } from "@/lib/toast";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Ellipsis } from "lucide-react";
+import { Check, Ellipsis, FileText, Plus } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,10 +12,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
-import type { CampaignReportView, ReportView } from "@/lib/campaign-report";
+import type { CampaignReportView, ReportFile, ReportView } from "@/lib/campaign-report";
+import { reportFileLimit } from "@/lib/campaign-report";
 import { formatCents } from "@/lib/fundraising";
 
 /** The figures of one report version. */
@@ -38,6 +41,42 @@ function Figures({ report }: { report: ReportView }) {
     {report.raised === null && <p className="text-sm text-muted-foreground" data-report-gifts="">{t("giftsIncluded")}</p>}</>;
 }
 
+/** The light grouped box the report's files sit in. */
+const box = "divide-y rounded-xl bg-muted/50 px-3";
+
+/** The report's files, each opening through the files module's own download, which checks access again. */
+function Evidence({ tenantId, files }: { tenantId: string; files: ReportFile[] }) {
+  const t = useTranslations("ProjectReport");
+  if (!files.length) return null;
+  return <div className="space-y-2" data-report-evidence=""><h3 className="text-sm font-medium">{t("evidence")}</h3><ul className={box}>{files.map((file) => <li key={file.id}>
+    <a href={`/api/workspaces/${tenantId}/files/${file.id}/download`} className="flex min-h-12 items-center gap-3 text-sm underline-offset-4 hover:underline">
+      <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 truncate">{file.name}</span></a></li>)}</ul></div>;
+}
+
+/** While a report is a draft: each file of the project as a row with a round check. With none yet, one row adds a file and picks it. */
+function EvidencePick({ tenantId, campaignId, files, chosen, disabled, onChange, onAdded }: { tenantId: string; campaignId: string; files: ReportFile[]; chosen: string[]; disabled: boolean;
+  onChange: (next: string[]) => void; onAdded: (id: string) => Promise<void> }) {
+  const t = useTranslations("ProjectReport"), request = useRequest(), input = useRef<HTMLInputElement>(null), [adding, setAdding] = useState(false);
+  async function add(file: File) {
+    setAdding(true);
+    const stored = await uploadCatalogFile(request, tenantId, file, { onStage: () => {}, onProgress: () => {} });
+    const linked = stored.ok ? await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/links`, { method: "PUT", body: { kind: "file", targetId: stored.id, linked: true } }) : null;
+    if (stored.ok && linked?.ok) await onAdded(stored.id);
+    else notify.error(!stored.ok && "error" in stored ? stored.error : linked && !linked.ok ? linked.error : t("fileFailed"));
+    setAdding(false);
+  }
+  return <div className="space-y-2" data-report-evidence-pick=""><h3 id="report-files" className="text-sm font-medium">{t("evidence")}</h3>
+    {files.length > 0 ? <ul className={box} aria-labelledby="report-files">{files.map((file) => { const on = chosen.includes(file.id); return <li key={file.id}>
+      <button type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => { if (on) onChange(chosen.filter((id) => id !== file.id)); else if (chosen.length >= reportFileLimit) notify.error(t("filesFull", { count: reportFileLimit })); else onChange([...chosen, file.id]); }}
+        className="flex min-h-12 w-full items-center gap-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{file.name}</span>
+        <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>{on && <Check className="size-3.5" />}</span></button></li>; })}</ul>
+      : <div className={box}><button type="button" disabled={disabled || adding} onClick={() => input.current?.click()} className="flex min-h-12 w-full items-center gap-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <Plus aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />{t(adding ? "addingFile" : "addFile")}</button></div>}
+    <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" data-report-file-input="" onChange={(event) => { const file = event.target.files?.[0]; if (file) void add(file); event.target.value = ""; }} />
+  </div>;
+}
+
 /**
  * A project's report: the figures counted from its records and a few words about what happened. Drafted, sent to review, then finished by an owner
  * or admin, who keeps that day's figures. Nothing is published or sent.
@@ -45,18 +84,29 @@ function Figures({ report }: { report: ReportView }) {
 export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: string; campaignId: string; initial: CampaignReportView }) {
   const t = useTranslations("ProjectReport"), format = useFormatter(), request = useRequest();
   const [view, setView] = useState(initial), [summary, setSummary] = useState(initial.open?.summary ?? ""), [pending, setPending] = useState<string | null>(null), [error, setError] = useState("");
+  // Null until a box is ticked or unticked; the stored picks show meanwhile.
+  const [picked, setPicked] = useState<string[] | null>(null);
   const busy = pending !== null, open = view.open;
-  const { destination, setDestination, leave } = useUnsavedChangesGuard(open?.status === "draft" && summary.trim() !== open.summary);
+  const chosen = picked ?? open?.evidence.map((file) => file.id) ?? [];
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(open?.status === "draft" && (summary.trim() !== open.summary || picked !== null));
+
+  /** A file added from the report: read the project's files again and pick the new one. */
+  async function added(id: string) {
+    const result = await request<CampaignReportView>(`/api/workspaces/${tenantId}/campaigns/${campaignId}/report`, { method: "GET" });
+    if (!result.ok) { setError(result.error); return; }
+    setView(result.data);
+    if (chosen.length >= reportFileLimit) notify.error(t("filesFull", { count: reportFileLimit })); else setPicked([...chosen, id]);
+  }
 
   async function act(action: "start" | "revise" | "save" | "submit" | "reopen" | "finish") {
     setPending(action); setError("");
     const sent = summary;
-    const body = action === "start" || action === "revise" ? { action } : { action, revision: view.open!.revision, ...(view.open!.status === "draft" ? { summary: sent } : {}) };
+    const body = action === "start" || action === "revise" ? { action } : { action, revision: view.open!.revision, ...(view.open!.status === "draft" ? { summary: sent, ...(picked ? { evidence: picked } : {}) } : {}) };
     const result = await request<CampaignReportView>(`/api/workspaces/${tenantId}/campaigns/${campaignId}/report`, { method: "POST", body });
     setPending(null);
     if (!result.ok) { setError(result.error); return; }
     // What was typed while saving stays in the field.
-    setView(result.data); setSummary((current) => current === sent ? result.data.open?.summary ?? "" : current);
+    setView(result.data); setPicked(null); setSummary((current) => current === sent ? result.data.open?.summary ?? "" : current);
   }
 
   const finished = (report: ReportView) => format.dateTime(new Date(report.finishedAt!), { dateStyle: "medium" });
@@ -74,8 +124,11 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
       {open.status === "draft"
         ? <Field><FieldLabel htmlFor="report-summary">{t("summary")}</FieldLabel><Textarea id="report-summary" rows={6} maxLength={5000} readOnly={busy && pending !== "save"} value={summary} onChange={(event) => setSummary(event.target.value)} /></Field>
         : <p className="text-sm whitespace-pre-wrap break-words">{open.summary}</p>}
-      {(open.status === "draft" || view.finish) && <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={busy || (open.status === "draft" && !summary.trim())}
-        onClick={() => void act(open.status === "draft" ? "submit" : "finish")}>{t(open.status === "draft" ? "submit" : "finish")}</Button>}
+      {open.status === "draft"
+        ? <EvidencePick tenantId={tenantId} campaignId={campaignId} files={view.files} chosen={chosen} disabled={busy} onChange={setPicked} onAdded={added} />
+        : <Evidence tenantId={tenantId} files={open.evidence} />}
+      {(open.status === "draft" || view.finish) && <div data-density="comfortable"><Button type="button" className="h-12 w-full sm:h-9 sm:w-auto" disabled={busy || (open.status === "draft" && !summary.trim())}
+        onClick={() => void act(open.status === "draft" ? "submit" : "finish")}>{t(open.status === "draft" ? "submit" : "finish")}</Button></div>}
     </CardContent></Card>}
     {!open && view.write && !view.finished.length && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void act("start")}>{t("start")}</Button>}
     {!open && !view.write && !view.finished.length && <p className="text-sm text-muted-foreground">{t("none")}</p>}
@@ -85,6 +138,7 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
         <p className="w-full text-xs text-muted-foreground" suppressHydrationWarning>{report.finishedByName ? t("finishedOn", { date: finished(report), name: report.finishedByName }) : t("finishedDate", { date: finished(report) })}</p></div>
       <Figures report={report} />
       {report.summary && <p className="text-sm whitespace-pre-wrap break-words">{report.summary}</p>}
+      <Evidence tenantId={tenantId} files={report.evidence} />
     </CardContent></Card>)}
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(next) => { if (!next) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </div>;

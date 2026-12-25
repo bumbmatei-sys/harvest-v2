@@ -148,6 +148,9 @@ test("Quick create: in a ministry with projects, a fund typed under More details
   await expect(fund).toHaveValue("Building");
   await gift.locator("#qg-campaign").selectOption({ label: "Tanzania outreach" });
   await gift.getByLabel("Amount").fill("10.00");
+  // Off until the ministry's confirmation is ticked.
+  await expect(gift.getByRole("button", { name: "Record gift" })).toBeDisabled();
+  await gift.getByRole("checkbox").check();
   await gift.getByRole("button", { name: "Record gift" }).click();
   await expect(gift.getByRole("alert")).toContainText("not both");
   await expect(fund).toHaveValue("Building");

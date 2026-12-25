@@ -226,7 +226,7 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
     // Record gift sits with Add expense at the top, before the export.
     expect((await phone.getByRole("dialog").locator("a, button:not([data-slot=sheet-close])").allInnerTexts()).map((text) => text.trim()).filter(Boolean).slice(0, 2)).toEqual(["Add expense", "Record gift"]);
     await phone.getByRole("link", { name: "Record gift" }).click();
-    await expect(phone.getByRole("dialog", { name: "Record a gift" })).toBeVisible();
+    await expect(phone.getByRole("dialog", { name: "Record gift" })).toBeVisible();
     await phone.goto(`/workspaces/${tenant}/giving/ledger`);
     await phone.getByRole("button", { name: "More actions" }).click();
     await phone.getByRole("link", { name: "By project" }).click();
@@ -322,7 +322,7 @@ test("finance on a wide screen: income and no project still shows the balance an
   await page.goto(`/workspaces/${tenant}/giving/recurring`);
   await audit(page, "recurring-1440", false);
   await page.goto(`/workspaces/${tenant}/giving/ways-to-give`);
-  await expect.poll(async () => (await page.locator("[data-ways-to-give-manager] [data-slot=card]").first().boundingBox())?.width ?? 0).toBeGreaterThan(900);
+  await expect.poll(async () => (await page.locator("[data-ways-to-give-manager]").boundingBox())?.width ?? 0).toBeGreaterThan(900);
   await audit(page, "ways-to-give-1440", false);
   await page.goto(`/workspaces/${tenant}/giving/ledger`);
   expect((await post(page, `/api/workspaces/${tenant}/campaigns`, { name: "Winter outreach", type: "conference" }, { "Idempotency-Key": randomUUID() })).status()).toBe(201);

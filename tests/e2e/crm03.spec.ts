@@ -70,7 +70,8 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await page.getByRole("button", { name: "New field" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Label").fill("Volunteer tier");
-  await expect(dialog.getByLabel("Key")).toHaveValue("volunteer_tier");
+  // The key is made from the label and not asked for.
+  await expect(dialog.getByLabel("Key")).toHaveCount(0);
   await dialog.getByLabel("Type").selectOption("select");
   for (const [index, option] of ["Core", "Occasional", "Lapsed"].entries()) {
     await dialog.getByRole("button", { name: "Add option" }).click();
@@ -79,7 +80,7 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await capture(page, "fields-create-dialog-light");
   await dialog.getByRole("button", { name: "Create field" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("row").filter({ hasText: "Volunteer tier" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Volunteer tier" })).toContainText("volunteer_tier");
   // A text and a number field through the API (same validated endpoint).
   expect((await api(page, "post", `${apiRoot}/crm/fields`, { objectType: "person", label: "Home group", type: "text" })).status).toBe(201);
   expect((await api(page, "post", `${apiRoot}/crm/fields`, { objectType: "person", label: "Years serving", type: "number" })).status).toBe(201);
@@ -124,7 +125,7 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await page.getByRole("button", { name: /^Filter/ }).click();
   await page.getByRole("option", { name: /Volunteer tier/ }).click();
   await page.getByRole("checkbox", { name: "Core" }).check();
-  await page.getByRole("button", { name: "Apply filter" }).click();
+  await page.getByRole("button", { name: "Show results" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Volunteer tier is any of Core" })).toBeVisible();
   await expect(grid.getByRole("row")).toHaveCount(2);
   await expect(page.getByText("Edited")).toBeVisible();

@@ -23,7 +23,7 @@ const previousSwitch = process.env.HARVEST_PLAN_ENFORCEMENT;
 beforeAll(async () => {
   process.env.HARVEST_PLAN_ENFORCEMENT = "enforced";
   fixture = await testDatabase();
-  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "owner-b", "outsider", "extra", "owner-c", "owner-d"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "owner-b", "outsider", "extra", "owner-c", "owner-d", "owner-limits"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Plan A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Plan B")).tenantId;
   // Free has one seat (the owner), so the admin is added as a member here and promoted once the ministry is on Starter.
@@ -138,7 +138,7 @@ describe("paid plans allow more", () => {
     expect((await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.communityMembers.used).toBe(before + 1);
   });
 
-  it("allows Organization multi-campus and Professional custom roles only on those plans", async () => {
+  it("allows Max multi-campus and Pro custom roles only on those plans", async () => {
     await changeMinistryPlan(fixture.db, "owner-a", tenantA, { plan: "pro" });
     await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "customRoles"))).resolves.toBeUndefined();
     await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "multiCampus"))).rejects.toMatchObject({ status: 403 });
@@ -231,3 +231,45 @@ describe("external blog connections are not social networks", () => {
   });
 });
 
+
+// A lower limit never removes anything: a ministry at or above it keeps what it has and only cannot add more.
+describe("storage and newsletter limits, at and above", () => {
+  let tenant: string;
+  const asOwner = (meter: MeterId, delta: number) => capacity("owner-limits", tenant, meter, delta);
+  const onPlan = (plan: string) => fixture.admin.query(`insert into ministry_plans (tenant_id, plan) values ($1, $2)
+    on conflict (tenant_id) do update set plan = excluded.plan`, [tenant, plan]);
+  const count = async (table: string) => Number((await fixture.admin.query(`select count(*) as n from ${table} where tenant_id = $1`, [tenant])).rows[0].n);
+  // Rows are written straight in, without the records around them: only the meter is under test.
+  async function seed(statement: string) {
+    const client = await fixture.admin.connect();
+    try {
+      await client.query("set session_replication_role = replica");
+      await client.query(statement, [tenant]);
+    } finally { await client.query("reset session_replication_role"); client.release(); }
+  }
+
+  beforeAll(async () => {
+    tenant = (await createWorkspace(fixture.db, "owner-limits", "Plan C")).tenantId;
+    await onPlan("pro");
+  });
+
+  it.each([
+    ["storageBytes", "files", `insert into files (tenant_id, id, name, mime, size, checksum, key, owner_id, social_upload, status, media_metadata)
+      select $1::uuid, id, 'x', 'video/mp4', case when n <= 6 then 4000000000 else 1000000000 end, repeat('a', 64), 'workspaces/' || ($1::uuid)::text || '/files/' || id, 'owner-limits', true, 'ready', '{"width":1,"height":1,"durationMs":1}'::jsonb from (select n, gen_random_uuid() as id from generate_series(1, 7) n) f`],
+    ["newsletterSends", "newsletter_deliveries", `insert into newsletter_deliveries (tenant_id, campaign_id, revision, state)
+      select $1, gen_random_uuid(), 1, 'accepted' from generate_series(1, 10000)`],
+  ] as const)("%s: fills to the limit, then refuses one more; above a smaller plan's limit keeps everything", async (meter, table, rows) => {
+    await seed(rows);
+    const kept = await count(table);
+    expect((await getMinistryUsage(fixture.db, "owner-limits", tenant)).meters[meter]).toMatchObject({ used: planLimit("pro", meter), state: "full" });
+    await expect(asOwner(meter, 1)).rejects.toMatchObject({ status: 403, details: { reason: "plan_limit", meter } });
+    await expect(asOwner(meter, 0)).resolves.toMatchObject({ used: planLimit("pro", meter) });
+    // A larger plan has room again; a smaller one leaves the ministry above its limit, with nothing taken away.
+    await onPlan("organization");
+    await expect(asOwner(meter, 1)).resolves.toMatchObject({ limit: planLimit("organization", meter) });
+    await onPlan("starter");
+    await expect(asOwner(meter, 1)).rejects.toMatchObject({ details: { reason: "plan_limit", meter, limit: planLimit("starter", meter) } });
+    expect(await count(table)).toBe(kept);
+    await onPlan("pro");
+  });
+});

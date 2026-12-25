@@ -12,7 +12,10 @@ test("phone header names the page; drafts and requests say one thing once", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [path, name] of [["giving/gifts", "Gifts"], ["giving/recurring", "Recurring gifts"], ["giving/ways-to-give", "Ways to give"], ["connect/follow-up", "Follow-up"], ["crm/people", "People"], ["giving/fundraising", "Fundraising"], ["volunteers", "Volunteers"]] as const) {
     await page.goto(`${root}/${path}`);
-    await expect(page.locator("[data-phone-destination]"), path).toHaveText(name);
+    // Ways to give is one full screen with its own back button, so its name stands in the page header, not beside the profile.
+    const title = path === "giving/ways-to-give" ? page.locator("[data-shell-header] [data-title-words]") : page.locator("[data-phone-destination]");
+    await expect(title, path).toBeVisible();
+    await expect(title, path).toHaveText(name);
   }
   // Follow-up has no search, so its ••• stands in the top header beside the bell, not on a row of its own.
   await page.goto(`${root}/connect/follow-up`);
@@ -51,6 +54,10 @@ test("a new gift or expense never shows a currency before the ministry's own is 
     await page.locator(`[data-create-kind="${kind}"]`).click();
     const form = page.locator(`[data-quick-create="${kind}"]`);
     await expect(form.getByLabel("Currency")).toHaveValue("");
+    // Everything else that is required is filled, so only the currency holds the button back.
+    await form.getByLabel(/^Amount/).fill("10");
+    if (kind === "gift") await form.getByRole("checkbox").check();
+    else await form.getByLabel("Category").fill("Printing");
     await expect(form.getByRole("button", { name: save, exact: true })).toBeDisabled();
     const place = async () => Math.round((await form.getByLabel("Currency").boundingBox())!.y);
     const before = await place();

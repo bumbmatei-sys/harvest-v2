@@ -55,7 +55,8 @@ const quickTone: Record<QuickCard["id"], PhoneTone> = { tasks: "violet", followU
  * Active projects, Recent and Pinned groups and a Customize Home sheet. Every tap opens the real screen. A group a member cannot read is not passed in
  * (null) and is left out; one with nothing in it shows a short line. The favorites and which groups are folded are saved per person and ministry.
  */
-export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavorites, collapsed: initialCollapsed, order: initialOrder, hidden: initialHidden, defaults, work, projects, recent, pinned, attention }: {
+export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavorites, collapsed: initialCollapsed, order: initialOrder, hidden: initialHidden, defaults, work, projects, recent, pinned, attention, first }: {
+  /** "First steps" for a new ministry, above everything else. */ first?: React.ReactNode;
   tenantId: string; quick: QuickCard[]; apps: HomeApp[]; favorites: MinistryAppId[]; collapsed: HomeGroupId[];
   /** The groups in the person's order, the ones they hid, and the favorites Reset goes back to. */ order: HomeGroupId[]; hidden: HomeGroupId[]; defaults: MinistryAppId[];
   work: WorkRow[] | null; projects: ProjectRow[] | null; recent: LinkRow[] | null; pinned: LinkRow[] | null;
@@ -144,6 +145,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   };
   return (
     <div data-ministry-home-body className={cn("flex flex-col gap-1.5", columns)}>
+      {first}
       <PhoneQuickCards data-home-quick="" className="mb-3 lg:mb-0 lg:gap-4 lg:[&_[data-home-quick-card]]:shadow-soft" hero attribute="data-home-quick-card"
         cards={quick.map((card) => ({ id: card.id, label: t(`quick.${card.id}`), sub: card.sub, count: card.count, href: card.href, icon: quickIcons[card.id], tone: quickTone[card.id] }))} />
       {attention && <div data-home-attention="" className="mb-2"><HomeLine href={attention.href} title={attention.title} subtitle={attention.subtitle} /></div>}

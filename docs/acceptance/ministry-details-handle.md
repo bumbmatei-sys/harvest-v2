@@ -1,5 +1,7 @@
 # Ministry details and one public address
 
+> Addresses here name theharvestos.com. The public address is `theharvest.io/@handle` since 24 December 2026 (`docs/plans/new-domain.md`).
+
 Use synthetic ministries only. The public address is https://theharvestos.com/@handle. DNS and the Cloudflare route `theharvestos.com/@*` to the app Worker require later founder approval. Neither is activated here. No trial or paid gate applies.
 
 ## Screen contract

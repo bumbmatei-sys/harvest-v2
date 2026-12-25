@@ -41,8 +41,14 @@ test("on a computer: a failed save says so, leaving keeps a draft, and another d
   await expect(page.getByTestId("composer-preview")).toContainText("Grace Community Church");
   await page.getByTestId("composer-header").getByRole("button", { name: "Schedule" }).click({ force: true });
   await expect(page.getByTestId("blocked-reason")).toContainText("account");
+  // The press is answered where it can be seen, in the warning color.
+  await expect(page.getByTestId("blocked-reason")).toBeInViewport();
+  await expect(page.getByTestId("blocked-reason")).toHaveClass(/text-warning/);
 
   await page.getByLabel("Post text").fill("Lunch after the service on Sunday.");
+  // The next change puts the line back to grey; it is still there.
+  await expect(page.getByTestId("blocked-reason")).not.toHaveClass(/text-warning/);
+  await expect(page.getByTestId("blocked-reason")).toBeVisible();
   await breakSaving(page);
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Save draft" }).click();

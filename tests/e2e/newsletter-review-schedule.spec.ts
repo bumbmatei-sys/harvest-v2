@@ -1,6 +1,7 @@
 import { defaultBrand } from "../../src/lib/email/blocks";
 import { templateDocument } from "../../src/lib/email/templates";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -203,5 +204,21 @@ for (const [what, address, writes] of [["that nothing is filled into", "100 Main
     await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
     await expect(page.locator("[data-review-error]")).toHaveCount(0);
     expect(patches).toBe(writes);
+
+    // A day past its time it will not go: one message, one button for a new time, and the email keeps its width at 1024px.
+    const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+    await admin.connect();
+    try {
+      await admin.query(`begin; set local session_replication_role=replica;
+        update public.newsletter_campaigns set scheduled_at=now()-interval '25 hours' where id='${id}'; commit`);
+    } finally { await admin.end(); }
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.reload();
+    await expect(page.locator("[data-dispatch-state]")).toContainText("Not sent");
+    await expect(page.getByText(/will not go/)).toHaveCount(1);
+    await expect(page.locator("[data-locked]")).toHaveCount(0);
+    expect((await page.locator("[data-email-canvas]").boundingBox())!.width).toBeGreaterThan(400);
+    await page.locator("[data-change-missed]").click();
+    await expect(page.locator("[data-change-time]")).toBeVisible();
   });
 }

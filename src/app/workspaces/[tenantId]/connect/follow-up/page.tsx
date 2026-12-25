@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { campaignFollowUpTeam, listFollowUpCases } from "@/server/follow-up-cases";
+import { campaignFollowUpTeam, followUpContactNames, followUpPlans, listFollowUpCases } from "@/server/follow-up-cases";
 import { listAssignableMembers } from "@/server/follow-up-members";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
@@ -43,6 +43,8 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   const team = query.campaign ? await campaignFollowUpTeam(db, session.user.id, tenantId, query.campaign).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; }) : [];
   const members = [...allMembers.filter((member) => team.includes(member.id)), ...allMembers.filter((member) => !team.includes(member.id))];
   const manage = canManageFollowUp(workspace.role);
+  const names = await followUpContactNames(db, session.user.id, tenantId, listing.page.items.map((item) => item.contactId));
+  const plans = await followUpPlans(db, session.user.id, tenantId, listing.page.items.map((item) => item.id));
   // Phone list (founder, 5 Dec 2026): no search here, so with the unified menu ••• (holding the add) sits in the top header beside the bell; otherwise the add button is over the state chips. Desktop is unchanged.
   return <PhoneListHead className="space-y-4">
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3">
@@ -53,6 +55,6 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
     </div>
     <FollowUpQueue tenantId={tenantId} currentUserId={session.user.id} members={members} manage={manage} tabs={queueTabs(workspace.role)} state={query.state} campaign={query.campaign}
       nextCursor={listing.page.nextCursor} hasCursor={listing.cursor !== undefined}
-      rows={listing.page.items.map((item) => ({ id: item.id, state: item.state, contactId: item.contactId, assigneeId: item.assigneeId, stateChangedAt: item.stateChangedAt.toISOString() }))} />
+      rows={listing.page.items.map((item) => ({ id: item.id, state: item.state, contactId: item.contactId, assigneeId: item.assigneeId, stateChangedAt: item.stateChangedAt.toISOString(), name: names.get(item.contactId), ...plans.get(item.id) }))} />
   </PhoneListHead>;
 }

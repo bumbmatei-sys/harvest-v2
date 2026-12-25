@@ -3,6 +3,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import {
   auditLogs, bioMessages, bioPages, catalogItems, communities, files, givingStatementRows, jobs, officeBrowserSettings,
   workspaceInvitations,
+  ministryFirstSteps, planWishes,
 } from "@/db/schema";
 import type { Permission } from "@/lib/permissions";
 import { areaCases, managers, permit, readers, type MatrixCase, type MatrixFixture } from "./cases";
@@ -42,6 +43,7 @@ export const workspaceMiscCases = areaCases<Records>("", [
   row("/campaigns/drafts/[draftId]/cover/uploads/[fileId]/confirm", "POST", p("campaigns:write", 403), 404),
   // Catalog and community pictures and shelves.
   row("/catalog/[itemId]/cover", "GET", p("catalog:manage", 403), 404),
+  row("/catalog/[itemId]/next", "GET", p("catalog:manage", 403), 404),
   row("/communities/[communityId]/catalog", "PUT", p("catalog:manage", 404), 400, {}, [catalogItems, communities]),
   row("/communities/[communityId]/picture", "GET", p("communities:read", 403), 404),
   row("/communities/[communityId]/picture/cover", "GET", p("communities:read", 403), 404),
@@ -67,6 +69,12 @@ export const workspaceMiscCases = areaCases<Records>("", [
   { ...row("/files", "GET", { staff: readers, grants: ["catalog", "manage"], denied: 404 } as Access, 200),
     scenario: "the catalog picker list", prepare: () => ({ params: ids(), query: new URLSearchParams({ for: "catalog" }) }),
     deniedFor: (actor) => actor.label === "non-member" || actor.label === "other ministry" ? 403 : undefined },
+  // "First steps" on the ministry's Home: owners and admins only, to read whether it is hidden and to hide it.
+  row("/first-steps", "GET", { staff: managers, denied: 403 }, 200),
+  row("/first-steps", "PUT", { staff: managers, denied: 403 }, 200, { hidden: true }, [ministryFirstSteps]),
+  // "Tell me when it opens": the ministry's owner only.
+  row("/plan-wish", "GET", p("plan:manage", 403), 200),
+  row("/plan-wish", "PUT", p("plan:manage", 403), 200, { plan: "starter", interval: "year" }, [planWishes]),
   // Follow-up cases.
   row("/followup-cases", "GET", p("followup:work", 403), 200),
   row("/followup-cases/[caseId]", "GET", p("followup:manage", 403), 404),
