@@ -2248,3 +2248,7 @@ The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `Media
 No new kit item. The shift menu is the shared `DropdownMenu` and shift sheet; cancelling uses the shared phone sheet (a dialog on a computer) with `PersonRow` and `Textarea`, deleting the shared `ConfirmDialog`; "Duplicate" opens the shared quick-create shift sheet filled from the shift. The cancelled state is the shared `Badge`. The full-shift note on Serving (taken from the parked `claude/u07-handoffs` work) is the shared `Card` and `Button`.
 
 The shift panel was redrawn to the same page (25 December, orchestrator review): the phone header band with title and day, a soft `Card` with the team's `AppTile` and `InitialsCircle` rows carrying each answer (`StatusBadge`), the menu as a `PhoneSheet` with a grey rounded group, and on a computer "Assign people" beside a `DropdownMenu` of the rest.
+
+## Import people, drawn (founder's drawings, `docs/design/reference/ministry-tools`, 25 December 2026)
+
+No new kit item. `builder/screen-bar.tsx` is the drawn head and foot of a full screen (the builder's header band and one docked button; a title bar on a computer). `crm/imports/import-screen.tsx` uses the shared `AppTile`, `UserAvatar`, `Badge`, `Progress`, `PhoneSheet` drawers, `BuilderChoices`, `NativeSelect` and `AlertDialog`; choosing a file is the shared `QuickSheet`.

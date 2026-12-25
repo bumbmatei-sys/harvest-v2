@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { Download } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -9,21 +7,15 @@ import { getImport, rowOutcomes, type RowOutcome } from "@/server/crm-imports";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
-import { ImportRows } from "@/components/crm/imports/import-rows";
-import { ImportStatusBadge } from "@/components/crm/imports/import-status";
-import { Stepper } from "@/components/stepper";
-import { ImportRunner, MappingStep, RollbackButton } from "@/components/crm/imports/import-steps";
-import { RecordBackLink, RecordHeader } from "@/components/crm/record-layout";
+import { ImportScreen } from "@/components/crm/imports/import-screen";
+import { RecordPagination } from "@/components/crm/record-pagination";
+import { IMPORT_PREVIEW_PAGE } from "@/lib/crm-import";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Imports");
   return { title: t("pageTitle", { page: t("imports") }) };
 }
-
-const importSteps = ["map", "preview", "import", "results"] as const;
 
 export default async function ImportPage({ params, searchParams }: { params: Promise<{ tenantId: string; importId: string }>; searchParams: Promise<{ outcome?: string; page?: string; step?: string }> }) {
   const t = await getTranslations("Imports");
@@ -38,48 +30,38 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
   const item = await getImport(getDb(), session.user.id, tenantId, importId, { outcome, page: Number(query.page) || 1 })
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!item) return <AccessState missing kind="import" href={back} />;
+  const s = await getTranslations("Imports.screen");
   const finished = item.status === "completed" || item.status === "failed" || item.status === "rolled_back";
-  const mapping = item.status === "draft" || (item.status === "preview" && query.step === "map");
-  const step = mapping ? 0 : item.status === "preview" ? 1 : item.status === "running" ? 2 : 3;
   const stats = item.stats, problems = (stats.error ?? 0) + (stats.conflict ?? 0);
-  const ready = (stats.create ?? 0) + (stats.update ?? 0);
-  const list = item.entity === "person" ? t("people") : t("companies");
   const canRollBack = (item.status === "completed" || item.status === "failed") && (workspace.role === "owner" || workspace.role === "admin" || item.createdBy === session.user.id);
-  const samples = mapping ? (await getImport(getDb(), session.user.id, tenantId, importId, { page: 1 })).rows.slice(0, 3).map((row) => row.raw) : [];
-  return <div className="space-y-4">
-    <RecordHeader back={<RecordBackLink href={back} label={t("backToImports")} />}>
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-2xl font-semibold tracking-tight">{t("importTitle", { file: item.fileName })}</h1>
-        <p data-phone-keep="" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"><ImportStatusBadge status={item.status} /><span>{list}</span>
-          <span>{t("rowCount", { count: item.rowCount })}</span><time dateTime={item.createdAt.toISOString()}>{format.dateTime(item.createdAt, "date")}</time>{item.creatorName && <span>{item.creatorName}</span>}</p>
-      </div>
-    </RecordHeader>
-    {/* Phones: the shared Stepper's compact "Step n of 4" line with its bar (stepper1, compact); from 768px the full list as before. */}
-    <Stepper label={t("steps.label")} current={importSteps[step]} steps={importSteps.map((name) => ({ id: name, label: t(`steps.${name}`) }))} />
-    {mapping && <Card className="gap-4"><CardHeader><CardTitle><h2 className="text-base">{t("mapTitle")}</h2></CardTitle><CardDescription className="max-lg:sr-only">{t("mapDescription")}</CardDescription></CardHeader>
-      <CardContent><MappingStep tenantId={tenantId} importId={item.id} entity={item.entity} headers={item.headers} samples={samples} mapping={item.mapping} onMatch={item.onMatch} version={item.version} /></CardContent></Card>}
-    {!mapping && <Card className="gap-4">
-      <CardHeader><CardTitle><h2 className="text-base">{finished ? t("resultsTitle") : t("previewTitle")}</h2></CardTitle>
-        <CardDescription className={item.status === "rolled_back" || item.status === "failed" ? undefined : "max-lg:sr-only"}>{item.status === "rolled_back" ? t("rolledBackDescription", { removed: stats.removed ?? 0, reverted: stats.reverted ?? 0, kept: stats.kept ?? 0 })
-          : item.status === "failed" ? t("failedDescription") : item.status === "completed" ? t("completedDescription") : t("previewDescription")}</CardDescription></CardHeader>
-      <CardContent className="space-y-4">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {(finished ? [["created", stats.created], ["updated", stats.updated], ["skipped", stats.skipped], ["failed", stats.failed]] as const
-            : [["create", stats.create], ["update", stats.update], ["skip", stats.skip], ["problem", problems]] as const).map(([key, value]) =>
-            <div key={key} className="rounded-lg border px-3 py-2"><dt className="text-xs text-muted-foreground">{finished ? t(`stat.${key as "created"}`) : t(`outcomes.${key as "create"}`)}</dt>
-              <dd className="text-xl font-semibold tabular-nums">{format.number(value ?? 0)}</dd></div>)}
-        </dl>
-        <div className="flex flex-wrap items-start gap-2">
-          {item.status === "preview" && <><ImportRunner tenantId={tenantId} importId={item.id} total={ready} done={0} ready={ready} />
-            <Button className="min-h-11" variant="outline" asChild><Link href={`${back}/${item.id}?step=map`}>{t("changeMapping")}</Link></Button></>}
-          {item.status === "running" && <ImportRunner tenantId={tenantId} importId={item.id} total={ready} done={Math.max(0, ready - item.remaining)} ready={ready} resume />}
-          {finished && (stats.failed ?? 0) > 0 && <Button className="min-h-11" variant="outline" asChild><a href={`/api/workspaces/${tenantId}/crm/imports/${item.id}/report`} download><Download aria-hidden="true" />{t("downloadReport")}</a></Button>}
-          {finished && <Button className="min-h-11" variant="outline" asChild><Link href={`/workspaces/${tenantId}/crm/${item.entity === "person" ? "people" : "companies"}`}>{t("viewList", { list })}</Link></Button>}
-          {canRollBack && <RollbackButton tenantId={tenantId} importId={item.id} />}
-        </div>
-        <ImportRows tenantId={tenantId} importId={item.id} entity={item.entity} fileName={item.fileName} mapping={item.mapping} rows={item.rows}
-          outcome={outcome} page={item.page} total={item.total} done={finished} counts={{ all: item.rowCount, create: stats.create ?? 0, update: stats.update ?? 0, skip: stats.skip ?? 0, problem: problems }} />
-      </CardContent>
-    </Card>}
-  </div>;
+  const editable = item.status === "draft" || item.status === "preview";
+  const samples = editable ? (await getImport(getDb(), session.user.id, tenantId, importId, { page: 1 })).rows.slice(0, 3).map((row) => row.raw) : [];
+  const cell = (raw: string[], target: string) => { const index = item.mapping.indexOf(target); return index < 0 ? "" : (raw[index] ?? "").trim(); };
+  const records = `/workspaces/${tenantId}/crm/${item.entity === "person" ? "people" : "companies"}`;
+  // One line per row: what it is, who it is, and what importing does (or did) to it.
+  const rows = item.rows.map((row) => {
+    const badge = row.status === "error" || row.action === "error" || row.action === "conflict" ? "problem" as const
+      : row.action === "update" ? "changed" as const : row.action === "create" ? "new" as const : "skipped" as const;
+    const contact = item.entity === "person" ? cell(row.raw, "email") || cell(row.raw, "phone") || cell(row.raw, "social") : cell(row.raw, "domain");
+    const detail = row.raw.length === 0 ? t("erasedRow")
+      : badge === "problem" ? t(`rowErrors.${(row.error ?? "changed_since_preview") as "missing_name"}`)
+        : badge === "changed" && row.adds.length ? s("adds", { items: format.list(row.adds.map((key) => s(`addsItems.${key}`))) })
+          : badge === "skipped" && row.recordName ? t("matchedWith", { name: row.recordName })
+            : row.warning ? t(`rowWarnings.${row.warning as "company_not_found"}`) : contact || s(item.entity === "person" ? "noContact" : "noDomain");
+    return { key: row.rowNumber, name: cell(row.raw, "name") || row.recordName || t("noName"), detail, badge,
+      label: s(badge === "new" ? "badgeNew" : badge === "changed" ? "badgeChanged" : badge === "problem" ? "badgeProblem" : "badgeSkipped"),
+      href: row.recordId && row.recordName && (row.action !== "create" || row.created) ? `${records}/${row.recordId}` : undefined };
+  });
+  const counts = finished
+    ? [{ key: "created", label: s("created"), value: stats.created ?? 0 }, { key: "updated", label: s("updated"), value: stats.updated ?? 0 },
+      { key: "skipped", label: s("skipped"), value: stats.skipped ?? 0 }, { key: "failed", label: s("notImportedCount"), value: stats.failed ?? 0 }]
+    : [{ key: "create", label: s("new"), value: stats.create ?? 0, outcome: "create" }, { key: "update", label: s("changed"), value: stats.update ?? 0, outcome: "update" },
+      { key: "skip", label: s("skipped"), value: stats.skip ?? 0, outcome: "skip" }, { key: "problem", label: s("problems"), value: problems, outcome: "problem" }];
+  const note = item.status === "rolled_back" ? t("rolledBackDescription", { removed: stats.removed ?? 0, reverted: stats.reverted ?? 0, kept: stats.kept ?? 0 })
+    : item.status === "failed" ? t("failedDescription") : item.status === "running" ? t("resumeHelp") : undefined;
+  return <ImportScreen key={item.id} tenantId={tenantId} outcome={outcome} diagnostics={can(workspace.role, "crm:read_diagnostics")} canRollBack={canRollBack} note={note} openColumns={query.step === "map"}
+    data={{ id: item.id, entity: item.entity, fileName: item.fileName, rowCount: item.rowCount, status: item.status, version: item.version, headers: item.headers, mapping: item.mapping, onMatch: item.onMatch,
+      samples, counts, ready: (stats.create ?? 0) + (stats.update ?? 0), remaining: item.remaining, failed: stats.failed ?? 0 }}
+    rows={rows}
+    pagination={<RecordPagination base={`${back}/${item.id}`} params={outcome === "all" ? {} : { outcome }} page={item.page} total={item.total} pageSize={IMPORT_PREVIEW_PAGE} label={t("rowsLabel", { file: item.fileName })} />} />;
 }

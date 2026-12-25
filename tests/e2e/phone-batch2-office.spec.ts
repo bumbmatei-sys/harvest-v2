@@ -233,10 +233,11 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await checkScreen(page, "import-new", { scope: "[role=dialog]" });
     await page.keyboard.press("Escape");
 
-    // One import: the status line kept, the compact "Step 1 of 4" stepper.
+    // One import: its own header, the rows checked, one docked Import button.
     await page.goto(`${root}/crm/imports/${imported}`);
-    await expect(main.locator('[data-slot="stepper-compact"]')).toContainText("Step 1 of 4");
-    await expect(main.getByText("Mapping", { exact: true })).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Import people" })).toHaveCount(1);
+    await expect(page.locator("[data-shell-header]")).toBeHidden();
+    await expect(page.locator("[data-screen-dock] button")).toHaveText("Import 2 people");
     await checkScreen(page, "import");
 
     // Docs: the row menu in the bottom drawer, rename and move full screen, the page tools in the drawer frame.
