@@ -23,7 +23,7 @@ function Segments({ label, value, options, onChange }: { label: string; value: s
   const id = useId();
   return <div className="space-y-2"><span id={id} className="text-sm font-semibold">{label}</span>
     <ToggleGroup type="single" aria-labelledby={id} value={value} onValueChange={(next) => { if (next) onChange(next); }} spacing={1} className="grid w-full grid-cols-3 rounded-3xl bg-muted p-1">
-      {options.map(([key, name]) => <ToggleGroupItem key={key} value={key} className="min-h-11 w-full rounded-full! text-muted-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-soft">{name}</ToggleGroupItem>)}
+      {options.map(([key, name]) => <ToggleGroupItem key={key} value={key} data-form-plain="" className="before:hidden min-h-11 w-full rounded-full! text-muted-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-soft">{name}</ToggleGroupItem>)}
     </ToggleGroup></div>;
 }
 
