@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { users, workspaceMembers } from "@/db/schema";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { accessChangeSchema, changeMemberAccess, directAddAllowed } from "@/server/access";
+import { releaseOfficeNow } from "@/server/office-gate";
 import { putMember } from "@/server/workspaces";
 import { withTenant } from "@/server/tenancy";
 import { AccessError } from "@/server/permissions";
@@ -23,7 +24,11 @@ export async function PUT(request: Request, context: { params: Promise<{ tenantI
         .where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, target.id)));
       return { target, existing };
     });
-    if (existing) return Response.json(await changeMemberAccess(getDb(), userId, tenantId, { userId: target.id, role: input.role, grants: input.grants, canManageAdmins: input.canManageAdmins }));
+    if (existing) {
+      const changed = await changeMemberAccess(getDb(), userId, tenantId, { userId: target.id, role: input.role, grants: input.grants, canManageAdmins: input.canManageAdmins });
+      await releaseOfficeNow(getDb());
+      return Response.json(changed);
+    }
     // New people join by invitation only; the direct add exists for browser fixtures outside production.
     if (!directAddAllowed() || input.role === "collaborator" || input.role === "guest" || input.role === "owner") throw new AccessError(409, message("Errors.checkTheSuppliedDetails"));
     return Response.json(await putMember(getDb(), userId, tenantId, input.email, input.role));

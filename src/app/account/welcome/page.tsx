@@ -1,3 +1,7 @@
+import { getResume } from "@/server/onboarding-resume";
+import { FinishSetupCard } from "@/components/home/finish-setup-card";
+import { FirstStepsCard } from "@/components/home/first-steps-card";
+import { hasPersonalFirstSteps, personalFirstSteps } from "@/server/personal-first-steps";
 import Link from "next/link";
 import { clockLocale } from "@/server/clock-locale";
 import { Bookmark } from "lucide-react";
@@ -86,16 +90,18 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  if(!phone)return <PersonalAccount><PublicFrame personal notice={false} {...frame}>{welcome}</PublicFrame></PersonalAccount>;
  const extras=<div className="flex flex-col gap-2">{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11 w-full lg:w-fit"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11 w-full lg:w-fit"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}</div>;
  const hasExtras=profile.onboarding==="skipped"||source!=="/resources/start";
+ const unfinished=!owns&&await getResume(db,session.user.id)!==null;
  // The unified app: one Home for both widths, inside the member shell on desktop (founder, 22 Dec 2026: the desktop follows the phone).
  if(phone.unified){
   // What applies to this person only, as one row at the top on desktop (the phone keeps them in its account menu and at the end of Home).
   const applies=hasExtras||!owns?<>{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="ghost" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}</>:null;
   return <DiscoverFrame signedIn tab="home" serves={Promise.resolve(serving!==null)} brand={t("personalBrand")} phoneHeader={<FreePhoneHeader {...phone}/>} headerClassName={freePhoneHeaderClass(phone.unified)}
    mainClassName={`pt-4 pb-10 lg:py-8 ${phoneDockPadding}`} after={<FreePhoneDock {...phone}/>}>
-   {await personalHome({userId:session.user.id,name:profile.name,title:(await getTranslations("ComponentsAppShell"))("phoneHome"),extras,hasExtras,phone,serving,desktop:{applies}})}
+   {unfinished&&<div className="lg:hidden"><FinishSetupCard/></div>}
+   {await personalHome({userId:session.user.id,name:profile.name,title:(await getTranslations("ComponentsAppShell"))("phoneHome"),extras,hasExtras,phone,serving,desktop:{applies,setup:unfinished?<FinishSetupCard/>:null}})}
   </DiscoverFrame>;
  }
- return <PersonalAccount><PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame></PersonalAccount>;
+ return <PersonalAccount><PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div>{unfinished&&<FinishSetupCard/>}<div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame></PersonalAccount>;
 }
 
 /** The home church row: its name and logo, or null ("Find a church"), also when the read fails. It opens the church's own page, else the churches screen. */
@@ -117,7 +123,7 @@ async function nextServing(userId:string){
 }
 
 /** The phone Home's blocks. A section always shows, empty or not (founder rule, 4 Dec 2026); a module that is switched off leaves its block out. */
-async function personalHome({userId,name,title,extras,hasExtras,phone,serving,desktop}:{/** Set for the unified Home, which is drawn at both widths: what desktop adds above it. */ desktop?:{applies:React.ReactNode};userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean;phone:FreePhoneProps;serving:{line:string}|null}){
+async function personalHome({userId,name,title,extras,hasExtras,phone,serving,desktop}:{/** Set for the unified Home, which is drawn at both widths: what desktop adds above it. */ desktop?:{applies:React.ReactNode;/** The unfinished ministry questions, under the greeting. */setup:React.ReactNode};userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean;phone:FreePhoneProps;serving:{line:string}|null}){
  const db=getDb(),t=await getTranslations("PersonalHome"),now=serverNow();
  const catalog=freeCatalogEnabled();
  const [joined,courses]=await Promise.all([joinedCommunities(db,userId),catalog?listMyLearning(db,userId):null]);
@@ -188,16 +194,33 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
   const favorites=shownFavorites(prefs.favorites??defaultPersonalFavorites).filter((id):id is PersonalAppId=>apps.some((app)=>app.id===id));
   // The one-time welcome card (U03): until the person closes it. Profiles that existed before it count as closed (0319).
-  const welcome=prefs.welcomeClosed?undefined:{church:Boolean(phone.apps?.churches),bible:bibleScreensEnabled(),discover:communitiesEnabled()};
-  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving} questions={communitiesEnabled()?(await myMinistryQuestions(db,userId)).length:0} welcome={welcome}/>;
-  if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:body},...blocks.filter((block)=>block.id==="extras")]}/></div>;
+  // A person with First steps has that as their first day instead, also after hiding or finishing it (24 Dec 2026).
+  const welcome=prefs.welcomeClosed||await hasPersonalFirstSteps(db,userId).catch(()=>true)?undefined:{church:Boolean(phone.apps?.churches),bible:bibleScreensEnabled(),discover:communitiesEnabled()};
+  // The first days of a new account (the founder's drawing, "First day, personal"): the next step and First steps, above the rest of Home.
+  const starting=await personalFirstSteps(db,userId);
+  let startCard:React.ReactNode=null,churchInSteps=false;
+  if(starting){
+    const words=await getTranslations("FirstSteps.personal");
+    const steps=[
+      ...(bibleScreensEnabled()?[{id:"plan",title:words("plan.title"),hint:words("plan.hint"),href:"/bible/plans",done:starting.done.plan}]:[]),
+      ...(phone.apps?.churches?[{id:"church",title:words("church.title"),hint:starting.city?words("church.near",{city:starting.city}):words("church.hint"),href:"/account/churches",done:starting.done.church}]:[]),
+      {id:"community",title:words("community.title"),hint:words("community.hint"),href:"/discover?type=community",done:starting.done.community},
+    ];
+    churchInSteps=steps.some((step)=>step.id==="church"&&!step.done);
+    if(steps.some((step)=>!step.done))startCard=<div className="mb-4"><FirstStepsCard seed={userId} variant="dusk" saveUrl="/api/account/first-steps" doneTitle={words("profile")} steps={steps}/></div>;
+  }
+  // While First steps asks them to find their church, the separate "Find a church" row would say it twice.
+  const church=phone.apps?.churches?await myChurch(db,userId):undefined;
+  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={churchInSteps&&church===null?undefined:church} serving={serving} questions={communitiesEnabled()?(await myMinistryQuestions(db,userId)).length:0} welcome={welcome}/>;
+  if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:<>{startCard}{body}</>},...blocks.filter((block)=>block.id==="extras")]}/></div>;
   // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
   const hello=await getTranslations("PersonalHome");
   return <div data-personal-home="" data-unified-phone="" className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
    <h1 className="sr-only">{title}</h1>
    <DesktopHomeHeader title={first?hello("greeting",{name:first}):hello("greetingNoName")} description={hello("greetingLine")}
     bellLabel={notices.unread?hello("bellUnread",{count:notices.unread}):hello("bell")} unread={notices.unread}/>
-   <section data-home-block="home-body" className="min-w-0">{body}</section>
+   {desktop.setup&&<div className="hidden lg:block">{desktop.setup}</div>}
+   <section data-home-block="home-body" className="min-w-0">{startCard}{body}</section>
    {hasExtras&&<section data-home-block="extras" className="lg:hidden">{extras}</section>}
    {desktop.applies&&<div data-home-applies="" className="hidden flex-wrap gap-2 lg:flex">{desktop.applies}</div>}
   </div>;

@@ -180,7 +180,7 @@ export const bioDefinitionSchema = z.object({
 export type BioDefinition = z.infer<typeof bioDefinitionSchema>;
 
 export const emptyBioDefinition = (name = ""): BioDefinition => ({ kind: "bio-v1", name: name.slice(0, bioLimits.name), subtitle: "", bio: "", details: [], tabs: bioTabIds.map((id) => ({ id, label: "", hidden: false })),
-  layout: "tabs", cover: true, photoAlign: "center", iconStyle: "outline", scheme: "auto", buttons: "filled", socials: [], blocks: [] });
+  layout: "tabs", cover: true, photoAlign: "center", iconStyle: "color", scheme: "auto", buttons: "filled", socials: [], blocks: [] });
 
 /** Whether a block reaches visitors: not hidden and, with tabs, on a tab that exists and is shown. Mirrors the database function `bio_block_shown`. */
 export function blockShown(definition: Pick<BioDefinition, "tabs" | "layout">, block: { hidden: boolean; tab: string }) {
@@ -289,7 +289,7 @@ export type BioViewBlock =
   | { type: "text"; id: string; title: string; body: string }
   | { type: "countdown"; id: string; title: string; at: string; url: string }
   | { type: "about"; id: string; title: string; text: string; denomination: string }
-  | { type: "services"; id: string; title: string; groups: { place: string; times: string[] }[] }
+  | { type: "services"; id: string; title: string; groups: { place: string; times: string[]; services: BioPlace["services"] }[] }
   | { type: "locations"; id: string; title: string; places: BioPlace[] }
   | { type: "contacts"; id: string; title: string; email: string; phone: string; website: string; socials: { network: BioNetwork; url: string }[] };
 /** A public address as the Locations block shows it. `times` are the older free lines, kept only while the place has no structured services. */
@@ -325,8 +325,11 @@ export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefine
     const places = raw.map(place).filter((item) => item.address !== "");
     return places.length ? [{ type: "locations", ...head, places }] : [];
   }
-  const groups = [{ place: "", times: lines(facts?.serviceTimes) }, ...raw.map((item) => ({ place: word(item.name), times: lines(item.serviceTimes ?? item.service_times) }))]
-    .filter((group) => group.times.length > 0);
+  // One list, by the church page's rule: planned services win. A location's typed lines show only while it has none, and the ministry-wide lines only while
+  // no location has any, so a visitor never reads two lists that may disagree. A location is named only where there are several.
+  const places = raw.map(place), planned = places.some((item) => item.services.length > 0);
+  const groups = [{ place: "", times: planned ? [] : lines(facts?.serviceTimes), services: [] as BioPlace["services"] }, ...places.map((item) => ({ place: places.length > 1 ? item.name : "", times: item.times, services: item.services }))]
+    .filter((group) => group.times.length > 0 || group.services.length > 0);
   return groups.length ? [{ type: "services", ...head, groups }] : [];
 }
 /** A product or course as the public page shows it: only fields its own public page shows. */

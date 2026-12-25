@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { randomUUID } from "node:crypto";
 import { expect as check, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -39,8 +40,8 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
   const chat = `/communities/${slug}/chat`;
   const api = `/api/communities/${slug}/chat`;
   await owner.goto(edit);
-  await owner.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Channels/ }).click();
-  await owner.getByRole("button", { name: "New channel", exact: true }).click();
+  await openPart(owner, "channels");
+  await owner.getByRole("button", { name: "New chat", exact: true }).click();
   const create = owner.getByRole("dialog", { name: "New channel" });
   await create.getByLabel("Channel name").fill("Announcements");
   await create.getByLabel("Who can post").selectOption("hosts");

@@ -237,12 +237,13 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
         </div>}
         {groups.map((group) => <section key={group} className="mb-3">
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">{group}</h3>
-          {/* Three to a row; a last row with one or two tiles stretches, so there are no holes. */}
-          <ul className="grid auto-rows-fr grid-cols-6 gap-2 [&>li]:col-span-2 [&>li:nth-child(3n+1):last-child]:col-span-6 [&>li:nth-child(3n+1):nth-last-child(2)]:col-span-3 [&>li:nth-child(3n+2):last-child]:col-span-3">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
+          {/* Three to a row, all the same size: only as high as the icon and the name. */}
+          <ul className="grid grid-cols-3 gap-2">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
             <button type="button" disabled={Boolean(option.disabled)} onClick={() => addOne(option)} data-builder-tile={option.key}
-              className="flex h-full min-h-24 w-full flex-col items-center justify-start gap-1.5 rounded-[18px] bg-[var(--hv-field)] p-2 pt-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
+              className="relative flex h-full w-full flex-col items-center justify-start gap-1.5 rounded-[18px] bg-[var(--hv-field)] px-2 py-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
               <AppTile app={{ icon: option.icon, tone: option.tone }} className="size-8" />{option.name.replace(/-/g, "\u2011")}
-              {option.disabled && <span className="text-[12px] font-normal text-muted-foreground">{option.disabled}</span>}
+              {/* Greyed out is enough to see; the reason is only read aloud. */}
+              {option.disabled && <span className="sr-only">{option.disabled}</span>}
             </button>
           </li>)}</ul>
         </section>)}

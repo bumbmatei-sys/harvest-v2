@@ -1,3 +1,4 @@
+import { editorSaved, openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -65,13 +66,12 @@ test("bell, notification list, settings, announcements, host queue and the welco
 
   // The owner sets the welcome message and the introductions category in the editor (People step).
   await page.goto(editUrl);
-  await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click();
+  await openPart(page, "welcome");
   await page.getByLabel("Welcome message").fill("Glad you are here. Say hello!");
   await page.getByLabel("Introductions category").click();
   await page.getByRole("option", { name: "Introductions" }).click();
-  await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page.getByText("Saved.", { exact: true }).filter({ visible: true })).toBeVisible();
-  await shoot(page, "editor-welcome", async () => { await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click(); });
+  await editorSaved(page);
+  await shoot(page, "editor-welcome", async () => { await openPart(page, "welcome"); });
 
   const author = await person(browser, errors, "Andrew"), friend = await person(browser, errors, "Rebecca");
   try {

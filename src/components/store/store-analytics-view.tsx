@@ -20,16 +20,18 @@ export function StoreAnalyticsView({ tenantId, report }: { tenantId: string; rep
   const plotted = report.days.some((day) => (day.count ?? 0) > 0);
   const points = report.days.map((day) => ({ day: day.day, value: plotted ? day.count : null, availability: plotted && day.count !== null ? "available" as const : "unavailable" as const }));
   const stat = (key: "enrolments" | "joins", value: number | null, color: string): PhoneStat => ({ key, label: t(key), color, delta: null, points: [],
-    reading: { value, availability: value === null ? "unavailable" : "available" }, note: t("range"), missing: value === null ? t("withheld") : undefined });
+    reading: { value, availability: value === null ? "unavailable" : "available" }, note: t("range"), missing: value === null ? t("missing") : undefined });
+  // Why something is missing is said once, under the range, not on each tile and on the chart.
+  const withheld = summary.enrolments === null || summary.joins === null || !plotted;
   const range = `${format.dateTime(new Date(`${report.from}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric" })} – ${format.dateTime(new Date(`${report.through}T12:00:00Z`), { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" })}`;
   return <div className="space-y-4" data-store-analytics="">
-    <p className="text-xs text-muted-foreground" data-store-range="">{t("rangeDates", { range: t("range"), dates: range })}</p>
+    <p className="text-xs text-muted-foreground" data-store-range="">{t("rangeDates", { range: t("range"), dates: range })}{withheld && <span className="block" data-store-withheld="">{t("withheld")}</span>}</p>
     <PhoneStatPair stats={[stat("enrolments", summary.enrolments, "var(--chart-1)"), stat("joins", summary.joins, "var(--chart-2)")]} format={(value) => format.number(value)} periodLabel={t("range")} />
-    <PhoneViewsChart title={t("perDay")} points={points} timezone="UTC" unavailableLabel={t("noDays")} />
+    <PhoneViewsChart title={t("perDay")} points={points} timezone="UTC" unavailableLabel={t("missing")} />
     {summary.top.length
       ? <StoreTopItems title={t("top")} description={t("topRange")} items={summary.top.map((item) => ({ id: item.id, title: item.title, kind: item.kind, kindLabel: t(`kinds.${item.kind}`),
         value: item.count === null ? t("hidden") : format.number(item.count),
         href: `/workspaces/${tenantId}/${item.kind === "community" ? `communities/${item.id}/edit` : `products/${item.id}`}` }))} />
-      : <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2} size="compact" />}
+      : <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2} size="compact" className="lg:border-0" />}
   </div>;
 }

@@ -37,13 +37,11 @@ test("a new account completes onboarding; another skips and can finish later", a
   // Pending accounts are sent from the welcome page to onboarding: the first-run flow, resumed at the profile step.
   await page.goto("/account/welcome");
   await expect(page).toHaveURL(/\/account\/onboarding$/);
-  await expect(page.getByRole("heading", { name: "What should we call you?", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tell us who you are", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeDisabled();
-  await page.getByLabel("Display name", { exact: true }).fill("Maria Example");
-  await page.getByLabel("City · Optional", { exact: true }).fill("Berlin");
+  await page.getByLabel("Name", { exact: true }).fill("Maria Example");
+  await page.getByLabel("City, optional", { exact: true }).fill("Berlin");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Where would you like to start?", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Explore on my own", exact: true }).click();
   await expect(page).toHaveURL(/\/account\/welcome$/);
   await expect(page.getByRole("heading", { name: "Home", exact: true, level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Finish setup", exact: true })).toHaveCount(0);
@@ -70,7 +68,6 @@ test("a new account completes onboarding; another skips and can finish later", a
     await other.goto("/account/welcome");
     await expect(other).toHaveURL(/\/account\/onboarding$/);
     await other.getByRole("button", { name: "Skip", exact: true }).click();
-    await other.getByRole("button", { name: "Explore on my own", exact: true }).click();
     await expect(other.getByRole("heading", { name: "Home", exact: true, level: 1 })).toBeVisible();
     await shoot(other, "welcome-skipped");
     await other.getByRole("link", { name: "Finish setup", exact: true }).click();

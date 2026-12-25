@@ -124,7 +124,7 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await page.getByRole("button", { name: /^Filter/ }).click();
   await page.getByRole("option", { name: /Volunteer tier/ }).click();
   await page.getByRole("checkbox", { name: "Core" }).check();
-  await page.getByRole("button", { name: "Apply filter" }).click();
+  await page.getByRole("button", { name: "Show results" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Volunteer tier is any of Core" })).toBeVisible();
   await expect(grid.getByRole("row")).toHaveCount(2);
   await expect(page.getByText("Edited")).toBeVisible();

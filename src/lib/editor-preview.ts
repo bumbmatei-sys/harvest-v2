@@ -35,13 +35,13 @@ export function createDebouncer<T>(apply: (value: T) => void, wait: number, time
 export type CommunityDraft = {
   name: string; tagline: string | null; description: string | null; rulesList: string[];
   joinQuestions: Question[];
-  allowOpen: boolean; allowApply: boolean; allowInvite: boolean; allowEntitlement: boolean;
+  slug: string; allowOpen: boolean; allowApply: boolean; allowInvite: boolean; allowEntitlement: boolean;
   welcomeMessage: string | null; introCategoryId: string | null;
 };
 export type CommunityPreviewData = {
   name: string; tagline: string | null; description: string | null; rulesList: string[];
   questions: CommunityDraft["joinQuestions"]; hostName: string;
-  canJoin: boolean; apply: boolean; welcomeMessage: string | null; hasIntro: boolean;
+  slug: string; canJoin: boolean; apply: boolean; welcomeMessage: string | null; hasIntro: boolean;
 };
 /** The same rule the public page uses: an invitation, open joining or an application makes the join button available. */
 export const communityCanJoin = (c: { invited?: boolean; allowOpen: boolean; allowApply: boolean }) => Boolean(c.invited) || c.allowOpen || c.allowApply;
@@ -49,7 +49,7 @@ const text = (value: string | null) => { const trimmed = value?.trim(); return t
 /** What the editor sends is what the preview shows: trimmed text, blank rules and blank question labels dropped. Never reads anything but the draft. */
 export function communityPreviewData(draft: CommunityDraft, hostName: string): CommunityPreviewData {
   return {
-    name: draft.name.trim(), tagline: text(draft.tagline), description: text(draft.description),
+    slug: draft.slug, name: draft.name.trim(), tagline: text(draft.tagline), description: text(draft.description),
     rulesList: draft.rulesList.map((rule) => rule.trim()).filter(Boolean),
     questions: draft.joinQuestions.map((q) => ({ ...q, label: q.label.trim(), ...(q.options ? { options: q.options.map((o) => o.trim()).filter(Boolean) } : {}) })).filter((q) => q.label),
     hostName, canJoin: communityCanJoin(draft), apply: draft.allowApply, welcomeMessage: text(draft.welcomeMessage), hasIntro: Boolean(draft.introCategoryId),

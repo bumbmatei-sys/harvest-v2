@@ -2,6 +2,8 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { hc13Fixture } from "./hc13-fixture";
 import { answerMinistryQuestion, askFollowUpOffer, followUpOffers, myMinistryQuestions } from "../../src/server/follow-up-offers";
 import { assignFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
+import { sql } from "drizzle-orm";
+import { withUser } from "../../src/server/tenancy";
 
 vi.mock("server-only", () => ({}));
 let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
@@ -106,4 +108,13 @@ it("shows an assigned member only the answers of their own cases", async () => {
   expect(seen.offers).toEqual([]);
   expect(seen.targets.map((item) => item.id)).not.toContain(group);
   expect((await followUpOffers(db(), "d-owner", ctx.tenantA, other.caseId)).offers).toHaveLength(1);
+});
+
+it("is in the person's own copy, and goes with their account", async () => {
+  const c = await claimed("offer-person-6"), group = await community("Copy Fellowship");
+  await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  const run = async (query: ReturnType<typeof sql>) => (await withUser(db(), "offer-person-6", (tx) => tx.execute<{ v: unknown }>(query))).rows[0].v;
+  expect(JSON.stringify(await run(sql`select public.account_export() as v`))).toContain("Copy Fellowship");
+  expect(await run(sql`select public.account_delete('DELETE') as v`)).toMatchObject({ outcome: "deleted" });
+  expect((await ctx.f.admin.query("select count(*)::int as n from followup_offers where user_id = 'offer-person-6'")).rows[0].n).toBe(0);
 });

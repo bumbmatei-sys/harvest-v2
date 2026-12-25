@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { leaveMinistry } from "@/server/access";
+import { releaseOfficeNow } from "@/server/office-gate";
 
 type Context = { params: Promise<{ tenantId: string }> };
 
@@ -11,6 +12,8 @@ export async function POST(request: Request, context: Context) {
     verifyOrigin(request);
     const userId = await verifiedUser(request);
     const { tenantId } = await context.params;
-    return Response.json(await leaveMinistry(getDb(), userId, z.uuid().parse(tenantId)), { headers: { "Cache-Control": "private, no-store" } });
+    const left = await leaveMinistry(getDb(), userId, z.uuid().parse(tenantId));
+    await releaseOfficeNow(getDb());
+    return Response.json(left, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return errorResponse(error); }
 }

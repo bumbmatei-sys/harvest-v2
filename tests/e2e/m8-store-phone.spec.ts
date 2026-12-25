@@ -1,3 +1,4 @@
+import { closePart, openPart } from "./helpers/community-editor";
 import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -114,10 +115,13 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/store/analytics`);
     const enrolments = phone.locator('[data-testid=stat-card][data-metric="Enrolments"]'), joins = phone.locator('[data-testid=stat-card][data-metric="Community joins"]');
-    await expect(enrolments).toContainText("Shown from 5 people");
+    // Why is said once, under the range; the tile and the chart show a dash.
+    await expect(phone.locator("[data-store-withheld]")).toHaveText("Shown from 5 people");
+    await expect(phone.getByText("Shown from 5 people")).toHaveCount(1);
+    await expect(enrolments).toContainText("–");
     await expect(enrolments.locator("[data-testid=stat-value]")).toHaveCount(0);
     await expect(joins.locator("[data-testid=stat-value]")).toHaveText("6");
-    await expect(phone.getByTestId("series-unavailable")).toHaveText("Shown from 5 people");
+    await expect(phone.getByTestId("series-unavailable")).toHaveText("–");
     await expect(phone.getByTestId("store-top-items").getByRole("listitem")).toHaveText([/Bible basics.*6/, /Young adults.*6/, /Prayer guide.*Fewer than 5/]);
     await audit(phone, "analytics-390-withheld");
     // Four more downloads: every count is 5 or more, so the pair, the daily series and every row are shown.
@@ -187,19 +191,19 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await audit(phone, "communities-390-new");
     await phone.goto(`${root}/communities/${circle}/edit`);
     await hydrated(phone);
-    const pills = phone.locator("[data-editor-phone-steps] [data-phone-pages]");
-    await expect(pills).toBeVisible();
-    await expect(phone.locator("main [data-slot=breadcrumb]")).toBeHidden();
-    await pills.getByRole("button", { name: "Joining" }).click();
-    await expect(pills.getByRole("button", { name: "Joining" })).toHaveAttribute("aria-current", "step");
+    // One screen: no step list and no breadcrumb, and each row opens its drawer.
+    await expect(phone.locator("[data-editor-row=join]")).toBeVisible();
+    await expect(phone.locator("main [data-slot=breadcrumb]")).toHaveCount(0);
+    await openPart(phone, "join");
     await audit(phone, "community-390-joining");
+    await closePart(phone);
     await phone.getByRole("button", { name: "More actions" }).click();
     await expect(phone.getByRole("menuitem", { name: "Points" })).toBeVisible();
     await expect(phone.getByRole("menuitem", { name: "Moderation" })).toBeVisible();
     await phone.screenshot({ path: `${dir}/community-390-more.png` });
     await phone.keyboard.press("Escape");
     await phone.setViewportSize({ width: 360, height: 844 });
-    await pills.getByRole("button", { name: "People" }).click();
+    await openPart(phone, "members");
     await audit(phone, "community-360-people");
     await phone.context().close();
 
@@ -215,8 +219,7 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await expect(page.getByRole("table")).toBeVisible();
     await audit(page, "communities-1440", false);
     await page.goto(`${root}/communities/${circle}/edit`);
-    await expect(page.locator("main [data-slot=breadcrumb]").or(page.locator("[data-editor-hosted]")).first()).toBeVisible();
-    await expect(page.locator("[data-editor-phone-steps]")).toBeHidden();
+    await expect(page.locator("[data-community-preview]")).toBeVisible();
     await audit(page, "community-1440", false);
 
     // A member reads their own Your access (empty here) and cannot open Analytics.

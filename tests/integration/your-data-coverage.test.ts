@@ -20,6 +20,9 @@ const exported = {
     personal_pins: "user_id",
     personal_reading_plans: "user_id",
     personal_saved_plans: "user_id",
+    // The unfinished ministry questions of the account (deleted with it) and the "Tell me when it opens" it asked for (detached).
+    onboarding_resume: "user_id",
+    plan_wishes: "created_by",
     minister_profiles: "user_id",
     workspace_authors: "user_id",
     public_addresses: "user_id",
@@ -281,6 +284,8 @@ const reviewedNotExported = {
     office_connect_attempts: "owner_user_id",
     office_connections: "owner_user_id",
     office_contact_references: "owner_user_id",
+    // Accounts still to be disconnected at the provider: internal and short-lived, holding only provider references.
+    office_releases: "owner_user_id",
     office_thread_markers: "owner_user_id",
 };
 
@@ -339,6 +344,7 @@ ORDER BY 1
 // Every current base table must have an explicit entry. Classifications refer
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
+    "ministry_first_steps",
   // The deletion record for restores (0305, policy pack section 4a). Its id columns have no foreign key and hold account ids for some kinds; it
   // is used only to do a deletion again after a restore, never for reports, support or export, and leaves the database once exported.
   "restore_journal",

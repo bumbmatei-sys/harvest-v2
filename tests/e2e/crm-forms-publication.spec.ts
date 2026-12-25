@@ -81,11 +81,11 @@ test("publish, copy, count, unpublish and republish a hosted form; named form in
   // The first request to a route compiles it in the dev server; retry a dropped connection and report status and body if it never answers 200.
   let proof = "";
   await expect(async () => {
-    const form = await page.request.get(`/f/${slug}`);
+    const form = await page.request.get(`/api/f/${slug}`);
     expect(form.status(), `${form.status()} ${(await form.text()).slice(0, 300)}`).toBe(200);
     proof = (await form.json() as { proof: string }).proof;
   }).toPass({ timeout: 30_000 });
-  const submitted = await page.request.post(`/f/${slug}/submit`, { headers: { origin }, data: { proof, answers: { fullname: "Synthetic Person", email000: "visitor@example.test", [consent.id]: "yes" } } });
+  const submitted = await page.request.post(`/api/f/${slug}/submit`, { headers: { origin }, data: { proof, answers: { fullname: "Synthetic Person", email000: "visitor@example.test", [consent.id]: "yes" } } });
   expect(submitted.status(), await submitted.text()).toBeLessThan(300);
   await page.reload();
   await expect(page.locator("[data-responses]")).toHaveText("1 response");
@@ -100,19 +100,19 @@ test("publish, copy, count, unpublish and republish a hosted form; named form in
   await expect(dialog.getByLabel("Public address")).toHaveJSProperty("readOnly", true);
   await dialog.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(state).toHaveText("Published");
-  await expect((await page.request.get(`/f/${slug}`)).status()).toBe(200);
+  await expect((await page.request.get(`/api/f/${slug}`)).status()).toBe(200);
 
   // Named hosted form in the People source filter, labelled by its immutable publication title.
   await page.goto(`/workspaces/${tenant}/crm/people`);
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Filters", exact: true });
-  await panel.getByRole("option", { name: /^Source rule\s*Rule$/ }).click();
+  await panel.getByRole("option", { name: /^Source rule$/ }).click();
   await panel.getByRole("checkbox", { name: "Form", exact: true }).click();
   // Each published version is its own choice, named by the title it was published with; the response was accepted by the first.
   await expect(panel.getByRole("checkbox", { name: "Synthetic visitor card two", exact: true })).toBeVisible();
   await panel.getByRole("checkbox", { name: "Synthetic visitor card", exact: true }).click();
   await panel.getByRole("button", { name: "Add rule", exact: true }).click();
-  await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+  await panel.getByRole("button", { name: "Show results", exact: true }).click();
   await expect(page).toHaveURL(/[?&]s=include/);
   await expect(page.getByRole("grid", { name: "People", exact: true })).toContainText("Synthetic Person");
   await page.goto(`/workspaces/${tenant}/crm/forms/${id}`);
@@ -123,7 +123,7 @@ test("publish, copy, count, unpublish and republish a hosted form; named form in
   await expect(retire).toContainText("Responses already collected are kept");
   await retire.getByRole("button", { name: "Unpublish", exact: true }).click();
   await expect(state).toHaveText("Unpublished");
-  expect((await page.request.get(`/f/${slug}`)).status()).toBe(404);
+  expect((await page.request.get(`/api/f/${slug}`)).status()).toBe(404);
   await expect(page.locator("[data-open-form]")).toHaveCount(0);
   await expect(page.locator("[data-responses]")).toHaveText("1 response");
 });

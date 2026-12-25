@@ -1,6 +1,6 @@
 {
-  "id": "f5958f4c-36ea-4fb3-bc89-fc8a969ad38d",
-  "prevId": "24f19f95-ff03-4b1a-b2b7-eb8303dfd42e",
+  "id": "845f3902-9754-4389-ae5a-0c14fd6d0755",
+  "prevId": "5b92a846-a645-45bc-af5f-5d3149bd2e14",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -42469,6 +42469,56 @@
       },
       "isRLSEnabled": false
     },
+    "public.ministry_first_steps": {
+      "name": "ministry_first_steps",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "goal": {
+          "name": "goal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hidden_at": {
+          "name": "hidden_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ministry_first_steps_tenant_id_workspaces_tenant_id_fk": {
+          "name": "ministry_first_steps_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "ministry_first_steps",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ministry_first_steps_goal": {
+          "name": "ministry_first_steps_goal",
+          "value": "\"ministry_first_steps\".\"goal\" is null or \"ministry_first_steps\".\"goal\" in ('connect', 'events', 'giving', 'community')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.ministry_locations": {
       "name": "ministry_locations",
       "schema": "",
@@ -48792,7 +48842,7 @@
               "nulls": "last"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
           "where": "\"office_connections\".\"platform\" is not null",
           "concurrently": false,
           "method": "btree",
@@ -49004,6 +49054,144 @@
       },
       "isRLSEnabled": false
     },
+    "public.office_releases": {
+      "name": "office_releases",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "platform": {
+          "name": "platform",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "profile_ref": {
+          "name": "profile_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_account_ref": {
+          "name": "external_account_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handoff_ref": {
+          "name": "handoff_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "next_try_at": {
+          "name": "next_try_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "tries": {
+          "name": "tries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "office_release_account_idx": {
+          "name": "office_release_account_idx",
+          "columns": [
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_account_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"office_releases\".\"external_account_ref\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "office_release_due_idx": {
+          "name": "office_release_due_idx",
+          "columns": [
+            {
+              "expression": "next_try_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "office_release_shape": {
+          "name": "office_release_shape",
+          "value": "\"office_releases\".\"external_account_ref\" is not null or \"office_releases\".\"handoff_ref\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.office_thread_markers": {
       "name": "office_thread_markers",
       "schema": "",
@@ -49105,6 +49293,107 @@
         "office_marker_ref": {
           "name": "office_marker_ref",
           "value": "length(\"office_thread_markers\".\"thread_ref\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.onboarding_resume": {
+      "name": "onboarding_resume",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "audience": {
+          "name": "audience",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "goal": {
+          "name": "goal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ministry_name": {
+          "name": "ministry_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "step": {
+          "name": "step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wish_plan": {
+          "name": "wish_plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wish_interval": {
+          "name": "wish_interval",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "onboarding_resume_user_id_users_id_fk": {
+          "name": "onboarding_resume_user_id_users_id_fk",
+          "tableFrom": "onboarding_resume",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "onboarding_resume_audience": {
+          "name": "onboarding_resume_audience",
+          "value": "\"onboarding_resume\".\"audience\" is null or \"onboarding_resume\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
+        },
+        "onboarding_resume_goal": {
+          "name": "onboarding_resume_goal",
+          "value": "\"onboarding_resume\".\"goal\" is null or \"onboarding_resume\".\"goal\" in ('connect', 'events', 'giving', 'community')"
+        },
+        "onboarding_resume_name": {
+          "name": "onboarding_resume_name",
+          "value": "\"onboarding_resume\".\"ministry_name\" is null or (length(\"onboarding_resume\".\"ministry_name\") between 1 and 120 and \"onboarding_resume\".\"ministry_name\" = btrim(\"onboarding_resume\".\"ministry_name\") and \"onboarding_resume\".\"ministry_name\" !~ '[[:cntrl:]]')"
+        },
+        "onboarding_resume_step": {
+          "name": "onboarding_resume_step",
+          "value": "\"onboarding_resume\".\"step\" in ('type', 'goal', 'name', 'plan')"
+        },
+        "onboarding_resume_wish_plan": {
+          "name": "onboarding_resume_wish_plan",
+          "value": "\"onboarding_resume\".\"wish_plan\" is null or \"onboarding_resume\".\"wish_plan\" in ('starter', 'pro', 'organization')"
+        },
+        "onboarding_resume_wish_interval": {
+          "name": "onboarding_resume_wish_interval",
+          "value": "\"onboarding_resume\".\"wish_interval\" is null or \"onboarding_resume\".\"wish_interval\" in ('month', 'year')"
         }
       },
       "isRLSEnabled": false
@@ -50654,6 +50943,86 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.plan_wishes": {
+      "name": "plan_wishes",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "plan": {
+          "name": "plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billing_interval": {
+          "name": "billing_interval",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "plan_wishes_tenant_id_workspaces_tenant_id_fk": {
+          "name": "plan_wishes_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "plan_wishes",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "plan_wishes_created_by_users_id_fk": {
+          "name": "plan_wishes_created_by_users_id_fk",
+          "tableFrom": "plan_wishes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "plan_wishes_plan": {
+          "name": "plan_wishes_plan",
+          "value": "\"plan_wishes\".\"plan\" in ('starter', 'pro', 'organization')"
+        },
+        "plan_wishes_interval": {
+          "name": "plan_wishes_interval",
+          "value": "\"plan_wishes\".\"billing_interval\" is null or \"plan_wishes\".\"billing_interval\" in ('month', 'year')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.platform_staff": {

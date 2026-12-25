@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -124,12 +125,12 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(page.getByRole("dialog").getByRole("link", { name: "Open community settings" })).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("switch", { name: "List in Discover" })).toBeDisabled();
   await page.keyboard.press("Escape");
-  // The community editor shows the same card in the Joining step (replacing the old checkbox).
+  // In the community editor "Everyone" is the choice itself: only Category, Language and where the approval stands are left.
   await page.goto(`${root}/communities/${community.id}/edit`);
-  await page.getByRole("button", { name: /Joining/ }).first().click();
+  await openPart(page, "join");
   const card = page.locator('[data-slot="list-in-discover"]');
-  await expect(card.getByRole("switch", { name: "List in Discover" })).toBeChecked();
-  await expect(card.getByText("In review", { exact: true })).toBeVisible();
+  await expect(card.getByRole("switch")).toHaveCount(0);
+  await expect(card.getByText("Waiting for approval", { exact: true })).toBeVisible();
   await card.getByLabel("Category").selectOption("bible_study");
   await expect(card.getByRole("status")).toHaveText("Saved");
   await card.getByLabel("Language").selectOption("en");

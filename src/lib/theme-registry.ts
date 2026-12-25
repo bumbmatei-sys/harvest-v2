@@ -3177,3 +3177,6 @@ export const mailFileColors = { PDF: "#dc2626", XLS: "#047857", DOC: "#1d4ed8", 
 
 /** The founder's option A drawing for a guest list (docs/design/reference/drawings): its own colours in every theme; only the tile's strength follows Day/Night. */
 export const GUEST_LIST_DRAWING = { tile: "#ea580c", card: "#ffffff", line: "#e2e8f0", bar: "#94a3b8", tick: "#059669", face: "#ffffff", people: ["#2563eb", "#059669", "#7c3aed"], shadow: "#0f172a" } as const;
+
+/** The two drawn pictures of the visitor form (docs/design/reference/form-page): the few colours of theirs that no palette token stands for. */
+export const FORM_ART = { accent: "#33637a", done: "#2f8f63", closed: "#5d7189", logo: "#1d455a", tick: "#ffffff", shadow: "#10202c" } as const;

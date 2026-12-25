@@ -1749,8 +1749,8 @@ Kit items (approved 17 Dec 2026 under the kit item approval gate; registry JSON 
 
 | Kit item | Harvest file | Used for | Identical lines |
 | --- | --- | --- | --- |
-| `kpi-card2` | `src/components/plan/usage-meter.tsx` | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
-| `pricing15` | `src/components/plan/plan-cards.tsx` | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
+| `kpi-card2` | removed 24 Dec 2026 (was `src/components/plan/usage-meter.tsx`) | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
+| `pricing15` | removed 24 Dec 2026 (was `src/components/plan/plan-cards.tsx`) | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
 | `dashboard-dropdown6` | `src/components/plan/plan-usage-menu.tsx` | Only the plan usage line and its upgrade action (a disabled menu item, Coming soon) in the owner's account menu | 4 of 34 (11%) |
 | `dashboard-modal10` | `src/components/plan/plan-limit-dialog.tsx` (also `src/components/events/check-in/conflict-dialog.tsx`, approved 9 Dec 2026) | "Limit reached" for a plan-limit refusal; See plans for owners | 8 of 27 (29%) |
 
@@ -2199,3 +2199,17 @@ No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `
 
 No new kit item. `src/components/builder/` (the phone builder every editor shares) composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
 (brief: `docs/design/page-builder.md`). Phones only; wider screens keep the step editor until the desktop layout is built.
+
+## Onboarding pictures (23 Dec 2026)
+
+`src/components/onboarding/art.ts` and `step-picture.tsx`: the founder's approved drawings (`docs/design/reference/onboarding-new/ministry-final` and `personal-final`), ported from their `draw.cjs` with types added. No kit code. `tests/unit/onboarding-art.test.ts` compares every picture with the drawing pages. The pictures keep their own colours in both themes (dark only dims the landscape), so this one file is exempt from the colour guard. The social network marks are the path data the drawings read from `pl.txt`.
+
+The plan page (`src/components/onboarding/plan-step.tsx`, founder's yes on 24 Dec 2026): look, plan names (Free, Starter, Pro, Max) and the four pictures (`public/onboarding/plan-*.webp`, the drawing's files unchanged) from `docs/design/reference/onboarding-new/plan-page`. No kit code. Figures come from `src/lib/plan-catalog.ts`. "Tell me when it opens" waits for the table that stores it; no dead button.
+
+Pricing screens (founder approval of 24 Dec 2026, `docs/design/reference/pricing`): the onboarding plan page and Settings > Plan and usage (`src/components/plan/plan-panel.tsx`, `plan-price.tsx`, `plan-lines.ts`) use the installed shadcn Card, Button, Badge, Progress and ToggleGroup. No kit code.
+
+The Month / Year switch of the pricing screens is drawn as one joined pill in the founder's approved drawing of 24 December 2026: the one named exception to the 22 December rule against joined option rows (`src/components/plan/plan-price.tsx`, listed in `tests/unit/option-rows.test.ts`).
+
+The personal first day (`/account/welcome`) reuses `FirstStepsCard` with the shared `CalmCover` (dusk); "Show First steps" is `src/components/home/show-first-steps.tsx` in the ministry and account settings. No kit code.
+
+The ministry card's menu also holds "Change goal": the installed `DropdownMenu` check items (one goal checked at a time), with the first-run goal names (U09-05).

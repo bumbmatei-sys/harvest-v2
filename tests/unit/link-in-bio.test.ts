@@ -1,3 +1,4 @@
+import { factBlock } from "../../src/lib/link-in-bio";
 import { vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { readFileSync } from "node:fs";
@@ -295,5 +296,25 @@ describe("suggested sections and the text block", () => {
     const text = { type: "text", id: "text0001", hidden: false, tab: "home", title: "", body: "Line one\nLine two" };
     expect(bioDefinitionSchema.parse({ ...emptyBioDefinition("Grace"), blocks: [text] }).blocks[0]).toEqual(text);
     expect(bioDefinitionSchema.safeParse({ ...emptyBioDefinition("Grace"), blocks: [{ ...text, body: "x".repeat(601) }] }).success).toBe(false);
+  });
+});
+
+describe("Service times block (review of #949)", () => {
+  it("lists every location's planned services and typed lines, naming the location where there are several", () => {
+    const [block] = factBlock({ type: "services", id: "block001", title: "" }, { locations: [
+      { name: "North", services: [{ day: 7, time: "10:00", name: "Sunday service" }] },
+      { name: "South", serviceTimes: ["Sundays 6pm"] },
+    ] });
+    expect(block).toMatchObject({ type: "services", groups: [
+      { place: "North", times: [], services: [{ day: 7, time: "10:00", name: "Sunday service" }] },
+      { place: "South", times: ["Sundays 6pm"], services: [] },
+    ] });
+  });
+  it("gives each service once: the ministry-wide typed lines give way to planned services, and stay while there are none", () => {
+    const general = ["Sunday 10:00"];
+    const planned = factBlock({ type: "services", id: "block001", title: "" }, { serviceTimes: general, locations: [{ name: "Hall", serviceTimes: ["Sundays"], services: [{ day: 7, time: "10:00", name: "Sunday service" }] }] });
+    expect(planned).toMatchObject([{ groups: [{ place: "", times: [], services: [{ day: 7, time: "10:00" }] }] }]);
+    expect(planned[0].type === "services" && planned[0].groups).toHaveLength(1);
+    expect(factBlock({ type: "services", id: "block001", title: "" }, { serviceTimes: general, locations: [{ name: "Hall" }] })).toMatchObject([{ groups: [{ place: "", times: general, services: [] }] }]);
   });
 });

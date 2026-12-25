@@ -162,6 +162,8 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
       }
       case "hero": {
         const img = image(block.imageUrl, block.alt, block.fileId, block.decorative), btn = button(block.buttonLabel, block.buttonUrl, !img);
+        // A button part nobody filled in is not sent as an empty panel.
+        if (!img && !btn.html && !block.heading.trim() && !block.text.trim()) return { html: "", text: "" };
         const panel = heroPanel(primary, accent), light = `color:${panel.ink};`;
         const body = `${block.heading ? h(1, block.heading, img ? "" : light, img ? "em-ink" : "em-on-brand") : ""}${block.text ? para(block.text, img ? "" : light, img ? "em-ink" : "em-on-brand") : ""}${btn.html}`;
         const html = img ? fullRow(`${img}<div class="em-pad" style="padding:28px 40px 4px">${body}</div>`)

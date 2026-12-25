@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { sqlLookupKeys } from "../../src/server/crm-contact-crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { GET } from "../../src/app/f/[slug]/route";
-import { POST } from "../../src/app/f/[slug]/submit/route";
+import { GET } from "../../src/app/api/f/[slug]/route";
+import { POST } from "../../src/app/api/f/[slug]/submit/route";
 import { GET as sinkGET } from "../../src/app/api/newsletter/confirmation-sink/route";
 import { CLICKS_COUNTED_LINE, NEWSLETTER_BLOCK_IDS, newsletterWordings } from "../../src/lib/newsletter-signup";
 import { getCrmForm, saveCrmForm } from "../../src/server/crm-forms";

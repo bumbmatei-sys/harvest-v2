@@ -77,7 +77,8 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   // The next gift opens in the newest gift's currency.
   await openCreate(page, "gift");
   await expect(page.getByRole("dialog").getByLabel("Amount · RON")).toBeVisible();
-  await expect(page.getByRole("dialog").getByLabel("Currency")).toBeHidden();
+  // The currency stays in its place, already the ministry's: nothing moves when it arrives.
+  await expect(page.getByRole("dialog").getByLabel("Currency")).toHaveValue("RON");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 
@@ -147,6 +148,9 @@ test("Quick create: in a ministry with projects, a fund typed under More details
   await expect(fund).toHaveValue("Building");
   await gift.locator("#qg-campaign").selectOption({ label: "Tanzania outreach" });
   await gift.getByLabel("Amount").fill("10.00");
+  // Off until the ministry's confirmation is ticked.
+  await expect(gift.getByRole("button", { name: "Record gift" })).toBeDisabled();
+  await gift.getByRole("checkbox").check();
   await gift.getByRole("button", { name: "Record gift" }).click();
   await expect(gift.getByRole("alert")).toContainText("not both");
   await expect(fund).toHaveValue("Building");
