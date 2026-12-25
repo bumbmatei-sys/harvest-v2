@@ -14,6 +14,7 @@ import { SignInCodeStep } from "@/components/sign-in/code-step";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { signInDestination } from "@/lib/sign-in-destination";
 import { createVerifyGuard } from "@/lib/verify-guard";
+import { LegalSignUpLine } from "@/components/legal/legal-sign-up-line";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 export default function SignIn() {
   const t = useTranslations("AppSignInPage");
@@ -90,6 +91,7 @@ export default function SignIn() {
           <Button className="min-h-11 w-full" disabled={!hydrated || busy || (sent && otp.length !== 6)}>{busy ? t("pleaseWait") : sent ? t("signIn") : t("sendSignInCode")}</Button>
         </FieldGroup>
       </form>
+      <LegalSignUpLine />
     </div>
   </main>;
 }

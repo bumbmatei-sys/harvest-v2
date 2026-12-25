@@ -2395,6 +2395,13 @@
       "when": 1798200890995,
       "tag": "0373_bio_live",
       "breakpoints": true
+    },
+    {
+      "idx": 420,
+      "version": "7",
+      "when": 1798217692929,
+      "tag": "0420_legal_acceptances",
+      "breakpoints": true
     }
   ]
 }

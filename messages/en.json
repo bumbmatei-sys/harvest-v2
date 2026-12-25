@@ -20254,5 +20254,26 @@
     "archivedTitle": "{name} is archived",
     "open": "Open community",
     "memberNotice": "This community is archived. You can read it, but nobody can post."
+  },
+  "Legal": {
+    "linksLabel": "Terms and policies",
+    "short": {
+      "terms": "Terms",
+      "privacy": "Privacy",
+      "guidelines": "Guidelines"
+    },
+    "contents": "Contents",
+    "back": "Back",
+    "draft": "Draft",
+    "versionLine": "Version {version} · {date}",
+    "promptTitle": "Our terms and policies",
+    "promptBody": "Please read them and agree to keep using Harvest.",
+    "readIt": "Read it",
+    "agree": "I agree",
+    "failed": "That did not save. Try again.",
+    "download": "Download my data",
+    "delete": "Delete my account",
+    "signUp": "By continuing you agree to the <terms>Terms</terms> and <guidelines>Community guidelines</guidelines>, and confirm you have read the <privacy>Privacy policy</privacy>.",
+    "group": "Legal"
   }
 }
