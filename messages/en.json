@@ -19208,8 +19208,10 @@
     "place": "Place or online link",
     "shortDescription": "Short description",
     "capacity": "Capacity",
-    "project": "List",
-    "noProject": "No list",
+    "project": "Project",
+    "noProject": "No project",
+    "list": "List",
+    "noList": "No list",
     "communityTitle": "New community",
     "whoCanJoin": "Who can join",
     "join": {

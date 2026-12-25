@@ -88,8 +88,8 @@ export function QuickNewTask({ tenantId, links, listId, onClose }: { tenantId: s
     </QuickField>
     {fromRecord && records}
     <QuickMore>
-      {projects.length > 0 && <QuickField id="qn-task-project" label={t("project")}><NativeSelect id="qn-task-project" value={list} onChange={(event) => setList(event.target.value)} className="w-full">
-        <NativeSelectOption value="">{t("noProject")}</NativeSelectOption>{projects.map((project) => <NativeSelectOption key={project.id} value={project.id}>{project.name}</NativeSelectOption>)}
+      {projects.length > 0 && <QuickField id="qn-task-project" label={t("list")}><NativeSelect id="qn-task-project" value={list} onChange={(event) => setList(event.target.value)} className="w-full">
+        <NativeSelectOption value="">{t("noList")}</NativeSelectOption>{projects.map((project) => <NativeSelectOption key={project.id} value={project.id}>{project.name}</NativeSelectOption>)}
       </NativeSelect></QuickField>}
       <QuickField id="qn-task-priority" label={t("priority")}><NativeSelect id="qn-task-priority" name="priority" defaultValue="none" className="w-full">
         {priorities.map((value) => <NativeSelectOption key={value} value={value}>{t(`priorities.${value}`)}</NativeSelectOption>)}

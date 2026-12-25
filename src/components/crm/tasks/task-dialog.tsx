@@ -184,8 +184,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
           {taskRepeats.map((value) => <NativeSelectOption key={value} value={value}>{t(`repeats.${value}`)}</NativeSelectOption>)}
         </NativeSelect></QuickField>}
         {/* A task of a list that is not offered here (an archived one) stays where it is. */}
-        {lists.length > 0 && (!current || lists.some((item) => item.id === current)) && <QuickField id="task-list" label={quick("project")}><NativeSelect id="task-list" value={list ?? current} onChange={(event) => setList(event.target.value)} className="w-full">
-          <NativeSelectOption value="">{quick("noProject")}</NativeSelectOption>{lists.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}
+        {lists.length > 0 && (!current || lists.some((item) => item.id === current)) && <QuickField id="task-list" label={quick("list")}><NativeSelect id="task-list" value={list ?? current} onChange={(event) => setList(event.target.value)} className="w-full">
+          <NativeSelectOption value="">{quick("noList")}</NativeSelectOption>{lists.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}
         </NativeSelect></QuickField>}
         <QuickField id="task-assignee" label={t("assignee")}><NativeSelect id="task-assignee" name="assignee" defaultValue={task.assigneeUserId ?? ""} className="w-full">
           <NativeSelectOption value="">{t("unassigned")}</NativeSelectOption>
