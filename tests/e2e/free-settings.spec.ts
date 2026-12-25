@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { openAccountMenu } from "./helpers/account-menu";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as check, test, type Page } from "./helpers/test";
@@ -36,7 +37,7 @@ test("free app Settings on a phone and the desktop account menu", async ({ page 
   // Phone: the account sheet's Settings row opens the pop-up where the person is.
   await page.goto("/account/welcome");
   await hydrated(page);
-  await page.getByRole("button", { name: "Your account", exact: true }).click();
+  await openAccountMenu(page);
   await page.getByRole("button", { name: /^Settings/ }).click();
   await expect(settings(page)).toBeVisible();
   await expect(page).toHaveURL(/\/account\/welcome\?settings=home/);
@@ -83,7 +84,7 @@ test("free app: Home, account, Settings and Back lands on Home", async ({ page }
   expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Grace Member", locale: null, cityRegion: null } })).ok()).toBe(true);
   await page.goto("/account/welcome");
   await hydrated(page);
-  await page.getByRole("button", { name: "Your account", exact: true }).click();
+  await openAccountMenu(page);
   await page.getByRole("button", { name: /^Settings/ }).click();
   await expect(settings(page)).toBeVisible();
   await settings(page).locator('[data-settings-row="appearance"]').click();
@@ -95,7 +96,7 @@ test("free app: Home, account, Settings and Back lands on Home", async ({ page }
   await expect(settings(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/account\/welcome$/);
   // And so does the pop-up's own Close.
-  await page.getByRole("button", { name: "Your account", exact: true }).click();
+  await openAccountMenu(page);
   await page.getByRole("button", { name: /^Settings/ }).click();
   await settings(page).getByTestId("settings-top-bar").getByRole("button", { name: "Close", exact: true }).click();
   await expect(settings(page)).toHaveCount(0);

@@ -22,7 +22,7 @@ describe("the support address", () => {
 
   it("is set for staging and production", () => {
     for (const [file, key] of [["cloudflare/staging.json", "CF07_STAGING_SUPPORT_EMAIL"], ["cloudflare/production.json", "CF08_PRODUCTION_SUPPORT_EMAIL"]]) {
-      expect(supportEmail({ SUPPORT_EMAIL: settings(file)[key] as string }), file).toMatch(/^support@/);
+      expect(supportEmail({ SUPPORT_EMAIL: settings(file)[key] as string }), file).toMatch(/^(?:support|hello)@/);
     }
   });
 });

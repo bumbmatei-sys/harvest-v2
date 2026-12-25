@@ -1,16 +1,22 @@
+import { givingStaffResponse } from "../../src/server/platform/giving";
+import { submitBioGivingReport } from "../../src/server/ways-to-give";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bio";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
-import { checkBioHandle, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
+import { publicPageForBlog } from "../../src/server/blog";
+import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
 import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
 import { bioMessagesKey } from "../../src/server/link-in-bio-mode";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 import { identifierValue } from "./crm-identifier-helpers";
+
+const giving = vi.hoisted(() => ({ on: true }));
+vi.mock("../../src/server/ways-to-give-mode", () => ({ waysToGiveEnabled: () => giving.on }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => fixture.db }));
@@ -122,7 +128,7 @@ describe("saving and publishing", () => {
     expect((await fixture.admin.query("select published from ministry_profiles where tenant_id=$1", [people.tenant])).rows[0].published).toBe(true);
     expect((await db().execute(sql`select public.ministry_address(${people.tenant}::uuid) handle`)).rows[0].handle).toBe("grace-church");
     const view = (await getPublicBio(db(), "grace-church"))!;
-    expect(view).toMatchObject({ name: "Grace Church", ministryName: "bio ministry", hasPhoto: true, layout: "tabs", showCover: true, photoAlign: "center", iconStyle: "outline" });
+    expect(view).toMatchObject({ name: "Grace Church", ministryName: "bio ministry", hasPhoto: true, layout: "tabs", showCover: true, photoAlign: "center", iconStyle: "color" });
     expect(view.tabs.flatMap((t) => t.blocks).map((b) => b.type)).toEqual(["link", "message"]);
     // Later edits stay in the draft until they are published; hidden blocks never reach the visitor.
     await save(people.owner, undefined, def([link("aaaaaaaa", { label: "Changed" }), link("hhhhhhhh", { hidden: true, label: "Secret" }), message], "Grace Church"));
@@ -152,6 +158,26 @@ describe("saving and publishing", () => {
     expect(await getPublicBio(db(), "grace-church")).toBeNull();
     expect((await fixture.admin.query("select published from bio_pages where tenant_id=$1", [people.tenant])).rows[0].published).toBeNull();
     await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: result.version });
+  });
+});
+
+describe("Reports with Ways to give switched off", () => {
+  it("still accepts a report on a published page, and staff can read it", async () => {
+    giving.on = false;
+    try {
+      expect(await submitBioGivingReport(db(), "grace-church", { reason: "other" }, "b".repeat(64))).toBe("ok");
+      const request = new Request("http://localhost/api/platform/giving/reports");
+      // Without a session the staff route asks for one: it is there, not the neutral 404 of a closed area.
+      expect((await givingStaffResponse(request, false, async () => ({}))).status).not.toBe(404);
+    } finally { giving.on = true; }
+  });
+});
+
+describe("Report on every public page (founder drawings, 24 Dec 2026)", () => {
+  it("accepts a report on a published page with no Ways to give block", async () => {
+    expect((await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).some((b) => b.type === "giving")).toBe(false);
+    expect(await submitBioGivingReport(db(), "grace-church", { reason: "scam" }, "a".repeat(64))).toBe("ok");
+    expect(await submitBioGivingReport(db(), "no-such-page", { reason: "scam" }, "a".repeat(64))).toBe("not_found");
   });
 });
 
@@ -299,7 +325,7 @@ describe("photo, choices and cross-ministry safety", () => {
     await expect(fixture.admin.query("update bio_pages set photo_file_id=$1 where tenant_id=$2", [randomUUID(), people.tenant])).rejects.toThrow();
   });
   it("offers only this ministry's communities and published sign-up forms", async () => {
-    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ communities: [], signups: [], giving: [], catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
+    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ articles: [], blog: null, canWriteArticles: true, communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
     expect(await status(bioChoices(db(), people.member, people.tenant))).toBe(403);
   });
   it("keeps the anonymous functions out of PUBLIC and pinned to a fixed search path", async () => {
@@ -764,3 +790,27 @@ describe("a form added in the builder goes live with the page, or not at all", (
   });
 });
 
+// Last: it unpublishes and rewrites the page the tests above rely on.
+describe("articles on the page", () => {
+  it("gives the article list the ministry's page address, which need not be the blog's, and none without a published page", async () => {
+    await fixture.admin.query("insert into blog_settings(tenant_id, handle, title, created_by) values($1, 'grace-writes', 'Grace writes', $2) on conflict (tenant_id) do update set handle = excluded.handle", [people.tenant, people.owner]);
+    expect(await publicPageForBlog(db(), "grace-writes")).toBe("grace-church");
+    expect(await publicPageForBlog(db(), "no-such-blog")).toBeNull();
+    await fixture.admin.query("update bio_pages set status = 'draft', published = null, published_photo_file_id = null, published_cover_file_id = null, published_at = null where tenant_id = $1", [people.tenant]);
+    expect(await publicPageForBlog(db(), "grace-writes")).toBeNull();
+  });
+  it("searches every published article and keeps a chosen one older than the newest twelve", async () => {
+    await fixture.admin.query("insert into blog_settings(tenant_id, handle, title, created_by) values($1, 'grace-writes', 'Grace writes', $2) on conflict (tenant_id) do nothing", [people.tenant, people.owner]);
+    for (let n = 1; n <= 14; n++) await fixture.admin.query(`insert into blog_posts(tenant_id, slug, title, body, created_by, updated_by)
+      values($1, $2, $3, '{"type":"doc","content":[]}', $4, $4)`, [people.tenant, `post-${n}`, n === 14 ? "The oldest letter" : `Weekly note ${n}`, people.owner]);
+    await fixture.admin.query("update blog_posts set status = 'published', version = version + 1 where tenant_id = $1", [people.tenant]);
+    await fixture.admin.query("update blog_posts set version = version + 1, published_at = now() - make_interval(days => substring(slug from 6)::int) where tenant_id = $1", [people.tenant]);
+    expect((await searchBioArticles(db(), people.owner, people.tenant, "oldest")).map((post) => post.slug)).toEqual(["post-14"]);
+    expect(await status(searchBioArticles(db(), people.member, people.tenant, ""))).toBe(403);
+    version = (await getBioPage(db(), people.owner, people.tenant)).version;
+    await save(people.owner, undefined, def([{ type: "articles", id: "art00001", hidden: false, tab: "home", title: "Articles", mode: "chosen", slugs: ["post-14"], seeAll: true }]));
+    const choices = await bioChoices(db(), people.owner, people.tenant);
+    expect(choices.articles).toHaveLength(13);
+    expect(choices.articles!.at(-1)!.slug).toBe("post-14");
+  });
+});

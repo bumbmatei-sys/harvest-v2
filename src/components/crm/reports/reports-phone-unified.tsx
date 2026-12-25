@@ -322,7 +322,7 @@ export function ReportsPhoneUnified({
             )}
 
             {quiet ? (
-              <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description", { pipelines: pipelines ? "on" : "off" })} solid headingLevel={2} />
+              <EmptyState icon={ChartColumn} illustration="emptyChart" title={t("empty.title")} description={t("empty.description", { pipelines: pipelines ? "on" : "off" })} solid headingLevel={2} />
             ) : (
               allBreakdowns.length > 0 && (
                 <section aria-label={t("phone.breakdowns")} className="min-w-0 space-y-2">

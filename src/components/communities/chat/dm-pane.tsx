@@ -22,7 +22,7 @@ const seqBefore = (rows: DmMessage[]) =>
   rows.reduce<string | null>((oldest, row) => oldest === null || BigInt(row.seq) < BigInt(oldest) ? row.seq : oldest, null);
 
 /** One private conversation: the shared message list and composer, with the participant-only actions around them. */
-export function DmPane({ slug, me, conversation, policy, blocked, online, focused, draft, setDraft, onRead, onUnblock, afterReport, support }: {
+export function DmPane({ slug, me, conversation, policy, blocked, online, focused, draft, setDraft, onRead, onUnblock, afterReport, support, archived }: {
   /**
    * M20: a support conversation. Messages read and change through the private-message routes, but a new message and the read mark go through the
    * support routes; each message carries its author's name (several hosts can answer), and `closed` replaces the read-only line.
@@ -41,6 +41,8 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
   onRead: () => void;
   onUnblock: () => void;
   afterReport?: (close: () => void) => React.ReactNode;
+  /** The community is archived, which the read-only line says. */
+  archived?: boolean;
 }) {
   const t = useTranslations("CommunityDm");
   const endpoint = `/api/communities/${slug}/chat/dms/${conversation.id}`;
@@ -177,7 +179,7 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
         <p className="text-sm text-muted-foreground">{t("youBlocked", { name })}</p>
         <Button variant="outline" className="min-h-11" onClick={onUnblock}>{t("unblock")}</Button>
       </div>
-      : !conversation.canSend ? <p role="status" className="shrink-0 border-t px-4 py-3 text-sm text-muted-foreground">{support ? support.closed : t(policy === "channels_only" ? "readOnlyOff" : "readOnly")}</p>
+      : !conversation.canSend ? <p role="status" className="shrink-0 border-t px-4 py-3 text-sm text-muted-foreground" data-cp-composer=""><span className="block max-lg:px-4 max-lg:py-3" data-cp-pill="">{support ? support.closed : t(archived ? "readOnlyArchived" : policy === "channels_only" ? "readOnlyOff" : "readOnly")}</span></p>
       : <ChatComposer members={[]} mentionable={false} label={edit ? t("edit") : t("message")} draft={composerDraft} busy={busy} blocked={!online}
         mode={edit ? "edit" : "send"} onCancel={edit ? () => setEdit(undefined) : undefined} onSend={() => void send()}
         onChange={next => { if (edit) setEdit({ ...edit, draft: next }); else setDraft(next); }} />}

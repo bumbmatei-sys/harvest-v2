@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/empty-state";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { CampaignCoverPlaceholder } from "@/components/campaigns/campaign-type-art";
 import { SidePaneButton } from "@/components/side-pane/side-pane-context";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -41,7 +42,7 @@ const percentOf = (row: CampaignPhoneRow) => row.progress && row.progress.total 
  * reference; the header places come from PhoneListHead). A wide screen has the same filters, adds Planning as a chip (a phone has it in its ••• sheet) and shows
  * the projects as rows or as the same cards, whichever the person chose last.
  */
-export function CampaignPhoneList({ rows, root, total, completed = false, archived = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Archived view, `?status=archived`. */ archived?: boolean; /** The Planning view (`?status=planning`), a page of its own too. */ planning?: boolean }) {
+export function CampaignPhoneList({ rows, root, total, completed = false, archived = false, planning = false, create = null }: { /** Where a new project starts, for people who may start one. */ create?: { href: string; label: string } | null; rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Archived view, `?status=archived`. */ archived?: boolean; /** The Planning view (`?status=planning`), a page of its own too. */ planning?: boolean }) {
   const t = useTranslations("Campaigns"), project = useTranslations("CampaignProject");
   const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<ChipId>("view", "all", chips);
   const needle = query.trim().toLowerCase();
@@ -100,6 +101,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
           </Link>
         </li>;
       })}
-    </ul></> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t(total ? "emptyPage" : archived ? "emptyArchived" : completed ? "emptyCompleted" : "phoneEmptyTitle")} />}
+    </ul></> : <EmptyState illustration={needle || rows.length ? undefined : "emptyList"} icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t(total ? "emptyPage" : archived ? "emptyArchived" : completed ? "emptyCompleted" : "phoneEmptyTitle")}
+      action={create && !needle && !rows.length && !total && !archived && !completed && !planning ? <Button asChild size="responsive" className="lg:hidden"><Link href={create.href}>{create.label}</Link></Button> : undefined} />}
   </div>;
 }

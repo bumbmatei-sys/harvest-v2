@@ -18,6 +18,8 @@ export async function withUser<T>(db: Database, userId: string, run: (tx: Transa
   });
 }
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A fan-out over a person's ministries leaves a closing one out, rather than failing for all the others. */
+export const isMinistryClosing = (error: unknown) => error instanceof AccessError && (error.details as { code?: unknown } | undefined)?.code === "MINISTRY_CLOSING";
 /**
  * Serialises everything that can change who owns a ministry (leave, remove, role change, ownership transfer, account deletion). It must be taken
  * before any membership row lock: two owners who each hold their own row and then want the other's would deadlock. public.account_delete (0269)
@@ -33,8 +35,17 @@ export const lockOwnership = (tx: Transaction, tenantId: string) =>
  * ministry, and the query also filters by the verified user id). No other statement runs before that check, and a failed check throws,
  * which rolls the transaction (and both settings, which are SET LOCAL) back.
  */
+/** The whole of a capability check for a member's access token: the role's permission and, where the feature has one, the ministry's feature access. */
+export function requireAccess(tenant: string, tenantId: string, access: string, permission: Permission): void {
+  requirePermission(access, permission);
+  const feature = featureAccessFor(permission);
+  if (feature && !canAccessFeature(tenant, { tenantId, access }, feature.key, feature.level)) {
+    throw new AccessError(403, message("Errors.workspaceAccessDenied"));
+  }
+}
+
 export async function withTenant<T>(db: Database, userId: string, workspaceHint: string, permission: Permission,
-  run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>, options: { changesOwnership?: boolean } = {}) {
+  run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>, options: { changesOwnership?: boolean; /** Undo, export and the closing screen only: everything else is refused while the ministry closes. */ allowClosing?: boolean } = {}) {
   if (!userId) throw new AccessError(401, message("Errors.signInToContinue"));
   // Not a ministry id: no membership can match, so refuse before any database work.
   if (typeof workspaceHint !== "string" || !uuidShape.test(workspaceHint)) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
@@ -42,12 +53,15 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
   const tenant = workspaceHint.toLowerCase();
   return db.transaction(async (tx) => {
     // Parameterized set_config(..., true) is SET LOCAL and resets on commit/rollback.
-    await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenant}, true)`);
+    // `closable` is false only on a database mid-upgrade, before public.ministry_closing exists (the same statement, so no extra round trip).
+    const { rows: [context] } = await tx.execute<{ closable: boolean }>(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenant}, true),
+      to_regprocedure('public.ministry_closing(uuid)') is not null as closable`);
     if (options.changesOwnership) await lockOwnership(tx, tenant);
-    const [locked] = await tx.select(member).from(workspaceMembers).where(and(
+    const [locked] = await tx.select({ ...member, closing: context?.closable ? sql<boolean>`public.ministry_closing(${tenant}::uuid)` : sql<boolean>`false` }).from(workspaceMembers).where(and(
       eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, tenant),
     )).for("share");
     if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
+    if (locked.closing && !options.allowClosing) throw new AccessError(409, message("Errors.ministryClosing"), { code: "MINISTRY_CLOSING" });
     // A collaborator's grants are read inside the locked transaction. `access` is the role token (carries the grants); `role` is the role effective for this
     // capability, so callbacks that compare roles see what the database checks see (admin for manage, viewer for view).
     let access: string = locked.roleId, effective: string = locked.roleId;
@@ -56,11 +70,7 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
       const grants: AccessGrants = {}; for (const row of rows) grants[row.area] = row.level;
       access = roleToken("collaborator", grants); effective = effectiveRoleFor(grants, permission);
     }
-    requirePermission(access, permission);
-    const feature = featureAccessFor(permission);
-    if (feature && !canAccessFeature(tenant, { tenantId: locked.tenantId, access }, feature.key, feature.level)) {
-      throw new AccessError(403, message("Errors.workspaceAccessDenied"));
-    }
+    requireAccess(tenant, locked.tenantId, access, permission);
     return run(tx, locked.tenantId, effective, access);
   });
 }

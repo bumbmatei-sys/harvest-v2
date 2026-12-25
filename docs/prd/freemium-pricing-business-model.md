@@ -103,15 +103,16 @@ Paid plans only. Monthly for what stays, packs for what is used up. Costs, margi
 | 100 GB storage | $8/month | Monthly | $1.85 | 77% |
 | One external connection | $8/month | Monthly | $1.00 at scale | 87.5% |
 | 100 managed ads | $4/month | Monthly | $1.00 | 75% |
-| 10,000 newsletter emails | $4 | Pack | $1.00 | 75% |
-| 25,000 newsletter emails | $10 | Pack | $2.50 | 75% |
-| 50,000 newsletter emails | $20 | Pack | $5.00 | 75% |
+| 10,000 newsletter emails | $4 | Pack | $1.60 | 60% |
+| 25,000 newsletter emails | $10 | Pack | $4.00 | 60% |
+| 50,000 newsletter emails | $20 | Pack | $8.00 | 60% |
 | 1,000 outside actions by the assistant | $8 | Pack | $2.00, by weight | 75% |
 | 5,000 nonessential notification emails | $7 | Pack | $1.75 | 75% |
 | 10,000 social messages | $4 | Pack | $1.00 | 75% |
 | 1,000 Auto-DM runs | $8 | Pack | $2.00 | 75% |
 | AI credits | $5 | Pack | $1.25 | 75% |
 
+- **Open, before the packs are built (after the merge into `main`):** at the confirmed $0.16 per 1,000 the three newsletter packs earn 60% before card fees, and 45.5%, 51.5% and 53.5% when bought on their own, below the 65% floor. The founder's yes of 24 December covers the plans, not the packs. Choose then: a higher pack price, fewer emails, or accept it.
 - There is no Office request add-on. The assistant's actions are weighted, because some apps cost five times as much; see the [assistant tools PRD](assistant-external-tools.md). With our own verified sign-in apps the pack may grow to 5,000 for the same price.
 - An extra administrator brings no connection, AI, newsletter emails or storage.
 - Advertising money is paid by the ministry straight to the ad network.
@@ -171,7 +172,7 @@ Goal: at least 70% gross margin, monthly and yearly. The founder's estimate, wit
 These are estimates, not measured costs or guarantees. The full check, with early prices, cards from abroad, tax, free ministries and full use, is in [unit economics](../design/freemium-pricing/unit-economics.md). In short:
 
 - The table is right on its own assumptions, without the included social messages, runs and ads. With them, at half use every plan is between 76 and 80%.
-- With every allowance used up and a yearly plan paid from Europe, plans land at 65 to 67%. If newsletters cost $0.16 instead of $0.10 per 1,000, that becomes 63.3 to 66%, just under the 65% floor for Starter and Max.
+- With every allowance used up and a yearly plan paid from Europe, plans land at 65 to 67%. That is at $0.10 per 1,000 newsletter emails. Our own account pays $0.16, which makes it 63.3 to 66%, just under the 65% floor for Starter and Max. The founder accepted this on 24 December 2026; prices and email amounts stay.
 - While Harvest is small, connections cost up to $6 each, but that extra is never more than $218 a month in total. The 70% goal for Harvest as a whole is reached between 100 and 200 paying ministries at 60% use.
 - The real cost of a free ministry decides the result. Measure it in the pilot.
 - X, and one Google account billed three times by today's code are not in the estimate.
@@ -221,7 +222,7 @@ The founder approved the order of work and these six points:
 | # | Subject | Decided |
 |---|---|---|
 | 1 | X charges per post ($0.015, or $0.20 with a link) | X stays off at launch. A prepaid X balance may come later |
-| 2 | The 70% goal | 70% at normal use, never under 65%. Holds at a newsletter rate of $0.10 per 1,000; at $0.16 the rarest worst case is up to 1.7 points under it, to decide once the rate is known |
+| 2 | The 70% goal | 70% at normal use, never under 65%, with one accepted exception: our account pays $0.16 per 1,000 newsletter emails, so the rarest worst case (everything used, paid yearly, from Europe) may be up to 1.7 points under it. Prices and email amounts stay |
 | 3 | Included each month, Starter / Pro / Max | Social messages 1,000 / 2,500 / 5,000; Auto-DM runs 100 / 250 / 500; managed ads 10 / 25 / 50 |
 | 4 | Packs | Valid for 12 months |
 | 5 | Failed payment or a smaller plan | 14 days to sort things out |

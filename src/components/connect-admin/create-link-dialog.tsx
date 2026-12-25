@@ -34,7 +34,7 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, canNewForm
   const [campaignId, setCampaignId] = useState(campaigns?.[0]?.id ?? ""), [formVersionId, setFormVersionId] = useState("");
   const [made, setMade] = useState<FormChoice[]>([]), [newForm, setNewForm] = useState<string | null>(null);
   const [madeCampaigns, setMadeCampaigns] = useState<{ id: string; name: string }[]>([]), [newCampaign, setNewCampaign] = useState<string | null>(null);
-  const campaignKey = useRef(""), opener = useRef<HTMLElement | null>(null);
+  const campaignKey = useRef({ name: "", key: "" }), sending = useRef(false), opener = useRef<HTMLElement | null>(null);
   const formsEndpoint = typeof endpoint === "string" ? endpoint.replace(/\/links$/, "/forms")
     : campaignId ? `/api/workspaces/${encodeURIComponent(endpoint.tenantId)}/campaigns/${encodeURIComponent(campaignId)}/connect/forms` : "";
   const versions = [...made, ...formVersions.filter((version) => !made.some((one) => one.id === version.id))];
@@ -45,23 +45,25 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, canNewForm
     setMade((list) => [...list, { id: result.data.id, version: 1, formName: name, draft: true }]);
     setFormVersionId(result.data.id); router.refresh();
   }
-  // The same key is kept until the project exists, so a lost answer never makes a second one.
+  // The same key is kept until the project exists, so a lost answer never makes a second one; another name is another project and gets its own key.
   async function createCampaign(name: string) {
     if (typeof endpoint === "string") return;
-    campaignKey.current ||= crypto.randomUUID();
-    const result = await request<{ id: string }>(`/api/workspaces/${encodeURIComponent(endpoint.tenantId)}/campaigns`, { method: "POST", body: { name, type: "custom_project" }, headers: { "Idempotency-Key": campaignKey.current } });
+    if (campaignKey.current.name !== name) campaignKey.current = { name, key: crypto.randomUUID() };
+    const result = await request<{ id: string }>(`/api/workspaces/${encodeURIComponent(endpoint.tenantId)}/campaigns`, { method: "POST", body: { name, type: "custom_project" }, headers: { "Idempotency-Key": campaignKey.current.key } });
     if (!result.ok) return result.error;
-    campaignKey.current = "";
+    campaignKey.current = { name: "", key: "" };
     setMadeCampaigns((list) => [...list, { id: result.data.id, name }]);
     setCampaignId(result.data.id); router.refresh();
   }
   async function submit(form: FormData) {
     const target = typeof endpoint === "string" ? endpoint
       : `/api/workspaces/${encodeURIComponent(endpoint.tenantId)}/campaigns/${encodeURIComponent(campaignId)}/connect/links`;
-    setBusy(true); setError("");
+    // A second press before the button has greyed out would make a second code.
+    if (sending.current) return;
+    sending.current = true; setBusy(true); setError("");
     const result = await request(target, { method: "POST", body: { label: form.get("label"), publicTitle: form.get("publicTitle"),
       locale: form.get("locale"), formVersionId: formVersionId || null } });
-    setBusy(false);
+    sending.current = false; setBusy(false);
     if (!result.ok) { setError(result.error); return; }
     close(); router.refresh();
   }

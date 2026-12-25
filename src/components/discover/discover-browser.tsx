@@ -134,7 +134,7 @@ function Results({ quiet, filters, initial, signedIn, failed, shelves, control, 
       : items.length === 0
         ? hasAnyFilter(filters)
           ? <EmptyState illustration="emptySearch" title={t("noResultsTitle")} action={<Button asChild variant="outline" size="responsive"><Link href={base} prefetch={false}>{t("clearSearch")}</Link></Button>} />
-          : quiet ? null : <EmptyState icon={Compass} title={t("emptyTitle")} />
+          : quiet ? null : <EmptyState illustration="emptyCommunity" icon={Compass} title={t("emptyTitle")} />
         : <>
           {/* Phone (prototype): rows, no shelves. On the catalog pages the count sits under the pills. */}
           <div className="space-y-6 lg:hidden" data-discover-phone="">

@@ -1,7 +1,9 @@
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { eventJoinLink, getEvent } from "@/server/events";
+import { eventCommunityIds, eventJoinLink, getEvent } from "@/server/events";
+import { activeMemberCounts, listCommunities } from "@/server/communities";
+import { communitiesEnabled } from "@/server/communities-mode";
 import { getEventPublicPage } from "@/server/public-events";
 import { orNotFound, requireEvents } from "@/server/event-page";
 import { AccessError, can } from "@/server/permissions";
@@ -26,7 +28,15 @@ export default async function EditEventPage({ params, searchParams }: Props) {
   const page = await getEventPublicPage(db, session.user.id, tenantId, eventId);
   const list = `/workspaces/${tenantId}/events`, intent = (await searchParams)?.do;
   const nextSteps = await eventNextSteps(workspace.role, tenantId, event);
-  return <EventBuilder nextSteps={nextSteps} tenantId={tenantId} ministry={{ name: workspace.name, logoUrl: null }} eventId={eventId} initial={event} initialFields={fieldsOf(event, link?.url ?? "")} initialPage={page}
+  // Where the event can be shown: the ministry's communities that are not archived, and the ones it is in now.
+  let communities: { id: string; name: string; members: number | null; shown: boolean }[] | undefined;
+  if (communitiesEnabled()) {
+    const rows = (await listCommunities(db, session.user.id, tenantId)).filter((row) => row.status !== "archived");
+    const counts = rows.length ? await activeMemberCounts(db, session.user.id, tenantId, rows.map((row) => row.id)) : {};
+    const shown = await eventCommunityIds(db, session.user.id, tenantId, eventId);
+    communities = rows.map((row) => ({ id: row.id, name: row.name, members: counts[row.id] ?? null, shown: shown.includes(row.id) }));
+  }
+  return <EventBuilder communities={communities} nextSteps={nextSteps} tenantId={tenantId} ministry={{ name: workspace.name, logoUrl: null }} eventId={eventId} initial={event} initialFields={fieldsOf(event, link?.url ?? "")} initialPage={page}
     listHref={list} rosterHref={`${list}/${eventId}/roster`} teamHref={`${list}/${eventId}`}
     intent={intent === "cancel" || intent === "end" || intent === "share" ? intent : undefined} />;
 }

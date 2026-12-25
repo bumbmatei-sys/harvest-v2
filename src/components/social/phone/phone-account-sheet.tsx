@@ -27,14 +27,10 @@ export function PhoneAccountSheet({ open, onOpenChange, tenantId, connections, s
     <Sheet open={open} onOpenChange={onOpenChange}>
       <PhoneSheetContent title={t("accountSheet")} closeLabel={t("close")} className="overflow-y-auto" data-testid="phone-account-sheet">
         <div className="space-y-3">
-          <div className="space-y-1">
-            <ToggleGroup type="single" variant="outline" value={type} aria-label={composer("postType")} onValueChange={(value) => { if (value) onType(value as ComposerState["type"]); }}>
-              <ToggleGroupItem value="post" className="px-4">{composer("types.post")}</ToggleGroupItem>
-              <ToggleGroupItem value="article" disabled className="px-4">{composer("types.article")}</ToggleGroupItem>
-              <ToggleGroupItem value="story" disabled={!typeSupported("story")} className="px-4">{composer("types.story")}</ToggleGroupItem>
-            </ToggleGroup>
-            <p className="text-xs text-muted-foreground" data-testid="phone-type-note">{composer("articleNote")}{!typeSupported("story") && ` ${composer("storyNote")}`}</p>
-          </div>
+          {(typeSupported("story") || type !== "post") && <ToggleGroup type="single" variant="outline" value={type} aria-label={composer("postType")} onValueChange={(value) => { if (value) onType(value as ComposerState["type"]); }}>
+            <ToggleGroupItem value="post" className="px-4">{composer("types.post")}</ToggleGroupItem>
+            <ToggleGroupItem value="story" disabled={!typeSupported("story")} className="px-4">{composer("types.story")}</ToggleGroupItem>
+          </ToggleGroup>}
           <ul className="m-0 list-none divide-y overflow-hidden rounded-2xl border p-0" aria-label={composer("postTo")}>
             {connections.map((connection) => {
               const on = selected.includes(connection.id), reason = reasonFor(connection);

@@ -30,12 +30,13 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
  * platform's override panel: its own text, which attached files it takes and whether the platform accepts them (from the server's media rules), the
  * reel or short switch, the cover frame and the settings only this platform has. Counts come from the shared counter, passed in as `count`.
  */
-export function DestinationCard({ connection, type, state, count, attachments, preview, open, onOpenChange, onChange, bare = false, sharedComment = "" }: {
+export function DestinationCard({ connection, type, state, count, attachments, preview, open, onOpenChange, onChange, bare = false, sharedComment = "", choosePictures = true }: {
   /** The comment every network gets unless it has its own. */ sharedComment?: string;
   connection: ConnectionView; type: DraftType; state: DestinationState; count: CharacterCount; attachments: readonly Attachment[]; preview?: DestinationPreview;
   open: boolean; onOpenChange: (open: boolean) => void; onChange: (next: DestinationState) => void;
   /** The phone composer's "More for X": the text and title live in its own card, so this panel keeps only the other per-platform settings. */
   bare?: boolean;
+  /** false on a computer: the pictures are the cards in the text box, so only what this network refuses is said here. */ choosePictures?: boolean;
 }) {
   const t = useTranslations("SocialPublish.destination"), reason = useReason(), id = useId();
   const platform = connection.platform, options = state.options, label = platformLabels[platform];
@@ -47,7 +48,9 @@ export function DestinationCard({ connection, type, state, count, attachments, p
   const video = ready.find((item) => item.kind === "video"), frame = (options.format === "reel" ? connection.mediaCapabilities.reel : connection.mediaCapabilities.post)?.frame;
   const over = count.limit !== null && count.used > count.limit, errors = preview?.errors.filter((code) => !code.startsWith("MEDIA_") && !code.startsWith("ALT_")) ?? [];
   const counter = count.limit === null ? t("counterNone", { used: count.used }) : t(count.rule === "estimate" ? "counterEstimate" : "counter", { used: count.used, limit: count.limit });
-  const settings = ready.length > 0 || comment || platform === "reddit" || platform === "pinterest" || platform === "discord" || (post && (reel || short));
+  const refused = ready.flatMap((item) => { const result = preview?.media.find((entry) => entry.fileId === item.fileId);
+    return result && !result.accepted && (state.mediaKeys === null || state.mediaKeys.includes(item.key)) ? [{ item, result }] : []; });
+  const settings = (choosePictures ? ready.length > 0 : refused.length > 0) || comment || platform === "reddit" || platform === "pinterest" || platform === "discord" || (post && (reel || short));
   if (bare && !settings && !errors.length) return null;
   // What this network has beyond the post itself, in a line under its name.
   const extras = [options.format ? t(options.format) : "", options.title, options.subreddit, options.boardId ? t("board") : "", options.channelId ? t("channel") : "",
@@ -66,7 +69,13 @@ export function DestinationCard({ connection, type, state, count, attachments, p
           <label htmlFor={`${id}-custom`} className="flex min-h-11 flex-1 items-center text-sm lg:min-h-9">{t("customText", { platform: label })}</label></div>
         {state.custom && <Textarea value={state.content} onChange={(event) => onChange({ ...state, content: event.target.value })} aria-label={t("textFor", { platform: label })} className="min-h-24" />}
       </Block>}
-      {ready.length > 0 && <Block title={t("media")}>
+      {!choosePictures && refused.length > 0 && <Block title={t("media")}>
+        <ul className="m-0 list-none space-y-1 p-0" data-testid="platform-media">{refused.map(({ item, result }) => <li key={item.key} className="min-w-0 text-sm" data-media-state="rejected">
+          <span className="block truncate font-medium">{item.name}</span>
+          <span className="flex items-start gap-1 text-xs text-destructive"><X className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{t("rejected", { reasons: result.errors.map(reason).join("; ") })}</span></li>)}</ul>
+        {maxItems !== null && <p className="text-xs tabular-nums text-muted-foreground">{t("items", { count: (state.mediaKeys ?? ready.map((entry) => entry.key)).length, max: maxItems })}</p>}
+      </Block>}
+      {choosePictures && ready.length > 0 && <Block title={t("media")}>
         <ul className="m-0 list-none space-y-1 p-0" data-testid="platform-media">{ready.map((item) => {
           const result = preview?.media.find((entry) => entry.fileId === item.fileId), taken = state.mediaKeys === null || state.mediaKeys.includes(item.key);
           return <li key={item.key} className="flex min-w-0 items-start gap-2 text-sm" data-media-state={!taken ? "excluded" : result ? (result.accepted ? "accepted" : "rejected") : "pending"}>

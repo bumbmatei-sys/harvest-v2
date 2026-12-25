@@ -3,9 +3,11 @@ import { hc13Fixture } from "./hc13-fixture";
 import { answerMinistryQuestion, askFollowUpOffer, followUpOffers, myMinistryQuestions } from "../../src/server/follow-up-offers";
 import { assignFollowUpCase, planFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
 import { setCampaignArchived } from "../../src/server/campaign-wizard";
+import { sql } from "drizzle-orm";
+import { withUser } from "../../src/server/tenancy";
+
 import { inviteToServe } from "../../src/server/serving";
 import { listWaiting } from "../../src/server/waiting";
-
 vi.mock("server-only", () => ({}));
 process.env.BETTER_AUTH_SECRET ||= "synthetic-serving-test-secret-0123456789";
 let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
@@ -154,13 +156,22 @@ it("keeps a No against an older yes that is written down afterwards", async () =
   expect(await status(ask(older.caseId))).toBe(409);
 });
 
+it("is in the person's own copy, and goes with their account", async () => {
+  const c = await claimed("offer-person-copy"), group = await community("Copy Fellowship");
+  await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  const run = async (query: ReturnType<typeof sql>) => (await withUser(db(), "offer-person-copy", (tx) => tx.execute<{ v: unknown }>(query))).rows[0].v;
+  expect(JSON.stringify(await run(sql`select public.account_export() as v`))).toContain("Copy Fellowship");
+  expect(await run(sql`select public.account_delete('DELETE') as v`)).toMatchObject({ outcome: "deleted" });
+  expect((await ctx.f.admin.query("select count(*)::int as n from followup_offers where user_id = 'offer-person-copy'")).rows[0].n).toBe(0);
+});
+
 it("lists what is waiting for an answer, each kind only for who may already see it", async () => {
   const c = await claimed("offer-person-8"), group = await community("Waiting Fellowship");
   await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
   await ctx.f.admin.query("insert into workspace_invitations (tenant_id, email, role, token_hash, created_by) values ($1,'waiting-staff@example.invalid','member',repeat('b',64),'d-owner')", [ctx.tenantA]);
   const team = (await ctx.f.admin.query("insert into volunteer_roles (tenant_id, name, department) values ($1,'Waiting team','volunteers') returning id", [ctx.tenantA])).rows[0].id as string;
   await inviteToServe(db(), "d-owner", ctx.tenantA, { roleId: team, email: "waiting-helper@example.invalid" }, async () => {});
-  const about = async (user: string) => (await listWaiting(db(), user, ctx.tenantA)).filter((row) => ["Waiting Fellowship", "Waiting team", ""].includes(row.about)).map((row) => [row.kind, row.name]);
+  const about = async (user: string) => (await listWaiting(db(), user, ctx.tenantA)).filter((row) => ["Waiting Fellowship", "Waiting team", "member"].includes(row.about)).map((row) => [row.kind, row.name]);
   const contact = (await ctx.f.admin.query("select name from contacts where id=$1", [c.contactId])).rows[0].name as string;
   expect(await about("d-owner")).toEqual([["serving", "waiting-helper@example.invalid"], ["team", "waiting-staff@example.invalid"], ["question", contact]]);
   // A member who does not look after the case sees none of it; after it is theirs, only the question.
@@ -174,4 +185,19 @@ it("lists what is waiting for an answer, each kind only for who may already see 
   const [question] = await myMinistryQuestions(db(), "offer-person-8");
   await answerMinistryQuestion(db(), "offer-person-8", { id: question.id, yes: false });
   expect((await about("d-owner")).map(([kind]) => kind)).toEqual(["serving", "team"]);
+});
+
+it("chooses a member's own questions before it takes the newest ones", async () => {
+  const c = await claimed("offer-person-9"), group = await community("Buried Fellowship");
+  await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "awaiting_assignment", version: 1 });
+  await assignFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { assigneeId: "d-member", version: 2 });
+  await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  // Two hundred newer questions on a case nobody looks after.
+  const other = await claimed("offer-person-10");
+  await ctx.f.admin.query("alter table followup_offers disable trigger user");
+  try {
+    for (let n = 0; n < 200; n += 1) await ctx.f.admin.query(`insert into followup_offers (tenant_id, case_id, user_id, kind, target_id, title, path, ministry, created_by, created_at)
+      values ($1, $2, 'offer-person-10', 'community', $3, 'Newer', '/communities/newer', 'Ministry', 'd-owner', now() + interval '1 hour')`, [ctx.tenantA, other.caseId, await community(`Newer ${n}`)]);
+  } finally { await ctx.f.admin.query("alter table followup_offers enable trigger user"); }
+  expect((await listWaiting(db(), "d-member", ctx.tenantA)).filter((row) => row.kind === "question").map((row) => row.about)).toContain("Buried Fellowship");
 });

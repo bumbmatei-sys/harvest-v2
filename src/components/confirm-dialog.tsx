@@ -14,7 +14,9 @@ import { runConfirm, type ConfirmResult } from "@/lib/confirm-flow";
  * from the tab order, so keyboard focus stays where it is) and the dialog cannot be dismissed. A thrown error or a
  * returned message keeps it open. All text comes from the caller; it never fetches or decides permissions.
  */
-export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, keepFirst = false, otherLabel, onOther }: {
+export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, keepFirst = false, otherLabel, onOther , children}: {
+  /** One small field the answer goes with (a message to the people affected). */
+  children?: React.ReactNode;
   /** A second way out that keeps the work ("Hide it instead"). */
   otherLabel?: string; onOther?: () => void;
   /** Staying is the expected choice (leaving would lose work): Cancel is the filled button. */
@@ -46,18 +48,20 @@ export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive
     if (outcome.ok) apply(false); else setError(outcome.message);
   }
   const blocked = busy ? { "aria-disabled": true as const } : {};
-  const blockedClass = "aria-disabled:pointer-events-none aria-disabled:opacity-50";
+  // Round like every other button of a window (the form look).
+  const blockedClass = "rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50";
   return <AlertDialog open={isOpen} onOpenChange={(next) => { if (!busy || next) apply(next); }}>
     {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
     <AlertDialogContent data-tone={tone} aria-busy={busy || undefined} {...(description ? {} : { "aria-describedby": undefined })}
       onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
       onCloseAutoFocus={(event) => { const target = returnFocusRef?.current; if (target) { event.preventDefault(); target.focus(); } }}>
       <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle>{description && <AlertDialogDescription>{description}</AlertDialogDescription>}</AlertDialogHeader>
+      {children}
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <span role="status" className="sr-only">{busy ? (busyLabel ?? confirmLabel) : ""}</span>
       <AlertDialogFooter className={otherLabel ? "flex-col sm:flex-col" : undefined}>
         {/* With a second way out: the safe choices first, the destructive one last. */}
-        {otherLabel && <Button type="button" variant="secondary" className="min-h-11" disabled={busy} onClick={onOther}>{otherLabel}</Button>}
+        {otherLabel && <Button type="button" variant="secondary" className="min-h-11 rounded-full" disabled={busy} onClick={onOther}>{otherLabel}</Button>}
         <AlertDialogCancel size="responsive" variant={keepFirst ? "default" : "outline"} className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
         <AlertDialogAction size="responsive" variant={tone === "destructive" ? "destructive" : keepFirst ? "outline" : "default"} className={blockedClass} {...blocked} onClick={(event) => void confirm(event)}>
           {busy && <Spinner decorative />}{busy ? (busyLabel ?? confirmLabel) : confirmLabel}</AlertDialogAction>

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
-import { waysToGiveEnabled } from "../ways-to-give-mode";
+import { linkInBioEnabled } from "../link-in-bio-mode";
 import { staffRole } from "./staff";
 import { asStaff, staffAreaBody, staffAreaResponse, staffInvalid, staffNotFound } from "./staff-area";
 
@@ -41,7 +41,7 @@ export async function staffGivingStanding(db: Database, user: string, tenant: st
   return { hidden: body.data.hidden };
 }
 
-/** Staff route wrapper: off with Ways to give, origin on writes, a session, a sign-in within 15 minutes and an active staff role; anyone else gets a neutral 404. */
+/** Staff route wrapper: off with the public pages (reports are about them, giving on or off), origin on writes, a session, a sign-in within 15 minutes and an active staff role; anyone else gets a neutral 404. */
 export const givingStaffResponse = (request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>, now = () => new Date()) =>
-  staffAreaResponse(waysToGiveEnabled, request, write, run, now);
+  staffAreaResponse(linkInBioEnabled, request, write, run, now);
 export const givingStaffBody = staffAreaBody;

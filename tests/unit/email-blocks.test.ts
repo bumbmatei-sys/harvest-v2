@@ -126,3 +126,10 @@ describe("starter templates", () => {
     }
   });
 });
+
+it("leaves a button part nobody filled in out of the email, and asks for a link only where there are words", () => {
+  const empty = newBlock("hero", {}, "b-empty"), worded = { ...newBlock("hero", {}, "b-worded"), buttonLabel: "Give" } as EmailDocument["blocks"][number];
+  expect(render([empty]).html).not.toContain('class="em-pad em-hero"');
+  expect(inboxCheck({ subject: "S", preheader: "P", doc: doc([empty]) }).find((check) => check.id === "links")?.level).toBe("pass");
+  expect(inboxCheck({ subject: "S", preheader: "P", doc: doc([worded]) }).find((check) => check.id === "links")?.level).toBe("fail");
+});

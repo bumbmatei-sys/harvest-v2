@@ -31,6 +31,7 @@ import { StickySaveBar } from "@/components/sticky-save-bar";
 import { WizardLayout } from "@/components/wizard-layout";
 import { BlogArticleCard } from "@/components/blog/blog-card";
 import { ExternalBlogSection } from "@/components/blog/external-blog-section";
+import { ArticleByline } from "@/components/blog/article-byline";
 import { blogImageNode } from "@/components/blog/blog-image-node";
 import { SearchPreview } from "@/components/blog/search-preview";
 import { useFileUrl } from "@/components/blog/use-file-url";
@@ -80,14 +81,17 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     else if (result.details?.reason === "stale") setStale(true);
     setError(result.error);
   }
-  /** Saves pending changes; returns the saved article, or null after showing why not. */
-  async function save(): Promise<BlogOwnerPost | null> {
-    if (!dirty) return post;
+  /** Saves pending changes; returns the saved article, or null after showing why not. `goesOut`: it is about to be published or scheduled, which fixes
+   * its address, so an address still to be made from the title must be made first. */
+  async function save(goesOut = false): Promise<BlogOwnerPost | null> {
+    const unnamed = autoSlug && Boolean(fields.title.trim());
+    if (!dirty && !(unnamed && goesOut)) return post;
     setError(""); setStale(false); setSlugIssue(null);
     let slug = fields.slug;
-    if (autoSlug && fields.title.trim()) {
+    if (unnamed) {
       const suggestion = await request<{ slug: string }>(`${api}/slug?title=${encodeURIComponent(fields.title)}`, { method: "GET" });
       if (suggestion.ok) slug = suggestion.data.slug;
+      else if (goesOut) { setError(t("addressUnavailable")); return null; }
     }
     const content = bodyDirty ? currentBody() : undefined;
     const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: post.version, title: fields.title, slug, excerpt: fields.excerpt || null, seoTitle: fields.seoTitle || null,
@@ -99,7 +103,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   }
   async function act(action: "save" | "publish" | "schedule" | "unschedule" | "unpublish", namesChecked = false) {
     setBusy(true);
-    const current = await save();
+    const current = await save(action === "publish" || action === "schedule");
     if (!current) { setBusy(false); return; }
     if (action === "save") { notify.success(t("saved")); setBusy(false); return; }
     let extra: { at?: string; namesChecked?: true } = namesChecked ? { namesChecked: true } : {};
@@ -204,9 +208,11 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
         </FormSection>
         <LinkedRecords tenantId={tenantId} record={{ kind: "article", id: initial.post.id }} />
       </>}
-      {step === "publish" && <FormSection title={<span className="text-base font-semibold">{t("steps.publish")}</span>}>
+      {/* The step already says "Publish" above; the heading is for screen readers. */}
+      {step === "publish" && <FormSection title={<span className="sr-only">{t("steps.publish")}</span>}>
         <Label htmlFor="blog-harvest-page" className="flex min-h-11 w-fit items-center gap-3 font-normal" data-blog-harvest-page>
           <Switch id="blog-harvest-page" checked={fields.harvestPage} onCheckedChange={(on) => set({ harvestPage: on })} />{t("harvestPage")}</Label>
+        <ArticleByline tenantId={tenantId} postId={post.id} />
         <div className="flex flex-wrap items-center gap-2 text-sm" data-blog-state>{status}
           {post.status === "scheduled" && post.publishAt && <span>{t("scheduleFor", { date: formatScheduled(post.publishAt, settings.timeZone) })}</span>}
           {post.status === "published" && post.publishedAt && <span>{t("publishedOn", { date: formatScheduled(post.publishedAt, settings.timeZone) })}</span>}</div>

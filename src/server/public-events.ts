@@ -7,6 +7,7 @@ import { handleProblem } from "../lib/link-in-bio";
 import type { PublicEvent } from "../lib/public-ministry";
 import { AccessError } from "./permissions";
 import { eventsEnabled, shareWithSeries, withEventActor } from "./events";
+import { myEventLink } from "./my-events";
 import { withUser } from "./tenancy";
 
 /**
@@ -46,7 +47,8 @@ type Listed = Omit<PublicEvent, "id"> & { listedAt?: string };
 const publicEvent = (listed: Listed): PublicEvent => {
   const event = { ...listed };
   delete event.listedAt;
-  return { ...event, id: event.slug, going: event.going !== null && event.going >= 5 ? event.going : null };
+  // Full or not is told (an answer says it anyway); the small number behind it is not.
+  return { ...event, id: event.slug, full: event.capacity !== null && event.going !== null && event.going >= event.capacity, going: event.going !== null && event.going >= 5 ? event.going : null };
 };
 
 /** The upcoming public events of a published page (empty when the page, the module or the events are not there). */
@@ -71,7 +73,9 @@ export async function publicMinistryEvent(db: Database, handle: string, slug: st
   return event ? publicEvent(event) : null;
 }
 
-const rsvpInput = z.object({ state: z.enum(["going", "not_going"]), all: z.boolean().optional() }).strict();
+const rsvpInput = z.object({ state: z.enum(["going", "not_going", "waitlisted"]), all: z.boolean().optional() }).strict()
+  // A waiting list is per date.
+  .refine((input) => !(input.all && input.state === "waitlisted"));
 /**
  * A signed-in visitor answers Going or Not going to a listed public event: only their own row, capacity checked under the event lock in the database
  * (`event_public_rsvp`), no membership, contact, consent or message is created. Anything not open to visitors answers the same 404 as an unknown event.
@@ -83,7 +87,7 @@ export async function rsvpPublicEvent(db: Database, user: string, handle: string
   const others = all ? (await publicMinistryEvent(db, handle, slug))?.dates?.filter((date) => !date.cancelled).map((date) => date.slug) : undefined;
   const slugs = others?.includes(slug) ? others : [slug];
   const results = await withUser(db, user, async (tx) => {
-    const answers: ({ outcome: "ok"; rsvp: "going" | "not_going" } | { outcome: "full" | "not_found" })[] = [];
+    const answers: ({ outcome: "ok"; rsvp: "going" | "not_going" | "waitlisted" } | { outcome: "full" | "open" | "not_found" })[] = [];
     for (const date of slugs) answers.push((await tx.execute<{ result: (typeof answers)[number] }>(sql`select public.event_public_rsvp(${handle}, ${date}, ${state}) as result`)).rows[0].result);
     return answers;
   });
@@ -99,6 +103,22 @@ export async function rsvpPublicEvent(db: Database, user: string, handle: string
 export async function publicAnswers(db: Database, user: string, handle: string, slug: string): Promise<{ slug: string; state: string }[]> {
   if (!eventsEnabled() || handleProblem(handle) !== null) throw missing();
   return withUser(db, user, async (tx) => (await tx.execute<{ answers: { slug: string; state: string }[] }>(sql`select public.event_public_answers(${handle}, ${slug}) as answers`)).rows[0].answers);
+}
+
+export type CancelledPublicEvent = { slug: string; title: string; startsAt: string; endsAt: string; timeZone: string; online: boolean; location: string | null; message: string | null };
+/** A listed event that was cancelled: its page stays, with the ministry's message. */
+export async function cancelledPublicEvent(db: Database, handle: string, slug: string, env: Record<string, string | undefined> = process.env): Promise<CancelledPublicEvent | null> {
+  if (!eventsEnabled(env) || handleProblem(handle) !== null || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 80) return null;
+  const { rows: [row] } = await db.execute<{ event: CancelledPublicEvent | null }>(sql`select public.ministry_public_cancelled_event(${handle}, ${slug}) as event`);
+  return row?.event ?? null;
+}
+
+/** The join link a signed-in visitor gets for a listed online event: only while they are Going, and only from its window. The page's source never holds it. */
+export async function publicEventLink(db: Database, user: string, handle: string, slug: string) {
+  if (!eventsEnabled() || handleProblem(handle) !== null) throw missing();
+  const { rows: [row] } = await db.execute<{ ref: { tenantId: string; eventId: string } | null }>(sql`select public.ministry_public_event_ref(${handle}, ${slug}) as ref`);
+  if (!row?.ref) throw missing();
+  return myEventLink(db, user, row.ref.tenantId, row.ref.eventId);
 }
 
 // Listed event slugs take precedence. Older links used the visible bio block ID.

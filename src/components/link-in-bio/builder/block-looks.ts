@@ -1,5 +1,5 @@
 /** Harvest-owned: the colour tile, the group and the one-line summary of each block in the phone builder. */
-import { AlignLeft, CalendarDays, CalendarClock, Clock, Contact, HandCoins, Images, Info, Link2, Mail, MapPin, MessageCircle, Play, Quote, Radio, Share2, ShoppingBag, FileDown, ClipboardList, Users, type LucideIcon } from "lucide-react";
+import { AlignLeft, Newspaper, CalendarDays, CalendarClock, Clock, Contact, HandCoins, Images, Info, Link2, Mail, MapPin, MessageCircle, Play, Quote, Radio, Share2, ShoppingBag, FileDown, ClipboardList, Users, type LucideIcon } from "lucide-react";
 import type { BioBlock } from "@/lib/link-in-bio";
 import type { PhoneTone } from "@/lib/phone-apps";
 
@@ -11,6 +11,7 @@ export const builderLooks: Record<BioBlock["type"], { icon: LucideIcon; tone: Ph
   message: { icon: MessageCircle, tone: "green", group: "action" }, giving: { icon: HandCoins, tone: "gold", group: "action" }, newsletter: { icon: Mail, tone: "indigo", group: "action" },
   event: { icon: CalendarDays, tone: "rose", group: "action" }, form: { icon: ClipboardList, tone: "lime", group: "action" }, live: { icon: Radio, tone: "rose", group: "action" },
   countdown: { icon: Clock, tone: "orange", group: "action" },
+  articles: { icon: Newspaper, tone: "blue", group: "content" },
   community: { icon: Users, tone: "violet", group: "ministry" }, about: { icon: Info, tone: "blue", group: "ministry" }, services: { icon: CalendarClock, tone: "gold", group: "ministry" },
   locations: { icon: MapPin, tone: "green", group: "ministry" }, contacts: { icon: Contact, tone: "teal", group: "ministry" }, contact: { icon: Contact, tone: "teal", group: "ministry" },
   location: { icon: MapPin, tone: "green", group: "ministry" },

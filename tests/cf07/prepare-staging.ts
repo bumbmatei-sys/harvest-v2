@@ -65,6 +65,8 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
       // control room, and public read-only links to Docs. Nothing here sends anything outside Harvest.
       HARVEST_EVENT_CHECKINS: "1", HARVEST_NEWSLETTER_AUTOMATIONS: "1", HARVEST_COMMUNITY_LIVE_COMMENTS: "enabled",
       HARVEST_COMMUNITY_LIVE_CONTROL_ROOM: "enabled", HARVEST_DOCS_PUBLIC: "synthetic",
+      // "Report" on public pages: a row for Harvest's own review, nothing sent.
+      HARVEST_PUBLIC_REPORTS: "enabled",
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
     r2_buckets: [{ binding: "FILES", bucket_name: setting("CF07_STAGING_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) },

@@ -7,7 +7,7 @@ import { message } from "../i18n/messages";
 import { FORM_KIND } from "../lib/crm-forms";
 import { homePinInput, maxHomePins, type HomePinKind } from "../lib/home-pins";
 import { AccessError, type Permission } from "./permissions";
-import { withTenant } from "./tenancy";
+import { requireAccess, withTenant } from "./tenancy";
 
 /**
  * Home pins (0318): each member's own, in one ministry (row security). A pin grants nothing: pinning and listing both read the record with the
@@ -33,6 +33,18 @@ async function permitted<T>(db: Database, user: string, workspace: string, kind:
   catch (error) { if (error instanceof AccessError) return null; throw error; }
 }
 
+/** How many of the person's pins they can see now, read in the caller's transaction (under its lock) with the same checks as the list. */
+async function visiblePins(tx: Transaction, tenant: string, user: string, access: string): Promise<number> {
+  const rows = await tx.select({ kind: homePins.kind, id: homePins.recordId }).from(homePins).where(own(tenant, user));
+  let count = 0;
+  for (const kind of new Set(rows.map((row) => row.kind))) {
+    try { requireAccess(tenant, tenant, access, readPermission[kind]); }
+    catch (error) { if (error instanceof AccessError) continue; throw error; }
+    count += (await titles(tx, tenant, kind, rows.filter((row) => row.kind === kind).map((row) => row.id))).length;
+  }
+  return count;
+}
+
 export async function listHomePins(db: Database, user: string, workspace: string): Promise<HomePinned[]> {
   const id = z.uuid().parse(workspace);
   const rows = await withTenant(db, user, id, "workspace:read", (tx, tenant) => tx.select({ kind: homePins.kind, id: homePins.recordId }).from(homePins).where(own(tenant, user)).orderBy(desc(homePins.createdAt)));
@@ -51,16 +63,15 @@ export async function isHomePinned(db: Database, user: string, workspace: string
 
 export async function pinToHome(db: Database, user: string, workspace: string, body: unknown): Promise<void> {
   const { kind, id } = homePinInput.parse(body);
-  // Pins the person can no longer see (a lost right, an erased record) do not take one of the places; they are kept in case the right returns.
-  const [stored, visible] = await Promise.all([withTenant(db, user, z.uuid().parse(workspace), "workspace:read", (tx, tenant) =>
-    tx.select({ id: homePins.recordId }).from(homePins).where(own(tenant, user))), listHomePins(db, user, workspace)]);
-  const unseen = stored.length - visible.length;
-  await withTenant(db, user, z.uuid().parse(workspace), readPermission[kind], async (tx, tenant) => {
+  const ministry = z.uuid().parse(workspace);
+  await withTenant(db, user, ministry, readPermission[kind], async (tx, tenant, _role, access) => {
     if ((await titles(tx, tenant, kind, [id])).length === 0) throw new AccessError(404, message("Errors.checkTheSuppliedDetails"));
-    // One pin at a time per person, so two cannot pass the limit together.
+    // One pin at a time per person, so two cannot pass the limit together. Everything that is counted is read after the lock.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`home-pins:${tenant}:${user}`}, 0))`);
     const rows = await tx.select({ id: homePins.recordId }).from(homePins).where(own(tenant, user));
-    if (rows.length - unseen >= maxHomePins && !rows.some((row) => row.id === id)) throw new AccessError(409, message("Errors.homePinsFull"));
+    if (rows.some((row) => row.id === id)) return;
+    // Pins the person can no longer see (a lost right, an erased record) do not take one of the places; they are kept in case the right returns.
+    if (rows.length >= maxHomePins && await visiblePins(tx, tenant, user, access) >= maxHomePins) throw new AccessError(409, message("Errors.homePinsFull"));
     await tx.insert(homePins).values({ tenantId: tenant, userId: user, kind, [keys[kind]]: id }).onConflictDoNothing();
   });
 }

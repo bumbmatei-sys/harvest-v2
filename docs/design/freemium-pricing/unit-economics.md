@@ -14,7 +14,7 @@
 | Cloudflare R2 | $0.0185 per GB-month from 1 January 2027 (15 March 2027 for an existing subscription), $0.015 until then; operations extra | Cloudflare documentation | Confirmed |
 | Cloudflare Email Service | 3,000 a month free per account, then $0.35 per 1,000 | Cloudflare documentation | Confirmed |
 | Dodo Payments | 4% + $0.40, +0.5% on subscriptions and add-ons, +1.5% for cards from outside the US; **charged on the total including tax**; payouts cost extra | Dodo documentation and price page | Confirmed |
-| Amazon SES | $0.10 per 1,000 | Search results only; AWS's page is not reachable from the build environment | **To confirm.** The same results say accounts opened since July 2026 start on a plan at $0.16 per 1,000. Look in the AWS console which one Harvest's account has |
+| Amazon SES | $0.16 per 1,000 for our account; the older rate is $0.10 | Founder, from the account's billing page, 24 December 2026 | Confirmed. In table 2 the upper rows use $0.10; the rows with the newer rate are ours |
 | Composio | $0.0003 per call with our own sign-in app; per-app price on their shared app: $0.002 (mail, calendar, chat), $0.0005 (most), $0.01 (some sales, ads and social apps) | Search results only | **To confirm** on the provider's page before the add-on is sold |
 
 ## 1. The founder's table holds
@@ -116,6 +116,6 @@ The founder's goal: **70% or more at measured normal use, and never under 65%.**
 - Floor: holds if newsletters cost $0.10 per 1,000. At $0.16 the worst case is 0.2 to 1.7 points under it for Starter (by the month and by the year) and Max (by the year).
 - While Harvest is small, connections push every plan lower (the last two rows of table 2). The founder accepted no price change for that; the extra is capped at $218 a month in total.
 
-So no price or allowance changes now. First look up the newsletter rate of our own account. Only if it is $0.16 does the founder choose: accept up to 1.7 points in a rare case, or lower an included amount.
+So no price or allowance changes. The founder looked up the newsletter rate of our own account on 24 December 2026: $0.16 per 1,000. The founder accepted up to 1.7 points under the floor in this rare case; prices and included amounts stay. Look at it again with the pilot's real numbers.
 
-The levers, cheapest first: confirm the $0.10 rate, fix the triple Office connection, keep X off, bill recurring add-ons with the plan, ask the provider for a volume agreement, and measure the free plan.
+The levers, cheapest first: ask Amazon for the older $0.10 rate, fix the triple Office connection, keep X off, bill recurring add-ons with the plan, ask the provider for a volume agreement, and measure the free plan.

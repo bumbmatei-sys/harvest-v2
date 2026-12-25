@@ -6,6 +6,9 @@ import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { givingStandingFor, listGivingMethods } from "@/server/ways-to-give";
 import { waysToGiveEnabled } from "@/server/ways-to-give-mode";
+import { lookupPublicBio, peekBioHandle } from "@/server/link-in-bio";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
+import type { BioView } from "@/lib/link-in-bio";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
@@ -26,5 +29,9 @@ export default async function WaysToGivePage({ params }: { params: Promise<{ ten
   const methods = await listGivingMethods(db, user, tenantId).catch(denied);
   if (!methods) return <AccessState />;
   const standing = await givingStandingFor(db, user, tenantId);
-  return <WaysToGiveManager tenantId={tenantId} ministryName={workspace.name} initial={methods} standing={standing} />;
+  // The computer's preview: the published page's own head where there is one, else the ministry's name alone.
+  const own = await peekBioHandle(db, user, tenantId).catch(denied), handle = own?.handle ?? null;
+  const view: BioView = (handle ? await lookupPublicBio(db, handle) : null) ?? { handle: handle ?? tenantId, ministryName: workspace.name, name: workspace.name, bio: "", tabs: [], layout: "single",
+    showCover: true, photoAlign: "center", iconStyle: "outline", hasPhoto: false, hasCover: false, scheme: "auto", buttons: "filled", brandTheme: null, socials: [] };
+  return <WaysToGiveManager tenantId={tenantId} ministryName={workspace.name} initial={methods} standing={standing} page={{ view, handle: handle ?? tenantId, photoFileId: own?.photoFileId ?? null, coverFileId: own?.coverFileId ?? null, follows: churchDirectoryListingEnabled() }} />;
 }

@@ -43,7 +43,7 @@ export function ReferralSentList({ tenantId, items, pagination }: { tenantId: st
     } };
   });
   return <>
-    <DataTable label={t("sent.label")} columns={columns} rows={rows} pagination={pagination} empty={<EmptyState icon={Send} title={t("sent.empty")} />} />
+    <DataTable label={t("sent.label")} columns={columns} rows={rows} pagination={pagination} empty={<EmptyState illustration="emptyPeople" icon={Send} title={t("sent.empty")} />} />
     <ConfirmDialog open={withdrawing !== null} onOpenChange={(next) => { if (!next) setWithdrawing(null); }} title={t("withdraw.title")} description={t("withdraw.body")}
       cancelLabel={t("actions.keep")} confirmLabel={t("withdraw.confirm")}
       onConfirm={async () => {

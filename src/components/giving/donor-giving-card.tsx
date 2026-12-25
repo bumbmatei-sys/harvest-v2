@@ -3,7 +3,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
 import { FileText, Plus, ScrollText } from "lucide-react";
@@ -21,7 +20,7 @@ import {
 } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { GeneralGiftDialog } from "@/components/fundraising/giving-dialogs";
+import { QuickGift } from "@/components/quick-create/quick-gift";
 import { formatCents } from "@/lib/fundraising";
 import { dayDate } from "@/lib/ministry-ledger";
 import { giftStateMap, giftStates, givingDestination, givingYears, type DonorHistory, type GiftState, type GivingNames } from "@/lib/manual-giving";
@@ -37,11 +36,12 @@ const statusDot: Record<GiftState, string> = {
  * Statement link per calendar year, and every gift with its campaign or fund, method, state (recorded, refunded or corrected), date, amount and a
  * receipt link. Owners and admins only (the page renders it for giving:read_donors).
  */
-export function DonorGivingCard({ tenantId, contact, history, names, campaigns }: {
-  tenantId: string; contact: { id: string; name: string }; history: DonorHistory; names: GivingNames; campaigns: { id: string; name: string }[];
+export function DonorGivingCard({ tenantId, contact, history, names }: {
+  tenantId: string; contact: { id: string; name: string }; history: DonorHistory; names: GivingNames;
 }) {
-  const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale(), router = useRouter();
+  const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale();
   const [filter, setFilter] = React.useState("all");
+  const [recording, setRecording] = React.useState(false);
   const states = React.useMemo(() => giftStateMap(history.entries), [history.entries]);
   const gifts = history.entries.filter((entry) => entry.kind === "gift").reverse();
   const rows = filter === "all" ? gifts : gifts.filter((gift) => states.get(gift.id) === filter);
@@ -65,9 +65,8 @@ export function DonorGivingCard({ tenantId, contact, history, names, campaigns }
               {giftStates.map((state) => <SelectItem key={state} value={state} className="max-lg:min-h-11">{t(`states.${state}`)}</SelectItem>)}
             </SelectContent>
           </Select>
-          <GeneralGiftDialog endpoint={`/api/workspaces/${tenantId}/giving`} tenantId={tenantId} campaigns={campaigns} defaults={{ person: { id: contact.id, label: contact.name }, currency: history.totals[0]?.currency }}
-            onSaved={() => router.refresh()}
-            trigger={<Button size="sm" variant="outline" className="max-lg:size-11 max-lg:p-0" aria-label={t("donor.recordGift")}><Plus aria-hidden="true" /><span className="max-lg:sr-only">{t("donor.recordGift")}</span></Button>} />
+          <Button type="button" size="sm" variant="outline" className="max-lg:size-11 max-lg:p-0" aria-label={t("donor.recordGift")} onClick={() => setRecording(true)}><Plus aria-hidden="true" /><span className="max-lg:sr-only">{t("donor.recordGift")}</span></Button>
+          {recording && <QuickGift tenantId={tenantId} defaults={{ person: { id: contact.id, label: contact.name }, currency: history.totals[0]?.currency }} onClose={() => setRecording(false)} />}
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-4 px-0">

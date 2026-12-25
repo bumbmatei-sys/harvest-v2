@@ -41,10 +41,10 @@ export async function listWaiting(db: Database, userId: string, tenantId: string
   const referrals = () => listReferrals(db, userId, tenantId, "outbox").then((page) => page.items.filter((row) => row.state === "sent" && new Date(row.expiresAt) > new Date())
     .map((row) => ({ id: row.id, kind: "referral" as const, name: row.counterpartName, about: "", since: new Date(row.sentAt).toISOString(), href: `${root}/connect/referrals/${row.id}` })));
   const team = () => withTenant(db, userId, tenantId, "members:write", async (tx, tenant) =>
-    (await tx.select({ id: workspaceInvitations.id, email: workspaceInvitations.email, createdAt: workspaceInvitations.createdAt }).from(workspaceInvitations)
+    (await tx.select({ id: workspaceInvitations.id, email: workspaceInvitations.email, role: workspaceInvitations.role, createdAt: workspaceInvitations.createdAt }).from(workspaceInvitations)
       .where(and(eq(workspaceInvitations.tenantId, tenant), eq(workspaceInvitations.status, "pending"), gt(workspaceInvitations.expiresAt, new Date())))
       .orderBy(desc(workspaceInvitations.createdAt)).limit(200))
-      .map((row) => ({ id: row.id, kind: "team" as const, name: row.email, about: "", since: row.createdAt.toISOString(), href: `${root}/home?settings=members/invitations` })));
+      .map((row) => ({ id: row.id, kind: "team" as const, name: row.email, about: row.role, since: row.createdAt.toISOString(), href: `${root}/home?settings=members/invitations` })));
   const found = await Promise.all([allowed(serving), ministerDirectoryEnabled() ? allowed(ministers) : [], allowed(questions),
     syntheticReferralsEnabled() ? allowed(referrals) : [], allowed(team)]);
   return found.flat().sort((a, b) => b.since.localeCompare(a.since) || a.id.localeCompare(b.id));

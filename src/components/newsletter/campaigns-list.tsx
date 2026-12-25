@@ -19,6 +19,7 @@ import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePhoneList } from "@/hooks/use-phone-list";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { cn } from "@/lib/utils";
@@ -35,19 +36,19 @@ import type { BrandKit } from "@/lib/email/blocks";
 import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/templates";
 
 export type CampaignRow = { id: string; name: string; state: string; scheduledAt: string | null };
-const tones: Record<string, StatusTone> = { draft: "neutral", reviewed: "info", scheduled: "pending", sending: "pending", sent: "success", cancelled: "neutral", failed: "danger" };
+const tones: Record<string, StatusTone> = { draft: "neutral", reviewed: "info", scheduled: "pending", missed: "danger", sending: "pending", sent: "success", cancelled: "neutral", failed: "danger" };
 type Sort = "name" | "status";
 /** The prototype's campaign chips: All, Draft (draft and reviewed), Scheduled (scheduled and sending), Sent. */
 type Show = "all" | "draft" | "scheduled" | "sent";
-const shows: Record<Exclude<Show, "all">, readonly string[]> = { draft: ["draft", "reviewed"], scheduled: ["scheduled", "sending"], sent: ["sent"] };
+const shows: Record<Exclude<Show, "all">, readonly string[]> = { draft: ["draft", "reviewed", "missed"], scheduled: ["scheduled", "sending"], sent: ["sent"] };
 
 /**
  * The Campaigns list: a template row to start from, then a searchable, sortable table. Phones (prototype publish.js `newsletterMain` Campaigns, in
  * the shared phone list header): the search with More (sort) and the round add button (opens the template picker full screen), the All, Draft,
  * Scheduled and Sent chips, the count, then one card of list-block13 campaign rows. The template row is the + there.
  */
-export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { tenantId: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
-  const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList(), unified = useUnifiedPhone();
+export function CampaignsList({ timeZone, tenantId, ministryName, campaigns, brand }: { tenantId: string; /** The ministry\'s: times read the same here as in the editor. */ timeZone: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
+  const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList(), hydrated = useHydrated(), unified = useUnifiedPhone();
   const [show, setShow] = useState<Show>("all");
   const [query, setQuery] = useRemembered<string>("search", ""), [sort, setSort] = useRemembered<Sort>("sort", "name", ["name", "status"]), [error, setError] = useState(""), [picker, setPicker] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("newsletter", () => setPicker(true));
@@ -86,14 +87,14 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
   const tableRows: DataTableRow[] = rows.map((c) => ({ id: c.id, label: c.name, cells: {
     name: <Link href={`${base}/${c.id}`} className="flex min-h-11 min-w-0 items-center truncate font-medium hover:underline">{c.name}</Link>,
     status: <StatusBadge tone={tones[c.state] ?? "neutral"} label={t(`status.${c.state}` as "status.draft")} />,
-    when: c.scheduledAt ? new Date(c.scheduledAt).toLocaleString() : t("notScheduled"),
+    when: c.scheduledAt ? new Date(c.scheduledAt).toLocaleString(undefined, { timeZone }) : t("notScheduled"),
     actions: <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("menu", { name: c.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => router.push(`${base}/${c.id}`)}>{t("open")}</DropdownMenuItem>
         <DropdownMenuItem className="min-h-11" onSelect={() => router.push(`/workspaces/${tenantId}/newsletter/analytics/${c.id}`)}><ChartLine aria-hidden="true" />{t("analytics")}</DropdownMenuItem>
         <DropdownMenuItem className="min-h-11" onSelect={() => void duplicate(c)}><Copy aria-hidden="true" />{t("duplicate")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>,
   } }));
 
-  const when = (c: CampaignRow) => c.scheduledAt ? new Date(c.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : t("notScheduled");
+  const when = (c: CampaignRow) => c.scheduledAt ? new Date(c.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone }) : t("notScheduled");
   const phoneItems: PhoneItem[] = rows.map((c) => ({ id: c.id, icon: <Mail aria-hidden="true" />, title: c.name, href: `${base}/${c.id}`, data: { "data-campaign-row": c.id },
     badge: <StatusBadge tone={tones[c.state] ?? "neutral"} label={t(`status.${c.state}` as "status.draft")} dot />, meta: when(c), actions: tableRows.find((row) => row.id === c.id)?.cells.actions }));
   // The ministry's own campaigns come first; with none yet, the templates lead.
@@ -114,18 +115,20 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
       {(!unified || tool.chips.length > 0) && <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "draft", "scheduled", "sent"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>}
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{tp("count", { count: rows.length })}</span></p>
     </div>
-    {phone && <div className={unified && tool.chips.length === 0 ? "hidden pt-7 phone-list:block" : "hidden phone-list:block"}>{rows.length ? unified ? (
+    {/* With nothing to list, the phone's empty state is in the server's page too, so it is there from the first paint. */}
+    {campaigns.length === 0 && (!hydrated || phoneList) && <div className="hidden pt-7 phone-list:block" data-newsletter-empty=""><EmptyState icon={Search} illustration="emptyList" title={t("emptyTitle")}
+      action={<Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>} /></div>}
+    {phone && campaigns.length > 0 && <div className={unified && tool.chips.length === 0 ? "hidden pt-7 phone-list:block" : "hidden phone-list:block"}>{rows.length ? unified ? (
       <ToolRows app="newsletter" label={t("heading")} data-newsletter-phone-rows="" rows={rows.map((c) => ({
         id: c.id, title: c.name, href: `${base}/${c.id}`, data: { "data-campaign-row": c.id },
-        subtitle: [t(`status.${c.state}` as "status.draft"), c.scheduledAt && when(c)], optionsLabel: t("menu", { name: c.name }),
+        subtitle: [c.state === "missed" ? <span key="missed" className="font-semibold text-destructive">{t("status.missed")}</span> : t(`status.${c.state}` as "status.draft"), c.scheduledAt && when(c)], optionsLabel: t("menu", { name: c.name }),
         options: [
           { id: "analytics", label: t("analytics"), icon: ChartLine, href: `/workspaces/${tenantId}/newsletter/analytics/${c.id}` },
           { id: "duplicate", label: t("duplicate"), icon: Copy, onSelect: () => void duplicate(c) },
         ],
       }))} />
     ) : <PhoneItemList label={t("heading")} items={phoneItems} />
-      : phoneList && <EmptyState icon={Search} illustration={campaigns.length === 0 ? "emptyList" : undefined} size={campaigns.length === 0 ? undefined : "compact"} title={campaigns.length === 0 ? t("emptyTitle") : t("noMatch")}
-        action={campaigns.length === 0 ? <Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button> : undefined} />}</div>}
+      : phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} />}</div>}
     <div className="min-w-0 space-y-8 phone-list:hidden">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>

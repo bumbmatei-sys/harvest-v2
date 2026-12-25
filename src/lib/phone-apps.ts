@@ -29,7 +29,7 @@ export function defaultFavorites(audience: string | null | undefined): readonly 
 /** The tile colours of the grid, favorites and lists (theme tokens `--hv-tile-*`, theme-registry.ts). */
 export type PhoneTone = "blue" | "violet" | "rose" | "teal" | "orange" | "gold" | "slate" | "green" | "fuchsia" | "sky" | "lime" | "indigo";
 /** One dock destination or grid app. A null `href` is a tool without a screen yet: shown disabled ("coming soon"), never invented. */
-export type PhoneApp = { id: string; /** Key under ComponentsAppShell.phoneApps. */ label: string; icon: AppIcon; tone: PhoneTone; href: string | null; active: boolean; /** The Home favorites store accepts this id. */ pinnable: boolean };
+export type PhoneApp = { id: string; /** Key under ComponentsAppShell.phoneApps. */ label: string; icon: AppIcon; tone: PhoneTone; href: string | null; active: boolean; /** The Home favorites store accepts this id. */ pinnable: boolean; /** Shown only as the dock's open tool, with no tile in the grid. */ offGrid?: true };
 /**
  * How each group of the compact navigation model (`resolveCompactPhone`, src/lib/compact-phone-navigation.ts, the ONE page map: which registry pages sit in
  * which group, filtered by the viewer's role, area, audience and modules) is drawn: icon and tile colour. Nothing here decides which pages exist.
@@ -71,7 +71,7 @@ export const closedPersonalApps: PersonalAppGates = { connect: false, churches: 
 const personalTools = ["notes", "prayer", "calendar", "serving"];
 const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...phoneAppPresentation(id), href, active, pinnable });
 /**
- * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings). Serving has no tile: it lives in the home church (founder, 22 Dec 2026).
+ * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings). Serving has no tile: it lives in the home church (founder, 22 Dec 2026); while its screen is open the dock still shows it, selected.
  * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
  */
 export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
@@ -80,6 +80,7 @@ export function personalExtraApps(pathname: string, gates: PersonalAppGates = cl
     gates.tools && extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
     gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches") || under(pathname, "/account/ministers"), true),
     gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
+    gates.tools && under(pathname, "/account/serving") && { ...extra("serving", "/account/serving", true, false), offGrid: true as const },
     extra("settings", "/account/preferences", under(pathname, "/account/preferences", "/account/profile"), true),
   ].filter((app): app is PhoneApp => app !== false);
 }

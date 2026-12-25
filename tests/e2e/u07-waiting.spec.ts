@@ -44,6 +44,7 @@ test("waiting shows each open question and invitation, opens it, and filters by 
     await page.goto(`${root}/connect/waiting`);
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(0)).toContainText("lena.koch@example.invalid");
+    await expect(rows.nth(0)).toContainText("Member, since");
     await expect(rows.nth(1)).toContainText("Esther Nkem");
     await expect(rows.nth(2)).toContainText("Maria Ochoa");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -58,6 +59,12 @@ test("waiting shows each open question and invitation, opens it, and filters by 
   await page.screenshot({ path: `${dir}/u07-waiting-filter-390.png` });
   await page.locator("[data-waiting-filters]").getByRole("link", { name: "Serving" }).click();
   await expect(rows).toHaveCount(1);
+  // A kind with nothing says so, with the way back.
+  await page.goto(`${root}/connect/waiting?kind=referral`);
+  await expect(page.getByText("Nothing of this kind is waiting")).toBeVisible();
+  await page.getByRole("link", { name: "Show all" }).click();
+  await expect(rows).toHaveCount(3);
+  await page.goto(`${root}/connect/waiting?kind=serving`);
   // A serving row opens its team.
   await rows.getByRole("link").click();
   await expect(page.locator("[data-team-sheet] [data-team-invitations]")).toContainText("Maria Ochoa");

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { removeMember } from "@/server/access";
+import { releaseOfficeNow } from "@/server/office-gate";
 
 type Context = { params: Promise<{ tenantId: string; userId: string }> };
 
@@ -11,6 +12,8 @@ export async function DELETE(request: Request, context: Context) {
     verifyOrigin(request);
     const actor = await verifiedUser(request);
     const { tenantId, userId } = await context.params;
-    return Response.json(await removeMember(getDb(), actor, z.uuid().parse(tenantId), userId), { headers: { "Cache-Control": "private, no-store" } });
+    const removed = await removeMember(getDb(), actor, z.uuid().parse(tenantId), userId);
+    await releaseOfficeNow(getDb());
+    return Response.json(removed, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return errorResponse(error); }
 }

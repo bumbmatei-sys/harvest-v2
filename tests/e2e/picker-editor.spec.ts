@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { openPart } from "./helpers/community-editor";
 
 // A picker never ends in "none yet" (founder, 23 Dec 2026): the Docs template list, the community intro category and the sermon notes picker each make
 // the missing thing on the spot and come back with it.
@@ -36,7 +37,7 @@ test("community intro category: a category is made from the picker and chosen", 
   const tenant = await ministry(page);
   const made = await community(page, tenant);
   await page.goto(`/workspaces/${tenant}/communities/${made.id}/edit`);
-  await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /^People/ }).click();
+  await openPart(page, "welcome");
   const picker = page.locator("#community-intro-category");
   await picker.click();
   await page.locator("[data-create-new]").click();

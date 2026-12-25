@@ -138,7 +138,7 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
     return <PhoneCourse slug={slug} title={title} summary={summary} host={host} link={link} coverSrc={coverSrc} modules={courseModules} notes={notes}
       lessonTitles={new Map(lessons.map((item) => [item.id, item.title]))} tab={courseTab} continueId={continueId} />;
   }
-  if (!lesson) return <EmptyState icon={BookOpen} title={t("noLessons")} />;
+  if (!lesson) return <EmptyState illustration="emptyCourses" icon={BookOpen} title={t("noLessons")} />;
   const previous = lessons[index - 1], next = lessons[index + 1], href = (id: string) => `/courses/${slug}/learn?lesson=${id}`;
   const place = t("place", { label: lessonWord, current: index + 1, total: lessons.length });
   const progress = { percentage: percentComplete(doneCount, lessons.length), points: [{ value: 25 }, { value: 50 }, { value: 75 }, { value: 100 }], message: place };

@@ -7,6 +7,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { planCatalog, type MeterId, type PlanId } from "../../src/lib/plan-catalog";
 
 // First-run onboarding (docs/design/reference/onboarding-new): the whole way for a person and for a ministry, what goes wrong on the way, and that existing
 // people never see it. Synthetic data only. Pictures at 390 and 1440, light and dark, go to audit-shots/onboarding.
@@ -40,15 +41,34 @@ async function lowPhone(page: Page, name: string) {
   await page.screenshot({ path: `${shots}/${name}-360x640.png`, animations: "disabled" });
   const [dots, picture] = await Promise.all([page.locator(".ob-dots").boundingBox(), page.locator(".ob-scene").boundingBox()]);
   expect(Boolean(dots && picture && picture.y + picture.height * 64 / 368 >= dots.y + dots.height), `${name}: drawing under the dots`).toBe(true);
+  const sheet = await page.locator(".ob-copy").boundingBox();
+  expect(Boolean(picture && sheet && picture.y + picture.height <= sheet.y + 1), `${name}: picture above the sheet`).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
 }
 /** The plan page against its drawing: a phone opens one plan at a time, a computer shows four whole cards of one height. */
 async function planPage(page: Page) {
   const rows = page.locator(".ob-plan-list > li"), open = page.locator(".ob-plan-list > li[data-open]");
   await expect(open).toHaveAttribute("data-plan", "free");
-  await expect(open).toContainText("1 admin, 100 people, 50 tasks");
+  // Every figure comes from the catalog, also here.
+  const limit = (plan: PlanId, meter: MeterId) => Number(planCatalog[plan].limits[meter]).toLocaleString("en");
+  await expect(open).toContainText(`${limit("free", "contacts")} people, ${limit("free", "tasks")} tasks`);
+  // Yearly is the start: each paid plan shows its share a month and the year's total; monthly is a switch away. Free stays chosen and Pro is only marked.
+  const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en")}`;
+  const interval = page.locator("[data-interval-switch]").filter({ visible: true });
+  await expect(interval.getByRole("radio", { name: /^Yearly/ })).toHaveAttribute("aria-checked", "true");
+  for (const plan of ["starter", "pro", "organization"] as const) {
+    const row = page.locator(`.ob-plan-list > li[data-plan="${plan}"] > button`);
+    await expect(row).toContainText(dollars(planCatalog[plan].price.yearlyCents / 12));
+    await expect(row).toContainText(`${dollars(planCatalog[plan].price.yearlyCents)} a year`);
+  }
+  await expect(page.locator(".ob-plan-list > li[data-best]")).toHaveAttribute("data-plan", "pro");
+  await interval.getByRole("radio", { name: "Monthly" }).click();
+  await expect(page.locator('.ob-plan-list > li[data-plan="pro"] > button')).toContainText(dollars(planCatalog.pro.price.monthlyCents));
+  await interval.getByRole("radio", { name: /^Yearly/ }).click();
   await shot(page, "plan");
-  for (const [plan, name, line] of [["starter", "Starter", "10 events, courses, forms and products"], ["pro", "Pro", "15 admins, each with their own role"], ["organization", "Max", "50 admins, several church locations"], ["free", "Free", "500 MB for files"]] as const) {
+  for (const [plan, line] of [["starter", `${limit("starter", "activeEvents")} events, courses, forms and products`], ["pro", `${limit("pro", "seats")} admins, each with their own role`],
+    ["organization", `${limit("organization", "seats")} admins, several church locations`], ["free", `${limit("free", "tasks")} tasks`]] as const) {
+    const name = planCatalog[plan].label;
     const row = page.getByRole("button", { name: new RegExp(`^${name} `) });
     await row.click();
     await expect(row).toHaveAttribute("aria-expanded", "true");
@@ -70,6 +90,12 @@ async function planPage(page: Page) {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const [later, button] = await Promise.all([page.locator(".ob-later").boundingBox(), page.getByRole("button", { name: "Start with Free" }).boundingBox()]);
   expect(Boolean(later && button && later.y + later.height <= button.y), "the last line is above the button").toBe(true);
+  // A low computer window: the button is seen without scrolling.
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const low = await page.getByRole("button", { name: "Start with Free" }).boundingBox();
+  expect(Boolean(low && low.y + low.height <= 700), "the button is in the low window").toBe(true);
+  await page.screenshot({ path: `${shots}/plan-1440x700.png` });
   for (const width of [1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.screenshot({ path: `${shots}/plan-grid-${width}.png`, fullPage: true });
@@ -170,6 +196,29 @@ test("a person: welcome, the five pages, code, profile, then Home; back and relo
     await page.goto("/welcome", { waitUntil: "commit" });
     await expect(page).toHaveURL(/\/account\/welcome/);
     await expect(page.locator("[data-onboarding]")).toHaveCount(0);
+    // The first day: the next step with its picture and First steps; hidden with •••, brought back in Settings.
+    await page.goto("/account/welcome");
+    const card = page.locator("[data-first-steps]").filter({ visible: true });
+    await expect(card.locator("[data-next-step]")).toContainText("Choose a reading plan");
+    await expect(card).toContainText("Create your profile");
+    await expect(card.locator('[data-first-step="community"]')).toBeVisible();
+    // The church step stands in for the separate "Find a church" row until the card is gone.
+    const churchRow = page.getByRole("link", { name: "Find a church", exact: true }).filter({ visible: true });
+    await expect(churchRow).toHaveCount(0);
+    await shot(page, "personal-first-day");
+    const hidden = page.waitForResponse((response) => response.url().endsWith("/api/account/first-steps") && response.request().method() === "PUT");
+    await card.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Hide First steps" }).click();
+    expect((await hidden).ok()).toBe(true);
+    await expect(churchRow).toBeVisible();
+    await page.reload();
+    await expect(page.locator("[data-first-steps]")).toHaveCount(0);
+    await page.goto("/account/welcome?settings=account");
+    const back = page.waitForResponse((response) => response.url().endsWith("/api/account/first-steps") && response.request().method() === "PUT");
+    await page.getByRole("button", { name: "Show First steps" }).click();
+    expect((await back).ok()).toBe(true);
+    await page.goto("/account/welcome");
+    await expect(card).toBeVisible();
     // An old link to the earlier last page lands on a real one.
     await page.goto("/welcome/ready?goal=bible", { waitUntil: "commit" });
     await expect(page).toHaveURL(/\/account\/welcome/);
@@ -376,4 +425,94 @@ test("a lost answer when creating still ends on the ministry's Home, with its ad
     expect(sent.length).toBeGreaterThan(0);
     expect(sent.some((bytes) => bytes.includes("secret-place-and-time"))).toBe(false);
   } finally { await context.close(); }
+});
+
+test("answers left halfway are finished on another device; the new ministry shows First steps, hidden and brought back in Settings", async ({ browser }) => {
+  test.setTimeout(900_000);
+  await mkdir(shots, { recursive: true });
+  const email = mailbox("resume"), first = await visitor(browser, email), second = await visitor(browser, email);
+  try {
+    await toMinistryQuestions(first.page, email, "Rosa Lima");
+    const kept = first.page.waitForResponse((response) => response.url().endsWith("/api/account/onboarding/resume") && response.request().postData()?.includes("Hope Chapel") === true);
+    // The first save from the name step is held back: the later one must still be the one that stays.
+    let held = false;
+    await first.page.route("**/api/account/onboarding/resume", async (route) => {
+      if (route.request().method() === "PUT" && !held && route.request().postData()?.includes("Hope Ch")) { held = true; await new Promise((done) => setTimeout(done, 3_000)); }
+      await route.continue();
+    });
+    await toName(first.page, "Hope Ch");
+    await first.page.waitForTimeout(800);
+    await first.page.getByLabel("Name").fill("Hope Chapel");
+    expect((await kept).ok()).toBe(true);
+    // Another device: sign in, Home offers to go on.
+    await second.page.goto("/welcome");
+    await second.page.getByRole("button", { name: "Sign in" }).click();
+    await second.page.getByLabel("Email address").fill(email);
+    await second.page.waitForTimeout(61_000);
+    const before = (await mails(email)).length;
+    await second.page.getByRole("button", { name: "Continue" }).click();
+    await expect.poll(async () => (await mails(email)).length).toBeGreaterThan(before);
+    await second.page.getByLabel("Six-digit code").fill(await code(email));
+    const card = second.page.locator("[data-finish-setup]").filter({ visible: true });
+    await expect(card).toBeVisible();
+    await shot(second.page, "finish-setup-card");
+    await card.getByRole("link", { name: "Continue" }).click();
+    await expect(second.page.getByLabel("Name")).toHaveValue("Hope Chapel");
+    await second.page.getByRole("button", { name: "Continue" }).click();
+    // "Tell me when it opens" is a toggle, kept until the ministry is made.
+    await second.page.getByRole("button", { name: /^Pro / }).click();
+    const wish = second.page.getByRole("button", { name: "Tell me when it opens" }).filter({ visible: true });
+    await wish.click();
+    await expect(second.page.getByRole("button", { name: "We’ll tell you" })).toHaveAttribute("aria-pressed", "true");
+    await shot(second.page, "plan-wish");
+    const made = second.page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/workspaces"));
+    await second.page.getByRole("button", { name: "Start with Free" }).click();
+    expect((await made).postDataJSON()).toMatchObject({ wish: "pro", goal: "giving", setup: true });
+    await expect(second.page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}\/home/);
+    const tenant = second.page.url().match(/workspaces\/([0-9a-f-]{36})/)![1];
+    const steps = second.page.locator("[data-first-steps]").filter({ visible: true });
+    await expect(steps).toBeVisible();
+    await expect(steps.locator("[data-first-step]").first()).toBeVisible();
+    await shot(second.page, "first-steps");
+    // Another goal, another list, from the same menu.
+    await steps.getByRole("button", { name: "More" }).click();
+    await expect(second.page.getByRole("menuitemcheckbox", { name: "Manage giving" })).toHaveAttribute("aria-checked", "true");
+    await second.page.screenshot({ path: `${shots}/first-steps-menu.png` });
+    await second.page.getByRole("menuitemcheckbox", { name: "Organize church events" }).click();
+    await expect(steps.locator('[data-first-step="event"]')).toBeVisible();
+    // A church's own step, and the trip link: the type is shown as chosen and nothing is made by opening it.
+    await expect(steps.locator('[data-first-step="times"]')).toBeVisible();
+    const writes: string[] = [];
+    second.page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/campaigns")) writes.push(request.url()); });
+    await second.page.goto(`/workspaces/${tenant}/campaigns/new?type=mission_trip`);
+    await expect(second.page.getByRole("radio", { checked: true })).toHaveCount(1);
+    await expect(second.page.getByRole("radio", { checked: true })).toContainText("Mission Trip");
+    expect(writes).toEqual([]);
+    await second.page.goto(`/workspaces/${tenant}/home`);
+    await steps.getByRole("button", { name: "More" }).click();
+    const hidden = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
+    await second.page.getByRole("menuitem", { name: "Hide First steps" }).click();
+    expect((await hidden).ok()).toBe(true);
+    await expect(second.page.locator("[data-first-steps]")).toHaveCount(0);
+    await second.page.reload();
+    await expect(second.page.locator("[data-first-steps]")).toHaveCount(0);
+    await second.page.goto(`/workspaces/${tenant}/home?settings=ministry/general`);
+    // The goal can be changed here too, so a card that has finished or is hidden never traps it.
+    const goalField = second.page.getByLabel("Change goal");
+    await expect(goalField).toHaveValue("events");
+    const chosen = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
+    await goalField.selectOption("connect");
+    expect((await chosen).ok()).toBe(true);
+    await second.page.screenshot({ path: `${shots}/first-steps-settings.png` });
+    const show = second.page.getByRole("button", { name: "Show First steps" });
+    const shown = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
+    await show.click();
+    expect((await shown).ok()).toBe(true);
+    await expect(show).toHaveCount(0);
+    await second.page.goto(`/workspaces/${tenant}/home`);
+    await expect(steps).toBeVisible();
+    // The first device has nothing left to finish.
+    await first.page.goto("/welcome");
+    await expect(first.page.locator("[data-onboarding]")).toHaveCount(0);
+  } finally { await first.context.close(); await second.context.close(); }
 });

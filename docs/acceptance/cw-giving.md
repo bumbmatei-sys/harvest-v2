@@ -109,3 +109,7 @@ IBAN one; a unit test keeps its list identical to the code's), and again on ever
 - Pledges, recorded gifts and goal/raised totals (feat/cw-pledges). The campaign page embed itself (that builder calls `publicGivingMethodsFor` and
   renders `WaysToGive`). QR codes for methods, per-campaign method selection. Production migration not applied; feature off in production.
 - Staff email alerts (in-app badge only, by decision); reporting from and embedding on the campaign page need that page's own definer and report route.
+
+## Screens redone (founder drawings, 24 Dec 2026)
+
+`docs/design/reference/giving/`. The list has a switch and drag order per way, and an empty state. Adding starts from a pasted link (recognized by the approved host list; no "any link" kind) or a logo. Zelle takes an optional name on the account (migration 0343 lets the database keep it). The Give block in the page editor has a title, List or Tiles, a switch per way on that page and "Add a way to give". The public card shows rows or tiles; Venmo, Revolut and Cash App usernames open the service's own address; Zelle and bank transfer show details to copy. The amount step on `/@handle/give` is gone until a payment provider is connected. The feature stays off in production; nothing is paid, fetched or sent. Browser test: `tests/e2e/ways-to-give.spec.ts`.

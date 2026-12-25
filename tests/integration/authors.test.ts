@@ -68,7 +68,7 @@ it("lets a person take the yes back without the role, hides them while their rol
   expect(await publicAuthor(f.db, slug)).toBeNull();
   expect(await getItemAuthor(f.db, owner, tenant, item)).toMatchObject({ chosen: null, authors: [] });
   await expect(setItemAuthor(f.db, owner, tenant, item, { authorUserId: admin })).rejects.toMatchObject({ status: 400 });
-  expect(await listMyAuthorChoices(f.db, admin)).toEqual([{ tenantId: tenant, ministry: "Author Ministry" }]);
+  expect(await listMyAuthorChoices(f.db, admin)).toEqual([{ tenantId: tenant, ministry: "Author Ministry", kind: "catalog" }]);
   expect(await listMyAuthorChoices(f.db, owner)).toEqual([]);
   expect(await stopShowingMe(f.db, admin, { tenantId: tenant })).toEqual([]);
   await putMember(f.db, owner, tenant, `${admin}@example.test`, "admin");

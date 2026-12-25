@@ -37,7 +37,7 @@ export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?:
   const tool = apps.find((app) => app.active);
   const here = tool?.id ?? fixed.find((app) => app.active)?.id;
   const suggested = useMemo(() => new Set(here ? suggestedHere[here] ?? [] : []), [here]);
-  useEffect(() => { if (tool) writeLastTool(user, "personal", tool.id); }, [user, tool]);
+  useEffect(() => { if (tool && !tool.offGrid) writeLastTool(user, "personal", tool.id); }, [user, tool]);
   const change = (ids: string[]) => {
     setSaved(ids);
     void fetch("/api/account/home-prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids }) }).catch(() => undefined);

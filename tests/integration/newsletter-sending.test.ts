@@ -7,7 +7,7 @@ import { createContact, eraseContact, recordConsent } from "../../src/server/con
 import { mergeContacts, previewMerge } from "../../src/server/crm-merge";
 import { setContactRestriction } from "../../src/server/crm-restrictions";
 import { addNewsletterSubscriber, createNewsletterAudience, createNewsletterList, setNewsletterSubscription } from "../../src/server/newsletter";
-import { cancelCampaign, dispatchCampaign, duplicateCampaign, getCampaign, reviewCampaign, testCampaign, writeCampaign } from "../../src/server/newsletter-campaigns/campaigns";
+import { cancelCampaign, dispatchCampaign, duplicateCampaign, getCampaign, rescheduleCampaign, reviewCampaign, testCampaign, writeCampaign } from "../../src/server/newsletter-campaigns/campaigns";
 import { createIdentity, updateIdentity } from "../../src/server/newsletter-campaigns/identities";
 import { estimateRecipients } from "../../src/server/newsletter-campaigns/recipients";
 import { FakeNewsletterProvider } from "../../src/server/newsletter-campaigns/fake-provider";
@@ -526,6 +526,51 @@ it("retains a list unsubscribe through erasure without widening it to other list
   }
   expect(await estimateRecipients(fixture.db, owner, tenant, { listIds: [list] })).toMatchObject({ skipped: { list_suppressed: 1 } });
   expect(await estimateRecipients(fixture.db, owner, tenant, { listIds: [list, second] })).toMatchObject({ eligible: 1, skipped: {} });
+});
+
+// Migration 0337. A frozen campaign's time cannot be edited, so the test puts it in the past with triggers off.
+const backdate = (campaign: string, hours: number) => fixture.admin.query(`begin; set local session_replication_role=replica;
+  update public.newsletter_campaigns set scheduled_at=clock_timestamp()-interval '${Number(hours)} hours' where id='${campaign}';
+  update public.newsletter_deliveries set next_check_at=clock_timestamp()-interval '${Number(hours)} hours' where campaign_id='${campaign}' and state='queued'; commit`);
+
+it("sends a newsletter that has not started up to 24 hours late, and not after", async () => {
+  const list = await makeList();
+  await subscribe([list]);
+  const inTime = await queue(list), late = await queue(list);
+  await backdate(inTime, 23.9);
+  await backdate(late, 24.01);
+  await worker();
+  expect((await rows(inTime))[0].attempted_at).not.toBeNull();
+  expect((await rows(late))[0]).toMatchObject({ state: "queued", attempted_at: null, lease: null });
+  expect(await status(late)).toBe("scheduled");
+});
+
+it("lets a send that has started finish however late it is", async () => {
+  const list = await makeList();
+  await subscribe([list]);
+  await subscribe([list]);
+  const campaign = await queue(list);
+  await worker(new FakeNewsletterProvider(), { limit: 1 });
+  expect(await status(campaign)).toBe("sending");
+  await backdate(campaign, 30);
+  await worker();
+  expect((await rows(campaign)).every((row) => row.attempted_at !== null)).toBe(true);
+});
+
+it("lets Change time send a missed newsletter, even after a worker died holding it", async () => {
+  const list = await makeList();
+  await subscribe([list]);
+  const campaign = await queue(list);
+  await backdate(campaign, 25);
+  await fixture.admin.query("update newsletter_deliveries set lease=gen_random_uuid(),lease_until=now()-interval '1 hour' where campaign_id=$1", [campaign]);
+  await worker();
+  expect((await rows(campaign))[0]).toMatchObject({ state: "queued", lease: null, attempted_at: null });
+  const { version } = await getCampaign(fixture.db, owner, tenant, campaign);
+  const at = new Date(Date.now() + 2000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  await rescheduleCampaign(fixture.db, owner, tenant, campaign, { version, schedule: { at, timezone: "UTC" } });
+  await new Promise((done) => setTimeout(done, 2100));
+  await worker();
+  expect((await rows(campaign))[0].attempted_at).not.toBeNull();
 });
 
 it("rejects schedules beyond the review horizon at the service and database boundaries", async () => {

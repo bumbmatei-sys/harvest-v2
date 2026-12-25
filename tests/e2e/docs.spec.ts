@@ -75,7 +75,9 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   await page.getByLabel("Folder name").fill("  sermons ");
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "A folder with this name already exists here." })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  // The shared drawer asks before throwing away what was typed.
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
   await page.getByRole("link", { name: "Sermons" }).click();
   await expect(page).toHaveURL(/folder=/);
   await expect(page.getByRole("navigation", { name: "Location" }).getByText("Sermons")).toBeVisible();
@@ -539,7 +541,9 @@ test("editor: a style changed while the previous style save is still on the serv
   }).toPass({ timeout: 20_000 });
 });
 
-test("editor: the change sent on leaving is not lost when the server handles it before the save still on its way", async ({ page }) => {
+// The exit save and the save still on its way can reach the server either way round (a busy machine reorders them), and nothing typed may be lost in
+// either. Each order is forced, so the test never depends on which request happens to be quicker.
+for (const [order, expected] of [["before", [200, 409]], ["after", [200, 200]]] as const) test(`editor: the change sent on leaving is not lost when the server handles it ${order} the save still on its way`, async ({ page }) => {
   test.setTimeout(180000);
   await page.setViewportSize({ width: 1280, height: 900 });
   const tenant = await workspace(page);
@@ -548,28 +552,39 @@ test("editor: the change sent on leaving is not lost when the server handles it 
   await expect(body(page)).toBeVisible();
   await page.getByRole("button", { name: "Page styles" }).click();
   const panel = page.getByRole("complementary", { name: "Page styles" });
-  // The first save reaches the server late, so the one sent on leaving overtakes it. The page's exit is signalled without closing it, so both
-  // answers can be seen and the order does not depend on how fast a reload is.
+  // One of the two saves is held until the server has answered the other. The page's exit is signalled without closing it, so both answers can be
+  // seen and the order does not depend on how fast a reload is.
   const answers: number[] = [];
-  let first = true;
+  let first = true, answered = () => {};
+  const other = new Promise<void>((resolve) => { answered = resolve; });
   await page.route("**/pages/*", async (route) => {
     if (route.request().method() !== "PATCH") return route.continue();
-    const late = first;
+    const queued = first;
     first = false;
-    if (late) await new Promise((resolve) => setTimeout(resolve, 900));
+    const held = order === "before" ? queued : !queued;
+    if (held) await other;
     const response = await route.fetch();
     answers.push(response.status());
+    if (!held) answered();
     await route.fulfill({ response });
   });
+  // The older save carries the earlier words; the last ones are typed while it is still on its way.
+  await body(page).click();
+  await page.keyboard.type("Earlier words.");
   await panel.getByRole("radio", { name: "Large" }).click();
   await page.waitForTimeout(100);
+  await body(page).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" The last words.");
   await panel.getByRole("switch", { name: "Outline" }).click();
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
   await expect.poll(() => answers.length).toBeGreaterThanOrEqual(2);
-  // The exit save is taken; the late one, whose changes it carried, is then stale.
-  expect(answers.slice(0, 2)).toEqual([200, 409]);
+  // Before: the exit save is taken and the held one, whose changes it carried, is stale. After: both are taken, the exit save over the person's own.
+  expect(answers.slice(0, 2)).toEqual([...expected]);
   await page.unrouteAll({ behavior: "wait" });
   await page.reload();
+  // The older save never wins over the newer one: the server holds the last typed words.
+  await expect(body(page)).toContainText("Earlier words. The last words.");
   await page.getByRole("button", { name: "Page styles" }).click();
   const after = page.getByRole("complementary", { name: "Page styles" });
   await expect(after.getByRole("radio", { name: "Large" })).toBeChecked();

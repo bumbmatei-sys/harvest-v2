@@ -11,6 +11,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import type { PersonalCalendar as Loaded } from "@/server/personal-calendar";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DatePicker } from "@/components/date-field";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ResponsivePanel } from "@/components/responsive-panel";
@@ -152,7 +153,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
       <ToolGroup title={groupTitle} add={{ label: t("newEvent"), onClick: openNew }}>
         {data === "error" ? <Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={() => setLoaded(null)}>{t("retry")}</Button></AlertDescription></Alert>
           : data === null ? <div aria-busy="true"><Skeleton className="h-14 w-full" /></div>
-            : shown.length === 0 ? <EmptyState icon={CalendarDays} size="compact" title={t(wanted ? "noMatch" : "freeDay")} description={wanted ? undefined : t("freeDayDescription")} />
+            : shown.length === 0 ? <EmptyState icon={CalendarDays} {...(wanted ? { size: "compact" as const } : { illustration: "emptyEvents" as const })} title={t(wanted ? "noMatch" : "freeDay")} description={wanted ? undefined : t("freeDayDescription")} />
               : <div data-calendar-list><ToolRows label={groupTitle}>{shown.map(rowOf)}</ToolRows></div>}
         <p className="text-muted-foreground mt-3 text-xs max-lg:hidden">{t("onlyYou")}</p>
       </ToolGroup>
@@ -179,7 +180,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
         <form className={quickFormClass} onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
           <QuickField id="cal-title" label={t(editing ? "reminder" : "eventName")}><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></QuickField>
           <div className="grid grid-cols-2 gap-3">
-            <QuickField id="cal-date" label={t("date")}><Input id="cal-date" name="date" type="date" required defaultValue={editing?.day ?? day} /></QuickField>
+            <QuickField id="cal-date" label={t("date")}><DatePicker id="cal-date" name="date" required defaultValue={editing?.day ?? day} /></QuickField>
             <QuickField id="cal-time" label={quick("time")} optional={quick("optional")}><Input id="cal-time" name="time" type="time" defaultValue={editing?.time ?? ""} /></QuickField>
           </div>
           {!editing && <QuickField id="cal-place" label={t("location")} optional={quick("optional")}><Input id="cal-place" name="location" maxLength={200} autoComplete="off" /></QuickField>}

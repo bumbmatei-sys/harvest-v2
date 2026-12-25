@@ -96,7 +96,7 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
   await expect(pub.locator("iframe")).toHaveCount(0);
   await expect(pub.locator('[data-bio-contact-channel="email"]')).toHaveAttribute("href", "mailto:hello@example.invalid");
   await expect(pub.locator('[data-bio-contact-channel="phone"]')).toHaveAttribute("href", "tel:+351912345678");
-  await expect(pub.getByRole("link", { name: /Directions/ })).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=Main+hall%2C+Rua+Augusta+1%2C+Lisboa%2C+PT");
+  await expect(pub.getByRole("link", { name: /Get directions/ })).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=Main+hall%2C+Rua+Augusta+1%2C+Lisboa%2C+PT");
   await expect(pub.locator("[data-bio-live]")).toHaveAttribute("href", "https://example.org/live");
   await expect(pub.locator("[data-bio-live-badge]")).toHaveText("Live");
   await expect(pub.locator("[data-bio-testimonials]")).toContainText("This church welcomed our family.");

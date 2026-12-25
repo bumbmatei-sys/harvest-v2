@@ -228,7 +228,9 @@ test("Livestream: with no community yet, + makes one that stays a draft and open
   await page.locator("[data-live-new]").locator("visible=true").click();
   await page.getByLabel("Community name").fill("New Church family");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/communities/[0-9a-f-]+/edit\\?step=publish$`));
+  // The editor is one screen, so there is no publish step to name: it opens with Publish in view.
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/communities/[0-9a-f-]+/edit`));
+  await expect(page.getByRole("button", { name: "Publish", exact: true }).locator("visible=true")).toBeVisible();
   const listed = (await (await page.request.get(`/api/workspaces/${tenant}/communities`)).json()) as { status: string }[];
   expect(listed.map((item) => item.status)).toEqual(["draft"]);
 });

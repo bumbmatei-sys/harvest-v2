@@ -65,7 +65,8 @@ export function DatePicker({ id, name, value, defaultValue, onChange, required, 
       </PopoverTrigger>
       {/* On a phone the calendar is as wide as the drawer's form, not as wide as a half-width field, so all seven days fit; their width shares that,
           their height stays 44px. Without room above or below it stays on the screen and scrolls, the month and its arrows staying at the top. */}
-      <PopoverContent className="flex max-h-(--radix-popover-content-available-height) w-auto flex-col overflow-hidden p-0 shadow-lg max-lg:w-[calc(100vw-2rem)] max-lg:rounded-[12px] dark:border-foreground/25"
+      {/* The calendar is a dialog of its own and needs a name. */}
+      <PopoverContent aria-label={t("pickDate")} className="flex max-h-(--radix-popover-content-available-height) w-auto flex-col overflow-hidden p-0 shadow-lg max-lg:w-[calc(100vw-2rem)] max-lg:rounded-[12px] dark:border-foreground/25"
         side={side} align="start" collisionPadding={{ left: 16, right: 16, top: 8, bottom: 8 }}>
         <Calendar mode="single" autoFocus required={required} selected={day} defaultMonth={day ?? (min ? fromIso(min) : new Date())} disabled={outside} onSelect={choose}
           weekStartsOn={open ? firstDay() : undefined}

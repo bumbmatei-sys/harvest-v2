@@ -39,6 +39,7 @@ const includesOwn = (text: string) => expect(text).toContain(ownLabel);
 
 export const socialCases = areaCases<Records>("/social", [
   { path: draft, method: "GET", ...publish, prepare: record, foreign: foreignDraft, verify: includesOwn },
+  { path: `${draft}/files`, method: "GET", ...publish, prepare: record, foreign: foreignDraft },
   { path: draft, method: "PATCH", ...publish, tables: draftTables,
     prepare: (fixture, records) => ({ ...record(fixture, records), body: { action: "duplicate", version: 1 } }),
     verify: (text, records) => {

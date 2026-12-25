@@ -43,7 +43,7 @@ export function AgendaView({ currentDate, events, onEventSelect, renderRow, unif
     return (
       <div data-slot="agenda-view" data-agenda-unified="" className="divide-y divide-border/70" data-testid="agenda">
         {!hasEvents ? (
-          <EmptyState icon={Calendar} solid title={t("emptyTitle")} description={t("empty")} />
+          <EmptyState illustration="emptyEvents" icon={Calendar} solid title={t("emptyTitle")} description={t("empty")} />
         ) : (
           days.map((day) => {
             const dayEvents = getAgendaEventsForDay(events, day);

@@ -115,7 +115,7 @@ test("phone settings list: groups and values, a section full screen with back, a
 
   // ---- Opening Settings creates nothing: no public page, reserved handle or audit entry ----------------------------------------------------
   const bio = await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json();
-  expect(bio).toEqual({ handle: null });
+  expect(bio).toEqual({ handle: null, coverFileId: null, photoFileId: null });
   const admin = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8")).trim() });
   await admin.connect();
   try {

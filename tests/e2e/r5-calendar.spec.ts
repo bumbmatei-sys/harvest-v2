@@ -1,7 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { expect as base, test, type Page } from "./helpers/test";
+import { expect as base, test, type Page, type Locator } from "./helpers/test";
 import { signIn } from "./helpers/session";
+import { pickDay } from "./helpers/date-field";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
@@ -68,7 +69,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   const tomorrow = await page.evaluate((day) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + 1); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }, today);
   await page.getByRole("button", { name: "New event" }).click();
   await form.getByLabel("Event name").fill("Prepare Sunday notes");
-  await form.getByLabel("Date").fill(tomorrow);
+  await pickDay(form.getByLabel("Date"), tomorrow);
   await form.getByRole("button", { name: "Add to calendar" }).click();
   await expect(form).toBeHidden();
   await expect(page.locator(`[data-day="${tomorrow}"]`)).toHaveAttribute("aria-pressed", "true");
@@ -124,7 +125,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   // Another range and a malformed one: the route answers, and refuses a bad range.
   expect((await page.request.get("/api/account/calendar?from=2026-01-01&to=2026-12-31")).status()).toBe(400);
 
-  // Desktop: a reminder and its edit form open as dialogs, not as the phone's drawer; the edit form's field is "Reminder".
+  // Desktop: a reminder and its edit form open as windows in the middle of the screen, not as the phone's drawer at its foot; the edit form's field is "Reminder".
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("button", { name: "New event" }).filter({ visible: true }).first().click();
   await form.getByLabel("Event name").fill("Desktop reminder");
@@ -133,9 +134,11 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await rows.filter({ hasText: "Desktop reminder" }).click();
   const dialog = page.locator("[data-calendar-detail]");
   await expect(dialog).toBeVisible();
-  await expect(page.locator('[data-slot="phone-sheet"]')).toHaveCount(0);
+  // The shared window: clear of both sides and of the foot of the screen.
+  const centred = async (window: Locator) => expect.poll(async () => { const box = await window.boundingBox(); return !!box && box.x > 200 && box.x + box.width < 1240 && box.y > 40 && box.y + box.height < 860; }).toBe(true);
+  await centred(dialog);
   await dialog.getByRole("button", { name: "Edit reminder" }).click();
   await expect(form.getByLabel("Reminder", { exact: true })).toHaveValue("Desktop reminder");
-  await expect(page.locator('[data-slot="phone-sheet"]')).toHaveCount(0);
+  await centred(page.locator("[data-calendar-form]"));
   await audit(page, "calendar-edit-1440", "[data-calendar-form]");
 });

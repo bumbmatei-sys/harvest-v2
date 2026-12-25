@@ -119,11 +119,13 @@ export function publishProblems(post: { title: string; slug: string; body: DocCo
 // ---- Public views ---------------------------------------------------------------------------------------------------------------------------------------
 export type BlogCard = { slug: string; title: string; excerpt: string; publishedAt: string; hasCover: boolean; coverId: string | null; readingMinutes: number };
 export type BlogIndexView = { handle: string; title: string; intro: string | null; page: number; pages: number; total: number; posts: BlogCard[] };
-export type BlogPostView = BlogCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string;
-  blog: { handle: string; title: string }; more: BlogCard[] };
+export type BlogPostView = Omit<BlogCard, "excerpt"> & { excerpt: string; /** The summary someone wrote; null shows none on the page. */ summary: string | null; body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string;
+  blog: { handle: string; title: string }; more: (BlogCard & { writer: string | null })[];
+  /** The writer's name, only with their own yes for articles. */ writer: string | null;
+  /** The public fundraiser of a project the article is linked to. */ closing: { slug: string; title: string; description: string | null } | null };
 export type BlogFeedItem = { slug: string; title: string; excerpt: string; publishedAt: string; updatedAt: string; body: DocContent };
 /** One published post for the link-in-bio "blog" block. */
-export type BlogLatestPost = { handle: string; slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; path: string };
+export type BlogLatestPost = { handle: string; slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; path: string; readingMinutes: number };
 
 // ---- RSS 2.0 --------------------------------------------------------------------------------------------------------------------------------------------
 const xml = (value: string) => value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f￾￿]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
