@@ -138,7 +138,7 @@ export async function hostedCommunity(db: Database, userId: string, slug: string
 }
 export async function myCommunities(db: Database, userId: string) {
   const { joined, invited, applications, managed } = await withUser(db, userId, async (tx) => ({
-    joined: await tx.select({ slug: communities.slug, name: communities.name, role: communityMemberships.role, visibility: communities.visibility }).from(communityMemberships)
+    joined: await tx.select({ slug: communities.slug, name: communities.name, role: communityMemberships.role, visibility: communities.visibility, archivedAt: communities.archivedAt }).from(communityMemberships)
       .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
       .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
       .orderBy(communities.name),

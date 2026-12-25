@@ -434,6 +434,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/communities/[communityId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/communities/[communityId]/applications` | GET | GET |
 | `/api/workspaces/[tenantId]/communities/[communityId]/applications/[applicationId]` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/communities/[communityId]/archive` | POST | POST |
 | `/api/workspaces/[tenantId]/communities/[communityId]/catalog` | PUT | PUT |
 | `/api/workspaces/[tenantId]/communities/[communityId]/catalog/[itemId]` | PUT, DELETE | PUT, DELETE |
 | `/api/workspaces/[tenantId]/communities/[communityId]/categories` | GET, POST | GET, POST |

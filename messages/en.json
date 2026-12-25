@@ -1304,7 +1304,8 @@
     "servingInviteLimited": "Too many invitations today. Try again tomorrow.",
     "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
     "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
-    "ministryClosing": "This ministry is closing."
+    "ministryClosing": "This ministry is closing.",
+    "communityArchived": "This community is archived."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -3746,7 +3747,8 @@
     "memberCount": "{count, plural, one {# member} other {# members}}",
     "newCommunity": "New community",
     "phoneCount": "{count, plural, one {# community} other {# communities}}",
-    "noMatches": "No communities match"
+    "noMatches": "No communities match",
+    "emptyActive": "No active communities"
   },
   "CreateCommunityDialog": {
     "open": "New community",
@@ -4006,7 +4008,8 @@
     "discardTitle": "Discard what you typed?",
     "discardBody": "It could not be saved.",
     "discard": "Discard",
-    "keepEditing": "Keep editing"
+    "keepEditing": "Keep editing",
+    "archive": "Archive"
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -4126,7 +4129,8 @@
     "removeNamed": "Remove {name} from your list",
     "decline": "Decline",
     "declineNamed": "Decline the invitation to {name}",
-    "accept": "Accept"
+    "accept": "Accept",
+    "archived": "Archived"
   },
   "CommunityInvites": {
     "invite": "Invite people",
@@ -4850,7 +4854,8 @@
     "actionsFor": "Actions for {name}",
     "drag": "Drag {name}",
     "everyone": "Everyone",
-    "people": "{count, plural, one {# person} other {# people}}"
+    "people": "{count, plural, one {# person} other {# people}}",
+    "archivedPosting": "This community is archived."
   },
   "CommunityDm": {
     "formerMember": "Former member",
@@ -4921,7 +4926,8 @@
     "sayHiTo": "Say hi to {name}",
     "seeEveryone": "See everyone",
     "you": "You",
-    "cpMeta": "{name} · {time}"
+    "cpMeta": "{name} · {time}",
+    "readOnlyArchived": "This community is archived. You can still read this conversation."
   },
   "Report": {
     "action": "Report",
@@ -5153,7 +5159,8 @@
       "announcement": "{name} posted an announcement",
       "chatMention": "{name} mentioned you in chat",
       "chatReply": "{name} replied in a chat thread",
-      "dm": "You have private messages"
+      "dm": "You have private messages",
+      "archived": "This community is archived"
     },
     "inApp": "In the app",
     "activeSummary": "{active} of {count} are on",
@@ -16695,7 +16702,9 @@
     "listings": "Your listings",
     "created": "Created",
     "purchased": "Purchased",
-    "joined": "Joined"
+    "joined": "Joined",
+    "archived": "Archived",
+    "active": "Active"
   },
   "CheckIn": {
     "tabsLabel": "Roster view",
@@ -18199,7 +18208,8 @@
       "start": "Start a conversation",
       "noneTitle": "No conversations found",
       "noneFound": "Try another name.",
-      "none": "Start one with the plus button."
+      "none": "Start one with the plus button.",
+      "noneClosed": "Nothing here yet."
     },
     "manageCommunity": "Manage community",
     "menuToReview": "Menu, something to review"
@@ -20026,5 +20036,20 @@
     "discardTitle": "Discard this post?",
     "discard": "Discard",
     "keepWriting": "Keep writing"
+  },
+  "CommunityArchive": {
+    "title": "Archive {name}?",
+    "close": "Close",
+    "canRead": "Members can still read it",
+    "noPosting": "Nobody can post or comment",
+    "leaves": "It leaves Discover and your page",
+    "comesBack": "You can bring it back any time",
+    "archive": "Archive community",
+    "cancel": "Cancel",
+    "bringBack": "Bring back",
+    "bringBackNamed": "Bring back {name}",
+    "archivedTitle": "{name} is archived",
+    "open": "Open community",
+    "memberNotice": "This community is archived. You can read it, but nobody can post."
   }
 }

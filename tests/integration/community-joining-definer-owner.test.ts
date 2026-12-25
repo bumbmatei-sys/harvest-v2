@@ -32,7 +32,8 @@ const definers = ["public.community_definer_reset()", "public.community_public(t
   "public.community_notice_actor(uuid,uuid,text,text,boolean,text)",
   // C15b (0042)
   "public.community_email_enqueue(integer)", "public.community_email_claim(integer)", "public.community_email_complete(uuid,text,text)",
-  "public.community_email_prefs_save(text,text)", "public.community_email_unsubscribe(uuid,uuid,text)"];
+  "public.community_email_prefs_save(text,text)", "public.community_email_unsubscribe(uuid,uuid,text)",
+  "public.community_is_archived(uuid,uuid)", "public.community_archived_notice()"];
 const tables = ["communities", "community_memberships", "entitlements", "community_member_profiles", "community_invites", "community_member_invite_links", "community_member_invite_referrals", "community_support_threads", "audit_logs", "workspaces", "discover_listings", "community_applications", "community_categories", "community_files", "community_posts", "community_comments", "community_likes", "community_reports", "community_moderation_actions", "community_warnings", "community_appeals", "community_post_revisions", "community_comment_revisions", "community_notifications", "community_email_deliveries", "workspace_members", "community_channels", "community_channel_members", "community_messages", "community_message_reactions", "community_channel_reads", "community_chat_state", "community_chat_purge_runs", "community_dm_conversations", "community_dm_participants", "community_dm_messages", "community_dm_blocks", "community_dm_report_evidence", "notification_area_preferences"];
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenant: string, open: string, hidden: string;
 let roleCreated = false;

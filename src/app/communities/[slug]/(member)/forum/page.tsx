@@ -1,4 +1,5 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/page.tsx; code written for Harvest, no kit code copied. Centred feed of post cards (max-w-2xl) on a sunken page surface; categories as chips above the feed and the composer card at the top in place of the kit left column; the stories row and right-hand suggestions are not used. */
+import { forumAuthorName } from "@/components/forum/post-card";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { communityPostLink } from "@/lib/site-address";
 import { notFound } from "next/navigation";
@@ -70,7 +71,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
     {context.mutedUntil && <Alert className="mb-4"><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, takesPlace(context.mutedUntil, zone ?? "UTC", zone) as DateTimeFormatOptions) })}</AlertDescription></Alert>}
     {posts.length === 0 ? <Empty icon="forum" title={tp("emptyTitle")} desc={tp("emptyBody")} />
       : posts.map((post) => <PhonePostCard key={post.id} slug={context.slug} menu={menuFor(post)}
-        post={{ id: post.id, title: post.title, excerpt: post.excerpt, authorId: post.authorId, authorName: post.authorName ?? t("unnamed"), pinned: post.pinned, likes: post.likes, liked: post.liked, likesOff: post.likesOff, comments: post.comments,
+        post={{ id: post.id, title: post.title, excerpt: post.excerpt, authorId: post.authorId, authorName: forumAuthorName(t, post.authorId, post.authorName), pinned: post.pinned, likes: post.likes, liked: post.liked, likesOff: post.likesOff, comments: post.comments,
           when: format.relativeTime(post.createdAt, now), category: categoryName(post.categoryId)?.name ?? "" }} />)}
     {(page > 1 || hasMore) && <nav aria-label={tp("pages")} className="cp-between" style={{ marginTop: 6 }}>
       {page > 1 ? <Link href={href({ page: page - 1 })} prefetch={false} className="cp-btn cp-secondary"><Ic name="back" />{tp("newer")}</Link> : <span />}

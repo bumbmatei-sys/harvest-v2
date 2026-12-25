@@ -7,7 +7,8 @@ import { useMoment, useReaderZone } from "@/components/reader-zone";
 import { Ava, Ic } from "@/components/communities/phone/ui";
 import { dmName, type DmConversation } from "@/lib/dm-view";
 
-export function PhoneDmList({ chats, current, blockedIds, onSelect, support, children }: { chats: DmConversation[]; current?: string; blockedIds: ReadonlySet<string>; onSelect: (id: string) => void;
+export function PhoneDmList({ chats, current, blockedIds, onSelect, canStart = false, support, children }: { chats: DmConversation[]; current?: string; blockedIds: ReadonlySet<string>; onSelect: (id: string) => void;
+  /** Whether this person can start a conversation here; the empty list says which. */ canStart?: boolean;
   /** The "Community support" row (members: their conversation with the hosts; hosts: the inbox). */ support?: { title: string; line: string; unread: number; openLabel: string; onOpen: () => void }; children?: React.ReactNode }) {
   const t = useTranslations("CommunityDm"), p = useTranslations("CommunityPhone.messages"), moment = useMoment(), readerZone = useReaderZone();
   const [query, setQuery] = useState("");
@@ -32,7 +33,7 @@ export function PhoneDmList({ chats, current, blockedIds, onSelect, support, chi
         <Ava id="community-support" name={support.title} />
         <span className="cp-grow"><strong>{support.title}</strong><small className="cp-small">{support.line}</small></span>
         {support.unread > 0 && <span className="cp-badge" aria-label={t("unreadCount", { count: support.unread })}>{support.unread > 99 ? t("many") : support.unread}</span>}</button>}
-    </nav> : <div className="cp-card cp-empty"><Ic name="mail" /><h3 className="cp-h3">{p("noneTitle")}</h3><p className="cp-p">{chats.length ? p("noneFound") : p("none")}</p></div>}
+    </nav> : <div className="cp-card cp-empty"><Ic name="mail" /><h3 className="cp-h3">{p("noneTitle")}</h3><p className="cp-p">{chats.length ? p("noneFound") : p(canStart ? "none" : "noneClosed")}</p></div>}
     {children}
   </div>;
 }

@@ -3,7 +3,7 @@
 import { DockCreate } from "@/components/communities/phone/dock-create";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MoreVertical, Plus, Users, Volume2, VolumeX } from "lucide-react";
+import { Archive, ArrowLeft, MoreVertical, Plus, Users, Volume2, VolumeX } from "lucide-react";
 import { PhoneSheet, Row } from "@/components/communities/phone/ui";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -30,17 +30,19 @@ import { MemberProfileSheet, type ProfilePerson } from "./member-profile-sheet";
 import { MessagesSegments, SupportHostMenu, SupportList, supportConversation, useSupport, type SupportThread } from "./support-view";
 
 /** Private messages inside the chat area: the conversation list beside the open conversation (one pane at a time on phones). */
-export function DmLayout({ slug, me, initial, initialConversation, members, hidden = [], host }: {
+export function DmLayout({ slug, me, initial, initialConversation, members, hidden = [], host, archived = false }: {
   slug: string;
   me: string;
   initial: DmListData;
   initialConversation?: string;
+  /** The community is archived: conversations are read-only. */
+  archived?: boolean;
   members: DirectoryMember[];
   hidden?: HiddenChatMember[];
   /** Owners and admins can always start a conversation; members only while the community allows it. */
   host: boolean;
 }) {
-  const t = useTranslations("CommunityDm");
+  const t = useTranslations("CommunityDm"), tArchive = useTranslations("CommunityArchive");
   const base = `/api/communities/${slug}/chat/dms`;
   const [data, setData] = useState(initial);
   const [selected, setSelected] = useState(initialConversation);
@@ -75,7 +77,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   const conversation = selected ? sorted.find(item => item.id === selected) : undefined;
   const blockedIds = new Set(data.blockedUserIds);
   // Only owners and admins may always start; the community setting decides for everyone else. Neither depends on the other person.
-  const canStart = host || data.policy === "members";
+  const canStart = !archived && (host || data.policy === "members");
   // Phones (Harvest Mobile M13, Eden 23): People you can message, from the same people search the new message screen uses. Desktop does not ask.
   useEffect(() => {
     if (desktop || !canStart) return;
@@ -161,6 +163,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
       </div>
       <div className={cn(chrome && "max-lg:hidden")}><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
       {support.available && <div className="max-lg:hidden"><MessagesSegments value={view} onChange={setView} supportUnread={support.unread} /></div>}
+      {archived && <Alert className="mx-4 mt-3 mb-1 w-auto" data-community-archived=""><Archive aria-hidden="true" /><AlertDescription>{tArchive("memberNotice")}</AlertDescription></Alert>}
       {/* Phones: beside the community's dock; not while a conversation fills the screen. */}
       {canStart && !showMobilePane && view !== "support" && <DockCreate label={t("newMessage")} onClick={() => compose()} data-dm-new=""><Plus aria-hidden="true" /></DockCreate>}
       {error && !conversation && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -169,7 +172,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
         <button type="button" className="cp cp-btn cp-link lg:hidden" style={{ justifyContent: "flex-start", padding: "0 16px" }} onClick={() => setView("chats")}>{tPhone("backToMessages")}</button>
         <SupportList support={support} current={supportId} people={directory} me={me} onSelect={selectSupport} /></>
         : <>
-          <PhoneDmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select}
+          <PhoneDmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} canStart={canStart}
             support={support.available ? { title: tPhone("support"), line: support.host ? tPhone("supportHost", { count: support.unread }) : support.mine ? tSupport(support.mine.status === "closed" ? "closedShort" : "withHosts") : tSupport("memberEmpty"), unread: support.unread, openLabel: tSupport("open"),
               onOpen: () => { setView("support"); if (!support.host && support.mine) selectSupport(support.mine); } } : undefined}>{peopleList}</PhoneDmList>
           <div className="flex min-h-0 flex-1 flex-col max-lg:hidden">{sorted.length ? <DmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} actions={{ onMute: mute, onHide: item => void hide(item) }} />
@@ -218,7 +221,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
         </PhoneSheet>
         {!online && <Alert className="m-2 w-auto"><AlertDescription>{t("offline")}</AlertDescription></Alert>}
         {error && <Alert role="alert" variant="destructive" className="m-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
-        <DmPane key={conversation.id} slug={slug} me={me} conversation={conversation} policy={data.policy} blocked={blocked} online={online} focused={focused}
+        <DmPane key={conversation.id} slug={slug} me={me} conversation={archived ? { ...conversation, canSend: false } : conversation} archived={archived} policy={data.policy} blocked={blocked} online={online} focused={focused}
           draft={drafts[conversation.id] ?? emptyChatDraft} setDraft={draft => setDrafts(current => ({ ...current, [conversation.id]: draft }))}
           onRead={refreshList} onUnblock={() => unblock(conversation)}
           afterReport={conversation.otherId && !blocked ? close => <Button variant="outline" className="min-h-11" onClick={() => { close(); setConfirmBlock(true); }}>{t("blockThisPerson")}</Button> : undefined} />

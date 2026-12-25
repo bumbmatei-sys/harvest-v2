@@ -1879,6 +1879,9 @@ export const communities = pgTable("communities", {
   name: text("name").notNull(),
   tagline: text("tagline"),
   status: text("status", { enum: communityStatuses }).notNull().default("draft"),
+  /** Set while the owner has archived it: members read, nobody writes or joins; it is hidden from outside and this keeps the visibility to bring back (0344). */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  archivedVisibility: text("archived_visibility", { enum: communityVisibilities }),
   visibility: text("visibility", { enum: communityVisibilities }).notNull().default("hidden"),
   pricing: text("pricing", { enum: communityPricings }).notNull().default("free"),
   allowOpen: boolean("allow_open").notNull().default(false),
@@ -2431,7 +2434,7 @@ export const communityNotifications = pgTable("community_notifications", {
   index("community_notifications_inbox_idx").on(t.recipientId, t.communityId, t.readAt, t.createdAt.desc()),
   uniqueIndex("community_notifications_like_group_idx").on(t.recipientId, t.communityId, t.targetType, t.targetId, t.inApp).where(sql`${t.kind} = 'like' and ${t.readAt} is null`),
   uniqueIndex("community_notifications_queue_group_idx").on(t.recipientId, t.communityId, t.inApp).where(sql`${t.kind} = 'host_queue' and ${t.readAt} is null`),
-  check("community_notification_kind", sql`${t.kind} in ('reply', 'thread_reply', 'like', 'application', 'warning', 'held_decision', 'appeal_decision', 'host_queue', 'chat_mention', 'chat_reply', 'dm', 'live')`),
+  check("community_notification_kind", sql`${t.kind} in ('reply', 'thread_reply', 'like', 'application', 'warning', 'held_decision', 'appeal_decision', 'host_queue', 'chat_mention', 'chat_reply', 'dm', 'live', 'archived')`),
   check("community_notification_target", sql`${t.targetType} in ('post', 'comment', 'application', 'warning', 'appeal', 'community', 'message', 'dm_conversation', 'channel', 'live') and length(${t.targetId}) between 1 and 200`),
   check("community_notification_count", sql`${t.actorCount} >= 1`)]);
 
