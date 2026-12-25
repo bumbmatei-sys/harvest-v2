@@ -93,7 +93,7 @@ export function LivestreamHome({ tenantId, communities, events }: { tenantId: st
       </li>)}</ul>
     </section>}
 
-    {events.length > 0 && again.length === 0 && <section aria-label={t("watchAgain")} data-live-no-past=""><EmptyState icon={Radio} illustration="emptyList" size="compact" headingLevel={2} title={t("pastEmpty")} /></section>}
+    {events.length > 0 && again.length === 0 && <section aria-label={t("watchAgain")} data-live-no-past=""><EmptyState icon={Radio} illustration="emptyLive" size="compact" headingLevel={2} title={t("pastEmpty")} /></section>}
 
     {again.length > 0 && <section aria-labelledby="live-again" className="flex flex-col gap-2">
       <h2 id="live-again" className="px-1 text-sm font-semibold">{t("watchAgain")}</h2>
@@ -110,7 +110,7 @@ export function LivestreamHome({ tenantId, communities, events }: { tenantId: st
     </section>}
 
     {events.length === 0 && <div className="flex flex-col items-center gap-3" data-live-empty="">
-      <EmptyState icon={Radio} illustration="emptyList" headingLevel={2} title={t("empty")} />
+      <EmptyState icon={Radio} illustration="emptyLive" headingLevel={2} title={t("empty")} />
       <Button type="button" data-round="" className={builderMainButton + " max-w-xs"} onClick={start}>{t("new")}</Button>
     </div>}
 

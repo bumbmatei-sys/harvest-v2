@@ -7,6 +7,7 @@ import { audit, failureCode, invalid, loadAccount, parse, providerAccess, provid
 import type { RemoteAudience, RemoteCampaign, RemoteConversionDestination, RemoteHealth, RemoteLeadForm } from "./contract";
 import { AdsProviderError } from "./port";
 import type { AdsDeps } from "./registry";
+import { withTenant } from "../tenancy";
 
 const MAX_TREE_PAGES = 20;
 const jsonLimited = (value: unknown, max = 16_000) => { const v = value && typeof value === "object" ? value as Record<string, unknown> : {}; return JSON.stringify(v).length <= max ? v : {}; };
@@ -227,3 +228,9 @@ export async function listConversionDestinations(db: Database, user: string, wor
   return withAds(db, user, workspace, deps, async (tx, tenant) => ({ destinations: await tx.select().from(adsConversionDestinations).where(and(eq(adsConversionDestinations.tenantId, tenant), eq(adsConversionDestinations.adAccountId, recordId(adAccountId)))) }));
 }
 void adsLeads;
+
+/** Whether any ad account is linked yet: the page needs it before the browser has read the list, so a phone draws the right header from the start. */
+export function hasAdAccounts(db: Database, user: string, workspace: string) {
+  return withTenant(db, user, recordId(workspace), "ads:manage", async (tx, tenant) =>
+    (await tx.select({ id: adsAccounts.id }).from(adsAccounts).where(eq(adsAccounts.tenantId, tenant)).limit(1)).length > 0);
+}
