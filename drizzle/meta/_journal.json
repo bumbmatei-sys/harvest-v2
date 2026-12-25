@@ -2416,6 +2416,13 @@
       "when": 1798219411614,
       "tag": "0376_newsletter_unsubscribe_page",
       "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1798219412614,
+      "tag": "0377_community_public_cover",
+      "breakpoints": true
     }
   ]
 }
