@@ -13,3 +13,5 @@ Approved by the founder on 25 December 2026 ("Yes, I approve the log-in emails a
 - All texts in the message files, in the person's language.
 - The help address and the site address come from the settings, so they follow the move to the new domain.
 - Invitations: the days come from the real rule. Real delivery stays off; "Copy link" stays until the founder says yes.
+- `changed` goes to the old address, with the help address and without a sign-in link.
+- Sign-in codes stay out of saved copies and logs at the mail provider, as far as its settings allow; what can't be switched off is written down in the setup notes.

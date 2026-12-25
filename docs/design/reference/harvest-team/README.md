@@ -12,14 +12,15 @@ Phone: `setup`, `lock`, `home`, `team`, `add`, `person`, `mins`, `min`, `hist`. 
 | Admin | review, hide and restore, publish What's new and Known issues, answer problems |
 | Helper | answer problems, look at reviews; changes nothing else |
 
-- Today's `reviewer` becomes Helper, `admin` stays. There is always at least one owner; the last one can't leave or be removed. The first owner is set only by the operations script, never from a screen.
+- Today's `reviewer` becomes Helper and `admin` stays. On purpose, a Helper no longer approves or rejects listings or closes reports, as a reviewer does today; that is for Admins and the Owner. Verifying churches stays with Admins and the Owner. There is always at least one owner; the last one can't leave or be removed. The first owner is set only by the operations script, never from a screen.
 - Every right is checked on the server and in the database. A role shown on a screen grants nothing.
 
 ## Getting in
 - Normal sign-in, then a second check: a passkey (Face ID, fingerprint, security key) or a code from an authenticator app. Never a code by email.
 - First time: set it up before anything else opens. At setup, ten recovery codes are shown once and stored only as keyed hashes. Each works once.
-- The second check counts for 12 hours on that device and session; hiding, restoring and team changes need one from the last 15 minutes.
-- An owner can reset a member's second check. Resetting an owner's needs the operations script.
+- The second check counts for 12 hours on that device and session, for the lists only. Opening a report, a picture or a ministry, and every change, need one from the last 15 minutes. That keeps today's 15-minute rule for everything about a person or a ministry.
+- The second check is bound to the session in the database, so the functions behind the screens can check it too, not only the web layer. Wrong codes are limited; an authenticator code works once.
+- An owner can reset a member's second check, never their own. Resetting an owner's needs the operations script.
 - Without staff rights every address answers like an unknown page. Nothing in the app links to it for others.
 - A team member uses an account of their own for this. The area works for any account; the setup screen advises nothing.
 
@@ -28,7 +29,11 @@ Phone: `setup`, `lock`, `home`, `team`, `add`, `person`, `mins`, `min`, `hist`. 
 - Numbers on Home are counts of ministries by plan, nothing about persons.
 
 ## Also
-- Every action and every opened report is in History: who, what, when. Nobody can change or delete it; it follows the retention rules for staff audit.
-- Invitations: by link to copy, 7 days, for one address, used once. No email until real sending is allowed.
-- The existing review pages (Discover, communities, giving, reading plans, churches, directory) move into this frame, with the same rules as today.
+- Every action and every opened report is in History: who, what, when. Nobody can change or delete it; it is kept 12 months, today's rule for staff audit.
+- Invitations: by link to copy, 7 days, only for that verified address, used once. A new member can do nothing before the second check is set up. No email until real sending is allowed.
+- The existing review pages (Discover, communities, giving, reading plans, churches, directory) move into this frame, with the rules above.
 - "Continue with Face ID" says what the device really offers; "Use a passkey" where that isn't known.
+- Nobody changes their own role. Removing someone, changing a role and resetting a second check end that person's open staff sessions at once. Invitations, role changes, removals and resets tell all owners in the app.
+- "At least one owner" is held under a lock, so two owners can't remove each other at the same moment. An owner who is the last one can't delete their account before naming another.
+- Searching ministries is logged and limited; there is no export.
+- The decision behind this is `docs/decisions/2026-12-25-harvest-team-area.md`.
