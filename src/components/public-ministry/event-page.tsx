@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { CalmCoverVariant } from "@/components/cards/calm-cover";
 import { CoverArt, VisitorEvent } from "@/components/events/visitor-event";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { useAppBase } from "@/components/public-ministry/app-base";
 import { PublicRsvp, type Answer } from "@/components/public-ministry/public-rsvp";
 import { calendarText, calendarTimestamp } from "@/lib/event-calendar";
 import { mapsHref } from "@/lib/link-in-bio";
@@ -22,7 +23,7 @@ function calendarFile(event: PublicEvent, url: string, place: string | null) {
 }
 
 export function EventPage({ model, event, coverUrl, landscape, ended }: { model: PublicMinistryModel; event: PublicEvent; /** The event's own picture under our address, when it may be shown. */ coverUrl: string | null; /** Which drawn landscape stands in without one. */ landscape?: CalmCoverVariant; ended: boolean }) {
-  const t = useTranslations("PublicMinistry"), words = useTranslations("PublicEvent"), locale = useLocale(), [broken, setBroken] = useState(false);
+  const t = useTranslations("PublicMinistry"), words = useTranslations("PublicEvent"), locale = useLocale(), app = useAppBase(), [broken, setBroken] = useState(false);
   const [answer, setAnswer] = useState<Answer | null>(null), [changing, setChanging] = useState(false);
   const answered = !ended && answer !== null && !changing;
   const base = `/@${encodeURIComponent(model.handle)}`, path = `${base}/events/${encodeURIComponent(event.slug)}`, url = `${model.shareUrl}/events/${encodeURIComponent(event.slug)}`;
@@ -61,7 +62,7 @@ export function EventPage({ model, event, coverUrl, landscape, ended }: { model:
           href: date.cancelled ? undefined : `${base}/events/${encodeURIComponent(date.slug)}` }))}>
         {event.going !== null && <p className="text-xs text-muted-foreground">{t("goingOf", { going: event.going, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</p>}
         {ended ? <p className="text-sm text-muted-foreground">{t("eventEnded")}</p>
-          : <PublicRsvp handle={model.handle} slug={event.slug} waitlist={Boolean(event.waitlist) && event.capacity !== null} full={Boolean(event.full)} online={event.online} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`} repeats={(event.dates?.filter((date) => !date.cancelled).length ?? 0) > 1} dock changing={changing} calendar={calendar}
+          : <PublicRsvp handle={model.handle} slug={event.slug} waitlist={Boolean(event.waitlist) && event.capacity !== null} full={Boolean(event.full)} online={event.online} signedIn={model.signedIn} signInHref={`${app}/sign-in?next=${encodeURIComponent(path)}`} repeats={(event.dates?.filter((date) => !date.cancelled).length ?? 0) > 1} dock changing={changing} calendar={calendar}
             onAnswer={(next, chosen) => { setAnswer(next); if (chosen) setChanging(false); }} />}
       </VisitorEvent>
     </main>

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { CalendarDays, ClipboardList, ExternalLink, Link2, Play, Users } from "lucide-react";
 import { CardRow, CardRows, RowIcon } from "@/components/cards/rows";
 import { Button } from "@/components/ui/button";
+import { useAppBase } from "@/components/public-ministry/app-base";
 import { HostedSignup } from "@/components/newsletter/hosted-signup";
 import { SwipeTabs } from "@/components/swipe-tabs";
 import { bioIconComponents } from "@/components/link-in-bio/bio-icons";
@@ -57,6 +58,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   const report = useTranslations("WaysToGive.report");
   const t = useTranslations("LinkInBio.public"), tn = useTranslations("LinkInBio");
   const [tab, setTab] = useState(view.tabs[0]?.id ?? "home");
+  const app = useAppBase();
   const tabName = (x: BioView["tabs"][number]) => x.label || (isLegacyTabId(x.id) ? tn(`tabs.${x.id}`) : "");
   const active = view.tabs.some((x) => x.id === tab) ? tab : (view.tabs[0]?.id ?? "home");
   const Body = preview ? "div" : "main", Title = preview ? "h2" : "h1";
@@ -78,9 +80,9 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
     if (item.type === "event") return <CardRow key={item.id} extra={extra} level={2} lead={<RowIcon icon={CalendarDays} tone="orange" />}
       title={<>{item.title}{opens}</>} line={<><span className="sr-only">{t("eventLabel")} </span>{item.when}</>} link={{ href: item.url, ...away, ...counted }} />;
     if (item.type === "form") return <CardRow key={item.id} extra={extra} level={2} lead={<RowIcon icon={ClipboardList} tone="green" />}
-      title={item.title} link={{ href: `/f/${item.slug}`, ...counted }} />;
+      title={item.title} link={{ href: `${app}/f/${item.slug}`, ...counted }} />;
     if (item.type === "community") return <CardRow key={item.id} extra={extra} level={2} lead={<RowIcon icon={Users} tone="violet" />}
-      title={<><span className="sr-only">{t("communityLabel")} </span>{item.name}</>} line={item.tagline} link={{ href: `/communities/${item.slug}`, ...counted }} />;
+      title={<><span className="sr-only">{t("communityLabel")} </span>{item.name}</>} line={item.tagline} link={{ href: `${app}/communities/${item.slug}`, ...counted }} />;
     return null;
   }
   const open = (id: string) => preview ? inert.onClick : () => beacon(handle, id);
@@ -88,7 +90,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
     switch (item.type) {
       case "event": return <FeatureCard seed={item.id} level={2} title={<>{item.title}<span className="sr-only"> {t("openLink")}</span></>} note={<><span className="sr-only">{t("eventLabel")} </span>{item.when}</>}
         link={{ href: item.url, target: "_blank", rel: "nofollow noopener noreferrer ugc", ...inert, onClick: open(item.id) }} />;
-      case "newsletter": return preview ? <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{t("newsletterPlaceholder")}</div> : <HostedSignup slug={item.slug} />;
+      case "newsletter": return preview ? <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{t("newsletterPlaceholder")}</div> : <HostedSignup slug={item.slug} endpoint={app ? `/@${encodeURIComponent(handle)}/signup/${encodeURIComponent(item.slug)}` : undefined} />;
       case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} />;
       case "giving": return <div data-form-look="" data-accent-action="" data-bio-giving=""><WaysToGive methods={item.methods} look={item.look} title={item.title} ministryName={view.ministryName} inert={preview} /></div>;
       case "catalog": return <BioCatalog title={item.title} items={item.items} preview={preview} onOpen={open(item.id)} />;
@@ -118,9 +120,10 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   }
   const panel = (blocks: BioViewBlock[]) => {
     const shown = runs(blocks.filter((item) => !moved.has(item.id)), feature);
+    // A wide block spans the two columns only when there are two: alone, spanning would make a second column whose rows stretch it without end.
     return <ColumnFlow className={cn("grid gap-4", shown.length > 1 && "@5xl:grid-cols-2 @5xl:items-start")}>
       {shown.map((item) => Array.isArray(item) ? <div key={item[0].id} className="min-w-0"><CardRows>{item.map(row)}</CardRows></div>
-        : <div key={item.id} className={cn("min-w-0", wideTypes.has(item.type) && "@5xl:col-span-2")} data-bio-block={item.id} data-wide={wideTypes.has(item.type) ? "" : undefined}>{block(item)}</div>)}
+        : <div key={item.id} className={cn("min-w-0", shown.length > 1 && wideTypes.has(item.type) && "@5xl:col-span-2")} data-bio-block={item.id} data-wide={wideTypes.has(item.type) ? "" : undefined}>{block(item)}</div>)}
     </ColumnFlow>;
   };
 
