@@ -241,9 +241,10 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const audienceName = [...lists.filter((l) => draft.listIds.includes(l.id)), ...groups.filter((g) => draft.segmentIds.includes(g.id))].map((x) => x.name).join(", ") || r("noAudience");
   const counted = !draft.listIds.length ? undefined : estimate ? r("people", { count: estimate.eligible }) : r("counting");
   const back = `/workspaces/${tenantId}/newsletter/campaigns`;
+  const blank = campaign.version === 1 && draft.doc.blocks.length <= 3 && draft.doc.blocks.every((block) => block.type === "header" || block.type === "text" || block.type === "footer");
   const statusLine = locked ? <span data-save-status="locked" className={missed ? "font-semibold text-destructive" : undefined}>{t(`status.${missed ? "missed" : dispatch.state}` as "status.draft")}</span>
     // A new newsletter says nothing about saving until the first change.
-    : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{campaign.version === 1 && !history.past.length && (shown === "saving" || shown === "saved") ? null : status}</span>;
+    : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{blank && !history.past.length && (shown === "saving" || shown === "saved") ? null : status}</span>;
 
   const panelProps = { tenantId, campaignId: campaign.id, campaignName: draft.name, senders, listIds: draft.listIds, segmentIds: draft.segmentIds, senderId: draft.senderId,
     replyToId: draft.replyToId, noSubject, checks, when, timeZone, dispatch, onDispatch: changeDispatch, testResult, onSendTest: sendTest, beforeReview,
@@ -284,7 +285,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const simple = typeof panel === "string" && panel !== "templates" && panel !== "reader" && panel !== "sender" ? panel : null;
 
   return <div data-newsletter-editor data-builder-screen={phone ? "" : undefined} className={cn("min-w-0", phone ? "flex flex-col gap-3 pb-28" : "flex flex-col gap-4")} data-editable={!locked}>
-    {phone ? <BuilderHeader title={r("title")} savedNote="" status={statusLine} backHref={back} menu={menu} />
+    {phone ? <BuilderHeader title={draft.name || d("name")} savedNote="" status={statusLine} backHref={back} menu={menu} />
       : <header className="flex items-center gap-3">
         <PhoneRoundButton asChild label={e("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
         <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="text-[13px] text-muted-foreground has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
@@ -298,7 +299,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         {!locked && <Button type="button" className="min-h-11 rounded-full px-6" onClick={() => setPanel("send")} data-next>{r("next")}</Button>}
       </header>}
     {notices}
-    {!locked && !history.past.length && campaign.version === 1 && draft.doc.blocks.every((block) => block.type === "header" || block.type === "text" || block.type === "footer") && draft.doc.blocks.length <= 3
+    {!locked && !history.past.length && blank
       && <div className={card} data-start-template=""><EditorRow id="start-template" icon={LayoutTemplate} tone="teal" title={r("startWithTemplate")} onClick={() => setPanel("templates")} /></div>}
     {phone ? <>{rows}{canvas}
       {!locked && <div data-density="comfortable" className="fixed inset-x-0 bottom-0 z-20 flex gap-3 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
@@ -340,7 +341,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
       {part && <PhoneSheetContent fit title={types(part.type)} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer="part">
         <div className={cn("flex flex-col gap-3 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
           <BlockSettings block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} />
-          <Button type="button" className="min-h-12 rounded-full" onClick={closePanel} data-part-done="">{r("partDone")}</Button>
+          <Button type="button" className="min-h-12 rounded-full bg-[var(--hv-blue)] text-primary-foreground hover:bg-[var(--hv-blue)]/90" onClick={closePanel} data-part-done="">{r("partDone")}</Button>
         </div></PhoneSheetContent>}
     </PhoneSheet>
 

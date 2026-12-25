@@ -10283,7 +10283,7 @@
       "style": "Layout",
       "row": "Item {number}",
       "removeRow": "Remove item {number}",
-      "addRow": "Add item",
+      "addRow": "Add row",
       "side": "Image side",
       "align": "Alignment",
       "size": "Size",

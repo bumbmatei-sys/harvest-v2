@@ -96,9 +96,9 @@ export function BlockSettings({ block, onChange, tenantId, suggestions }: { bloc
   const layout = block.type === "hero" && <div className="space-y-2"><span id={`${uid}-layout`} className="text-sm font-medium">{t("style")}</span>
     <ToggleGroup type="single" aria-labelledby={`${uid}-layout`} value={layoutOf(block)} spacing={1} className="grid w-full grid-cols-5 items-start"
       onValueChange={(v) => { const found = layouts.find(([name]) => name === v); if (found) onChange(found[1]); }}>
-      {layouts.map(([name]) => <ToggleGroupItem key={name} value={name} data-layout={name} className="h-auto min-h-11 w-full min-w-0 flex-col gap-1 rounded-2xl border-2 border-transparent p-0.5 text-xs font-normal data-[state=on]:border-primary data-[state=on]:bg-transparent">
+      {layouts.map(([name]) => <ToggleGroupItem key={name} value={name} data-layout={name} className="h-auto! min-h-11 w-full min-w-0 flex-col justify-start gap-1 rounded-2xl border-2 border-transparent p-0.5 text-xs font-normal data-[state=on]:border-[var(--hv-blue)] data-[state=on]:bg-transparent">
         <LayoutPicture name={name} picture={block.fileId ? `/api/files/public/${tenantId}/${block.fileId}` : block.imageUrl || `/email/${block.art ?? "wheat"}.jpg`} />
-        <span className="w-full truncate">{t(`layouts.${name}`)}</span></ToggleGroupItem>)}
+        <span className="w-full text-center leading-tight whitespace-normal">{t(`layouts.${name}`)}</span></ToggleGroupItem>)}
     </ToggleGroup></div>;
   const shownFields = fields.flatMap((one) => one[0] === "buttonLabel" && hasSwitch ? [buttonSwitch, field(one)] : [field(one)]);
   const rows = part.rows, items = (record.items ?? []) as unknown[];
