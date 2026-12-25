@@ -89,10 +89,17 @@ test("a manager shows a livestream on the public page and a visitor is sent to t
   await card.getByRole("link", { name: "Sunday service" }).click();
   await expect(pub).toHaveURL(new RegExp(`/communities/${slug}$`), { timeout: 120_000 });
   await visitor.close();
-  // The community loses its public page: the stored yes is kept, and the screen says why it shows as off.
-  const shut = await (await page.request.get(`${api}/communities/${community.id}`)).json() as { version: number };
-  await send("post", `${api}/communities/${community.id}/publish`, { version: shut.version, published: false });
+  // The community made private: the stored yes still shows, can be taken back, and then the switch is off and grey.
+  const now2 = await (await page.request.get(`${api}/communities/${community.id}`)).json() as { version: number };
+  await send("patch", `${api}/communities/${community.id}`, { version: now2.version, visibility: "hidden" });
   await page.goto(`/workspaces/${tenant}/livestream/${stream.id}?community=${slug}`);
-  await expect(row).toContainText("On, but the community is not public");
+  await expect(row).toContainText("This community has no public page");
+  await expect(row.getByRole("switch")).toBeChecked();
+  await row.getByRole("switch").click();
+  await look(page, "setup-private");
+  await page.locator("[data-live-save]").click();
+  await expect(page).toHaveURL(new RegExp("/livestream$"), { timeout: 120_000 });
+  await page.goto(`/workspaces/${tenant}/livestream/${stream.id}?community=${slug}`);
+  await expect(row.getByRole("switch")).not.toBeChecked();
   await expect(row.getByRole("switch")).toBeDisabled();
 });
