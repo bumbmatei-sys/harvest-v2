@@ -30,6 +30,13 @@ test("the newsletter list on a phone, a tablet and a computer, light and dark", 
     await expect(rows).toHaveCount(3);
     // Beside the search from 768px, with a chip for each state; a phone keeps All and its filter in More.
     const sent = page.getByRole("button", { name: "Sent", exact: true }).filter({ visible: true });
+    // A tablet has one header, with Back and More, over the bottom bar.
+    if (width === 820) {
+      const header = page.locator("[data-shell-header]");
+      await expect(header.locator("[data-phone-back]")).toBeVisible();
+      await expect(header.locator("[data-campaigns-sort]")).toBeVisible();
+      await expect(page.locator("[data-phone-dock]").filter({ visible: true }).first()).toBeVisible();
+    }
     if (width === 390) await expect(sent).toHaveCount(0);
     else {
       const search = (await page.getByRole("searchbox").filter({ visible: true }).boundingBox())!, chip = (await sent.boundingBox())!;

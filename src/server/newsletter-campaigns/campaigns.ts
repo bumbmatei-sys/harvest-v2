@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { checkCapacity } from "../plans";
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
 import { newsletterCampaigns as campaigns, newsletterCampaignRevisions as revisions, newsletterCampaignLists as lists,
@@ -283,12 +283,12 @@ export function testCampaignToSink(db: Database, actor: string, workspace: strin
 }
 
 /** What the campaign list shows beside each name: when its recipients were chosen and the names of the lists it goes to (at its current revision). */
-export function campaignListDetails(db: Database, actor: string, workspace: string) {
+export function campaignListDetails(db: Database, actor: string, workspace: string, ids: readonly string[]) {
   return withNewsletter(db, actor, workspace, "newsletter:campaigns", async (tx, tenant) => {
     const rows = await tx.select({ id: campaigns.id, frozenAt: campaigns.frozenAt, list: newsletterLists.name }).from(campaigns)
       .leftJoin(lists, and(eq(lists.tenantId, campaigns.tenantId), eq(lists.campaignId, campaigns.id), eq(lists.revision, campaigns.revision)))
       .leftJoin(newsletterLists, and(eq(newsletterLists.tenantId, lists.tenantId), eq(newsletterLists.id, lists.listId)))
-      .where(eq(campaigns.tenantId, tenant)).orderBy(asc(newsletterLists.name));
+      .where(and(eq(campaigns.tenantId, tenant), inArray(campaigns.id, [...ids]))).orderBy(asc(newsletterLists.name));
     const details = new Map<string, { frozenAt: Date | null; lists: string[] }>();
     for (const row of rows) {
       const own = details.get(row.id) ?? { frozenAt: row.frozenAt, lists: [] };

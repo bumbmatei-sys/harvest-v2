@@ -60,7 +60,7 @@ test("automations: create, build steps, activate and pause, see people and their
     expect(campaigns).toBeGreaterThanOrEqual(0);
     expect(hrefs[campaigns + 1]).toBe(`/workspaces/${tenant}/newsletter/automations`);
     await expect(sidebar.getByRole("link", { name: "Automations", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(sidebar.getByRole("link", { name: "Campaigns", exact: true })).not.toHaveAttribute("aria-current", "page");
+    await expect(sidebar.getByRole("link", { name: "Newsletter", exact: true })).not.toHaveAttribute("aria-current", "page");
     }
   }
 

@@ -19,6 +19,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { phoneFormDialog } from "@/lib/phone-form";
@@ -124,14 +125,17 @@ export function CampaignsList({ timeZone, tenantId, ministryName, campaigns, bra
     {/* With nothing to list, the phone's empty state is in the server's page too, so it is there from the first paint. */}
     {campaigns.length === 0 && (!hydrated || phoneList) && <div className="hidden pt-7 phone-list:block" data-newsletter-empty=""><EmptyState icon={Search} illustration="emptyList" title={t("emptyTitle")}
       action={<Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>} /></div>}
-    {phone && campaigns.length > 0 && <div className={unified && tool.chips.length === 0 ? "hidden pt-7 phone-list:block" : "hidden phone-list:block"}>{rows.length ? unified ? (
+    {phone && campaigns.length > 0 && <div className="hidden phone-list:block">{rows.length ? unified ? (
       list({ "data-newsletter-phone-rows": "" })
     ) : <PhoneItemList label={t("heading")} items={phoneItems} />
       : phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} />}</div>}
     <div className="min-w-0 space-y-8 phone-list:hidden">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
-      <div className="flex items-center gap-2">
+      {/* On a tablet the bar above carries back, the title and this menu; from 1024px the title stands here with the one main button. */}
+      {fromTablet && phone && <ShellHeaderPortal><div className="ms-auto flex shrink-0"><DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-campaigns-sort=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">{sortItems}</DropdownMenuContent></DropdownMenu></div></ShellHeaderPortal>}
+      <div className="flex items-center gap-2 max-lg:hidden">
         <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="secondary" size="icon" data-round="" data-campaigns-sort="" className="size-11 rounded-full" aria-label={tp("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">{sortItems}</DropdownMenuContent></DropdownMenu>
         <Button type="button" data-round="" className="min-h-11 rounded-full px-5" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>
@@ -141,7 +145,7 @@ export function CampaignsList({ timeZone, tenantId, ministryName, campaigns, bra
     {campaigns.length === 0 && templates}
     <section className="space-y-4">
       {campaigns.length > 0 && <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-xs"><Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <div className="relative w-full max-w-xs max-lg:min-w-52 max-lg:max-w-none max-lg:flex-1"><Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input className="min-h-11 rounded-full ps-10 shadow-soft" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
         <ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={stateChips} />
       </div>}

@@ -78,7 +78,7 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   const rows = page.locator("[data-campaign-row]");
   const campaignsReady = async () => { await expect(rows).toHaveCount(2); };
   await campaignsReady();
-  await expect(page.locator("[data-phone-count]")).toHaveText("2 campaigns");
+  await expect(page.locator("[data-phone-count]")).toHaveText("2 newsletters");
   await expect(page.locator("#nl-templates")).toBeHidden();
   await checkPhone(page, "newsletter-campaigns", campaignsReady);
   await filterWith(page, "Sent");

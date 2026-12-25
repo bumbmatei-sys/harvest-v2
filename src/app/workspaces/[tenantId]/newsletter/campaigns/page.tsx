@@ -29,7 +29,8 @@ export default async function CampaignsPage({ params }: { params: Promise<{ tena
   const workspace = await getWorkspace(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace) return <AccessState />;
   if (!can(workspace.role, "newsletter:campaigns")) return <Alert><AlertDescription>{t("viewOnly")}</AlertDescription></Alert>;
-  const [page, kit, details] = await Promise.all([listCampaigns(db, session.user.id, tenantId, { limit: 100 }), getBrandKit(db, session.user.id, tenantId), campaignListDetails(db, session.user.id, tenantId)]);
+  const [page, kit] = await Promise.all([listCampaigns(db, session.user.id, tenantId, { limit: 100 }), getBrandKit(db, session.user.id, tenantId)]);
+  const details = await campaignListDetails(db, session.user.id, tenantId, page.items.map((c) => c.id));
   const campaigns = page.items.map((c) => ({ id: c.id, name: c.name, state: newsletterMissed(c.state, c.scheduledAt) ? "missed" : c.state, scheduledAt: c.scheduledAt ? c.scheduledAt.toISOString() : null,
     sentAt: details.get(c.id)?.frozenAt?.toISOString() ?? null, lists: details.get(c.id)?.lists ?? [] }));
   return <CampaignsList timeZone={timeZoneOrDefault(workspace.timeZone)} tenantId={tenantId} ministryName={workspace.name} campaigns={campaigns} brand={kit.kit} />;

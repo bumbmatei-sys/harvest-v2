@@ -89,7 +89,7 @@ export function ToolRows({ app, label, rows, className, ...props }: { app: strin
           {row.wide?.media ? <><span className="contents md:hidden">{row.media ?? <AppTile app={tile} className="size-6 rounded-[7px] [&>svg]:size-[15px]" />}</span><span aria-hidden="true" className="size-14 shrink-0 overflow-hidden rounded-xl max-md:hidden">{row.wide.media}</span></>
             : row.media ?? <AppTile app={tile} className="size-6 rounded-[7px] [&>svg]:size-[15px]" />}
           <ItemContent className="min-w-0 flex-1 gap-[3px]">
-            <ItemTitle className="w-full min-w-0 flex-nowrap text-sm leading-[1.4] font-medium">{title}</ItemTitle>
+            <ItemTitle className={cn("w-full min-w-0 flex-nowrap text-sm leading-[1.4] font-medium", row.wide && "md:text-[15px] md:font-semibold")}>{title}</ItemTitle>
             {row.wide?.subtitle && <ItemDescription className="line-clamp-1 text-xs leading-[1.4] max-md:hidden">{row.wide.subtitle}</ItemDescription>}
             {parts.length > 0 && <ItemDescription className={cn("line-clamp-1 text-xs leading-[1.4]", row.wide && "md:hidden")}>
               {parts.map((part, index) => <span key={index}>{index > 0 && separator}{part}</span>)}

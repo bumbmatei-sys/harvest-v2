@@ -19,7 +19,7 @@ export function TemplatePicker({ brand, ministryName, onPick, busy = false }: { 
     {items.map((item) => <li key={item.id} className="flex flex-col gap-3 rounded-xl border bg-card p-3" data-template={item.id}>
       <EmailThumbnail doc={item.id === "blank" ? blankDocument(brand) : templateDocument(item.id, brand)} ministryName={ministryName} title={item.name} />
       <div className="flex min-w-0 flex-1 items-start gap-3"><Illustration name={cover(item.id)} size="sm" className="size-11" /><div className="min-w-0"><p className="font-medium">{item.name}</p><p className="text-sm text-muted-foreground">{item.description}</p></div></div>
-      <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={t("useTemplate", { name: item.name })} onClick={() => onPick(item.id)}>{t("useTemplate", { name: item.name })}</Button>
+      <Button type="button" variant="outline" data-round="" className="min-h-11 rounded-full" disabled={busy} aria-label={t("useTemplate", { name: item.name })} onClick={() => onPick(item.id)}>{t("useTemplate", { name: item.name })}</Button>
     </li>)}
   </ul>;
 }

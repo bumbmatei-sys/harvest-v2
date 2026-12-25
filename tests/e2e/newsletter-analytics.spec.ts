@@ -79,7 +79,7 @@ test("analytics: empty state, aggregate figures, period, sort, small groups and 
     const links = sidebar.locator(`a[href^="/workspaces/${tenant}/newsletter/"]`);
     await expect(links.first()).toHaveText("Analytics");
     await expect(links.first()).toHaveAttribute("aria-current", "page");
-    await expect(links.nth(1)).toHaveText("Campaigns");
+    await expect(links.nth(1)).toHaveText("Newsletter");
     await expect(links.nth(1)).not.toHaveAttribute("aria-current", "page");
     await page.getByRole("tab", { name: "Operations", exact: true }).click();
     const operations = sidebar.locator(`a[href="/workspaces/${tenant}/campaigns"]`);
@@ -116,9 +116,9 @@ test("analytics: empty state, aggregate figures, period, sort, small groups and 
   // Sort: Sent descending by default (Christmas Eve 75 first); a click on Campaign sorts by name.
   const first = () => table.locator("tbody tr").first();
   await expect(first()).toContainText("Christmas Eve service");
-  await table.getByRole("button", { name: "Campaign", exact: true }).click();
+  await table.getByRole("button", { name: "Newsletter", exact: true }).click();
   await expect(first()).toContainText("Advent letter");
-  await table.getByRole("button", { name: "Campaign", exact: true }).click();
+  await table.getByRole("button", { name: "Newsletter", exact: true }).click();
   await expect(first()).toContainText("Christmas Eve service");
 
   // Detail: a row opens that campaign's analytics; the nav stays on Analytics; a draft is an honest not-sent state.
