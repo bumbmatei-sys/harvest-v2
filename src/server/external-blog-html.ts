@@ -45,6 +45,8 @@ export function exportBlogHtml(raw: unknown, platform: ExternalBlogPlatform, ima
         return element("p", element("a", escape(child.text ?? url), attribute("href", url)));
       }
     }
+    // The album's photos stay on Harvest.
+    if (node.type === "blogAlbum") return "";
     if (node.type === "blogImage") {
       if (platform === "wix" && nestedImage) { warnings.add("nested_image"); return ""; }
       const value = imageUrl(String(attrs.fileId));

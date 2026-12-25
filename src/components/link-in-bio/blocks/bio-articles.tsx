@@ -35,7 +35,7 @@ export function BioArticles({ title, blog, posts, seeAll, preview = false, onOpe
         <div className={cn("min-w-0 px-4 py-3", side[beside].words)}>
           <Title className="text-[17px] leading-snug font-bold break-words">{first.title}</Title>
           {first.excerpt && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{first.excerpt}</p>}
-          <p className="mt-1.5 text-[13px] text-muted-foreground" suppressHydrationWarning>{[first.writer, line(first)].filter(Boolean).join(" · ")}</p>
+          <p className="mt-1.5 text-[13px] text-muted-foreground" suppressHydrationWarning>{[first.photos ? null : first.writer, line(first)].filter(Boolean).join(" · ")}</p>
         </div>
       </Card>
     </a></div>

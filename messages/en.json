@@ -11767,10 +11767,6 @@
       "videoLabel": "Video",
       "galleryLabel": "Photos",
       "galleryOpen": "Open photo {position} of {count}",
-      "galleryHint": "Swipe, or use the arrow keys or the buttons.",
-      "galleryPosition": "Photo {position} of {count}",
-      "galleryPrevious": "Previous photo",
-      "galleryNext": "Next photo",
       "countdownStarted": "It has started.",
       "countdownOpen": "Open",
       "countdown": {
@@ -11809,7 +11805,8 @@
       "join": "Join",
       "liveNow": "Live now",
       "watch": "Watch",
-      "streamLabel": "Livestream"
+      "streamLabel": "Livestream",
+      "missionReport": "Mission report, {count, plural, one {# photo} other {# photos}}"
     },
     "mode": {
       "unavailable": "Your page is not available in this environment."
@@ -14269,7 +14266,9 @@
       "owner": "Owner",
       "admin": "Admin",
       "member": "Member"
-    }
+    },
+    "writeReport": "Write a mission report",
+    "writeReportHint": "A draft linked to this project"
   },
   "CampaignDashboard": {
     "title": "Project setup",
@@ -15721,7 +15720,10 @@
       "give": "Give",
       "writerMinutes": "{writer}, {minutes}",
       "articles": "Articles",
-      "back": "Back"
+      "back": "Back",
+      "album": "Album",
+      "albumOpen": "Open photo {position} of {count}",
+      "albumMore": "+{count}"
     },
     "planner": {
       "article": "Article",
@@ -15791,7 +15793,32 @@
     "phoneCount": "{count, plural, one {# article} other {# articles}}",
     "phoneSearch": "Search website…",
     "addressUnavailable": "The address could not be made from the title. Try again.",
-    "byline": "Show my name on my articles"
+    "byline": "Show my name on my articles",
+    "album": {
+      "addAlbum": "Add album",
+      "choose_many": "Choose many photos at once",
+      "title": "Album",
+      "count": "{count, plural, one {# photo} other {# photos}}",
+      "heading": "Album, {count, plural, one {# photo} other {# photos}}",
+      "add": "Add photos",
+      "dragHint": "Drag to change the order.",
+      "caption": "Caption for photo {position}",
+      "captionPlaceholder": "Caption",
+      "useAsCover": "Use as the cover",
+      "remove": "Remove photo",
+      "location": "Location data is removed from photos.",
+      "choose": "Photo {position}",
+      "move": "Move photo {position}",
+      "cover": "Cover",
+      "done": "Done",
+      "edit": "Edit album, {count, plural, one {# photo} other {# photos}}",
+      "uploading": "Adding {position} of {count}",
+      "refused": "{name} could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
+      "full": "An album holds up to {count} photos.",
+      "asks": "This report has names and {count, plural, one {# photo} other {# photos}}.",
+      "back": "Back to the article",
+      "more": "+{count}"
+    }
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",
@@ -20254,5 +20281,12 @@
     "archivedTitle": "{name} is archived",
     "open": "Open community",
     "memberNotice": "This community is archived. You can read it, but nobody can post."
+  },
+  "PhotoViewer": {
+    "close": "Close",
+    "hint": "Swipe, or use the arrow keys or the buttons.",
+    "position": "{position} of {count}",
+    "previous": "Previous photo",
+    "next": "Next photo"
   }
 }

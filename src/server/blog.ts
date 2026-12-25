@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, blogPosts, blogSettings, users, workspaces, linkedDrafts } from "../db/schema";
+import { auditLogs, blogAlbumPhotos, blogPosts, blogSettings, campaigns, users, workspaces, linkedDrafts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { blogHandleProblem, blogImageIds, blogLimits, blogPostInput, blogPublishInput, blogSettingsInput, blogSlugProblem, BlogBodyError, derivedExcerpt,
   publishProblems, sanitizeBlogBody, slugFromTitle, type BlogCard, type BlogFeedItem, type BlogIndexView, type BlogLatestPost, type BlogPostView, type BlogStatus } from "../lib/blog";
@@ -116,18 +116,22 @@ export async function saveBlogSettings(db: Database, user: string, workspace: st
 }
 
 /** A new draft with a temporary address (replaced from the title until the first publish): empty, or seeded with a title and a body (a copy of a doc page). */
-export async function createBlogPost(db: Database, user: string, workspace: string, seed?: { title: string; body: DocContent; source?: string }): Promise<BlogOwnerPost> {
+export async function createBlogPost(db: Database, user: string, workspace: string, seed?: { title: string; body: DocContent; source?: string }, /** The trip project a mission report is written from. */ campaignId?: string): Promise<BlogOwnerPost> {
   requireBlogEnabled();
   let body = emptyContent();
   if (seed) { try { body = sanitizeBlogBody(seed.body); } catch (error) { refusedBody(error); } }
   return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId) => {
     await settingsRow(tx, tenantId, user);
+    if (campaignId) {
+      const [project] = await tx.select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
+      if (!project) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
+    }
     const [count] = await tx.select({ n: sql<number>`count(*)::int` }).from(blogPosts).where(eq(blogPosts.tenantId, tenantId));
     if (Number(count?.n ?? 0) >= 2000) throw new AccessError(409, message("Errors.blogTooManyPosts"));
     for (let attempt = 0; attempt < 6; attempt++) {
       await tx.execute(sql`savepoint blog_post_create`);
       try {
-        const [row] = await tx.insert(blogPosts).values({ tenantId, slug: `draft-${randomSuffix()}${randomSuffix()}`, body, imageIds: blogImageIds(body), ...(seed ? { title: seed.title.trim().slice(0, blogLimits.title) } : {}), createdBy: user, updatedBy: user }).returning();
+        const [row] = await tx.insert(blogPosts).values({ tenantId, slug: `draft-${randomSuffix()}${randomSuffix()}`, body, imageIds: blogImageIds(body), campaignId, ...(seed ? { title: seed.title.trim().slice(0, blogLimits.title) } : {}), createdBy: user, updatedBy: user }).returning();
         await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "blog.post.create", targetId: row.id, ...(seed?.source ? { metadata: { source: seed.source } } : {}) });
         return ownerPost(row);
       } catch (error) {
@@ -222,7 +226,10 @@ export async function changeBlogPostState(db: Database, user: string, workspace:
       if (!input.namesChecked) {
         const [made] = await tx.select({ id: linkedDrafts.id }).from(linkedDrafts)
           .where(and(eq(linkedDrafts.tenantId, tenantId), eq(linkedDrafts.targetKind, "article"), eq(linkedDrafts.targetId, id))).limit(1);
-        if (made) throw new AccessError(409, message("Errors.blogNamesQuestion"), { reason: "names_question" });
+        // So is a mission report: it was written from a project, or it shows people in photos.
+        const [shown] = current.campaignId || made ? [] : await tx.select({ fileId: blogAlbumPhotos.fileId }).from(blogAlbumPhotos)
+          .where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.postId, id))).limit(1);
+        if (made || current.campaignId || shown) throw new AccessError(409, message("Errors.blogNamesQuestion"), { reason: "names_question" });
       }
     }
     if (input.action === "unschedule" && current.status !== "scheduled") throw stale();
@@ -271,9 +278,9 @@ export async function plannerArticles(db: Database, user: string, workspace: str
 }
 
 // ---- Public -----------------------------------------------------------------------------------------------------------------------------------------------
-type RawCard = { slug: string; title: string; excerpt: string | null; publishedAt: string; coverId: string | null; lead: string; words: number };
+type RawCard = { slug: string; title: string; excerpt: string | null; publishedAt: string; coverId: string | null; lead: string; words: number; photos?: number };
 const card = (raw: RawCard): BlogCard => ({ slug: raw.slug, title: raw.title, excerpt: derivedExcerpt(raw.excerpt, { type: "doc", content: [{ type: "paragraph", content: raw.lead ? [{ type: "text", text: raw.lead }] : [] }] }),
-  publishedAt: iso(raw.publishedAt)!, hasCover: Boolean(raw.coverId), coverId: raw.coverId, readingMinutes: raw.words === 0 ? 0 : Math.max(1, Math.ceil(raw.words / 200)) });
+  publishedAt: iso(raw.publishedAt)!, hasCover: Boolean(raw.coverId), coverId: raw.coverId, readingMinutes: raw.words === 0 ? 0 : Math.max(1, Math.ceil(raw.words / 200)), ...(raw.photos ? { photos: raw.photos } : {}) });
 const handleOk = (handle: string) => /^[a-z0-9-]{3,30}$/.test(handle);
 async function definer<T>(db: Database, query: ReturnType<typeof sql>): Promise<T | null> {
   return db.transaction(async (tx) => (await tx.execute<{ v: T | null }>(query)).rows[0]?.v ?? null);
@@ -351,7 +358,7 @@ export async function latestBlogPosts(db: Database, tenantId: string, options: {
   const limit = Math.min(blogLimits.latest, Math.max(1, Math.trunc(options.limit ?? 3)));
   const slugs = (options.slugs ?? []).filter((s) => blogSlugProblem(s) === null).slice(0, blogLimits.latest);
   const raw = await definer<(RawCard & { handle: string })[]>(db, sql`select public.blog_public_latest(${tenantId}::uuid, ${limit}, ${slugs.length ? sql`array[${sql.join(slugs.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
-  const posts = (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, readingMinutes: c.readingMinutes, path: `/blog/${r.handle}/${c.slug}` }; });
+  const posts = (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, readingMinutes: c.readingMinutes, path: `/blog/${r.handle}/${c.slug}`, ...(c.photos ? { photos: c.photos } : {}) }; });
   return posts.length ? withWriters(db, posts[0].handle, posts) : posts;
 }
 

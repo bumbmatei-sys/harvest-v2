@@ -36,6 +36,9 @@ import { blogImageNode } from "@/components/blog/blog-image-node";
 import { SearchPreview } from "@/components/blog/search-preview";
 import { useFileUrl } from "@/components/blog/use-file-url";
 import { useRequest } from "@/hooks/use-request";
+import { AlbumContext, AlbumRow, blogAlbumNode } from "@/components/blog/blog-album-node";
+import { AlbumFileInput, AlbumPanel, AlbumScreen } from "@/components/blog/album-panel";
+import { useAlbum } from "@/components/blog/use-album";
 import { blogImageIds, blogLimits, blogPath, blogSlugProblem, derivedExcerpt, publishProblems, readingMinutes, type BlogStatus } from "@/lib/blog";
 import { contentStats, type DocContent } from "@/lib/docs";
 import { formatScheduled, scheduleInputValue, zonedSchedule } from "@/lib/newsletter-schedule";
@@ -67,7 +70,14 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | "unpublish" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
   const [slot, setSlot] = useState(() => post.publishAt ? scheduleInputValue(post.publishAt, settings.timeZone) : defaultSlot(settings.timeZone));
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
-  const extensions = useMemo(() => [blogImageNode(tenantId)], [tenantId]);
+  const extensions = useMemo(() => [blogImageNode(tenantId), blogAlbumNode], [tenantId]);
+  const album = useAlbum(tenantId, initial.post.id), albumText = useTranslations("Blog.album");
+  const [albumOpen, setAlbumOpen] = useState(false), albumInput = useRef<HTMLInputElement>(null);
+  const [placed, setPlaced] = useState(() => (initial.post.body.content ?? []).some((node) => node.type === "blogAlbum"));
+  const photoCount = album.album?.photos.length ?? 0;
+  /** The album screen on a phone; on a computer the panel is beside the page, so only the choosing of photos opens. */
+  function openAlbum() { if (window.matchMedia("(max-width: 1023.98px)").matches) setAlbumOpen(true); else if (!photoCount) albumInput.current?.click(); }
+  function addAlbum() { if (!placed) surface.current?.insertContent({ type: "blogAlbum" }); setPlaced(true); openAlbum(); }
   const dirty = bodyDirty || !same(fields, saved);
   const set = (patch: Partial<Fields>) => setFields((current) => ({ ...current, ...patch }));
   const autoSlug = !post.slugLocked && /^draft-[a-f0-9]{8}$/.test(fields.slug);
@@ -163,9 +173,11 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={step === "write" ? undefined : preview}>
     <DraftOrigin tenantId={tenantId} target="article" targetId={post.id} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
-    {step === "write" && <div className="flex h-[calc(100dvh-8rem)] min-h-[30rem] flex-col overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
+    {step === "write" && <AlbumContext.Provider value={{ tenantId, state: album, open: openAlbum }}><div className="flex min-w-0 flex-col gap-4 lg:flex-row">
+      <div className="flex h-[calc(100dvh-8rem)] min-w-0 flex-1 min-h-[30rem] flex-col overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
       <DocEditorSurface key={surfaceKey} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"
-        extraExtensions={extensions} slashExclude={slashExclude} mentions={false} insertMedia={{ picture: () => setDialog("picture") }} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }]}
+        extraExtensions={extensions}
+        below={!placed && <div className="mx-auto mt-4 w-full max-w-3xl"><button type="button" className="block w-full rounded-2xl text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={addAlbum} data-album-add><AlbumRow title={albumText("addAlbum")} hint={albumText("choose_many")} /></button></div>} slashExclude={slashExclude} mentions={false} insertMedia={{ picture: () => setDialog("picture") }} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }]}
         above={<div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-3 pt-5 sm:px-8" data-blog-composer-head>
           <label htmlFor="blog-title" className="sr-only">{t("titleField")}</label>
           <textarea ref={titleField} id="blog-title" rows={1} value={fields.title} maxLength={blogLimits.title} placeholder={t("titlePlaceholder")} onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
@@ -178,9 +190,19 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
             {fields.coverFileId && <Button type="button" variant="ghost" className="min-h-11 px-2 text-muted-foreground lg:min-h-9" onClick={() => set({ coverFileId: null })}>{t("removeCover")}</Button>}
           </div>
         </div>}
-        onChange={(read) => { readBody.current = read; setBodyDirty(true); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template" && kind !== "relationship") setInsertMode(kind); }}
+        onChange={(read) => { readBody.current = read; setBodyDirty(true); setPlaced((read().content ?? []).some((node) => node.type === "blogAlbum")); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template" && kind !== "relationship") setInsertMode(kind); }}
         mentionSource={async () => []} onOutline={() => {}} onStats={(stats) => setWords(stats.words + (readBody.current ? blogImageIds(readBody.current()).length : 0))} />
-    </div>}
+      </div>
+      {(placed || photoCount > 0) && <aside aria-label={albumText("title")} className="w-80 shrink-0 self-start overflow-y-auto rounded-2xl bg-card p-4 shadow-soft max-lg:hidden lg:max-h-[calc(100dvh-8rem)] xl:w-96" data-album-side>
+        <h2 className="mb-3 text-sm font-semibold">{albumText("heading", { count: photoCount })}</h2>
+        <AlbumPanel narrow tenantId={tenantId} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
+      </aside>}
+    </div></AlbumContext.Provider>}
+    {/* Chooses photos when the album is added on a computer. */}
+    <AlbumFileInput state={album} inputRef={albumInput} />
+    <AlbumScreen open={albumOpen} onOpenChange={setAlbumOpen} tenantId={tenantId} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
+    <NamesQuestion open={album.asking !== null} onOpenChange={(open) => { if (!open) void album.answer(false); }} confirm={names("publish")} notYet={names("back")}
+      description={albumText("asks", { count: album.asking?.length ?? 0 })} onConfirm={async () => { await album.answer(true); }} />
     {step !== "write" && <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
       {step === "settings" && <>
         <FormSection title={<span className="text-base font-semibold">{t("address")}</span>}>
@@ -247,7 +269,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     <ConfirmDialog open={dialog === "unpublish"} onOpenChange={(open) => { if (!open) setDialog(null); }} tone="neutral" title={t("unpublishTitle")} description={t("unpublishBody")}
       confirmLabel={t("unpublishConfirm")} cancelLabel={t("cancel")} busyLabel={t("saving")} onConfirm={async () => { await act("unpublish"); setDialog(null); }} />
     {/* U07-03: asked before a story made from another record goes out; "not yet" leaves it a draft. */}
-    <NamesQuestion open={asking !== null} onOpenChange={(open) => { if (!open) setAsking(null); }} confirm={names(asking === "schedule" ? "schedule" : "publish")} notYet={names("keep")}
+    <NamesQuestion description={photoCount ? albumText("asks", { count: photoCount }) : undefined} open={asking !== null} onOpenChange={(open) => { if (!open) setAsking(null); }} confirm={names(asking === "schedule" ? "schedule" : "publish")} notYet={names("keep")}
       onConfirm={async () => { if (asking) await act(asking, true); setAsking(null); }} />
   </EditorShell>;
 }

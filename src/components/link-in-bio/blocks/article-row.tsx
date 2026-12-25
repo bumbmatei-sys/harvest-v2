@@ -10,7 +10,8 @@ export const articleCover = (blog: string, post: BioArticle, app = "") => post.c
 /** "Dec 18 · 4 min". The date is the reader's own, so it is written after the page runs. */
 export function useArticleLine() {
   const t = useTranslations("LinkInBio.public"), format = useFormatter();
-  return (post: BioArticle) => [format.dateTime(new Date(post.publishedAt), { month: "short", day: "numeric" }), post.minutes ? t("readingTime", { count: post.minutes }) : ""].filter(Boolean).join(" · ");
+  // A mission report says what it is and how many photos it holds, instead of its date and reading time.
+  return (post: BioArticle) => post.photos ? t("missionReport", { count: post.photos }) : [format.dateTime(new Date(post.publishedAt), { month: "short", day: "numeric" }), post.minutes ? t("readingTime", { count: post.minutes }) : ""].filter(Boolean).join(" · ");
 }
 
 export function ArticleRowBody({ blog, post }: { blog: string; post: BioArticle }) {
