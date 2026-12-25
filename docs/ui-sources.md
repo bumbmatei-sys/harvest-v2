@@ -2243,3 +2243,7 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
 
 The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.
+
+## Leave course (25 Dec 2026, U04)
+
+No new kit item. `src/components/catalog/leave-course.tsx` composes the stock shadcn DropdownMenu and AlertDialog from `src/components/ui` with the phone round button derived from button-group15; it sits in the learner course screen on phones and in the course title row on a computer.

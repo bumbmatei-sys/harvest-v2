@@ -13876,6 +13876,14 @@
     }
   },
   "CatalogPublic": {
+    "leave": {
+      "more": "More",
+      "action": "Leave course",
+      "question": "Leave this course?",
+      "kept": "Your progress is kept.",
+      "cancel": "Cancel",
+      "failed": "Something went wrong. Please try again."
+    },
     "free": "Free",
     "kinds": {
       "course": "Course",
