@@ -42,7 +42,7 @@ const percentOf = (row: CampaignPhoneRow) => row.progress && row.progress.total 
  * reference; the header places come from PhoneListHead). A wide screen has the same filters, adds Planning as a chip (a phone has it in its ••• sheet) and shows
  * the projects as rows or as the same cards, whichever the person chose last.
  */
-export function CampaignPhoneList({ rows, root, total, completed = false, archived = false, planning = false, create = null }: { /** Where a new project starts, for people who may start one. */ create?: { href: string; label: string } | null; rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Archived view, `?status=archived`. */ archived?: boolean; /** The Planning view (`?status=planning`), a page of its own too. */ planning?: boolean }) {
+export function CampaignPhoneList({ rows, root, total, completed = false, archived = false, create = null }: { /** Where a new project starts, for people who may start one. */ create?: { href: string; label: string } | null; rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Archived view, `?status=archived`. */ archived?: boolean; }) {
   const t = useTranslations("Campaigns"), project = useTranslations("CampaignProject");
   const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<ChipId>("view", "all", chips);
   const needle = query.trim().toLowerCase();
@@ -56,9 +56,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
       <div {...phoneListSlot("lead")} className="relative lg:w-48 xl:w-72"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchProjects")} placeholder={t("searchProjects")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
       <div {...phoneListSlot("chips")} className="min-w-0 lg:order-last lg:basis-full xl:order-none xl:flex-1 xl:basis-0"><ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0 lg:flex-nowrap"
-        chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && !archived && !planning && view === key, ...(completed || archived || planning ? { href: root } : { onSelect: () => setView(key) }) })),
-          // Rendered from the start and hidden below 1024px (a phone has it in its ••• sheet), so no chip moves under the pointer once the page starts.
-          { id: "planning", label: t("statuses.draft"), active: planning, href: `${root}?status=planning`, className: "max-lg:hidden" },
+        chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && !archived && view === key, ...(completed || archived ? { href: root } : { onSelect: () => setView(key) }) })),
           { id: "completed", label: t("statuses.completed"), active: completed, href: `${root}?status=completed` },
           { id: "archived", label: project("archived"), active: archived, href: `${root}?status=archived` }]} /></div>
       <ToggleGroup type="single" variant="outline" value={shape} aria-label={t("layout")} onValueChange={chooseShape} className="max-lg:hidden lg:ms-auto">
@@ -102,6 +100,6 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
         </li>;
       })}
     </ul></> : <EmptyState illustration={needle || rows.length ? undefined : "emptyList"} icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t(total ? "emptyPage" : archived ? "emptyArchived" : completed ? "emptyCompleted" : "phoneEmptyTitle")}
-      action={create && !needle && !rows.length && !total && !archived && !completed && !planning ? <Button asChild size="responsive" className="lg:hidden"><Link href={create.href}>{create.label}</Link></Button> : undefined} />}
+      action={create && !needle && !rows.length && !total && !archived && !completed ? <Button asChild size="responsive" className="lg:hidden"><Link href={create.href}>{create.label}</Link></Button> : undefined} />}
   </div>;
 }

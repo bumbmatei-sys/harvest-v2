@@ -11269,7 +11269,6 @@
     },
     "tools": {
       "recommended": "Recommended",
-      "comingLater": "Coming later",
       "toggle": "Enable {name}"
     },
     "review": {
@@ -11358,7 +11357,8 @@
       "toolMissing": "Fundraising needs Fundraising turned on in Project Features.",
       "goToTools": "Go to Project Features",
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
-    }
+    },
+    "more": "More actions"
   },
   "Builder": {
     "back": "Back",
