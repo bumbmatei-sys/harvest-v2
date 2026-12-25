@@ -1,7 +1,7 @@
 "use client";
 import { useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { AtSign, CalendarDays, Heart, Megaphone, MessageCircle, MessagesSquare, Radio, ShieldCheck } from "lucide-react";
+import { AtSign, CalendarDays, CalendarX2, Heart, Megaphone, MessageCircle, MessagesSquare, Radio, ShieldCheck } from "lucide-react";
 import type { PersonalNotice } from "@/components/home/personal-notifications";
 import type { DockApp } from "@/components/phone-nav/app-dock";
 import { notificationHref, summaryKey } from "@/lib/notifications";
@@ -29,8 +29,8 @@ export function usePersonalRows() {
 /** "This event changed" and "starting soon" rows (they are not a community's bell's). */
 export function useEventRows() {
   const t = useTranslations("Notifications");
-  return useCallback((items: readonly FeedItem[], onOpen: (item: FeedItem) => void): NotificationRow[] => items.map((item) => ({ id: `event-${item.id}`, title: item.subject ?? "", detail: t(`kinds.${item.kind}` as "kinds.event_changed"),
-    createdAt: item.createdAt, unread: item.unread, href: item.href, icon: item.kind === "live_reminder" ? Radio : CalendarDays, tone: item.kind === "live_reminder" ? "rose" : "orange", onOpen: () => onOpen(item) })), [t]);
+  return useCallback((items: readonly FeedItem[], onOpen: (item: FeedItem) => void): NotificationRow[] => items.map((item) => ({ id: `event-${item.id}`, title: item.subject ?? "", detail: [t(`kinds.${item.kind}` as "kinds.event_changed"), item.source === "roster" ? item.actorName : null].filter(Boolean).join(" · "),
+    createdAt: item.createdAt, unread: item.unread, href: item.href, icon: item.kind === "live_reminder" ? Radio : item.kind === "volunteer_cancelled" ? CalendarX2 : CalendarDays, tone: item.kind === "live_reminder" || item.kind === "volunteer_cancelled" ? "rose" : "orange", onOpen: () => onOpen(item) })), [t]);
 }
 export const markEventNotices = (ids: string[] | "all") => fetch("/api/account/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }), keepalive: true }).then((response) => response.ok, () => false);
 export const markCommunityNotices = (slug: string, ids: string[] | null) => fetch(`/api/communities/${encodeURIComponent(slug)}/notifications/read`,

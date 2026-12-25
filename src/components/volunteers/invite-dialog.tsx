@@ -57,7 +57,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
     void request<Roster>(`/api/workspaces/${context.tenantId}/volunteers?from=${context.today}&to=${addDays(context.today, 90)}`, { method: "GET" }).then((result) => { if (current && result.ok) setSlots(result.data.slots); });
     return () => { current = false; };
   }, [open, context.tenantId, context.today, request]);
-  const coming = slots.filter((slot) => slot.roleId === roleId && slot.serviceDate >= context.today).sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 20);
+  const coming = slots.filter((slot) => slot.roleId === roleId && slot.serviceDate >= context.today && !slot.cancelledAt).sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 20);
   // Where the invited person finds it. It carries no token: they see the invitation only when signed in with that address.
   const link = context.servingUrl;
   async function copy() {
@@ -65,7 +65,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
   }
   const close = () => { onOpenChange(false); setShared(false); setEmail(""); setMember(""); setShifts([]); setInvalid(false); };
 
-  const day = (value: string) => format.dateTime(new Date(value), { day: "numeric", month: "short", timeZone: "UTC" });
+  const day = (value: string) => format.dateTime(new Date(value), { day: "numeric", month: "short", timeZone: context.timeZone });
   async function send(event: React.FormEvent) {
     event.preventDefault();
     const address = email.trim();

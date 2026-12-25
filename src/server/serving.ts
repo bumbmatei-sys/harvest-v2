@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { ServingChoices } from "../lib/serving-teams";
 import type { Database, Transaction } from "../db/client";
 import { departmentKeys } from "../lib/campaign-wizard";
-import { users, volunteerInvitations, volunteerRoles, volunteerSlots, workspaceMembers, campaigns } from "../db/schema";
+import { users, volunteerInvitations, volunteerRoles, volunteerSlots, volunteerAssignments, workspaceMembers, campaigns } from "../db/schema";
 import { message } from "../i18n/messages";
 import { runtimeEnv } from "../lib/env";
 import { SERVING_INVITATION_LIVE_DELIVERY } from "../lib/serving-delivery";
@@ -149,7 +149,7 @@ export async function inviteToServe(db: Database, actor: string, workspace: stri
     const slotIds = [...new Set(input.slotIds)];
     if (slotIds.length) {
       const coming = await tx.select({ id: volunteerSlots.id }).from(volunteerSlots).where(and(eq(volunteerSlots.tenantId, tenantId),
-        eq(volunteerSlots.roleId, role.id), inArray(volunteerSlots.id, slotIds), gt(volunteerSlots.startsAt, new Date()),
+        eq(volunteerSlots.roleId, role.id), inArray(volunteerSlots.id, slotIds), gt(volunteerSlots.startsAt, new Date()), isNull(volunteerSlots.cancelledAt),
         or(isNull(volunteerSlots.serviceId), sql`not public.service_gone(${volunteerSlots.tenantId}, ${volunteerSlots.serviceId})`)));
       if (coming.length !== slotIds.length) throw new AccessError(400, message("Errors.thisRecordChangedReloadAndTryAgain"));
     }
@@ -216,13 +216,16 @@ export function listServingInvitations(db: Database, actor: string, workspace: s
       .map((row) => [row.account_id, row.display_name]));
     const missed = rows.flatMap(({ row }) => row.status === "accepted" ? row.missedSlotIds : []);
     const coming = new Map(missed.length ? (await tx.select({ id: volunteerSlots.id, title: volunteerSlots.title, startsAt: volunteerSlots.startsAt }).from(volunteerSlots)
-      .where(and(eq(volunteerSlots.tenantId, tenantId), inArray(volunteerSlots.id, missed), gt(volunteerSlots.startsAt, new Date())))).map((slot) => [slot.id, slot]) : []);
-    const still = (ids: string[]) => ids.flatMap((id) => coming.get(id) ?? []).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
+      .where(and(eq(volunteerSlots.tenantId, tenantId), inArray(volunteerSlots.id, missed), gt(volunteerSlots.startsAt, new Date()), isNull(volunteerSlots.cancelledAt)))).map((slot) => [slot.id, slot]) : []);
+    // "Full" stops being said once the shift is called off or the person was put on it after all.
+    const on = new Set(missed.length ? (await tx.select({ slotId: volunteerAssignments.slotId, userId: volunteerAssignments.userId }).from(volunteerAssignments)
+      .where(and(eq(volunteerAssignments.tenantId, tenantId), inArray(volunteerAssignments.slotId, missed)))).map((item) => `${item.slotId} ${item.userId}`) : []);
+    const still = (ids: string[], person: string | null) => ids.filter((id) => !on.has(`${id} ${person}`)).flatMap((id) => coming.get(id) ?? []).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
       .map((slot) => ({ title: slot.title, startsAt: slot.startsAt.toISOString() }));
     return rows.map(({ row, name, member }) => ({ id: row.id, createdAt: row.createdAt.toISOString(),
       ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: ministers.get(row.invitedMemberId) ?? (member ? name : null) ?? "" } : { email: row.email }),
           expiresAt: row.expiresAt.toISOString(), canResend: row.sendCount < SENDS }
-        : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "", ...(still(row.missedSlotIds).length ? { full: still(row.missedSlotIds) } : {}) }
+        : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "", ...(still(row.missedSlotIds, row.acceptedBy).length ? { full: still(row.missedSlotIds, row.acceptedBy) } : {}) }
         : { state: "notAccepted" as const, ...(row.status !== "revoked" && againFrom(row.expiresAt) > new Date() ? { againFrom: againFrom(row.expiresAt).toISOString() } : {}) }) }));
   });
 }
