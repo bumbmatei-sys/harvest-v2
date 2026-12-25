@@ -19,3 +19,7 @@ Computer (1440 x 900): `dhome`, `dreport`, `done`, `dknown`, and `dstaff` for Ha
 - Limit: 10 reports a day per person, with a clear message. Sending twice by accident makes one report.
 - Reports, messages and pictures go into the account download and are deleted with the account. Fixed reports are deleted 12 months after the last message.
 - Empty "Your reports" and "What's new" use the shared empty screens. "About and legal" shows only what exists.
+- Pictures go through the same file check as every upload; staff see one only when it is ready.
+- One line at the text field asks not to write about other people. Staff can remove such a text or picture; the person sees that it was removed.
+- Deleting the account also takes the person out of the "This happens to me too" counts.
+- Reports stay off for real people until the collection gate says yes (`docs/decisions/hc-02-activation-gates.md`).
