@@ -10768,7 +10768,8 @@
     "newPerson": "New person",
     "personName": "Name",
     "createPerson": "Add person",
-    "savedNotAdded": "{name} is saved in People but not on this list."
+    "savedNotAdded": "{name} is saved in People but not on this list.",
+    "chipCount": "{name} {count, number}"
   },
   "NewsletterSender": {
     "pageTitle": "Sender",

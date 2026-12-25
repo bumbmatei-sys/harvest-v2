@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Bookmark, Plus, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -15,7 +16,7 @@ import { RecordPicker } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
 
 /** Keeps the current People filter as a saved group the Send step can pick. Lives inside the shared list state so it sees the live filter. */
-export function SaveGroupButton({ tenantId }: { tenantId: string }) {
+export function SaveGroupButton({ tenantId, round }: { tenantId: string; /** The phone header: a round icon button. */ round?: boolean }) {
   const t = useTranslations("NewsletterAudience");
   const router = useRouter(), request = useRequest(), { state } = useListState();
   const [open, setOpen] = useState(false), [name, setName] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -30,7 +31,8 @@ export function SaveGroupButton({ tenantId }: { tenantId: string }) {
     router.push(`/workspaces/${tenantId}/newsletter/audience/group/${result.data.id}`);
   }
   return <>
-    <Button variant="outline" disabled={!filtered} onClick={() => { setOpen(true); setError(""); }} className="min-h-11 lg:min-h-9"><Bookmark aria-hidden="true" />{t("saveGroup")}</Button>
+    {round ? <PhoneRoundButton label={t("saveGroup")} disabled={!filtered} onClick={() => { setOpen(true); setError(""); }}><Bookmark aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      : <Button variant="outline" disabled={!filtered} onClick={() => { setOpen(true); setError(""); }} className="min-h-11 lg:min-h-9"><Bookmark aria-hidden="true" />{t("saveGroup")}</Button>}
     <Dialog open={open} onOpenChange={(value) => { if (!busy) setOpen(value); }}>
       <DialogContent><form onSubmit={save} className="space-y-4">
         <DialogHeader><DialogTitle>{t("saveGroup")}</DialogTitle></DialogHeader>
@@ -43,7 +45,7 @@ export function SaveGroupButton({ tenantId }: { tenantId: string }) {
 }
 
 /** Picks one person at a time. Only someone with a recorded newsletter consent is added; anyone else is reported, never changed. */
-export function AddToListButton({ tenantId, listId }: { tenantId: string; listId: string }) {
+export function AddToListButton({ tenantId, listId, round }: { tenantId: string; listId: string; round?: boolean }) {
   const t = useTranslations("NewsletterAudience");
   const router = useRouter(), request = useRequest();
   const [newName, setNewName] = useState<string | null>(null);
@@ -63,17 +65,19 @@ export function AddToListButton({ tenantId, listId }: { tenantId: string; listId
   }
   return <><RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })}
     title={t("addPeople")} placeholder={t("searchPeople")} emptyLabel={t("noPeopleFound")} createNew={{ label: t("newPerson"), onSelect: setNewName }}
-    trigger={<Button variant="outline" className="min-h-11 lg:min-h-9"><UserPlus aria-hidden="true" />{t("addPeople")}</Button>}
+    trigger={round ? <PhoneRoundButton label={t("addPeople")}><UserPlus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      : <Button variant="outline" className="min-h-11 lg:min-h-9"><UserPlus aria-hidden="true" />{t("addPeople")}</Button>}
     onSelect={(item) => add(item.id)} />
     <NameSheet open={newName !== null} onOpenChange={(open) => !open && setNewName(null)} title={t("newPerson")} label={t("personName")} initial={newName ?? ""} maxLength={200} submitLabel={t("createPerson")} onSubmit={createPerson} /></>;
 }
 
 /** Creates a list and opens it. */
-export function NewListButton({ tenantId }: { tenantId: string }) {
+export function NewListButton({ tenantId, round }: { tenantId: string; round?: boolean }) {
   const t = useTranslations("NewsletterAudience"), router = useRouter();
   const [open, setOpen] = useState(false);
   return <>
-    <Button variant="outline" onClick={() => setOpen(true)} className="min-h-11 lg:min-h-9"><Plus aria-hidden="true" />{t("newList")}</Button>
+    {round ? <PhoneRoundButton label={t("newList")} onClick={() => setOpen(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      : <Button variant="outline" onClick={() => setOpen(true)} className="min-h-11 lg:min-h-9"><Plus aria-hidden="true" />{t("newList")}</Button>}
     <NewListDialog tenantId={tenantId} open={open} onOpenChange={setOpen} onCreated={(id) => router.push(`/workspaces/${tenantId}/newsletter/audience/list/${id}`)} />
   </>;
 }

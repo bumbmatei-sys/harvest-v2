@@ -75,13 +75,17 @@ export default async function AudiencePage({ params, searchParams }: { params: P
   const gridColumns = [{ key: "newsletter", label: t("newsletterColumn"), width: 150 }, ...(listLens ? [{ key: "membership", label: t("membershipColumn"), width: 150 }] : []), ...parts.gridColumns];
   const title = lens.kind === "list" ? overview.lists.find((l) => l.id === lens.id)!.name : lens.kind === "group" ? overview.groups.find((g) => g.id === lens.id)!.name : lens.kind === "status" ? t(`status.${lens.status}`) : t("pageTitle");
   const path = `/workspaces/${tenantId}/newsletter/audience${lens.kind === "all" ? "" : lens.kind === "status" ? `/${lens.status}` : `/${lens.kind}/${lens.id}`}`;
-  return <ListPage tenantId={tenantId} objectType="person" title={title} total={list.total} page={list.page}
+  const page = <ListPage tenantId={tenantId} objectType="person" title={title} total={list.total} page={list.page}
     basePath={path}
     lens={<LensStrip tenantId={tenantId} counts={overview.counts} lists={overview.lists} groups={overview.groups} current={lensKey(lens)} canManage={manage} />}
-    toolbarExtra={manage ? <>{listLens && <AddToListButton tenantId={tenantId} listId={listLens.id} />}<NewListButton tenantId={tenantId} /><SaveGroupButton tenantId={tenantId} /></> : null}
+    toolbarExtra={manage ? <div className="contents max-lg:hidden">{listLens && <AddToListButton tenantId={tenantId} listId={listLens.id} />}<NewListButton tenantId={tenantId} /><SaveGroupButton tenantId={tenantId} /></div> : null}
+    // Inside a list the first round button adds people to it; a new list is made from the other views.
+    phoneActions={manage ? <>{listLens ? <AddToListButton round tenantId={tenantId} listId={listLens.id} /> : <NewListButton round tenantId={tenantId} />}<SaveGroupButton round tenantId={tenantId} /></> : undefined}
     actions={can(workspace.role, "crm:import") ? <Button size="responsive" variant="outline" asChild><Link href={`/workspaces/${tenantId}/crm/imports?entity=person`}><Upload aria-hidden="true" />{imports("importAction")}</Link></Button> : undefined}
     create={null} viewOnly={manage ? null : t("viewOnly")} notice={notice} state={list.state} viewId={viewId} query={query}
     parts={{ ...parts, gridColumns }} related={list.related} views={parts.summaries} current={parts.summaries.find((view) => view.id === current.id)!} modified={modified} writable={manage || writable} rows={rows}
     sourceAccess={false}
     copy={{ searchLabel: crm("searchPeople"), searchPlaceholder: crm("searchPeoplePlaceholder", { organizations: workspace.peopleOrganizations ? "on" : "off" }), noMatch: crm("noMatchingPeople"), pageEmpty: crm("noPeopleOnThisPage"), emptyTitle: t("emptyTitle"), emptyDescription: t("emptyDescription"), pages: crm("peoplePages"), privacy: t("privacy") }} />;
+  // One list of the audience is a page of its own under a Back header; its body is still the phone list, as on People.
+  return lens.kind === "all" ? page : <div data-phone-shell="list" data-unified-phone="" data-audience-list="">{page}</div>;
 }
