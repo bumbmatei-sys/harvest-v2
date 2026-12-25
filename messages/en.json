@@ -19599,7 +19599,8 @@
       "giving": "Ways to give",
       "reading-plans": "Reading plans",
       "churches": "Church listings",
-      "directory": "Directory reports"
+      "directory": "Directory reports",
+      "totals": "First week totals"
     }
   },
   "ReadingPlanStaff": {
@@ -20438,5 +20439,27 @@
       "title": "Do not contact",
       "hint": "No newsletters or automatic messages"
     }
+  },
+  "PlatformTotals": {
+    "title": "First week totals",
+    "signInAgain": "Sign in again",
+    "few": "Fewer than 10",
+    "hidden": "Not shown",
+    "unfinished": "Stopped during setup",
+    "stopped": {
+      "type": "At the ministry type",
+      "goal": "At the goal",
+      "name": "At the name",
+      "plan": "At the plan"
+    },
+    "created": "Ministries created",
+    "firstDone": "Reached Next steps",
+    "nextDone": "Finished Next steps",
+    "hid": "Hid the list",
+    "steps": "Steps done",
+    "people": "People",
+    "accounts": "Accounts",
+    "finished": "Profile finished",
+    "skipped": "Profile skipped"
   }
 }
