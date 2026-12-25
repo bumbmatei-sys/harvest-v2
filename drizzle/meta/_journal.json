@@ -2339,6 +2339,13 @@
       "when": 1798157543010,
       "tag": "0365_community_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1798157737300,
+      "tag": "0366_bio_public_articles",
+      "breakpoints": true
     }
   ]
 }
