@@ -3360,6 +3360,8 @@ export const newsletterPreferenceTokens = pgTable("newsletter_preference_tokens"
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   // HC-DEC5: the suppression fingerprint of the address the link was issued for, so unsubscribe needs no plain address.
   suppressionHash: text("suppression_hash"), suppressionKeyVersion: text("suppression_key_version"),
+  // The address the link went to, masked (m•••@example.org), for the confirm page. Filled by a trigger from the issuing transaction.
+  emailHint: text("email_hint"),
 }, (t) => [
   check("newsletter_preference_token_suppression", sql`(${t.suppressionHash} is null) = (${t.suppressionKeyVersion} is null) and (${t.suppressionHash} is null or ${t.suppressionHash} ~ '^[0-9a-f]{64}$')`),
   foreignKey({ columns: [t.tenantId, t.subscriberId], foreignColumns: [newsletterSubscribers.tenantId, newsletterSubscribers.id] }).onDelete("cascade"),

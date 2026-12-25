@@ -22,7 +22,7 @@ export const scopeNamespaces = {
   "give": ["ComponentsCopyButton","GivePage.public","WaysToGive"],
   "invitations": ["MinistryInvitation"],
   "l": ["CatalogPublic","ComponentsCopyButton","CrmForms.field","CrmForms.public","LinkInBio","MinisterProfile","NewsletterForms.hosted","PublicEvent","PublicGive","PublicMinistry","ShareLink","WaysToGive"],
-  "newsletter": ["NewsletterForms.confirm"],
+  "newsletter": ["NewsletterForms.confirm","NewsletterForms.unsubscribe"],
   "platform": ["ChurchStaff","CommunityTakedown.report","CommunityTakedown.staff","ComponentsDataTable","DirectoryReports","DiscoverScreens","Ministers","ReadingPlanStaff","ReadingPlans","WaysToGive.report","WaysToGive.staff"],
   "products": ["Carousel","CatalogLanding","CatalogPhone","CatalogPublic","CommunityNotifications","CoursePage","DiscoverScreens","FreeApp","FreeShell","Invitations","ShareLink"],
   "profile": [],
