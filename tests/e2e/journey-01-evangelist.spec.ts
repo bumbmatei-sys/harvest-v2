@@ -30,9 +30,16 @@ for (const width of [390, 1440]) {
     await look(page, "wf01-report", width);
     await send(page, "post", `${apiRoot}/campaigns/${project}/archive`, { archived: true });
     await page.goto(`${root}/connect/follow-up/${cases[0].id}`);
-    await expect(page.locator("[data-follow-up-plan] select")).toHaveValue("call");
-    await page.locator("[data-follow-up-plan] select").selectOption("meet");
-    await expect.poll(async () => { await page.reload(); return page.locator("[data-follow-up-plan] select").inputValue(); }).toBe("meet");
+    // The plan opens from its row (a phone has it behind the row; a computer may show it already).
+    const plan = page.locator("[data-follow-up-plan]"), openPlan = async () => {
+      await expect(plan.or(page.locator('[data-case-row="plan"]:visible')).first()).toBeVisible();
+      if (await plan.count() === 0) await page.locator('[data-case-row="plan"]:visible').click();
+      await expect(plan).toBeVisible();
+    };
+    await openPlan();
+    await expect(plan.locator("select")).toHaveValue("call");
+    await plan.locator("select").selectOption("meet");
+    await expect.poll(async () => { await page.reload(); await openPlan(); return plan.locator("select").inputValue(); }).toBe("meet");
     await look(page, "wf01-case-after-archive", width);
     expect(tenantId).toBeTruthy();
   });

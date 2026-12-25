@@ -61,10 +61,6 @@
 .cp-stack .cp-ava { width: 28px; height: 28px; font-size: 12px; margin-left: -7px; border: 2px solid var(--cp-card); }
 
 /* Bottom bar */
-.cp-nav { position: fixed; bottom: calc(13px + env(safe-area-inset-bottom)); left: 13px; right: 13px; max-width: 434px; margin-inline: auto; border: 1px solid var(--cp-nav-line); box-shadow: var(--cp-shadow-nav); background: var(--cp-nav-bg); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-radius: 33px; padding: 6px; display: flex; align-items: center; justify-content: space-between; z-index: 40; }
-.cp-nav .cp-btn { width: 20%; height: 49px; flex-direction: column; gap: 3px; border-radius: 26px; font-size: 12px; font-weight: 500; color: var(--cp-nav-fg); position: relative; text-decoration: none; }
-.cp-nav .cp-btn.cp-active { background: var(--cp-nav-on); color: var(--cp-nav-on-fg); font-weight: 600; }
-.cp-nav .cp-svg { width: 21px; height: 21px; }
 .cp-dot { position: absolute; top: 6px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 10px; background: var(--cp-blue); border: 1.5px solid var(--cp-card); }
 
 /* Buttons */
@@ -155,7 +151,7 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-search .cp-svg { width: 18px; }
 .cp-toast { position: fixed; bottom: 95px; left: 50%; transform: translateX(-50%); border-radius: 14px; background: var(--cp-toast); color: var(--cp-toast-fg); padding: 13px 17px; font-size: 13px; z-index: 70; width: max-content; max-width: 90%; text-align: center; }
 .cp-empty { text-align: center; padding: 32px 16px; color: var(--cp-muted); }
-.cp-empty .cp-svg { width: 31px; height: 31px; margin-bottom: 12px; }
+.cp-empty .cp-svg { display: block; width: 31px; height: 31px; margin: 0 auto 12px; }
 .cp-empty .cp-h3 { color: var(--cp-ink); margin-bottom: 5px; }
 .cp-rule { margin: 19px 0; }
 .cp-rule .cp-p { margin: 5px 0; }
@@ -180,7 +176,7 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-reader { font: 18px/1.8 Georgia, serif; color: var(--cp-reader); padding: 15px 2px; }
 @media (max-width: 350px) {
   .cp-head { padding-inline: 9px; gap: 5px; } .cp-title { font-size: 14px; } .cp-main { padding-inline: 12px; } .cp-item { gap: 9px; padding-inline: 10px; }
-  .cp-topTabs { gap: 22px; } .cp-productRow { gap: 8px; } .cp-art.cp-mini { width: 66px; } .cp-nav .cp-btn { font-size: 12px; }
+  .cp-topTabs { gap: 22px; } .cp-productRow { gap: 8px; } .cp-art.cp-mini { width: 66px; }
 }
 
 /* 44px tap areas: the mockup's compact controls keep their drawn layout; the control itself is 44px tall and its negative margin gives the space back, so nothing moves (the shared touch-target rule). */
@@ -255,9 +251,8 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-comment .cp-p { margin-top: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .cp-commentacts { display: flex; align-items: center; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
 
-/* Phone scroll chrome: the community bar and the comment bar slide away on scroll down and return on scroll up. */
+/* Phone scroll chrome: the comment bar slide away on scroll down and return on scroll up. */
 @media (max-width: 1023.98px) {
-  [data-community-phone-bar], [data-comment-bar] { transition: transform var(--chrome-duration, 200ms) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--chrome-duration, 200ms) ease; }
-  html[data-chrome-hidden] [data-community-phone-bar] { transform: translateY(calc(100% + 1rem)); opacity: 0; pointer-events: none; }
+  [data-comment-bar] { transition: transform var(--chrome-duration, 200ms) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--chrome-duration, 200ms) ease; }
   html[data-chrome-hidden] [data-comment-bar] { transform: translateY(56px); }
 }

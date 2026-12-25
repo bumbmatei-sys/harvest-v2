@@ -12,17 +12,16 @@ test("phone header names the page; drafts and requests say one thing once", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [path, name] of [["giving/gifts", "Gifts"], ["giving/recurring", "Recurring gifts"], ["giving/ways-to-give", "Ways to give"], ["connect/follow-up", "Follow-up"], ["crm/people", "People"], ["giving/fundraising", "Fundraising"], ["volunteers", "Volunteers"]] as const) {
     await page.goto(`${root}/${path}`);
-    // Ways to give is one full screen with its own back button, so its name stands in the page header, not beside the profile.
-    const title = path === "giving/ways-to-give" ? page.locator("[data-shell-header] [data-title-words]") : page.locator("[data-phone-destination]");
+    // Ways to give and Follow-up are full screens with their own back button, so the name stands in the screen's header, not beside the profile.
+    const title = path === "giving/ways-to-give" ? page.locator("[data-shell-header] [data-title-words]")
+      : path === "connect/follow-up" ? page.locator("[data-builder-title]:visible") : page.locator("[data-phone-destination]");
     await expect(title, path).toBeVisible();
     await expect(title, path).toHaveText(name);
   }
-  // Follow-up has no search, so its ••• stands in the top header beside the bell, not on a row of its own.
   await page.goto(`${root}/connect/follow-up`);
-  await page.locator("[data-phone-header-row] [data-phone-more]").click();
+  await page.locator("[data-follow-up-menu]:visible").click();
   await expect(page.getByRole("dialog", { name: "Follow-up" }).getByRole("button", { name: "Open cases" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("main [data-phone-more]")).toHaveCount(0);
   // Requests: not open until the church is verified and listed; its owner gets the reason and the way there.
   const requests = await page.goto(`${root}/requests`);
   if (requests?.status() !== 404) {

@@ -72,7 +72,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
       </CardContent></Card>
       <RecordPagination base={base} params={taskQueryParams({ ...query, page: 1 }).toString()} page={result.page} total={result.total} label={t("taskPages")} />
     </div> : <EmptyState solid className="lg:min-h-[280px]" headingLevel={2}
-      {...(result.empty ? { illustration: "emptyList" as const } : { icon: ListChecks })}
+      {...(result.empty ? { illustration: "emptyTasks" as const } : { icon: ListChecks })}
       title={result.empty ? t("noTasksYet") : filtered ? t("noMatchingTasks") : t("nothingAssignedToYou")}
       description={result.empty ? t(writable ? "noTasksYetHelp" : "noTasksYetViewer") : filtered ? t("noMatchingTasksHelp") : t("nothingAssignedToYouHelp")}
       action={result.empty ? (writable ? <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} variant="outline" /> : undefined)

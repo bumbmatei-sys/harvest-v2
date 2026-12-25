@@ -1,6 +1,6 @@
 /** U07-07: what happens next on a case and by which day. Harvest composition of the shared select and date field; each change is saved at once. */
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DatePicker } from "@/components/date-field";
@@ -12,17 +12,20 @@ import { useRequest } from "@/hooks/use-request";
 import { followUpNextActions, type FollowUpNextAction } from "@/lib/follow-up-cases";
 
 /** The select and the date button drawn alike: one height, one fill, one text size. */
-const field = "h-11 rounded-md border-input bg-card! text-base font-normal shadow-xs md:text-sm lg:h-9";
+const field = "h-12 rounded-[14px] border-0 bg-[var(--hv-field)]! text-base font-normal shadow-none";
 
 export function FollowUpPlan({ tenantId, caseId, version, dueOn, nextAction }: { tenantId: string; caseId: string; version: number; dueOn: string | null; nextAction: FollowUpNextAction | null }) {
   const t = useTranslations("FollowUp"), request = useRequest(), router = useRouter();
   const [plan, setPlan] = useState({ dueOn, nextAction }), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  // The version the last save answered with: the page may not have read itself again when the next change is made.
+  const saved = useRef(version);
   async function save(next: typeof plan) {
     const before = plan;
     setPlan(next); setBusy(true); setError("");
-    const result = await request(`/api/workspaces/${tenantId}/followup-cases/${caseId}`, { method: "PATCH", body: { ...next, version } });
+    const result = await request<{ version: number }>(`/api/workspaces/${tenantId}/followup-cases/${caseId}`, { method: "PATCH", body: { ...next, version: Math.max(version, saved.current) } });
     setBusy(false);
     if (!result.ok) { setPlan(before); setError(result.details?.reason === "stale" ? t("errors.stale") : result.error); return; }
+    saved.current = result.data.version;
     router.refresh();
   }
   // Form fields, not compact buttons: the date field keeps the select's size on a phone too.
@@ -34,7 +37,8 @@ export function FollowUpPlan({ tenantId, caseId, version, dueOn, nextAction }: {
         {followUpNextActions.map((value) => <NativeSelectOption key={value} value={value}>{t(`plan.actions.${value}`)}</NativeSelectOption>)}
       </NativeSelect></Field>
     <Field className="gap-2"><FieldLabel htmlFor="follow-up-due">{t("plan.due")}</FieldLabel>
-      <div className={plan.dueOn ? "grid grid-cols-[minmax(0,1fr)_auto] gap-2" : "grid"}><DatePicker id="follow-up-due" className={field} value={plan.dueOn ?? ""} disabled={busy} onChange={(value) => void save({ ...plan, dueOn: value || null })} />
-        {plan.dueOn && <Button type="button" variant="outline" className="h-11 lg:h-9" disabled={busy} onClick={() => void save({ ...plan, dueOn: null })}>{t("plan.clear")}</Button>}</div></Field>
+      {/* "Clear" sits inside the field, at its end. */}
+      <div className="relative grid"><DatePicker id="follow-up-due" className={plan.dueOn ? `${field} pe-20` : field} value={plan.dueOn ?? ""} disabled={busy} onChange={(value) => void save({ ...plan, dueOn: value || null })} />
+        {plan.dueOn && <Button type="button" variant="ghost" className="absolute end-1 top-0.5 h-11 px-3 text-sm font-semibold" disabled={busy} onClick={() => void save({ ...plan, dueOn: null })}>{t("plan.clear")}</Button>}</div></Field>
   </div>;
 }

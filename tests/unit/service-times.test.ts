@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { factBlock } from "../../src/lib/link-in-bio";
 import { keptLines, typedDays } from "../../src/lib/service-times";
 
-describe("typed service lines beside planned services (founder, 24 Dec 2026)", () => {
+describe("typed service lines beside planned services (orchestrator decision, 24 Dec 2026)", () => {
   it("reads the weekdays a line names", () => {
     expect(typedDays("Wednesday prayer 7pm")).toEqual([3]);
     expect(typedDays("Sundays at 10:00")).toEqual([7]);

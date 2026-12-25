@@ -1,9 +1,9 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/create-post-dialog.tsx. Harvest changes: the kit Create Post button becomes a card at the top of the feed (avatar, a rounded "What's on your mind?" prompt and Photo, Attach and, for hosts, Event shortcuts); the viewer's name with the forum category as a chip in place of the audience select; title and the forum's rich text editor in place of the plain text box; the Photo, Video and Status tabs become an icon row (Photo, Location, Feeling, Tag people, Attach) with inline panels, the host item picker and Harvest's upload rules; on phones the window fills the screen (close at the top left, Post at the top right, the icon row above the keyboard); the replies and likes switches; posting and editing call the existing forum routes; catalogue strings. Notes: docs/ui-sources.md. */
 "use client";
+import { DockCreate } from "@/components/communities/phone/dock-create";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
-import { Ic } from "@/components/communities/phone/ui";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { CalendarDays, FileText, ImageIcon, MapPin, Paperclip, Pencil, Search, Smile, UserPlus, Video, X } from "lucide-react";
 
@@ -65,7 +65,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   categories: ComposerCategory[]; defaultCategory?: string; initial?: ComposerInitial; canModerate: boolean; /** The viewer's name for the header. */ author: string;
   defaultOpen?: boolean; onClose?: () => void; /** Active members the viewer can tag (not the viewer). */ people?: ComposerPerson[];
   /** Hosts (owner, admin, moderator) link articles, products, courses, events and forms; the server enforces it too. */ canLink?: boolean;
-  /** Community phone Forum (founder mockup): only the "Write" button, in the mockup's style, opens this same window (no feed card, no round button). */ phoneWrite?: boolean;
+  /** Community phone Forum (founder mockup): only the "Write" button, in the mockup's style, opens this same window, from the round place beside the community dock (no feed card). */ phoneWrite?: boolean;
   /** The feed renders a phone and a desktop composer; with `defaultOpen`, only the one for the current width opens (two open windows would hide each other). */ openOn?: "phone" | "desktop";
   /** Words carried over from a ministry record: the person edits them and is asked about names before posting. */ seed?: { title: string; body: RichDoc } }) {
   const names = useTranslations("NamesQuestion"), [asking, setAsking] = useState(false), [leaving, setLeaving] = useState(false);
@@ -162,7 +162,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {/* Phones (Eden 25): no card in the feed; the round pencil button above the dock opens the same full-screen window. */}
-      {phoneWrite && <DialogTrigger asChild><button type="button" className="cp-btn cp-primary" data-forum-compose=""><Ic name="pen" />{t("write")}</button></DialogTrigger>}
+      {phoneWrite && <DialogTrigger asChild><DockCreate label={t("write")} data-forum-compose=""><Pencil aria-hidden="true" /></DockCreate></DialogTrigger>}
       {!onClose && !phoneWrite && <DialogTrigger asChild>
         <PhoneRoundButton dock label={t("newPost")} data-forum-compose="" data-scroll-chrome="bottom"
           className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden"><Pencil aria-hidden="true" className="size-5" /></PhoneRoundButton>

@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { CopyButton } from "@/components/copy-button";
 import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ const NEW = "new";
 export function InvitePerson({ tenantId, contactId, inquiryId, person, email = "", link, pickProject, initialProject, onClose }: {
   tenantId: string; contactId?: string; /** A minister who accepted: invited by account, with no address shown. */ inquiryId?: string; person: string; email?: string; /** Chosen already, after creating it. */ initialProject?: string; /** Where the invited person finds it. */ link: string; pickProject: boolean; onClose: () => void;
 }) {
-  const t = useTranslations("Volunteers.invite"), n = useTranslations("NextStep.serve"), actions = useTranslations("NextStep.actions"), request = useRequest();
+  const t = useTranslations("Volunteers.invite"), n = useTranslations("NextStep.serve"), actions = useTranslations("NextStep.actions"), request = useRequest(), format = useFormatter();
   const [choices, setChoices] = useState<ServingChoices | null>(null), [project, setProject] = useState(initialProject ?? ""), [team, setTeam] = useState(""), [teamName, setTeamName] = useState(n("firstTeam"));
   const [address, setAddress] = useState(email), [busy, setBusy] = useState(false), [error, setError] = useState(""), [sent, setSent] = useState(false);
   useEffect(() => {
@@ -46,7 +46,7 @@ export function InvitePerson({ tenantId, contactId, inquiryId, person, email = "
     const to = first ? { newTeam: { projectId: chosenProject, name: teamName.trim() } } : { roleId: chosenTeam };
     const result = await request(`/api/workspaces/${tenantId}/volunteers/invitations`, { method: "POST", body: { ...to, ...(inquiryId ? { inquiryId } : { email: address.trim() }), slotIds: [] } });
     setBusy(false);
-    if (!result.ok) return setError(result.error);
+    if (!result.ok) return setError(result.details?.againFrom ? t("againFrom", { date: format.dateTime(new Date(String(result.details.againFrom)), { day: "numeric", month: "short", timeZone: "UTC" }) }) : result.error);
     setSent(true);
   }
 

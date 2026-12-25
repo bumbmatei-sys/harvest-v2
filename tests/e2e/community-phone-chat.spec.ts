@@ -93,7 +93,8 @@ test("community phone screens, stage 3: Chat, channel room, Messages and a priva
     await page.goto(`/communities/${slug}/messages`);
     const messages = page.locator("[data-phone-messages]");
     await expect(messages.getByRole("heading", { level: 1, name: "Messages" })).toBeVisible();
-    await expect(messages.getByRole("button", { name: "New" })).toHaveCount(1);
+    // The new-message button is the round one beside the dock.
+    await expect(page.locator("[data-dm-new]")).toHaveAccessibleName("New message");
     await audit(page, "messages-list");
     await messages.getByRole("searchbox", { name: "Search messages" }).fill("zzz");
     await expect(messages.getByText("No conversations found")).toBeVisible();

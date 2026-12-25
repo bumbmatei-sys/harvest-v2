@@ -1879,6 +1879,9 @@ export const communities = pgTable("communities", {
   name: text("name").notNull(),
   tagline: text("tagline"),
   status: text("status", { enum: communityStatuses }).notNull().default("draft"),
+  /** Set while the owner has archived it: members read, nobody writes or joins; it is hidden from outside and this keeps the visibility to bring back (0344). */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  archivedVisibility: text("archived_visibility", { enum: communityVisibilities }),
   visibility: text("visibility", { enum: communityVisibilities }).notNull().default("hidden"),
   pricing: text("pricing", { enum: communityPricings }).notNull().default("free"),
   allowOpen: boolean("allow_open").notNull().default(false),
@@ -2431,7 +2434,7 @@ export const communityNotifications = pgTable("community_notifications", {
   index("community_notifications_inbox_idx").on(t.recipientId, t.communityId, t.readAt, t.createdAt.desc()),
   uniqueIndex("community_notifications_like_group_idx").on(t.recipientId, t.communityId, t.targetType, t.targetId, t.inApp).where(sql`${t.kind} = 'like' and ${t.readAt} is null`),
   uniqueIndex("community_notifications_queue_group_idx").on(t.recipientId, t.communityId, t.inApp).where(sql`${t.kind} = 'host_queue' and ${t.readAt} is null`),
-  check("community_notification_kind", sql`${t.kind} in ('reply', 'thread_reply', 'like', 'application', 'warning', 'held_decision', 'appeal_decision', 'host_queue', 'chat_mention', 'chat_reply', 'dm', 'live')`),
+  check("community_notification_kind", sql`${t.kind} in ('reply', 'thread_reply', 'like', 'application', 'warning', 'held_decision', 'appeal_decision', 'host_queue', 'chat_mention', 'chat_reply', 'dm', 'live', 'archived')`),
   check("community_notification_target", sql`${t.targetType} in ('post', 'comment', 'application', 'warning', 'appeal', 'community', 'message', 'dm_conversation', 'channel', 'live') and length(${t.targetId}) between 1 and 200`),
   check("community_notification_count", sql`${t.actorCount} >= 1`)]);
 
@@ -3112,10 +3115,13 @@ export const events = pgTable("events", {
   seriesRoot: uuid("series_root"),
   // Edited on its own, so a change to the series leaves it as it is.
   seriesChanged: boolean("series_changed").notNull().default(false),
+  // What the ministry wrote to guests when it cancelled.
+  cancelMessage: text("cancel_message"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ columns: [t.tenantId, t.seriesId], foreignColumns: [eventSeries.tenantId, eventSeries.id] }),
   unique("events_series_date").on(t.tenantId, t.seriesId, t.seriesDate),
   index("events_series_root_idx").on(t.tenantId, t.seriesRoot),
+  check("event_cancel_message", sql`${t.cancelMessage} is null or char_length(${t.cancelMessage}) <= 500`),
   check("event_series_pair", sql`(${t.seriesId} is null) = (${t.seriesDate} is null)`),
   index("events_tenant_start_idx").on(t.tenantId, t.startsAt, t.id),
   check("event_content", sql`length(btrim(${t.title})) between 1 and 120 and length(${t.description}) <= 4000 and length(${t.timeZone}) between 1 and 100`),
@@ -3238,12 +3244,15 @@ export const eventNotices = pgTable("event_notices", {
   eventId: uuid("event_id"),
   liveEventId: uuid("live_event_id"),
   liveStartsAt: timestamp("live_starts_at", { withTimezone: true }),
+  // What happened to the calendar event: its time or place changed, it was cancelled, or a seat came free on its waiting list.
+  kind: text("kind", { enum: ["changed", "cancelled", "seat_free"] }).notNull().default("changed"),
   groupKey: uuid("group_key").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   readAt: timestamp("read_at", { withTimezone: true }),
 }, (t) => [
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.liveEventId], foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.id] }).onDelete("cascade"),
+  check("event_notice_kind", sql`${t.kind} in ('changed', 'cancelled', 'seat_free')`),
   check("event_notice_subject", sql`num_nonnulls(${t.eventId}, ${t.liveEventId}) = 1 and (${t.liveEventId} is null) = (${t.liveStartsAt} is null)`),
   uniqueIndex("event_notice_live_once").on(t.recipientUserId, t.liveEventId, t.liveStartsAt).where(sql`${t.liveEventId} is not null`),
   uniqueIndex("event_notice_unread").on(t.tenantId, t.recipientUserId, t.groupKey).where(sql`${t.readAt} is null`),
@@ -6360,6 +6369,8 @@ export const volunteerInvitations = pgTable("volunteer_invitations", {
   acceptedBy: text("accepted_by").references(() => users.id),
   // Set only when a leader picked a member: leaders then see that name, never the address.
   invitedMemberId: text("invited_member_id").references(() => users.id),
+  // A keyed hash of the typed address or picked person, kept after the address is gone so the 30-day wait can find it (0354).
+  repeatKey: text("repeat_key"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   check("volunteer_invitation_member", sql`${t.invitedMemberId} is null or ${t.status} = 'pending'`),
   foreignKey({ name: "volunteer_invitations_role_fk", columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("cascade"),
@@ -6423,6 +6434,8 @@ export const campaignReports = pgTable("campaign_reports", {
 
 export const campaignReportMoney = pgTable("campaign_report_money", {
   tenantId: uuid("tenant_id").notNull(), reportId: uuid("report_id").notNull(), currency: text("currency").notNull(), raisedCents: bigint("raised_cents", { mode: "bigint" }).notNull(),
+  // 0354 (WF-08): pledges open or accepted in this currency; never added to what was given.
+  pledgedCents: bigint("pledged_cents", { mode: "bigint" }).notNull().default(sql`0`),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.reportId, t.currency] }),
   foreignKey({ columns: [t.tenantId, t.reportId], foreignColumns: [campaignReports.tenantId, campaignReports.id] }).onDelete("cascade"),
 ]);
@@ -6648,3 +6661,10 @@ export const automationRuns = pgTable("automation_runs", {
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   unique("automation_runs_once").on(t.tenantId, t.step, t.sourceId),
   index("automation_runs_recent").on(t.tenantId, t.ranAt)]);
+
+/** 0347 (U10-10): a ministry that is closing. Written only by ministry_set_closing() and a restore replay; asked through ministry_closing(). */
+export const ministryClosings = pgTable("ministry_closings", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId),
+  closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
+  closedBy: text("closed_by").references(() => users.id, { onDelete: "set null" }),
+});

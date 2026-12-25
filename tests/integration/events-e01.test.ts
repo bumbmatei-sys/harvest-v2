@@ -138,12 +138,14 @@ it("releases an expired grant and suppresses a private URL outside the join wind
   const far = await create({ times: { startsAt: when(90), endsAt: when(150) } });
   await fixture.admin.query("update entitlements set revoked_at=now() where tenant_id=$1 and resource_id=$2 and user_id='reader-a' and revoked_at is null", [tenant, community]);
   const limited = await admission(community, "reader-a", when(1));
+  // Admitted is not enough: the link is for people who answered Going.
+  await expect(eventJoinLink(fixture.db, "reader-a", tenant, near)).rejects.toMatchObject(missing);
+  expect((await rsvp("reader-a", near)).outcome).toBe("ok");
   expect(await eventJoinLink(fixture.db, "reader-a", tenant, near)).toEqual({ url });
   await expect(eventJoinLink(fixture.db, "reader-a", tenant, far)).rejects.toMatchObject(missing);
   expect(await eventJoinLink(fixture.db, "event-owner", tenant, far, true)).toEqual({ url });
   expect(JSON.stringify(await summary("reader-a", near))).not.toContain(url);
   expect(await (await downloadEvent(fixture.db, "reader-a", tenant, near)).text()).not.toContain(url);
-  expect((await rsvp("reader-a", near)).outcome).toBe("ok");
   await fixture.admin.query("update entitlements set valid_from=now() - interval '2 days', valid_until=now() - interval '1 day' where tenant_id=$1 and id=$2", [tenant, limited]);
   await expect(eventJoinLink(fixture.db, "reader-a", tenant, near)).rejects.toMatchObject(missing);
   expect(await summary("reader-b", near)).toMatchObject({ available: 1 });

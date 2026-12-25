@@ -12,7 +12,7 @@ import { forumContextTx, type DirectoryMember } from "./community-forum";
 import { communitiesEnabled } from "./communities-mode";
 import { communityRoute } from "./community-route";
 import { AccessError } from "./permissions";
-import { withTenant, withUser } from "./tenancy";
+import { isMinistryClosing, withTenant, withUser } from "./tenancy";
 import { harvestDeleteOwn } from "./community-takedown";
 import { screensOpen } from "./staging-screens";
 
@@ -179,7 +179,7 @@ async function withChatStaff<T>(db: Database, user: string, slug: string, run: (
       if (membership && membership.status !== "active") throw notFound();
       return run(tx, id, { ...scope, role, muted: !!membership?.mutedUntil && membership.mutedUntil > new Date() });
     }).catch((error: unknown) => {
-      if (!(error instanceof AccessError) || error.status !== 403) throw error;
+      if (!isMinistryClosing(error) && (!(error instanceof AccessError) || error.status !== 403)) throw error;
       return undefined;
     });
     if (result !== undefined) return result;

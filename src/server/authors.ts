@@ -101,7 +101,7 @@ export async function listMyAuthorChoices(db: Database, user: string): Promise<M
     const [workspace] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, scope));
     const kinds = [...(row.shown ? ["catalog" as const] : []), ...(row.articles ? ["articles" as const] : [])];
     return kinds.map((kind) => ({ tenantId: scope, ministry: workspace?.name ?? "", kind }));
-  })));
+  }, { allowClosing: true })));
   return found.flat().sort((a, b) => a.ministry.localeCompare(b.ministry) || a.kind.localeCompare(b.kind));
 }
 const stopInput = z.object({ tenantId: z.uuid(), kind: z.enum(["catalog", "articles"]).default("catalog") }).strict();
@@ -109,7 +109,7 @@ export async function stopShowingMe(db: Database, user: string, raw: unknown): P
   if (!choicesOpen()) throw notFound();
   const { tenantId, kind } = stopInput.parse(raw);
   await withTenant(db, user, tenantId, "workspace:read", (tx, scope) => tx.update(workspaceAuthors).set({ ...(kind === "articles" ? { articles: false } : { shown: false }), updatedAt: new Date() })
-    .where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))));
+    .where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))), { allowClosing: true });
   return listMyAuthorChoices(db, user);
 }
 

@@ -331,3 +331,15 @@ it("stops someone from serving again and writes their block on invitations again
   expect(await inCopy("select end_date::text as end from volunteers where id = any($1) order by start_date", [[record, planned]])).toEqual([{ end: "2026-12-21" }, { end: "2027-05-31" }]);
   expect(await inCopy("select 1 from volunteer_invite_blocks where tenant_id = $1 and account_id = $2", [tenant, visitor])).toHaveLength(1);
 });
+
+it("closes a ministry again with its original day, and lifts it again when the undo came after", async () => {
+  const act = (seq: number, kind: string, day: string) => ({ seq, kind, tenant_id: tenant, scope_id: null, subject_id: tenant, into_id: null, purpose: null, channel: null, day });
+  const run = async (epoch: string, rows: ReturnType<typeof act>[]) => {
+    batches = [{ epoch, exportedAt: new Date().toISOString(), rows }];
+    await mark();
+    expect((await replay()).blocked).toEqual({});
+    return inCopy("select (closed_at at time zone 'UTC')::date::text as day from ministry_closings where tenant_id = $1", [tenant]);
+  };
+  expect(await run("00000000-0000-0000-0000-000000000003", [act(900_021, "ministry_closed", "2026-12-22")])).toEqual([{ day: "2026-12-22" }]);
+  expect(await run("00000000-0000-0000-0000-000000000004", [act(900_022, "ministry_reopened", "2026-12-23")])).toEqual([]);
+});

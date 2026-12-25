@@ -8,6 +8,8 @@ import { workerSettings } from "./worker-settings";
 import { submitBioGivingReport } from "./ways-to-give";
 import { z } from "zod";
 import { bioVisitorKey } from "./link-in-bio-visitor";
+import { publicReportsEnabled } from "./public-reports-mode";
+import { publicVisitorKey } from "./public-read-limit";
 
 export { bioVisitorKey } from "./link-in-bio-visitor";
 
@@ -85,12 +87,12 @@ export async function respondToBioMessage(request: Request, context: Context) {
 /** POST /@:handle/report: a visitor reports a public page. Same origin, JSON, 4 KiB, honeypot, database rate limits; no account needed. */
 export async function respondToBioGivingReport(request: Request, context: Context) {
   try {
-    if (!linkInBioEnabled() || workerSettings.getStore()) return unavailable();
+    if (!publicReportsEnabled() || !linkInBioEnabled()) return unavailable();
     const { handle } = await context.params;
     if (handleProblem(handle)) return unavailable();
     let originError: unknown;
     try { verifyOrigin(request); } catch (error) { originError = error; }
-    const visitor = bioVisitorKey(request);
+    const visitor = publicVisitorKey(request.headers);
     if (originError || !visitor) return unavailable();
     if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return json({ error: "json_required" }, 415);
     if (Number(request.headers.get("content-length")) > reportLimit) throw new BodyTooLarge();

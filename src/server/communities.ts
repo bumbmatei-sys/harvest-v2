@@ -114,6 +114,7 @@ export async function updateCommunity(db: Database, userId: string, workspace: s
   try {
   return await withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId) => {
     const current = await ownCommunity(tx, tenantId, id);
+    if (current.archivedAt) throw new AccessError(409, message("Errors.communityArchived"));
     // The address is part of every shared link, QR code and invitation: it can change only until the community is first published (0128;
     // the database refuses it too), so an unpublish and republish never breaks a link.
     if (changes.slug !== undefined && changes.slug !== current.slug && communityAddressLocked(current)) throw new AccessError(409, message("Errors.communitySlugLocked"));
@@ -246,6 +247,7 @@ export async function publishCommunity(db: Database, userId: string, workspace: 
   return withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId) => {
     const current = await ownCommunity(tx, tenantId, id);
     if (current.version !== version) throw new AccessError(409, message("Errors.communityChanged"));
+    if (current.archivedAt) throw new AccessError(409, message("Errors.communityArchived"));
     if (current.status === "archived" || (published && !readyToPublish(current))) throw new AccessError(409, message("Errors.communityNotReady"));
     const [row] = await tx.update(communities).set({ status: published ? "published" : "draft", version: version + 1, updatedAt: new Date() })
       .where(and(eq(communities.tenantId, tenantId), eq(communities.id, id), eq(communities.version, version))).returning(communityColumns);
@@ -312,6 +314,29 @@ export async function revokeInvite(db: Database, userId: string, workspace: stri
       eq(communityInvites.id, invite), isNull(communityInvites.redeemedAt), isNull(communityInvites.revokedAt))).returning();
     if (!row) throw new AccessError(404, message("Errors.inviteInvalid"));
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "community.invite_revoke", targetId: id, metadata: { inviteId: invite } });
+  });
+}
+
+const archiveInput = z.object({ archived: z.boolean() }).strict();
+/**
+ * Archive or bring back, ministry owners only. Archived: members still read, nothing new is written and nobody joins (database triggers), and it is
+ * hidden from outside, so it leaves Discover and its public page; bringing it back restores the visibility it had. Nothing is deleted.
+ */
+export async function archiveCommunity(db: Database, userId: string, workspace: string, communityId: string, raw: unknown) {
+  const { archived } = archiveInput.parse(raw), id = z.uuid().parse(communityId);
+  return withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId, role) => {
+    if (role !== "owner") throw new AccessError(403, message("Errors.workspaceAccessDenied"));
+    const current = await ownCommunity(tx, tenantId, id);
+    if ((current.archivedAt !== null) === archived) return current;
+    if (archived && current.status !== "published") throw new AccessError(409, message("Errors.communityNotReady"));
+    // Bringing one back counts again, so it needs room like a new one.
+    if (!archived) await checkCapacity(tx, tenantId, "communities", 1);
+    const [row] = await tx.update(communities).set({ ...(archived ? { archivedAt: new Date(), archivedVisibility: current.visibility, visibility: "hidden" }
+      : { archivedAt: null, archivedVisibility: null, visibility: current.archivedVisibility ?? current.visibility }), version: current.version + 1, updatedAt: new Date() })
+      .where(and(eq(communities.tenantId, tenantId), eq(communities.id, id))).returning(communityColumns);
+    await syncListing(tx, tenantId, id);
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: archived ? "community.archive" : "community.restore", targetId: id });
+    return row;
   });
 }
 

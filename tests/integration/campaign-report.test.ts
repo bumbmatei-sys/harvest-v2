@@ -92,3 +92,24 @@ it("takes the project's own files as evidence, keeps them on the finished versio
   await changeCampaignLink(f.db, owner, tenant, proof, { kind: "file", targetId: fileId, linked: false });
   expect((await getCampaignReport(f.db, owner, tenant, proof)).finished[0].evidence).toEqual([]);
 });
+
+it("counts reach, registrations, team joins and pledges apart, hides small groups and shows each only to who may see it (WF-08)", async () => {
+  const wide = (await withTenant(f.db, owner, tenant, "campaigns:write", (tx, id) => insertCampaign(tx, owner, id, { name: "Counted project", type: "custom_project" }, "counted-project"))).id;
+  const event = randomUUID(), team = randomUUID();
+  await f.admin.query("insert into events (tenant_id, id, title, description, time_zone, starts_at, ends_at, status, created_by) values ($1,$2,'Evening','','UTC', now(), now() + interval '1 hour','draft',$3)", [tenant, event, owner]);
+  await f.admin.query("insert into campaign_event_links (tenant_id, campaign_id, event_id, created_by) values ($1,$2,$3,$4)", [tenant, wide, event, owner]);
+  for (let n = 0; n < 6; n++) {
+    await f.admin.query("insert into users (id, name, email) values ($1,$1,$1 || '@example.invalid')", [`counted-${n}`]);
+    await f.admin.query("insert into event_rsvps (tenant_id, event_id, user_id, state, sources) values ($1,$2,$3,'going','{}')", [tenant, event, `counted-${n}`]);
+  }
+  await f.admin.query("insert into volunteer_roles (tenant_id, id, name, campaign_id, department) values ($1,$2,'Hosts',$3,'volunteers')", [tenant, team, wide]);
+  for (let n = 0; n < 2; n++) await f.admin.query("insert into volunteer_invitations (tenant_id, role_id, email, token_hash, status, expires_at, created_by) values ($1,$2,$3,repeat($4,64),'pending', now() + interval '7 days', $5)",
+    [tenant, team, `invitee-${n}@example.invalid`, n === 0 ? "a" : "b", owner]);
+  await changeCampaignReport(f.db, owner, tenant, wide, { action: "start" });
+  await changeCampaignReport(f.db, owner, tenant, wide, { action: "submit", revision: 1, summary: "Counted." });
+  const done = await changeCampaignReport(f.db, owner, tenant, wide, { action: "finish", revision: 2 });
+  // Six registered and nobody checked in; two invitations are too few to show.
+  expect(done.finished[0].figures).toMatchObject({ registrations: 6, attendance: 0, invited: null, joined: null, scans: 0, responses: 0 });
+  expect(done.finished[0].pledged).toEqual([]);
+  expect((await getCampaignReport(f.db, viewer, tenant, wide)).finished[0].figures).toMatchObject({ registrations: null, attendance: null, invited: null, scans: null, responses: null });
+});

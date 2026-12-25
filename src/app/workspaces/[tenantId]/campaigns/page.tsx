@@ -63,7 +63,7 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <PhoneRoundButton asChild label={wizard("newCampaign")} data-list-add className="lg:hidden"><Link href={`${root}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       </div>
     </div>
-    <CampaignPhoneList rows={phoneRows} root={root} total={result.total} completed={completed} archived={archived} planning={planning} />
+    <CampaignPhoneList create={canStart ? { href: `${root}/new`, label: wizard("newCampaign") } : null} rows={phoneRows} root={root} total={result.total} completed={completed} archived={archived} planning={planning} />
     {pager(result, archived ? "&status=archived" : completed ? "&status=completed" : planning ? "&status=planning" : "")}
     <p className="flex items-center gap-1.5 text-xs text-muted-foreground [[data-unified-phone]_&]:max-lg:hidden"><LockKeyhole className="size-3.5" aria-hidden="true" />{t("private")}</p>
   </PhoneListHead>;

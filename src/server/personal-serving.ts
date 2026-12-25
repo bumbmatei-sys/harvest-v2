@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database } from "../db/client";
 import { volunteerAssignments as assignments, volunteerRequests as requests, volunteerRoles as roles, volunteerSlots as slots, workspaceMembers, workspaces } from "../db/schema";
 import { AccessError } from "./permissions";
-import { withTenant, withUser } from "./tenancy";
+import { isMinistryClosing, withTenant, withUser } from "./tenancy";
 
 const day = z.iso.date().refine(value => !value.startsWith("0000"));
 const filters = z.object({
@@ -21,7 +21,7 @@ async function perMinistry<T>(db: Database, userId: string, read: (tenantId: str
     try {
       return await read(tenantId);
     } catch (error) {
-      if (error instanceof AccessError && (error.status === 403 || error.status === 404)) return [];
+      if (isMinistryClosing(error) || (error instanceof AccessError && (error.status === 403 || error.status === 404))) return [];
       throw error;
     }
   }));

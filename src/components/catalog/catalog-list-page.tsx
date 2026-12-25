@@ -68,7 +68,7 @@ async function PurchasedView({ tenantId, user, kind, title, views, tabs }: { tab
     <h1 className="text-page-title font-semibold tracking-tight">{title}</h1>
     {views}
     {courses.length + products.length === 0
-      ? <EmptyState icon={Compass} title={t("purchasedEmpty")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href={explore}>{t("explore")}</Link></Button>} />
+      ? <EmptyState icon={Compass} illustration="emptyPurchases" title={t("purchasedEmpty")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href={explore}>{t("explore")}</Link></Button>} />
       : kind === "course"
         ? <CoursesListTable courses={courses} />
         // Products: everything the person has as cards, two to a row (founder, 6 Dec 2026).

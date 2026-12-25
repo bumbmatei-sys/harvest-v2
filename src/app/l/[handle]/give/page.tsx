@@ -24,5 +24,5 @@ export default async function GiveFlowPage({ params }: Props) {
   const model = ministryModel(view, handle, { giveHref: null });
   const brand = view.brandTheme && isBrandTheme(view.brandTheme) ? view.brandTheme : "original";
   const script = `(function(){var d=document.documentElement,s=${JSON.stringify(view.scheme)},m=s==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;d.dataset.brandTheme=${JSON.stringify(brand)};d.dataset.theme=m;d.classList.toggle('dark',m==='dark')})()`;
-  return <><script dangerouslySetInnerHTML={{ __html: script }} /><GiveFlow model={model} give={give} /></>;
+  return <><script dangerouslySetInnerHTML={{ __html: script }} /><GiveFlow model={model} give={give} reports={view.reports} /></>;
 }

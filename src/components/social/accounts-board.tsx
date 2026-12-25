@@ -74,7 +74,7 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
   return <div className="min-w-0 max-w-xl space-y-4">
     {header}
     {error && !open && !addOpen && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {shown.length === 0 && !testConnect ? <EmptyState icon={ShieldAlert} title={t("empty")} description={t("emptyNoConnect")} solid />
+    {shown.length === 0 && !testConnect ? <EmptyState illustration="emptyConnect" icon={ShieldAlert} title={t("empty")} description={t("emptyNoConnect")} solid />
       : <div data-testid="accounts-list"><SettingsList groups={[{ id: "accounts", rows }]} /></div>}
     {shown.length === 0 && testConnect && <p className="px-1 text-sm text-muted-foreground">{t("empty")}</p>}
     <ResponsivePanel open={open !== null} onOpenChange={(value) => { if (!value) setOpenId(null); }} title={open ? nameOf(open) : ""} name="data-account-panel" busy={busy !== null}>

@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
+import { ArchiveSheet } from "./archive-community";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, ArrowLeft, Camera, ChevronRight, CircleAlert, DoorOpen, Ellipsis, ExternalLink, Eye, Hash, Info, Package, Radio, Redo2, ShieldCheck, Smile, Trophy, Undo2, Users, UserRound, CircleHelp, type LucideIcon } from "lucide-react";
+import { Archive, Check, ArrowLeft, Camera, ChevronRight, CircleAlert, DoorOpen, Ellipsis, ExternalLink, Eye, Hash, Info, Package, Radio, Redo2, ShieldCheck, Smile, Trophy, Undo2, Users, UserRound, CircleHelp, type LucideIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { BuilderHeader, BuilderChoices, builderFields, builderMainButton } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
@@ -53,7 +54,7 @@ import type { PhoneTone } from "@/lib/phone-apps";
 import { prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-export type EditableCommunity = { id: string; slug: string; name: string; tagline: string | null; status: "draft" | "published" | "archived";
+export type EditableCommunity = { id: string; slug: string; name: string; tagline: string | null; status: "draft" | "published" | "archived"; archivedAt?: string | Date | null;
   visibility: "listed" | "unlisted" | "hidden"; allowOpen: boolean; allowApply: boolean; allowInvite: boolean; allowEntitlement: boolean; version: number; /** M20: member invite links (saved at once, outside the draft). */ memberInvitesEnabled?: boolean;
   description: string | null; rulesList: string[]; joinQuestions: Question[]; discoverOptIn: boolean; holdFirstPosts: boolean; bannedWords: string[]; welcomeMessage: string | null; introCategoryId: string | null;
   /** Who can create forum posts: everyone (default) or only hosts (owner, admin, moderator); replies stay open either way. */
@@ -105,7 +106,7 @@ const fieldsOf = (c: EditableCommunity): Fields => ({ name: c.name, slug: c.slug
 const outgoing = (f: Fields): Fields => ({ ...f, name: f.name.trim(), ...Object.fromEntries(optionalText.map((key) => [key, f[key]?.trim() || null])), rulesList: cleanRules(f.rulesList), joinQuestions: cleanQuestions(f.joinQuestions) });
 const same = (a: Fields, b: Fields) => (Object.keys(a) as (keyof Fields)[]).every((key) => equal(a[key], b[key]));
 
-export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, live, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause }: {
+export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, live, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause, archive }: {
   /** 0184: Harvest staff paused this community; owners and admins see the staff reason. */
   harvestPause?: HarvestPause | null; initial: EditableCommunity; members: CommunityMember[]; invites: CommunityInvite[];
   applications: ApplicationQueue | null; categories: ForumCategory[]; chat?: ChatSettings | null;
@@ -114,13 +115,14 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   /** Community Live L2: the community's streams while the Live gate is on; absent, the Live step is left out. */
   live?: { /** The ministry's Livestream page, where streams are set up. */ href: string } | null; endpoint: string; listHref: string; host: string; writable: boolean;
   /** The ministry id when unified Discover is open (non-production gate): the opt-in becomes the shared List in Discover card. Absent, the original checkbox stays. */
-  discoverTenant?: string; discoverListing?: OwnListing }) {
+  discoverTenant?: string; discoverListing?: OwnListing; /** Given to a ministry owner of a published community: it can be archived. */ archive?: { tenantId: string } }) {
   const t = useTranslations("CommunityEditor"), screens = useTranslations("CommunityScreens"), app = useTranslations("Builder"), request = useCrmRequest(), router = useRouter();
   // Categories made from the intro picker, until the server list includes them.
   const [madeCategories, setMadeCategories] = useState<ForumCategory[]>([]), [newCategory, setNewCategory] = useState<string | null>(null);
   const allCategories = [...categories, ...madeCategories.filter((made) => !categories.some((c) => c.id === made.id))];
   const [data, setData] = useState(initial), [fields, setFields] = useState(() => fieldsOf(initial));
   const [open, setOpen] = useState<CommunityPart | "pictures" | "preview" | null>(null);
+  const [archiving, setArchiving] = useState(false);
   const [history, setHistory] = useState<{ past: Fields[]; future: Fields[] }>({ past: [], future: [] }), typed = useRef({ key: "", at: 0 });
   // The address follows the title until the owner edits it by hand; a published address never changes here.
   const [slugFollows, setSlugFollows] = useState(() => slugFollowsName(initial));
@@ -287,6 +289,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
       {published && <DropdownMenuItem asChild className="min-h-11"><Link href={`/communities/${data.slug}/moderation`} prefetch={false}><ShieldCheck aria-hidden="true" />{t("moderation")}</Link></DropdownMenuItem>}
       <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/${data.id}/points`} prefetch={false}><Trophy aria-hidden="true" />{t("points")}</Link></DropdownMenuItem>
       {published && writable && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => void publish(false)}><DoorOpen aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
+      {archive && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setArchiving(true)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>}
     </DropdownMenuContent></DropdownMenu>;
   const publishButton = writable && (published
     ? dirty && <Button type="button" className={cn(builderMainButton, "lg:w-auto lg:px-6")} disabled={busy || !sending.name} onClick={() => void saveChanges()} data-save-changes="">{t("one.saveChanges")}</Button>
@@ -430,6 +433,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
         <div className="min-h-0 flex-1">{preview("sheet")}</div>
       </PhoneSheetContent>}
     </PhoneSheet>
+    {archive && <ArchiveSheet tenantId={archive.tenantId} community={{ id: data.id, name: data.name }} open={archiving} onOpenChange={setArchiving} />}
     <ConfirmDialog open={discarding} onOpenChange={setDiscarding} title={t("discardTitle")} description={t("discardBody")} cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={leaveDrawer} />
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(next_) => { if (!next_) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </div>;

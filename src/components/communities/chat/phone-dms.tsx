@@ -1,5 +1,5 @@
 "use client";
-/** The Messages list on phones (founder mockup): heading with New, search, and rows with the person, time and unread badge. */
+/** The Messages list on phones (founder mockup): heading, search, and rows with the person, time and unread badge. */
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { dayKey } from "@/lib/event-view";
@@ -7,7 +7,8 @@ import { useMoment, useReaderZone } from "@/components/reader-zone";
 import { Ava, Ic } from "@/components/communities/phone/ui";
 import { dmName, type DmConversation } from "@/lib/dm-view";
 
-export function PhoneDmList({ chats, current, blockedIds, onSelect, onNew, support, children }: { chats: DmConversation[]; current?: string; blockedIds: ReadonlySet<string>; onSelect: (id: string) => void; onNew?: () => void;
+export function PhoneDmList({ chats, current, blockedIds, onSelect, canStart = false, support, children }: { chats: DmConversation[]; current?: string; blockedIds: ReadonlySet<string>; onSelect: (id: string) => void;
+  /** Whether this person can start a conversation here; the empty list says which. */ canStart?: boolean;
   /** The "Community support" row (members: their conversation with the hosts; hosts: the inbox). */ support?: { title: string; line: string; unread: number; openLabel: string; onOpen: () => void }; children?: React.ReactNode }) {
   const t = useTranslations("CommunityDm"), p = useTranslations("CommunityPhone.messages"), moment = useMoment(), readerZone = useReaderZone();
   const [query, setQuery] = useState("");
@@ -15,7 +16,7 @@ export function PhoneDmList({ chats, current, blockedIds, onSelect, onNew, suppo
   const shown = chats.filter((chat) => dmName(chat, t("formerMember")).toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="cp cp-main min-h-0 flex-1 overflow-y-auto lg:hidden" style={{ minHeight: 0 }} data-phone-messages="">
     <div className="cp-between"><div><h1 className="cp-h1">{p("title")}</h1><p className="cp-p cp-sub">{p("subtitle")}</p></div>
-      {onNew && <button type="button" className="cp-btn cp-primary" onClick={onNew}><Ic name="pen" />{p("new")}</button>}</div>
+</div>
     <div className="cp-search"><Ic name="search" /><input className="cp-field" type="search" aria-label={t("search")} placeholder={p("search")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
     {shown.length || showSupport ? <nav aria-label={t("messages")} className="cp-card">
       {shown.map((chat) => {
@@ -32,7 +33,7 @@ export function PhoneDmList({ chats, current, blockedIds, onSelect, onNew, suppo
         <Ava id="community-support" name={support.title} />
         <span className="cp-grow"><strong>{support.title}</strong><small className="cp-small">{support.line}</small></span>
         {support.unread > 0 && <span className="cp-badge" aria-label={t("unreadCount", { count: support.unread })}>{support.unread > 99 ? t("many") : support.unread}</span>}</button>}
-    </nav> : <div className="cp-card cp-empty"><Ic name="mail" /><h3 className="cp-h3">{p("noneTitle")}</h3><p className="cp-p">{chats.length ? p("noneFound") : p("none")}</p></div>}
+    </nav> : <div className="cp-card cp-empty"><Ic name="mail" /><h3 className="cp-h3">{p("noneTitle")}</h3><p className="cp-p">{chats.length ? p("noneFound") : p(canStart ? "none" : "noneClosed")}</p></div>}
     {children}
   </div>;
 }

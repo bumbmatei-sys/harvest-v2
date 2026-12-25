@@ -3,6 +3,8 @@ import type { SeriesFrequency } from "./event-series";
 export type PublicEvent = {
   id: string; slug: string; title: string; description: string; startsAt: string; endsAt: string; timeZone: string;
   online: boolean; location: string | null; capacity: number | null; going: number | null;
+  /** A full event keeps a waiting list. */
+  waitlist?: boolean; full?: boolean;
   /** A repeating event: how it repeats and its listed dates still to come. */
   repeats?: SeriesFrequency; dates?: { slug: string; startsAt: string; cancelled: boolean }[];
 };

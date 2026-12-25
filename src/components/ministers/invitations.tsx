@@ -44,7 +44,7 @@ const blank = { role: "", message: "", startsOn: "", endsOn: "", place: "", onli
  * viewer may not invite (not a verified church, or not its owner or admin). Nothing is emailed: the minister finds it in their account.
  */
 export function InvitePanel({ base, ministerId, ministerName, serving }: { base: string; ministerId: string; ministerName: string; /** For a viewer who may invite people to serve. */ serving?: Serving }) {
-  const t = useTranslations("Inquiries");
+  const t = useTranslations("Inquiries"), locale = useLocale();
   const url = `${base}/${ministerId}/invitation`, steps = useTranslations("NextStep.actions"), [teaming, setTeaming] = useState(false);
   const [items, setItems] = useState<SentInvitation[] | null>(null), [open, setOpen] = useState(false), [review, setReview] = useState(false);
   const [form, setForm] = useState(blank), [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
@@ -65,6 +65,7 @@ export function InvitePanel({ base, ministerId, ministerName, serving }: { base:
     if (!response?.ok) { setProblem(response?.status === 429 ? t("limited") : t("failed")); return; }
     const { outcome } = await response.json() as { outcome: SendOutcome };
     if (outcome === "unavailable") { setProblem(t("unavailable")); return; }
+    if (outcome === "wait") { setOpen(false); void load(); return; }
     setOpen(false); setReview(false); setForm(blank); notify.success(t("sent")); void load();
   }
   async function withdraw() {
@@ -90,7 +91,8 @@ export function InvitePanel({ base, ministerId, ministerName, serving }: { base:
       {/* They agreed to talk; a role on a team is a second invitation, which staff sends and they accept. */}
       {latest.status === "accepted" && serving && <Button type="button" className="min-h-11 lg:self-start" data-invite-team="" onClick={() => setTeaming(true)}>{steps("inviteToTeam")}</Button>}
     </Card>}
-    {latest?.status !== "sent" && <Button type="button" variant={latest ? "outline" : "default"} className="min-h-11 w-full lg:w-auto" onClick={() => { setProblem(""); setReview(false); setOpen(true); }}>
+    {latest?.againFrom ? <p className="text-sm text-muted-foreground" data-invite-wait="">{t("againFrom", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(latest.againFrom)) })}</p>
+      : latest?.status !== "sent" && <Button type="button" variant={latest ? "outline" : "default"} className="min-h-11 w-full lg:w-auto" onClick={() => { setProblem(""); setReview(false); setOpen(true); }}>
       <Send aria-hidden="true" />{t(latest ? "inviteAgain" : "invite")}</Button>}
     {teaming && latest && serving && <InvitePerson tenantId={serving.tenantId} link={serving.link} inquiryId={latest.id} person={ministerName} pickProject={false} onClose={() => setTeaming(false)} />}
     <ResponsivePanel open={open} onOpenChange={setOpen} title={review ? t("check") : t("invite")} name="data-invite-form">

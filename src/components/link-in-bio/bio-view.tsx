@@ -14,6 +14,7 @@ import { WaysToGive } from "@/components/giving/ways-to-give";
 import { ReportGiving } from "@/components/giving/ways-to-give-report";
 import { FeatureCard } from "@/components/cards/media-cards";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
+import { BioArticles } from "@/components/link-in-bio/blocks/bio-articles";
 import { BioCatalog } from "@/components/link-in-bio/blocks/bio-catalog";
 import { BioAbout, BioText, BioServices } from "@/components/link-in-bio/blocks/bio-facts";
 import { BioPlaces, BioReach } from "@/components/link-in-bio/blocks/bio-places";
@@ -32,7 +33,7 @@ function beacon(handle: string, block: string) {
   try { void fetch(`/@${encodeURIComponent(handle)}/click`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block }) }).catch(() => undefined); } catch { /* A click is never blocked by counting. */ }
 }
 const linkTypes = new Set<BioViewBlock["type"]>(["link", "event", "community", "form"]);
-const wideTypes = new Set<BioViewBlock["type"]>(["catalog", "files", "gallery"]);
+const wideTypes = new Set<BioViewBlock["type"]>(["articles", "catalog", "files", "gallery"]);
 const besideTypes = new Set<BioViewBlock["type"]>(["services", "locations", "location", "contacts", "contact"]);
 /** Blocks in the owner's order, with neighbouring link rows grouped into one bordered list; `feature` is drawn as a card of its own. */
 function runs(blocks: BioViewBlock[], feature?: string) {
@@ -108,6 +109,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       case "services": return <BioServices title={item.title} groups={item.groups} />;
       case "locations": return <BioPlaces title={item.title} times={!timesShown} places={item.places} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "contacts": return <BioReach block={item} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
+      case "articles": return <BioArticles title={item.title} blog={item.blog} posts={item.posts} seeAll={item.seeAll} preview={preview} onOpen={open(item.id)} />;
       case "countdown": return <BioCountdown title={item.title} at={item.at} url={item.url} inert={preview ? inert : undefined} />;
       default: return null;
     }
@@ -167,7 +169,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       </div>
       <footer className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 px-5 pb-6 text-[13px] text-muted-foreground @3xl:px-8" data-bio-footer="">
         <span>{t("madeWith")}</span>
-        {preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />}
+        {view.reports && (preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />)}
       </footer>
     </div>
   </div>;

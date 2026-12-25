@@ -59,7 +59,7 @@ export function AutoDmBoard({ tenantId }: { tenantId: string }) {
   if (data.state === "loading") return <div className="space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>;
   if (data.state === "unavailable") return frame(<EmptyState icon={ShieldAlert} solid title={t("unavailableTitle")} description={t("unavailable")} />);
   if (data.state === "error") return frame(<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert>);
-  if (data.accounts.length === 0) return frame(<><HardOffNotice /><EmptyState icon={UserCog} solid title={t("noAccountsTitle")} description={t("noAccounts")}
+  if (data.accounts.length === 0) return frame(<><HardOffNotice /><EmptyState illustration="emptyConnect" icon={UserCog} solid title={t("noAccountsTitle")} description={t("noAccounts")}
     action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("goToAccounts")}</SettingsLink></Button>} /></>);
 
   const accountById = new Map(data.accounts.map((account) => [account.id, account]));

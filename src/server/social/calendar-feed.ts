@@ -8,7 +8,7 @@ import { isSocialPlatform } from "../../lib/social/platforms";
 import { appLink } from "../../lib/site-address";
 import { message } from "../../i18n/messages";
 import { AccessError } from "../permissions";
-import { withTenant } from "../tenancy";
+import { isMinistryClosing, withTenant } from "../tenancy";
 import { horizonDays } from "./posting-schedules";
 import { auditPublish, recordId, unavailable, withPublish } from "./publish-access";
 import { assertEnabled, defaultSocialDeps, type SocialDeps } from "./registry";
@@ -34,7 +34,7 @@ export type SocialCalendarFeedState = { active: boolean; createdAt: string | nul
 /** Reading and removing your own link needs only membership, so a link can always be withdrawn, even after Social access ends. */
 async function withOwnLink<T>(db: Database, user: string, workspace: string, deps: SocialDeps, run: (tx: Transaction, tenant: string) => Promise<T>) {
   assertEnabled(deps);
-  try { return await withTenant(db, user, recordId(workspace), "workspace:read", run); }
+  try { return await withTenant(db, user, recordId(workspace), "workspace:read", run, { allowClosing: true }); }
   catch (error) {
     if (error instanceof AccessError && error.status === 403) throw unavailable();
     throw error;
@@ -127,8 +127,8 @@ export async function socialCalendarFeedResponse(db: Database, file: string, dep
         order by p.scheduled_for, p.id limit ${LIMIT}`);
       return socialCalendarFile(ministry?.name ?? "", rows, tenant, now);
     }).catch(async (error: unknown) => {
-      // The person lost Social access: the link goes, so it cannot quietly work again if access returns.
-      if (error instanceof AccessError) await db.execute(sql`select public.social_calendar_feed_drop(${hashToken(token)})`);
+      // The person lost Social access: the link goes, so it cannot quietly work again if access returns. A closing ministry keeps it for an undo.
+      if (error instanceof AccessError && !isMinistryClosing(error)) await db.execute(sql`select public.social_calendar_feed_drop(${hashToken(token)})`);
       throw error;
     });
     return new Response(body, { headers: { ...headers, "Content-Type": "text/calendar; charset=utf-8" } });
