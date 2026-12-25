@@ -2,12 +2,12 @@ import { sharedMessage } from "../../i18n/errors";
 import type { RichBlock, RichInline } from "../rich-text";
 import { emailColors as K } from "./email-theme-registry";
 import { defaultBrand, fontStacks, partOf, radiusPx, type EmailDocument } from "./blocks";
-import { buttonFill, contrast, deep, onColor, readable, shade, tint } from "./colour";
+import { buttonFill, contrast, deep, inkOn, onColor, readable, seen, shade, tint } from "./colour";
 import { httpsUrl, type AvatarColor, type Row } from "./schema";
 import type { EmailKit, Part } from "./kit";
 import { rowIconFiles, rowTiles } from "./rows";
 
-export { buttonFill, contrast, deep, onColor, readable, shade, tint };
+export { buttonFill, contrast, deep, inkOn, onColor, readable, seen, shade, tint };
 export { networkOf } from "./parts/social";
 
 export type RenderContext = { preheader?: string | null; firstName?: string; ministryName?: string; unsubscribe: string;
@@ -45,6 +45,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const multiline = (value: string) => esc(value).replace(/\r?\n/g, "<br>");
   const radius = radiusPx[brand.buttonRadius] ?? 999;
   const fill = buttonFill(primary), soft = tint(primary, 0.88), colorText = primary.toLowerCase() === K.templateBlue ? K.templateBlueText : readable(primary, K.white), linkText = readable(primary, tint(primary, 0.9));
+  const bgInk = inkOn(canvas, ink, K.white), bgMuted = inkOn(canvas, muted, bgInk), bgColorText = contrast(colorText, canvas) >= 4.5 ? colorText : contrast(primary, canvas) >= 4.5 ? primary : bgInk;
   /** A validated content link as it goes into the message: the redirect address when clicks are counted, otherwise unchanged. */
   const link = (value: string | undefined) => { const url = value ? httpsUrl(value) : null; return url ? context.track ? context.track(url) : url : null; };
 
@@ -53,7 +54,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const fullRow = (inner: string) => `<tr><td>${inner}</td></tr>`;
   const table = (rows: string, attrs = "", style = "") => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${attrs} style="border-collapse:separate;${style}">${rows}</table>`;
   const card = (inner: string, margin = "0 0 14px") => fullRow(table(`<tr><td class="em-card" bgcolor="${K.white}" style="background:${K.white};border-radius:22px;box-shadow:${K.shadow};overflow:hidden">${inner}</td></tr>`, "", `margin:${margin}`));
-  const line = (size: number, height: number, weight = 400, colour: string = ink, extra = "") => `margin:0;font-family:${font};font-size:${size}px;line-height:${height}px;font-weight:${weight};color:${colour};${extra}`;
+  const line = (size: number, height: number, weight = 400, colour: string = ink, extra = "") => `overflow-wrap:anywhere;margin:0;font-family:${font};font-size:${size}px;line-height:${height}px;font-weight:${weight};color:${colour};${extra}`;
   const edit = (field: string) => context.editing ? ` data-edit="${escapeHtml(field)}"` : "";
   const p = (value: string, style: string, classes = "em-ink", field?: string) => value.trim() ? `<p class="${classes}"${field ? edit(field) : ""} style="${style}">${multiline(value)}</p>` : "";
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
@@ -65,9 +66,9 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
     const url = link(href) ?? (context.editing ? "https://example.invalid/" : null), labelText = merge(label).trim();
     if (!url || !labelText) return { html: "", text: "" };
     const solid = brand.buttonStyle === "solid", textColor = solid ? onColor(fill) : linkText, arc = Math.min(50, Math.round(radius / 0.44));
-    const html = `<table role="presentation" class="em-btn" cellpadding="0" cellspacing="0" border="0"${align === "center" ? ' align="center"' : ""} width="260" style="width:260px;margin:${align === "center" ? "0 auto" : "0"}"><tr><td align="center"${solid ? ` bgcolor="${fill}"` : ""} class="em-button${solid ? "" : " em-line"}" style="border-radius:${radius}px;border:2px solid ${fill};background:${solid ? fill : "transparent"}">`
+    const html = `<table role="presentation" class="em-btn" cellpadding="0" cellspacing="0" border="0"${align === "center" ? ' align="center"' : ""} width="260" style="width:260px;margin:${align === "center" ? "0 auto" : "0"}"><tr><td align="center"${solid ? ` bgcolor="${fill}"` : ""} class="${solid ? "em-button" : "em-line"}" style="border-radius:${radius}px;border:2px solid ${fill};background:${solid ? fill : "transparent"}">`
       + `<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeHtml(url)}" style="height:54px;v-text-anchor:middle;width:260px" arcsize="${arc}%" strokecolor="${fill}" ${solid ? `fillcolor="${fill}"` : 'filled="f"'}><w:anchorlock/><center style="color:${textColor};font-family:${font};font-size:16px;font-weight:bold">${escapeHtml(labelText)}</center></v:roundrect><![endif]-->`
-      + `<!--[if !mso]><!--><a href="${escapeHtml(url)}" target="_blank"${solid ? "" : ' class="em-brand"'} ${field ? edit(field) : ""} style="display:block;padding:14px 24px;font-family:${font};font-size:17px;line-height:22px;font-weight:600;color:${textColor};text-decoration:none;border-radius:${radius}px">${escapeHtml(labelText)}</a><!--<![endif]-->`
+      + `<!--[if !mso]><!--><a href="${escapeHtml(url)}" target="_blank" class="${solid ? "em-onfill" : "em-brand"}"${field ? edit(field) : ""} style="display:block;padding:14px 24px;font-family:${font};font-size:17px;line-height:22px;font-weight:600;color:${textColor};text-decoration:none;border-radius:${radius}px">${escapeHtml(labelText)}</a><!--<![endif]-->`
       + `</td></tr></table>`;
     return { html, text: `${labelText}: ${url}` };
   }
@@ -87,7 +88,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const asset = (name: string) => context.preview ? `/email/${name}` : httpsUrl(new URL(`/email/${name}`, context.assetOrigin ?? unsubscribe!).href);
   const pictureOf: EmailKit["pictureOf"] = (item) => source(item.fileId, item.imageUrl) ?? (item.fileId || item.imageUrl || !item.art ? null : asset(`${item.art}.jpg`));
   const alt: EmailKit["alt"] = (picture) => picture.decorative ? "" : esc(picture.alt);
-  const image: EmailKit["image"] = (url, altHtml, width, attrs = "", style = "") => `<img${attrs ? ` ${attrs}` : ""} src="${url}" alt="${altHtml}" width="${width}" style="display:block;width:100%;max-width:100%;height:auto;border:0${style ? `;${style}` : ""}">`;
+  const image: EmailKit["image"] = (url, altHtml, width, attrs = "", style = "") => `<img${attrs ? ` ${attrs}` : ""} src="${url}" alt="${altHtml}" width="${width}" style="display:block;width:100%;max-width:100%;height:auto;aspect-ratio:auto;border:0;font-family:${font};font-size:14px;color:${bgMuted}${style ? `;${style}` : ""}">`;
 
   /** A person under a letter or a quote: their picture or initials, name and role. */
   function person(name: string, role: string, picture: string | null, onSoft: boolean, color?: AvatarColor, nameField = "name") {
@@ -96,7 +97,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
     const face = picture ? `<img src="${escapeHtml(picture)}" alt="" width="46" height="46" style="display:block;width:46px;height:46px;object-fit:cover;border-radius:23px;border:0">`
       : !letters ? "" : color ? circle(46, onSoft ? K.white : K.avatar[color].soft, K.avatar[color].ink, letters, onSoft ? "" : `em-pa-${color}`)
         : circle(46, onSoft ? K.white : soft, readable(primary, onSoft ? K.white : soft), letters, onSoft ? "" : "em-soft em-onsoft");
-    return table(`<tr>${face ? `<td width="58" valign="middle">${face}</td>` : ""}<td valign="middle">${p(name, line(16.5, 21, 600), "em-ink", nameField)}${p(role, line(14.5, 20, 400, muted), "em-muted", "role")}</td></tr>`, "", "margin:4px 0 0");
+    return table(`<tr>${face ? `<td width="58" valign="middle">${face}</td>` : ""}<td valign="middle">${p(name, line(16.5, 21, 600, onSoft ? ink : bgInk), "em-ink", nameField)}${p(role, line(14.5, 20, 400, onSoft ? muted : bgMuted), "em-muted", "role")}</td></tr>`, "", "margin:4px 0 0");
   }
   const rows = rowTiles({ font, ink, muted, table, card, line, edit, merge, esc, multiline, link, pictureOf, alt, asset });
   /** Words over a picture, readable with pictures off: the cell's own dark colour is behind them. */
@@ -117,7 +118,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
         else if (mark.type === "link") {
           const url = link(mark.attrs.href);
           if (!url) continue;
-          html = `<a href="${escapeHtml(url)}" class="em-brand" style="color:${linkText};text-decoration:underline">${html}</a>`;
+          html = `<a href="${escapeHtml(url)}" class="em-brand" style="color:${bgColorText};text-decoration:underline">${html}</a>`;
           if (value !== httpsUrl(mark.attrs.href)) text += ` (${url})`;
         }
       }
@@ -128,26 +129,26 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   function rich(block: RichBlock): Part {
     if (block.type === "paragraph") {
       const i = inline(block.content);
-      return { html: i.html ? `<p class="em-ink" style="margin:0 0 16px;font-family:${font};font-size:17px;line-height:26px;color:${ink}">${i.html}</p>` : "", text: i.text };
+      return { html: i.html ? `<p class="em-ink" style="margin:0 0 16px;font-family:${font};font-size:17px;line-height:26px;color:${bgInk};overflow-wrap:anywhere">${i.html}</p>` : "", text: i.text };
     }
     if (block.type === "heading") {
       const i = inline(block.content), size = block.attrs.level === 2 ? 24 : 18;
-      return { html: `<h${block.attrs.level} class="em-ink" style="margin:8px 0 12px;font-family:${font};font-size:${size}px;line-height:${Math.round(size * 1.3)}px;color:${ink}">${i.html}</h${block.attrs.level}>`, text: i.text.toUpperCase() };
+      return { html: `<h${block.attrs.level} class="em-ink" style="margin:8px 0 12px;font-family:${font};font-size:${size}px;line-height:${Math.round(size * 1.3)}px;color:${bgInk};overflow-wrap:anywhere">${i.html}</h${block.attrs.level}>`, text: i.text.toUpperCase() };
     }
     if (block.type === "blockquote") {
       const nested = block.content.map(rich);
-      return { html: `<blockquote class="em-muted" style="margin:0 0 16px;padding:4px 0 4px 16px;border-left:3px solid ${accent};color:${muted}">${nested.map(n => n.html).join("")}</blockquote>`,
+      return { html: `<blockquote class="em-muted" style="margin:0 0 16px;padding:4px 0 4px 16px;border-left:3px solid ${accent};color:${bgMuted}">${nested.map(n => n.html).join("")}</blockquote>`,
         text: nested.map(n => n.text).join("\n").split("\n").map(l => "> " + l).join("\n") };
     }
     const ordered = block.type === "orderedList", start = ordered ? block.attrs?.start ?? 1 : 1;
     const items = block.content.map(item => item.content.map(rich));
     const tag = ordered ? "ol" : "ul";
-    return { html: `<${tag}${start > 1 ? ` start="${start}"` : ""} class="em-ink" style="margin:0 0 16px;padding-left:24px;font-family:${font};font-size:16px;line-height:26px;color:${ink}">${items.map(item => `<li>${item.map(n => n.html.replace(/^<p[^>]*>|<\/p>$/g, "")).join("")}</li>`).join("")}</${tag}>`,
+    return { html: `<${tag}${start > 1 ? ` start="${start}"` : ""} class="em-ink" style="margin:0 0 16px;padding-left:24px;font-family:${font};font-size:16px;line-height:26px;color:${bgInk};overflow-wrap:anywhere">${items.map(item => `<li>${item.map(n => n.html.replace(/^<p[^>]*>|<\/p>$/g, "")).join("")}</li>`).join("")}</${tag}>`,
       text: items.map((item, index) => `${ordered ? start + index + ". " : "- "}${item.map(n => n.text).join("\n")}`).join("\n") };
   }
 
   const kit: EmailKit = {
-    font, ink, muted, primary, fill, colorText, soft, linkText, preview: Boolean(context.preview), editing: Boolean(context.editing), sentOn: context.sentOn ?? new Date(),
+    font, ink, muted, bgInk, bgMuted, bgColorText, primary, fill, colorText, soft, linkText, preview: Boolean(context.preview), editing: Boolean(context.editing), sentOn: context.sentOn ?? new Date(),
     afterCard: () => ["hero", "events", "facts", "articles", "prayer", "giving", "event", "imageText"].includes(kit.before ?? ""),
     merge, edit, esc, multiline, line, p, fullRow, table, card, button, link, source, pictureOf, asset, alt, image,
     logo: brand.logoUrl ? httpsUrl(brand.logoUrl) : null, initials, circle, person, rows: (items: readonly Row[], arrows: boolean) => rows(items, arrows, rowIconFiles), overPicture, rich,
@@ -164,17 +165,19 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const address = brand.address.trim() || sharedMessage("NewsletterEmail.addressMissing");
   const unsubscribeLabel = sharedMessage("NewsletterEmail.unsubscribe");
   const counted = context.clicksCounted ? sharedMessage("NewsletterEmail.clicksCounted") : "";
-  const countedHtml = counted ? `<p class="em-muted" style="margin:0 0 6px;font-family:${font};font-size:13px;line-height:20px;color:${muted}">${escapeHtml(counted)}</p>` : "";
-  const footerHtml = `<tr><td class="em-pad" style="padding:${doc.blocks.some((block) => block.type === "social") ? 16 : 26}px 22px 34px;text-align:center"><p class="em-ink" style="margin:0;font-family:${font};font-size:15px;line-height:24px;font-weight:600;color:${ink}">${escapeHtml(ministry)}</p><p class="em-muted" style="margin:0;font-family:${font};font-size:14px;line-height:22px;color:${muted}">${escapeHtml(address).replace(/\r?\n/g, "<br>")}</p>${countedHtml}<p style="margin:8px 0 0;font-family:${font};font-size:14px;line-height:22px"><a href="${escapeHtml(unsubscribe)}" class="em-muted" style="color:${muted};text-decoration:underline">${escapeHtml(unsubscribeLabel)}</a></p></td></tr>`;
+  const countedHtml = counted ? `<p class="em-muted" style="margin:0 0 6px;font-family:${font};font-size:13px;line-height:20px;color:${bgMuted}">${escapeHtml(counted)}</p>` : "";
+  const footerHtml = `<tr><td class="em-pad" style="padding:${doc.blocks.some((block) => block.type === "social") ? 16 : 26}px 22px 34px;text-align:center"><p class="em-ink" style="margin:0;font-family:${font};font-size:15px;line-height:24px;font-weight:600;color:${bgInk};overflow-wrap:anywhere">${escapeHtml(ministry)}</p><p class="em-muted" style="margin:0;font-family:${font};font-size:14px;line-height:22px;color:${bgMuted}">${escapeHtml(address).replace(/\r?\n/g, "<br>")}</p>${countedHtml}<p style="margin:8px 0 0;font-family:${font};font-size:14px;line-height:22px"><a href="${escapeHtml(unsubscribe)}" class="em-muted" style="color:${bgMuted};text-decoration:underline">${escapeHtml(unsubscribeLabel)}</a></p></td></tr>`;
   const footerText = `${ministry}\n${address}${counted ? `\n${counted}` : ""}\n${unsubscribeLabel}: ${unsubscribe}`;
   const preheader = context.preheader?.trim() ?? "";
   const hidden = preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${canvas}">${escapeHtml(preheader)}</div>` : "";
   const darkSoft = shade(primary, K.darkCard, 0.7), brandNight = readable(primary, K.darkCard);
+  // In dark, a button and the filled part of a bar must stand out from the dark surfaces and read the right way round.
+  const fillNight = seen(fill, K.darkBorder), markNight = seen(deep(primary), K.darkCanvas);
   const css = `.em-night{display:none}@media only screen and (max-width:620px){.em-wrap{width:100%!important}.em-outer{padding-top:10px!important}.em-pad{padding-left:20px!important;padding-right:20px!important}.em-btn{width:100%!important}`
     + `.em-in{padding:24px 22px 26px!important}.em-h1{font-size:33px!important;line-height:36px!important}.em-title{font-size:40px!important;line-height:44px!important}.em-lead{font-size:21px!important}`
     + `.em-letter{padding-left:6px!important;padding-right:6px!important}.em-verse{font-size:35px!important;line-height:39px!important}.em-verse-pad{padding-left:26px!important;padding-right:26px!important}.em-verse-top{height:250px!important}.em-verse-box{height:340px!important}.em-verse-tall{height:400px!important}.em-verse-box-tall{height:430px!important}`
     + `.em-pic{height:226px!important}.em-pic-tall{height:270px!important}.em-big{height:330px!important}.em-play{height:190px!important}.em-quote-pad{padding:26px 22px 22px!important}.em-quote-text{font-size:23px!important;line-height:30px!important}.em-photo-big{height:210px!important}.em-photo-small{height:140px!important}.em-bleed{margin:0 -16px!important}.em-bleed img{border-radius:0!important}}`
-    + `@media (prefers-color-scheme:dark){.em-bg{background:${K.darkCanvas}!important}.em-card{background:${K.darkCard}!important;box-shadow:none!important}.em-ink{color:${K.darkInk}!important}.em-quote{background:${darkSoft}!important}.em-soft{background:${darkSoft}!important}.em-onsoft{color:${readable(primary, darkSoft)}!important}.em-rule{border-color:${K.darkBorder}!important}.em-track{background:${K.darkBorder}!important}.em-brand{color:${brandNight}!important}.em-kick{color:${shade(primary, K.white, 0.6)}!important}.em-line{border-color:${brandNight}!important}.em-muted{color:${K.darkMuted}!important}.em-day{display:none!important}.em-night{display:block!important}${(["blue", "green", "clay"] as const).map((color) => `.em-pa-${color}{background:${K.avatar[color].night}!important;color:${K.avatar[color].nightInk}!important}`).join("")}}`;
+    + `@media (prefers-color-scheme:dark){.em-bg{background:${K.darkCanvas}!important}.em-card{background:${K.darkCard}!important;box-shadow:none!important}.em-ink{color:${K.darkInk}!important}.em-quote{background:${darkSoft}!important}.em-soft{background:${darkSoft}!important}.em-onsoft{color:${readable(primary, darkSoft)}!important}.em-rule{border-color:${K.darkBorder}!important}.em-track{background:${K.darkBorder}!important}.em-brand{color:${brandNight}!important}.em-kick{color:${shade(primary, K.white, 0.6)}!important}.em-line{border-color:${brandNight}!important}.em-muted{color:${K.darkMuted}!important}.em-fill{background:${fillNight}!important}.em-button{background:${fillNight}!important;border-color:${fillNight}!important}.em-onfill{color:${onColor(fillNight)}!important}.em-mark{background:${markNight}!important;color:${onColor(markNight)}!important}.em-day{display:none!important}.em-night{display:block!important}${(["blue", "green", "clay"] as const).map((color) => `.em-pa-${color}{background:${K.avatar[color].night}!important;color:${K.avatar[color].nightInk}!important}`).join("")}}`;
   const html = `<!doctype html><html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]--><style>${css}</style></head>`
     + `<body class="em-bg" style="margin:0;padding:0;background:${canvas}">${hidden}<table role="presentation" class="em-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${canvas}" style="background:${canvas}"><tr><td class="em-outer" align="center" style="padding:20px 16px 10px">`
     + `<table role="presentation" class="em-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;text-align:left">${rendered.map(p => p.html).join("")}${footerHtml}</table></td></tr></table></body></html>`;

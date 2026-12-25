@@ -5,6 +5,8 @@ import type { RichBlock } from "../rich-text";
 export type Part = { html: string; text: string };
 export type EmailKit = {
   font: string; ink: string; muted: string;
+  /** For words that stand on the email's background, which a ministry may have made dark: ink, quiet ink and its colour. */
+  bgInk: string; bgMuted: string; bgColorText: string;
   /** The ministry's colour: as picked, as a button's fill, and as text on a card. */
   primary: string; fill: string; colorText: string;
   /** A pale wash of the ministry's colour (quotes, initials) and the plain border colour. */

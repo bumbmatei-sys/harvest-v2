@@ -10,9 +10,9 @@ export function contrast(a: string, b: string) {
   const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (high + 0.05) / (low + 0.05);
 }
-/** Readable ink on a colour: near-black or white by relative luminance. */
+/** Readable ink on a colour: white, near-black or, for the few colours neither suits, black. One of them always reaches 4.5:1. */
 export function onColor(hex: string) {
-  return luminance(hex) > 0.4 ? K.black : K.white;
+  return contrast(K.white, hex) >= 4.5 ? K.white : contrast(K.black, hex) >= 4.5 ? K.black : K.pureBlack;
 }
 /** `hex` moved toward `into` (amount 0..1). */
 export function shade(hex: string, into: string, amount: number) {
@@ -29,7 +29,18 @@ export function readable(hex: string, background: string) {
 export const tint = (hex: string, amount: number) => shade(hex, K.white, amount);
 /** The ministry's colour deepened, for the round mark beside its name. */
 export const deep = (hex: string) => shade(hex, K.black, 0.32);
+/** A shape in `hex` on `behind`: unchanged while it can be told apart, otherwise the same hue moved until it stands out (3:1). */
+export function seen(hex: string, behind: string) {
+  if (contrast(hex, behind) >= 2) return hex;
+  const toward = contrast(K.pureBlack, behind) > contrast(K.white, behind) ? K.pureBlack : K.white;
+  for (let step = 1; step < 20; step++) { const colour = shade(hex, toward, step / 20); if (contrast(colour, behind) >= 3) return colour; }
+  return toward;
+}
+/** The first of the email's inks that reads on a background someone chose. */
+export function inkOn(background: string, ...preferred: string[]) {
+  return preferred.find((colour) => contrast(colour, background) >= 4.5) ?? onColor(background);
+}
 /** The fill of a button in the ministry's colour: the colour itself when its words reach 4.5:1, otherwise the same hue deepened until white does. */
 export function buttonFill(primary: string) {
-  return contrast(onColor(primary), primary) >= 4.5 ? primary : readable(primary, K.white);
+  return seen(contrast(K.white, primary) >= 4.5 || contrast(K.black, primary) >= 4.5 && luminance(primary) > 0.4 ? primary : readable(primary, K.white), K.white);
 }

@@ -264,3 +264,57 @@ describe("rebuilding the nine emails from a blank one", () => {
     }
   });
 });
+
+describe("a ministry's own colours", () => {
+  // Near black, near white, yellow, pale, lime, amber and the app's blue.
+  const colours = ["#050505", "#fdfdfd", "#ffd54f", "#ffe9a8", "#c6ff00", "#ffb300", "#176fe6"];
+  const parts = [
+    { id: "b-head", type: "header", title: "Grace Church", showLogo: true, align: "left" },
+    { id: "b-give", type: "giving", heading: "Kitchen", text: "", raised: "$5", goal: "$10", buttonLabel: "Give", buttonUrl: "https://example.org/give" },
+  ] as EmailDocument["blocks"];
+  const out = (primary: string, canvas = "#f1f3f3") => renderEmail({ version: 2, brand: { ...brand, primary, canvas }, blocks: parts }, context).html;
+  const found = (html: string, pattern: RegExp) => { const match = pattern.exec(html); expect(match, String(pattern)).not.toBeNull(); return match!.slice(1) as string[]; };
+
+  it.each(colours)("%s: initials, button and bar can be read and seen in light and dark", (primary) => {
+    const html = out(primary);
+    const [mark, initials] = found(html, /class="em-mark"[^>]*bgcolor="(#[0-9a-f]{6})" style="[^"]*;color:(#[0-9a-f]{6})/);
+    const [fill] = found(html, /bgcolor="(#[0-9a-f]{6})" class="em-button"/);
+    const [words] = found(html, /class="em-onfill" style="[^"]*;color:(#[0-9a-f]{6})/);
+    const [bar] = found(html, /class="em-fill"[^>]*bgcolor="(#[0-9a-f]{6})"/);
+    const [fillNight] = found(html, /\.em-fill\{background:(#[0-9a-f]{6})/);
+    const [wordsNight] = found(html, /\.em-onfill\{color:(#[0-9a-f]{6})/);
+    const [markNight, initialsNight] = found(html, /\.em-mark\{background:(#[0-9a-f]{6})!important;color:(#[0-9a-f]{6})/);
+    for (const [ink, behind] of [[initials, mark], [words, fill], [wordsNight, fillNight], [initialsNight, markNight]]) expect(contrast(ink!, behind!), primary).toBeGreaterThanOrEqual(4.5);
+    // Shapes against what is behind them: the card and canvas in light; in dark the card, and the bar's own track.
+    for (const [shape, behind] of [[fill, "#ffffff"], [bar, "#ffffff"], [mark, "#f1f3f3"], [fillNight, "#1f2023"], [fillNight, "#34363b"], [markNight, "#111214"]]) expect(contrast(shape!, behind!), `${primary} ${shape}`).toBeGreaterThanOrEqual(1.9);
+  });
+
+  it("keeps every word on a dark background readable", () => {
+    const doc2 = { version: 2, brand: { ...brand, canvas: "#101418", primary: "#1f4d3a" }, blocks: [
+      { id: "b-head", type: "header", title: "Grace Church", showLogo: true, align: "left" },
+      { id: "b-text", type: "text", doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }] } },
+      { id: "b-title", type: "title", text: "This week" },
+      { id: "b-sign", type: "signoff", name: "Daniel Park", role: "Pastor", imageUrl: "", alt: "" },
+      { id: "b-open", type: "hero", style: "open", imageUrl: "", alt: "", kicker: "Report", heading: "Ten days", text: "We came.", buttonLabel: "", buttonUrl: "" },
+    ] } as EmailDocument;
+    const html = renderEmail(doc2, context).html.split("<body")[1]!;
+    for (const words of ["Grace Church", "Hello", "This week", "Daniel Park", "Pastor", "Report", "Ten days", "We came.", "Unsubscribe", "1 Main Street"]) {
+      const at = html.indexOf(`>${words}`), tag = html.slice(html.lastIndexOf("<", at), at);
+      const colour = /[;"]color:(#[0-9a-f]{6})/.exec(tag)?.[1];
+      expect(colour, words).toBeDefined();
+      expect(contrast(colour!, "#101418"), words).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("wraps a long address, keeps blocked pictures inside the screen and an old right-hand picture on the right", () => {
+    const address = `https://example.org/${"a".repeat(200)}`;
+    const html = render([
+      { id: "b-rows", type: "events", items: [{ front: "date", day: "Sun 3", title: "Service", detail: address }] },
+      { id: "b-hero", type: "hero", imageUrl: "https://example.org/a.jpg", alt: "Our hall", heading: "H", text: "", buttonLabel: "", buttonUrl: "" },
+      { id: "b-it", type: "imageText", imageUrl: "https://example.org/b.jpg", alt: "Choir", heading: "Meet the choir", text: "Sundays", side: "right" },
+    ] as EmailDocument["blocks"]).html;
+    expect(html).toContain(`overflow-wrap:anywhere;margin:0`);
+    expect(html).toContain("aspect-ratio:auto");
+    expect(html.indexOf("Meet the choir")).toBeLessThan(html.indexOf("https://example.org/b.jpg"));
+  });
+});
