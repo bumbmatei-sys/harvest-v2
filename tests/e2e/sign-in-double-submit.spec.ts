@@ -40,7 +40,7 @@ async function openCodeStep(page: Page, viewport: { width: number; height: numbe
   page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/api/auth/sign-in/email-otp")) checks.push(request.url()); });
   await page.goto("/sign-in");
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   const field = page.getByRole("textbox", { name: "Six-digit code", exact: true });
   await expect(field).toBeVisible({ timeout: 20_000 });
   return { field, code: await mailedCode(email), checks };

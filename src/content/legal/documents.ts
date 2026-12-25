@@ -1,12 +1,13 @@
 /**
  * DRAFT legal texts (U13-09), in plain English, written from what the app does. They are not legal advice and no lawyer has checked them.
  * A text marked "[Gap: …]" is missing a fact only the founder can give. Shown only behind the legal pages switch (lib/legal-mode).
- * A change people must agree to again gets a new `version` and `date`.
+ * A change people must agree to again gets a new `version` and `date`, and `changed`: one sentence saying what changed.
+ * {contact} is the support address of the deployment (SUPPORT_EMAIL, lib/support); it is never typed here.
  */
 export const legalIds = ["terms", "privacy", "guidelines"] as const;
 export type LegalId = typeof legalIds[number];
 export type LegalSection = { id: string; title: string; paragraphs?: readonly string[]; points?: readonly string[] };
-export type LegalDocument = { id: LegalId; title: string; version: string; date: string; sections: readonly LegalSection[] };
+export type LegalDocument = { id: LegalId; title: string; version: string; date: string; changed?: string; sections: readonly LegalSection[] };
 
 export const legalDocuments: Record<LegalId, LegalDocument> = {
   terms: {
@@ -32,15 +33,15 @@ export const legalDocuments: Record<LegalId, LegalDocument> = {
         "Give team members only the access their work needs.",
         "Ministries also need a data processing agreement with us. [Gap: the agreement and how a ministry accepts it]" ] },
       { id: "rules", title: "Rules for using Harvest", paragraphs: ["Follow the community guidelines. Do not break the law, attack the service, try to reach information that is not yours, or send unwanted messages."] },
-      { id: "prices", title: "Prices", paragraphs: ["[Gap: plans, prices, how to cancel and refunds]"] },
+      { id: "prices", title: "Prices", paragraphs: ["Harvest is free today. When paid plans open, you see the price and how to cancel before you choose one. Nothing is charged without your yes."] },
       { id: "availability", title: "Availability and changes", paragraphs: [
         "We work to keep Harvest running and your information safe, but we do not promise it will never be interrupted or wrong. Keep your own copy of what you cannot lose.",
         "If we change these terms in a way that matters, we ask you to read and agree to the new version." ] },
       { id: "ending", title: "Ending", paragraphs: [
         "You can delete your account at any time. A ministry’s only owner first hands it to someone else.",
-        "We can limit or close an account that breaks these terms or puts others at risk. [Gap: how to appeal]" ] },
+        "We can limit or close an account that breaks these terms or puts others at risk. Write to {contact} and a person looks at it again." ] },
       { id: "responsibility", title: "Our responsibility and disputes", paragraphs: ["[Gap: limits of liability, which country’s law applies and where disputes are decided]"] },
-      { id: "contact", title: "Contact", paragraphs: ["[Gap: contact email and postal address]"] },
+      { id: "contact", title: "Contact", paragraphs: ["Write to {contact}.", "[Gap: postal address]"] },
     ],
   },
   privacy: {
@@ -89,7 +90,7 @@ export const legalDocuments: Record<LegalId, LegalDocument> = {
         "complain to your data protection authority." ] },
       { id: "safety", title: "Safety", paragraphs: ["Each ministry’s information is kept apart from every other’s. Sign-in needs a code sent to your email. If something goes wrong that puts your information at risk, we tell the ministry and, where the law requires it, you and the authorities."] },
       { id: "children", title: "Children", paragraphs: ["Harvest is for adults. We close the account of anyone under 18 that we learn about and delete the information."] },
-      { id: "contact", title: "Contact", paragraphs: ["[Gap: privacy contact email, postal address, and whether a representative in the European Union or the United Kingdom is needed]"] },
+      { id: "contact", title: "Contact", paragraphs: ["Write to {contact} about your privacy.", "[Gap: postal address, and whether a representative in the European Union or the United Kingdom is needed]"] },
     ],
   },
   guidelines: {
@@ -103,12 +104,12 @@ export const legalDocuments: Record<LegalId, LegalDocument> = {
       { id: "dont", title: "Not allowed", points: [
         "Harassment, bullying, threats or hate.",
         "Sexual content, and anything that puts a child at risk.",
-        "Spam, scams, or asking people for money under false pretences.",
+        "Spam, scams, or asking people for money under false pretenses.",
         "Pretending to be another person or ministry.",
         "Collecting other people’s information, or sharing it without their yes.",
         "Anything illegal, or that you have no right to share." ] },
       { id: "report", title: "Report something", paragraphs: ["Use Report on a post, message or page. The people who lead a community can remove content and members. Harvest can take down a public listing or close an account. If someone is in immediate danger, call the emergency number where you are."] },
-      { id: "appeal", title: "If you disagree with a decision", paragraphs: ["Ask the people who lead that community first. [Gap: how to ask Harvest to look again]"] },
+      { id: "appeal", title: "If you disagree with a decision", paragraphs: ["Ask the people who lead that community first. Write to {contact} and a person looks at it again."] },
     ],
   },
 };

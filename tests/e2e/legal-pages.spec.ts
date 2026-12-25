@@ -34,7 +34,7 @@ test("the legal drafts show only while their switch is on, and are asked about o
   test.setTimeout(480_000);
   await mkdir(shots, { recursive: true });
   await page.goto("/sign-in");
-  await expect(page.getByRole("button", { name: "Send sign-in code" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
   if (!on) {
     await expect(page.locator("[data-legal-sign-up]")).toHaveCount(0);
     for (const id of ["terms", "privacy", "guidelines"]) expect((await page.request.get(`/legal/${id}`)).status(), id).toBe(404);
@@ -44,7 +44,7 @@ test("the legal drafts show only while their switch is on, and are asked about o
     expect((await page.request.post("/api/account/legal", { headers })).status()).toBe(404);
     return;
   }
-  await expect(page.locator("[data-legal-sign-up]")).toBeVisible();
+  await expect(page.locator("[data-legal-sign-up]")).toContainText("18 or older");
   await shot(page, "sign-up");
   for (const [id, title] of [["terms", "Terms of service"], ["privacy", "Privacy policy"], ["guidelines", "Community guidelines"]] as const) {
     await page.goto(`/legal/${id}`);
@@ -62,8 +62,18 @@ test("the legal drafts show only while their switch is on, and are asked about o
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
   try { await admin.query("delete from legal_acceptances where user_id = (select id from users where email = $1)", [email]); } finally { await admin.end(); }
-  await page.reload();
   const prompt = page.locator("[data-legal-prompt]");
+  // Never in the middle of the first steps; asked once they are done.
+  await page.goto("/account/welcome");
+  await expect(page.getByRole("heading", { name: "Tell us who you are" })).toBeVisible();
+  await expect(prompt).toHaveCount(0);
+  expect((await page.request.post("/api/account/onboarding", { headers, data: { action: "skip" } })).ok()).toBe(true);
+  await page.goto("/account/welcome");
+  await expect(prompt).toBeVisible();
+  await expect(prompt.getByRole("listitem")).toHaveCount(3);
+  // It must be answered: there is no close button, and Escape leaves it there.
+  await expect(prompt.getByRole("button")).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await expect(prompt).toBeVisible();
   await shot(page, "ask");
   // Their own data and deletion stay reachable without agreeing.
@@ -78,6 +88,16 @@ test("the legal drafts show only while their switch is on, and are asked about o
   expect(page.url()).toBe(before);
   await page.reload();
   await page.waitForLoadState("networkidle");
+  await expect(prompt).toHaveCount(0);
+  // Only one text to agree to: only that row.
+  const later = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await later.connect();
+  try { await later.query("delete from legal_acceptances where document = 'privacy' and user_id = (select id from users where email = $1)", [email]); } finally { await later.end(); }
+  await page.reload();
+  await expect(prompt.getByRole("listitem")).toHaveCount(1);
+  await expect(prompt.getByRole("link", { name: "Privacy" })).toBeVisible();
+  await shot(page, "ask-one");
+  await prompt.getByRole("button", { name: "I agree" }).click();
   await expect(prompt).toHaveCount(0);
   // Settings and Help lead to the texts.
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;

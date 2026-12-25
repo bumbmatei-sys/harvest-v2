@@ -9,11 +9,13 @@ import { legalDocuments, legalIds, type LegalId } from "@/content/legal/document
 import { printableDay } from "@/lib/calendar-day";
 
 /** Text in [Gap: …] is a fact still missing; it is marked so nobody takes the page for finished. */
-function words(text: string) {
+function words(raw: string, contact: string | null) {
+  // Where the deployment has no support address, that is a missing fact too.
+  const text = raw.replaceAll("{contact}", contact ?? "[Gap: contact email]");
   return text.split(/(\[Gap: [^\]]*\])/).map((part, index) => part.startsWith("[Gap:") ? <mark key={index} className="rounded bg-warning/20 px-1 text-foreground">{part}</mark> : part);
 }
 
-export function LegalPage({ id }: { id: LegalId }) {
+export function LegalPage({ id, contact }: { id: LegalId; contact: string | null }) {
   const t = useTranslations("Legal"), format = useFormatter(), router = useRouter();
   const page = legalDocuments[id];
   const [year, month, day] = page.date.split("-").map(Number);
@@ -33,8 +35,8 @@ export function LegalPage({ id }: { id: LegalId }) {
           </header>
           {page.sections.map((section) => <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`} className="scroll-mt-6 space-y-2">
             <h2 id={`${section.id}-title`} className="text-base font-semibold">{section.title}</h2>
-            {section.paragraphs?.map((text) => <p key={text}>{words(text)}</p>)}
-            {section.points && <ul className="list-disc space-y-1 ps-5">{section.points.map((text) => <li key={text}>{words(text)}</li>)}</ul>}
+            {section.paragraphs?.map((text) => <p key={text}>{words(text, contact)}</p>)}
+            {section.points && <ul className="list-disc space-y-1 ps-5">{section.points.map((text) => <li key={text}>{words(text, contact)}</li>)}</ul>}
           </section>)}
           <nav aria-label={t("linksLabel")} className="flex flex-wrap gap-x-4 border-t pt-2 text-sm">
             {legalIds.filter((other) => other !== id).map((other) => <Link key={other} href={`/legal/${other}`} prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-2">{t(`short.${other}`)}</Link>)}

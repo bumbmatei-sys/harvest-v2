@@ -8,5 +8,5 @@ export function LegalSignUpLine() {
   const t = useTranslations("Legal"), on = useLegalPages();
   if (!on) return null;
   const link = (id: string) => function LegalLink(words: React.ReactNode) { return <Link href={`/legal/${id}`} prefetch={false} className="font-medium text-foreground underline underline-offset-2">{words}</Link>; };
-  return <p className="text-center text-xs leading-6 text-muted-foreground" data-legal-sign-up="">{t.rich("signUp", { terms: link("terms"), privacy: link("privacy"), guidelines: link("guidelines") })}</p>;
+  return <p className="mt-4 text-center text-pretty text-[0.84375rem] leading-normal text-muted-foreground" data-legal-sign-up="">{t.rich("signUp", { terms: link("terms"), privacy: link("privacy"), guidelines: link("guidelines") })}</p>;
 }

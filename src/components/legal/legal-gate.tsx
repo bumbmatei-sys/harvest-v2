@@ -1,4 +1,5 @@
 import "server-only";
+import { legalDocuments, legalIds } from "@/content/legal/documents";
 import { getDb } from "@/db/client";
 import { legalPagesEnabled } from "@/lib/legal-mode";
 import { pendingLegal } from "@/server/legal";
@@ -11,5 +12,6 @@ export async function LegalGate() {
   const session = await requestSession().catch(() => null);
   if (!session) return null;
   const pending = await pendingLegal(getDb(), session.user.id).catch(() => []);
-  return pending.length ? <LegalPrompt /> : null;
+  // "What changed" is said only when some of the texts changed; someone who agreed to none has nothing to compare with.
+  return pending.length ? <LegalPrompt texts={pending.map((id) => ({ id, changed: pending.length < legalIds.length ? legalDocuments[id].changed : undefined }))} /> : null;
 }

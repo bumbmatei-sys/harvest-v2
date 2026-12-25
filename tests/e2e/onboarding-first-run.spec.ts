@@ -124,7 +124,7 @@ async function code(email: string) {
 }
 /** Email and code through the real sign-in; a wrong code is refused first. */
 async function verify(page: Page, email: string, pictures?: string) {
-  await expect(page.getByRole("heading", { name: "What is your email?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to Harvest" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   if (pictures) await shot(page, `${pictures}-email`);
   await page.getByLabel("Email address").fill(email);

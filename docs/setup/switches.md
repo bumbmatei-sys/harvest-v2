@@ -12,7 +12,7 @@ Read from the repository on 22 Dec 2026; `tests/unit/switch-list.test.ts` fails 
 | Vercel | previews only | *founder to confirm* (project settings) |
 
 Committed staging variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODUCTION_ORIGIN`, site addresses, `EMAIL_*`, `HARVEST_WEB_VITALS=enabled`, `HARVEST_EVENT_CHECKINS=1`, `HARVEST_NEWSLETTER_AUTOMATIONS=1`, `HARVEST_COMMUNITY_LIVE_COMMENTS=enabled`, `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM=enabled`, `HARVEST_DOCS_PUBLIC=synthetic`, `HARVEST_PUBLIC_REPORTS=enabled`.
-Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODUCTION_ORIGIN`, site addresses, `APP_DATABASE_NAME`, `EMAIL_FROM`, `EMAIL_PROVIDER`, `NEXT_TELEMETRY_DISABLED`, `HARVEST_PUBLIC_REPORTS` (from `CF08_PRODUCTION_PUBLIC_REPORTS` in `cloudflare/production.json`, today `disabled`). **No `HARVEST_*` feature switch is turned on for production.** *Founder to confirm that none has been added by hand in the Cloudflare dashboard.*
+Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODUCTION_ORIGIN`, site addresses, `APP_DATABASE_NAME`, `EMAIL_FROM`, `EMAIL_PROVIDER`, `NEXT_TELEMETRY_DISABLED`, `HARVEST_PUBLIC_REPORTS` (from `CF08_PRODUCTION_PUBLIC_REPORTS` in `cloudflare/production.json`, today `disabled`), `HARVEST_TOTALS_REPORT` (from `CF08_PRODUCTION_TOTALS_REPORT`, `disabled`). **No `HARVEST_*` feature switch is turned on for production.** *Founder to confirm that none has been added by hand in the Cloudflare dashboard.*
 
 "Screens rule" below means `screensOpen()`: on in a non-production build and on staging, off on production (`src/server/staging-screens.ts`).
 
@@ -25,8 +25,10 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_COMMUNITIES` | unset | on | on | off unless `enabled` | Communities, Discover, and what needs them | founder activation (ADR 0013 §11); real uploads also need a malware scanner |
 | none (screens rule) | – | on | on | off | Events, link in bio, Docs, free catalog and Bible, Office (test provider), Social (test provider), community chat, Live, member profiles, newsletter screens, Ways to give, give page, fundraising, blog, church directory, video thumbnail suggestions | each module's own gate; several also refuse `HARVEST_ENV=production` |
 | `HARVEST_PUBLIC_REPORTS` | unset | on (`disabled` turns it off) | on | off (`disabled`; `enabled` turns it on) | "Report" on public pages (link in bio, give page, fundraiser page); off hides the link and the address answers 404 | activating those pages |
+| `HARVEST_TOTALS_REPORT` | unset | off unless `enabled` | off | off (`disabled`; `CF08_PRODUCTION_TOTALS_REPORT`) | the first week totals page under `/platform` for Harvest staff (counts only) | **turn on only after the privacy review** |
 | `HARVEST_DOCS_PUBLIC` | unset | off unless `synthetic` | on | off | public read-only Docs links | Docs activation |
 | `HARVEST_EVENT_CHECKINS` | unset | off unless `1` | on | off | event check-in | Events activation |
+| `HARVEST_LEGAL_PAGES` | unset | off unless `enabled` | off | off (`LEGAL_PAGES_PUBLISHED = false`) | draft terms, privacy and community guidelines, their links, and the question to agree | finished texts and founder approval |
 | `HARVEST_NEWSLETTER_AUTOMATIONS` | unset | off unless `1` | on (screens only) | off | automation screens | newsletter activation |
 | `HARVEST_COMMUNITY_LIVE_COMMENTS` | unset | off unless `enabled` | on | off | live comments | Live activation |
 | `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM` | unset | off unless `enabled` | on | off | host control room | Live activation |
@@ -53,7 +55,7 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 
 ## Intake, sending, money
 
-Where live work is kept off by a constant, so that no variable can open it, the constant is named: `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `COMMUNITY_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK` (all `false`).
+Where live work is kept off by a constant, so that no variable can open it, the constant is named: `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `COMMUNITY_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK`, `LEGAL_PAGES_PUBLISHED` (all `false`).
 
 | Switch | Local | Staging | Production | Opens | Waits for |
 | --- | --- | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Draft legal texts (U13-09)
 
-Written from what the app does. Drafts, not legal advice; no lawyer has checked them. `[Gap: …]` marks a fact still missing. Source: `src/content/legal/documents.ts`.
+Written from what the app does. Drafts, not legal advice; no lawyer has checked them. `[Gap: …]` marks a fact still missing. Source: `src/content/legal/documents.ts`. The contact address is shown as it is set for production (`SUPPORT_EMAIL`).
 
 ## Terms of service (version 1, 2026-12-25)
 
@@ -50,7 +50,7 @@ Follow the community guidelines. Do not break the law, attack the service, try t
 
 ### Prices
 
-[Gap: plans, prices, how to cancel and refunds]
+Harvest is free today. When paid plans open, you see the price and how to cancel before you choose one. Nothing is charged without your yes.
 
 
 ### Availability and changes
@@ -64,7 +64,7 @@ If we change these terms in a way that matters, we ask you to read and agree to 
 
 You can delete your account at any time. A ministry’s only owner first hands it to someone else.
 
-We can limit or close an account that breaks these terms or puts others at risk. [Gap: how to appeal]
+We can limit or close an account that breaks these terms or puts others at risk. Write to hello@theharvest.io and a person looks at it again.
 
 
 ### Our responsibility and disputes
@@ -74,7 +74,9 @@ We can limit or close an account that breaks these terms or puts others at risk.
 
 ### Contact
 
-[Gap: contact email and postal address]
+Write to hello@theharvest.io.
+
+[Gap: postal address]
 
 
 ## Privacy policy (version 1, 2026-12-25)
@@ -167,7 +169,9 @@ Harvest is for adults. We close the account of anyone under 18 that we learn abo
 
 ### Contact
 
-[Gap: privacy contact email, postal address, and whether a representative in the European Union or the United Kingdom is needed]
+Write to hello@theharvest.io about your privacy.
+
+[Gap: postal address, and whether a representative in the European Union or the United Kingdom is needed]
 
 
 ## Community guidelines (version 1, 2026-12-25)
@@ -187,7 +191,7 @@ Harvest communities and pages are places to grow in faith and serve others. Thes
 
 - Harassment, bullying, threats or hate.
 - Sexual content, and anything that puts a child at risk.
-- Spam, scams, or asking people for money under false pretences.
+- Spam, scams, or asking people for money under false pretenses.
 - Pretending to be another person or ministry.
 - Collecting other people’s information, or sharing it without their yes.
 - Anything illegal, or that you have no right to share.
@@ -199,19 +203,4 @@ Use Report on a post, message or page. The people who lead a community can remov
 
 ### If you disagree with a decision
 
-Ask the people who lead that community first. [Gap: how to ask Harvest to look again]
-
-
-## Every gap
-
-- Terms of service, Who these terms are between: company or person name, address and company number
-- Terms of service, If you run a ministry: the agreement and how a ministry accepts it
-- Terms of service, Prices: plans, prices, how to cancel and refunds
-- Terms of service, Ending: how to appeal
-- Terms of service, Our responsibility and disputes: limits of liability, which country’s law applies and where disputes are decided
-- Terms of service, Contact: contact email and postal address
-- Privacy policy, Who is responsible: company or person name and address
-- Privacy policy, Companies that help us: the named list of these companies, where each one keeps information, and the signed agreements
-- Privacy policy, How long we keep it: some of these deletions are built but not yet running on a schedule; confirm before this text is published
-- Privacy policy, Contact: privacy contact email, postal address, and whether a representative in the European Union or the United Kingdom is needed
-- Community guidelines, If you disagree with a decision: how to ask Harvest to look again
+Ask the people who lead that community first. Write to hello@theharvest.io and a person looks at it again.
