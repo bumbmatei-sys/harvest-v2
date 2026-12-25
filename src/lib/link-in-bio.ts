@@ -126,7 +126,10 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   // Ways to give (CW-10): the ministry's enabled giving methods, managed under Operations > Giving. At most one.
   z.object({ type: z.literal("giving"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), /** Rows (the default) or logo tiles. */ look: z.enum(["list", "tiles"]).optional(), /** Ways switched off on this page. */ off: z.array(z.uuid()).max(20).optional() }).strict(),
   // Rework PR 2 (founder decision 25 Nov). Products and courses: the ministry's own published catalog items, resolved on every public read.
-  z.object({ type: z.literal("catalog"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()), itemIds: uuidList(bioLimits.catalogItems) }).strict(),
+  z.object({ type: z.literal("catalog"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()),
+    // No mode: a block saved before "latest or choose", shown as it was. With one (drawings of 24 Dec): the newest three, or up to three chosen, with "See all".
+    itemIds: z.array(z.uuid()).max(bioLimits.catalogItems).refine((list) => new Set(list).size === list.length), mode: z.enum(["latest", "chosen"]).optional(), seeAll: z.boolean().optional() }).strict()
+    .refine((block) => block.mode !== undefined || block.itemIds.length > 0, { path: ["itemIds"] }),
   // PDFs and ebooks: download products shown as file rows; the files stay behind the product's own page and its sign-in.
   z.object({ type: z.literal("files"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()), itemIds: uuidList(bioLimits.fileItems) }).strict(),
   // A hosted form of the ministry (a prayer request, for example), opened at its own address. The button text is the owner's.
@@ -139,6 +142,8 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("location"), id: blockId, hidden: z.boolean(), tab, label: plain(bioLimits.label).transform((value) => value.trim()), address: trimmed(bioLimits.address) }).strict(),
   // Live now: a link the owner switches on by hand; visitors see it, with a LIVE badge, only while it is on.
   z.object({ type: z.literal("live"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.label), url: httpsUrl, on: z.boolean() }).strict(),
+  // The ministry's own livestream (0389): the live or next announced one it chose to show; nothing when there is none.
+  z.object({ type: z.literal("stream"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
   z.object({ type: z.literal("testimonials"), id: blockId, hidden: z.boolean(), tab, items: z.array(z.object({ id: blockId, quote: trimmed(bioLimits.quote), name: trimmed(bioLimits.personName),
     role: plain(bioLimits.personName).transform((value) => value.trim()) }).strict()).min(1).max(bioLimits.testimonials).refine((list) => new Set(list.map((x) => x.id)).size === list.length) }).strict(),
   ...bioPr3BlockSchemas,
@@ -279,21 +284,22 @@ export function fieldIssues(definition: BioDefinition): Record<string, "url" | "
 
 // ---- What a visitor sees (public page and the live preview) ---------------------------------------------------------------------------------------
 /** A published article as the page shows it: no body and no author. */
-export type BioArticle = { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; minutes: number };
+export type BioArticle = { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; minutes: number; /** Named only with the writer's own yes for articles. */ writer?: string };
 
 export type BioViewBlock =
   | { type: "link"; id: string; label: string; url: string; icon: BioIcon | null }
   | { type: "event"; id: string; title: string; when: string; url: string }
-  | { type: "community"; id: string; name: string; tagline: string | null; slug: string }
+  | { type: "community"; id: string; name: string; tagline: string | null; slug: string; /** The public page's picture, and whether a visitor can ask to join. */ picture?: string | null; join?: boolean }
   | { type: "newsletter"; id: string; slug: string }
   | { type: "message"; id: string; title: string }
   | { type: "giving"; id: string; title: string; look?: "list" | "tiles"; methods: GivingPublicMethod[] }
-  | { type: "catalog" | "files"; id: string; title: string; items: BioCatalogCard[] }
+  | { type: "catalog" | "files"; id: string; title: string; items: BioCatalogCard[]; seeAll?: boolean }
   | { type: "form"; id: string; title: string; slug: string }
   | { type: "video"; id: string; title: string; video: LessonVideo }
   | { type: "contact"; id: string; email: string; phone: string; whatsapp: string }
   | { type: "location"; id: string; label: string; address: string }
   | { type: "live"; id: string; title: string; url: string }
+  | { type: "stream"; id: string; title: string; stream: BioStream }
   | { type: "testimonials"; id: string; items: { id: string; quote: string; name: string; role: string }[] }
   | { type: "gallery"; id: string; title: string; fileIds: string[] }
   | { type: "share"; id: string; title: string }
@@ -349,7 +355,19 @@ export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefine
 /** A listed event as the page shows it: its public address, when and where. `cover` only when a visitor may see its picture. */
 export type BioEventCard = { slug: string; title: string; startsAt: string; timeZone: string; online: boolean; location: string | null; cover?: boolean; /** A repeating event: how it repeats, said in place of where. */ repeats?: SeriesFrequency; /** Other dates of the same series that were chosen or are over: they now stand for this one. */ was?: string[] };
 /** A product or course as the public page shows it: only fields its own public page shows. */
-export type BioCatalogCard = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string };
+export type BioCatalogCard = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string;
+  /** Set by the newer block only: its picture, its lessons or files, and whether it costs nothing. `listed` is false for a by-link-only item. */
+  cover?: boolean; count?: number; free?: boolean; listed?: boolean };
+
+/** All a visitor is told of a livestream: never its video, comments, viewers or names. `community` is the public address of its community. */
+export type BioStream = { id: string; title: string; startsAt: string; live: boolean; timeZone: string | null; community: string };
+
+/** What a "latest or choose" courses block shows: the newest three listed items, or the chosen ones still open to a visitor, in the owner's order. */
+export function pickedCatalog(block: { mode?: "latest" | "chosen"; itemIds: string[]; seeAll?: boolean }, cards: BioCatalogCard[]) {
+  const listed = cards.filter((card) => card.listed);
+  const items = block.mode === "latest" ? listed.slice(0, 3) : block.itemIds.flatMap((id) => cards.find((card) => card.id === id) ?? []);
+  return { items, seeAll: Boolean(block.seeAll) && listed.some((card) => !items.includes(card)) };
+}
 
 /** Contact and map addresses a block's buttons open (nothing is fetched by Harvest). */
 export const telHref = (value: string) => `tel:${value.trim().startsWith("+") ? "+" : ""}${phoneDigits(value)}`;

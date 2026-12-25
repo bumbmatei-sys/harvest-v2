@@ -2,6 +2,7 @@
 import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
 import { ArticleBlockFields } from "@/components/link-in-bio/article-block-fields";
 import { EventBlockFields } from "@/components/link-in-bio/event-block-fields";
+import { CourseBlockFields } from "@/components/link-in-bio/course-block-fields";
 import { pickedEvents } from "@/lib/bio-events";
 import { previewFrame } from "@/components/builder/preview-card";
 import { GiveBlockFields } from "@/components/link-in-bio/give-block-fields";
@@ -58,7 +59,7 @@ import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields
 import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
 import { followSettings, liveSettings, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
-import { shownGiving, bioHandleLocked, bioIcons, bioPhotoAligns, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
+import { shownGiving, bioHandleLocked, bioIcons, bioPhotoAligns, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, pickedCatalog, shownTabs,
   factBlock, isFactBlock, savableDefinition, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioArticle, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
@@ -79,11 +80,15 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
     switch (block.type) {
       case "link": return [{ type: "link", id: block.id, label: block.label || pastedLink(block.url).name || "…", url: block.url, icon: block.icon }];
       case "event": return [{ type: "event", id: block.id, title: block.title || "…", when: block.when, url: block.url }];
-      case "community": { const c = choices.communities.find((x) => x.id === block.communityId); return c ? [{ type: "community", id: block.id, name: c.name, tagline: null, slug: "" }] : []; }
+      case "community": { const c = choices.communities.find((x) => x.id === block.communityId); return c ? [{ type: "community", id: block.id, name: c.name, tagline: c.tagline ?? null, slug: c.slug ?? "", picture: c.picture, join: c.join }] : []; }
       case "newsletter": return [{ type: "newsletter", id: block.id, slug: block.slug }];
       case "message": return [{ type: "message", id: block.id, title: block.title || "…" }];
       case "giving": { const methods = shownGiving(choices.giving ?? [], block.off); return methods.length ? [{ type: "giving", id: block.id, title: block.title || "…", look: block.look, methods }] : []; }
       case "catalog": case "files": {
+        if (block.type === "catalog" && block.mode) {
+          const picked = pickedCatalog(block, choices.courses ?? []);
+          return picked.items.length ? [{ type: block.type, id: block.id, title: block.title, ...picked }] : [];
+        }
         const items = block.itemIds.flatMap((id) => { const c = choices.catalog?.find((x) => x.id === id); return c && (block.type === "catalog" || c.kind === "download") ? [{ id, kind: c.kind, slug: c.slug, title: c.title, summary: c.summary }] : []; });
         return items.length ? [{ type: block.type, id: block.id, title: block.title, items }] : [];
       }
@@ -91,6 +96,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "video": return validVideo({ provider: block.provider, id: block.videoId }) ? [{ type: "video", id: block.id, title: block.title, video: { provider: block.provider, id: block.videoId } }] : [];
       case "contact": return block.email || block.phone || block.whatsapp ? [{ type: "contact", id: block.id, email: block.email, phone: block.phone, whatsapp: block.whatsapp }] : [];
       case "location": return [{ type: "location", id: block.id, label: block.label, address: block.address || "…" }];
+      case "stream": return choices.stream ? [{ type: "stream", id: block.id, title: block.title, stream: choices.stream }] : [];
       case "live": return block.on ? [{ type: "live", id: block.id, title: block.title || "…", url: block.url }] : [];
       case "testimonials": return [{ type: "testimonials", id: block.id, items: block.items.map((x) => ({ ...x, quote: x.quote || "…", name: x.name || "…" })) }];
       case "gallery": return [{ type: "gallery", id: block.id, title: block.title, fileIds: block.fileIds }];
@@ -341,7 +347,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const catalog = choices.catalog ?? [], downloads = catalog.filter((x) => x.kind === "download"), forms = choices.forms ?? [];
   // Rework PR 2 blocks: each starts on the first tab with empty fields the owner fills in (the publish check marks what is missing).
   const newBlocks: { type: BioBlock["type"]; disabled?: string; make: (id: string) => BioBlock }[] = [
-    { type: "catalog", disabled: catalog.length ? undefined : "noCatalog", make: (id) => ({ type: "catalog", id, hidden: false, tab: firstTab, title: "", itemIds: [catalog[0].id] }) },
+    { type: "catalog", disabled: choices.courses?.length || choices.canCreateCourses ? undefined : "noCatalog", make: (id) => ({ type: "catalog", id, hidden: false, tab: firstTab, title: t("blocks.catalog"), itemIds: [], mode: "latest", seeAll: true }) },
     { type: "files", disabled: downloads.length ? undefined : "noDownloads", make: (id) => ({ type: "files", id, hidden: false, tab: firstTab, title: "", itemIds: [downloads[0].id] }) },
     { type: "form", disabled: forms.length ? undefined : "noForms", make: (id) => ({ type: "form", id, hidden: false, tab: firstTab, title: forms[0].title.slice(0, bioLimits.messageTitle), slug: forms[0].slug }) },
     { type: "video", make: (id) => ({ type: "video", id, hidden: false, tab: firstTab, title: "", provider: "youtube", videoId: "" }) },
@@ -350,7 +356,9 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     { type: "about", make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
     { type: "services", make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
     { type: "locations", make: (id) => ({ type: "locations", id, hidden: false, tab: firstTab, title: t("blocks.locations") }) },
-    { type: "live", make: (id) => ({ type: "live", id, hidden: false, tab: firstTab, title: t("blocks.live"), url: "https://", on: false }) },
+    // The ministry's own livestream takes the typed Live block's place where livestreams are on; typed blocks already on a page stay.
+    choices.liveOn ? { type: "stream", make: (id) => ({ type: "stream", id, hidden: false, tab: firstTab, title: "" }) }
+      : { type: "live", make: (id) => ({ type: "live", id, hidden: false, tab: firstTab, title: t("blocks.live"), url: "https://", on: false }) },
     { type: "testimonials", make: (id) => ({ type: "testimonials", id, hidden: false, tab: firstTab, items: [{ id: newBlockId([]), quote: "", name: "", role: "" }] }) },
     // Rework PR 3. A gallery is added empty-titled and is saved once it holds a picture (the schema needs at least one).
     { type: "gallery", make: (id) => ({ type: "gallery", id, hidden: false, tab: firstTab, title: "", fileIds: [] }) },
@@ -443,6 +451,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       case "articles": return wrap(<ArticleBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} articles={liveChoices.articles ?? []} onFound={addFound} blog={choices.blog ?? ""} canWrite={Boolean(choices.canWriteArticles)}
         onChange={(patch) => patchBlock(block.id, patch)} />);
       case "events": return wrap(<EventBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} events={choices.events ?? []} canCreate={Boolean(choices.canCreateEvents)}
+        onChange={(patch) => patchBlock(block.id, patch)} />);
+      case "catalog": return wrap(<CourseBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} courses={choices.courses ?? []} canCreate={Boolean(choices.canCreateCourses)}
         onChange={(patch) => patchBlock(block.id, patch)} />);
       case "event": return wrap(<>
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`et-${block.id}`}>{t("blocks.eventTitle")}</FieldLabel>
@@ -556,7 +566,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
             {tabOptions.map((tab) => <option key={tab.id} value={tab.id}>{tab.name}</option>)}</NativeSelect></Field>}
         {phone && block.type === "giving" && <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base">{t("blocks.giveDone")}</Button></PhoneSheetClose>}
         {/* The articles fields are taller than the drawer: Done stays in view, with room under it. */}
-        {phone && (block.type === "articles" || block.type === "events") && <div className="sticky bottom-0 z-10 bg-[var(--hv-sheet)] pt-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-[var(--hv-sheet)]">
+        {phone && (block.type === "articles" || block.type === "events" || block.type === "catalog") && <div className="sticky bottom-0 z-10 bg-[var(--hv-sheet)] pt-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-[var(--hv-sheet)]">
           <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base" data-article-done="">{t("blocks.giveDone")}</Button></PhoneSheetClose></div>}</div>);
     };
     // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).

@@ -288,3 +288,23 @@ describe("staging Wrangler config", () => {
     expect(Object.keys(committedStaging).some((key) => /ALLOWLIST/.test(key))).toBe(false);
   }, 30_000);
 });
+
+describe("the reply address", () => {
+  const mail = { to: "person@example.test", subject: "s", text: "t" };
+  it("goes to EMAIL_REPLY_TO when set, else to the sender, on both adapters", async () => {
+    const sent: unknown[] = [];
+    const binding = { send: async (message: unknown) => { sent.push(message); return { messageId: "1" }; } };
+    await cloudflareSender({ binding, from: "Harvest <noreply@mail.example.test>", replyTo: "hello@example.test" }).send(mail);
+    await cloudflareSender({ binding, from: "Harvest <noreply@mail.example.test>" }).send(mail);
+    const client = () => ({ emails: { send: async (message: unknown) => { sent.push(message); return { error: null }; } } });
+    await resendSender({ apiKey: "k", from: "noreply@mail.example.test", replyTo: "hello@example.test" }, client as never).send(mail);
+    expect(sent.map((message) => (message as { replyTo: string }).replyTo)).toEqual(["hello@example.test", "noreply@mail.example.test", "hello@example.test"]);
+  });
+  it("reads the setting, and refuses one that is not an address", () => {
+    expect(mailConfigFromEnvironment({ RESEND_API_KEY: "k", EMAIL_FROM: "a@example.test" }).replyTo).toBeUndefined();
+    expect(mailConfigFromEnvironment({ RESEND_API_KEY: "k", EMAIL_FROM: "a@example.test", EMAIL_REPLY_TO: "Harvest <hello@example.test>" }).replyTo).toBe("hello@example.test");
+    for (const value of ["not an address", "a@example.test, b@example.test", "a@example.test\r\nBcc: b@example.test"]) {
+      expect(() => mailConfigFromEnvironment({ RESEND_API_KEY: "k", EMAIL_FROM: "a@example.test", EMAIL_REPLY_TO: value })).toThrow("EMAIL_REPLY_TO_INVALID");
+    }
+  });
+});

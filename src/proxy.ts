@@ -1,6 +1,7 @@
 import { apiDenialRoute, apiDenialRouteHeader } from "@/lib/api-denial-route";
 import { apiMutationOriginError } from "@/lib/api-mutation-origin";
-import { legacyRedirect } from "@/lib/site-address";
+import { legacyRedirect, onConfiguredWebsite } from "@/lib/site-address";
+import { websiteAllows } from "@/lib/website-address";
 import { NextResponse, type NextRequest } from "next/server";
 
 // A path hint for server-rendered appearance only. Domain services still verify membership.
@@ -8,6 +9,14 @@ export function proxy(request: NextRequest) {
   const legacy = legacyRedirect(request);
   if (legacy) return legacy;
   const headers = new Headers(request.headers);
+  // The website address: public pages only, and everyone there is signed out (no cookie is read).
+  headers.delete("x-harvest-website");
+  if (onConfiguredWebsite(request)) {
+    if (!websiteAllows(request.method, new URL(request.url).pathname)) return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+    headers.delete("cookie");
+    headers.delete("authorization");
+    headers.set("x-harvest-website", "1");
+  }
   headers.delete("x-harvest-workspace");
   headers.delete(apiDenialRouteHeader);
   const denialRoute = apiDenialRoute(request.nextUrl.pathname);
