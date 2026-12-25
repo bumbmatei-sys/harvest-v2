@@ -175,7 +175,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/catalog/[slug]/author-photo` | GET | — |
 | `/api/catalog/[slug]/content` | GET | — |
 | `/api/catalog/[slug]/cover` | GET | — |
-| `/api/catalog/[slug]/enrolment` | POST | — |
+| `/api/catalog/[slug]/enrolment` | POST, DELETE | — |
 | `/api/catalog/[slug]/files/[fileId]` | GET | GET |
 | `/api/catalog/[slug]/files/[fileId]/inline` | GET | GET |
 | `/api/catalog/[slug]/lessons/[lessonId]/attachments/[fileId]` | GET | — |
@@ -826,7 +826,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/catalog/[slug]/author-photo` | GET | Public listing visibility and the author's own yes to being shown |
 | `/api/catalog/[slug]/content` | GET | Learner enrolment and item availability |
 | `/api/catalog/[slug]/cover` | GET | Public listing visibility and private-item access |
-| `/api/catalog/[slug]/enrolment` | POST | Learner account and item availability |
+| `/api/catalog/[slug]/enrolment` | POST, DELETE | Learner account and item availability; DELETE ends only the caller's own enrolment |
 | `/api/catalog/[slug]/lessons/[lessonId]/attachments/[fileId]` | GET | Learner enrolment and attachment to the requested lesson |
 | `/api/catalog/[slug]/lessons/[lessonId]/note` | PUT | Learner enrolment and ownership of the note |
 | `/api/catalog/[slug]/lessons/[lessonId]/progress` | PUT | Learner enrolment and ownership of the progress record |

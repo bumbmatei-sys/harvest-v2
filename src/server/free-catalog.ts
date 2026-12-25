@@ -486,6 +486,14 @@ export async function getPublicCatalogItem(db: Database, slug: string, user?: st
   return { ...item, ...openCardPrice(price ?? null, priceLabel) };
 }
 export const enrolInCatalogItem = (db: Database, user: string, slug: string) => access<{ enrolled: true }>(db, slug, "enrol", user);
+/** The person ends their own enrolment (0417). Progress and notes stay; joining again works while the course is open to them. 404 if never joined. */
+export async function leaveCourse(db: Database, user: string, slug: string) {
+  ensureEnabled();
+  if (!slugSchema.safeParse(slug).success) throw notFound();
+  const result = await withUser(db, user, (tx) => tx.execute<{ done: boolean }>(sql`select public.catalog_leave(${slug}) as done`));
+  if (!result.rows[0]?.done) throw notFound();
+  return { left: true as const };
+}
 export const getCatalogContent = (db: Database, user: string, slug: string) => access<Content>(db, slug, "content", user);
 type CatalogFile = { key: string; mime: string; size: number };
 const inlineMimes = new Set<string>(FILE_MIME_TYPES);

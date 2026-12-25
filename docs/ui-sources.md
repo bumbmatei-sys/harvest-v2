@@ -2252,6 +2252,9 @@ The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `Media
 ## Course builder on a computer (founder approval 25 Dec 2026, relayed by the orchestrator)
 
 Harvest-owned, no kit item and no kit code: `catalog-builder-desktop.tsx`, drawn in `docs/design/reference/courses/course-builder-desktop-*.html`. It composes what already exists: the phone builder's rows, drawers and lesson logic (`builder-phone.tsx`, `catalog-builder-phone.tsx`), the lesson screen (`lesson-screen.tsx`, placed by its `frame` prop), `ImageSlot`, the editor preview card (`builder/preview-card.tsx`, now focusable so it can be scrolled by keyboard), the round header buttons and the shared history helper. Downloads keep the step editor, as do read-only and archived courses.
+## Leave course (25 Dec 2026, U04)
+
+No new kit item. `src/components/catalog/leave-course.tsx` composes the stock shadcn DropdownMenu and AlertDialog from `src/components/ui` with the phone round button derived from button-group15; it sits in the learner course screen on phones and in the course title row on a computer.
 
 ## Missing screens: volunteer shifts (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
 

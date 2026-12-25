@@ -2023,7 +2023,7 @@ export const entitlements = pgTable("entitlements", {
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   index("entitlements_subject_idx").on(t.userId, t.resourceType, t.resourceId),
   foreignKey({ columns: [t.tenantId, t.catalogItemId, t.userId], foreignColumns: [catalogEnrolments.tenantId, catalogEnrolments.itemId, catalogEnrolments.userId] }),
-  uniqueIndex("entitlement_free_enrolment_idx").on(t.tenantId, t.catalogItemId, t.userId).where(sql`${t.source} = 'free_enrolment'`),
+  uniqueIndex("entitlement_free_enrolment_idx").on(t.tenantId, t.catalogItemId, t.userId).where(sql`${t.source} = 'free_enrolment' and ${t.revokedAt} is null`),
   check("entitlement_resource_type", sql`${t.resourceType} in ('community','course','product')`),
   check("entitlement_catalog_link", sql`(${t.resourceType} = 'community' and ${t.catalogItemId} is null and ${t.source} <> 'free_enrolment') or
     (${t.resourceType} in ('course','product') and ${t.catalogItemId} is not null and ${t.catalogItemId} = ${t.resourceId} and ${t.source} = 'free_enrolment')`),
@@ -3540,6 +3540,8 @@ export const catalogEnrolments = pgTable("catalog_enrolments", {
   tenantId: uuid("tenant_id").notNull(), itemId: uuid("item_id").notNull(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   enrolledAt: timestamp("enrolled_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Set while the person has left the course (0417); cleared when they join again. Progress and notes stay. */
+  leftAt: timestamp("left_at", { withTimezone: true }),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.itemId, t.userId] }),
   foreignKey({ columns: [t.tenantId, t.itemId], foreignColumns: [catalogItems.tenantId, catalogItems.id] }),
