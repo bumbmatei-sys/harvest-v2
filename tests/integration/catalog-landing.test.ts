@@ -250,6 +250,7 @@ it("offers one next course of the same ministry, only when learners may see it, 
 });
 
 it("shows visitors only the \"Look inside\" pictures the server accepted, and deletes them when switched off, replaced or archived", async () => {
+  vi.stubEnv("HARVEST_FILE_SCAN", "test");
   const pdf = (pages: number) => { const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Count ${pages} /Kids [${Array.from({ length: pages }, (_, i) => `${3 + i} 0 R`).join(" ")}] >>`,
     ...Array.from({ length: pages }, () => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>")];
     let out = "%PDF-1.4\n"; const at = objects.map((o, i) => { const offset = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return offset; }); const xref = out.length;
@@ -285,6 +286,10 @@ it("shows visitors only the \"Look inside\" pictures the server accepted, and de
   bytes = pdf(6);
   await save(product.id, 0, [two, one]);
   expect((await landingSample(f.db, "evening-guide")).map((page) => page.name)).toEqual(["look-inside-2.jpg", "look-inside-1.jpg"]);
+  // Without the virus check nothing is shown.
+  vi.stubEnv("HARVEST_FILE_SCAN", "");
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  vi.stubEnv("HARVEST_FILE_SCAN", "test");
   await save(product.id, 1);
   expect((await getLanding(f.db, owner, tenant, product.id)).landing.sampleFileIds).toEqual([two, one]);
   await save(product.id, 2, []);
