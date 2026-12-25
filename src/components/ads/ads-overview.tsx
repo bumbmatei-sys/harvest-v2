@@ -76,7 +76,7 @@ export function AdsOverview({ tenantId }: { tenantId: string }) {
   else if (data.status === "unavailable") body = <EmptyState icon={Target} title={l("states.unavailableTitle")} description={l("states.unavailable")} solid />;
   else if (data.status === "error") body = <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{l("states.error")}
     <Button type="button" variant="outline" size="responsive" onClick={data.reload}><RotateCw aria-hidden="true" />{l("states.retry")}</Button></AlertDescription></Alert>;
-  else if (!data.account) body = <EmptyState icon={Megaphone} title={l("empty.noAccountsTitle")} description={l("empty.noAccounts")} solid
+  else if (!data.account) body = <EmptyState illustration="emptyAds" icon={Megaphone} title={l("empty.noAccountsTitle")} description={l("empty.noAccounts")} solid
     action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/ads`}>{l("empty.find")}</Link></Button>} />;
   else body = <div className="flex flex-col gap-4 lg:gap-6" data-testid="ads-overview-content" data-ads-ready={busy ? undefined : "true"}>
     {data.truncated && <Alert role="status"><AlertDescription>{l("states.truncated")}</AlertDescription></Alert>}

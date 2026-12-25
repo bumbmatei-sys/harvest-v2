@@ -56,7 +56,7 @@ export function AnalyticsCampaignView({ tenantId, data }: { tenantId: string; da
       </div>
       <Button asChild variant="outline" size="responsive"><Link href={`${base}/campaigns/${data.campaign.id}`}><MailPlus aria-hidden="true" />{t("openCampaign")}</Link></Button>
     </header>
-    {!data.sent ? <EmptyState icon={MailPlus} title={t("notSent.title")} description={t("notSent.description")} solid headingLevel={2} /> : <>
+    {!data.sent ? <EmptyState illustration="emptyNewsletter" icon={MailPlus} title={t("notSent.title")} description={t("notSent.description")} solid headingLevel={2} /> : <>
       <ReportStatCards stats={stats} columns={4} />
       <ReportTrendCard curve="linear" id="campaign-daily" title={t("campaign.sinceSend")} description={data.outcomesArchived ? t("campaign.archivedNote") : t("campaign.outcomeDay")} caption={t("campaign.outcomeCaption")} dayHeader={t("daily.day")} points={points} series={series} />
       <ReportBarsCard id="status" title={t("campaign.statusTitle")} description="" caption={t("campaign.statusCaption")} keyHeader={t("campaign.statusKey")}

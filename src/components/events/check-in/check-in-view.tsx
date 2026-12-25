@@ -61,7 +61,7 @@ export function CheckInView({ tenantId, eventId, userId }: { tenantId: string; e
     {state.load === "offline" && state.rows.length === 0 && <OfflineEmpty onRetry={state.reload} />}
     {state.load === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.load")}
       <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" onClick={state.reload}>{t("tryAgain")}</Button></AlertDescription></Alert>}
-    {state.load === "ready" && state.rows.length === 0 && <EmptyState icon={UserCheck} title={t(state.query.trim() ? "noMatch" : "empty")} />}
+    {state.load === "ready" && state.rows.length === 0 && <EmptyState illustration={state.query.trim() ? undefined : "emptyCheckIn"} icon={UserCheck} title={t(state.query.trim() ? "noMatch" : "empty")} />}
 
     {state.rows.length > 0 && <ItemGroup aria-label={t("title")} className="gap-0 rounded-xl border bg-card px-4 shadow-soft has-data-[size=sm]:gap-0">
       {state.rows.map(({ record, checkedIn, badge, busy, error }) => {

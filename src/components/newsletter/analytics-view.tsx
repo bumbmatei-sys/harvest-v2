@@ -92,7 +92,7 @@ export function AnalyticsView({ tenantId, overview }: { tenantId: string; overvi
     </header>
     {/* Seven figures do not fill four columns, so on desktop the last row's cards stretch instead of leaving a hole. */}
     <div className="lg:[&>[data-testid=report-stats]]:flex lg:[&>[data-testid=report-stats]]:flex-wrap lg:[&>[data-testid=report-stats]>*]:flex-[1_1_13rem]"><ReportStatCards stats={stats} columns={4} /></div>
-    {quiet ? <EmptyState icon={ChartLine} title={t("empty.title")} description={t("empty.description")} solid headingLevel={2} /> : <>
+    {quiet ? <EmptyState illustration="emptyNewsletter" icon={ChartLine} title={t("empty.title")} description={t("empty.description")} solid headingLevel={2} /> : <>
       <ReportTrendCard curve="linear" id="daily" title={t("daily.title")} caption={t("daily.caption")} dayHeader={t("daily.day")} points={points} series={series} />
       <Card data-testid="campaign-figures">
         <CardHeader><CardTitle>{t("table.title")}</CardTitle></CardHeader>

@@ -35,7 +35,7 @@ export default async function PointsPage({ params, searchParams }: { params: Pro
 
   if (!report.settings.enabled) return <section className="min-w-0 space-y-4 p-4 lg:space-y-6 lg:p-6">
     {heading}
-    <EmptyState icon={Trophy} title={t(host ? "off" : "offMember")}
+    <EmptyState illustration="emptyPoints" icon={Trophy} title={t(host ? "off" : "offMember")}
       action={host ? <PointsSettingsDialog target={target} settings={report.settings} trigger={<Button className="min-h-11">{t("turnOn")}</Button>} /> : undefined} />
   </section>;
 

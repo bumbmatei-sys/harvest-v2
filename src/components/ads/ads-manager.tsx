@@ -136,7 +136,7 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
   else if (data.status === "unavailable") body = <EmptyState icon={Target} title={t("states.unavailableTitle")} description={t("states.unavailable")} solid />;
   else if (data.status === "error") body = <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("states.error")}
     <Button type="button" variant="outline" size="responsive" onClick={data.reload}><RotateCw aria-hidden="true" />{t("states.retry")}</Button></AlertDescription></Alert>;
-  else if (!data.account) body = <EmptyState icon={Megaphone} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
+  else if (!data.account) body = <EmptyState illustration="emptyAds" icon={Megaphone} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
     action={<Button type="button" size="responsive" disabled={finding} onClick={() => void find()} data-ads-find>{finding ? t("empty.finding") : t("empty.find")}</Button>}
     secondary={<Button asChild variant="outline" size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`}>{t("empty.connect")}</Link></Button>} />;
   else body = <div className="flex flex-col gap-4 lg:gap-6" data-testid="ads-content" data-ads-ready={busy ? undefined : "true"}>
@@ -148,7 +148,7 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
       network={t.has(`networks.${data.account.network}`) ? t(`networks.${data.account.network}`) : t("networks.other")} onToggle={(row, on) => request([row], on)} onOpen={(row) => setOpened(row.id)} busyId={busyId} writable
       empty={phoneList && noRows} /></div>}
     {flat.campaigns.length === 0
-      ? <EmptyState icon={Target} title={t("empty.noCampaignsTitle")} description={t("empty.noCampaigns")} solid
+      ? <EmptyState illustration="emptyAds" icon={Target} title={t("empty.noCampaignsTitle")} description={t("empty.noCampaigns")} solid
         action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/ads/new?account=${data.account.id}`}>{t("create")}</Link></Button>}
         secondary={<Button type="button" variant="outline" size="responsive" disabled={refreshing} onClick={() => void refresh()}>{t("refresh")}</Button>} />
       : <div className="phone-list:hidden"><AdsTable tab={tab} rows={rows} results={data.results} currency={currency} today={today} columns={columnsFor(group, custom)} selected={picked[tab]} onSelect={(ids) => setPicked((current) => ({ ...current, [tab]: ids }))}

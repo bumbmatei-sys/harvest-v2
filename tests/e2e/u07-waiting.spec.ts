@@ -78,6 +78,7 @@ test("with nothing asked, waiting says so", async ({ page }) => {
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/connect/waiting`);
   await expect(page.getByText("Nobody is waiting")).toBeVisible();
+  await expect(page.locator('[data-slot="empty"] svg[data-illustration="emptyWaiting"]')).toBeVisible();
   await settleForAxe(page);
   await page.screenshot({ path: `${dir}/u07-waiting-empty-390.png` });
 });

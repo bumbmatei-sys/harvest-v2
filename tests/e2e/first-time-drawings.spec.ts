@@ -83,3 +83,22 @@ test("an empty Projects and calendar offer the next step on a phone, and Volunte
   await page.goto(`/workspaces/${tenant}/volunteers`);
   await expect(empty.locator('svg[data-illustration="emptyServing"]')).toHaveAttribute("data-size", "md");
 });
+
+test("ads, newsletter statistics and waiting show the second set of drawings, phone and computer, light and dark", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const [path, drawing] of [["social/ads", "emptyAds"], ["newsletter/analytics", "emptyNewsletter"], ["connect/waiting", "emptyWaiting"]]) {
+      await page.goto(`/workspaces/${tenant}/${path}`);
+      await expect(page.locator(`svg[data-illustration="${drawing}"]`).filter({ visible: true }).first(), `${path} ${width}`).toBeVisible();
+      for (const mode of ["light", "dark"] as const) {
+        await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+        await settleForAxe(page);
+        expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((violation) => violation.id), `${path} ${width} ${mode}`).toEqual([]);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
+});

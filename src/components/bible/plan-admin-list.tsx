@@ -28,7 +28,7 @@ export function PlanAdminList({ base, plans }: { base: string; plans: { id: stri
         <Button asChild className="min-h-11 max-lg:hidden"><Link href={`${base}/new`} prefetch={false}><Plus aria-hidden="true" />{t("newPlan")}</Link></Button>
       </div>
     </div>
-    {plans.length === 0 ? <EmptyState icon={BookOpenCheck} headingLevel={2} title={t("empty")}
+    {plans.length === 0 ? <EmptyState illustration="emptyReading" icon={BookOpenCheck} headingLevel={2} title={t("empty")}
       className="max-lg:border-0 max-lg:[&_[data-slot=empty-icon]]:bg-[var(--hv-tile-gold)] max-lg:[&_[data-slot=empty-icon]]:text-[var(--hv-tile-fg)]"
       action={<Button asChild className="h-12 rounded-xl px-6"><Link href={`${base}/new`} prefetch={false}>{t("newPlan")}</Link></Button>} />
       : <>

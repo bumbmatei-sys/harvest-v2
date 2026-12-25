@@ -106,7 +106,7 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
     await expect(page.locator("[data-plan-usage]")).toContainText("Free plan");
     await expect(page.locator("[data-plan-usage]")).toContainText("81 of 100 people");
     await expect(upgrade).toBeEnabled();
-    await expect(upgrade).toContainText("Coming soon");
+    await expect(upgrade).not.toContainText("Coming soon");
     await expect(page.locator("[data-account-menu] a[href*='checkout'], [data-account-menu] a[href*='billing']")).toHaveCount(0);
     await upgrade.click();
     await expect(panel(page)).toBeVisible();

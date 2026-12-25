@@ -98,7 +98,7 @@ export function AdsLeads({ tenantId, initialTab }: { tenantId: string; initialTa
   if (status === "loading") body = <p role="status" className="text-sm text-muted-foreground">{t("loading")}</p>;
   else if (status === "unavailable") body = <EmptyState icon={ClipboardList} title={l("states.unavailableTitle")} description={l("states.unavailable")} solid />;
   else if (status === "error") body = <Alert variant="destructive" role="alert"><AlertDescription>{l("states.error")}</AlertDescription></Alert>;
-  else if (!account) body = <EmptyState icon={ClipboardList} title={l("empty.noAccountsTitle")} description={l("empty.noAccounts")} solid action={<Button asChild size="responsive"><Link href={base}>{t("toAds")}</Link></Button>} />;
+  else if (!account) body = <EmptyState illustration="emptyAds" icon={ClipboardList} title={l("empty.noAccountsTitle")} description={l("empty.noAccounts")} solid action={<Button asChild size="responsive"><Link href={base}>{t("toAds")}</Link></Button>} />;
   else body = <div className="flex flex-col gap-4" data-ads-leads-ready={loaded ? "true" : undefined}>
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4"><div className="overflow-x-auto [scrollbar-width:none]"><TabsList aria-label={t("tabs")}>
       <TabsTrigger value="forms" className="min-h-11 flex-none lg:min-h-9">{t("tabForms")}</TabsTrigger><TabsTrigger value="leads" className="min-h-11 flex-none lg:min-h-9">{t("tabLeads", { count: leads.length })}</TabsTrigger></TabsList></div>
