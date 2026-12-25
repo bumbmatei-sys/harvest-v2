@@ -9,7 +9,7 @@ export const builderLooks: Record<BioBlock["type"], { icon: LucideIcon; tone: Ph
   text: { icon: AlignLeft, tone: "slate", group: "content" }, video: { icon: Play, tone: "rose", group: "content" }, gallery: { icon: Images, tone: "fuchsia", group: "content" },
   testimonials: { icon: Quote, tone: "violet", group: "content" }, catalog: { icon: ShoppingBag, tone: "orange", group: "content" }, files: { icon: FileDown, tone: "teal", group: "content" },
   message: { icon: MessageCircle, tone: "green", group: "action" }, giving: { icon: HandCoins, tone: "gold", group: "action" }, newsletter: { icon: Mail, tone: "indigo", group: "action" },
-  event: { icon: CalendarDays, tone: "rose", group: "action" }, form: { icon: ClipboardList, tone: "lime", group: "action" }, live: { icon: Radio, tone: "rose", group: "action" },
+  event: { icon: CalendarDays, tone: "rose", group: "action" }, form: { icon: ClipboardList, tone: "lime", group: "action" }, live: { icon: Radio, tone: "rose", group: "action" }, stream: { icon: Radio, tone: "rose", group: "action" },
   countdown: { icon: Clock, tone: "orange", group: "action" },
   articles: { icon: Newspaper, tone: "blue", group: "content" },
   events: { icon: CalendarDays, tone: "rose", group: "content" },

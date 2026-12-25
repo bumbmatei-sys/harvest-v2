@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import type { BioChoices } from "@/server/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
 
-type NewBlock = Extract<BioBlock, { type: "catalog" | "files" | "form" | "video" | "contact" | "location" | "live" | "testimonials" | "gallery" | "share" | "countdown" | "text" | "about" | "services" | "locations" | "contacts" }>;
+type NewBlock = Extract<BioBlock, { type: "files" | "form" | "video" | "contact" | "location" | "live" | "stream" | "testimonials" | "gallery" | "share" | "countdown" | "text" | "about" | "services" | "locations" | "contacts" }>;
 
 /** The editor fields of the block types added by the link in bio rework (PR 2). The older types keep their fields in the editor itself. */
 export function BioBlockFields({ block, patch, choices, issue, endpoint, galleryUrls }: { block: NewBlock; patch: (change: Record<string, unknown>) => void; choices: BioChoices; issue?: "url" | "required";
@@ -47,15 +47,17 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
         <Input id={id("cdu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} onChange={(e) => patch({ url: e.target.value })} onBlur={(e) => { if (e.target.value) patch({ url: withHttps(e.target.value) }); }} />
         {issue === "url" && <FieldError>{t("countdownProblem")}</FieldError>}</Field>
     </>;
-    case "catalog": case "files": {
-      const options = (choices.catalog ?? []).filter((item) => block.type === "catalog" || item.kind === "download");
+    case "stream": return <Field className="sm:col-span-2"><FieldLabel htmlFor={id("st")}>{t("sectionTitle")}</FieldLabel>
+      <Input id={id("st")} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patch({ title: e.target.value })} /></Field>;
+    case "files": {
+      const options = (choices.catalog ?? []).filter((item) => item.kind === "download");
       const toggle = (itemId: string, on: boolean) => patch({ itemIds: on ? [...block.itemIds, itemId] : block.itemIds.filter((x) => x !== itemId) });
-      const max = block.type === "catalog" ? bioLimits.catalogItems : bioLimits.fileItems;
+      const max = bioLimits.fileItems;
       return <>
         <Field><FieldLabel htmlFor={id("ct")}>{t("sectionTitle")}</FieldLabel>
           <Input id={id("ct")} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
         <fieldset className="space-y-1 sm:col-span-2" data-invalid={issue ? true : undefined}><legend className="text-sm font-medium">{t("items")}</legend>
-          {options.length === 0 ? <p className="text-sm text-muted-foreground">{t(block.type === "catalog" ? "noCatalog" : "noDownloads")}</p>
+          {options.length === 0 ? <p className="text-sm text-muted-foreground">{t("noDownloads")}</p>
             : options.map((item) => { const checked = block.itemIds.includes(item.id), off = item.state !== "published" || item.visibility === "hidden";
               return <Label key={item.id} htmlFor={id(`ci-${item.id}`)} className="flex min-h-11 items-center gap-3 font-normal">
                 <Checkbox id={id(`ci-${item.id}`)} className={tapArea.box} checked={checked} disabled={!checked && block.itemIds.length >= max} onCheckedChange={(on) => toggle(item.id, on === true)} />
