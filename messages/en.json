@@ -1310,7 +1310,8 @@
     "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
     "ministryClosing": "This ministry is closing.",
     "communityArchived": "This community is archived.",
-    "inviteAgainLater": "This invitation cannot be sent again yet."
+    "inviteAgainLater": "This invitation cannot be sent again yet.",
+    "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -2726,7 +2727,28 @@
       "description": "Description",
       "people": "People",
       "sources": "Sources",
-      "kinds": "Kind of person"
+      "kinds": "Kind of person",
+      "project": "Project",
+      "projectStatus": "Project status",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "task": "Task",
+      "taskStatus": "Task status",
+      "priority": "Priority",
+      "due": "Due",
+      "assignee": "Assigned to",
+      "list": "List",
+      "event": "Event",
+      "starts": "Starts",
+      "ends": "Ends",
+      "eventStatus": "Event status",
+      "person": "Person",
+      "response": "Response",
+      "seat": "Seat",
+      "form": "Form",
+      "submitted": "Submitted",
+      "question": "Question",
+      "answer": "Answer"
     },
     "export": "Export",
     "exportTitle": "Export {list}",
@@ -2739,7 +2761,24 @@
     "safety": "Erased people are never included. A leading apostrophe is added before cells that start with =, +, - or @ (including the fullwidth versions ＝, ＋, － and ＠), even after leading whitespace, or that start with a tab or carriage return, so spreadsheets show them as text.",
     "download": "Download CSV",
     "close": "Close",
-    "sourcesIncluded": "The Sources column is included because it is shown in this view."
+    "sourcesIncluded": "The Sources column is included because it is shown in this view.",
+    "values": {
+      "project": {
+        "draft": "Draft",
+        "active": "Active",
+        "archived": "Archived"
+      },
+      "task": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "done": "Done"
+      },
+      "event": {
+        "draft": "Draft",
+        "published": "Published",
+        "cancelled": "Cancelled"
+      }
+    }
   },
   "Merge": {
     "merge": "Merge…",
@@ -8018,7 +8057,10 @@
         "payments": "Payments",
         "accounts": "Accounts",
         "identity": "Identity"
-      }
+      },
+      "exportProjects": "Export projects",
+      "exportEvents": "Export events",
+      "exportAnswers": "Export form answers"
     },
     "rootRows": {
       "ministry": "Ministry details",
@@ -8126,7 +8168,6 @@
       "profileVisibility": "Personal profile visibility",
       "whoMessages": "Who can message you",
       "sessions": "Active sessions",
-      "exportMinistry": "Export ministry data",
       "recentlyDeleted": "Recently deleted",
       "flagInactive": "Flag inactive CRM records",
       "servingProfile": "Serving profile",
