@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/empty-state";
 import { ResponsivePanel } from "@/components/responsive-panel";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
 import { PlatformLogo } from "@/components/social/platform-logo";
+import { ApprovalSetting } from "@/components/social/approval-panel";
 import { useReason } from "@/components/social/use-reason";
 import { useSocialData } from "@/components/social/use-social-data";
 import { socialApi, SocialApiError, type Capabilities, type ConnectionView } from "@/lib/social/api";
@@ -94,6 +95,7 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
     {shown.length === 0 ? <EmptyState illustration="emptyConnect" icon={ShieldAlert} title={t("empty")} description={testConnect ? undefined : t("emptyNoConnect")} solid
       action={testConnect ? <Button type="button" size="responsive" onClick={openAdd}><Plus aria-hidden="true" />{t("connect")}</Button> : undefined} />
       : <div data-testid="accounts-list"><SettingsList groups={[{ id: "accounts", rows }]} /></div>}
+    {!only && <ApprovalSetting tenantId={tenantId} />}
     <ResponsivePanel open={open !== null} onOpenChange={(value) => { if (!value) setOpenId(null); }} title={open ? nameOf(open) : ""} name="data-account-panel" busy={busy !== null}>
       {open && <div className="space-y-4 px-1" data-testid="account-card" data-platform={open.platform}>
         <div className="space-y-1 px-1">

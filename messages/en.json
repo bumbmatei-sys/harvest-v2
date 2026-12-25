@@ -5925,7 +5925,8 @@
       "chooseATime": "Choose a time",
       "saveFailed": "Couldn't save",
       "tryAgain": "Try again",
-      "timePassed": "That time has passed"
+      "timePassed": "That time has passed",
+      "sentForApproval": "Sent for approval."
     },
     "destination": {
       "unavailableOn": "Not available on {platform}",
@@ -6188,7 +6189,11 @@
       "accounts": "Social accounts",
       "scheduleFilter": "Posting schedule",
       "allSchedules": "All schedules",
-      "back": "Back"
+      "back": "Back",
+      "noTime": "No time yet",
+      "notWaiting": "That post is no longer waiting.",
+      "nothingWaiting": "Nothing is waiting.",
+      "showMore": "Show more"
     },
     "accounts": {
       "title": "Social accounts",
@@ -6311,7 +6316,8 @@
       "PROVIDER_AUTH": "The account needs to be reconnected.",
       "INVALID_PLANNER_RANGE": "That date range is not available.",
       "MEDIA_UPLOAD_NOT_AVAILABLE": "The upload could not be checked.",
-      "MEDIA_INSPECTOR_UNAVAILABLE": "Media checking is not available yet."
+      "MEDIA_INSPECTOR_UNAVAILABLE": "Media checking is not available yet.",
+      "APPROVAL_REQUIRED": "This post needs approval first."
     },
     "options": {
       "appliesTo": "Applies to",
@@ -6449,6 +6455,16 @@
     "count": {
       "of": "{used} of {limit}",
       "over": "{over} too long"
+    },
+    "approval": {
+      "send": "Send for approval",
+      "canApprove": "Can approve",
+      "teammate": "Teammate",
+      "waits": "The post waits until one of them says yes.",
+      "nobody": "Ask an owner to choose who can approve.",
+      "setting": "Posts need approval",
+      "settingFailed": "Could not save. Try again.",
+      "waitsOne": "The post waits until {name} says yes."
     }
   },
   "SocialAutoDm": {
