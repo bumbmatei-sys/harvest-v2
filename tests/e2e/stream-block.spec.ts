@@ -6,7 +6,8 @@ import { settleForAxe } from "./helpers/settle";
 
 // The livestream on the public page (drawing b1): the manager's switch on the set-up screen, then what a visitor sees. Phone and computer, light
 // and dark. Synthetic data only; nothing is streamed or sent.
-test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+// SHOT_SCALE=2 takes the pictures at device scale 2.
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.SHOT_SCALE ?? 1) });
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_E2E_SHOTS ?? "test-results/stream-block";
 
