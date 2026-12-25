@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { validEmail } from "@/lib/first-run";
-import { ON_PICTURE, ON_PICTURE_PLATE } from "@/lib/theme-registry";
+import { CALM_COVERS, ON_PICTURE, ON_PICTURE_PLATE } from "@/lib/theme-registry";
 import "./sign-in-steps.css";
 
 export type SignInStepsProps = {
@@ -28,6 +28,7 @@ export type SignInStepsProps = {
   /** False until the page can be used. */ ready?: boolean;
   /** The code was wrong or too old: red outline on the fields. */ invalid?: boolean;
   error?: string;
+  /** Only after something could not reach the server (no connection, or it failed): does that same thing again. */ onRetry?: () => void;
   /** The round back button on the email step, only when there is a page to go back to. The code step always goes back to the email. */ onBack?: () => void;
   /** Under the button on the email step. */ legal?: ReactNode;
 };
@@ -46,7 +47,7 @@ function useVisibleHeight() {
   return ref;
 }
 
-const pictureColors = { "--si-plate": ON_PICTURE_PLATE.fill, "--si-ink": ON_PICTURE_PLATE.ink, "--si-shade": ON_PICTURE.shade, "--si-on-picture": ON_PICTURE.text } as CSSProperties;
+const pictureColors = { "--si-plate": ON_PICTURE_PLATE.fill, "--si-ink": ON_PICTURE_PLATE.ink, /* The landscape's own deep blue, so its foot stays blue under the verse. */ "--si-shade": CALM_COVERS.dusk.land[3][1], "--si-on-picture": ON_PICTURE.text } as CSSProperties;
 
 export function SignInSteps(props: SignInStepsProps) {
   const { step, busy, ready = true, error = "", invalid = false } = props;
@@ -92,7 +93,7 @@ function EmailStep({ email, onEmail, onSend, busy, ready, error, legal }: SignIn
   </form>;
 }
 
-function CodeStep({ email, code, onCode, onComplete, onResend, onChangeEmail, resendAt, busy, invalid, error }: SignInStepsProps) {
+function CodeStep({ email, code, onCode, onComplete, onResend, onChangeEmail, onRetry, resendAt, busy, invalid, error }: SignInStepsProps) {
   const t = useTranslations("SignInSteps");
   const [now, setNow] = useState(() => Date.now());
   const field = useRef<HTMLInputElement>(null);
@@ -110,8 +111,7 @@ function CodeStep({ email, code, onCode, onComplete, onResend, onChangeEmail, re
       <InputOTPGroup className="si-slots">{Array.from({ length: 6 }, (_, index) => <InputOTPSlot key={index} index={index} aria-invalid={invalid} />)}</InputOTPGroup>
     </InputOTP>
     <Problem text={error || (invalid ? t("invalidCode") : "")} />
-    {/* The code could not be checked (no connection): the same six digits can be tried again. */}
-    {error && !invalid && code.length === 6 && !busy && <Button className="si-main-button">{t("tryAgain")}</Button>}
+    {onRetry && !busy && <Button type="button" className="si-main-button" onClick={onRetry}>{t("tryAgain")}</Button>}
     <div className="si-row">
       <Button type="button" variant="link" disabled={busy || wait > 0} onClick={onResend}>{wait ? t("resendIn", { n: wait }) : t("resend")}</Button>
       <Button type="button" variant="link" disabled={busy} onClick={onChangeEmail}>{t("changeEmail")}</Button>

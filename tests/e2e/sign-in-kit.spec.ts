@@ -144,3 +144,33 @@ for (const device of devices) {
     });
   }
 }
+
+test("a server failure on a right code offers Try again without calling the code wrong; a new code that cannot be sent is asked for again", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.clock.install();
+  await page.goto("/sign-in");
+  // The cursor is in the email field as soon as the page can be used.
+  await expect(page.getByLabel("Email address")).toBeFocused();
+  const email = uniqueEmail("retry");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const codeField = page.getByRole("textbox", { name: "Six-digit code", exact: true });
+  await expect(codeField).toBeVisible({ timeout: 20_000 });
+  const code = await mailedCode(email), again = page.getByRole("button", { name: "Try again" });
+  await page.route("**/api/auth/sign-in/email-otp", (route) => route.fulfill({ status: 500, json: {} }));
+  await codeField.fill(code);
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Could not connect. Please try again.");
+  await expect(codeField).toHaveAttribute("aria-invalid", "false");
+  await expect(again).toBeVisible();
+  // The new code cannot be sent: Try again asks for it again, and never sends the typed one.
+  await page.clock.fastForward(61_000);
+  let checks = 0, sends = 0;
+  page.on("request", (request) => { if (request.url().includes("/sign-in/email-otp")) checks += 1; if (request.url().includes("send-verification-otp")) sends += 1; });
+  await page.route("**/email-otp/send-verification-otp", (route) => route.abort());
+  await page.getByRole("button", { name: "Send a new code" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  await again.click();
+  await expect.poll(() => sends).toBe(2);
+  expect(checks).toBe(0);
+});
+
