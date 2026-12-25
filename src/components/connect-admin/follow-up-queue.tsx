@@ -50,7 +50,7 @@ export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor
   const badge = (state: FollowUpCaseState) => { const look = stateBadge(state); return <Badge className={cn("shrink-0", look.className)}>{t(`badges.${look.label}`)}</Badge>; };
   // A flex column, so the gap also follows the header, which sits in a `contents` wrapper.
   return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="">
-    <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}`} menu={<PhoneRoundButton label={t("more")} onClick={() => setMenu(true)} data-follow-up-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
+    <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={<PhoneRoundButton label={t("more")} onClick={() => setMenu(true)} data-follow-up-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <div className="flex items-center justify-between gap-3 max-lg:hidden">
       <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
       <div className="flex items-center gap-2">{campaign && <Button asChild variant="outline" size="sm"><Link href={queueHref(base, { state: query.state })}>{t("allCampaigns")}</Link></Button>}

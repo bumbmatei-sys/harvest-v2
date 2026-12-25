@@ -169,6 +169,8 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   await wheel(phone, 160);
   await hidden(phone);
   await expect(bar).not.toBeInViewport();
+  // Its + leaves with it (a member who may post has one).
+  if (await phone.locator("[data-dock-create]").count()) await expect(phone.locator("[data-dock-create]")).not.toBeInViewport();
   expect(await phone.locator("[data-community-phone-header]").evaluate((node) => getComputedStyle(node).transform)).toBe("none");
   if (shots) await phone.screenshot({ path: `${shots}/community-forum-390-2-scrolled-down.png` });
   await wheel(phone, -80);
