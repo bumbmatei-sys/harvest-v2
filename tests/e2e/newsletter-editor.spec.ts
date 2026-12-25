@@ -88,7 +88,7 @@ test("typing during a slow save is kept, and a deleted part comes back with Undo
   await expect(heading).toHaveText("First words, then more");
 
   await part(page, "verse").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Delete Verse" }).click();
+  await page.getByRole("button", { name: "Delete Bible verse" }).click();
   await expect(part(page, "verse")).toHaveCount(0);
   await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
   await expect(part(page, "verse")).toHaveCount(1);
@@ -206,7 +206,7 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
   await page.getByRole("button", { name: /^Text$/ }).click();
   await expect(page.locator('[data-email-canvas] li[data-chosen] [contenteditable=true]')).toBeFocused();
 
-  await page.getByRole("button", { name: /^Event$/ }).click();
+  await page.getByRole("button", { name: /^Events$/ }).click();
   await page.locator("[data-event-choice]").filter({ hasText: "Harvest supper" }).click();
   const expected = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Bucharest" }).format(starts);
   await expect.poll(async () => (await stored()).content.blocks.flatMap((block) => block.type === "events" ? block.items.map((item) => item.detail) : []), { timeout: 30_000 }).toContain(expected);
@@ -231,7 +231,7 @@ test("an events list that cannot be read says so, with Try again", async ({ page
   await page.route("**/events?*", (route) => fail ? route.fulfill({ status: 500, contentType: "application/json", body: "{\"error\":\"no\"}" }) : route.continue());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(url);
-  await page.getByRole("button", { name: /^Event$/ }).click();
+  await page.getByRole("button", { name: /^Events$/ }).click();
   await expect(page.locator("[data-load-failed]")).toBeVisible();
   fail = false;
   await page.locator("[data-load-failed]").getByRole("button", { name: "Try again" }).click();
@@ -262,7 +262,7 @@ test("on a phone, Back closes the drawer on top and never leaves the editor", as
   await page.locator('[data-editor-row="mail"]').click();
   await page.locator("[data-sender-setup]").click(); await back("sender", "mail"); await back("mail");
   await page.locator("[data-add-open]").click(); await back("add");
-  for (const view of ["event", "article", "more"]) {
+  for (const view of ["events", "articles"]) {
     await page.locator("[data-add-open]").click();
     await page.locator(`[data-add=${view}]`).click();
     await page.goBack();
@@ -278,7 +278,7 @@ test("on a phone, Back closes the drawer on top and never leaves the editor", as
   await more(/^Templates/); await back("templates");
   await page.locator("[data-add-cover]").click(); await back("cover");
   await part(page, "verse").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Edit Verse" }).click(); await back("part");
+  await page.getByRole("button", { name: "Edit Bible verse" }).click(); await back("part");
   await page.locator("[data-next]").click(); await back("send");
   for (const [row, name] of [["send-when", "when"], ["send-audience", "audience"], ["send-reader", "reader"]] as const) {
     await page.locator("[data-next]").click();

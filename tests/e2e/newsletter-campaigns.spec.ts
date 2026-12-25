@@ -92,17 +92,16 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await shoot(page, "write");
 
   // Add (More), move with the buttons and the keyboard, undo.
-  await page.locator('[data-add="more"]').click();
-  await page.getByRole("button", { name: "Prayer list" }).click();
+  await page.locator('[data-add="prayer"]').click();
   expect(await order(page)).toHaveLength(13);
-  await options(page, "verse", "Verse");
+  await options(page, "verse", "Bible verse");
   await page.getByRole("button", { name: "Move up" }).click();
   await page.keyboard.press("Escape");
   expect((await order(page)).indexOf("verse")).toBeLessThan((await order(page)).indexOf("events"));
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect((await order(page)).indexOf("events")).toBeLessThan((await order(page)).indexOf("verse"));
   await part(page, "verse").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Drag Verse" }).focus();
+  await page.getByRole("button", { name: "Drag Bible verse" }).focus();
   // One arrow is enough, also when the place above has to be scrolled in; what is said to a screen reader follows it.
   const above = (await part(page, "events").getAttribute("data-block"))!, said = page.locator('[id^="DndLiveRegion"]');
   await page.keyboard.press("Space"); await page.waitForTimeout(250);

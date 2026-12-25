@@ -4,8 +4,8 @@ import type { EmailKit, Part } from "./kit";
 import type { Row, RowColor, RowIcon } from "./schema";
 
 /** The white glyph drawn on a coloured tile. */
-export const rowIconFiles: Record<RowIcon, string> = { check: "icon-check.png", pin: "icon-pin.png", person: "icon-person.png", people: "icon-people.png", heart: "icon-heart.png", book: "icon-book.png", bowl: "icon-bowl.png", box: "icon-box.png", home: "icon-home.png" };
-export const rowColours: Record<RowColor, string> = { green: K.tileGreen, orange: K.tileOrange, violet: K.tileViolet, teal: K.tileTeal, blue: K.tileBlue };
+export const rowIconFiles: Record<RowIcon, string> = { check: "icon-check.png", pin: "icon-pin.png", person: "icon-person.png", people: "icon-people.png", heart: "icon-heart.png", book: "icon-book.png", bowl: "icon-bowl.png", box: "icon-box.png", home: "icon-home.png", clock: "icon-clock.png", car: "icon-car.png", calendar: "icon-calendar.png" };
+export const rowColours: Record<RowColor, string> = { green: K.tileGreen, orange: K.tileOrange, violet: K.tileViolet, teal: K.tileTeal, blue: K.tileBlue, red: K.day, grey: K.tileGrey };
 
 type Tools = Pick<EmailKit, "font" | "ink" | "muted" | "table" | "card" | "line" | "edit" | "merge" | "esc" | "multiline" | "link" | "pictureOf" | "alt" | "asset">;
 

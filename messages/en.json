@@ -10137,7 +10137,7 @@
     "blocks": {
       "header": "Header",
       "hero": "Picture card",
-      "text": "Letter",
+      "text": "Text",
       "imageText": "Image with text",
       "columns": "Two columns",
       "quote": "Quote",
@@ -10150,14 +10150,14 @@
       "footer": "Closing words",
       "image": "Picture",
       "cover": "Cover image",
-      "signoff": "Sign-off",
-      "title": "Section title",
+      "signoff": "Signature",
+      "title": "Heading",
       "events": "Events",
       "facts": "Details",
-      "verse": "Verse",
+      "verse": "Bible verse",
       "articles": "Articles",
       "photos": "Photos",
-      "prayer": "Prayer list",
+      "prayer": "List",
       "button": "Button"
     },
     "editor": {
@@ -10318,7 +10318,12 @@
         "thumb-growth": "Young wheat, small",
         "thumb-hills": "Hills, small",
         "thumb-seedling": "Seedling, small",
-        "thumb-fields": "Wheat, small"
+        "thumb-fields": "Wheat, small",
+        "clock": "Clock",
+        "car": "Car",
+        "calendar": "Calendar",
+        "red": "Red",
+        "grey": "Grey"
       },
       "moveUp": "Move {label} up",
       "moveDown": "Move {label} down",
@@ -10669,7 +10674,8 @@
       "leaveBody": "Your last change is still being saved.",
       "leave": "Leave",
       "stay": "Stay",
-      "startWithTemplate": "Start with a template"
+      "startWithTemplate": "Start with a template",
+      "addBlock": "Add a block"
     },
     "canvas": {
       "addPicture": "Add a picture",
@@ -10690,17 +10696,37 @@
       "of": "of"
     },
     "add": {
-      "text": "Text",
-      "picture": "Picture",
-      "button": "Button",
-      "event": "Event",
-      "article": "Article",
-      "more": "More",
       "newEvent": "New event",
       "newArticle": "New article",
       "readMore": "Read more",
       "loadFailed": "Couldn't be loaded.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "search": "Search blocks",
+      "nothing": "No block has that name.",
+      "emptyList": "Empty list",
+      "groups": {
+        "start": "Start",
+        "words": "Words",
+        "lists": "Lists",
+        "more": "More"
+      },
+      "hero": "Picture card",
+      "big": "Big picture",
+      "verse": "Bible verse",
+      "video": "Video",
+      "text": "Text",
+      "title": "Heading",
+      "quote": "Quote",
+      "signoff": "Signature",
+      "events": "Events",
+      "facts": "Details",
+      "articles": "Articles",
+      "prayer": "List",
+      "photos": "Photos",
+      "giving": "Giving goal",
+      "button": "Button",
+      "social": "Social links",
+      "picture": "Picture"
     }
   },
   "NewsletterAudience": {

@@ -1,7 +1,10 @@
 "use client";
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { Plus, X } from "lucide-react";
+import { BookOpen, Calendar, Car, Check, Clock, Heart, Home, MapPin, Package, Plus, Soup, User, Users, X, type LucideIcon } from "lucide-react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { rowColours } from "@/lib/email/rows";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,9 +13,14 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { ImagePicker } from "@/components/newsletter/image-picker";
-import { httpsUrl, partOf, type EmailBlock } from "@/lib/email/blocks";
+import { httpsUrl, partOf, type EmailBlock, type RowColor, type RowIcon } from "@/lib/email/blocks";
 import type { Field } from "@/lib/email/parts/define";
 
+const rowGlyphs: Record<RowIcon, LucideIcon> = { check: Check, pin: MapPin, person: User, people: Users, heart: Heart, book: BookOpen, bowl: Soup, box: Package, home: Home, clock: Clock, car: Car, calendar: Calendar };
+function RowGlyph({ icon }: { icon: RowIcon }) {
+  const Glyph = rowGlyphs[icon];
+  return <Glyph aria-hidden="true" className="size-5" />;
+}
 const merge = ["{{firstName}}", "{{ministryName}}"];
 
 /** Settings for the selected block: a small descriptor table drives every block type, so there is one form, not thirteen. */
@@ -48,6 +56,16 @@ export function BlockSettings({ block, onChange, tenantId, suggestions }: { bloc
     const id = `${uid}-${index}-${key}`, row = (typeof item === "string" ? { value: item } : item) as Record<string, unknown>, value = String(row[key] ?? ""), name = `${block.id}-${index}-${key}`;
     if (kind === "picture") return <ImagePicker key={key} tenantId={tenantId} id={id} label={t("imageUrl")} urlKey="imageUrl" url={value} fileId={row.fileId as string | undefined} alt={String(row.alt ?? "")}
       decorative={row.decorative === true} onChange={(patch, k) => setRow(index, patch, k ? `${block.id}-${index}-${k}` : undefined)} suggestions={suggestions} requireAlt={block.type === "photos"} />;
+    // Only what the choice in front needs is asked: a day for a date, an icon and its colour, or a picture.
+    if ((key === "day" && row.front !== "date") || ((key === "icon" || key === "color") && row.front !== "icon") || ((key === "art" || key === "imageUrl") && block.type !== "photos" && row.front !== "picture")) return null;
+    if (typeof kind === "object" && (key === "front" || key === "icon" || key === "color")) return <div key={key} className="space-y-2"><span id={id} className="text-sm font-medium">{t(key)}</span>
+      <ToggleGroup type="single" aria-labelledby={id} value={String(row[key] ?? "")} onValueChange={(v) => { if (v) setRow(index, { [key]: v }); }} spacing={1}
+        className="flex w-full flex-wrap justify-start">
+        {kind.select.map((option) => <ToggleGroupItem key={option} value={option} aria-label={t(`options.${option}`)}
+          className={cn("min-h-11 min-w-11", key === "front" ? "flex-1 rounded-full border data-[state=on]:border-primary" : key === "icon" ? "size-11 rounded-xl border data-[state=on]:border-primary data-[state=on]:ring-2 data-[state=on]:ring-primary/40" : "size-11 rounded-full p-1.5 data-[state=on]:ring-2 data-[state=on]:ring-foreground")}>
+          {key === "front" ? t(`options.${option}`) : key === "icon" ? <RowGlyph icon={option as RowIcon} /> : <span aria-hidden="true" className="block size-full rounded-full" style={{ background: rowColours[option as RowColor] }} />}
+        </ToggleGroupItem>)}
+      </ToggleGroup></div>;
     if (typeof kind === "object") return choice(id, key, kind.select, row[key], (v) => setRow(index, { [key]: v }));
     if (kind === "switch") return null;
     const invalid = kind === "url" && value !== "" && !httpsUrl(value);

@@ -280,7 +280,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     </DropdownMenuContent></DropdownMenu>;
 
   const part = panel && typeof panel === "object" && "part" in panel ? draft.doc.blocks.find((block) => block.id === panel.part) : undefined;
-  const titles = { audience: r("audience"), mail: r("mail"), when: r("when"), add: r("add"), send: r("send"), design: e("design"), rename: r("rename") } as const;
+  const titles = { audience: r("audience"), mail: r("mail"), when: r("when"), add: r("addBlock"), send: r("send"), design: e("design"), rename: r("rename") } as const;
   const simple = typeof panel === "string" && panel !== "templates" && panel !== "reader" && panel !== "sender" ? panel : null;
 
   return <div data-newsletter-editor data-builder-screen={phone ? "" : undefined} className={cn("min-w-0", phone ? "flex flex-col gap-3 pb-28" : "flex flex-col gap-4")} data-editable={!locked}>
@@ -290,6 +290,9 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="text-[13px] text-muted-foreground has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
         {!locked && <><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button></>}
+        <div role="group" aria-label={e("previewTitle")} className="flex gap-1">
+          {(["computer", "phone"] as const).map((id) => <Button key={id} type="button" size="icon" variant={device === id ? "secondary" : "ghost"} className="size-11 rounded-full" aria-pressed={device === id} aria-label={r(`device.${id}`)} onClick={() => setDevice(id)}>
+            {id === "computer" ? <Monitor aria-hidden="true" /> : <Smartphone aria-hidden="true" />}</Button>)}</div>
         {menu}
         <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void sendTest()}><Send aria-hidden="true" />{e("sendTest")}</Button>
         {!locked && <Button type="button" className="min-h-11 rounded-full px-6" onClick={() => setPanel("send")} data-next>{r("next")}</Button>}
@@ -308,10 +311,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
             <div className={card}><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} />
               <EditorRow id="templates" icon={LayoutTemplate} tone="teal" title={e("templates")} onClick={() => setPanel("templates")} /></div></>}
         </div>
-        <div className="relative min-w-0 rounded-[20px] bg-muted/50 px-4 pt-16 pb-6">
-          <div role="group" aria-label={e("previewTitle")} className="absolute end-3 top-3 flex gap-1">
-            {(["computer", "phone"] as const).map((id) => <Button key={id} type="button" size="icon" variant={device === id ? "secondary" : "ghost"} className="size-11 rounded-full" aria-pressed={device === id} aria-label={r(`device.${id}`)} onClick={() => setDevice(id)}>
-              {id === "computer" ? <Monitor aria-hidden="true" /> : <Smartphone aria-hidden="true" />}</Button>)}</div>
+        <div className="min-w-0 rounded-[20px] bg-muted/50 px-4 pt-4 pb-6">
           <div className={cn("mx-auto w-full", device === "phone" ? "max-w-[375px]" : "max-w-[600px]")}>{canvas}</div>
         </div>
       </div>}

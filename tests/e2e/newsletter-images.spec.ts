@@ -129,8 +129,7 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await page.keyboard.press("Escape");
 
   // Video block: a link, a suggestion offered for a known host (never fetched here), an uploaded thumbnail, a play button in the email.
-  await page.locator('[data-add="more"]').click();
-  await page.getByRole("button", { name: "Video", exact: true }).click();
+  await page.locator('[data-add="video"]').click();
   await options(page, "video", "Video");
   const video = partDrawer(page);
   await video.getByLabel("Video link").fill("http://insecure.example/watch");
