@@ -4,7 +4,8 @@ import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+// The app's service worker is kept out: once it is in charge of the page, its requests no longer pass through page.route, and the forced failure below never happens.
+test.use({ serviceWorkers: "block", actionTimeout: 30_000, reducedMotion: "reduce" });
 const headers = { origin };
 const text = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Every Sunday in December a child lights a candle." }] }] };
 
