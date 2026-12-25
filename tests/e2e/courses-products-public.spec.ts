@@ -86,7 +86,11 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   const inlineUrl = new URL(`${fileRoute}/inline`, origin).href;
   expect((await learner.request.get(fileRoute)).status()).toBe(404);
   expect((await learner.request.get(inlineUrl)).status()).toBe(404);
-  await learner.getByRole("button", { name: "Get for free" }).click();
+  await learner.getByRole("button", { name: "Get it for free" }).filter({ visible: true }).click();
+  // It opens at once in Harvest's reader; closing it leaves the page with the file.
+  await expect(learner.getByRole("dialog")).toContainText("Welcome guide");
+  await learner.getByRole("dialog").getByRole("button", { name: "Back", exact: true }).click();
+  await expect(learner.getByRole("dialog")).toHaveCount(0);
   const list = learner.getByRole("list", { name: "Files" });
   await expect(list.getByText("welcome-guide")).toBeVisible();
 
@@ -113,17 +117,15 @@ test("public and learner screens: axe, no sideways scroll and screenshots at 360
   const learner = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" })).newPage();
   await signIn(learner);
   for (const slug of [courseSlug, downloadSlug]) expect((await learner.request.post(`/api/catalog/${slug}/enrolment`, { headers: { origin } })).status()).toBe(200);
-  // The public pages ship a phone and a desktop tree until hydration; at each width only one tree is visible, so scope to it.
-  const tree = (page: Page) => page.locator(`[data-viewport=${(page.viewportSize()?.width ?? 1280) >= 1024 ? "desktop" : "phone"}]`);
   const screens: [string, Page, string, () => Promise<void>][] = [
     ["public-course", visitor, `/courses/${courseSlug}`, async () => { await expect(visitor.getByRole("link", { name: "Start for free" }).filter({ visible: true })).toBeVisible(); }],
-    ["public-download", visitor, `/products/${downloadSlug}`, async () => { await expect(tree(visitor).getByRole("link", { name: "Sign in to get it" })).toBeVisible(); }],
+    ["public-download", visitor, `/products/${downloadSlug}`, async () => { await expect(visitor.getByRole("link", { name: "Sign in to get it" }).filter({ visible: true })).toBeVisible(); }],
     ["learner-lessons", learner, `/courses/${courseSlug}/learn`, async () => {
       // Phones (FA-6): /learn is the course screen; the first lesson opens from its row, full screen with "Lesson 1 of 2" in its top bar.
       if (learner.viewportSize()!.width < 1024) await expect(async () => { await learner.locator("[data-phone-course] [data-lesson-row]").first().click({ timeout: 3_000 }); await learner.waitForURL(/lesson=/, { timeout: 3_000 }); }).toPass({ timeout: 30_000 });
       await expect(learner.locator("p:visible", { hasText: "Lesson 1 of 2" }).first()).toBeVisible();
     }],
-    ["learner-download", learner, `/products/${downloadSlug}`, async () => { await expect(tree(learner).getByText("welcome-guide", { exact: true })).toBeVisible(); }],
+    ["learner-download", learner, `/products/${downloadSlug}`, async () => { await expect(learner.getByRole("list", { name: "Files" }).getByText("welcome-guide", { exact: true })).toBeVisible(); }],
     ["discover-courses", visitor, "/discover?type=course", async () => { await expect(visitor.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible(); }],
   ];
   for (const scheme of ["light", "dark"] as const) {

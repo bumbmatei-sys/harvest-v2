@@ -1,0 +1,20 @@
+-- The product page's facts cards: the type and size of each file of a published product, to whoever may read its page. No names, ids or storage keys.
+-- Same files and order as the person's own list (catalog_access 'content').
+CREATE FUNCTION public.catalog_landing_files(p_slug text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE item public.catalog_items%ROWTYPE; result jsonb;
+BEGIN
+  IF public.catalog_access(p_slug, 'metadata') IS NULL THEN RETURN '[]'::jsonb; END IF;
+  PERFORM set_config('app.catalog_slug', p_slug, true);
+  SELECT * INTO item FROM public.catalog_items i WHERE i.slug = p_slug AND i.state = 'published' AND i.kind = 'download';
+  PERFORM set_config('app.catalog_slug', '', true);
+  IF item.id IS NULL THEN RETURN '[]'::jsonb; END IF;
+  PERFORM set_config('app.catalog_tenant', item.tenant_id::text, true);
+  SELECT coalesce(jsonb_agg(jsonb_build_object('mime', f.mime, 'size', f.size) ORDER BY c.position), '[]'::jsonb) INTO result
+    FROM public.catalog_files c JOIN public.files f ON f.tenant_id = c.tenant_id AND f.id = c.file_id
+    WHERE c.tenant_id = item.tenant_id AND c.item_id = item.id AND f.visibility = 'private' AND f.status = 'ready';
+  PERFORM set_config('app.catalog_tenant', '', true);
+  RETURN result;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.catalog_landing_files(text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.catalog_landing_files(text) TO harvest_app;

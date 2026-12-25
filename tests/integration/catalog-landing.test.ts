@@ -6,7 +6,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { nextCourseAfter, nextCourseChoice, setNextCourse } from "../../src/server/next-course";
 import { createCatalogItem, enrolInCatalogItem, setCatalogState, updateCatalogItem } from "../../src/server/free-catalog";
-import { getLanding, landingPhoto, listLandingImages, publicLanding, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
+import { getLanding, landingFiles, landingPhoto, listLandingImages, publicLanding, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { withTenant, withUser } from "../../src/server/tenancy";
 
@@ -247,4 +247,15 @@ it("offers one next course of the same ministry, only when learners may see it, 
   expect((await f.admin.query("select count(*)::int as n from catalog_enrolments where item_id = $1", [next.id])).rows[0].n).toBe(0);
   await setNextCourse(f.db, owner, tenant, courseId, { nextId: null });
   expect(await nextCourseAfter(f.db, "pray-daily")).toBeNull();
+});
+
+it("tells a published product's file types and sizes, and nothing else about them", async () => {
+  const fileId = randomUUID();
+  await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'secret-name.pdf','application/pdf',2048,repeat('a',64),'ready')`, [fileId, tenant, owner]);
+  const item = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "facts-guide", title: "Facts guide", visibility: "unlisted", fileIds: [fileId] });
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
+  await setCatalogState(f.db, owner, tenant, item.id, { version: item.version, state: "published" });
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([{ mime: "application/pdf", size: 2048 }]);
+  expect(await landingFiles(f.db, "pray-daily")).toEqual([]);
+  expect(await landingFiles(f.db, "no-such-product")).toEqual([]);
 });

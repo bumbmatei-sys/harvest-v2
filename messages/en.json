@@ -20244,5 +20244,25 @@
     "archivedTitle": "{name} is archived",
     "open": "Open community",
     "memberNotice": "This community is archived. You can read it, but nobody can post."
+  },
+  "ProductPage": {
+    "ebook": "Ebook",
+    "resource": "Resource",
+    "ebookBy": "Ebook by {name}",
+    "by": "By {name}",
+    "author": "By",
+    "about": "About this",
+    "shareTitle": "Share this page",
+    "type": "{mime, select, pdf {PDF} image {Picture} other {Text}}",
+    "files": "files",
+    "fileCount": "{count, plural, one {# file} other {# files}}",
+    "checkReader": "Read it in Harvest",
+    "checkOffline": "Keep it for offline reading",
+    "get": "Get it for free",
+    "signIn": "Sign in to get it",
+    "inLibrary": "It is in your Library",
+    "yours": "Yours to keep",
+    "readNow": "Read now",
+    "samePeople": "From the same people"
   }
 }

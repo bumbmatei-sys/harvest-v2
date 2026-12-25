@@ -2395,6 +2395,13 @@
       "when": 1798200890995,
       "tag": "0373_bio_live",
       "breakpoints": true
+    },
+    {
+      "idx": 410,
+      "version": "7",
+      "when": 1798206715077,
+      "tag": "0410_product_facts",
+      "breakpoints": true
     }
   ]
 }

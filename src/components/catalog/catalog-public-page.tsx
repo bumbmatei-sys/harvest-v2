@@ -8,7 +8,8 @@ import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { nextCourseAfter } from "@/server/next-course";
-import { publicLanding, publicOutline } from "@/server/catalog-landing";
+import { landingFiles, publicLanding, publicOutline } from "@/server/catalog-landing";
+import { ProductPage } from "@/components/catalog/product-page/product-page";
 import { discoverListingId, moreFromCreator } from "@/server/creator-page";
 import { CoursePage } from "@/components/catalog/course-page/course-page";
 import { CourseSaveButton } from "@/components/catalog/course-page/save-button";
@@ -125,7 +126,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     <LandingCta quote={landing.cta.quote || landing.title} priceLine={content ? t(kind === "course" ? "enrolled" : "owned") : price} label={cta} href={ctaHref} />
   </div>;
   // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
-  if (base) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
+  if (base && !(kind === "download" && !paid)) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
   // Phones (FA-5, founder 11 Dec 2026): the compact full-screen product page of the free app's prototype, with no top pill, dock or site footer; from 1024px the landing.
   if (kind === "course") {
     const cp = await getTranslations("CoursePage");
@@ -158,6 +159,26 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8" footerClassName="max-lg:hidden"
       footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("byHost", { host: landing.host })}</p></div>}>
       {course}
+    </DiscoverFrame>;
+  }
+  // A free product (founder drawing, 24 Dec 2026): one page for phone and computer in the course page's look. A priced one keeps the landing below.
+  if (!paid) {
+    const [facts, others] = await Promise.all([landingFiles(getDb(), slug), moreFromCreator(getDb(), slug, { limit: "4" }).catch(missing)]);
+    let save: React.ReactNode;
+    if (discoverGateOpen()) {
+      const viewer = session?.user.id ?? null, listed = await discoverListingId(getDb(), slug).catch(() => null);
+      if (listed) {
+        const kept = viewer ? await listDiscoverSaveKeys(getDb(), viewer, discoverRouteDeps()).catch(() => []) : [];
+        save = <CourseSaveButton type="product" id={listed} saved={kept.includes(`product:${listed}`)} signInHref={session ? null : `/sign-in?personal=1&next=${encodeURIComponent(`${here}?save=1`)}`} />;
+      }
+    }
+    const product = <ProductPage slug={slug} landing={landing} hasCover={Boolean(item.hasCover)} more={others?.items ?? []} link={`${appOrigin()}${here}`} backHref={base ?? "/discover"}
+      reviewForm={reviewForm} signedIn={Boolean(session)} signInHref={signIn} facts={facts} owned={content ? content.files : null} save={save} />;
+    if (base) return <div className="min-w-0" data-catalog-ministry="">{product}</div>;
+    return <DiscoverFrame signedIn={Boolean(session)} tab={content ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
+      headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8" footerClassName="max-lg:hidden"
+      footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("byHost", { host: landing.host })}</p></div>}>
+      {product}
     </DiscoverFrame>;
   }
   const data: PhoneProductData = { kind, slug, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
