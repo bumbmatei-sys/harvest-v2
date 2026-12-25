@@ -54,7 +54,7 @@ const commandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("delete"), slotId: uuid }),
 ]);
 
-type RosterAction = { outcome: string; /** A reminder: whether anyone who had none got one. */ sent?: boolean; id?: string; warnings?: ("unavailable" | "double_booked")[]; counts?: Record<string, number> };
+type RosterAction = { outcome: string; /** A reminder: whether anyone who had none got one, and when not, whether somebody already had one. */ sent?: boolean; already?: boolean; id?: string; warnings?: ("unavailable" | "double_booked")[]; counts?: Record<string, number> };
 
 const rosterOperationFields = {
   assign: ["assignments"], remove: ["assignments", "requestState"],

@@ -43,11 +43,11 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null), [copying, setCopying] = useState<RosterSlot | null>(null);
 
   const act: RosterAct = async (body, done) => {
-    const result = await request<{ warnings?: RosterWarning[]; sent?: boolean }>(api, { method: "POST", body });
+    const result = await request<{ warnings?: RosterWarning[]; sent?: boolean; already?: boolean }>(api, { method: "POST", body });
     if (!result.ok) { notify.error(result.status === 409 ? t(`errors.${conflictKey(result.details?.code)}`) : result.error); return false; }
     const warning = result.data.warnings?.[0];
     // A reminder goes once per shift and person: said plainly when nobody was left to tell.
-    if (result.data.sent === false) notify.info(t("shift.reminderAlready"));
+    if (result.data.sent === false) notify.info(t(result.data.already ? "shift.reminderAlready" : "shift.reminderNobody"));
     else if (warning) notify.info(t("warned", { warning: t(`warnings.${warning}`) })); else notify.success(done ?? t("saved"));
     router.refresh();
     return true;

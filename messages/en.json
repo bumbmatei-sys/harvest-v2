@@ -14822,7 +14822,8 @@
       "delete": "Delete shift",
       "deleteTitle": "Delete this shift?",
       "deleteDone": "Shift deleted",
-      "reminderAlready": "Everyone on it already has a reminder"
+      "reminderAlready": "Everyone on it already has a reminder",
+      "reminderNobody": "No one on it can get a reminder"
     },
     "form": {
       "newTitle": "New shift",

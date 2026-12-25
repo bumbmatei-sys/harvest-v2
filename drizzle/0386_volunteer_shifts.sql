@@ -31,10 +31,10 @@ BEGIN
       IF slot.cancelled_at IS NULL THEN
         IF slot.ends_at <= clock_timestamp() OR slot.service_id IS NOT NULL OR char_length(coalesce(p_target, '')) > 500 THEN result := '{"outcome":"conflict"}'; EXIT operation; END IF;
         UPDATE public.volunteer_slots SET cancelled_at = clock_timestamp(), cancel_message = nullif(btrim(p_target), '') WHERE tenant_id = p_tenant AND id = slot.id;
-        UPDATE public.volunteer_requests SET state = 'cancelled' WHERE tenant_id = p_tenant AND slot_id = slot.id AND state = 'pending';
         INSERT INTO public.crm_notifications(tenant_id, recipient_user_id, actor_user_id, kind, volunteer_slot_id)
           SELECT p_tenant, a.user_id, actor, 'volunteer_cancelled', slot.id FROM public.volunteer_assignments a
             WHERE a.tenant_id = p_tenant AND a.slot_id = slot.id AND a.user_id IS NOT NULL AND a.user_id <> actor;
+        UPDATE public.volunteer_requests SET state = 'cancelled' WHERE tenant_id = p_tenant AND slot_id = slot.id AND state = 'pending';
       END IF;
       EXIT operation;
     END IF;
@@ -66,7 +66,7 @@ BEGIN
     ('public.serving_mine_all()', $a$'title', s.title,
           'startsAt'$a$, $b$'title', s.title, 'cancelled', s.cancelled_at IS NOT NULL, 'cancelMessage', s.cancel_message,
           'leads', EXISTS (SELECT 1 FROM public.volunteers l WHERE l.tenant_id = tenant AND l.role_id = r.id AND (l.user_id = me.id OR l.account_id = me.id)
-            AND l.leader AND (l.end_date IS NULL OR l.end_date >= today)),
+            AND l.leader AND (l.end_date IS NULL OR l.end_date >= s.service_date)),
           'startsAt'$b$),
     ('public.serving_confirm_open(uuid,uuid,timestamptz)', $a$WHERE a.tenant_id = p_tenant AND a.slot_id = p_slot AND a.user_id = actor;$a$,
       $b$WHERE a.tenant_id = p_tenant AND a.slot_id = p_slot AND a.user_id = actor;
@@ -91,6 +91,21 @@ BEGIN
     ('public.volunteer_change(uuid,text,uuid,text,uuid,timestamptz)', $a$ON CONFLICT (tenant_id,volunteer_slot_id,recipient_user_id,due_at) WHERE kind = 'volunteer_reminder' DO NOTHING;$a$,
       $b$ON CONFLICT (tenant_id,volunteer_slot_id,recipient_user_id,due_at) WHERE kind = 'volunteer_reminder' DO NOTHING;
       result := jsonb_build_object('outcome', 'ok', 'sent', FOUND);$b$),
+    -- Someone who serves without a membership is told too, of these two only: on that shift, and not having said no to it.
+    ('public.serving_notice_members_only()', $a$THEN RETURN NULL; END IF;$a$, $b$
+    AND NOT (NEW.kind IN ('volunteer_cancelled', 'volunteer_reminder')
+      AND EXISTS (SELECT 1 FROM public.volunteer_assignments a WHERE a.tenant_id = NEW.tenant_id AND a.slot_id = NEW.volunteer_slot_id AND a.user_id = NEW.recipient_user_id)
+      AND NOT EXISTS (SELECT 1 FROM public.volunteer_requests q WHERE q.tenant_id = NEW.tenant_id AND q.slot_id = NEW.volunteer_slot_id
+        AND q.user_id = NEW.recipient_user_id AND q.kind = 'decline' AND q.state IN ('pending', 'declined'))) THEN RETURN NULL; END IF;$b$),
+    ('public.guard_crm_notification()', $a$IF NOT FOUND THEN RAISE EXCEPTION 'recipient is not a member'; END IF;$a$, $b$IF NOT FOUND AND NOT (NEW.kind IN ('volunteer_cancelled', 'volunteer_reminder')
+      AND EXISTS (SELECT 1 FROM public.volunteer_assignments a WHERE a.tenant_id = NEW.tenant_id AND a.slot_id = NEW.volunteer_slot_id AND a.user_id = NEW.recipient_user_id))
+      THEN RAISE EXCEPTION 'recipient is not a member'; END IF;$b$),
+    -- "Already reminded" is said only when somebody was.
+    ('public.volunteer_change(uuid,text,uuid,text,uuid,timestamptz)', $a$result := jsonb_build_object('outcome', 'ok', 'sent', FOUND);$a$,
+      $b$result := jsonb_build_object('outcome', 'ok', 'sent', FOUND);
+      result := result || jsonb_build_object('already', NOT (result->>'sent')::boolean AND EXISTS (SELECT 1 FROM public.volunteer_assignments a
+        JOIN public.crm_notifications n ON n.tenant_id = a.tenant_id AND n.volunteer_slot_id = a.slot_id AND n.recipient_user_id = a.user_id AND n.kind = 'volunteer_reminder'
+        WHERE a.tenant_id = p_tenant AND a.slot_id = slot.id));$b$),
     ('public.serving_respond_open(uuid,text,boolean)', $a$got jsonb := '[]';$a$, $b$got jsonb := '[]'; missed uuid[] := '{}';$b$),
     ('public.serving_respond_open(uuid,text,boolean)', $a$got := got || to_jsonb(slot.id);
         END IF;$a$, $b$got := got || to_jsonb(slot.id);
@@ -117,4 +132,46 @@ BEGIN
       RAISE EXCEPTION 'shift cancel: unexpected body of % near %', step.fn, step.anchor; END IF;
     EXECUTE pg_catalog.replace(definition, step.anchor, step.wanted);
   END LOOP;
-END $$;
+END $$;--> statement-breakpoint
+-- A person without a membership reads those two notices in their personal notifications: their own, of shifts they are still on.
+DO $$ DECLARE own text := $o$tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND recipient_user_id = nullif(current_setting('app.user_id', true), '')
+  AND kind IN ('volunteer_cancelled', 'volunteer_reminder') AND EXISTS (SELECT FROM public.volunteer_roster_grants g
+    WHERE g.backend = pg_backend_pid() AND g.transaction = pg_current_xact_id_if_assigned()::text)$o$;
+BEGIN
+  EXECUTE format('CREATE POLICY serving_notice_read ON public.crm_notifications FOR SELECT TO %I USING (%s)', current_user, own);
+  EXECUTE format('CREATE POLICY serving_notice_mark ON public.crm_notifications FOR UPDATE TO %I USING (%s) WITH CHECK (%s)', current_user, own, own);
+END $$;--> statement-breakpoint
+-- The caller's notices across ministries they are not a member of. p_mark marks them read first: the ones in p_ids, or all when it is null.
+CREATE FUNCTION public.serving_notices(p_mark boolean, p_ids uuid[]) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); previous text := current_setting('app.tenant_id', true);
+  prior jsonb; me record; tenant uuid; found jsonb; items jsonb := '[]';
+BEGIN
+  prior := public.blog_scope_clear(); PERFORM public.account_self_reset(); PERFORM set_config('app.user_id', coalesce(actor, ''), true);
+  SELECT * INTO me FROM public.serving_me();
+  IF me.id IS NOT NULL THEN
+    FOR tenant IN SELECT DISTINCT a.tenant_id FROM public.volunteer_assignments a WHERE a.user_id = me.id ORDER BY 1 LOOP
+      PERFORM public.serving_enter(tenant, false);
+      IF NOT EXISTS (SELECT 1 FROM public.workspace_members m WHERE m.tenant_id = tenant AND m.user_id = me.id) THEN
+        IF p_mark THEN
+          UPDATE public.crm_notifications n SET read_at = now() WHERE n.tenant_id = tenant AND n.recipient_user_id = me.id AND n.read_at IS NULL
+            AND n.kind IN ('volunteer_cancelled', 'volunteer_reminder') AND (p_ids IS NULL OR n.id = ANY(p_ids));
+        END IF;
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'tenantId', tenant, 'ministryName', w.name, 'kind', x.kind, 'title', s.title,
+            'createdAt', x.created_at, 'readAt', x.read_at)), '[]') INTO found
+          FROM (SELECT * FROM public.crm_notifications n WHERE n.tenant_id = tenant AND n.recipient_user_id = me.id
+              AND n.kind IN ('volunteer_cancelled', 'volunteer_reminder') ORDER BY n.created_at DESC LIMIT 20) x
+          JOIN public.volunteer_assignments a ON a.tenant_id = x.tenant_id AND a.slot_id = x.volunteer_slot_id AND a.user_id = me.id
+          JOIN public.volunteer_slots s ON s.tenant_id = a.tenant_id AND s.id = a.slot_id
+          JOIN public.workspaces w ON w.tenant_id = x.tenant_id
+          WHERE x.kind <> 'volunteer_reminder' OR s.cancelled_at IS NULL;
+        items := items || found;
+      END IF;
+      PERFORM public.serving_exit(previous);
+    END LOOP;
+  END IF;
+  PERFORM public.blog_scope_restore(prior);
+  RETURN items;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.serving_notices(boolean, uuid[]) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.serving_notices(boolean, uuid[]) TO harvest_app;
