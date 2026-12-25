@@ -7,6 +7,7 @@ import type { Database } from "../db/client";
 import { catalogItems, files } from "../db/schema";
 import { message } from "../i18n/messages";
 import { downloadDisposition } from "../lib/download-filename";
+import { FILE_MIME_TYPES } from "../lib/files";
 import { requiredEnv } from "../lib/env";
 import { coverMimes } from "../lib/forum";
 import { freeCatalogEnabled } from "./free-catalog-mode";
@@ -70,7 +71,8 @@ export async function downloadCourseResource(db: Database, user: string, slug: s
   const file = await asset<Asset>(db, user, slug, "attachment", fileId, lesson);
   const body = await open(file.key);
   if (!body) throw missing();
-  return assetResponse(file, body, false);
+  // Never handed over as a file: the types Harvest draws are sent inline, as product files are.
+  return assetResponse(file, body, (FILE_MIME_TYPES as readonly string[]).includes(file.mime));
 }
 
 export async function publicCatalogCover(db: Database, user: string, slug: string, open: OpenAsset) {

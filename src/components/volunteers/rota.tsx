@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
-import { CalendarCheck, CalendarDays, Eye, MoreHorizontal, Pencil, Search, UserPlus, UserX, Undo2 } from "lucide-react";
+import { CalendarCheck, CalendarDays, Eye, MoreHorizontal, Search } from "lucide-react";
 import { wallClock, type CalendarEvent } from "@/lib/event-view";
-import { dayDate, memberActions, myShift, type RosterSlot } from "@/lib/volunteer-roster-ui";
+import { dayDate, memberActions, myShift, reminderDueAt, type RosterSlot } from "@/lib/volunteer-roster-ui";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { WeekView } from "@/components/calendar/week-view";
+import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,21 +17,24 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { PersonAvatars, shiftPeople } from "./people";
 import { ShiftSheet } from "./shift-sheet";
 import { AssignDialog } from "./assign-dialog";
+import { CancelShiftDialog } from "./cancel-shift-dialog";
+import { shiftIcons } from "./shift-icons";
 import type { RosterContext } from "./volunteers-screen";
 
-export type ShiftCommand = "view" | "edit" | "assign" | "decline" | "withdraw";
+export type ShiftCommand = "view" | "edit" | "assign" | "remind" | "duplicate" | "cancel" | "delete" | "decline" | "withdraw";
 
 /**
  * The rota: the viewer's own shifts first (with Can't serve), then every shift of the week under a
  * heading per day. From 1024px a Week toggle shows the same shifts on the week grid. A shift opens its detail (full screen on a phone).
  */
-export function RotaView({ context, days, view, from, filtered, onClearSearch, onCreate, onEdit }: {
+export function RotaView({ context, days, view, from, filtered, onClearSearch, onCreate, onEdit, onDuplicate }: {
   context: RosterContext; days: { day: string; slots: RosterSlot[] }[]; view: "list" | "week"; from: string; filtered: boolean;
-  onClearSearch: () => void; onCreate?: () => void; onEdit: (slot: RosterSlot) => void;
+  onClearSearch: () => void; onCreate?: () => void; onEdit: (slot: RosterSlot) => void; onDuplicate: (slot: RosterSlot) => void;
 }) {
   const t = useTranslations("Volunteers"), format = useFormatter();
   const { roster, me, manage, timeZone, act } = context;
-  const [open, setOpen] = useState<string | null>(null), [assigning, setAssigning] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null), [assigning, setAssigning] = useState<string | null>(null), [cancelling, setCancelling] = useState<string | null>(null);
+  const [opened] = useState(() => Date.now());
   const slots = days.flatMap((group) => group.slots);
   const byId = (id: string | null) => roster.slots.find((slot) => slot.id === id) ?? null;
   const role = (slot: RosterSlot) => roster.roles.find((item) => item.id === slot.roleId)?.name ?? t("noRole");
@@ -42,17 +46,27 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
     if (command === "view") setOpen(slot.id);
     else if (command === "edit") onEdit(slot);
     else if (command === "assign") setAssigning(slot.id);
+    else if (command === "remind") void act({ action: "reminder", slotId: slot.id, dueAt: reminderDueAt(slot.startsAt) }, t("shift.reminderSent"));
+    else if (command === "duplicate") onDuplicate(slot);
+    else if (command === "cancel" || command === "delete") setCancelling(slot.id);
     else if (command === "decline") void act({ action: command, slotId: slot.id });
     else if (command === "withdraw" && mine.request) void act({ action: "withdraw", requestId: mine.request.id });
   };
+  const unanswered = (slot: RosterSlot) => slot.filled === 0 && !roster.requests.some((request) => request.slotId === slot.id && request.state === "pending");
   const commands = (slot: RosterSlot): ShiftCommand[] => {
+    // A cancelled shift is only read.
+    if (slot.cancelledAt) return [];
     const can = memberActions(roster, slot, me);
     return [
       ...(manage ? ["edit", "assign"] as const : []),
+      ...(manage && slot.filled > 0 && Date.parse(slot.startsAt) > opened + 1000 ? ["remind"] as const : []),
+      ...(manage && !slot.serviceId ? ["duplicate"] as const : []),
+      // A service's shift goes with its service. A shift nobody answered is deleted; one with people on it is cancelled.
+      ...(manage && !slot.serviceId && unanswered(slot) ? ["delete"] as const : []),
+      ...(manage && !slot.serviceId && !unanswered(slot) && Date.parse(slot.endsAt) > opened ? ["cancel"] as const : []),
       ...(can.decline ? ["decline"] as const : []), ...(can.withdraw ? ["withdraw"] as const : []),
     ];
   };
-  const icon = { view: Eye, edit: Pencil, assign: UserPlus, decline: UserX, withdraw: Undo2 } as const;
   const label = (command: ShiftCommand) => command === "view" ? t("shift.view") : t(`shift.${command}`);
 
   const columns: DataTableColumn[] = [
@@ -70,7 +84,8 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
           <button type="button" className="truncate text-start font-medium underline-offset-4 outline-none hover:underline focus-visible:underline max-md:min-h-11" onClick={() => setOpen(slot.id)}>{slot.title}</button>
           <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground"><span className="truncate">{role(slot)}</span>
             {mine.assignment && <Badge variant="secondary" className="h-5 px-1.5 text-xs">{t("you")}</Badge>}
-            {mine.request && <Badge variant="outline" className="h-5 px-1.5 text-xs">{t("shift.pendingDecline")}</Badge>}</span>
+            {mine.request && <Badge variant="outline" className="h-5 px-1.5 text-xs">{t("shift.pendingDecline")}</Badge>}
+            {slot.cancelledAt && <StatusBadge tone="danger" label={t("shift.cancelled")} />}</span>
         </div>,
         time: <span className="whitespace-nowrap text-muted-foreground tabular-nums">{time(slot)}</span>,
         people: <div className="flex items-center justify-end gap-2.5 max-md:justify-start">
@@ -83,7 +98,7 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem onSelect={() => run("view", slot)}><Eye aria-hidden="true" />{t("shift.view")}</DropdownMenuItem>
               {commands(slot).length > 0 && <DropdownMenuSeparator />}
-              {commands(slot).map((command) => { const Icon = icon[command]; return <DropdownMenuItem key={command} onSelect={() => run(command, slot)}><Icon aria-hidden="true" />{label(command)}</DropdownMenuItem>; })}
+              {commands(slot).map((command) => { const Icon = shiftIcons[command]; return <DropdownMenuItem key={command} variant={command === "cancel" || command === "delete" ? "destructive" : "default"} onSelect={() => run(command, slot)}><Icon aria-hidden="true" />{label(command)}</DropdownMenuItem>; })}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>,
@@ -113,9 +128,10 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
               <p className="truncate text-sm font-medium leading-snug">{slot.title}</p>
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="truncate">{dayLabel(slot.serviceDate)}</span><span aria-hidden className="size-1 shrink-0 rounded-full bg-border" /><span className="shrink-0 tabular-nums">{time(slot)}</span></p>
               {mine.request && <p className="truncate text-xs text-muted-foreground">{t("shift.pendingDecline")}</p>}
+              {slot.cancelledAt && <p className="text-xs break-words text-muted-foreground">{slot.cancelMessage}</p>}
             </button>
             <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:justify-end">
-              {can.withdraw ? <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => run("withdraw", slot)}>{t("shift.withdraw")}</Button>
+              {slot.cancelledAt ? <StatusBadge tone="danger" label={t("shift.cancelled")} /> : can.withdraw ? <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => run("withdraw", slot)}>{t("shift.withdraw")}</Button>
                 : <Button size="sm" variant="outline" className="max-lg:min-h-11" onClick={() => run("decline", slot)}>{t("shift.decline")}</Button>}
             </div>
           </li>;
@@ -127,7 +143,7 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
       <div tabIndex={0} role="region" aria-label={t("week.scroll")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <WeekView currentDate={dayDate(from)} events={events} label={t("week.grid")} zoneLabel={t("week.zone")} openAt={Math.min(...events.map((event) => event.start.getHours()))}
           overlap={{ moreText: (count) => t("week.moreText", { count }), moreLabel: (count) => t("week.moreLabel", { count }), title: t("week.overlapTitle"), renderRow: (event) => <span className="truncate">{event.title}</span> }}
-          renderChip={(event) => { const slot = byId(event.id); return <span className="flex min-w-0 flex-col text-xs"><span className="truncate font-medium">{event.title}</span>{slot && <span className="truncate opacity-70 tabular-nums">{t("filled", { filled: slot.filled, needed: slot.needed })}</span>}</span>; }}
+          renderChip={(event) => { const slot = byId(event.id); return <span className="flex min-w-0 flex-col text-xs"><span className="truncate font-medium">{event.title}</span>{slot && <span className="truncate opacity-70 tabular-nums">{slot.cancelledAt ? t("shift.cancelled") : t("filled", { filled: slot.filled, needed: slot.needed })}</span>}</span>; }}
           onEventSelect={(event) => setOpen(event.id)} />
       </div>
     </div>}
@@ -136,8 +152,9 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
       <DataTable label={t("listLabel")} columns={columns} rows={rows} groups={groups} empty={empty} bordered={rows.length > 0} />
     </div>
 
-    <ShiftSheet context={context} slot={byId(open)} role={byId(open) ? role(byId(open)!) : ""} when={byId(open) ? `${dayLabel(byId(open)!.serviceDate)}, ${time(byId(open)!)}` : ""}
+    <ShiftSheet context={context} slot={byId(open)} role={byId(open) ? role(byId(open)!) : ""} day={byId(open) ? dayLabel(byId(open)!.serviceDate) : ""} hours={byId(open) ? time(byId(open)!) : ""}
       commands={byId(open) ? commands(byId(open)!) : []} label={label} onCommand={(command) => { const slot = byId(open); if (slot) run(command, slot); }} onClose={() => setOpen(null)} />
     {manage && <AssignDialog context={context} slot={byId(assigning)} onClose={() => setAssigning(null)} />}
+    {manage && <CancelShiftDialog context={context} slot={byId(cancelling)} onClose={() => setCancelling(null)} />}
   </div>;
 }

@@ -99,15 +99,13 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   await expect(page.getByRole("toolbar", { name: "Formatting" }).getByRole("button", { name: "Underline", exact: true })).toBeVisible();
   await shots(page, "doc-editor");
 
-  // Blog editor: the title wraps, and on a phone Publish now is in the actions menu.
+  // Blog editor: the title wraps, and on a phone "Next" under the text publishes.
   await page.goto(`${base}/blog`);
   await page.getByRole("button", { name: "New article" }).click();
   await expect(page).toHaveURL(new RegExp(`${base}/blog/[0-9a-f-]{36}$`), { timeout: 180_000 });
   await page.getByLabel("Title", { exact: true }).fill("Advent hope for every home in our neighbourhood");
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.locator("[data-blog-phone-menu]").click();
-  await expect(page.getByRole("menuitem", { name: "Publish now" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-blog-next]")).toBeVisible();
   await shots(page, "blog-editor");
 
   // Link in bio: switches and checkboxes have a 44px tap area below 1024px.
