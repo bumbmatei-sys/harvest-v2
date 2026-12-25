@@ -120,9 +120,10 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   }
   const panel = (blocks: BioViewBlock[]) => {
     const shown = runs(blocks.filter((item) => !moved.has(item.id)), feature);
+    // A wide block spans the two columns only when there are two: alone, spanning would make a second column whose rows stretch it without end.
     return <ColumnFlow className={cn("grid gap-4", shown.length > 1 && "@5xl:grid-cols-2 @5xl:items-start")}>
       {shown.map((item) => Array.isArray(item) ? <div key={item[0].id} className="min-w-0"><CardRows>{item.map(row)}</CardRows></div>
-        : <div key={item.id} className={cn("min-w-0", wideTypes.has(item.type) && "@5xl:col-span-2")} data-bio-block={item.id} data-wide={wideTypes.has(item.type) ? "" : undefined}>{block(item)}</div>)}
+        : <div key={item.id} className={cn("min-w-0", shown.length > 1 && wideTypes.has(item.type) && "@5xl:col-span-2")} data-bio-block={item.id} data-wide={wideTypes.has(item.type) ? "" : undefined}>{block(item)}</div>)}
     </ColumnFlow>;
   };
 

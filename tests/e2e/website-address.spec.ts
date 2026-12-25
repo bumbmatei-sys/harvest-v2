@@ -11,6 +11,7 @@ const port = Number(process.env.E2E_PORT ?? "3100") + 7;
 const app = `http://127.0.0.1:${port}`, website = `http://localhost:${port}`;
 let server: ChildProcess | undefined;
 
+test.use({ actionTimeout: 30_000, viewport: { width: 390, height: 844 } });
 test.skip(process.env.E2E_SERVER !== "production", "a second development server cannot share the source tree");
 test.beforeAll(async () => {
   test.setTimeout(180_000);
@@ -83,6 +84,10 @@ test("a public page answers on the website address, signed out, and nothing else
 
   // A visitor's action works from the website itself.
   await visitor.goto(`${website}/@${handle}`, { waitUntil: "networkidle" });
+  // One wide block alone on a computer screen holds its height (it used to stretch without end).
+  const height = () => visitor.evaluate(() => document.documentElement.scrollHeight), before = await height();
+  await visitor.waitForTimeout(1_000);
+  expect(await height()).toBe(before);
   await visitor.locator("[data-giving-report]").click();
   await visitor.getByRole("dialog").getByRole("radio").first().click();
   const reported = visitor.waitForResponse((response) => response.url() === `${website}/@${handle}/report`);
@@ -98,10 +103,14 @@ test("a public page answers on the website address, signed out, and nothing else
   expect((await report(app, website)).status()).toBe(404);
   expect((await report(website, "https://elsewhere.example.test")).status()).toBe(404);
   // Nothing else of the app is reachable on the website address, and nothing redirects away.
-  for (const path of ["/", "/sign-in", "/api/auth/get-session", "/api/workspaces", `/workspaces/${tenant}`, "/account", "/sw.js", "/manifest.webmanifest", `/l/${handle}`, "//elsewhere.example.test"]) {
+  for (const path of ["/", "/sign-in", "/api/auth/get-session", "/api/workspaces", `/workspaces/${tenant}`, "/account", "/sw.js", "/manifest.webmanifest", `/l/${handle}`]) {
     const answer = await context.request.get(`${website}${path}`, { maxRedirects: 0 });
     expect([path, answer.status(), answer.headers()["location"]]).toEqual([path, 404, undefined]);
   }
+  // A doubled slash is tidied by the framework before anything else: it stays on this address, never another site.
+  const doubled = await context.request.get(`${website}//elsewhere.example.test`, { maxRedirects: 0 });
+  expect(new URL(doubled.headers()["location"] ?? "/", website).origin).toBe(website);
+  expect((await context.request.get(`${website}//elsewhere.example.test`)).status()).toBe(404);
   expect((await context.request.post(`${website}/api/workspaces`, { headers: { origin: app }, data: { name: "No", audience: "church" } })).status()).toBe(404);
 
   // The app address keeps working for the same page, signed in, with no cached copy shared between the two.

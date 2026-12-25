@@ -76,7 +76,7 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   S3_ACCESS_KEY_ID: storage.config.accessKeyId, S3_SECRET_ACCESS_KEY: storage.config.secretAccessKey,
 };
 // A spec that needs a second server of the same build (the website address: website-address.spec.ts) reads what this run set. Only the values set here, never inherited ones.
-if (process.env.HARVEST_E2E_MAILBOX) await writeFile(`${process.env.HARVEST_E2E_MAILBOX}.server-env`, JSON.stringify(Object.fromEntries(Object.entries(env).filter(([key, value]) => process.env[key] !== value))), { mode: 0o600 });
+if (process.env.HARVEST_E2E_MAILBOX) await writeFile(`${process.env.HARVEST_E2E_MAILBOX}.server-env`, JSON.stringify(Object.fromEntries(Object.entries(env).filter(([key, value]) => process.env[key] !== value || key === "HARVEST_ENV" || key === "NODE_ENV" || key === "E2E_SERVER"))), { mode: 0o600 });
 if (productionBuild) {
   const build = spawn("npm", ["run", "build"], { env, stdio: "inherit" });
   await new Promise<void>((resolve, reject) => {
