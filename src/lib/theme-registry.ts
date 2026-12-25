@@ -3107,13 +3107,16 @@ const glisseCss = [
 /** Livestream: the one clear red for "live" and for ending it, the same in every palette and both modes (white text on it reads at 4.7:1). */
 const liveCss = `:root{--live-red:#e11d48;--live-red-fg:#ffffff}`;
 
+/** The colours of the project type pictures, light and dark (docs/design/reference/new-project/types). */
+export const TYPE_PICTURE_STYLES = `.tp{--tp0:#e8e1f7;--tp1:#dcd2f2;--tp2:#0f172a;--tp3:.16;--tp4:#7c3aed;--tp5:#3b1a86;--tp6:#fff;--tp7:#fde8c8;--tp8:#c4a2f7;--tp9:#ffffff;--tp10:.58;--tp11:#2a1163;--tp12:#94a3b8;--tp13:#e2e8f0;--tp14:#ef4444;--tp15:#ea580c;--tp16:#059669;--tp17:#dcebf5;--tp18:#cfe2f0;--tp19:#0ea5e9;--tp20:#0369a1;--tp21:#000;--tp22:#0284c7;--tp23:#ffffff;--tp24:#f8e6dc;--tp25:#f2d9ca;--tp26:#fb923c;--tp27:#fed7aa;--tp28:#c2410c;--tp29:#c7d2fe;--tp30:#4f46e5;--tp31:#4338ca;--tp32:#bbf7d0;--tp33:#047857;--tp34:#b91c1c;--tp35:#dcede6;--tp36:#cfe5db;--tp37:#e3efe8;--tp38:#bfe3cd;--tp39:#bfdcf2;--tp40:#cddcd4;--tp41:#2563eb;--tp42:#f7dfe3;--tp43:#f1d0d6;--tp44:#f43f5e;--tp45:#be123c;--tp46:#fecdd3;--tp47:#f59e0b;--tp48:#fde68a;--tp49:#d9ecea;--tp50:#cbe3e0;--tp51:#2dd4bf;--tp52:#0f766e;--tp53:#0b5b56;--tp54:#b9e6df;--tp55:#0d9488;--tp56:#a7f3d0;--tp57:#e2e2f7;--tp58:#d5d5f2;--tp59:#6366f1;--tp60:#312e81;--tp61:#e6eaf0;--tp62:#d9dfe8;--tp63:#8b5cf6}\n.dark .tp,[data-theme="dark"] .tp{--tp0:#2f1b4f;--tp1:#23133d;--tp2:#0f172a;--tp3:.4;--tp4:#7c3aed;--tp5:#3b1a86;--tp6:#fff;--tp7:#fde8c8;--tp8:#c4a2f7;--tp9:#f1f5f9;--tp10:.5;--tp11:#2a1163;--tp12:#64748b;--tp13:#cbd5e1;--tp14:#ef4444;--tp15:#ea580c;--tp16:#059669;--tp17:#0d3047;--tp18:#0a2538;--tp19:#0ea5e9;--tp20:#0369a1;--tp21:#000;--tp22:#0284c7;--tp23:#ffffff;--tp24:#4a2512;--tp25:#381b0c;--tp26:#fb923c;--tp27:#fed7aa;--tp28:#c2410c;--tp29:#c7d2fe;--tp30:#4f46e5;--tp31:#4338ca;--tp32:#bbf7d0;--tp33:#047857;--tp34:#b91c1c;--tp35:#10372b;--tp36:#0b2a20;--tp37:#e3efe8;--tp38:#bfe3cd;--tp39:#bfdcf2;--tp40:#cddcd4;--tp41:#2563eb;--tp42:#481523;--tp43:#37101b;--tp44:#f43f5e;--tp45:#be123c;--tp46:#fecdd3;--tp47:#f59e0b;--tp48:#fde68a;--tp49:#10383a;--tp50:#0b2a2c;--tp51:#2dd4bf;--tp52:#0f766e;--tp53:#0b5b56;--tp54:#b9e6df;--tp55:#0d9488;--tp56:#a7f3d0;--tp57:#211f4d;--tp58:#18173a;--tp59:#6366f1;--tp60:#312e81;--tp61:#262d39;--tp62:#1c222c;--tp63:#8b5cf6}`;
+
 export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
   const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
   // `.theme-preview[data-preview-brand]` draws a palette in the page's mode; adding `data-preview-mode` fixes the mode (the Appearance miniatures).
   const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
   const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
   return `${selectors}{color-scheme:${mode};${tokens}}`;
-})).concat(pictureCss, phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss, liveCss).join("\n");
+})).concat(pictureCss, phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, TYPE_PICTURE_STYLES, glisseCss, liveCss).join("\n");
 
 /** HC-03 printable QR exports: the quiet zone is always white; the standard ink is black. */
 export const qrExportColors = { background: "#ffffff", standardInk: "#000000" } as const;

@@ -149,7 +149,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const money = (cents: string, currency: string) => formatCents(cents, currency, locale);
   const available = (tab: string) => tab === "tasks" ? shows.tasks && boardsView !== null : tab === "team" ? shows.team && team !== null : tab === "budget" ? shows.budget && budgetView !== null : reportView !== null;
   const overview = <>
-    <CampaignCover tenantId={tenantId} campaignId={campaignId} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
+    <CampaignCover tenantId={tenantId} campaignId={campaignId} type={campaign.type} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
     {canActivate && <div className="max-lg:hidden"><CampaignStatusAction tenantId={tenantId} campaignId={campaignId} status={campaign.status} /></div>}
     <ProjectOverview
       tiles={archived ? [

@@ -33,11 +33,13 @@ async function openRow(page: Page, id: string) {
   await expect(page.locator(`[data-project-drawer="${id}"]`)).toBeVisible();
 }
 async function closeDrawer(page: Page) {
-  await page.locator("[data-project-drawer]").getByRole("button", { name: "Done", exact: true }).click();
+  await page.locator("[data-project-drawer] [data-project-done]").click();
   await expect(page.locator("[data-project-drawer]")).toHaveCount(0);
 }
 const row = (page: Page, id: string) => page.locator(`[data-project-row="${id}"]`);
 const projectName = (page: Page) => page.getByRole("textbox", { name: "Project Name" });
+/** A name for a signed-in person, as onboarding would set it. */
+async function rename(page: Page, name: string) { expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name, locale: null, cityRegion: null } })).status()).toBe(200); }
 /** Runs an edit and waits for the autosave it triggers to be accepted. */
 async function autosaved(page: Page, edit: () => Promise<void>) {
   const patch = page.waitForResponse((response) => response.request().method() === "PATCH" && /\/campaigns\/drafts\//.test(response.url()));
@@ -82,19 +84,19 @@ test("create a draft, fill the parts with autosave, resume it, and activate a ca
   await page.getByRole("link", { name: "New project", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New project", level: 1 })).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(8);
-  await expect(page.getByText("A blank project with customizable features.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What are you planning?", level: 2 })).toBeVisible();
   await shoot(page, "start-type");
-  await page.getByRole("radio", { name: /Local Outreach/ }).click();
+  await page.getByRole("radio", { name: /Local outreach/ }).click();
   await expect(page).toHaveURL(/\/campaigns\/drafts\/[0-9a-f-]{36}$/);
   const draftUrl = page.url();
   await expect(page.locator('[data-save-state="saved"]').filter({ visible: true })).toBeVisible();
   for (const id of ["type", "basics", "place", "leaders", "tools", "starters", "budget", "connect"]) await expect(row(page, id)).toBeVisible();
-  await expect(row(page, "type")).toContainText("Local Outreach");
+  await expect(row(page, "type")).toContainText("Local outreach");
 
   // The type can still be changed; it says the template loads again.
   await openRow(page, "type");
-  await expect(page.getByRole("radio", { name: /Local Outreach/ })).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByText("Changing the type loads that type’s template again.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Local outreach/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("A new type brings its own tasks, tools and team. What you wrote stays.")).toBeVisible();
   await shoot(page, "row-type");
   await closeDrawer(page);
 
@@ -104,16 +106,18 @@ test("create a draft, fill the parts with autosave, resume it, and activate a ca
   await expect(page.getByText("Required", { exact: true })).toBeVisible();
   await autosaved(page, async () => { await projectName(page).fill("Synthetic Bangkok Outreach 2027"); });
   await openRow(page, "basics");
-  await autosaved(page, async () => { await page.getByLabel("Project Goal or Mission (optional)").fill("Serve the city together."); });
+  await autosaved(page, async () => { await page.getByLabel("In one sentence").fill("Serve the city together."); });
   await shoot(page, "row-about");
   await closeDrawer(page);
 
   // Where and when: an end date before the start is refused client-side and nothing is sent.
   await openRow(page, "place");
-  await page.getByRole("radio", { name: "Single location" }).click();
-  await page.getByLabel("Country").fill("Thailand");
-  await page.getByLabel("City / Region").fill("Bangkok");
-  const startDay = page.getByRole("button", { name: "Project Start Date" }), endDay = page.getByRole("button", { name: "Project End Date" });
+  // The drawer starts with one place and the person's own time zone.
+  await expect(page.getByRole("radio", { name: "One place" })).toBeChecked();
+  await expect(page.getByLabel("Time zone")).not.toHaveValue("");
+  await page.getByLabel("Country").selectOption("Thailand");
+  await page.getByLabel("City or region").fill("Bangkok");
+  const startDay = page.getByRole("button", { name: "Starts" }), endDay = page.getByRole("button", { name: "Ends" });
   await pickDay(startDay, "2027-03-01");
   // With nothing chosen yet the end's calendar opens on the start's month.
   await endDay.click();
@@ -125,7 +129,7 @@ test("create a draft, fill the parts with autosave, resume it, and activate a ca
   await expect(page.locator('[data-save-state="invalid"]').filter({ visible: true })).toBeVisible();
   await pickDay(startDay, "2027-03-01");
   await autosaved(page, async () => { await pickDay(endDay, "2027-03-05"); });
-  await autosaved(page, async () => { await page.getByLabel("Time Zone").selectOption("Asia/Bangkok"); });
+  await autosaved(page, async () => { await page.getByLabel("Time zone").selectOption("Asia/Bangkok"); });
   await shoot(page, "row-where-when");
   await closeDrawer(page);
   await expect(row(page, "place")).toContainText("Bangkok, Mar 1 – Mar 5");
@@ -137,7 +141,7 @@ test("create a draft, fill the parts with autosave, resume it, and activate a ca
   await expect(projectName(page)).toHaveValue("Synthetic Bangkok Outreach 2027");
   await openRow(page, "place");
   await expect(page.getByLabel("Country")).toHaveValue("Thailand");
-  await expect(page.getByLabel("Time Zone")).toHaveValue("Asia/Bangkok");
+  await expect(page.getByLabel("Time zone")).toHaveValue("Asia/Bangkok");
   await closeDrawer(page);
   await page.goto(`${root}/drafts`);
   await expect(page.getByRole("link", { name: /Synthetic Bangkok Outreach 2027/ })).toBeVisible();
@@ -200,7 +204,7 @@ test("roles: anyone who can write edits any open draft, owners and admins and th
   try {
     // A member starts a draft through the screens.
     await member.page.goto(`${root}/new`);
-    await member.page.getByRole("radio", { name: /Mission Trip/ }).click();
+    await member.page.getByRole("radio", { name: /Mission trip/ }).click();
     await expect(member.page).toHaveURL(/\/campaigns\/drafts\/[0-9a-f-]{36}$/);
     const draftUrl = member.page.url(), draftId = draftUrl.split("/drafts/")[1];
     await autosaved(member.page, async () => { await projectName(member.page).fill("Member mission trip"); });
@@ -352,10 +356,23 @@ test("cover: the optional image or logo behind the Change button uploads, shows,
   await shoot(page, "step-2-cover-phone-dark");
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1280, height: 900 });
+  // While a picture is uploading the drawer cannot be closed from under it, so the page is never left waiting.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/cover$/, async (route) => { if (route.request().method() === "PUT") await held; await route.continue(); });
+  await page.getByTestId("cover-input").setInputFiles({ name: "slow.png", mimeType: "image/png", buffer: png(260, 150) });
+  await expect(page.locator("[data-project-drawer] [data-project-done]")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-project-drawer="cover"]')).toBeVisible();
+  const slow = page.waitForResponse((response) => response.request().method() === "PUT" && /\/cover$/.test(response.url()));
+  release();
+  expect((await slow).status()).toBe(200);
+  await expect(page.locator("[data-project-drawer] [data-project-done]")).toBeEnabled();
+  await page.unroute(/\/cover$/);
   // Autosave carries on with the version the cover moved on to: no false "changed elsewhere".
   await closeDrawer(page);
   await openRow(page, "basics");
-  await autosaved(page, async () => { await page.getByLabel("Project Goal or Mission (optional)").fill("Reach the city."); });
+  await autosaved(page, async () => { await page.getByLabel("In one sentence").fill("Reach the city."); });
   await expect(page.locator('[data-save-state="conflict"]').filter({ visible: true })).toHaveCount(0);
   await closeDrawer(page);
   await openCover();
@@ -400,6 +417,7 @@ test("teams and tools: invitations by member and by email are pending until acce
   const member = await user(browser, page, tenant, "member");
   const guestContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" }), guest = await guestContext.newPage();
   const guestEmail = await signIn(guest);
+  await rename(member.page, "Synthetic Member");
   const links = async () => (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.campaign-invitations`, "utf8").catch(() => "")).split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string; url: string; kind: string });
   try {
     const draft = await (await page.request.post(api, { headers: { origin, "Idempotency-Key": "teams-1" }, data: { type: "evangelistic_crusade" } })).json();
@@ -409,42 +427,46 @@ test("teams and tools: invitations by member and by email are pending until acce
     }
     await page.goto(`${root}/drafts/${draft.id}`);
     await openRow(page, "leaders");
-    await expect(page.getByText("Project Owner", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 3 })).toHaveCount(13); // the 13 departments of an Evangelistic Crusade
+    await expect(page.locator("[data-team-owner]")).toContainText("Leads this project");
+    await expect(page.locator("[data-department]")).toHaveCount(13); // the 13 departments of an Evangelistic crusade
+    // Names, never email addresses.
+    await expect(page.locator("[data-project-drawer]")).not.toContainText("@");
     await shoot(page, "step-4-teams");
     await expectAccessible(page);
 
-    // Invite a ministry member as the Volunteers leader, and an email address as a team member.
+    // Invite a ministry member as the Volunteers leader, and an email address as a team member. Both live behind the leader's row.
     const volunteers = page.getByRole("region", { name: "Volunteers" });
-    await volunteers.getByRole("button", { name: "Invite" }).click();
-    const dialog = page.getByRole("dialog").filter({ hasText: "Invitations are recorded" });
+    await volunteers.getByRole("button", { name: "Choose a leader for Volunteers" }).click();
+    const dialog = page.locator('[data-department-people="volunteers"]');
     await expect(dialog.getByText("Invitations are recorded; nothing is sent yet.")).toBeVisible();
-    await dialog.getByLabel("Role").selectOption("leader");
-    await dialog.getByLabel("Ministry member").selectOption({ label: member.email });
+    await expect(dialog.getByLabel("Role")).toHaveValue("leader");
+    await dialog.getByLabel("Ministry member").selectOption({ label: "Synthetic Member" });
     await dialog.getByRole("button", { name: "Invite", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(volunteers.getByText(member.email)).toBeVisible();
-    await expect(volunteers.getByText("Pending")).toHaveCount(1);
-    await volunteers.getByRole("button", { name: "Invite" }).click();
+    await expect(dialog.getByText("Synthetic Member", { exact: true }).first()).toBeVisible();
+    await expect(dialog.locator('[data-invitation="pending"]')).toHaveCount(1);
+    await expect(dialog.getByLabel("Role")).toHaveValue("member");
     await dialog.getByLabel("Email address").fill(guestEmail.toUpperCase());
     await dialog.getByRole("button", { name: "Invite", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(volunteers.getByText("Pending")).toHaveCount(2);
-    await expect(volunteers.getByText(/^Expires /).first()).toBeVisible();
+    await expect(dialog.locator('[data-invitation="pending"]')).toHaveCount(2);
+    await expect(dialog.getByText(/^Pending until /).first()).toBeVisible();
+    // Someone invited by address shows as Invited, never the address.
+    await expect(dialog.locator("ul")).not.toContainText("@");
     await settleForAxe(page);
-    await volunteers.screenshot({ path: `${evidence}/step-4-teams-pending.png` });
-    // Both choices at once, or none, are refused in the dialog.
-    await volunteers.getByRole("button", { name: "Invite" }).click();
+    await dialog.screenshot({ path: `${evidence}/step-4-teams-pending.png` });
+    await expectAccessible(page);
+    // Neither choice made is refused.
     await dialog.getByRole("button", { name: "Invite", exact: true }).click();
     await expect(dialog.getByRole("alert")).toContainText("Choose a member or enter an email address.");
-    await dialog.getByRole("button", { name: "Cancel" }).click();
     // An invitation can be withdrawn while pending.
-    await volunteers.getByRole("button", { name: "Invite" }).click();
     await dialog.getByLabel("Email address").fill("withdrawn@example.test");
     await dialog.getByRole("button", { name: "Invite", exact: true }).click();
-    await expect(volunteers.getByText("withdrawn@example.test")).toBeVisible();
-    await volunteers.getByRole("button", { name: "Withdraw the invitation for withdrawn@example.test" }).click();
-    await expect(volunteers.getByText("withdrawn@example.test")).toHaveCount(0);
+    await expect(dialog.locator('[data-invitation="pending"]')).toHaveCount(3);
+    await dialog.getByRole("button", { name: "Withdraw the invitation for Invited" }).first().click();
+    await expect(dialog.locator('[data-invitation="pending"]')).toHaveCount(2);
+    await dialog.locator("[data-sheet-dismiss]").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(volunteers).toContainText("Synthetic Member");
+    await expect(volunteers.getByRole("button", { name: "Change the leader of Volunteers" })).toBeVisible();
 
     // Nothing is placed before anyone accepts.
     expect((await (await page.request.get(`${api}/${draft.id}`)).json()).assignments).toEqual([]);
@@ -476,13 +498,15 @@ test("teams and tools: invitations by member and by email are pending until acce
     // The owner sees who accepted: the page refreshes the invitations when it is visible again.
     await page.reload();
     await openRow(page, "leaders");
-    const after = page.getByRole("region", { name: "Volunteers" });
-    await expect(after.getByText("Accepted")).toHaveCount(2);
-    await expect(after.getByText("Pending")).toHaveCount(0);
+    await page.getByRole("region", { name: "Volunteers" }).getByRole("button", { name: "Change the leader of Volunteers" }).click();
+    const after = page.locator('[data-department-people="volunteers"]');
+    await expect(after.locator('[data-invitation="accepted"]')).toHaveCount(2);
+    await expect(after.locator('[data-invitation="pending"]')).toHaveCount(0);
     await hydrated(page);
     await settleForAxe(page);
     await after.screenshot({ path: `${evidence}/step-4-teams-accepted.png` });
     await expectAccessible(page);
+    await after.locator("[data-sheet-dismiss]").click();
 
     await closeDrawer(page);
     await expect(row(page, "leaders")).toContainText("13 departments");
@@ -492,7 +516,7 @@ test("teams and tools: invitations by member and by email are pending until acce
     await expect(page.getByRole("switch")).toHaveCount(17);
     await expect(page.getByRole("switch", { name: "Enable Tasks" })).toBeChecked();
     await expect(page.getByRole("switch", { name: "Enable AI copilot" })).toHaveCount(0);
-    await expect(page.getByText("Recommended")).toHaveCount(17);
+    await expect(page.getByRole("heading", { name: "Good for an evangelistic crusade" })).toBeVisible();
     await shoot(page, "row-tools");
     await expectAccessible(page);
     await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Messages" }).click(); });
@@ -511,7 +535,7 @@ test("teams and tools: invitations by member and by email are pending until acce
       await openRow(page, "leaders");
       await expectAccessible(page);
       await shoot(page, `team-${label}-${scheme}`);
-      if (width < 768) expect((await page.getByRole("button", { name: "Invite" }).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      if (width < 768) expect((await page.getByRole("button", { name: /^(Choose a|Change the) leader/ }).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await closeDrawer(page);
     }
     expect(errors).toEqual([]);
@@ -537,12 +561,18 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
     await page.goto(`${root}/drafts/${bare.id}`);
     await hydrated(page);
     await page.getByRole("button", { name: "Create project" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Finish is blocked" })).toContainText("Enter a project name.");
+    const blocked = page.locator("[data-project-blocked]");
+    await expect(blocked).toContainText("Add these before you create the project");
+    for (const part of ["Project Name", "Where and when"]) await expect(blocked.getByRole("button", { name: part, exact: true })).toBeVisible();
     await shoot(page, "create-blocked");
     await expectAccessible(page);
     expect((await (await page.request.get(`${api}/${bare.id}`)).json()).status).toBe("draft");
-    await page.getByRole("alert").filter({ hasText: "Finish is blocked" }).getByRole("button", { name: "Go to Project Name" }).click();
+    await blocked.getByRole("button", { name: "Project Name", exact: true }).click();
     await expect(projectName(page)).toBeFocused();
+    // The part's drawer says what is missing.
+    await blocked.getByRole("button", { name: "Where and when", exact: true }).click();
+    await expect(page.locator('[data-project-drawer="place"]').getByRole("alert").filter({ hasText: "Set the start and end dates." })).toBeVisible();
+    await closeDrawer(page);
 
     // A complete draft with one department led by an accepted member.
     const draft = await (await page.request.post(api, { headers: { origin, "Idempotency-Key": "review-full" }, data: { type: "evangelistic_crusade" } })).json();
@@ -559,7 +589,7 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
     await expect(projectName(page)).toHaveValue("Review campaign");
     await expect(row(page, "place")).toContainText("Santiago, May 1 – May 2");
     await expect(row(page, "leaders")).toContainText("1 department");
-    await expect(page.getByRole("alert").filter({ hasText: "Finish is blocked" })).toHaveCount(0);
+    await expect(page.locator("[data-project-blocked]")).toHaveCount(0);
     await shoot(page, "page-ready");
     await expectAccessible(page);
     // Pressing Create twice quickly still ends at one campaign.
@@ -630,7 +660,7 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
   }
 });
 
-test("sign-up and follow-up: six options, all off, dependent ones blocked with a reason, tool hints, autosave, and one unpublished source on Finish", async ({ page }) => {
+test("giving and sign-up: switches that bring their tools, a goal, no online donations, and one unpublished source on Finish", async ({ page }) => {
   test.setTimeout(420_000);
   await mkdir(evidence, { recursive: true });
   const errors: string[] = [];
@@ -643,45 +673,53 @@ test("sign-up and follow-up: six options, all off, dependent ones blocked with a
   const draft = await (await page.request.post(api, { headers: { origin, "Idempotency-Key": "connect-1" }, data: { type: "evangelistic_crusade" } })).json();
   let version = await patch(draft.id, draft.version, "basics", { name: "Connect campaign", description: null, mission: null });
   version = await patch(draft.id, version, "place", { country: "Chile", cityRegion: "Santiago", startDate: "2027-05-01", endDate: "2027-05-02", timeZone: "America/Santiago", structure: "single" });
-  await patch(draft.id, version, "tools", { modules: ["tasks_boards", "qr_response_forms"] }); // registration forms are off
+  await patch(draft.id, version, "tools", { modules: ["tasks_boards"] });
+  const read = async () => (await page.request.get(`${api}/${draft.id}`)).json();
   await page.goto(`${root}/drafts/${draft.id}`);
   await openRow(page, "connect");
-  const names = ["Public Project Registration", "Evangelistic Response Form", "Free Harvest Account Invitations", "Community Discovery", "Discipleship Follow-Up", "Church Referrals"];
-  for (const name of names) { const toggle = page.getByRole("switch", { name: `Enable ${name}` }); await expect(toggle).toBeVisible(); await expect(toggle).not.toBeChecked(); }
-  await expect(page.getByText("Nothing is published or sent yet.")).toBeVisible();
-  for (const name of names.slice(2)) await expect(page.getByRole("switch", { name: `Enable ${name}` })).toBeDisabled();
-  await expect(page.getByText("Turn on registration or the response form first.")).toHaveCount(3);
-  await expect(page.getByText("Turn on account invitations first.")).toBeVisible();
+  for (const name of ["Raise money", "Sign-up form", "QR card", "Follow-up"]) await expect(page.getByRole("switch", { name: `Enable ${name}` })).not.toBeChecked();
+  await expect(page.getByRole("switch")).toHaveCount(4);
+  await expect(page.getByRole("switch", { name: "Enable Follow-up" })).toBeDisabled();
+  await expect(page.getByText("Needs the sign-up form or QR card")).toBeVisible();
+  await expect(page.getByLabel("Goal", { exact: true })).toHaveCount(0);
+  await expect(page.locator("[data-project-drawer]")).not.toContainText(/online donations|payment provider/i);
   await shoot(page, "row-fundraiser");
   await expectAccessible(page);
-  // The response form alone unlocks follow-up and invitations; discovery needs invitations.
-  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Evangelistic Response Form" }).click(); });
-  await expect(page.getByRole("switch", { name: "Enable Discipleship Follow-Up" })).toBeEnabled();
-  await expect(page.getByRole("switch", { name: "Enable Community Discovery" })).toBeDisabled();
-  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Free Harvest Account Invitations" }).click(); });
-  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Community Discovery" }).click(); });
-  // Turning the invitations off takes discovery with it.
-  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Free Harvest Account Invitations" }).click(); });
-  await expect(page.getByRole("switch", { name: "Enable Community Discovery" })).not.toBeChecked();
-  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Public Project Registration" }).click(); });
-  // Registration is on but its tool is off: a hint and a link to the tools step.
-  await expect(page.getByText("Needs Registration forms in Project Features.")).toBeVisible();
-  await shoot(page, "step-7-connect-tool-hint");
-  await page.getByRole("button", { name: "Go to Project Features" }).click();
-  await expect(page.locator('[data-project-drawer="tools"]')).toBeVisible();
-  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Registration forms" }).click(); });
-  await page.reload();
-  await openRow(page, "connect");
-  await expect(page.getByRole("switch", { name: "Enable Evangelistic Response Form" })).toBeChecked();
-  await expect(page.getByRole("switch", { name: "Enable Public Project Registration" })).toBeChecked();
-  await expect(page.getByText("Needs Registration forms in Project Features.")).toHaveCount(0);
-  // Create adds one unpublished source, and the dashboard and the links screen show it.
+  // A switch brings its tool with it.
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable QR card" }).click(); });
+  await expect(page.getByRole("switch", { name: "Enable Follow-up" })).toBeEnabled();
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Sign-up form" }).click(); });
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Raise money" }).click(); });
+  await autosaved(page, async () => { await page.getByLabel("Goal", { exact: true }).fill("50000"); });
+  await expect(page.locator('[data-save-state="saved"]').filter({ visible: true })).toBeVisible();
+  await expect.poll(async () => (await read()).modules).toEqual(expect.arrayContaining(["qr_response_forms", "registration_forms", "fundraising_donations"]));
+  await expect.poll(async () => (await read()).budget).toMatchObject({ fundraisingEnabled: true, fundraisingGoalMinor: 5000000, onlineDonations: false });
+  await shoot(page, "row-fundraiser-on");
+  await expectAccessible(page);
+  // Turning fundraising off clears the goal with it.
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Raise money" }).click(); });
+  await expect.poll(async () => (await read()).budget).toMatchObject({ fundraisingEnabled: false, fundraisingGoalMinor: null, onlineDonations: false });
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Raise money" }).click(); });
+  await expect(page.getByLabel("Goal", { exact: true })).toHaveValue("");
+  await autosaved(page, async () => { await page.getByLabel("Goal", { exact: true }).fill("50000"); });
   await closeDrawer(page);
   await expect(row(page, "connect")).toContainText("On");
+  // A tool turned off takes its switch with it, so nothing is left half on.
+  await openRow(page, "tools");
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Registration forms" }).click(); });
+  await expect.poll(async () => (await read()).outreach.registration).toBe(false);
+  await closeDrawer(page);
+  await openRow(page, "connect");
+  await expect(page.getByRole("switch", { name: "Enable Sign-up form" })).not.toBeChecked();
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Sign-up form" }).click(); });
+  await expect.poll(async () => (await read()).modules).toContain("registration_forms");
+  await closeDrawer(page);
+  // Create adds one unpublished source, and the dashboard and the links screen show it.
   await page.getByRole("button", { name: "Create project" }).click();
   await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
   const campaignId = page.url().split("/").pop() as string;
   await expect(page.getByRole("heading", { name: "Registration & follow-up", level: 3 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Budget & fundraising", level: 3 })).toBeVisible();
   const linkList = await (await page.request.get(`/api${root}/${campaignId}/connect/links`)).json();
   expect(linkList.links).toHaveLength(1);
   expect(linkList.links[0]).toMatchObject({ status: "draft", formVersionId: null, publicTitle: null });
@@ -691,6 +729,8 @@ test("sign-up and follow-up: six options, all off, dependent ones blocked with a
   const formPath = new URL((await formLink.getAttribute("href"))!, page.url()).pathname;
   expect(formPath).toMatch(new RegExp(`/workspaces/${tenant}/crm/forms/[0-9a-f-]{36}$`));
   await shoot(page, "step-7-dashboard-forms");
+  // Nothing was collected: no donation, gift or payment record exists for the campaign.
+  expect(JSON.stringify(await (await page.request.get(`/api${root}/${campaignId}/overview`)).json())).not.toMatch(/paid|gift|checkout/i);
   await formLink.click();
   await expect(page).toHaveURL(new RegExp(`${formPath}$`));
   await expect(page.getByRole("heading", { name: "Connect campaign registration", exact: true })).toHaveCount(1);
@@ -699,7 +739,7 @@ test("sign-up and follow-up: six options, all off, dependent ones blocked with a
   await page.getByRole("link", { name: "Open the response QR links" }).click();
   await expect(page).toHaveURL(new RegExp(`${campaignId}/connect$`));
   await shoot(page, "step-7-connect-draft-source");
-  // Every width and scheme for the step.
+  // Every width and scheme for the drawer.
   await page.goto(`${root}/drafts/${(await (await page.request.post(api, { headers: { origin, "Idempotency-Key": "connect-2" }, data: { type: "evangelistic_crusade" } })).json()).id}`);
   for (const scheme of ["light", "dark"] as const) for (const [label, width, height] of [["phone", 360, 800], ["tablet", 768, 1024], ["desktop", 1280, 900]] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -712,7 +752,7 @@ test("sign-up and follow-up: six options, all off, dependent ones blocked with a
   expect(errors).toEqual([]);
 });
 
-test("budget and fundraiser: the five fields, fundraising gates the goal and online donations, amounts in the currency's units, settings only", async ({ page }) => {
+test("budget: an amount in the currency's units, settings only, and a goal that cannot be saved is named at its part", async ({ page }) => {
   test.setTimeout(420_000);
   await mkdir(evidence, { recursive: true });
   const errors: string[] = [];
@@ -723,62 +763,43 @@ test("budget and fundraiser: the five fields, fundraising gates the goal and onl
   const root = `/workspaces/${tenant}/campaigns`, api = `/api${root}/drafts`;
   const patch = async (id: string, version: number, step: string, data: unknown) => (await (await page.request.patch(`${api}/${id}`, { headers: { origin }, data: { version, step, data } })).json()).version as number;
   const draft = await (await page.request.post(api, { headers: { origin, "Idempotency-Key": "budget-1" }, data: { type: "evangelistic_crusade" } })).json();
-  let version = await patch(draft.id, draft.version, "basics", { name: "Budget campaign", description: null, mission: null });
-  version = await patch(draft.id, version, "place", { country: "Chile", cityRegion: "Santiago", startDate: "2027-05-01", endDate: "2027-05-02", timeZone: "America/Santiago", structure: "single" });
-  await patch(draft.id, version, "tools", { modules: ["tasks_boards"] }); // fundraising is off in the tools
+  const version = await patch(draft.id, draft.version, "basics", { name: "Budget campaign", description: null, mission: null });
+  await patch(draft.id, version, "place", { country: "Chile", cityRegion: "Santiago", startDate: "2027-05-01", endDate: "2027-05-02", timeZone: "America/Santiago", structure: "single" });
   await page.goto(`${root}/drafts/${draft.id}`);
-  // The money for the project is one row; raising it is another. Together the five PRD fields.
   await openRow(page, "budget");
-  await expect(page.getByLabel("Preferred Currency")).toBeVisible();
-  await expect(page.getByLabel("Estimated Total Budget")).toBeVisible();
-  await expect(page.getByText("Nothing is collected and no payment provider is contacted.")).toBeVisible();
+  await expect(page.locator("[data-project-drawer]")).not.toContainText(/payment provider/i);
   // Amounts are plain numbers in the currency's units: a bad one says so and is not saved.
-  await page.getByLabel("Estimated Total Budget").fill("12.345");
+  await page.getByLabel("What it will cost").fill("12.345");
   await expect(page.getByRole("alert").filter({ hasText: "Enter a plain number" })).toBeVisible();
   await expect(page.locator('[data-save-state="invalid"]').filter({ visible: true })).toBeVisible();
-  await autosaved(page, async () => { await page.getByLabel("Estimated Total Budget").fill("12000.50"); });
-  await autosaved(page, async () => { await page.getByLabel("Preferred Currency").selectOption("EUR"); });
+  await autosaved(page, async () => { await page.getByLabel("What it will cost").fill("12000.50"); });
+  await autosaved(page, async () => { await page.getByLabel("Currency").selectOption("EUR"); });
   await shoot(page, "row-budget");
   await expectAccessible(page);
   await closeDrawer(page);
   await expect(row(page, "budget")).toContainText("€12,000.50");
+  // A goal typed in another style is the only thing wrong: Create says so at its part and creates nothing.
   await openRow(page, "connect");
-  await expect(page.getByRole("radiogroup", { name: "Enable Project Fundraising" })).toBeVisible();
-  await expect(page.getByLabel("Fundraising Goal (optional)")).toBeVisible();
-  await expect(page.getByRole("radiogroup", { name: "Allow Online Donations" })).toBeVisible();
-  // Fundraising is off: the goal and online donations are disabled with the reason.
-  await expect(page.getByLabel("Fundraising Goal (optional)")).toBeDisabled();
-  await expect(page.getByRole("radio", { name: "Yes" }).last()).toBeDisabled();
-  await expect(page.getByText("Turn on project fundraising first.")).toHaveCount(2);
-  await shoot(page, "row-fundraiser-off");
-  await expectAccessible(page);
-  await autosaved(page, async () => { await page.getByRole("radio", { name: "Yes" }).first().click(); });
-  await expect(page.getByLabel("Fundraising Goal (optional)")).toBeEnabled();
-  await expect(page.getByText("Fundraising needs Fundraising turned on in Project Features.")).toBeVisible();
-  await shoot(page, "row-fundraiser-tool-hint");
-  await autosaved(page, async () => { await page.getByLabel("Fundraising Goal (optional)").fill("50000"); });
-  await autosaved(page, async () => { await page.getByRole("radio", { name: "Yes" }).last().click(); });
-  const saved = await (await page.request.get(`${api}/${draft.id}`)).json();
-  expect(saved.budget).toEqual({ currency: "EUR", estimatedBudgetMinor: 1200050, fundraisingEnabled: true, fundraisingGoalMinor: 5000000, onlineDonations: true });
-  // Turning fundraising off clears the goal and online donations with it.
-  await autosaved(page, async () => { await page.getByRole("radio", { name: "No" }).first().click(); });
-  await expect(page.getByLabel("Fundraising Goal (optional)")).toHaveValue("");
-  expect((await (await page.request.get(`${api}/${draft.id}`)).json()).budget).toEqual({ currency: "EUR", estimatedBudgetMinor: 1200050, fundraisingEnabled: false, fundraisingGoalMinor: null, onlineDonations: false });
-  await autosaved(page, async () => { await page.getByRole("radio", { name: "Yes" }).first().click(); });
-  await autosaved(page, async () => { await page.getByLabel("Fundraising Goal (optional)").fill("50000"); });
-  // The tool hint's link goes to the tools, where fundraising is switched on; Create; the dashboard shows the settings.
-  await page.getByRole("button", { name: "Go to Project Features" }).click();
-  await expect(page.locator('[data-project-drawer="tools"]')).toBeVisible();
-  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Fundraising" }).click(); });
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Raise money" }).click(); });
+  await page.getByLabel("Goal", { exact: true }).fill("12,5");
+  await closeDrawer(page);
+  await page.getByRole("button", { name: "Create project" }).click();
+  const blocked = page.locator("[data-project-blocked]");
+  await expect(blocked.getByRole("button")).toHaveText(["Giving and sign-up"]);
+  await expect(row(page, "connect")).toContainText("Needs attention");
+  await expect(row(page, "budget")).not.toContainText("Needs attention");
+  expect((await (await page.request.get(`${api}/${draft.id}`)).json()).status).toBe("draft");
+  await shoot(page, "create-bad-goal");
+  await blocked.getByRole("button", { name: "Giving and sign-up" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Enter a plain number" })).toBeVisible();
+  await autosaved(page, async () => { await page.getByLabel("Goal", { exact: true }).fill("50000"); });
   await closeDrawer(page);
   await page.getByRole("button", { name: "Create project" }).click();
   await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
   await expect(page.getByRole("heading", { name: "Budget & fundraising", level: 3 })).toBeVisible();
   await expect(page.getByText("€12,000.50")).toBeVisible();
   await shoot(page, "step-6-dashboard");
-  // Nothing was collected: no donation, gift or payment record exists for the campaign.
-  expect(JSON.stringify(await (await page.request.get(`/api${root}/${page.url().split("/").pop()}/overview`)).json())).not.toMatch(/raised|paid|gift|checkout/i);
-  // Every width and scheme for the step.
+  // Every width and scheme for the drawer.
   const other = await (await page.request.post(api, { headers: { origin, "Idempotency-Key": "budget-2" }, data: { type: "evangelistic_crusade" } })).json();
   await page.goto(`${root}/drafts/${other.id}`);
   for (const scheme of ["light", "dark"] as const) for (const [label, width, height] of [["phone", 360, 800], ["tablet", 768, 1024], ["desktop", 1280, 900]] as const) {

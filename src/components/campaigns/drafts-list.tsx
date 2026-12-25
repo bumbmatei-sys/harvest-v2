@@ -12,7 +12,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { AccentIcon } from "@/components/accent-icon";
-import { CampaignCoverPlaceholder } from "@/components/campaigns/campaign-type-art";
+import { TypePicture } from "@/components/campaigns/type-picture";
 import { useRequest } from "@/hooks/use-request";
 import { draftActions } from "@/lib/campaign-wizard-form";
 import type { campaignTypes } from "@/lib/campaigns";
@@ -46,7 +46,7 @@ export function DraftsList({ tenantId, rows, projects, viewerId, role, creators,
           <Item variant="outline" asChild className="min-w-0 flex-1 basis-72">
             <Link href={`${root}/drafts/${row.id}`} className={actions.discard ? "bg-card max-lg:pe-14" : "bg-card"}>
               {/* Drafts have no cover yet: the type's artwork stands in; a draft without a type shows a neutral mark. */}
-              <ItemMedia className="max-sm:hidden">{row.type ? <CampaignCoverPlaceholder type={row.type} className="aspect-[4/3] w-20 rounded-md" /> : <AccentIcon icon={Flag} size="lg" className="h-15 w-20 rounded-md" />}</ItemMedia>
+              <ItemMedia className="max-sm:hidden">{row.type ? <TypePicture type={row.type} className="aspect-[4/3] w-20 rounded-md" /> : <AccentIcon icon={Flag} size="lg" className="h-15 w-20 rounded-md" />}</ItemMedia>
               <ItemContent className="min-w-0"><ItemTitle className="max-w-full break-words">{row.name?.trim() || t("untitled")}</ItemTitle>
                 <ItemDescription className="line-clamp-none">{[row.type ? types(`${row.type}.label`) : null, t("startedBy", { name: by }), t("updated", { when: format.dateTime(new Date(row.updatedAt), { dateStyle: "medium", timeZone: "UTC" }) })].filter(Boolean).join(" · ")}</ItemDescription></ItemContent>
               <span className="text-sm font-medium max-lg:sr-only">{actions.edit ? t("continue") : t("view")}</span><ChevronRight className="size-4 shrink-0 text-muted-foreground max-lg:hidden" aria-hidden="true" />
@@ -63,7 +63,7 @@ export function DraftsList({ tenantId, rows, projects, viewerId, role, creators,
       {projects.map((project) => <div key={project.id} role="listitem" className="flex" data-planning-project={project.name}>
         <Item variant="outline" asChild className="min-w-0 flex-1">
           <Link href={`${root}/${project.id}`} className="bg-card">
-            <ItemMedia className="max-sm:hidden"><CampaignCoverPlaceholder type={project.type} className="aspect-[4/3] w-20 rounded-md" /></ItemMedia>
+            <ItemMedia className="max-sm:hidden"><TypePicture type={project.type} className="aspect-[4/3] w-20 rounded-md" /></ItemMedia>
             <ItemContent className="min-w-0"><ItemTitle className="max-w-full break-words">{project.name}</ItemTitle><ItemDescription>{types(`${project.type}.label`)}</ItemDescription></ItemContent>
             <Badge variant="secondary">{statuses("draft")}</Badge><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </Link>

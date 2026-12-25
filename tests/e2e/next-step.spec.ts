@@ -182,6 +182,8 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   version = await step(version, "basics", { name: "Synthetic autumn conference" });
   await step(version, "place", { country: "GB", cityRegion: "Lincoln", startDate: "2027-06-10", endDate: "2027-06-12", timeZone: "Europe/London", structure: "single" });
   await page.goto(`${root}/campaigns/drafts/${draft}`);
+  // The dev server renders first and hydrates after: a click before React attaches is lost.
+  await page.waitForFunction(() => { const button = document.querySelector("[data-project-create]"); return !!button && Object.keys(button).some((key) => key.startsWith("__reactProps")); });
   await page.locator('[data-project-row="starters"]').click();
   const starters = page.locator("[data-wizard-starters]");
   await expect(starters).toBeVisible();

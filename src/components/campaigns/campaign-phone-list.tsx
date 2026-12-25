@@ -7,14 +7,12 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Flag, LayoutGrid, List, Search } from "lucide-react";
 import { z } from "zod";
-import { AppTile } from "@/components/phone-nav/app-dock";
-import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-import { CampaignCoverPlaceholder } from "@/components/campaigns/campaign-type-art";
+import { TypePicture } from "@/components/campaigns/type-picture";
 import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -69,7 +67,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
     {shape === "list" && <ItemGroup aria-label={t("title")} className="gap-2 max-lg:hidden">
       {visible.map((campaign) => { const percent = percentOf(campaign); return <div key={campaign.id} role="listitem" className="flex items-center gap-1" data-campaign-row={campaign.name}><Item variant="outline" asChild>
         <Link href={`${root}/${campaign.id}`} className="min-w-0 flex-1 bg-card">
-          <ItemMedia><CampaignCoverPlaceholder type={campaign.type} className="aspect-[4/3] w-20 rounded-md" /></ItemMedia>
+          <ItemMedia><TypePicture type={campaign.type} className="aspect-[4/3] w-20 rounded-md" /></ItemMedia>
           <ItemContent className="min-w-0"><ItemTitle className="max-w-full break-words">{campaign.name}</ItemTitle>
             <ItemDescription>{t("listRowTasks", { type: t(`types.${campaign.type}`), count: campaign.tasks })}</ItemDescription></ItemContent>
           {percent !== null && <span className="flex w-40 flex-col gap-1.5"><Progress value={percent} aria-label={t("percentComplete", { percent })} className="h-[5px] bg-muted" />
@@ -86,7 +84,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
         return <li key={campaign.id} data-campaign-card={campaign.name}>
           <Link href={`${root}/${campaign.id}`} className="bg-card block rounded-[15px] border p-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <span className="flex min-h-11 items-center gap-3">
-              <AppTile app={phoneAppPresentation("projects")} className="size-8 rounded-[9px] [&>svg]:size-[18px]" />
+              <TypePicture type={campaign.type} className="h-11 w-14 shrink-0 rounded-[10px]" />
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-[550]">{campaign.name}</span>
                 <span className="text-muted-foreground block text-[13px]">{t("listRowTasks", { type: t(`types.${campaign.type}`), count: campaign.tasks })}</span></span>
               {archived ? <Badge variant="secondary">{project("archived")}</Badge> : <Badge variant="secondary" className="max-lg:hidden">{t(`statuses.${campaign.status}`)}</Badge>}

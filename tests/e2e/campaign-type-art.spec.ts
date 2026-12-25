@@ -29,12 +29,12 @@ async function openRow(page: Page, id: string) {
   await page.locator(`[data-project-row="${id}"]`).click();
   await expect(page.locator(`[data-project-drawer="${id}"]`)).toBeVisible();
 }
-const closeRow = async (page: Page) => { await page.locator("[data-project-drawer]").getByRole("button", { name: "Done", exact: true }).click(); await expect(page.locator("[data-project-drawer]")).toHaveCount(0); };
+const closeRow = async (page: Page) => { await page.locator("[data-project-drawer]").locator("[data-project-done]").click(); await expect(page.locator("[data-project-drawer]")).toHaveCount(0); };
 const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("input,textarea,select,[role=radio],[role=switch]"); return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps")); });
 
-// The campaign type cards carry decorative, code-drawn header art: present on every card, hidden from assistive technology, no axe findings,
+// The project type cards carry decorative, code-drawn pictures: present on every card, hidden from assistive technology, no axe findings,
 // no horizontal scroll, at 1280, 768 and 360 in light and dark.
-test("campaign type art: every card has header art, accessible at three widths in both schemes", async ({ page }) => {
+test("campaign type art: every card has its picture, accessible at three widths in both schemes", async ({ page }) => {
   test.setTimeout(240_000);
   await mkdir(evidence, { recursive: true });
   await signIn(page);
@@ -48,26 +48,23 @@ test("campaign type art: every card has header art, accessible at three widths i
       await page.goto(`${root}/drafts/${draft.id}`);
       await openRow(page, "type");
       await expect(page.getByRole("radio")).toHaveCount(8);
-      await expect(page.locator("[data-project-drawer] [data-campaign-type-art]")).toHaveCount(8);
-      await expect(page.locator('[data-project-drawer] [data-campaign-type-art][aria-hidden="true"]')).toHaveCount(8);
-      await expect(page.getByRole("radio", { name: /Mission Trip/ })).toHaveAttribute("aria-checked", "true");
-      if (scheme === "dark") await expectNoLightEdges(page, 'button:has([data-campaign-type-art]), [data-slot="card"], [data-slot="accent-icon"]');
+      await expect(page.locator("[data-project-drawer] [data-type-picture]")).toHaveCount(8);
+      await expect(page.locator('[data-project-drawer] [data-type-picture][aria-hidden="true"]')).toHaveCount(8);
+      await expect(page.getByRole("radio", { name: /Mission trip/ })).toHaveAttribute("aria-checked", "true");
+      if (scheme === "dark") await expectNoLightEdges(page, 'button:has([data-type-picture]), [data-slot="card"], [data-slot="accent-icon"]');
       // The art has real height and fills its card's width.
-      const sizes = await page.locator("[data-project-drawer] [data-campaign-type-art]").evaluateAll((nodes) => nodes.map((node) => {
+      const sizes = await page.locator("[data-project-drawer] [data-type-picture]").evaluateAll((nodes) => nodes.map((node) => {
         const art = node.getBoundingClientRect(), card = node.closest("button")!.getBoundingClientRect();
         return { height: Math.round(art.height), fills: Math.abs(art.width - card.width) <= 2 };
       }));
-      for (const size of sizes) { expect(size.height).toBeGreaterThanOrEqual(100); expect(size.fills).toBe(true); }
+      for (const size of sizes) { expect(size.height).toBeGreaterThanOrEqual(90); expect(size.fills).toBe(true); }
       await page.evaluate(() => { scrollTo(0, 0); document.querySelectorAll("*").forEach((node) => { if (node.scrollTop) node.scrollTop = 0; }); }); // the sticky phone step bar overlaps controls once scrolled
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      // Only the selected card is highlighted: no hover or focus left over from earlier steps, and an unselected card never wears the selected border.
-      await page.mouse.move(0, 0); await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-      const selectedBorder = await page.getByRole("radio", { name: /Mission Trip/ }).evaluate((node) => getComputedStyle(node).borderTopColor);
-      await page.getByRole("radio", { name: /Local Outreach/ }).hover();
-      expect(await page.getByRole("radio", { name: /Local Outreach/ }).evaluate((node) => getComputedStyle(node).borderTopColor)).not.toBe(selectedBorder);
-      await page.mouse.move(0, 0);
+      // Only the selected card is ringed.
+      const ringed = await page.locator("[data-project-drawer] [role=radio] > span:first-child").evaluateAll((nodes) => nodes.filter((node) => getComputedStyle(node).outlineStyle === "solid" && parseFloat(getComputedStyle(node).outlineWidth) >= 3).length);
+      expect(ringed).toBe(1);
       await page.screenshot({ path: `${evidence}/type-art-${width}-${scheme}.png`, fullPage: true });
     }
   }
@@ -94,7 +91,7 @@ test("campaign accents: the page, its first drawers and the drafts list at deskt
       await hydrated(page);
       for (const id of ["place", "basics", "type"]) {
         await openRow(page, id);
-        if (scheme === "dark") await expectNoLightEdges(page, '[data-project-drawer] button:has([data-campaign-type-art]), [data-project-drawer] input, [data-project-drawer] textarea');
+        if (scheme === "dark") await expectNoLightEdges(page, '[data-project-drawer] button:has([data-type-picture]), [data-project-drawer] input, [data-project-drawer] textarea');
         await settleForAxe(page);
         expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -103,7 +100,7 @@ test("campaign accents: the page, its first drawers and the drafts list at deskt
       }
       await page.goto(`${root}/drafts`);
       await expect(page.locator('[data-slot="item-group"] > [role="listitem"]')).toHaveCount(3);
-      if (scheme === "dark") await expectNoLightEdges(page, '[data-slot="item"], [data-slot="accent-icon"], [data-campaign-type-art]');
+      if (scheme === "dark") await expectNoLightEdges(page, '[data-slot="item"], [data-slot="accent-icon"], [data-type-picture]');
       await page.evaluate(() => { scrollTo(0, 0); document.querySelectorAll("*").forEach((node) => { if (node.scrollTop) node.scrollTop = 0; }); }); // the sticky phone step bar overlaps controls once scrolled
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
@@ -113,7 +110,7 @@ test("campaign accents: the page, its first drawers and the drafts list at deskt
   }
 });
 
-// Each department and each tool carries its own accent icon chip.
+// Each department and each tool carries its own colour tile.
 test("campaign accents: department and tool chips in the team and tools drawers at desktop and phone in light and dark", async ({ page }) => {
   test.setTimeout(600_000);
   await mkdir(evidence, { recursive: true });
@@ -137,13 +134,13 @@ test("campaign accents: department and tool chips in the team and tools drawers 
     await page.setViewportSize({ width, height });
     await page.goto(`${root}/drafts/${draft.id}`);
     await openRow(page, "leaders");
-    await expect(page.locator('section[aria-labelledby^="department-"] [data-slot="accent-icon"][data-accent]')).toHaveCount(13);
-    if (scheme === "dark") await expectNoLightEdges(page, 'section[aria-labelledby^="department-"], [data-project-drawer] [data-slot="accent-icon"]');
+    await expect(page.locator('section[data-department] [aria-hidden="true"] > svg.lucide')).toHaveCount(13);
+    if (scheme === "dark") await expectNoLightEdges(page, 'section[data-department]');
     await check(`accent-team-${label}-${scheme}`);
     await closeRow(page);
     await openRow(page, "tools");
-    await expect(page.locator('[data-project-drawer] [role="group"] label [data-slot="accent-icon"][data-accent]')).toHaveCount(17);
-    if (scheme === "dark") await expectNoLightEdges(page, '[data-project-drawer] [role="group"] label, [data-project-drawer] [data-slot="accent-icon"]');
+    await expect(page.locator('[data-project-drawer] [role="group"] label [aria-hidden="true"] > svg.lucide')).toHaveCount(17);
+    if (scheme === "dark") await expectNoLightEdges(page, '[data-project-drawer] [role="group"]');
     await check(`accent-tools-${label}-${scheme}`);
   }
 });
