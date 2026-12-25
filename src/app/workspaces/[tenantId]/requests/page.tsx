@@ -30,7 +30,7 @@ export default async function WorkspaceRequests({ params }: { params: Promise<{ 
     if (!workspace || (workspace.role !== "owner" && workspace.role !== "admin") || workspace.audience !== "church") return <AccessState />;
     return <div className="mx-auto w-full max-w-3xl space-y-4">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-      <EmptyState icon={MapPin} title={t("notListed")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/church-profile`}>{t("openProfile")}</Link></Button>} />
+      <EmptyState illustration="emptyCommunity" icon={MapPin} title={t("notListed")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/church-profile`}>{t("openProfile")}</Link></Button>} />
     </div>;
   }
   return <div className="mx-auto w-full max-w-3xl space-y-4">

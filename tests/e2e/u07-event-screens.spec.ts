@@ -219,7 +219,10 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
   await expect(person.getByRole("button", { name: "Add to calendar" })).toBeVisible();
   await expect(person.getByRole("switch", { name: "Answer for all dates" })).not.toBeChecked();
   await going.click();
-  await expect(going).toHaveAttribute("aria-pressed", "true");
+  // An answer given is said in the card, with Change beside it; the buttons come back only to change it.
+  const row = person.locator("[data-answer-row]");
+  await expect(row).toContainText("You’re going");
+  await expect(going).toHaveCount(0);
   await person.setViewportSize({ width: 1440, height: 900 });
   // Nothing floats over the card on a computer.
   const shareBox = (await person.getByRole("button", { name: "Share" }).boundingBox())!, addBox = (await person.getByRole("button", { name: "Add to calendar" }).boundingBox())!;
@@ -233,8 +236,10 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
   await send("put", `${one}/public-page`, { listed: true, online: false, showLocation: false });
   await person.goto(`/@${handle}/events/${(await (await page.request.get(`${one}/public-page`)).json()).slug as string}`);
   await person.getByRole("button", { name: "Not going" }).click();
-  await expect(person.getByRole("button", { name: "Not going" })).toHaveAttribute("aria-pressed", "true");
+  await expect(row).toContainText("You’re not going");
   await person.reload();
+  await expect(row).toContainText("You’re not going");
+  await row.getByRole("button", { name: "Change" }).click();
   await expect(person.getByRole("button", { name: "Not going" })).toHaveAttribute("aria-pressed", "true");
   await context.close();
 

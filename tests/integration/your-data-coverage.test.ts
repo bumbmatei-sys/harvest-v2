@@ -168,6 +168,8 @@ const reviewedNotExported = {
     files: "owner_id",
   // Shared ministry records and operational actor references. Exporting the source row could disclose another person’s data.
     campaign_boards: "created_by",
+    // Who pressed delete on a ministry: the owner's act, kept until the ministry is erased.
+    ministry_closings: "closed_by",
     campaign_budget_lines: "created_by",
     campaign_checklist_items: "done_by",
     campaign_draft_assignments: "user_id",

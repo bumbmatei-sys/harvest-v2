@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 967 |
-| Role matrix | 854 |
+| Explicit API methods | 970 |
+| Role matrix | 857 |
 | Not covered by ministry roles | 113 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -122,6 +122,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/email` | POST, PUT | — |
 | `/api/account/events` | GET | GET |
 | `/api/account/events/[tenantId]/[eventId]/calendar` | GET | GET |
+| `/api/account/events/[tenantId]/[eventId]/link` | GET | GET |
 | `/api/account/first-steps` | GET, PUT | GET, PUT |
 | `/api/account/following` | GET, POST | GET, POST |
 | `/api/account/home-church` | GET, PUT, DELETE | GET, PUT, DELETE |
@@ -434,6 +435,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/communities/[communityId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/communities/[communityId]/applications` | GET | GET |
 | `/api/workspaces/[tenantId]/communities/[communityId]/applications/[applicationId]` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/communities/[communityId]/archive` | POST | POST |
 | `/api/workspaces/[tenantId]/communities/[communityId]/catalog` | PUT | PUT |
 | `/api/workspaces/[tenantId]/communities/[communityId]/catalog/[itemId]` | PUT, DELETE | PUT, DELETE |
 | `/api/workspaces/[tenantId]/communities/[communityId]/categories` | GET, POST | GET, POST |
@@ -628,6 +630,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/jobs/[jobId]/replay` | POST | POST |
 | `/api/workspaces/[tenantId]/leave` | POST | — |
 | `/api/workspaces/[tenantId]/link-in-bio` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/link-in-bio/articles` | GET | GET |
 | `/api/workspaces/[tenantId]/link-in-bio/banner/cover` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/link-in-bio/banner/cover/uploads` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/banner/cover/uploads/[fileId]/confirm` | POST | POST |

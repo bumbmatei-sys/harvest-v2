@@ -285,7 +285,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
       <Button asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("connectAccount")}</SettingsLink></Button>
     </div>
   </div>);
-  if (data.connections.length === 0) return frame(<EmptyState icon={ShieldAlert} title={t("noAccounts")} solid action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("goToAccounts")}</SettingsLink></Button>} />);
+  if (data.connections.length === 0) return frame(<EmptyState illustration="emptyConnect" icon={ShieldAlert} title={t("noAccounts")} solid action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("goToAccounts")}</SettingsLink></Button>} />);
 
   const typeSupported = (type: ComposerState["type"]) => data.connections.some((connection) => connection.availability === "available" && connection.capabilities.postTypes[type] !== "unavailable");
   const off = blocked || busy !== "";

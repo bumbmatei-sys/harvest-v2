@@ -19,10 +19,10 @@ export const churchInquiryAction = z.strictObject({ action: z.enum(["accept", "d
 /** `expired`: 30 days without an answer; shown as "No answer". */
 export type InquiryStatus = "sent" | "accepted" | "declined" | "withdrawn" | "expired";
 type Detail = { role: string; message: string; startsOn: string | null; endsOn: string | null; online: boolean; place: string; travel: "" | (typeof travelTerms)[number]; pay: "" | (typeof payTerms)[number]; status: InquiryStatus; reply: string; createdAt: string };
-export type SentInvitation = Detail & { id: string; ministerId: string; name: string | null };
+export type SentInvitation = Detail & { id: string; ministerId: string; name: string | null; /** Set after a no, while the same one cannot be sent again. */ againFrom: string | null };
 export type ReceivedInvitation = Detail & { id: string; name: string; reported: boolean };
 export type ChurchInquiry = { id: string; name: string; email: string | null; purpose: "contact" | "visit"; visitOn: string | null; message: string; status: InquiryStatus; reply: string; createdAt: string };
 export type MyInquiries = { received: ReceivedInvitation[]; sent: SentRequest[] };
 export type SentRequest = { id: string; ministryId: string; purpose: "contact" | "visit"; visitOn: string | null; message: string; status: InquiryStatus; reply: string; createdAt: string };
 /** For an invitation, `unavailable` covers both "takes no invitations" and "has blocked you", so a block is never announced. A blocked person writing a church gets 404, as for any church that cannot receive. */
-export type SendOutcome = "sent" | "pending" | "unavailable";
+export type SendOutcome = "sent" | "pending" | "unavailable" | "wait";

@@ -59,3 +59,30 @@ test("a project with no files offers Add a file, which uploads, links and picks 
   await expect(report.getByRole("checkbox", { name: "attendance.txt" })).toBeChecked({ timeout: 60_000 });
   await page.screenshot({ path: `${dir}/u07-report-file-added-390.png` });
 });
+
+test("a finished report shows every count and each currency's pledges apart", async ({ page }) => {
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await signIn(page);
+  const headers = { origin };
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const project = (await (await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { ...headers, "idempotency-key": randomUUID() }, data: { name: "Harvest week", type: "conference" } })).json()).id as string;
+  // The counting is proven in tests/integration/campaign-report.test.ts; here a kept report is put in whole, to see every line on the screen.
+  const figures = { tasks: { done: 12, total: 14 }, milestones: { reached: 3, total: 4 }, events: 3, team: 18, followUp: { opened: 24, connected: 11 }, budget: null,
+    scans: 310, responses: 46, registrations: 128, attendance: 96, invited: 22, joined: 17 };
+  await database(async (admin) => {
+    const report = randomUUID();
+    await admin.query("insert into campaign_reports (tenant_id, id, campaign_id, version, status, summary, figures, finished_at) values ($1,$2,$3,1,'finished','Three evenings, all held.',$4,now())", [tenant, report, project, JSON.stringify(figures)]);
+    await admin.query("insert into campaign_report_money (tenant_id, report_id, currency, raised_cents, pledged_cents) values ($1,$2,'EUR',420000,150000), ($1,$2,'USD',0,90000)", [tenant, report]);
+  });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 1600 : 1200 });
+    await page.goto(`/workspaces/${tenant}/campaigns/${project}?tab=report`);
+    const report = page.locator('[data-report-finished="1"]');
+    for (const value of ["310", "46", "128", "96", "22", "17"]) await expect(report.getByText(value, { exact: true }).first()).toBeVisible();
+    await expect(report).toContainText("€1,500");
+    await expect(report).toContainText("$900");
+    await settleForAxe(page);
+    await page.screenshot({ path: `${dir}/u07-report-counts-${width}.png`, fullPage: true });
+  }
+});

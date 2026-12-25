@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chats-view.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { DockCreate } from "@/components/communities/phone/dock-create";
 
 import { useEffect, useRef, useState } from "react";
 import { MoreVertical, Plus, Users, Volume2 } from "lucide-react";
@@ -9,7 +10,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePolling } from "@/hooks/use-polling";
 import { channelInput, channelMutes } from "@/lib/chat";
@@ -268,8 +268,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
       {adminError && !sheet && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{adminError}</AlertDescription></Alert>}
       <PhoneChannels channels={ordered} previews={previews} onSelect={select} onMarkAllRead={() => void markAllRead()} manage={manage} />
       <div className="flex min-h-0 flex-1 flex-col max-lg:hidden">{ordered.length || manage ? list : <p className="px-4 pt-4 text-sm text-muted-foreground">{t("noChannels")}</p>}</div>
-      {manage && <PhoneRoundButton data-scroll-chrome="bottom" dock label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""
-        className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+      {manage && !thread && <DockCreate label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""><Plus aria-hidden="true" /></DockCreate>}
     </section>
     <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", thread ? "flex" : "hidden")} data-cp-room="">
       {channel && <ChatHeader channel={channel} onBack={backToChannels} backHidden="lg:hidden" onInfo={() => setInfoOpen(true)} headingRef={paneHeading} nameRef={nameButton}

@@ -24,12 +24,12 @@ export function PersonAvatars({ names, max = 3 }: { names: (string | null)[]; ma
 }
 
 /** One person row: initials avatar, the name (or "Volunteer"), and an optional trailing control. */
-export function PersonRow({ name, you = false, children }: { name: string | null; you?: boolean; children?: React.ReactNode }) {
+export function PersonRow({ name, you = false, mark, note, children }: { name: string | null; you?: boolean; /** In the circle in place of initials, for a row that names nobody. */ mark?: React.ReactNode; /** A second line under the name, wrapped in full. */ note?: React.ReactNode; children?: React.ReactNode }) {
   const t = useTranslations("Volunteers");
   return <div className="flex min-h-11 items-center justify-between gap-3 py-1.5">
     <div className="flex min-w-0 items-center gap-3">
-      <Avatar className="border"><AvatarFallback className="text-xs">{initials(name)}</AvatarFallback></Avatar>
-      <span className="truncate text-sm font-medium">{name ?? t("volunteer")}{you && <span className="ms-1.5 font-normal text-muted-foreground">{t("youTag")}</span>}</span>
+      <Avatar className="border"><AvatarFallback className="text-xs">{mark ?? initials(name)}</AvatarFallback></Avatar>
+      <span className="min-w-0"><span className="block truncate text-sm font-medium">{name ?? t("volunteer")}{you && <span className="ms-1.5 font-normal text-muted-foreground">{t("youTag")}</span>}</span>{note}</span>
     </div>
     {children}
   </div>;

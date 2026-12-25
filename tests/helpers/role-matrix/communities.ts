@@ -66,6 +66,14 @@ export const communityCases = areaCases<Records>("/communities", [
       return { params: { communityId: row.id }, body: { version: row.version, published: false } };
     },
   },
+  {
+    path: root + "/archive", method: "POST", staff: ["owner"], denied: 403, tables: communityTables,
+    prepare: async ({ admin, db, people }) => {
+      const row = await createCommunity(db, people.owner, people.tenant, { name: local, slug: slug() });
+      await admin.query("UPDATE communities SET status = 'published' WHERE id = $1", [row.id]);
+      return { params: { communityId: row.id }, body: { archived: true } };
+    },
+  },
   { path: root + "/categories", method: "GET", ...read, prepare: own, foreign: otherCommunity, verify: showsLocal },
   {
     path: root + "/categories", method: "POST", ...manage, tables: [communityCategories],

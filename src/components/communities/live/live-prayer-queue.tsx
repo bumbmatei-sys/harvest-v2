@@ -81,7 +81,7 @@ export function LivePrayerQueue({ slug, eventId, onCount }: { slug: string; even
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <DataTable label={t("title")} columns={columns} rows={tableRows} state={state === "error" ? "error" : rows === null ? "loading" : "ready"} loadingLabel={t("loading")}
       error={<Alert variant="destructive"><AlertDescription>{t("failed")}</AlertDescription></Alert>}
-      empty={<EmptyState icon={HeartHandshake} title={t("empty")} />}
+      empty={<EmptyState illustration="emptyPrayer" icon={HeartHandshake} title={t("empty")} />}
       pagination={next ? <Button variant="outline" className="min-h-11" onClick={() => void load(next)}>{t("more")}</Button> : undefined} />
   </div>;
 }

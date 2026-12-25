@@ -92,6 +92,7 @@ export const workspaceMiscCases = areaCases<Records>("", [
   // Link in bio.
   row("/link-in-bio", "GET", p("bio:manage", 403), 200),
   row("/link-in-bio/choices", "GET", p("bio:manage", 403), 200),
+  row("/link-in-bio/articles", "GET", p("bio:manage", 403), 200),
   row("/link-in-bio/handle", "GET", p("bio:manage", 403), 200),
   row("/link-in-bio/messages", "GET", p("bio:manage", 403), 200),
   row("/link-in-bio/messages/[messageId]", "DELETE", p("bio:manage", 403), 404, undefined, [bioMessages, bioPages]),

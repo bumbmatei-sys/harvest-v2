@@ -8,6 +8,7 @@ import { can } from "../lib/permissions";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { ministryTimeZone } from "./ministry-time-zone";
 
 // HC-13 server side. A follow-up case references a verified, associated CRM contact; it holds ids, a state and timestamps only. Reads
 // run under the database policy (owner/admin: every case; the assigned member: their own open cases) and writes only through the
@@ -67,7 +68,7 @@ const fromJson = (json: Json): FollowUpCase => ({ ...json, createdAt: new Date(j
  * One bounded page, oldest first (default 50, at most 200, keyset on created time then id). Owners/admins see every case in the ministry;
  * a member sees only open cases assigned to them (the database policy decides, not this query). No total is ever returned.
  */
-export async function listFollowUpCases(db: Database, userId: string, workspace: string, pageInput: { limit?: number; cursor?: string; state?: FollowUpCaseState; campaignId?: string } = {}) {
+export async function listFollowUpCases(db: Database, userId: string, workspace: string, pageInput: { limit?: number; cursor?: string; state?: FollowUpCaseState; view?: "new" | "mine" | "done"; q?: string; campaignId?: string } = {}) {
   const page = followUpPageInput.parse(pageInput), tenant = uuidInput.parse(workspace);
   const limit = Math.min(page.limit ?? FOLLOW_UP_PAGE_DEFAULT, FOLLOW_UP_PAGE_MAX), after = page.cursor !== undefined ? decodeCursor(page.cursor) : null;
   if (page.campaignId) {
@@ -80,9 +81,15 @@ export async function listFollowUpCases(db: Database, userId: string, workspace:
       return { items: items.map((item) => fromJson(Object.fromEntries(Object.entries(item).filter(([key]) => key !== "cursorKey")) as Json)), nextCursor: rows.length > limit && last ? encodeCursor(last.cursorKey, last.id) : null };
     }).catch(followUpError);
   }
-  return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
+  return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId, _role, access) => {
+    // Someone who may not open people is told nothing about their names, not even whether one matches.
+    if (page.q && !can(access, "contacts:read")) return { items: [], nextCursor: null };
+    const name = page.q ? `%${page.q.replace(/[\\%_]/g, "\\$&")}%` : null;
     const result = await tx.execute(sql`select ${columns}, created_at::text as cursor_key from public.followup_cases
       where tenant_id = ${tenantId}::uuid ${page.state ? sql`and state = ${page.state}` : sql``}
+      ${page.view === "new" ? sql`and state in ('requested', 'awaiting_assignment')` : page.view === "done" ? sql`and state in ('connected', 'closed')`
+        : page.view === "mine" ? sql`and assignee_id = ${userId} and state not in ('closed', 'withdrawn')` : sql``}
+      ${name ? sql`and contact_id in (select c.id from public.contacts c where c.tenant_id = ${tenantId}::uuid and c.erased_at is null and c.name ilike ${name})` : sql``}
       ${after ? sql`and (created_at, id) > (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
       order by created_at, id limit ${limit + 1}`);
     const rows = result.rows as (Row & { cursor_key: string })[], items = rows.slice(0, limit), last = items.at(-1);
@@ -138,6 +145,11 @@ export async function followUpContactNames(db: Database, userId: string, workspa
   }).catch(followUpError);
 }
 
+/** The ministry's time zone, so follow-up times are worded where the ministry is. */
+export async function followUpTimeZone(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "followup:work", (tx, tenantId) => ministryTimeZone(tx, tenantId)).catch(followUpError);
+}
+
 /** The plans of cases the caller has just read (0352), by id. The read policy decides which of them answer. */
 export async function followUpPlans(db: Database, userId: string, workspace: string, caseIds: string[]): Promise<Map<string, FollowUpPlanned>> {
   if (!caseIds.length) return new Map();
@@ -154,7 +166,9 @@ export async function planFollowUpCase(db: Database, userId: string, workspace: 
   const id = uuidInput.parse(caseId), tenant = uuidInput.parse(workspace), data = followUpPlanInput.parse(input);
   return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
     await tx.execute(sql`select public.followup_plan_case(${tenantId}::uuid, ${id}::uuid, ${data.dueOn}::date, ${data.nextAction}::text, ${data.version}::integer)`);
-    return { dueOn: data.dueOn, nextAction: data.nextAction };
+    // Saving moves the case's version: the next save from the same screen sends this one.
+    const { rows } = await tx.execute<{ version: number }>(sql`select version from public.followup_cases where tenant_id = ${tenantId}::uuid and id = ${id}::uuid`);
+    return { dueOn: data.dueOn, nextAction: data.nextAction, version: rows[0]!.version };
   }).catch(followUpError);
 }
 

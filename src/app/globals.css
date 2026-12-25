@@ -396,6 +396,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   html[data-chrome-hidden] [data-community-bar] { transform: translateY(calc(100% + 0.5rem)); opacity: 0; pointer-events: none; }
   /* The app dock (R1) has no pill row to keep: the whole dock slides off the bottom. */
   html[data-chrome-hidden] [data-app-dock] { transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom))); }
+  /* The community's bar is the same dock: it leaves whole, and its + with it. */
+  html[data-chrome-hidden] :is([data-community-phone-bar], [data-dock-create]) { transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom))); }
   html[data-chrome-hidden] [data-phone-tabs-slot] { transform: translateY(calc(1.25rem + env(safe-area-inset-bottom))); opacity: 0; pointer-events: none; }
   html[data-chrome-hidden] [data-scroll-chrome="top"] { transform: translateY(calc(-100% - 1rem - env(safe-area-inset-top))); opacity: 0; pointer-events: none; }
 }

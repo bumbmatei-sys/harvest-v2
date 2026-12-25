@@ -55,7 +55,7 @@ export function SavedVerses() {
       {items && <p className="text-sm text-muted-foreground" data-saved-count="">{t("savedCount", { count: items.length })}</p>}
     </div>
     {failed ? <BibleLoadError onRetry={() => { setFailed(false); setAttempt((value) => value + 1); }} />
-      : items && !any ? <EmptyState icon={Bookmark} headingLevel={2} title={t("savedEmpty")}
+      : items && !any ? <EmptyState illustration="emptySaved" icon={Bookmark} headingLevel={2} title={t("savedEmpty")}
       action={<Button asChild className="min-h-11"><Link href="/bible" prefetch={false}>{t("openReader")}</Link></Button>} />
       : <>
         <div className="max-lg:hidden"><VerseSearch label={t("searchSaved")} value={query} onChange={setQuery} /></div>

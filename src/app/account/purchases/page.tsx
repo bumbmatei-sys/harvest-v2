@@ -35,7 +35,7 @@ export default async function MyPurchases() {
   return <AccountScreen slot="purchases" wide title={t("purchasesTitle")} backHref="/account/welcome">
     <div className="space-y-6" data-slot="my-purchases-page">
       {rows.length === 0
-        ? <EmptyState icon={Receipt} illustration="emptyCourses" title={t("noPurchases")} headingLevel={2}
+        ? <EmptyState icon={Receipt} illustration="emptyPurchases" title={t("noPurchases")} headingLevel={2}
           action={<Button asChild className="min-h-11"><Link href="/discover">{c("explore")}</Link></Button>} />
         : <>
           <div className="lg:hidden"><PhoneItemList label={learning("purchasedLabel")} items={rows} /></div>

@@ -28,7 +28,11 @@ export const followUpTransitionTargets = ["awaiting_assignment", "attempted", "n
 
 export const FOLLOW_UP_PAGE_DEFAULT = 50, FOLLOW_UP_PAGE_MAX = 200;
 export const followUpPageInput = z.object({ limit: z.number().int().min(1).optional(), cursor: z.string().max(200).optional(),
-  state: z.enum(followUpCaseStates).optional(), campaignId: z.uuid().optional() }).strict();
+  state: z.enum(followUpCaseStates).optional(),
+  /** The list's chips: nobody yet, the caller's own, or finished. */
+  view: z.enum(["new", "mine", "done"]).optional(),
+  /** A part of the person's name, searched among those the caller may open. Not used with a campaign. */
+  q: z.string().trim().min(1).max(100).optional(), campaignId: z.uuid().optional() }).strict();
 /** CW-11 dashboard groups: counts only, never names. */
 export type CampaignFollowUpCounts = { waiting: number; assigned: number; connected: number; closed: number };
 export const campaignFollowUpTeamInput = z.object({ userId: z.string().min(1).max(200), member: z.boolean() }).strict();

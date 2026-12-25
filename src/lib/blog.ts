@@ -125,7 +125,7 @@ export type BlogPostView = Omit<BlogCard, "excerpt"> & { excerpt: string; /** Th
   /** The public fundraiser of a project the article is linked to. */ closing: { slug: string; title: string; description: string | null } | null };
 export type BlogFeedItem = { slug: string; title: string; excerpt: string; publishedAt: string; updatedAt: string; body: DocContent };
 /** One published post for the link-in-bio "blog" block. */
-export type BlogLatestPost = { handle: string; slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; path: string };
+export type BlogLatestPost = { handle: string; slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; path: string; readingMinutes: number };
 
 // ---- RSS 2.0 --------------------------------------------------------------------------------------------------------------------------------------------
 const xml = (value: string) => value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f￾￿]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");

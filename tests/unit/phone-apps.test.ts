@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveUnifiedPhoneNavigation } from "../../src/lib/unified-navigation";
 import { resolveCompactPhone } from "../../src/lib/compact-phone-navigation";
-import { phoneAppPresentation, appsFromGroups, closedPersonalApps, defaultFavorites, ministryAppIds, ministryToolIds, personalAppIds, personalApps, type PersonalAppGates } from "../../src/lib/phone-apps";
+import { phoneAppPresentation, appsFromGroups, closedPersonalApps, defaultFavorites, ministryAppIds, ministryToolIds, personalAppIds, personalApps, personalExtraApps, type PersonalAppGates } from "../../src/lib/phone-apps";
 import { resolveFreePhoneNavigation, type NavFeature } from "../../src/lib/navigation";
 
 const features: NavFeature[] = ["communities", "catalog", "events", "social", "office", "newsletter", "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising", "churchReferrals"];
@@ -86,5 +86,13 @@ describe("personal dock and grid", () => {
   });
   it("sends a visitor to sign in before My communities", () => {
     expect(personal("/discover", open, false).apps.find((app) => app.id === "communities")?.href).toBe(`/sign-in?next=${encodeURIComponent("/account/communities")}`);
+  });
+});
+
+describe("Serving in the personal dock", () => {
+  const gates = { connect: true, churches: true, saved: true, communities: true, tools: true };
+  it("is the open tool while its screen is open, with no tile in the grid, and is absent elsewhere", () => {
+    expect(personalExtraApps("/account/serving", gates).find((app) => app.id === "serving")).toMatchObject({ active: true, offGrid: true, pinnable: false, href: "/account/serving" });
+    expect(personalExtraApps("/account/prayer", gates).find((app) => app.id === "serving")).toBeUndefined();
   });
 });

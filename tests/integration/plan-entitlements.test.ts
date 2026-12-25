@@ -5,8 +5,8 @@ import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createContact, listContacts } from "../../src/server/contacts";
-import { saveEvent, transitionEvent } from "../../src/server/events";
-import { createCommunity, grantCommunityAccess } from "../../src/server/communities";
+import { repeatEvent, saveEvent, transitionEvent, transitionEventSeries } from "../../src/server/events";
+import { archiveCommunity, createCommunity, grantCommunityAccess } from "../../src/server/communities";
 import { changeMinistryPlan, checkCapacity, getMinistryUsage, ministryPlan, requireFeature } from "../../src/server/plans";
 import { withTenant } from "../../src/server/tenancy";
 import { planLimit, meterIds, type MeterId } from "../../src/lib/plan-catalog";
@@ -21,7 +21,7 @@ const previousSwitch = process.env.HARVEST_PLAN_ENFORCEMENT;
 beforeAll(async () => {
   process.env.HARVEST_PLAN_ENFORCEMENT = "enforced";
   fixture = await testDatabase();
-  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "owner-b", "outsider", "extra", "owner-c", "owner-d", "owner-limits"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "owner-b", "outsider", "extra", "owner-c", "owner-d", "owner-limits", "owner-e"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Plan A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Plan B")).tenantId;
   // Free has one seat (the owner), so the admin is added as a member here and promoted once the ministry is on Starter.
@@ -197,6 +197,26 @@ describe("publishing an event is the active-events capacity event", () => {
     });
     await transitionEvent(fixture.db, "owner-c", tenantC, first, { action: "cancel", version: published.version });
     await expect(transitionEvent(fixture.db, "owner-c", tenantC, second, { action: "publish", version: savedSecond.event.version })).resolves.toMatchObject({ status: "published" });
+  });
+});
+
+describe("what the counts leave out", () => {
+  it("counts a repeating event once and an archived community not at all", async () => {
+    const tenantE = (await createWorkspace(fixture.db, "owner-e", "Plan E")).tenantId, id = randomUUID();
+    const saved = await saveEvent(fixture.db, "owner-e", tenantE, id, { timeZone: "UTC", startsAt: "2027-01-10T10:00:00Z", endsAt: "2027-01-10T11:00:00Z", title: "Synthetic weekly", version: 0 });
+    if (saved.outcome !== "ok") throw new Error("the synthetic event was not saved");
+    await repeatEvent(fixture.db, "owner-e", tenantE, id, { version: saved.event.version, frequency: "weekly", until: "2027-01-31" });
+    const draft = (await fixture.admin.query("select version from events where id = $1", [id])).rows[0];
+    await transitionEventSeries(fixture.db, "owner-e", tenantE, id, { action: "publish", version: draft.version });
+    expect((await fixture.admin.query("select count(*)::int as n from events where tenant_id = $1 and status = 'published'", [tenantE])).rows[0].n).toBe(4);
+    const used = async (meter: "activeEvents" | "communities") => (await getMinistryUsage(fixture.db, "owner-e", tenantE)).meters[meter].used;
+    expect(await used("activeEvents")).toBe(1);
+
+    const community = await createCommunity(fixture.db, "owner-e", tenantE, { name: "Synthetic circle", slug: `plan-${randomUUID().slice(0, 8)}` });
+    expect(await used("communities")).toBe(1);
+    await fixture.admin.query("update communities set status = 'published' where id = $1", [community.id]);
+    await archiveCommunity(fixture.db, "owner-e", tenantE, community.id, { archived: true });
+    expect(await used("communities")).toBe(0);
   });
 });
 

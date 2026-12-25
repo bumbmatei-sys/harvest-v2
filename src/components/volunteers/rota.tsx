@@ -99,7 +99,7 @@ export function RotaView({ context, days, view, from, filtered, onClearSearch, o
 
   const empty = filtered
     ? <EmptyState icon={Search} title={t("noMatches")} size="compact" action={<Button variant="outline" onClick={onClearSearch}>{t("clearSearch")}</Button>} />
-    : <EmptyState icon={CalendarDays} title={t("emptyRota")} size="compact" action={onCreate ? <Button onClick={onCreate}>{t("newShift")}</Button> : undefined} />;
+    : <EmptyState illustration="emptyServing" icon={CalendarDays} title={t("emptyRota")} action={onCreate ? <Button onClick={onCreate}>{t("newShift")}</Button> : undefined} />;
 
   return <div className="space-y-4">
     {mineRows.length > 0 && <section aria-label={t("mine.title")} className="space-y-2" data-my-shifts="">

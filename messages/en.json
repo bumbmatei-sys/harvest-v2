@@ -1303,7 +1303,10 @@
     "eventAlreadyEnded": "This event has already ended. Change the date to publish it.",
     "servingInviteLimited": "Too many invitations today. Try again tomorrow.",
     "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
-    "blogNamesQuestion": "Say whether this names or shows someone who did not agree"
+    "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
+    "ministryClosing": "This ministry is closing.",
+    "communityArchived": "This community is archived.",
+    "inviteAgainLater": "This invitation cannot be sent again yet."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -3745,7 +3748,8 @@
     "memberCount": "{count, plural, one {# member} other {# members}}",
     "newCommunity": "New community",
     "phoneCount": "{count, plural, one {# community} other {# communities}}",
-    "noMatches": "No communities match"
+    "noMatches": "No communities match",
+    "emptyActive": "No active communities"
   },
   "CreateCommunityDialog": {
     "open": "New community",
@@ -4005,7 +4009,8 @@
     "discardTitle": "Discard what you typed?",
     "discardBody": "It could not be saved.",
     "discard": "Discard",
-    "keepEditing": "Keep editing"
+    "keepEditing": "Keep editing",
+    "archive": "Archive"
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -4125,7 +4130,8 @@
     "removeNamed": "Remove {name} from your list",
     "decline": "Decline",
     "declineNamed": "Decline the invitation to {name}",
-    "accept": "Accept"
+    "accept": "Accept",
+    "archived": "Archived"
   },
   "CommunityInvites": {
     "invite": "Invite people",
@@ -4849,7 +4855,8 @@
     "actionsFor": "Actions for {name}",
     "drag": "Drag {name}",
     "everyone": "Everyone",
-    "people": "{count, plural, one {# person} other {# people}}"
+    "people": "{count, plural, one {# person} other {# people}}",
+    "archivedPosting": "This community is archived."
   },
   "CommunityDm": {
     "formerMember": "Former member",
@@ -4920,7 +4927,8 @@
     "sayHiTo": "Say hi to {name}",
     "seeEveryone": "See everyone",
     "you": "You",
-    "cpMeta": "{name} · {time}"
+    "cpMeta": "{name} · {time}",
+    "readOnlyArchived": "This community is archived. You can still read this conversation."
   },
   "Report": {
     "action": "Report",
@@ -5152,7 +5160,8 @@
       "announcement": "{name} posted an announcement",
       "chatMention": "{name} mentioned you in chat",
       "chatReply": "{name} replied in a chat thread",
-      "dm": "You have private messages"
+      "dm": "You have private messages",
+      "archived": "This community is archived"
     },
     "inApp": "In the app",
     "activeSummary": "{active} of {count} are on",
@@ -5276,7 +5285,7 @@
     "consentTitle": "Follow-up consent",
     "consentChannel": "Follow-up: {channel}",
     "events": {
-      "opened": "Case opened",
+      "opened": "Asked for follow-up",
       "assigned": "Assigned to {name}",
       "state": "State changed"
     },
@@ -5345,7 +5354,77 @@
         "no": "No",
         "withdrawn": "Withdrawn",
         "unavailable": "No longer available"
-      }
+      },
+      "hint": "A community, course or reading plan"
+    },
+    "views": {
+      "new": "New",
+      "mine": "Mine",
+      "done": "Done"
+    },
+    "badges": {
+      "needsSomeone": "Needs someone",
+      "assigned": "Assigned",
+      "called": "Called",
+      "noAnswer": "Called, no answer",
+      "connected": "Connected",
+      "closed": "Closed",
+      "withdrawn": "Withdrawn"
+    },
+    "request": "Follow-up request",
+    "nobodyYet": "Nobody yet",
+    "allStates": "All states",
+    "searchPeople": "Search people",
+    "noMatch": "Nobody by that name",
+    "more": "More",
+    "steps": {
+      "asked": "Asked",
+      "assigned": "Assigned",
+      "called": "Called",
+      "connected": "Connected"
+    },
+    "askedOn": "Asked on {date}",
+    "looksAfter": "Looks after this",
+    "soFar": "So far",
+    "notReached": "Not reached",
+    "closeWithout": "Close without contact",
+    "mayBe": {
+      "sms": "May be texted",
+      "email": "May be emailed",
+      "social": "May be messaged",
+      "any": "May be contacted"
+    },
+    "allowedOn": "Allowed on {date}",
+    "noPermission": "No permission to contact",
+    "noPermissionHint": "Record it when they say yes",
+    "openPerson": "Open person",
+    "justNow": "Just now",
+    "done": "Done",
+    "todayAt": "Today, {time}",
+    "yesterdayAt": "Yesterday, {time}",
+    "sinceDate": "Since {date}",
+    "notAskedYet": "Not asked yet",
+    "channels": {
+      "email": "Email",
+      "sms": "Text message",
+      "social": "Message"
+    },
+    "permission": {
+      "allowed": "Allowed",
+      "notAllowed": "Not allowed",
+      "notAsked": "Not asked"
+    },
+    "contactedBy": "May be contacted by",
+    "followUpTask": "Add a follow-up task",
+    "so": {
+      "requested": "Asked for follow-up",
+      "awaiting_assignment": "Waiting for someone",
+      "assigned": "Assigned",
+      "attempted": "Called",
+      "no_response": "Called, no answer",
+      "connected": "Connected",
+      "closed": "Closed",
+      "withdrawn": "Withdrawn"
     }
   },
   "CommunityScreens": {
@@ -5437,13 +5516,43 @@
     "createCommunity": "Create community",
     "members_count": "{count, plural, one {# member} other {# members}}"
   },
+  "MyRegistration": {
+    "back": "Back",
+    "going": "You’re going",
+    "maybe": "You answered maybe",
+    "waiting": "You’re on the waiting list",
+    "cancelled": "Cancelled",
+    "atDoor": "Show this at the door",
+    "passFailed": "Your code is not available right now.",
+    "passQr": "Check-in code for {title}",
+    "online": "Online",
+    "onlineOnlyGoing": "The link is only for people who are going",
+    "reminder": "Reminder",
+    "daysBefore": "{count, plural, one {# day before} other {# days before}}",
+    "hoursBefore": "{count, plural, one {# hour before} other {# hours before}}",
+    "minutesBefore": "{count, plural, one {# minute before} other {# minutes before}}",
+    "calendar": "Calendar",
+    "change": "Change answer"
+  },
   "PublicEvent": {
     "free": "Free",
     "noDate": "Date to come",
     "hours": "{from} to {to}",
     "addToCalendar": "Add to calendar",
     "directions": "Directions",
-    "otherDates": "Other dates"
+    "directionsTo": "{place}, directions",
+    "otherDates": "Other dates",
+    "join": "Join online",
+    "joinAt": "The link opens {time}",
+    "cancelled": "Cancelled",
+    "from": "From {name}",
+    "seeOthers": "See other events",
+    "days": "{from} to {to}",
+    "starts": "Starts {day} at {time}",
+    "youGoing": "You’re going",
+    "youNotGoing": "You’re not going",
+    "change": "Change",
+    "onlineOnlyGoing": "The link is only for people who are going"
   },
   "Events": {
     "duplicate": "Duplicate",
@@ -5478,7 +5587,7 @@
       "going": "Going",
       "maybe": "Maybe",
       "not_going": "Not going",
-      "waitlisted": "On the waitlist"
+      "waitlisted": "On the waiting list"
     },
     "full": "Full",
     "seatsLeft": "{count, plural, one {# seat left} other {# seats left}}",
@@ -5489,9 +5598,9 @@
     "yourResponse": "Your response",
     "going": "Going",
     "notGoing": "Not going",
-    "joinWaitlist": "Join waitlist",
+    "joinWaitlist": "Join waiting list",
     "claimSeat": "Claim seat",
-    "leaveWaitlist": "Leave waitlist",
+    "leaveWaitlist": "Leave waiting list",
     "waitlistWaiting": "You will be able to claim a seat when one opens.",
     "addToCalendar": "Add to calendar",
     "joinOnline": "Join online",
@@ -5505,7 +5614,7 @@
       "going": "You are going.",
       "maybe": "Saved.",
       "not_going": "You are not going.",
-      "waitlisted": "You are on the waitlist."
+      "waitlisted": "You are on the waiting list."
     },
     "steps": {
       "details": "Details",
@@ -5538,6 +5647,7 @@
     "keepEvent": "Keep event",
     "cancelTitle": "Cancel this event?",
     "cancelBody": "Members who responded will see it as cancelled.",
+    "cancelMessage": "Message to guests (optional)",
     "saveDraft": "Save",
     "saving": "Saving",
     "savedNotice": "Saved.",
@@ -7082,7 +7192,7 @@
     "locationOptional": "Location (optional)",
     "rsvp": {
       "maybe": "Maybe",
-      "waitlisted": "Waitlisted"
+      "waitlisted": "Waiting list"
     }
   },
   "SettingsScreens": {
@@ -8306,6 +8416,34 @@
       "noData": "No posts or follower changes were recorded. Try a longer range."
     }
   },
+  "FormAnswers": {
+    "pageTitle": "Answers",
+    "submittedColumn": "Submitted (UTC)",
+    "personColumn": "Person",
+    "count": "{count, plural, one {# answer} other {# answers}}",
+    "backToForm": "Back to the form",
+    "backToAnswers": "All answers",
+    "export": "Download answers",
+    "search": "Search answers",
+    "show": "Show",
+    "all": "All",
+    "week": "This week",
+    "noMatch": "No answers match",
+    "empty": "No answers yet",
+    "removed": "Removed person",
+    "older": "Older answers",
+    "newest": "Newest answers",
+    "minutes": "{count}m",
+    "hours": "{count}h",
+    "today": "Today, {time}",
+    "yes": "Yes",
+    "no": "No",
+    "since": "In People since {date}",
+    "sinceToday": "In People since today",
+    "followUp": "Follow up",
+    "followUpHint": "Give it to someone",
+    "keptUntil": "Kept until {date}"
+  },
   "CrmForms": {
     "phone": {
       "more": "More actions",
@@ -8347,6 +8485,7 @@
       "created": "Newest first"
     },
     "row": {
+      "answers": "Answers",
       "open": "Open",
       "duplicate": "Duplicate",
       "favorite": "Add {title} to favorites",
@@ -11476,7 +11615,20 @@
       "giveTiles": "Tiles",
       "giveShow": "Show",
       "giveHeading": "Title",
-      "giveDone": "Done"
+      "giveDone": "Done",
+      "articles": "Articles",
+      "articleWhich": "Which articles",
+      "articleLatest": "Latest 3",
+      "articleChoose": "Choose",
+      "articlePick": "Choose articles",
+      "articleCount": "{count} of {max}",
+      "articleSeeAll": "Show “See all”",
+      "articleSearch": "Search articles",
+      "articleNew": "New article",
+      "articleAdd": "{count, plural, =0 {Done} one {Add # article} other {Add # articles}}",
+      "articleDrag": "Move {title}",
+      "articleRemove": "Remove {title}",
+      "articleGone": "No longer published"
     },
     "design": {
       "heading": "Design",
@@ -11631,7 +11783,10 @@
       "give": "Give",
       "madeWith": "Made with Harvest",
       "follow": "Follow",
-      "getDirections": "Get directions"
+      "getDirections": "Get directions",
+      "articlesLabel": "Articles",
+      "seeAll": "See all",
+      "readingTime": "{count} min"
     },
     "mode": {
       "unavailable": "Your page is not available in this environment."
@@ -14790,7 +14945,8 @@
       "copied": "Copied",
       "copyFailed": "Could not copy",
       "done": "Done",
-      "memberChosen": "Member"
+      "memberChosen": "Member",
+      "againFrom": "You can ask again from {date}"
     }
   },
   "MapPin": {
@@ -14999,7 +15155,8 @@
       "honorarium": "Honorarium",
       "paid": "Paid",
       "discuss": "Pay to discuss"
-    }
+    },
+    "againFrom": "You can ask again from {date}"
   },
   "Ministers": {
     "title": "Ministers",
@@ -15536,7 +15693,9 @@
       "linkCopied": "Link copied",
       "copyFailed": "Could not copy the link.",
       "give": "Give",
-      "writerMinutes": "{writer}, {minutes}"
+      "writerMinutes": "{writer}, {minutes}",
+      "articles": "Articles",
+      "back": "Back"
     },
     "planner": {
       "article": "Article",
@@ -15631,7 +15790,7 @@
     "untitled": "Untitled note",
     "own": "Your notes",
     "lessonLine": "Lesson · {course}",
-    "emptyOwnDescription": "Write one with +. Notes you take on lessons appear here too.",
+    "emptyOwnDescription": "Notes you take on lessons appear here too.",
     "folderFailed": "The folder could not be changed. Try again.",
     "deleteFolder": "Delete folder",
     "deleteFolderTitle": "Delete this folder?",
@@ -16181,6 +16340,8 @@
       "declined": "Referral declined",
       "withdrawn": "Referral withdrawn",
       "live_reminder": "Starting soon",
+      "event_cancelled": "Cancelled",
+      "event_seat_free": "A seat is free",
       "task_made": "Made automatically"
     },
     "kindSettings": {
@@ -16661,7 +16822,9 @@
     "listings": "Your listings",
     "created": "Created",
     "purchased": "Purchased",
-    "joined": "Joined"
+    "joined": "Joined",
+    "archived": "Archived",
+    "active": "Active"
   },
   "CheckIn": {
     "tabsLabel": "Roster view",
@@ -17269,8 +17432,6 @@
     },
     "keepsUntil": "Kept until",
     "privateNote": "Names, contact details and answers stay private.",
-    "followUpCount": "{count, plural, one {# case} other {# cases}}",
-    "followUpCountMore": "{count}+ cases",
     "searchCampaigns": "Search projects",
     "newCampaign": "New project",
     "campaignName": "Project name",
@@ -17960,7 +18121,10 @@
       "activityUnread": "{count, plural, one {# new} other {# new}}",
       "profile": "Member profile",
       "moderation": "Moderation",
-      "toReview": "{count} to review"
+      "toReview": "{count} to review",
+      "classroom": "Classroom",
+      "live": "Live",
+      "points": "Points"
     },
     "notifyOn": "Announcements and replies",
     "notifyOff": "Off",
@@ -18049,8 +18213,8 @@
       "viewDetails": "View details",
       "rsvp": "RSVP",
       "goingButton": "Going",
-      "waitlistedButton": "On the waitlist",
-      "joinWaitlist": "Join waitlist",
+      "waitlistedButton": "On the waiting list",
+      "joinWaitlist": "Join waiting list",
       "noRsvps": "No RSVPs yet",
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
@@ -18065,7 +18229,7 @@
       "failed": "Could not save your answer. Try again.",
       "full": "This gathering is full.",
       "youGoing": "You are going.",
-      "waitlisted": "You are on the waitlist.",
+      "waitlisted": "You are on the waiting list.",
       "cancelled": "RSVP cancelled.",
       "myCalendar": "My calendar"
     },
@@ -18162,12 +18326,14 @@
       "start": "Start a conversation",
       "noneTitle": "No conversations found",
       "noneFound": "Try another name.",
-      "none": "Start one with the New button."
+      "none": "Start one with the plus button.",
+      "noneClosed": "Nothing here yet."
     },
     "manageCommunity": "Manage community",
     "menuToReview": "Menu, something to review"
   },
   "PublicMinistry": {
+    "seatsTaken": "{count, plural, one {# seat, taken} other {# seats, all taken}}",
     "linkCopied": "Link copied",
     "repeats": "{frequency, select, weekly {Every week} biweekly {Every two weeks} other {Every month}}",
     "allDates": "Answer for all dates",
@@ -18225,7 +18391,13 @@
     "follow": "Follow",
     "following": "Following",
     "followFailed": "That did not save. Try again.",
-    "copyFailed": "Could not copy the link."
+    "copyFailed": "Could not copy the link.",
+    "waitJoin": "Join the waiting list",
+    "waiting": "You’re on the waiting list",
+    "waitingHint": "We tell you in the app when a seat is free",
+    "waitLeave": "Leave the waiting list",
+    "takeSeat": "Take your seat",
+    "waitOpen": "A seat is free. Answer Going."
   },
   "PublicGive": {
     "title": "Give",
@@ -19681,7 +19853,14 @@
     "evidence": "Files from this project",
     "addFile": "Add a file",
     "addingFile": "Adding the file",
-    "fileFailed": "The file could not be added"
+    "fileFailed": "The file could not be added",
+    "scans": "Scans",
+    "responses": "Responses",
+    "registrations": "Registrations",
+    "attendance": "Attendance",
+    "invited": "Invited to the team",
+    "joined": "Joined the team",
+    "pledged": "Pledged"
   },
   "Services": {
     "title": "Services",
@@ -19982,5 +20161,20 @@
     "discardTitle": "Discard this post?",
     "discard": "Discard",
     "keepWriting": "Keep writing"
+  },
+  "CommunityArchive": {
+    "title": "Archive {name}?",
+    "close": "Close",
+    "canRead": "Members can still read it",
+    "noPosting": "Nobody can post or comment",
+    "leaves": "It leaves Discover and your page",
+    "comesBack": "You can bring it back any time",
+    "archive": "Archive community",
+    "cancel": "Cancel",
+    "bringBack": "Bring back",
+    "bringBackNamed": "Bring back {name}",
+    "archivedTitle": "{name} is archived",
+    "open": "Open community",
+    "memberNotice": "This community is archived. You can read it, but nobody can post."
   }
 }
