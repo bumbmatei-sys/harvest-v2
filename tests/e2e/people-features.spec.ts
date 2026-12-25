@@ -87,7 +87,7 @@ test("a people switch stays usable while it saves, and leaving at once keeps the
   await expect(toggle).toBeEnabled();
   await toggle.click();
   await expect(toggle).toBeChecked();
-  const last = page.waitForResponse((response) => response.url().endsWith("/people-features") && response.request().postDataJSON().organizations === true);
+  const last = page.waitForResponse((response) => response.url().endsWith("/people-features") && response.request().method() === "PATCH" && response.request().postDataJSON().organizations === true);
   release();
   await last;
   await page.reload();
