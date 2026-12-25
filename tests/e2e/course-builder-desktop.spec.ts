@@ -35,8 +35,8 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   const builder = page.locator("[data-course-builder]");
   await expect(builder).toBeVisible();
   await look(page, "new");
-  await builder.locator("#course-title").fill("Foundations of faith");
-  await builder.locator("#course-summary").fill("Three short lessons for anyone new to church.");
+  await builder.locator("#builder-title").fill("Foundations of faith");
+  await builder.locator("#builder-summary").fill("Three short lessons for anyone new to church.");
   await builder.getByRole("button", { name: /Add video lesson/i }).click();
   await expect(page).toHaveURL(/products\/[0-9a-f-]{36}/, { timeout: 90_000 });
   const lesson = page.locator("[data-course-lesson]");
@@ -53,11 +53,11 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   const rows = builder.getByRole("list", { name: "Lessons" }).first().getByRole("listitem");
   await expect(rows).toHaveCount(2);
   await expect(page.locator('[data-course-preview="course"]')).toContainText("Reading together", { timeout: 60_000 });
-  await builder.locator("#course-summary").fill("Three short lessons for anyone new to church. Come as you are.");
+  await builder.locator("#builder-summary").fill("Three short lessons for anyone new to church. Come as you are.");
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(builder.locator("#course-summary")).toHaveValue("Three short lessons for anyone new to church.");
+  await expect(builder.locator("#builder-summary")).toHaveValue("Three short lessons for anyone new to church.");
   await page.getByRole("button", { name: "Redo" }).click();
-  await expect(builder.locator("#course-summary")).toHaveValue(/Come as you are/);
+  await expect(builder.locator("#builder-summary")).toHaveValue(/Come as you are/);
   await look(page, "course");
   // Publishing needs a lesson learners can see.
   await builder.locator("[data-builder-publish]").click();

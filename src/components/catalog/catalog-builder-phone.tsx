@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowRight, Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ChevronRight, UserRound, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
+import { ArrowRight, Ellipsis, ExternalLink, Eye, ImagePlus, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ChevronRight, UserRound, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
 import { BuilderPhone, type BuilderProblem, type BuilderSection } from "@/components/builder/builder-phone";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { CalmCover } from "@/components/cards/calm-cover";
@@ -33,7 +33,7 @@ function Open({ id, onOpen }: { id: string; onOpen?: (id: string) => void }) {
 }
 
 /** A file's tile: its icon and colour by what it is. */
-function looks(mime: string): { icon: LucideIcon; tone: PhoneTone } {
+export function fileLooks(mime: string): { icon: LucideIcon; tone: PhoneTone } {
   if (mime === "application/pdf") return { icon: FileText, tone: "rose" };
   if (mime.startsWith("audio/")) return { icon: FileAudio, tone: "violet" };
   if (mime.startsWith("video/")) return { icon: FileVideo, tone: "indigo" };
@@ -53,7 +53,7 @@ export function readingMinutes(body: unknown) {
 }
 
 export type CatalogBuilderProps = {
-  kind: CatalogKind; tenantId: string; item: CatalogItem; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; /** "Saving…", "Not saved yet" or "Saved". */ savedNote: string; busy: boolean;
+  kind: CatalogKind; tenantId: string; /** Null until it is first saved. */ item: CatalogItem | null; /** A new one: saves it, for what needs a saved one. */ onCreate?: (lesson?: "video" | "text") => void; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; /** "Saving…", "Not saved yet" or "Saved". */ savedNote: string; busy: boolean;
   backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: BuilderProblem[];
   set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
   onCover: (coverFileId: string | null, version: number) => void;
@@ -144,7 +144,7 @@ export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "set
 }
 
 /** The drawers both layouts open. */
-export function useCatalogSections(props: Omit<CatalogBuilderProps, "item"> & { item: CatalogItem | null }, narrow = false): BuilderSection[] {
+export function useCatalogSections(props: CatalogBuilderProps, narrow = false): BuilderSection[] {
   const { kind, form, editable, item, set } = props, course = kind === "course", published = item?.state === "published";
   const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder");
   const address = `${props.shareLink ? new URL(props.shareLink).host : ""}${publicPath(kind, form.slug)}`;
@@ -171,19 +171,11 @@ export function useCatalogSections(props: Omit<CatalogBuilderProps, "item"> & { 
 
 }
 
-export function CatalogBuilderPhone(props: CatalogBuilderProps) {
-  const { kind, tenantId, item, form, files, editable, dirty, busy, set } = props;
-  const course = kind === "course", narrow = useMediaQuery("(max-width: 359px)"), s = useTranslations("Catalog.structure");
-  const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder"), shared = useTranslations("Catalog"), format = useFormatter(), request = useRequest();
-  const address = `${props.shareLink ? new URL(props.shareLink).host : ""}${publicPath(kind, form.slug)}`;
-  const [library, setLibrary] = useState(false), [publishing, setPublishing] = useState(false), [previewing, setPreviewing] = useState(false), [uploadError, setUploadError] = useState("");
+/** Uploading a file of a download (new, or in place of one), for both layouts. */
+export function useCatalogUpload({ tenantId, form, set }: Pick<CatalogBuilderProps, "tenantId" | "form" | "set">, refresh: () => Promise<void>) {
+  const shared = useTranslations("Catalog"), request = useRequest(), [uploadError, setUploadError] = useState("");
   const input = useRef<HTMLInputElement>(null), replacing = useRef<string | null>(null), chosen = useRef(form.fileIds);
   useEffect(() => { chosen.current = form.fileIds; }, [form.fileIds]);
-  const published = item.state === "published";
-  const byId = new Map(files.map((file) => [file.id, file]));
-  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
-
-  const covers = useCatalogCover(props), refresh = covers.refresh;
   async function upload(file: File) {
     setUploadError("");
     const done = await uploadCatalogFile(request, tenantId, file, { onStage: () => undefined, onProgress: () => undefined });
@@ -195,10 +187,26 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     set("fileIds", old ? chosen.current.map((id) => (id === old ? done.id : id)) : [...chosen.current, done.id].slice(0, maxFiles));
   }
   const pick = (old: string | null) => { replacing.current = old; input.current?.click(); };
+  return { input, upload, pick, uploadError };
+}
 
+export function CatalogBuilderPhone(props: CatalogBuilderProps) {
+  const { kind, tenantId, item, form, files, editable, dirty, busy, set } = props;
+  const course = kind === "course", narrow = useMediaQuery("(max-width: 359px)"), s = useTranslations("Catalog.structure");
+  const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder"), shared = useTranslations("Catalog"), format = useFormatter();
+  const address = `${props.shareLink ? new URL(props.shareLink).host : ""}${publicPath(kind, form.slug)}`;
+  const [library, setLibrary] = useState(false), [publishing, setPublishing] = useState(false), [previewing, setPreviewing] = useState(false);
+  const chosen = useRef(form.fileIds);
+  useEffect(() => { chosen.current = form.fileIds; }, [form.fileIds]);
+  const published = item?.state === "published";
+  const byId = new Map(files.map((file) => [file.id, file]));
+  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
+
+  const covers = useCatalogCover(props);
+  const { input, upload, pick, uploadError } = useCatalogUpload(props, covers.refresh);
   const { lessonWord, rows: lessonRows, structureOf, addOne, moveBy, toggle, remove } = useCatalogLessons(props);
   const rows = course ? lessonRows : form.fileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file)).map((file) => ({
-    id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...looks(file.mime),
+    id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime),
   }));
   const problems = props.problems;
 
@@ -208,26 +216,27 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
       {editable && <DropdownMenuItem className="min-h-11" disabled={busy || !dirty} onSelect={props.onSave}><Save aria-hidden="true" />{t("saveDraft")}</DropdownMenuItem>}
       {published && <DropdownMenuItem asChild className="min-h-11"><a href={publicPath(kind, form.slug)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openPage")}</a></DropdownMenuItem>}
       {editable && published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={props.onUnpublish}><Undo2 aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
-      {editable && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={props.onArchive}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>}
+      {editable && item && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={props.onArchive}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>}
     </DropdownMenuContent></DropdownMenu>;
 
   return <>
     <BuilderPhone overlay={{ open: previewing || library, close: () => { setPreviewing(false); setLibrary(false); } }} title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={props.savedNote} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
       alerts={<>{props.alerts}{uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}</>}
       header={(open) => <section className="flex flex-col gap-1" aria-label={b("header")} data-builder-header="">
-        <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} {...covers.slot}>
+        {!item ? <button type="button" onClick={() => props.onCreate?.()} data-course-add-cover="" className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl bg-muted text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <ImagePlus aria-hidden="true" className="size-5" />{b("addCover")}</button> : <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} {...covers.slot}>
           {/* No picture yet: the shared calm landscape; the drawn house is never used. */}
           <CalmCover seed={form.slug || kind} className="absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2" />
-        </ImageSlot>
+        </ImageSlot>}
         <button type="button" onClick={() => open("details")} data-builder-profile="" className="flex min-h-11 w-full flex-col items-start gap-1 rounded-lg px-1 pt-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span className="flex max-w-full items-center gap-2 text-[27px] leading-tight font-bold tracking-tight"><span className="break-words">{form.title || b("addTitle")}</span><Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></span>
           <span className="line-clamp-3 text-base text-muted-foreground">{form.summary || b("addSummary")}</span>
         </button>
-        <button type="button" onClick={() => open("author")} data-builder-author="" className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        {item && <button type="button" onClick={() => open("author")} data-builder-author="" className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span>
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-        </button>
+        </button>}
       </section>}
       rows={{ title: course ? b("lessons") : b("files"), items: rows, onClosed: () => undefined,
         onOpen: course ? props.onOpenLesson : undefined,

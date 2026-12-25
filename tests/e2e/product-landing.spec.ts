@@ -101,11 +101,10 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await editor.getByLabel("Quote", { exact: true }).fill("Ten minutes a day changed how I pray.");
   // A sale without a price is refused before it is sent.
   await editor.getByLabel("Sale price", { exact: true }).fill("10");
-  await editor.getByRole("button", { name: "Save sales page" }).click();
-  await expect(editor.getByText("Set a price before a sale.")).toBeVisible();
+  // The sales page saves itself in the builder.
+  await expect(editor.getByText("Set a price before a sale.")).toBeVisible({ timeout: 30_000 });
   await editor.getByLabel("Sale price", { exact: true }).fill("");
-  await editor.getByRole("button", { name: "Save sales page" }).click();
-  await expect(editor.getByRole("status").filter({ hasText: "Sales page saved." })).toBeVisible();
+  await expect(editor.getByRole("status").filter({ hasText: "Sales page saved." })).toBeVisible({ timeout: 30_000 });
   // The editor shell around the step is shared and checked by its own specs; this checks the Sales page step.
   await shots(page, "editor", "[data-slot=sales-page-editor]");
 

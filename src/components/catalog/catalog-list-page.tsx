@@ -46,14 +46,12 @@ export async function CatalogListPage({ params, searchParams, kind }: { params: 
   const start = kind === "all" && items.length === 0 && can(workspace.role, "catalog:manage") ? <StartSteps tenantId={tenantId} role={workspace.role} audience={workspace.audience} published={0} productHref={`/workspaces/${tenantId}/products/new`} /> : undefined;
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the type chips, then the count line.
   return <PhoneListHead className="min-w-0 space-y-6">
-    {tabs}
     <div {...phoneListFlat} className="flex items-center justify-between gap-3"><div {...phoneListFlat} className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t(kind === "course" ? "coursesTitle" : "productsTitle")}</h1>
       <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t(kind === "course" ? "phoneCountCourses" : "phoneCountProducts", { count: kind === "all" ? items.length : items.filter((item) => item.kind === kind).length })}</span></p></div>
 </div>
-    {views}
-    <CatalogList tenantId={tenantId} kind={kind} initial={initial} canManage={can(workspace.role, "catalog:manage")} start={start}
+    <CatalogList lead={<>{tabs}{views}</>} tenantId={tenantId} kind={kind} initial={initial} canManage={can(workspace.role, "catalog:manage")} start={start}
       add={can(workspace.role, "catalog:manage") ? <PhoneRoundButton asChild label={t(kind === "course" ? "newCourse" : "newProduct")} data-list-add>
-        <Link href={`/workspaces/${tenantId}/products/new${kind === "all" ? "" : `/${kind}`}`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton> : undefined} />
+        <Link href={`/workspaces/${tenantId}/products/new/${kind === "all" ? "download" : kind}`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton> : undefined} />
   </PhoneListHead>;
 }
 

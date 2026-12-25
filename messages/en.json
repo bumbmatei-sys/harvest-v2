@@ -12595,7 +12595,11 @@
       "notWritten": "Not written",
       "undo": "Undo",
       "redo": "Redo",
-      "back": "Back"
+      "back": "Back",
+      "newProduct": "New product",
+      "productTitlePlaceholder": "Product title",
+      "productSummaryPlaceholder": "Say in a line what it is.",
+      "removeFile": "Remove"
     },
     "lessonScreen": {
       "header": "{label} {number}",
