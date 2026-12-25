@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { volunteerAssignments, volunteerRoles, volunteerSlots, workspaces } from "../db/schema";
 import { fromLocalInput, toLocalInput } from "../lib/event-view";
@@ -55,7 +55,7 @@ export async function copyServingTimes(db: Database, user: string, tenantId: str
         from = dates[back];
         source = await tx.select({ slot: volunteerSlots }).from(volunteerSlots)
           .innerJoin(volunteerRoles, and(eq(volunteerRoles.tenantId, volunteerSlots.tenantId), eq(volunteerRoles.id, volunteerSlots.roleId), eq(volunteerRoles.archived, false)))
-          .where(and(eq(volunteerSlots.tenantId, tenant), eq(volunteerSlots.eventId, from.id))).orderBy(asc(volunteerSlots.startsAt), asc(volunteerSlots.id));
+          .where(and(eq(volunteerSlots.tenantId, tenant), eq(volunteerSlots.eventId, from.id), isNull(volunteerSlots.cancelledAt))).orderBy(asc(volunteerSlots.startsAt), asc(volunteerSlots.id));
       }
       if (!from || !source.length) continue;
       const shift = daysBetween(toLocalInput(from.startsAt, from.timeZone).slice(0, 10), toLocalInput(date.startsAt, date.timeZone).slice(0, 10));

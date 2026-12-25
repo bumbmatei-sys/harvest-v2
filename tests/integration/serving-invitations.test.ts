@@ -12,6 +12,7 @@ import { createCampaign } from "../../src/server/campaigns";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { exportMyData } from "../../src/server/your-data";
 import { ministryFeed } from "../../src/server/notification-feed";
+import { eventFeed, readEventNotices } from "../../src/server/event-notices";
 import { changeOwnServing, changeServingInvitation, inviteToServe, listServingInvitations, listServingTeams, respondToServing, servingMine, type ServingMail } from "../../src/server/serving";
 import { withUser } from "../../src/server/tenancy";
 import { changeVolunteerRoster, getVolunteerRoster } from "../../src/server/volunteer-roster";
@@ -493,4 +494,77 @@ it("lets the key that stands for an address go: on accept, with the account, and
   await f.workerPool.query("select public.retention_run_rule('serving_invitations')");
   expect(await key(over.id)).toBeNull();
   expect(await key(waiting.id)).toEqual(expect.any(String));
+});
+
+it("tells the person and the leader which invited shift was already full", async () => {
+  await f.admin.query("delete from rate_limits where key like 'serving-invitation%'");
+  const role = await newTeam("Full team");
+  const person = await addUser("serve-full");
+  const make = async (title: string, needed: number) => (await roster({ action: "slot", roleId: role, title, startsAt, endsAt, needed })).id!;
+  const full = await make("Full shift", 1), free = await make("Free shift", 3), other = await make("Other shift", 2);
+  await roster({ action: "volunteer", roleId: role, userId: member, startDate: day });
+  await roster({ action: "assign", slotId: full, userId: member });
+  const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email, slotIds: [full, free] }, sender);
+  const answer = await accept(person.id, id) as { slotIds: string[]; full: { slotId: string }[]; open: { slotId: string }[] };
+  expect(answer.slotIds).toEqual([free]);
+  expect(answer.full.map((slot) => slot.slotId)).toEqual([full]);
+  expect(answer.open.map((slot) => slot.slotId)).toEqual([other]);
+  const row = (await listServingInvitations(f.db, owner, tenant, role)).find((entry) => entry.id === id)!;
+  expect(row).toMatchObject({ state: "accepted", full: [{ title: "Full shift", startsAt: expect.any(String) }] });
+  // Nothing was full: the answer says nothing about it.
+  const second = await addUser("serve-full-not");
+  const clean = await inviteToServe(f.db, owner, tenant, { roleId: role, email: second.email, slotIds: [other] }, sender);
+  expect(await accept(second.id, clean.id)).not.toHaveProperty("full");
+});
+
+it("tells someone who serves without a membership that their shift is off or coming, and nothing else", async () => {
+  const [on, said] = [await addUser("serve-on"), await addUser("serve-said-no")];
+  const role = await newTeam("Notice team");
+  const slot = async (title: string) => (await roster({ action: "slot", roleId: role, title, startsAt, endsAt: `${day}T11:00:00Z`, needed: 3 })).id!;
+  const off = await slot("Called off"), coming = await slot("Still on");
+  for (const person of [on, said]) {
+    await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email, slotIds: [off] }, sender);
+    await accept(person.id, (await servingMine(f.db, person.id)).invitations[0].id);
+  }
+  await roster({ action: "assign", slotId: coming, userId: on.id });
+  await changeOwnServing(f.db, said.id, { action: "decline", ministryId: tenant, slotId: off });
+  expect(await roster({ action: "reminder", slotId: coming, dueAt: `${day}T07:00:00Z` })).toMatchObject({ sent: true });
+  expect(await roster({ action: "reminder", slotId: coming, dueAt: `${day}T08:00:00Z` })).toMatchObject({ sent: false, already: true });
+  // Only the person who said no is on it for this one: nobody can be told, and nobody is said to have been.
+  expect(await roster({ action: "reminder", slotId: off, dueAt: `${day}T07:00:00Z` })).toMatchObject({ sent: true });
+  await roster({ action: "cancel", slotId: off, message: "Closed" });
+
+  const feed = await eventFeed(f.db, on.id);
+  expect(feed.map((item) => [item.kind, item.subject, item.href]).sort()).toEqual([["volunteer_cancelled", "Called off", "/account/serving"], ["volunteer_reminder", "Still on", "/account/serving"]]);
+  const stored = (await f.admin.query("select kind from crm_notifications where recipient_user_id=$1 order by kind", [on.id])).rows.map((row) => row.kind);
+  // No "you were assigned" or "changed" notice reaches them; the reminder of the shift since called off stays stored and unshown.
+  expect(stored).toEqual(["volunteer_cancelled", "volunteer_reminder", "volunteer_reminder"]);
+  expect(await eventFeed(f.db, said.id)).toEqual([]);
+  expect((await f.admin.query("select 1 from crm_notifications where recipient_user_id=$1", [said.id])).rows).toEqual([]);
+  expect(await eventFeed(f.db, stranger)).toEqual([]);
+  // Reading is theirs alone.
+  await readEventNotices(f.db, stranger, feed.map((item) => item.id));
+  expect((await eventFeed(f.db, on.id)).every((item) => item.unread)).toBe(true);
+  await readEventNotices(f.db, on.id, [feed[0].id]);
+  expect((await eventFeed(f.db, on.id)).filter((item) => item.unread)).toHaveLength(1);
+  await readEventNotices(f.db, on.id, "all");
+  expect((await eventFeed(f.db, on.id)).filter((item) => item.unread)).toEqual([]);
+});
+
+it("stops saying a shift was full once the person is on it or it is called off, and offers no called-off shift", async () => {
+  const [late, filler] = [await addUser("serve-late"), await addUser("serve-filler")];
+  const role = await newTeam("Full team");
+  const slot = async (title: string) => (await roster({ action: "slot", roleId: role, title, startsAt, endsAt, needed: 1 })).id!;
+  const one = await slot("One place"), gone = await slot("To be cancelled");
+  for (const person of [filler, late]) await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email, slotIds: person === filler ? [one, gone] : [one, gone] }, sender);
+  await accept(filler.id, (await servingMine(f.db, filler.id)).invitations[0].id);
+  await accept(late.id, (await servingMine(f.db, late.id)).invitations[0].id);
+  const full = async () => ((await listServingInvitations(f.db, owner, tenant, role)).flatMap((row) => "full" in row ? row.full ?? [] : [])).map((item) => item.title).sort();
+  expect(await full()).toEqual(["One place", "To be cancelled"]);
+  await roster({ action: "slot", id: one, roleId: role, title: "One place", startsAt, endsAt, needed: 2 });
+  await roster({ action: "assign", slotId: one, userId: late.id });
+  expect(await full()).toEqual(["To be cancelled"]);
+  await roster({ action: "cancel", slotId: gone });
+  expect(await full()).toEqual([]);
+  await expect(inviteToServe(f.db, owner, tenant, { roleId: role, email: "serve-new@example.invalid", slotIds: [gone] }, sender)).rejects.toMatchObject({ status: 400 });
 });
