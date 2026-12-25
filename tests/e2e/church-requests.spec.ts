@@ -101,9 +101,11 @@ for (const scheme of ["light", "dark"] as const) {
       await person.getByRole("menuitem", { name: "Withdraw" }).click();
       await person.getByRole("alertdialog").getByRole("button", { name: "Withdraw" }).click();
       await expect(person.locator("[data-my-requests]")).toHaveCount(0);
-      // The quiet button in the Contact card opens the other question.
+      // The other question is in the page's menu; the Contact card has no button of the same name.
       await person.goto(`/account/churches/${tenant}`);
-      await profile.getByRole("button", { name: "Contact", exact: true }).click();
+      await expect(profile.getByRole("button", { name: "Contact", exact: true })).toHaveCount(0);
+      await profile.getByRole("button", { name: "More" }).click();
+      await person.getByRole("menuitem", { name: "Contact", exact: true }).click();
       await expect(form.getByLabel("Date")).toHaveCount(0);
       await person.keyboard.press("Escape");
 

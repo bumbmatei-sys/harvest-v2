@@ -151,7 +151,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       }
     }
     const course = <CoursePage slug={slug} landing={landing} lessons={outline} hasCover={Boolean(item.hasCover)} price={paid ? content ? "mine" : "closed" : "free"} more={others?.items ?? []}
-      link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} reviewForm={reviewForm} action={start}
+      link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} action={start}
+      reviewForm={landing.reviews.length ? reviewForm : landing.viewer.canReview || landing.viewer.review ? <ReviewForm sheet row slug={slug} initial={landing.viewer.review} signInHref={null} /> : undefined}
       save={save}
       progress={done ? <div className="space-y-2" data-course-progress="">
         <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums"><span>{cp("lessonsDone", { done: done.done, total: done.total })}</span><span>{cp("percent", { percent: done.percent })}</span></p>

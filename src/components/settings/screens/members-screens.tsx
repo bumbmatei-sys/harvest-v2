@@ -167,6 +167,7 @@ function LeaveConfirm({ ministry, open, onOpenChange }: { ministry: MembersShell
 
 function InvitationsScreen({ ministry, loaded, reload }: { ministry: MembersShell; loaded: Loaded; reload: () => void }) {
   const t = useTranslations("SettingsScreens.members"), m = useTranslations("MembersSettings"), format = useFormatter(), request = useRequest();
+  const [again, setAgain] = useState<Invitation | null>(null);
   const [inviting, setInviting] = useState(false), [selected, setSelected] = useState<(Invitation & { expired: boolean }) | null>(null), [revoking, setRevoking] = useState(false), [error, setError] = useState("");
   const open = openInvitations(loaded.invitations, new Date()), declined = declinedInvitations(loaded.invitations);
   const date = (invitation: Invitation & { expired: boolean }) => m(invitation.expired ? "invitations.expiredOn" : "invitations.expiresOn", { date: format.dateTime(new Date(invitation.expiresAt), { day: "numeric", month: "short" }) });
@@ -184,9 +185,10 @@ function InvitationsScreen({ ministry, loaded, reload }: { ministry: MembersShel
     {open.length > 0 ? <SettingsList groups={[{ id: "pending", label: t("pendingInvitations"), rows: open.map((invitation) => ({ id: invitation.id, kind: "open" as const, icon: Mail, label: invitation.email, detail: date(invitation), value: roleLabel(m, invitation.role), onSelect: () => { setError(""); setSelected(invitation); } })) }]} />
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><Mail aria-hidden="true" className="size-[22px]" /></span><h3>{t("noInvitations")}</h3><p>{t("noInvitationsBody")}</p></div></div>}
     {/* Someone who said no can be invited again: the row opens the same Invite dialog. */}
-    {declined.length > 0 && <SettingsList groups={[{ id: "declined", label: t("declinedInvitations"), rows: declined.map((invitation) => ({ id: invitation.id, kind: "open" as const, icon: Mail, label: invitation.email, value: t("saidNo"), onSelect: () => setInviting(true) })) }]} />}
+    {declined.length > 0 && <SettingsList groups={[{ id: "declined", label: t("declinedInvitations"), rows: declined.map((invitation) => ({ id: invitation.id, kind: "open" as const, icon: Mail, label: invitation.email, value: t("saidNo"), onSelect: () => { setAgain(invitation); setInviting(true); } })) }]} />}
     <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl bg-[var(--st-text)] text-[var(--st-bg)] hover:bg-[var(--st-text)]/90" onClick={() => setInviting(true)}><Plus aria-hidden="true" />{t("invite")}</Button></div>
-    <InviteDialog tenantId={ministry.tenantId} open={inviting} owner={ministry.role === "owner"} onOpenChange={setInviting} onInvited={reload} />
+    <InviteDialog key={again?.id ?? "new"} tenantId={ministry.tenantId} open={inviting} owner={ministry.role === "owner"} onOpenChange={(next) => { setInviting(next); if (!next) setAgain(null); }} onInvited={reload}
+      start={again ? { email: again.email, role: assignableRoles.find((role) => role === again.role) ?? "member", grants: again.grants } : undefined} />
     <Dialog open={selected !== null && !revoking} onOpenChange={(next) => { if (!next) setSelected(null); }}>
       <DialogContent className="sm:max-w-sm" data-invitation-dialog="">
         <DialogHeader><DialogTitle>{t("manageInvitation")}</DialogTitle><DialogDescription>{selected ? [selected.email, roleLabel(m, selected.role)].join(t("separator")) : ""}</DialogDescription></DialogHeader>

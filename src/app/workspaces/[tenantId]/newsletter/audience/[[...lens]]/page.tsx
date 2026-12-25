@@ -72,7 +72,10 @@ export default async function AudiencePage({ params, searchParams }: { params: P
         ...(manage && state === "subscribed" && subscriberId ? { action: { label: t("removeFromList", { name: person.name }), url: `/api/workspaces/${tenantId}/newsletter/audience/lists/${listLens.id}/people`, method: "DELETE" as const, body: { subscriberId, version: Number(person.extra?.subscriptionVersion) } } } : {}) };
     }
   });
-  const gridColumns = [{ key: "newsletter", label: t("newsletterColumn"), width: 150 }, ...(listLens ? [{ key: "membership", label: t("membershipColumn"), width: 150 }] : []), ...parts.gridColumns];
+  // The newsletter columns stand beside People's: without a saved choice, fewer of those are shown, so all of them fit a computer screen.
+  const own: string[] = listLens ? ["email", "tags"] : ["email", "tags", "updated"];
+  const shown = list.state.columns ? parts : { ...parts, visible: own, gridColumns: parts.gridColumns.filter((column) => own.includes(column.key)) };
+  const gridColumns = [{ key: "newsletter", label: t("newsletterColumn"), width: 150 }, ...(listLens ? [{ key: "membership", label: t("membershipColumn"), width: 150 }] : []), ...shown.gridColumns];
   const title = lens.kind === "list" ? overview.lists.find((l) => l.id === lens.id)!.name : lens.kind === "group" ? overview.groups.find((g) => g.id === lens.id)!.name : lens.kind === "status" ? t(`status.${lens.status}`) : t("pageTitle");
   const path = `/workspaces/${tenantId}/newsletter/audience${lens.kind === "all" ? "" : lens.kind === "status" ? `/${lens.status}` : `/${lens.kind}/${lens.id}`}`;
   return <ListPage tenantId={tenantId} objectType="person" title={title} total={list.total} page={list.page}
@@ -83,7 +86,7 @@ export default async function AudiencePage({ params, searchParams }: { params: P
     phoneActions={manage ? <>{listLens ? <AddToListButton round tenantId={tenantId} listId={listLens.id} /> : <NewListButton round tenantId={tenantId} />}<SaveGroupButton round tenantId={tenantId} /></> : undefined}
     actions={can(workspace.role, "crm:import") ? <Button size="responsive" variant="outline" asChild><Link href={`/workspaces/${tenantId}/crm/imports?entity=person`}><Upload aria-hidden="true" />{imports("importAction")}</Link></Button> : undefined}
     create={null} viewOnly={manage ? null : t("viewOnly")} notice={notice} state={list.state} viewId={viewId} query={query}
-    parts={{ ...parts, gridColumns }} related={list.related} views={parts.summaries} current={parts.summaries.find((view) => view.id === current.id)!} modified={modified} writable={manage || writable} rows={rows}
+    parts={{ ...shown, gridColumns }} related={list.related} views={parts.summaries} current={parts.summaries.find((view) => view.id === current.id)!} modified={modified} writable={manage || writable} rows={rows}
     sourceAccess={false}
     copy={{ searchLabel: crm("searchPeople"), searchPlaceholder: crm("searchPeoplePlaceholder", { organizations: workspace.peopleOrganizations ? "on" : "off" }), noMatch: crm("noMatchingPeople"), pageEmpty: crm("noPeopleOnThisPage"), emptyTitle: t("emptyTitle"), emptyDescription: t("emptyDescription"), pages: crm("peoplePages"), privacy: t("privacy") }} />;
 }

@@ -120,9 +120,9 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(anon.getByRole("heading", { name: "Questions", level: 2 })).toBeVisible();
   await expect(anon.getByRole("link", { name: "Start for free" }).filter({ visible: true })).toBeVisible();
   await expect(anon.getByText(/checkout/i)).toHaveCount(0);
-  // No reviews yet: no rating summary or star bars, only the empty line.
+  // No reviews yet: no Reviews part at all.
   await expect(anon.locator("[data-slot=landing-rating-summary]")).toHaveCount(0);
-  await expect(anon.getByText("No reviews yet.")).toBeVisible();
+  await expect(anon.getByRole("heading", { name: "Reviews" })).toHaveCount(0);
   const html = await anon.content();
   expect(html).not.toContain(tenant);
   expect(html).not.toContain(course.id);
