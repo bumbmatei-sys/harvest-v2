@@ -5,14 +5,14 @@ import { definePart, empty } from "./define";
 
 const amount = (value: string) => Number(value.replace(/[^\d.]/g, "")) || 0;
 /** A giving goal: the bar, the amounts as they stand on the day of sending, and one button. Without a goal it is a plain appeal with a button. */
-export const giving = definePart(z.object({ ...base, type: z.literal("giving"), heading: text(160), text: text(500), buttonLabel: text(60), buttonUrl: optionalUrl, raised: text(20).optional(), goal: text(20).optional() }).strict())({
+export const giving = definePart(z.object({ ...base, type: z.literal("giving"), heading: text(160), text: text(500), buttonLabel: text(60), buttonUrl: optionalUrl, noButton: z.boolean().optional(), raised: text(20).optional(), goal: text(20).optional() }).strict())({
   type: "giving",
   create: (id, c) => ({ id, type: "giving", heading: c("heading"), text: c("text"), buttonLabel: c("button"), buttonUrl: "" }),
   fields: [["heading", "text"], ["text", "area"], ["raised", "text"], ["goal", "text"], ["buttonLabel", "text"], ["buttonUrl", "url"]],
   summary: (block) => block.heading,
-  links: (block) => [{ label: block.buttonLabel, url: block.buttonUrl }],
+  links: (block) => block.noButton ? [] : [{ label: block.buttonLabel, url: block.buttonUrl }],
   render(block, kit) {
-    const btn = kit.button(block.buttonLabel, block.buttonUrl, "buttonLabel", "left"), goal = amount(block.goal ?? "");
+    const btn = block.noButton ? empty : kit.button(block.buttonLabel, block.buttonUrl, "buttonLabel", "left"), goal = amount(block.goal ?? "");
     if (!block.heading.trim() && !block.text.trim() && !btn.html && !goal) return empty;
     const share = goal ? Math.max(0, Math.min(100, Math.round((amount(block.raised ?? "") / goal) * 100))) : 0;
     const day = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(kit.sentOn);

@@ -5,7 +5,7 @@ import { useUnsavedWords } from "@/lib/unsaved-words";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowDown, ArrowLeft, ArrowUp, Clock, Copy, Ellipsis, Eye, LayoutTemplate, Mail, Monitor, Palette, Pencil, Plus, Redo2, Send, Smartphone, Undo2, Users } from "lucide-react";
+import { ArrowLeft, Clock, Ellipsis, Eye, LayoutTemplate, Mail, Monitor, Palette, Pencil, Plus, Redo2, Send, Smartphone, Undo2, Users } from "lucide-react";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -306,7 +306,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <Button type="button" className={cn(builderMainButton, "flex-1")} onClick={() => setPanel("send")} data-next>{r("next")}</Button>
       </div>}</>
       : <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-3 max-xl:order-last">{rows}
+        <div data-editor-panel="" className="flex min-w-0 flex-col gap-3 max-xl:order-last xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto xl:pb-1">{rows}
           {!locked && <><section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={r("addToEmail")}><h2 className="mb-3 text-[15px] font-semibold">{r("addToEmail")}</h2><AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} onAdd={addPart} /></section>
             <div className={card}><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} />
               <EditorRow id="templates" icon={LayoutTemplate} tone="teal" title={e("templates")} onClick={() => setPanel("templates")} /></div></>}
@@ -331,7 +331,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
           {simple === "rename" && <div className="space-y-2"><Label htmlFor="nl-name">{e("name")}</Label><Input id="nl-name" maxLength={100} value={draft.name} onChange={(ev) => change((x) => ({ ...x, name: ev.target.value }), "name")} /></div>}
           {simple === "add" && <><AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} onAdd={addPart} />
             <div><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} /></div></>}
-          {simple === "design" && <DesignPanel brand={draft.doc.brand} onChange={changeBrand} onSave={() => void saveKit()} saving={kitSaving} />}
+          {simple === "design" && <DesignPanel brand={draft.doc.brand} onChange={changeBrand} onSave={() => void saveKit()} saving={kitSaving} onDone={closePanel} />}
           {simple === "send" && <SendPanel mode="send" {...panelProps} />}
         </div></PhoneSheetContent>}
     </PhoneSheet>
@@ -340,11 +340,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
       {part && <PhoneSheetContent fit title={types(part.type)} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer="part">
         <div className={cn("flex flex-col gap-3 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
           <BlockSettings block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} />
-          <div className="grid grid-cols-3 gap-2">
-            <Button type="button" variant="outline" className="min-h-11" disabled={partIndex(part.id) === 0} onClick={() => movePart(part.id, -1)}><ArrowUp aria-hidden="true" />{c("up")}</Button>
-            <Button type="button" variant="outline" className="min-h-11" disabled={partIndex(part.id) === draft.doc.blocks.length - 1} onClick={() => movePart(part.id, 1)}><ArrowDown aria-hidden="true" />{c("down")}</Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => copyPart(part.id)}><Copy aria-hidden="true" />{c("duplicate")}</Button>
-          </div>
+          <Button type="button" className="min-h-12 rounded-full" onClick={closePanel} data-part-done="">{r("partDone")}</Button>
         </div></PhoneSheetContent>}
     </PhoneSheet>
 

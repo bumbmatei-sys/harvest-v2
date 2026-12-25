@@ -10213,6 +10213,25 @@
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
+      "noEvents": "No coming events.",
+      "fromEvents": "Add from my events",
+      "dragRow": "Move row {number}",
+      "editRow": "Edit row {number}",
+      "allRows": "All rows",
+      "rows": "Rows",
+      "blockTitle": "Title",
+      "buttonText": "Button text",
+      "goesTo": "Goes to",
+      "button": "Button",
+      "optional": "Optional",
+      "linkAddress": "Link {number} address",
+      "picture": "Picture",
+      "change": "Change",
+      "changePicture": "Change picture",
+      "noPicture": "No picture",
+      "ownPicture": "Your picture",
+      "done": "Done",
+      "layouts": {"left": "Left", "centered": "Centered", "wide": "Wide", "over": "On picture", "none": "No picture"},
       "title": "Title",
       "showLogo": "Show logo",
       "imageUrl": "Image link",
@@ -10249,7 +10268,7 @@
       "suggesting": "Fetching thumbnail",
       "suggestFailed": "No thumbnail could be fetched. Upload one instead.",
       "thumbnailNeeded": "Upload a thumbnail for this video.",
-      "kicker": "Small line",
+      "kicker": "Small line above",
       "role": "Role",
       "name": "Name",
       "raised": "Raised so far",
@@ -10353,31 +10372,44 @@
       "subject": "Subject"
     },
     "design": {
-      "title": "Brand kit",
       "logo": "Logo link",
       "primary": "Main color",
-      "accent": "Accent color",
       "canvas": "Background",
-      "font": "Font",
+      "font": "Letters",
       "buttonStyle": "Button style",
-      "buttonRadius": "Button corners",
+      "buttonRadius": "Corners",
       "address": "Mailing address",
       "solid": "Solid",
       "outline": "Outline",
-      "square": "Square",
-      "soft": "Soft",
-      "pill": "Pill",
-      "save": "Save brand kit",
       "saved": "Brand kit saved.",
       "saveFailed": "Could not save the brand kit.",
-      "applied": "Applied to this email.",
-      "fonts": {
-        "helvetica": "Helvetica",
-        "georgia": "Georgia",
-        "trebuchet": "Trebuchet",
-        "verdana": "Verdana",
-        "palatino": "Palatino",
-        "tahoma": "Tahoma"
+      "color": "Color",
+      "ownColor": "Another color",
+      "details": "Ministry details",
+      "everyNew": "Use this for every new newsletter",
+      "done": "Done",
+      "colors": {
+        "blue": "Blue",
+        "green": "Green",
+        "teal": "Teal",
+        "violet": "Violet",
+        "red": "Red",
+        "clay": "Clay"
+      },
+      "letters": {
+        "modern": "Modern",
+        "classic": "Classic",
+        "friendly": "Friendly"
+      },
+      "corners": {
+        "round": "Round",
+        "soft": "Soft",
+        "square": "Square"
+      },
+      "backgrounds": {
+        "grey": "Grey",
+        "white": "White",
+        "tinted": "Tinted"
       }
     },
     "send": {
@@ -10675,9 +10707,11 @@
       "leave": "Leave",
       "stay": "Stay",
       "startWithTemplate": "Start with a template",
+      "partDone": "Done",
       "addBlock": "Add a block"
     },
     "canvas": {
+      "blockTools": "Block tools",
       "addPicture": "Add a picture",
       "parts": "{count, plural, one {# part} other {# parts}} of the email",
       "toolbar": "{label} tools",

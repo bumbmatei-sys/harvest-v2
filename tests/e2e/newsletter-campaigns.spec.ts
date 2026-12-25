@@ -94,9 +94,8 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   // Add (More), move with the buttons and the keyboard, undo.
   await page.locator('[data-add="prayer"]').click();
   expect(await order(page)).toHaveLength(13);
-  await options(page, "verse", "Bible verse");
-  await page.getByRole("button", { name: "Move up" }).click();
-  await page.keyboard.press("Escape");
+  await part(page, "verse").click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: "Move Bible verse up" }).click();
   expect((await order(page)).indexOf("verse")).toBeLessThan((await order(page)).indexOf("events"));
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect((await order(page)).indexOf("events")).toBeLessThan((await order(page)).indexOf("verse"));
@@ -117,10 +116,10 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await part(page, "hero").click({ position: { x: 2, y: 2 } });
   await part(page, "hero").getByRole("textbox", { name: "Heading" }).fill("Hello from <b>Grace</b>");
   await options(page, "hero", "Picture card");
-  await page.getByLabel("Button link").fill("http://insecure.test");
+  await page.getByLabel("Goes to").fill("http://insecure.test");
   await expect(page.getByText("Use a secure https link.")).toBeVisible();
   await expect(page.locator('[data-save-status="invalid"]')).toBeAttached();
-  await page.getByLabel("Button link").fill("https://example.com/events");
+  await page.getByLabel("Goes to").fill("https://example.com/events");
   await page.keyboard.press("Escape");
   await part(page, "text").click({ position: { x: 4, y: 4 } });
   await canvas(page).getByRole("textbox", { name: "Email text" }).fill("A short welcome from {{firstName}}.");
@@ -136,10 +135,11 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
 
   // Brand kit: a colour, a font and the address change the email.
   await row(page, "design").click();
-  await page.getByRole("textbox", { name: "Main color" }).last().fill("#7a1f3d");
-  await page.getByLabel("Font").selectOption("verdana");
+  await page.getByLabel("Main color", { exact: true }).fill("#7a1f3d");
+  await page.getByRole("radio", { name: "Classic" }).click();
+  await page.getByRole("button", { name: "Ministry details" }).click();
   await page.getByLabel("Mailing address").fill("12 Mill Road, Springfield");
-  await page.getByRole("button", { name: "Save brand kit" }).click();
+  await page.getByRole("switch", { name: "Use this for every new newsletter" }).click();
   await expect(page.getByText("Brand kit saved.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(canvas(page)).toContainText("12 Mill Road, Springfield");

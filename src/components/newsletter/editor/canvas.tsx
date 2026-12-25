@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslations } from "next-intl";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { ArrowDown, ArrowUp, Bold, Copy, GripVertical, ImagePlus, Italic, Link as LinkIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Bold, Copy, Ellipsis, GripVertical, ImagePlus, Italic, Link as LinkIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -125,7 +125,9 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
 }) {
   const docked = !grip, keyboard = useKeyboardHeight(docked);
   const t = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), rich = useTranslations("NewsletterCampaigns.fields"), rt = useTranslations("RichText");
-  const [editor, setEditor] = useState<Editor | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null), [linking, setLinking] = useState(false);
+  // One bar at a time on a text block: the letters' tools while its words are being written, the block's otherwise.
+  const writing = useEditorState({ editor, selector: ({ editor: now }) => Boolean(now && !now.isDestroyed && now.isFocused) });
   const insert = useTranslations("NewsletterCampaigns.editor"), names = useMemo(() => ({ firstName: insert("firstName"), ministryName: insert("ministryName") }), [insert]);
   const keepEditor = useCallback((next: Editor | null) => setEditor(next), []);
   const images = useMemo(() => new Map(documentFileIds(doc).map((id) => [id, publicFilePath(tenantId, id)])), [doc, tenantId]);
@@ -136,6 +138,17 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const typing = useMemo(() => renderEmail(doc, { ...context, firstName: `[${names.firstName}]`, ministryName: `[${names.ministryName}]` }), [doc, context, names]);
   const labels = useCallback((field: string) => rich(fieldNames[field.split(".").at(-1)!] ?? "text"), [rich]);
   // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the block where it was.
+  useEffect(() => {
+    if (!editor || !docked) return;
+    const clear = () => requestAnimationFrame(() => {
+      const bar = document.querySelector("[data-canvas-toolbar]")?.getBoundingClientRect();
+      if (!bar || editor.isDestroyed || !editor.isFocused) return;
+      const caret = editor.view.coordsAtPos(editor.state.selection.head);
+      if (caret.bottom > bar.top - 8 && caret.top < bar.bottom) window.scrollBy({ top: caret.bottom - bar.top + 16 });
+    });
+    editor.on("selectionUpdate", clear); editor.on("focus", clear);
+    return () => { editor.off("selectionUpdate", clear); editor.off("focus", clear); };
+  }, [editor, docked]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
   const ids = doc.blocks.map((block) => block.id);
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onReorder(ids.indexOf(String(active.id)), ids.indexOf(String(over.id))); };
@@ -143,6 +156,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
 
   return <div data-email-canvas="" className="relative rounded-[20px] px-2 py-2 shadow-soft sm:px-4" style={{ fontFamily: read.font, background: read.canvas, color: emailColors.ink }} inert={disabled || undefined}>
     <style>{read.css}</style>
+    <style>{"[data-email-canvas] [data-edit]:focus{outline:2px solid var(--hv-blue);outline-offset:3px}"}</style>
     {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><button type="button" onClick={() => onPicture(COVER)} data-canvas-picture="" className="block w-full overflow-hidden rounded-[22px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {/* eslint-disable-next-line @next/next/no-img-element -- the email's own cover, shown as the reader gets it */}
       <img src={doc.cover.fileId ? publicFilePath(tenantId, doc.cover.fileId) : doc.cover.imageUrl} alt={doc.cover.alt} className="block h-auto w-full" /></button></div>
@@ -169,15 +183,16 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
               {/* Under the block; for a tall one it stays in reach above the screen's own buttons. */}
               <div role="toolbar" aria-label={t("toolbar", { label })} data-canvas-toolbar="" style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(88px + env(safe-area-inset-bottom))" } : { bottom: 16 }}
                 className="sticky z-20 mx-auto mt-1 flex w-fit flex-col items-center gap-1">
-                {block.type === "text" && <div className="flex items-center rounded-full bg-popover p-1 text-popover-foreground shadow-lg"><TextTools editor={editor} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} /></div>}
-                <div className="flex items-center rounded-full bg-popover p-1 text-popover-foreground shadow-lg">
+                {block.type === "text" && (writing || linking) ? <div className="flex items-center rounded-full bg-popover p-1 text-popover-foreground shadow-lg"><TextTools editor={editor} onLinking={setLinking} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />
+                  <Tool label={t("blockTools")} onClick={() => editor?.commands.blur()}><Ellipsis aria-hidden="true" /></Tool></div>
+                : <div className="flex items-center rounded-full bg-popover p-1 text-popover-foreground shadow-lg">
                   <Tool label={rich("moveUp", { label })} disabled={index === 0} onClick={() => onMove(block.id, -1)}><ArrowUp aria-hidden="true" /></Tool>
                   <Tool label={rich("moveDown", { label })} disabled={index === doc.blocks.length - 1} onClick={() => onMove(block.id, 1)}><ArrowDown aria-hidden="true" /></Tool>
                   {grip && handle}
                   <Tool label={rich("copyPart", { label })} onClick={() => onCopy(block.id)}><Copy aria-hidden="true" /></Tool>
                   <Tool label={t("remove", { label })} onClick={() => onRemove(block.id)}><Trash2 aria-hidden="true" className="text-destructive" /></Tool>
                   <Button type="button" className="min-h-11 rounded-full px-4" aria-label={rich("editPart", { label })} onClick={(event) => { event.stopPropagation(); onOpenPart(block.id); }} data-edit-part=""><Pencil aria-hidden="true" />{rich("edit")}</Button>
-                </div>
+                </div>}
               </div>
               <div className="flex justify-center py-1"><button type="button" aria-label={rich("addBelow")} onClick={(event) => { event.stopPropagation(); onAdd(); }} data-add-below="" className="grid size-11 place-items-center rounded-full bg-popover text-[var(--hv-blue)] shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-5" /></button></div>
             </>}</>}
@@ -194,9 +209,10 @@ function Tool({ label, onClick, pressed, disabled, children }: { label: string; 
     className={cn("size-11 rounded-full", pressed && "bg-accent")}>{children}</Button>;
 }
 
-function TextTools({ editor, labels }: { editor: Editor | null; labels: { bold: string; italic: string; link: string; address: string; add: string; unlink: string } }) {
+function TextTools({ editor, labels, onLinking }: { editor: Editor | null; /** The address box is open: these tools stay. */ onLinking: (open: boolean) => void; labels: { bold: string; italic: string; link: string; address: string; add: string; unlink: string } }) {
   const state = useEditorState({ editor, selector: ({ editor: e }) => e ? { bold: e.isActive("bold"), italic: e.isActive("italic"), link: e.isActive("link") } : null });
-  const [open, setOpen] = useState(false), [href, setHref] = useState("");
+  const [open, setOpened] = useState(false), [href, setHref] = useState("");
+  const setOpen = (next: boolean) => { setOpened(next); onLinking(next); };
   const chain = () => editor!.chain().focus();
   function apply() {
     const safe = safeHref(href.trim()) ?? safeHref(`https://${href.trim()}`);

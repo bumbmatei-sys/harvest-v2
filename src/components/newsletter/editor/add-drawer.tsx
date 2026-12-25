@@ -107,17 +107,18 @@ export function AddParts({ view, onView: setView, origin, tenantId, copy, onAdd 
 
 const row = cn(phoneSheetOption, "justify-between text-start");
 
-type EventChoice = { id: string; title: string; startsAt: string; timeZone: string; location?: string | null };
+export type EventChoice = { id: string; title: string; startsAt: string; timeZone: string; location?: string | null };
 
 /** A list that could not be read says so; it is never shown as empty. */
-function LoadFailed({ onRetry }: { onRetry: () => void }) {
+export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations("NewsletterCampaigns.add");
   return <div className="flex min-h-14 items-center justify-between gap-3 text-sm" role="alert" data-load-failed=""><span>{t("loadFailed")}</span><Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>{t("retry")}</Button></div>;
 }
 
-function EventRows({ tenantId, copy, onAdd }: { tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
-  const t = useTranslations("NewsletterCampaigns.add"), request = useRequest();
-  const [events, setEvents] = useState<EventChoice[] | "failed" | null>(null), [making, setMaking] = useState(false), [round, setRound] = useState(0);
+/** The ministry's coming events, and a way to read them again. */
+export function useComingEvents(tenantId: string) {
+  const request = useRequest();
+  const [events, setEvents] = useState<EventChoice[] | "failed" | null>(null), [round, setRound] = useState(0);
   useEffect(() => {
     let live = true;
     // The server reads at most this far ahead.
@@ -126,19 +127,27 @@ function EventRows({ tenantId, copy, onAdd }: { tenantId: string; copy: () => Re
       .then((result) => { if (live) setEvents(result.ok ? result.data : "failed"); });
     return () => { live = false; };
   }, [request, tenantId, round]);
-  const add = (event: EventChoice) => {
-    // The day and time of the event where it happens, not where the email is written.
-    const at = new Date(event.startsAt), timeZone = event.timeZone;
-    const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(at);
-    onAdd({ id: newId(), type: "events", items: [{ front: "date", day: `${part({ weekday: "short" })} ${part({ day: "numeric" })}`, title: event.title.slice(0, 160),
-      detail: [part({ hour: "numeric", minute: "2-digit" }), event.location ?? ""].filter(Boolean).join(", ").slice(0, 200), url: "" }] });
-  };
+  return { events, again: () => setRound((value) => value + 1), retry: () => { setEvents(null); setRound((value) => value + 1); } };
+}
+
+/** An event as a row of a list: the day and time where it happens, not where the email is written. */
+export function eventRow(event: EventChoice) {
+  const at = new Date(event.startsAt), timeZone = event.timeZone;
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(at);
+  return { front: "date" as const, day: `${part({ weekday: "short" })} ${part({ day: "numeric" })}`, title: event.title.slice(0, 160),
+    detail: [part({ hour: "numeric", minute: "2-digit" }), event.location ?? ""].filter(Boolean).join(", ").slice(0, 200), url: "" };
+}
+
+function EventRows({ tenantId, copy, onAdd }: { tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
+  const t = useTranslations("NewsletterCampaigns.add");
+  const { events, again, retry } = useComingEvents(tenantId), [making, setMaking] = useState(false);
+  const add = (event: EventChoice) => onAdd({ id: newId(), type: "events", items: [eventRow(event)] });
   return <div className="flex flex-col" data-add-events="">
     <button type="button" className={phoneSheetOption} data-create-new="" onClick={() => setMaking(true)}><Plus aria-hidden="true" />{t("newEvent")}</button>
     <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock("events", copy()))}><List aria-hidden="true" />{t("emptyList")}</button>
-    {events === "failed" ? <LoadFailed onRetry={() => { setEvents(null); setRound((value) => value + 1); }} />
+    {events === "failed" ? <LoadFailed onRetry={retry} />
       : events?.map((event) => <button key={event.id} type="button" className={row} data-event-choice="" onClick={() => add(event)}><span className="min-w-0 truncate">{event.title}</span><ChevronRight aria-hidden="true" /></button>)}
-    {making && <QuickEvent tenantId={tenantId} canLinkProject={false} onClose={() => { setMaking(false); setRound((value) => value + 1); }} />}
+    {making && <QuickEvent tenantId={tenantId} canLinkProject={false} onClose={() => { setMaking(false); again(); }} />}
   </div>;
 }
 
