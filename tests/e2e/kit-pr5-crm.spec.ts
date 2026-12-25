@@ -181,6 +181,6 @@ test("copy, composer and note actions work, and roles without write access see n
   await expect(other.getByRole("button", { name: "Add note", exact: true })).toHaveCount(0);
   await expect(other.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   await expect(other.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
-  await expect(other.getByRole("button", { name: /^Record opt-in for/ })).toHaveCount(0);
+  await expect(other.getByRole("button", { name: /^Record permission for/ })).toHaveCount(0);
   await otherContext.close();
 });

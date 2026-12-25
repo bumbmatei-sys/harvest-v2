@@ -1,5 +1,3 @@
-import { resolveFileSource } from "./in-app-files";
-
 /**
  * Library > Resources and Downloads (Harvest Mobile FA-7): the shape of one file the signed-in person can open, shared by the server read
  * (src/server/my-resources.ts) and the phone screens. A course resource is a file on a published lesson of a course they are enrolled in; a product
@@ -18,6 +16,11 @@ export type MyResource = {
   name: string;
   mime: string | null;
   size: number | null;
+  /** What the file is called on screen: the product's title when it is the only file, else the file's name without its ending. */
+  title: string;
+  /** The ministry's published name, and whether the item has a cover picture of its own. */
+  ministry: string | null;
+  hasCover: boolean;
 };
 export type ResourceKind = "document" | "media";
 
@@ -44,11 +47,8 @@ export function resourceSourceHref(resource: Pick<MyResource, "source" | "slug" 
   return resource.source === "lesson" ? `/courses/${slug}/learn${resource.lessonId ? `?lesson=${encodeURIComponent(resource.lessonId)}` : ""}` : `/products/${slug}`;
 }
 
-/** Shown inside the page (the file is fetched and drawn here): plain raster images and plain text, at most 2 MB. Anything else shows in the in-app viewer (Open). */
-export const previewLimit = 2 * 1024 * 1024;
-const previewMimes = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "text/plain", "text/markdown", "text/csv"]);
-export function previewable(resource: Pick<MyResource, "mime" | "size" | "source">) {
-  return resource.source === "lesson" && resource.mime !== null && previewMimes.has(resource.mime) && resource.size !== null && resource.size <= previewLimit;
-}
-/** Saved on the device and opened in the in-app viewer: files whose bytes come from Harvest's own address (the single seam, src/lib/in-app-files.ts). */
-export const offlineCapable = (resource: Pick<MyResource, "source">) => resolveFileSource(resource) === "harvest";
+/** A file's name without its ending ("Psalms.pdf" reads "Psalms"). */
+export const plainName = (name: string) => name.replace(/\.[a-z0-9]{1,8}$/i, "") || name;
+export const isPdf = (resource: Pick<MyResource, "mime" | "name">) => resource.mime === "application/pdf" || /\.pdf$/i.test(resource.name);
+/** Harvest's own address for a product file: access is checked there on every request. A course file has a signed address read from its list. */
+export const productFileAddress = (slug: string, fileId: string) => `/api/catalog/${encodeURIComponent(slug)}/files/${encodeURIComponent(fileId)}/inline`;

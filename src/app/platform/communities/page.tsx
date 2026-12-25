@@ -8,9 +8,10 @@ import { staffCommunityOpenCount } from "@/server/community-takedown";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { StaffPageFrame } from "@/components/platform/staff-page-frame";
 import { StaffCommunityReview } from "@/components/communities/staff-community-review";
+import { staffMetadata } from "@/server/platform/staff-metadata";
 
 export const dynamic = "force-dynamic";
-export async function generateMetadata(): Promise<Metadata> { const t = await getTranslations("CommunityTakedown.staff"); return { title: t("title"), robots: { index: false, follow: false } }; }
+export function generateMetadata(): Promise<Metadata> { return staffMetadata(communitiesEnabled(), async () => (await getTranslations("CommunityTakedown.staff"))("title")); }
 
 // Harvest staff only (the platform_staff role of Discover review). Everyone else gets the neutral 404 of an unknown page; nothing links here. Off with Communities.
 export default async function StaffCommunitiesPage() {

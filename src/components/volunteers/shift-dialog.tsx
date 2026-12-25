@@ -12,11 +12,12 @@ import { NameSheet } from "@/components/quick-create/name-sheet";
 import type { RosterAct } from "./volunteers-screen";
 
 /** Create or edit one shift: title, team, start and end in the ministry's time zone, and how many people. */
-export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, act }: {
+export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZone, act }: {
+  /** A shift a new one starts from ("Duplicate"). */ copy?: RosterSlot | null;
   open: boolean; onOpenChange: (open: boolean) => void; slot: RosterSlot | null; roles: RosterRole[]; day: string; timeZone: string; act: RosterAct;
 }) {
   const t = useTranslations("Volunteers");
-  const fresh = () => slot ? shiftDraft(slot, timeZone) : blankShift(roles[0]?.id ?? "", day);
+  const fresh = () => slot ? shiftDraft(slot, timeZone) : copy ? { ...shiftDraft(copy, timeZone), id: undefined } : blankShift(roles[0]?.id ?? "", day);
   // A service's shift takes its name, team and time from the service; only the places are set here.
   const ofService = Boolean(slot?.serviceId);
   const [draft, setDraft] = useState<ShiftDraft>(fresh), [shown, setShown] = useState<ShiftIssue[]>([]), [busy, setBusy] = useState(false);

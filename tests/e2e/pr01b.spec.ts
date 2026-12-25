@@ -49,6 +49,8 @@ async function selectBrand(page: Page, brand: string) {
     await page.getByRole("dialog").getByTestId(`appearance-theme-${brand.toLowerCase().replace(/ /g, "-")}`).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The address drops ?settings= a moment after the pop-up is gone; theme() reads it.
+    await expect(page).not.toHaveURL(/[?&]settings=/);
   } else {
     await page.getByRole("combobox", { name: "Brand theme", exact: true }).click();
     await page.getByRole("option", { name: brand, exact: true }).click();
@@ -194,6 +196,7 @@ async function shellMatrix(page: Page) {
     await expect(page.locator("html")).toHaveAttribute("data-brand-theme", slug);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/[?&]settings=/);
   }
   for (const brand of ["original", "terracotta"] as const) for (const mode of ["light", "dark"] as const) {
     await theme(page, brand, mode);
