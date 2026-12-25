@@ -10,6 +10,7 @@ import { dayDate, addDays, type Roster } from "@/lib/volunteer-roster-ui";
 import { SERVING_INVITATION_LIVE_DELIVERY } from "@/lib/serving-delivery";
 import { CopyButton } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -22,12 +23,12 @@ import { FormFrame } from "./form-frame";
 import { PersonRow } from "./people";
 import type { RosterContext } from "./volunteers-screen";
 
-type Invitation = { id: string; state: "pending" | "accepted" | "notAccepted"; email?: string | null; name?: string; canResend?: boolean; createdAt: string; againFrom?: string };
+type Invitation = { id: string; state: "pending" | "accepted" | "notAccepted"; email?: string | null; name?: string; canResend?: boolean; createdAt: string; againFrom?: string; /** Said yes, but these invited shifts were full. */ full?: { title: string; startsAt: string }[] };
 
 /** The team header's Invite button; the dialog and list are TeamInvitations. */
 export function InviteButton({ onClick }: { onClick: () => void }) {
   const t = useTranslations("Volunteers.invite");
-  return <Button type="button" size="sm" variant="outline" className="max-lg:min-h-11" data-team-invite="" onClick={onClick}><Mail aria-hidden="true" />{t("open")}</Button>;
+  return <Button type="button" size="sm" variant="outline" className="rounded-full max-lg:min-h-11" data-team-invite="" onClick={onClick}><Mail aria-hidden="true" />{t("open")}</Button>;
 }
 
 /** Invite someone to a team by address or pick a member; they see it in Harvest and nothing changes until they accept. */
@@ -56,7 +57,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
     void request<Roster>(`/api/workspaces/${context.tenantId}/volunteers?from=${context.today}&to=${addDays(context.today, 90)}`, { method: "GET" }).then((result) => { if (current && result.ok) setSlots(result.data.slots); });
     return () => { current = false; };
   }, [open, context.tenantId, context.today, request]);
-  const coming = slots.filter((slot) => slot.roleId === roleId && slot.serviceDate >= context.today).sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 20);
+  const coming = slots.filter((slot) => slot.roleId === roleId && slot.serviceDate >= context.today && !slot.cancelledAt).sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 20);
   // Where the invited person finds it. It carries no token: they see the invitation only when signed in with that address.
   const link = context.servingUrl;
   async function copy() {
@@ -64,7 +65,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
   }
   const close = () => { onOpenChange(false); setShared(false); setEmail(""); setMember(""); setShifts([]); setInvalid(false); };
 
-  const day = (value: string) => format.dateTime(new Date(value), { day: "numeric", month: "short", timeZone: "UTC" });
+  const day = (value: string) => format.dateTime(new Date(value), { day: "numeric", month: "short", timeZone: context.timeZone });
   async function send(event: React.FormEvent) {
     event.preventDefault();
     const address = email.trim();
@@ -84,15 +85,17 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
   }
 
   // Accepted people are in the team's own list above.
-  const waiting = rows.filter((row) => row.state !== "accepted");
+  const waiting = rows.filter((row) => row.state !== "accepted" || row.full);
   return <>
     {waiting.length > 0 && <div className="space-y-1 pt-3" data-team-invitations="">
       <h3 className="text-sm font-semibold">{t("title")}</h3>
       <ul className="divide-y">{waiting.map((row) => {
         const who = row.name || row.email || format.dateTime(new Date(row.createdAt), { day: "numeric", month: "short" });
         return <li key={row.id}><PersonRow name={who} mark={row.name || row.email ? undefined : <Mail aria-hidden="true" className="size-4" />}
-          note={row.againFrom && <span className="block text-xs text-muted-foreground" data-invite-wait="">{t("againFrom", { date: day(row.againFrom) })}</span>}>
-          <Badge variant={row.state === "pending" ? "secondary" : "outline"} className="ms-auto shrink-0">{t(row.state)}</Badge>
+          note={(row.full || row.againFrom) && <>
+            {row.full && <span className="block text-xs text-muted-foreground" data-invite-full="">{t("shiftFull", { shift: row.full.map((slot) => `${slot.title}, ${day(slot.startsAt)}`).join("; ") })}</span>}
+            {row.againFrom && <span className="block text-xs text-muted-foreground" data-invite-wait="">{t("againFrom", { date: day(row.againFrom) })}</span>}</>}>
+          {row.state === "accepted" ? <StatusBadge tone="success" label={t(row.state)} className="ms-auto shrink-0" /> : <Badge variant={row.state === "pending" ? "secondary" : "outline"} className="ms-auto shrink-0">{t(row.state)}</Badge>}
           {row.state === "pending" && <DropdownMenu>
             <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("actions", { name: who })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">

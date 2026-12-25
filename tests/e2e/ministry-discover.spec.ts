@@ -131,7 +131,7 @@ test("ministry Discover for every member, Your listings for owners, items under 
   await audit(member, "member-course-page");
   await member.goto(`${root}/discover/products/${productSlug}`);
   await expect(member.getByRole("heading", { name: "Prayer Guide", level: 1 })).toBeVisible();
-  await expect(member.getByText("prayer-guide.pdf")).toBeVisible();
+  await expect(member.getByText("prayer-guide", { exact: true })).toBeVisible();
   // The wrong type redirects to the right address under the ministry.
   await member.goto(`${root}/discover/products/${courseSlug}`);
   await expect(member).toHaveURL(new RegExp(`${root}/discover/courses/${courseSlug}$`));

@@ -89,7 +89,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const closed = paid && !content;
   // Someone who got it while it was free keeps it when a price is set later: they are never told it is not open.
   const offer = paid && content ? null : price;
-  const cta = done ? p(done.started ? "continue" : "open") : content ? t("download") : closed ? null : landing.cta.label || l("getIt");
+  const cta = done ? p(done.started ? "continue" : "open") : content ? t("toFiles") : closed ? null : landing.cta.label || l("getIt");
   const ctaHref = done ? done.href : content ? "#catalog-files" : "#buy";
   const action = content
     ? kind === "course"

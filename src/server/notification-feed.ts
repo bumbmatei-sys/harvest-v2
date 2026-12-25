@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { crmNotifications, users, volunteerRoles, volunteerSlots, volunteers, workspaceMembers } from "../db/schema";
@@ -22,7 +22,7 @@ const orNone = async <T,>(run: () => Promise<T[]>): Promise<T[]> => {
   try { return await run(); } catch (error) { if (error instanceof AccessError || (error as { status?: number })?.status) return []; throw error; }
 };
 /** The roster's kinds, shift rows and team rows (0321). */
-export const rosterNoticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_swap_requested", "serving_accepted", "serving_declined", "serving_unavailable"] as const;
+export const rosterNoticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_cancelled", "volunteer_swap_requested", "serving_accepted", "serving_declined", "serving_unavailable"] as const;
 
 function rosterNotices(db: Database, user: string, workspace: string) {
   return withTenant(db, user, workspace, "workspace:read", async (tx, tenantId) => {
@@ -40,7 +40,9 @@ function rosterNotices(db: Database, user: string, workspace: string) {
       .leftJoin(volunteerRoles, and(eq(volunteerRoles.tenantId, crmNotifications.tenantId), eq(volunteerRoles.id, crmNotifications.volunteerRoleId)))
       .leftJoin(workspaceMembers, and(eq(workspaceMembers.tenantId, crmNotifications.tenantId), eq(workspaceMembers.userId, crmNotifications.actorUserId)))
       .leftJoin(users, eq(users.id, workspaceMembers.userId))
-      .where(and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, user), inArray(crmNotifications.kind, [...rosterNoticeKinds])))
+      .where(and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, user), inArray(crmNotifications.kind, [...rosterNoticeKinds]),
+        // A reminder for a shift since called off says nothing true any more.
+        or(ne(crmNotifications.kind, "volunteer_reminder"), isNull(volunteerSlots.cancelledAt))))
       .orderBy(desc(crmNotifications.createdAt), desc(crmNotifications.id)).limit(50);
     return rows.filter((row) => row.shift !== null || row.team !== null);
   });

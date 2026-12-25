@@ -11,6 +11,8 @@ const productionBuild = process.env.E2E_SERVER === "production";
 if (productionBuild && (process.env.VERCEL_ENV !== undefined || process.env.VERCEL_TARGET_ENV !== undefined)) {
   throw new Error("The E2E production runner requires a local test environment.");
 }
+// The offline screen's script and PDF worker are built, never committed; the service worker cannot install without them.
+await import("./generate-offline");
 const database = await testDatabase();
 // The reader and the Home verse read the committed King James text, as a preview does.
 process.env.HARVEST_ENV ??= "test";
@@ -62,6 +64,8 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   NODE_OPTIONS: productionBuild ? process.env.NODE_OPTIONS : `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=3072`.trim(),
   FILE_GRANT_SECRET: process.env.CI ? process.env.FILE_GRANT_SECRET || randomBytes(32).toString("hex") : randomBytes(32).toString("hex"),
   FILES_REQUIRE_SCAN_PRIVATE: "false",
+  // The first week totals page is off everywhere until the privacy review; the browser test server opens it on its throwaway database.
+  HARVEST_TOTALS_REPORT: "enabled",
   // Newsletter automations are hard-off by default; the browser tests turn them on (entering and stopping only; nothing is sent).
   HARVEST_NEWSLETTER_AUTOMATIONS: "1",
   // Event check-in (screens and, once merged, the server routes of PR #479) is off by default; the browser tests turn it on. The check-in spec stubs the three routes.

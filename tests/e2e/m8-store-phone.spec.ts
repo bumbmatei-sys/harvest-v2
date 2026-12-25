@@ -85,7 +85,7 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
       await expect(phone.locator("[data-store-access] [data-slot=listing-owned-card]")).toHaveCount(2);
       await expect(phone.locator("[data-access-section=communities]")).toContainText("Young adults");
       await expect(phone.locator("[data-access-section=courses]")).toContainText("Course · 0 of 1 lessons");
-      await expect(phone.locator("[data-access-download]")).toContainText("Prayer guide.pdf");
+      await expect(phone.locator("[data-access-download]")).toContainText("Prayer guide");
       await expect(phone.locator("[data-phone-count]")).toHaveText("3 items");
       await audit(phone, `access-${width}`);
     }
@@ -95,7 +95,7 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
       await closePageMenu(phone);
     } else {
     }
-    await phone.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Downloads" }).click();
+    await phone.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Resources" }).click();
     await expect(phone).toHaveURL(/show=downloads/);
     await expect(phone.locator("[data-slot=listing-owned-card]")).toHaveCount(0);
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 item");

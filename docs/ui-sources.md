@@ -2247,3 +2247,9 @@ The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `Media
 ## Course builder on a computer (founder approval 25 Dec 2026, relayed by the orchestrator)
 
 Harvest-owned, no kit item and no kit code: `catalog-builder-desktop.tsx`, drawn in `docs/design/reference/courses/course-builder-desktop-*.html`. It composes what already exists: the phone builder's rows, drawers and lesson logic (`builder-phone.tsx`, `catalog-builder-phone.tsx`), the lesson screen (`lesson-screen.tsx`, placed by its `frame` prop), `ImageSlot`, the editor preview card (`builder/preview-card.tsx`, now focusable so it can be scrolled by keyboard), the round header buttons and the shared history helper. Downloads keep the step editor, as do read-only and archived courses.
+
+## Missing screens: volunteer shifts (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. The shift menu is the shared `DropdownMenu` and shift sheet; cancelling uses the shared phone sheet (a dialog on a computer) with `PersonRow` and `Textarea`, deleting the shared `ConfirmDialog`; "Duplicate" opens the shared quick-create shift sheet filled from the shift. The cancelled state is the shared `Badge`. The full-shift note on Serving (taken from the parked `claude/u07-handoffs` work) is the shared `Card` and `Button`.
+
+The shift panel was redrawn to the same page (25 December, orchestrator review): the phone header band with title and day, a soft `Card` with the team's `AppTile` and `InitialsCircle` rows carrying each answer (`StatusBadge`), the menu as a `PhoneSheet` with a grey rounded group, and on a computer "Assign people" beside a `DropdownMenu` of the rest.

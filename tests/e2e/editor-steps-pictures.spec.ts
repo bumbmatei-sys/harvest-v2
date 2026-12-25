@@ -63,7 +63,7 @@ test("editor steps and member pages: what the design review asked for, on a phon
   await picture(page, "purchases", 1440);
   await page.goto(`/products/${slug}`);
   // The hero's button and the closing one both go to the files.
-  const download = page.locator("[data-slot=catalog-landing]").getByRole("link", { name: "Download", exact: true });
+  const download = page.locator("[data-slot=catalog-landing]").getByRole("link", { name: "View files", exact: true });
   await expect(download).toHaveCount(2);
   for (const link of await download.all()) await expect(link).toHaveAttribute("href", "#catalog-files");
   await expect(page.getByRole("link", { name: "Get it now" })).toHaveCount(0);

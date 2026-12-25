@@ -25,14 +25,14 @@ const field = "min-h-11 lg:min-h-9";
 const icons: Record<AutoDmTrigger, React.ReactNode> = { comment: <MessageCircle />, dm: <Send />, story_reply: <Reply />, story_mention: <AtSign />, welcome: <Hand />, ice_breaker: <Snowflake />, persistent_menu: <Menu />, live_comment: <Radio /> };
 const reasonKey: Record<TriggerReason, string> = { PLATFORM: "platform", INSTAGRAM_ONLY: "instagramOnly", FACEBOOK_ONLY: "facebookOnly", NO_LIVE_LOOKUP: "noLiveLookup" };
 
-export function TriggerStep({ rule, update, accounts, connectionId, onConnection, locked, posts, issues, onNewPost }: {
+export function TriggerStep({ rule, update, accounts, connectionId, onConnection, locked, posts, issues, onNewPost, nameLabel }: {
   rule: AutoDmRule; update: Update; accounts: readonly AutoDmAccountView[]; connectionId: string; onConnection: (id: string) => void; locked: boolean;
-  posts: { items: PlannerItem[]; loading: boolean; failed: boolean; retry: () => void }; issues: readonly string[]; onNewPost: () => void;
+  posts: { items: PlannerItem[]; loading: boolean; failed: boolean; retry: () => void }; issues: readonly string[]; onNewPost: () => void; /** The phone screen calls it a message, not a rule. */ nameLabel?: string;
 }) {
   const t = useTranslations("SocialAutoDm"), id = useId(), account = accounts.find((item) => item.id === connectionId) ?? null;
   const scope = rule.postId !== null ? "harvest" : rule.postRef !== null ? "reference" : "any";
   return <>
-    <label className="block space-y-1 text-sm font-medium">{t("trigger.name")}
+    <label className="block space-y-1 text-sm font-medium">{nameLabel ?? t("trigger.name")}
       <Input value={rule.name} maxLength={120} aria-invalid={issues.includes("name") || undefined} onChange={(event) => update((current) => ({ ...current, name: event.target.value }))} className={field} placeholder={t("trigger.namePlaceholder")} /></label>
     <label className="block space-y-1 text-sm font-medium">{t("trigger.account")}
       <NativeSelect value={connectionId} disabled={locked} onChange={(event) => onConnection(event.target.value)} className={field}>
