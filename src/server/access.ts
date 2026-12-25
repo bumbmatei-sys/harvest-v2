@@ -65,7 +65,7 @@ export function leaveMinistry(db: Database, userId: string, workspace: string) {
     const out = await call(tx, sql`select public.workspace_member_leave() as r`);
     if (out.outcome !== "ok") fail(out.outcome);
     return { left: true as const };
-  }, { changesOwnership: true });
+  }, { changesOwnership: true, allowClosing: true });
 }
 
 const hashInvitationToken = (token: string) => createHash("sha256").update(token).digest("hex");

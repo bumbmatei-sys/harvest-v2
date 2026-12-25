@@ -6648,3 +6648,10 @@ export const automationRuns = pgTable("automation_runs", {
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   unique("automation_runs_once").on(t.tenantId, t.step, t.sourceId),
   index("automation_runs_recent").on(t.tenantId, t.ranAt)]);
+
+/** 0347 (U10-10): a ministry that is closing. Written only by ministry_set_closing() and a restore replay; asked through ministry_closing(). */
+export const ministryClosings = pgTable("ministry_closings", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId),
+  closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
+  closedBy: text("closed_by").references(() => users.id, { onDelete: "set null" }),
+});

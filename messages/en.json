@@ -1303,7 +1303,8 @@
     "eventAlreadyEnded": "This event has already ended. Change the date to publish it.",
     "servingInviteLimited": "Too many invitations today. Try again tomorrow.",
     "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
-    "blogNamesQuestion": "Say whether this names or shows someone who did not agree"
+    "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
+    "ministryClosing": "This ministry is closing."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
