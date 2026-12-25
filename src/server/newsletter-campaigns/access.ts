@@ -74,5 +74,8 @@ export async function campaignPreview(tx: Transaction, tenant: string, content: 
     if (!file) throw unavailable();
     images.set(block.fileId, newsletterFileLink(tenant, block.fileId));
   }
-  return renderNewsletter(content, { preheader, ministryName: ministry?.name, unsubscribe: previewUnsubscribe, images, clicksCounted });
+  // The preview's unsubscribe address is a stand-in, so Harvest's own pictures are pointed at the real one (a test email shows them).
+  let assetOrigin: string | undefined;
+  try { assetOrigin = siteNewsletterOrigin(); } catch { assetOrigin = undefined; }
+  return renderNewsletter(content, { preheader, ministryName: ministry?.name, unsubscribe: previewUnsubscribe, assetOrigin, images, clicksCounted });
 }

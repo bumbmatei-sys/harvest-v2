@@ -1,4 +1,4 @@
-import { blockPicture, httpsUrl, type EmailDocument } from "./blocks";
+import { blockLinks, blockPictures, httpsUrl, type EmailDocument } from "./blocks";
 
 export type CheckLevel = "pass" | "warn" | "fail";
 export type InboxCheck = { id: "subject" | "preview" | "address" | "unsubscribe" | "imageAlt" | "links" | "content"; level: CheckLevel; count?: number };
@@ -12,14 +12,10 @@ export function inboxCheck(input: { subject: string; preheader: string | null | 
   checks.push({ id: "address", level: doc.brand?.address?.trim() ? "pass" : "fail" });
   // The unsubscribe link is appended by the renderer to every message; the check records that it cannot be missing.
   checks.push({ id: "unsubscribe", level: "pass" });
-  const missingAlt = doc.blocks.filter(block => { const p = blockPicture(block); return p && (p.imageUrl || p.fileId) && !p.decorative && !p.alt.trim(); }).length
+  const missingAlt = doc.blocks.reduce((sum, block) => sum + blockPictures(block).filter(p => (p.imageUrl || p.fileId) && !p.decorative && !p.alt.trim()).length, 0)
     + (doc.cover && (doc.cover.imageUrl || doc.cover.fileId) && !doc.cover.decorative && !doc.cover.alt.trim() ? 1 : 0);
   checks.push({ id: "imageAlt", level: missingAlt ? "warn" : "pass", count: missingAlt });
-  let broken = 0;
-  for (const block of doc.blocks) {
-    if (block.type === "hero" || block.type === "event" || block.type === "giving") { if (block.buttonLabel.trim() && !httpsUrl(block.buttonUrl)) broken++; }
-    else if (block.type === "social") broken += block.links.filter(link => link.label.trim() && !httpsUrl(link.url)).length;
-  }
+  const broken = doc.blocks.reduce((sum, block) => sum + blockLinks(block).filter((link) => link.label.trim() && !httpsUrl(link.url)).length, 0);
   checks.push({ id: "links", level: broken ? "fail" : "pass", count: broken });
   const hasWords = doc.blocks.some(block => block.type === "text" ? block.doc.content.length > 0 : block.type === "hero" ? !!block.heading.trim() : block.type === "quote" ? !!block.text.trim() : block.type !== "header" && block.type !== "divider" && block.type !== "spacer" && block.type !== "footer");
   checks.push({ id: "content", level: hasWords ? "pass" : "fail" });

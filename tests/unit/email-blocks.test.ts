@@ -1,8 +1,10 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { blockTypes, defaultBrand, emailDocumentSchema, httpsUrl, moveBlock, newBlock, type EmailDocument } from "@/lib/email/blocks";
+import { artIds, blockTypes, partOf, defaultBrand, emailDocumentSchema, httpsUrl, moveBlock, newBlock, type EmailDocument } from "@/lib/email/blocks";
 import { inboxCheck, inboxReady } from "@/lib/email/inbox-check";
 import { contrast, onColor, renderEmail } from "@/lib/email/render";
-import { templateDocument, templateIds } from "@/lib/email/templates";
+import { rowIconFiles } from "@/lib/email/rows";
+import { blankDocument, templateDocument, templateIds } from "@/lib/email/templates";
 
 const context = { unsubscribe: "https://newsletter.example.test/unsubscribe?t=1", ministryName: "Grace Church", firstName: "Ana", preheader: "Short preview" };
 const brand = { ...defaultBrand, address: "1 Main Street, Springfield" };
@@ -111,8 +113,8 @@ describe("inbox check", () => {
 });
 
 describe("starter templates", () => {
-  it("ships eight templates that validate, render and pass the inbox check", () => {
-    expect(templateIds).toHaveLength(8);
+  it("ships nine templates that validate, render and pass the inbox check", () => {
+    expect(templateIds).toHaveLength(9);
     for (const id of templateIds) {
       const template = templateDocument(id, brand);
       expect(emailDocumentSchema.safeParse(template).success, id).toBe(true);
@@ -163,5 +165,102 @@ describe("the drawn look", () => {
 
   it("stays well under the size where Gmail cuts a mail", () => {
     for (const id of templateIds) expect(Buffer.byteLength(renderEmail(templateDocument(id, brand), context).html), id).toBeLessThan(60_000);
+  });
+});
+
+describe("the drawn parts", () => {
+  const parts = [
+    { id: "b-events", type: "events", items: [{ front: "date", day: "Sun 27", title: "Sunday service", detail: "10:00 AM, Main hall", url: "https://example.org/e" }, { front: "date", day: "Thu 31", title: "Prayer" }] },
+    { id: "b-facts", type: "facts", items: [{ front: "icon", icon: "pin", color: "teal", title: "Main hall", detail: "12 Quay Street" }, { front: "icon", icon: "people", color: "violet", title: "Children are welcome" }] },
+    { id: "b-verse", type: "verse", text: "Behold, I make all things new.", reference: "Revelation 21:5", imageUrl: "", alt: "", art: "verse" },
+    { id: "b-articles", type: "articles", items: [{ front: "picture", art: "thumb-growth", title: "The harbor kitchen", detail: "4 min read", url: "https://example.org/a" }] },
+    { id: "b-give", type: "giving", heading: "Winter shelter", text: "", raised: "$6,800", goal: "$10,000", buttonLabel: "Give", buttonUrl: "https://example.org/give" },
+    { id: "b-photos", type: "photos", items: [{ imageUrl: "", alt: "", art: "wheat" }, { imageUrl: "", alt: "", art: "dunes" }, { imageUrl: "", alt: "", art: "hills" }], more: "+18" },
+    { id: "b-prayer", type: "prayer", items: [{ front: "none", title: "Rain in the next two weeks" }, { front: "none", title: "" }] },
+    { id: "b-sign", type: "signoff", name: "Daniel Park", role: "Pastor", imageUrl: "", alt: "" },
+    { id: "b-social", type: "social", links: [{ label: "Instagram", url: "https://instagram.com/x" }, { label: "Watch", url: "https://youtu.be/x" }] },
+  ] as EmailDocument["blocks"];
+
+  it("validates, and says every word again in the plain text", () => {
+    expect(emailDocumentSchema.safeParse(doc(parts)).success).toBe(true);
+    const out = render(parts, { sentOn: new Date("2026-12-26T12:00:00Z") });
+    for (const words of ["Sunday service", "10:00 AM, Main hall", "Children are welcome", "Behold, I make all things new.", "Revelation 21:5", "4 min read", "$6,800 of $10,000 on December 26", "Rain in the next two weeks", "Daniel Park, Pastor", "Instagram: https://instagram.com/x"]) expect(out.text, words).toContain(words);
+  });
+
+  it("uses Harvest's pictures from the unsubscribe page's address until the ministry chooses its own", () => {
+    const html = render(parts).html;
+    for (const name of ["verse.jpg", "thumb-growth.jpg", "wheat.jpg", "icon-pin.png", "icon-people.png", "social-instagram.png", "social-youtube-dark.png"]) expect(html, name).toContain(`https://newsletter.example.test/email/${name}`);
+    expect(render(parts, { assetOrigin: "https://app.example.org" }).html).toContain("https://app.example.org/email/verse.jpg");
+    expect(html).toContain("+18");
+    expect(html).toContain('width="68%"');
+  });
+
+  it("ships every picture and icon it names", () => {
+    const files = readdirSync("public/email");
+    for (const name of artIds) expect(files, name).toContain(`${name}.jpg`);
+    for (const name of Object.values(rowIconFiles)) expect(files).toContain(name);
+    for (const network of ["web", "instagram", "youtube", "facebook"]) expect(files).toEqual(expect.arrayContaining([`social-${network}.png`, `social-${network}-dark.png`]));
+  });
+
+  it("asks for the link of a button that has words", () => {
+    const check = inboxCheck({ subject: "S", preheader: "P", doc: doc([{ id: "b-button", type: "button", label: "See more", url: "" }]) });
+    expect(check.find((item) => item.id === "links")?.level).toBe("fail");
+  });
+});
+
+describe("the nine drawn emails", () => {
+  // Bible text is the King James Version (founder, 25 December 2026).
+  const kjv: Record<string, string> = { "Revelation 21:5": "Behold, I make all things new.", "1 Thessalonians 5:17": "Pray without ceasing.", "Psalm 119:105": "Thy word is a lamp unto my feet, and a light unto my path.",
+    "2 Corinthians 9:7": "God loveth a cheerful giver.", "Isaiah 9:6": "For unto us a child is born, unto us a son is given." };
+
+  it("quote the Bible only from the King James Version", () => {
+    let seen = 0;
+    for (const id of templateIds) for (const block of templateDocument(id).blocks) {
+      const reference = block.type === "verse" ? block.reference : block.type === "quote" ? block.cite : "";
+      if (!/\d+:\d+/.test(reference)) continue;
+      seen++;
+      expect((block as { text: string }).text, `${id} ${reference}`).toBe(kjv[reference]);
+    }
+    expect(seen).toBeGreaterThanOrEqual(5);
+  });
+
+  it("write American dates, times and spelling", () => {
+    const words = templateIds.map((id) => renderEmail(templateDocument(id), context).text).join("\n");
+    expect(words).not.toMatch(/neighbour|harbour kitchen|colour|favour|\b\d{1,2} (January|February|November|December)\b|\d(:\d\d)? ?(am|pm)\b/);
+  });
+
+  it("bring their own colour until the ministry has chosen one", () => {
+    expect(templateDocument("mission-report").brand.primary).toBe("#a8431f");
+    expect(templateDocument("mission-report", { ...defaultBrand, primary: "#123456" }).brand.primary).toBe("#123456");
+  });
+});
+
+describe("rebuilding the nine emails from a blank one", () => {
+  // Every part of every block can be chosen in the editor's settings: what a template holds is set here only through what each block offers.
+  it("gives the same email", () => {
+    for (const id of templateIds) {
+      const template = templateDocument(id, brand);
+      const blocks = template.blocks.map((wanted) => {
+        const part = partOf(wanted.type), made = newBlock(wanted.type, {}, wanted.id) as Record<string, unknown>;
+        const offered = new Set(part.fields.map(([key]) => key));
+        // Written text is typed into the letter itself; links of the social row are edited as a list.
+        if (wanted.type === "text") offered.add("doc");
+        if (wanted.type === "social") offered.add("links");
+        for (const key of Object.keys(made)) if (!(key in wanted) && key !== "items") delete made[key];
+        for (const [key, value] of Object.entries(wanted)) {
+          if (key === "id" || key === "type") continue;
+          if (key === "items") {
+            const rows = new Set(part.rows!.fields.map(([name]) => name));
+            expect((value as unknown[]).length).toBeLessThanOrEqual(part.rows!.max);
+            for (const row of value as Record<string, unknown>[]) for (const name of Object.keys(row)) if (name !== "alt") expect(rows.has(name), `${id} ${wanted.type} row ${name}`).toBe(true);
+          } else if (!(offered.has(key)) && value !== "") expect.fail(`${id}: ${wanted.type}.${key} is not offered`);
+          made[key] = value;
+        }
+        return made as unknown as EmailDocument["blocks"][number];
+      });
+      const rebuilt = { ...blankDocument(brand), brand: template.brand, blocks };
+      expect(emailDocumentSchema.safeParse(rebuilt).success, id).toBe(true);
+      expect(renderEmail(rebuilt, { ...context, sentOn: new Date(0) }).html, id).toBe(renderEmail(template, { ...context, sentOn: new Date(0) }).html);
+    }
   });
 });
