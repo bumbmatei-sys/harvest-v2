@@ -862,7 +862,7 @@ export const crmNotes = pgTable("crm_notes", {
   check("crm_note_target", sql`num_nonnulls(${t.contactId}, ${t.companyId}, ${t.opportunityId}) = 1`),
   check("crm_note_body", sql`length(btrim(${t.body})) between 1 and 10000`),
   check("crm_note_version", sql`${t.version} >= 1`)]);
-export const crmNotificationKinds = ["task_assigned", "task_due", "task_overdue", "ownership_transfer", "volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_swap_requested", "serving_accepted", "serving_declined", "serving_unavailable"] as const;
+export const crmNotificationKinds = ["task_assigned", "task_due", "task_overdue", "ownership_transfer", "volunteer_assigned", "volunteer_changed", "volunteer_cancelled", "volunteer_reminder", "volunteer_swap_requested", "serving_accepted", "serving_declined", "serving_unavailable"] as const;
 export const crmNotifications = pgTable("crm_notifications", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   recipientUserId: text("recipient_user_id").notNull().references(() => users.id),
@@ -882,9 +882,9 @@ export const crmNotifications = pgTable("crm_notifications", {
   foreignKey({ columns: [t.tenantId, t.volunteerRoleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("cascade"),
   index("crm_notifications_recipient_idx").on(t.tenantId, t.recipientUserId, t.readAt, t.createdAt),
   uniqueIndex("crm_notifications_due_unique").on(t.tenantId, t.taskId, t.recipientUserId, t.kind, t.dueAt).where(sql`${t.kind} in ('task_due', 'task_overdue')`),
-  check("crm_notification_target", sql`num_nonnulls(${t.taskId}, ${t.ownershipOfferId}, ${t.volunteerSlotId}, ${t.volunteerRoleId}) = 1 and (${t.kind} = 'ownership_transfer') = (${t.ownershipOfferId} is not null) and (${t.kind} in ('volunteer_assigned','volunteer_changed','volunteer_reminder','volunteer_swap_requested','serving_unavailable')) = (${t.volunteerSlotId} is not null) and (${t.kind} in ('serving_accepted','serving_declined')) = (${t.volunteerRoleId} is not null)`),
-  check("crm_notification_kind", sql`${t.kind} in ('task_assigned', 'task_due', 'task_overdue', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_reminder', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')`),
-  check("crm_notification_due_at", sql`(${t.kind} in ('task_assigned', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')) = (${t.dueAt} is null)`),
+  check("crm_notification_target", sql`num_nonnulls(${t.taskId}, ${t.ownershipOfferId}, ${t.volunteerSlotId}, ${t.volunteerRoleId}) = 1 and (${t.kind} = 'ownership_transfer') = (${t.ownershipOfferId} is not null) and (${t.kind} in ('volunteer_assigned','volunteer_changed','volunteer_cancelled','volunteer_reminder','volunteer_swap_requested','serving_unavailable')) = (${t.volunteerSlotId} is not null) and (${t.kind} in ('serving_accepted','serving_declined')) = (${t.volunteerRoleId} is not null)`),
+  check("crm_notification_kind", sql`${t.kind} in ('task_assigned', 'task_due', 'task_overdue', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_cancelled', 'volunteer_reminder', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')`),
+  check("crm_notification_due_at", sql`(${t.kind} in ('task_assigned', 'ownership_transfer', 'volunteer_assigned', 'volunteer_changed', 'volunteer_cancelled', 'volunteer_swap_requested', 'serving_accepted', 'serving_declined', 'serving_unavailable')) = (${t.dueAt} is null)`),
   uniqueIndex("crm_notification_volunteer_reminder").on(t.tenantId, t.volunteerSlotId, t.recipientUserId, t.dueAt).where(sql`${t.kind} = 'volunteer_reminder'`),
 ]);
 // Per-person on/off for each due/overdue kind in one ministry (default on; in-app only).
@@ -5716,6 +5716,9 @@ export const volunteerSlots = pgTable("volunteer_slots", {
   open: boolean("open").notNull().default(false),
   // 0339: the service this shift belongs to (the team of a service order).
   serviceId: uuid("service_id"),
+  // A cancelled shift keeps who was on it, so they still see it with the message.
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelMessage: text("cancel_message"),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("set null"),
@@ -5724,6 +5727,7 @@ export const volunteerSlots = pgTable("volunteer_slots", {
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }),
   index("volunteer_slot_date").on(t.tenantId, t.serviceDate, t.id),
+  check("volunteer_slot_cancel_message", sql`${t.cancelMessage} is null or char_length(${t.cancelMessage}) <= 500`),
   check("volunteer_slot_one_parent", sql`num_nonnulls(${t.eventId}, ${t.serviceId}) <= 1`),
   check("volunteer_slot_details", sql`length(btrim(${t.title})) between 1 and 120 and ${t.needed} between 1 and 500 and ${t.endsAt} > ${t.startsAt}`),
 ]);
@@ -6392,6 +6396,8 @@ export const volunteerInvitations = pgTable("volunteer_invitations", {
   invitedMemberId: text("invited_member_id").references(() => users.id),
   // A keyed hash of the typed address or picked person, kept after the address is gone so the 30-day wait can find it (0354).
   repeatKey: text("repeat_key"),
+  // Invited shifts that were full at the moment of the yes (0375), so the leader sees who is still without one.
+  missedSlotIds: uuid("missed_slot_ids").array().notNull().default(sql`'{}'::uuid[]`),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   check("volunteer_invitation_member", sql`${t.invitedMemberId} is null or ${t.status} = 'pending'`),
   foreignKey({ name: "volunteer_invitations_role_fk", columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("cascade"),

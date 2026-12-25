@@ -120,7 +120,9 @@ it("exposes only published attachments to an entitled learner and checks signed 
     expect(validCatalogResourceGrant(process.env.BETTER_AUTH_SECRET!, member, "member-course", lessonId, fileId, nodeToken, issued)).toBe(false);
   } finally { vi.unstubAllEnvs(); }
   const stream = await downloadCourseResource(f.db, member, "member-course", lessonId, fileId, token, open, secret, now + 59);
-  expect(stream.headers.get("content-disposition")).toContain(filename);
+  // Attachments open in Harvest's reader: never handed over as a named file.
+  expect(stream.headers.get("content-disposition")).toBe("inline");
+  expect(stream.headers.get("cache-control")).toContain("no-store");
   expect(await stream.text()).toBe("12345678");
   await expect(downloadCourseResource(f.db, member, "member-course", lessonId, fileId, token, open, secret, now + 60)).rejects.toMatchObject(missing);
   await expect(downloadCourseResource(f.db, nonmember, "member-course", lessonId, fileId, token, open, secret, now)).rejects.toMatchObject(missing);
@@ -170,5 +172,8 @@ it("says in the public ministry directory that an item has a price, and never th
   expect(directory.items).toMatchObject([{ id: productId, paid: true, priceLabel: "", price: null }]);
   const page = await getPublicCatalogItem(f.db, directory.items[0].slug);
   expect(page).toMatchObject({ paid: true, priceLabel: "", price: null });
-  expect(JSON.stringify([directory, page])).not.toMatch(/1900|2900|\$19|\$29/);
+  // Ids are random and can hold these digits by chance, so they are left out of the search.
+  const shown = JSON.stringify([directory, page]).replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "");
+  expect(shown).toContain("Public product");
+  expect(shown).not.toMatch(/1900|2900|\$19|\$29/);
 });

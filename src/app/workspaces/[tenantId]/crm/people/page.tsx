@@ -15,7 +15,7 @@ import { ListPage } from "@/components/crm/list-page";
 import { ExportDialog } from "@/components/crm/export-dialog";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { Upload } from "lucide-react";
+import { Lock, Upload } from "lucide-react";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Crm");
@@ -42,6 +42,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
   const rows = personRows({ t, format, tenantId, list, sourceAccess: can(workspace.role, "contacts:sources_read") });
   return <ListPage tenantId={tenantId} objectType="person" title={t("people")} total={list.total} page={list.page}
     actions={<>{can(workspace.role, "crm:import") && <Button size="responsive" variant="outline" asChild><Link href={`/workspaces/${tenantId}/crm/imports?entity=person`}><Upload aria-hidden="true" />{imports("importAction")}</Link></Button>}
+      {can(workspace.role, "connect:privacy") && <Button size="responsive" variant="outline" asChild><Link href={`/workspaces/${tenantId}/crm/privacy-requests`} data-privacy-requests-link=""><Lock aria-hidden="true" />{(await getTranslations("Privacy"))("title")}</Link></Button>}
       {can(workspace.role, "crm:export") && <ExportDialog tenantId={tenantId} entity="person" query={query} listName={t("people")} disabled={Boolean(list.locked)} />}</>}
     emptyImport={can(workspace.role, "crm:import") ? <Button size="responsive" variant="outline" asChild><Link href={`/workspaces/${tenantId}/crm/imports?entity=person`}><Upload aria-hidden="true" />{t("importSpreadsheet")}</Link></Button> : undefined}
     create={<ContactForm tenantId={tenantId} />} viewOnly={writable ? null : t("viewOnlyPeople")} notice={notice} state={list.state} viewId={viewId} query={query}

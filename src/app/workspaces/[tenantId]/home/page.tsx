@@ -106,7 +106,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     time: row.kind === "event" && row.at ? when(row) : undefined, meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
   // Nothing twice (founder): a task already listed in My work, open on this Home, is not repeated under Needs attention.
   const inMyWork = new Set(unified && body && !layout.hiddenGroups.includes("myWork") && !layout.collapsedGroups.includes("myWork")
-    ? (home.focus ?? []).filter((row) => row.kind === "task").map((row) => row.id) : []);
+    ? (home.focus ?? []).filter((row) => row.kind !== "event").map((row) => row.id) : []);
   const shownNotices = home.notifications && homeNotices(home.notifications.items, home.notifications.unread, inMyWork);
   const notices = shownNotices && shownNotices.items.length > 0 ? shownNotices : null;
   const communities = home.communities?.length ? home.communities : null;
@@ -171,7 +171,8 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     if (body.followUps !== null) quickCards.push({ id: "followUps", count: body.followUps, sub: b("toDo"), href: `${root}/connect/follow-up` });
     if (body.messages !== null) quickCards.push({ id: "messages", count: body.messages.count, sub: b("unreadLabel"), href: body.messages.source === "social" ? `${root}/social/inbox` : `${root}/communities` });
     if (body.upcomingEvents !== null) quickCards.push({ id: "events", count: body.upcomingEvents, sub: b("eventsLabel"), href: `${root}/events` });
-    const work = home.focus === undefined ? null : focus.filter((row) => row.kind === "task").map((row) => ({ id: row.id, title: row.title, subtitle: row.context ?? "",
+    // A project's task is one of the same tasks (U02): it is in My work too.
+    const work = home.focus === undefined ? null : focus.filter((row) => row.kind !== "event").map((row) => ({ id: row.id, title: row.title, subtitle: row.context ?? "",
       // The reference's end column: the time of day, or "Overdue" in red.
       end: row.overdue ? b("workOverdue") : row.at && !row.allDay ? clock(new Date(row.at), home.timeZone) : b("workToday"),
       overdue: row.overdue, href: row.href }));

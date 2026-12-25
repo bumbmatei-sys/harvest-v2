@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveFileSource, viewerKind, viewerMime } from "../../src/lib/in-app-files";
-import { offlineCapable } from "../../src/lib/my-resources";
+import { viewerKind, viewerMime } from "../../src/lib/in-app-files";
 
 // FA-9 in-app only files: which viewer draws a file, the type its bytes are given, and the one seam that decides whether a file opens in Harvest.
 describe("viewerKind", () => {
@@ -38,21 +37,10 @@ describe("viewerMime", () => {
   });
 });
 
-describe("resolveFileSource", () => {
-  it("opens course files in Harvest; product files keep their external address until their same-origin route lands", () => {
-    expect(resolveFileSource({ source: "lesson" })).toBe("harvest");
-    expect(resolveFileSource({ source: "product" })).toBe("external");
-  });
-  it("is what decides whether a file can be saved offline", () => {
-    expect(offlineCapable({ source: "lesson" })).toBe(true);
-    expect(offlineCapable({ source: "product" })).toBe(false);
-  });
-});
-
 describe("no download in the learner and free app", () => {
   it("course files and Library screens never hand a file to the browser to save", async () => {
     const { readFileSync } = await import("node:fs");
-    for (const file of ["src/components/catalog/course-resources.tsx", "src/components/library/resource-detail.tsx", "src/components/library/downloads-list.tsx",
+    for (const file of ["src/components/catalog/course-resources.tsx", "src/components/library/resource-detail.tsx", "src/components/library/downloads-list.tsx", "src/components/catalog/download-list.tsx", "src/components/files/file-viewer.tsx", "src/components/communities/phone/products.tsx",
       "src/components/library/resources-list.tsx", "src/lib/offline-files.ts", "src/components/files/file-viewer.tsx", "src/components/files/pdf-pages.tsx",
       "src/components/files/image-popup.tsx", "src/components/files/video-player.tsx"]) {
       const source = readFileSync(file, "utf8");
