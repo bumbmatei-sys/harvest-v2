@@ -605,6 +605,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (max-width: 767px) {
   :root:has([data-builder-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
 }
+/* A list drawn with its own header up to a computer's width (missing screens, tablet pattern): no second header on a tablet. */
+@media (max-width: 1023px) {
+  :root:has([data-tablet-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
+}
 /* The gliding glass selection (ui/glass-selection.tsx). While it is drawn (`data-glass-on`), it carries the chosen item's fill, so the item itself draws
    none, and the items lie above it. */
 [data-glass-on] > :not([data-glass-selection], .absolute) { position: relative; z-index: 1; }

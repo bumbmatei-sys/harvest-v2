@@ -28,6 +28,8 @@ import { uuidInput } from "@/lib/contact-input";
 import type { ConsentLabel } from "@/lib/consent-labels";
 import { AccessState } from "@/components/access-state";
 import { ConsentForm } from "@/components/consent-form";
+import { DoNotContact } from "@/components/crm/do-not-contact";
+import { getContactRestriction } from "@/server/crm-restrictions";
 import { StatusBadge } from "@/components/status-badge";
 import { consentTone } from "@/lib/crm-consent-tone";
 import { consentControls } from "@/lib/consent-controls";
@@ -89,6 +91,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   noteRecentOpen(session.user.id, tenantId, "contact", contactId);
   // Phone (Harvest Mobile M4, prototype contactDetail): a centred profile, the Email, Call and Note buttons, then Overview, Activity and Consent
   // history as pill tabs over the same regions. Desktop keeps the side-by-side regions.
+  // Owners and admins only, as the server enforces: everyone else gets no switch at all.
+  const restriction = can(workspace.role, "connect:privacy") ? await getContactRestriction(getDb(), session.user.id, tenantId, contactId) : null;
   const tabs = [{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }, { id: "consent", label: old("consentHistory") }, ...(giving ? [{ id: "giving", label: givingT("donor.tab") }] : [])];
   const added = uuidInput.safeParse((await searchParams)?.add), addTo = added.success ? added.data : null;
   const person = { id: contact.id, label: contact.name };
@@ -159,7 +163,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" />{old("marketingPreferences")}</CardTitle></CardHeader>
             <CardContent className="space-y-3"><ItemGroup className="gap-3">{(["email", "sms", "social"] as const).map((channel) => { const latest = contact.effectiveConsents.find((row) => row.channel === channel && row.purpose === "marketing"); return <Item role="listitem" key={channel} size="sm" className="justify-between p-0"><ItemTitle className="text-xs">{labels(channel as ConsentLabel)}</ItemTitle><StatusBadge tone={consentTone(latest?.status ?? "none")} label={latest ? labels(latest.status as ConsentLabel) : old("notRecorded")} /></Item>; })}</ItemGroup>
               <p className="pt-2 text-xs leading-relaxed text-muted-foreground">{old("aContactRecordDoesNotImplyPermissionTo")}</p></CardContent></Card>
-          <ContactPermissions tenantId={tenantId} contactId={contactId} permissions={permissions.purposes} canGrant={controls.canGrant} canWithdraw={controls.canWithdraw} />
+          {restriction && <DoNotContact tenantId={tenantId} contactId={contactId} restricted={restriction.restricted} />}
+          <ContactPermissions personName={contact.name} tenantId={tenantId} contactId={contactId} permissions={permissions.purposes} canGrant={controls.canGrant} canWithdraw={controls.canWithdraw} />
         </>}
         history={<>
           <RecordHistoryTabs tabs={[{ ...tabs[1]!, content: <Card><CardContent className="space-y-5">

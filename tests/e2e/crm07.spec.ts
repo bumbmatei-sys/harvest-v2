@@ -81,16 +81,16 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   await page.keyboard.press("Escape");
   await expect(page.getByRole("list", { name: "Timeline" }).getByText("asked about the youth trip")).toHaveCount(0);
 
-  // Record the messaging opt-in from its own row: the consent form opens preset to that purpose.
+  // Record the messaging opt-in from its own row: "Record permission" opens with that kind chosen.
   await permissions.getByRole("button", { name: "Record opt-in for Messaging" }).click();
-  const consentDialog = page.getByRole("dialog", { name: "Record consent" });
-  await expect(consentDialog.locator('select[name="purpose"], [name="purpose"]').first()).toHaveValue("messaging");
-  await consentDialog.getByLabel("Source").fill("Synthetic opt-in reply");
-  await consentDialog.getByLabel("Evidence").fill("Replied YES to the opt-in message");
-  await consentDialog.getByRole("button", { name: "Save consent record" }).click();
+  const consentDialog = page.getByRole("dialog", { name: "Record permission" });
+  await expect(consentDialog.getByRole("radio", { name: "Messaging" })).toBeChecked();
+  await consentDialog.getByLabel("How").selectOption("form");
+  await consentDialog.getByLabel(/What was said/).fill("Replied YES to the opt-in message");
+  await consentDialog.getByRole("button", { name: "Save" }).click();
   await expect(consentDialog).toBeHidden();
   await expect(permissions.getByText("Opted in", { exact: true })).toHaveCount(1);
-  await expect(permissions.getByText(/Synthetic opt-in reply/)).toBeVisible();
+  await expect(permissions.getByText(/In a form/)).toBeVisible();
 
   // Now the same activity is linked and appears on the timeline with its purpose.
   await page.getByRole("button", { name: "Log activity" }).click();
