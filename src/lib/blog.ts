@@ -103,6 +103,7 @@ export const blogPostInput = z.object({
   /** "Make it a mission report" / "Make it an article". */
   kind: z.enum(["article", "report"]).optional(),
   harvestPage: z.boolean().optional(),
+  reactions: z.boolean().optional(),
 }).strict();
 export type BlogPostInput = z.input<typeof blogPostInput>;
 export const blogSettingsInput = z.object({

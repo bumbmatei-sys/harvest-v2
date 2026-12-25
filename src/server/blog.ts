@@ -13,7 +13,7 @@ import { blogEnabled } from "./blog-mode";
 import { givePageEnabled } from "./give-page-mode";
 import { linkInBioEnabled } from "./link-in-bio-mode";
 import { AccessError } from "./permissions";
-import { withTenant } from "./tenancy";
+import { withTenant, withUser } from "./tenancy";
 
 export function requireBlogEnabled() { if (!blogEnabled()) throw new AccessError(404, message("Errors.thisViewIsNotAvailable")); }
 const uuid = z.uuid();
@@ -40,7 +40,7 @@ const randomSuffix = () => randomBytes(3).toString("hex").slice(0, 4);
 export type BlogOwnerSettings = { handle: string; title: string; intro: string | null; version: number; handleLocked: boolean; timeZone: string };
 export type BlogListRow = { id: string; title: string; slug: string; status: BlogStatus; publishAt: string | null; publishedAt: string | null; updatedAt: string; author: string | null };
 export type BlogOwnerPost = { id: string; version: number; title: string; slug: string; slugLocked: boolean; excerpt: string | null; body: DocContent;
-  kind: "article" | "report"; harvestPage: boolean; coverFileId: string | null; shareFileId: string | null; seoTitle: string | null; seoDescription: string | null; status: BlogStatus;
+  kind: "article" | "report"; reactions: boolean; harvestPage: boolean; coverFileId: string | null; shareFileId: string | null; seoTitle: string | null; seoDescription: string | null; status: BlogStatus;
   publishAt: string | null; publishedAt: string | null; updatedAt: string };
 
 async function settingsRow(tx: Transaction, tenantId: string, user: string) {
@@ -77,7 +77,7 @@ const listColumns = { id: blogPosts.id, title: blogPosts.title, slug: blogPosts.
 const listRow = (r: { id: string; title: string; slug: string; status: BlogStatus; publishAt: Date | null; publishedAt: Date | null; updatedAt: Date; author: string | null }): BlogListRow =>
   ({ id: r.id, title: r.title, slug: r.slug, status: r.status, publishAt: iso(r.publishAt), publishedAt: iso(r.publishedAt), updatedAt: iso(r.updatedAt)!, author: r.author });
 const ownerPost = (r: typeof blogPosts.$inferSelect): BlogOwnerPost => ({ id: r.id, version: r.version, title: r.title, slug: r.slug, slugLocked: r.firstPublishedAt !== null,
-  excerpt: r.excerpt, body: r.body, kind: r.kind, harvestPage: r.harvestPage, coverFileId: r.coverFileId, shareFileId: r.shareFileId, seoTitle: r.seoTitle, seoDescription: r.seoDescription, status: r.status,
+  excerpt: r.excerpt, body: r.body, kind: r.kind, reactions: r.reactions, harvestPage: r.harvestPage, coverFileId: r.coverFileId, shareFileId: r.shareFileId, seoTitle: r.seoTitle, seoDescription: r.seoDescription, status: r.status,
   publishAt: iso(r.publishAt), publishedAt: iso(r.publishedAt), updatedAt: iso(r.updatedAt)! });
 
 /** The ministry's blog settings and every article (newest change first), created empty the first time an owner or admin opens it. */
@@ -205,7 +205,7 @@ export async function saveBlogPost(db: Database, user: string, workspace: string
       title: input.title, slug, excerpt: input.excerpt ?? null, seoTitle: input.seoTitle ?? null, seoDescription: input.seoDescription ?? null,
       ...(input.coverFileId !== undefined ? { coverFileId: input.coverFileId } : {}), ...(input.shareFileId !== undefined ? { shareFileId: input.shareFileId } : {}),
       ...(body ? { body, imageIds: blogImageIds(body) } : {}),
-      ...(input.harvestPage !== undefined ? { harvestPage: input.harvestPage } : {}), ...(input.kind ? { kind: input.kind } : {}), updatedBy: user,
+      ...(input.harvestPage !== undefined ? { harvestPage: input.harvestPage } : {}), ...(input.kind ? { kind: input.kind } : {}), ...(input.reactions !== undefined ? { reactions: input.reactions } : {}), updatedBy: user,
     }, "blog_post_save");
     await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "blog.post.save", targetId: id, metadata: { version: String(row.version) } });
     return ownerPost(row);
@@ -374,4 +374,11 @@ export async function suggestBlogSlug(db: Database, user: string, workspace: str
     for (let n = 2; n < 100; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
     return `${base}-${randomSuffix()}`;
   });
+}
+
+/** A published article's hearts, and the reader's own; with `on`, the signed-in person gives or takes back theirs. Null when it has none to give. */
+export async function blogHeart(db: Database, handle: string, slug: string, user: string | null, on: boolean | null = null): Promise<{ count: number; mine: boolean } | null> {
+  if (!blogEnabled() || !handleOk(handle) || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
+  const read = async (tx: Transaction) => (await tx.execute<{ v: { count: number; mine: boolean } | null }>(sql`select public.blog_heart(${handle}, ${slug}, ${on}::boolean) as v`)).rows[0]?.v ?? null;
+  return user ? withUser(db, user, read) : db.transaction(read);
 }

@@ -15846,7 +15846,14 @@
         "all": "All",
         "articles": "Articles",
         "reports": "Mission reports"
-      }
+      },
+      "heart": "Give a heart, {count, plural, one {# heart} other {# hearts}}",
+      "unheart": "Take your heart back, {count, plural, one {# heart} other {# hearts}}",
+      "signInTitle": "Sign in to react",
+      "signInBody": "Your heart is counted once. Tap it again to take it back.",
+      "signIn": "Sign in",
+      "notNow": "Not now",
+      "heartFailed": "That did not work. Try again."
     },
     "planner": {
       "article": "Article",
@@ -15967,7 +15974,9 @@
       },
       "willUpdate": "Changes will be sent",
       "leftAsIs": "Left as it is",
-      "comingSoon": "Coming soon"
+      "comingSoon": "Coming soon",
+      "reactions": "Reactions",
+      "reactionsHint": "Readers can give a heart"
     }
   },
   "MyNotes": {
