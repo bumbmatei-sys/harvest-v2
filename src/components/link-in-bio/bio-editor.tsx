@@ -519,7 +519,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         {phone && block.type === "giving" && <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base">{t("blocks.giveDone")}</Button></PhoneSheetClose>}
         {/* The articles fields are taller than the drawer: Done stays in view, with room under it. */}
         {phone && block.type === "articles" && <div className="sticky bottom-0 z-10 bg-[var(--hv-sheet)] pt-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-[var(--hv-sheet)]">
-          <PhoneSheetClose asChild><Button type="button" className="min-h-[52px] w-full rounded-full bg-foreground text-base text-background hover:bg-foreground/85" data-article-done="">{t("blocks.giveDone")}</Button></PhoneSheetClose></div>}</div>);
+          <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base" data-article-done="">{t("blocks.giveDone")}</Button></PhoneSheetClose></div>}</div>);
     };
     // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).
     const viewed = new Map(data.pageViews.map((row) => [row.day, row.views]));
