@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// A finished step shows a green check in the shared editor's step list (the project wizard stands for every editor that uses the shared step components).
+// A finished step shows a green check in the shared editor's step list (the article editor stands for every editor that uses the shared step components).
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const prefix = process.env.STEP_SHOT_PREFIX ?? "after";
@@ -26,10 +26,12 @@ test("a finished step gets a green check in the step list, in both colour scheme
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  const draft = await page.request.post(`/api/workspaces/${tenant}/campaigns/drafts`, { headers: { origin, "Idempotency-Key": crypto.randomUUID() }, data: { type: "conference" } });
-  expect(draft.ok()).toBe(true);
+  const api = `/api/workspaces/${tenant}/blog/posts`;
+  const post = await (await page.request.post(api, { headers: { origin }, data: {} })).json() as { id: string; version: number; slug: string };
+  expect((await page.request.put(`${api}/${post.id}`, { headers: { origin }, data: { version: post.version, title: "Synthetic article", slug: post.slug, excerpt: null, seoTitle: null, seoDescription: null,
+    coverFileId: null, shareFileId: null, harvestPage: true, body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Some words." }] }] } } })).status()).toBe(200);
   // On the second step the first one is finished.
-  await page.goto(`/workspaces/${tenant}/campaigns/drafts/${(await draft.json()).id as string}?step=basics`);
+  await page.goto(`/workspaces/${tenant}/blog/${post.id}?step=settings`);
   const shell = page.locator('[data-slot="sidebar-wrapper"]');
   await expect(shell).toHaveAttribute("data-hydrated", "true");
   const done = page.locator('[data-editor-steps] [data-slot="editor-step-indicator"][data-state="done"]').first();

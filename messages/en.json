@@ -11059,7 +11059,6 @@
     "you": "You",
     "aMember": "A ministry member",
     "updated": "Updated {when}",
-    "stepProgress": "Step {step} of {total}",
     "draftBack": "All drafts",
     "stepsLabel": "Project setup",
     "typeLabel": "Project setup",
@@ -11358,6 +11357,26 @@
       "toolMissing": "Fundraising needs Fundraising turned on in Project Features.",
       "goToTools": "Go to Project Features",
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
+    },
+    "page": {
+      "draftSaved": "Draft, saved",
+      "type": "Type",
+      "about": "About",
+      "whereWhen": "Where and when",
+      "team": "Team",
+      "tools": "Tools",
+      "starters": "Starter tasks",
+      "budget": "Budget",
+      "fundraising": "Fundraiser and event",
+      "add": "Add",
+      "on": "On",
+      "departments": "{count, plural, one {# department} other {# departments}}",
+      "change": "Change",
+      "cover": "Cover",
+      "more": "More",
+      "create": "Create project",
+      "done": "Done",
+      "needsAttention": "Needs attention"
     }
   },
   "Builder": {

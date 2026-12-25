@@ -182,7 +182,7 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   version = await step(version, "basics", { name: "Synthetic autumn conference" });
   await step(version, "place", { country: "GB", cityRegion: "Lincoln", startDate: "2027-06-10", endDate: "2027-06-12", timeZone: "Europe/London", structure: "single" });
   await page.goto(`${root}/campaigns/drafts/${draft}`);
-  await page.getByRole("button", { name: /Review/ }).first().click();
+  await page.locator('[data-project-row="starters"]').click();
   const starters = page.locator("[data-wizard-starters]");
   await expect(starters).toBeVisible();
   await pictures(page, "project-template-preview", [390, 1440], starters);
@@ -255,7 +255,6 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
     at = (await saved.json() as { version: number }).version;
   }
   await page.goto(`${root}/campaigns/drafts/${made}`);
-  await page.getByRole("button", { name: /Review/ }).first().click();
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(new RegExp(`people/${person}`));
   await expect(sheet.getByLabel("Project").locator("option:checked")).toHaveText("Person's new project");

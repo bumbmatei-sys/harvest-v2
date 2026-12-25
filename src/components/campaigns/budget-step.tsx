@@ -13,7 +13,7 @@ import type { WizardStep } from "@/lib/campaign-wizard";
 import { currencyDigits, currencyOptions, type WizardForm } from "@/lib/campaign-wizard-form";
 import type { SetStep } from "@/components/campaigns/wizard-steps";
 
-type Props = { form: WizardForm; set: SetStep; disabled: boolean; problems: Record<string, string>; onEdit: (step: WizardStep) => void };
+type Props = { /** "budget": what the project will cost. "fundraising": raising it. */ part: "budget" | "fundraising"; form: WizardForm; set: SetStep; disabled: boolean; problems: Record<string, string>; onEdit: (step: WizardStep) => void };
 
 /** One Yes / No question as two radio cards; "No" is the answer when it is not turned on. */
 function YesNo({ id, label, value, disabled, onChange }: { id: string; label: string; value: boolean; disabled: boolean; onChange: (value: boolean) => void }) {
@@ -31,7 +31,7 @@ function YesNo({ id, label, value, disabled, onChange }: { id: string; label: st
  * donations. Settings only: nothing is collected, no payment provider is contacted and no donation page exists. The goal and online donations need
  * fundraising on and say so while it is off; fundraising also needs its tool on in Campaign Features. Amounts are typed as plain numbers in the currency's own units.
  */
-export function BudgetStep({ form, set, disabled, problems, onEdit }: Props) {
+export function BudgetStep({ part, form, set, disabled, problems, onEdit }: Props) {
   const t = useTranslations("CampaignWizard.budget"), budget = form.budget;
   const update = (patch: Partial<WizardForm["budget"]>, delay = 800) => set("budget", (current) => ({ ...current, budget: { ...current.budget, ...patch } }), delay);
   const names = (() => { try { return new Intl.DisplayNames(undefined, { type: "currency" }); } catch { return null; } })();
@@ -39,8 +39,7 @@ export function BudgetStep({ form, set, disabled, problems, onEdit }: Props) {
   const digits = currencyDigits(budget.currency), off = !budget.fundraisingEnabled;
   const toolOff = budget.fundraisingEnabled && !form.tools.modules.includes("fundraising_donations");
   const bad = (id: string, code?: string) => code ? { "aria-invalid": true as const, "aria-describedby": id } : {};
-  return <div className="max-w-3xl space-y-6">
-    <div className="grid gap-4 sm:grid-cols-2">
+  const cost = <div className="grid gap-4 sm:grid-cols-2">
       <Field><FieldLabel htmlFor="budget-currency">{t("currency")}</FieldLabel>
         <NativeSelect id="budget-currency" className="min-h-11" value={budget.currency} disabled={disabled} onChange={(event) => update({ currency: event.target.value }, 120)}>
           {codes.map((code) => { const name = names?.of(code); return <option key={code} value={code}>{[code, name && name !== code ? name : ""].filter(Boolean).join(" · ")}</option>; })}
@@ -48,7 +47,9 @@ export function BudgetStep({ form, set, disabled, problems, onEdit }: Props) {
       <Field><FieldLabel htmlFor="budget-estimated">{t("estimated")}</FieldLabel>
         <Input id="budget-estimated" className="min-h-11" inputMode="decimal" autoComplete="off" value={budget.estimated} maxLength={24} disabled={disabled} onChange={(event) => update({ estimated: event.target.value })} {...bad("budget-estimated-problem", problems.estimated)} />
         {problems.estimated && <p id="budget-estimated-problem" role="alert" className="text-sm text-destructive">{t("amountProblem", { digits })}</p>}</Field>
-    </div>
+    </div>;
+  if (part === "budget") return <div className="max-w-3xl space-y-6">{cost}<p className="text-sm text-muted-foreground">{t("nothingCollected")}</p></div>;
+  return <div className="max-w-3xl space-y-6">
     <YesNo id="budget-fundraising" label={t("fundraising")} value={budget.fundraisingEnabled} disabled={disabled}
       onChange={(on) => update(on ? { fundraisingEnabled: true } : { fundraisingEnabled: false, onlineDonations: false, goal: "" }, 120)} />
     <div className="grid gap-4 sm:grid-cols-2">

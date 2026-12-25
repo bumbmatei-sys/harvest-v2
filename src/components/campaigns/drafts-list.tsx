@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Flag } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -14,7 +13,6 @@ import { AccentIcon } from "@/components/accent-icon";
 import { CampaignCoverPlaceholder } from "@/components/campaigns/campaign-type-art";
 import { useRequest } from "@/hooks/use-request";
 import { draftActions } from "@/lib/campaign-wizard-form";
-import { wizardSteps } from "@/lib/campaign-wizard";
 import type { campaignTypes } from "@/lib/campaigns";
 
 export type DraftRow = { id: string; createdBy: string; name: string | null; type: typeof campaignTypes[number] | null; currentStep: number; version: number; updatedAt: string };
@@ -47,7 +45,6 @@ export function DraftsList({ tenantId, rows, viewerId, role, creators, canStart 
               <ItemMedia className="max-sm:hidden">{row.type ? <CampaignCoverPlaceholder type={row.type} className="aspect-[4/3] w-20 rounded-md" /> : <AccentIcon icon={Flag} size="lg" className="h-15 w-20 rounded-md" />}</ItemMedia>
               <ItemContent className="min-w-0"><ItemTitle className="max-w-full break-words">{row.name?.trim() || t("untitled")}</ItemTitle>
                 <ItemDescription>{[row.type ? types(`${row.type}.label`) : null, t("startedBy", { name: by }), t("updated", { when: format.dateTime(new Date(row.updatedAt), { dateStyle: "medium", timeZone: "UTC" }) })].filter(Boolean).join(" · ")}</ItemDescription></ItemContent>
-              <Badge variant="secondary">{t("stepProgress", { step: Math.min(row.currentStep, wizardSteps.length), total: wizardSteps.length })}</Badge>
               <span className="text-sm font-medium">{actions.edit ? t("continue") : t("view")}</span><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </Link>
           </Item>

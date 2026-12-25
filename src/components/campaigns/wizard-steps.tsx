@@ -1,7 +1,7 @@
 "use client";
-import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/date-field";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { FormSection } from "@/components/form-section";
 import { Input } from "@/components/ui/input";
@@ -36,19 +36,15 @@ export function TypeStep({ form, set, disabled, problems }: StepProps) {
   </div>;
 }
 
-/** Step 2, in the PRD's order: name, description, goal or mission, then the optional cover (its own control, passed in, because it saves on its own). */
-export function BasicsStep({ form, set, disabled, problems, cover }: StepProps & { cover?: ReactNode }) {
+/** "About": description and goal or mission. The name and the cover are on the page itself. */
+export function BasicsStep({ form, set, disabled }: StepProps) {
   const t = useTranslations("CampaignWizard.basics");
   const update = (key: keyof WizardForm["basics"], value: string) => set("basics", (current) => ({ ...current, basics: { ...current.basics, [key]: value } }), TYPING);
   return <div className="max-w-3xl space-y-4">
-    <Field><FieldLabel htmlFor="campaign-name">{t("name")}</FieldLabel>
-      <Input id="campaign-name" className="min-h-11" value={form.basics.name} maxLength={200} required disabled={disabled} onChange={(event) => update("name", event.target.value)} {...described("campaign-name-problem", problems.name)} />
-      <Problem id="campaign-name-problem" code={problems.name} /></Field>
     <Field><FieldLabel htmlFor="campaign-description">{t("description")}</FieldLabel>
       <Textarea id="campaign-description" rows={4} value={form.basics.description} maxLength={5000} disabled={disabled} onChange={(event) => update("description", event.target.value)} /></Field>
     <Field><FieldLabel htmlFor="campaign-mission">{t("mission")}</FieldLabel>
       <Textarea id="campaign-mission" rows={3} value={form.basics.mission} maxLength={5000} disabled={disabled} onChange={(event) => update("mission", event.target.value)} /></Field>
-    {cover}
   </div>;
 }
 
@@ -73,9 +69,9 @@ export function PlaceStep({ form, set, disabled, problems }: StepProps) {
       <Field><FieldLabel htmlFor="campaign-city">{t("cityRegion")}</FieldLabel>
         <Input id="campaign-city" className="min-h-11" value={form.place.cityRegion} maxLength={200} disabled={disabled} onChange={(event) => update("cityRegion", event.target.value)} /></Field>
       <Field><FieldLabel htmlFor="campaign-start">{t("startDate")}</FieldLabel>
-        <Input id="campaign-start" type="date" className="min-h-11" value={form.place.startDate} disabled={disabled} onChange={(event) => update("startDate", event.target.value, DISCRETE)} /></Field>
+        <DatePicker id="campaign-start" className="h-12" value={form.place.startDate} disabled={disabled} onChange={(value) => update("startDate", value, DISCRETE)} /></Field>
       <Field><FieldLabel htmlFor="campaign-end">{t("endDate")}</FieldLabel>
-        <Input id="campaign-end" type="date" className="min-h-11" value={form.place.endDate} min={form.place.startDate || undefined} disabled={disabled} onChange={(event) => update("endDate", event.target.value, DISCRETE)} {...described("campaign-end-problem", problems.endDate)} />
+        <DatePicker id="campaign-end" className="h-12" value={form.place.endDate} min={form.place.startDate || undefined} disabled={disabled} onChange={(value) => update("endDate", value, DISCRETE)} />
         <Problem id="campaign-end-problem" code={problems.endDate} /></Field>
     </div>
     <Field><FieldLabel htmlFor="campaign-time-zone">{t("timeZone")}</FieldLabel>
