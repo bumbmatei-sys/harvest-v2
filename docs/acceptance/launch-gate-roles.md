@@ -183,6 +183,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/catalog/[slug]/photo` | GET | — |
 | `/api/catalog/[slug]/resources` | GET | — |
 | `/api/catalog/[slug]/review` | PUT | — |
+| `/api/catalog/[slug]/sample/[page]` | GET | — |
 | `/api/church-referrals` | POST | POST |
 | `/api/communities/[slug]/chat/channels` | GET, POST | GET, POST |
 | `/api/communities/[slug]/chat/channels/[channelId]` | PUT, DELETE | PUT, DELETE |
@@ -420,6 +421,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/catalog/[itemId]/cover` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/landing` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/landing/reviews/[userId]` | PUT | PUT |
+| `/api/workspaces/[tenantId]/catalog/[itemId]/look-inside` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/next` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/progress` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/publication` | PUT | PUT |
@@ -824,6 +826,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/catalog/[slug]/photo` | GET | Public landing photo visibility |
 | `/api/catalog/[slug]/resources` | GET | Learner enrolment and item availability |
 | `/api/catalog/[slug]/review` | PUT | Learner eligibility and ownership of the review |
+| `/api/catalog/[slug]/sample/[page]` | GET | Public "Look inside" picture of a published product |
 | `/api/communities/[slug]/count` | POST | Public anonymous visit beacon; hard-off and answers the same 204 |
 | `/api/communities/[slug]/harvest-report` | POST | Public anonymous page report with its own Origin, size and rate limits |
 | `/api/communities/email-feedback` | POST | Signed provider callback |

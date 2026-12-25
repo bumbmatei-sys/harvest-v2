@@ -12589,7 +12589,13 @@
         "showNamed": "Show review by {name}",
         "hidden": "Hidden",
         "visible": "Visible",
-        "learner": "Learner"
+        "learner": "Learner",
+        "lookInside": "Look inside",
+        "lookInsideChanged": "Turned off because the file changed.",
+        "lookInsideFailed": "The pages could not be made. Try again.",
+        "lookInsidePage": "Page {page}",
+        "lookInsideShow": "{count, plural, one {Show this page} other {Show these # pages}}",
+        "lookInsideShort": "This file needs at least 3 pages."
       },
       "imagesTitle": "Images",
       "statusTitle": "Status",
@@ -16435,7 +16441,9 @@
       "show": "Show image {index} of {count}",
       "cover": "Cover",
       "photo": "Photo of the creator"
-    }
+    },
+    "lookInside": "Look inside",
+    "lookInsidePage": "Page {page}"
   },
   "Carousel": {
     "previous": "Previous slide",

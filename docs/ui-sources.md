@@ -2242,6 +2242,9 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 
 No new kit item. `/crm/tasks/lists` uses the shared phone header and its action slot, `ToolRows`, `Card`, `EmptyState`; the list sheet is the shared quick-create sheet with the shared `RadioGroup` drawn as the three color dots. Rename, color and archive sit in the list's own tasks (header menu), so the drawn screen keeps its chevrons. The three stored colors are drawn with the shared `--hv-tile-green`, `--hv-tile-blue` and `--hv-tile-violet` shades. An opened list has the shared phone page header (Back, the list's name, the menu) over the Tasks list layout.
 
+## "Look inside" on the product page (drawing of 24 Dec 2026)
+
+Harvest-owned: `catalog/landing/look-inside.tsx` (a row of page pictures) and `catalog/look-inside-switch.tsx` (the shared `Switch` and `Spinner` in the Sales page editor; pages drawn with the pdf.js already used by the file viewer). No kit item installed.
 ## Courses and products block, community card (founder drawings, 24 Dec 2026)
 
 Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
