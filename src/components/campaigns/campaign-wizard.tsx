@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { accentVars } from "@/components/accent-icon";
 import { Spinner } from "@/components/ui/spinner";
 import { builderFields, builderMainButton, BuilderHeader } from "@/components/builder/builder-phone";
 import { AppTile } from "@/components/phone-nav/app-dock";
@@ -174,6 +175,7 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
   }
 
   const starters = startersFor(form.type, form.leaders.departments), ticked = starters.length - unticked(starters, skipped, draft.taskRoom).length;
+  const tools = form.tools.modules.filter((key) => key !== "ai_copilot").length;
   const connected = outreachKeys.filter((key) => form.connect[key]).length;
   const money = (text: string) => { const parsed = parseMoney(text, form.budget.currency); return parsed.ok && parsed.minor !== null ? formatCurrency(parsed.minor / 10 ** currencyDigits(form.budget.currency), form.budget.currency, locale) : null; };
   const day = (value: string) => format.dateTime(new Date(`${value}T00:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" });
@@ -200,7 +202,7 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
   // The name is on the page itself; every other part is in a row's drawer.
   const goTo = (issue: Issue) => { if (issue.code === "NAME_REQUIRED") document.getElementById("project-name")?.focus(); else setOpen(sectionOf(issue.step)); };
 
-  return <div className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-3.5 pb-28 lg:pb-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="" data-project-page="">
+  return <div style={accentVars("primary")} data-campaign-accent="primary" className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-3.5 pb-28 lg:pb-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="" data-project-page="">
     <div className="contents lg:hidden"><BuilderHeader title={t("newTitle")} savedNote="" status={<SaveStatus state={saveState} />} backHref={listHref}
       menu={<DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
@@ -241,7 +243,7 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
     </ul></Card>
     <Card className={card}><ul>
       <Row id="leaders" icon={Users} tone="green" label={rowTitle.leaders} value={form.leaders.departments.length ? tp("departments", { count: form.leaders.departments.length }) : tp("add")} problem={bad("leaders")} onOpen={setOpen} />
-      <Row id="tools" icon={Wrench} tone="slate" label={rowTitle.tools} value={form.tools.modules.length ? String(form.tools.modules.length) : tp("add")} problem={bad("tools")} onOpen={setOpen} />
+      <Row id="tools" icon={Wrench} tone="slate" label={rowTitle.tools} value={tools ? String(tools) : tp("add")} problem={bad("tools")} onOpen={setOpen} />
       {starters.length > 0 && <Row id="starters" icon={ListChecks} tone="orange" label={rowTitle.starters} value={String(ticked)} onOpen={setOpen} />}
       <Row id="budget" icon={Banknote} tone="teal" label={rowTitle.budget} value={money(form.budget.estimated) ?? tp("add")} problem={bad("budget")} onOpen={setOpen} />
       <Row id="connect" icon={HandCoins} tone="fuchsia" label={rowTitle.connect} value={form.budget.fundraisingEnabled || connected ? tp("on") : tp("add")} problem={bad("connect")} onOpen={setOpen} />

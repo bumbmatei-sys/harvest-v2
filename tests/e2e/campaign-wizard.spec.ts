@@ -310,7 +310,7 @@ test("axe: the wizard and the drafts list at 360, 768 and 1280 in light and dark
       await expectAccessible(page);
       await shoot(page, `drafts-${label}-${scheme}`);
       // 44px targets on the controls a thumb meets.
-      if (width < 768) for (const target of [page.getByRole("link", { name: "New project" }), page.getByRole("button", { name: /^Discard/ })]) {
+      if (width < 768) for (const target of [page.getByRole("link", { name: "New project" }), page.locator("[data-draft-more]")]) {
         const box = await target.first().boundingBox();
         expect(box!.height).toBeGreaterThanOrEqual(44);
       }
@@ -487,13 +487,11 @@ test("teams and tools: invitations by member and by email are pending until acce
     await closeDrawer(page);
     await expect(row(page, "leaders")).toContainText("13 departments");
 
-    // Tools: recommended ones are selected for the type, and the AI Project Copilot is not available yet.
+    // Tools: recommended ones are selected for the type; no AI tool is listed.
     await openRow(page, "tools");
-    await expect(page.getByRole("switch")).toHaveCount(18);
+    await expect(page.getByRole("switch")).toHaveCount(17);
     await expect(page.getByRole("switch", { name: "Enable Tasks" })).toBeChecked();
-    await expect(page.getByRole("switch", { name: "Enable AI copilot" })).toBeDisabled();
-    await expect(page.getByRole("switch", { name: "Enable AI copilot" })).not.toBeChecked();
-    await expect(page.getByText("Coming later")).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Enable AI copilot" })).toHaveCount(0);
     await expect(page.getByText("Recommended")).toHaveCount(17);
     await shoot(page, "row-tools");
     await expectAccessible(page);

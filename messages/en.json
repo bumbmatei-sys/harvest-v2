@@ -11376,7 +11376,8 @@
       "create": "Create project",
       "done": "Done",
       "needsAttention": "Needs attention"
-    }
+    },
+    "moreNamed": "More actions: {name}"
   },
   "Builder": {
     "back": "Back",
