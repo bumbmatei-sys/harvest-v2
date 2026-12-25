@@ -618,7 +618,8 @@
       "pending": "Pending",
       "uploaded": "Uploaded",
       "quarantined": "Quarantined",
-      "ready": "Ready"
+      "ready": "Ready",
+      "checking": "Being checked"
     }
   },
   "ComponentsFilesUploadControl": {
@@ -627,6 +628,7 @@
     "uploadConnectionFailedPleaseTryAgain": "Upload connection failed. Please try again.",
     "fileQuarantinedItIsUnavailableForDownloadOr": "File quarantined. It is unavailable for download or sharing.",
     "fileUploadedAndReady": "File uploaded and ready.",
+    "fileUploadedAndBeingChecked": "File uploaded. It is being checked.",
     "chooseAJPEGPNGWebPPDFOrText": "Choose a JPEG, PNG, WebP, PDF or text file between 1 byte and 10 MiB.",
     "preparingUpload": "Preparing upload…",
     "uploading": "Uploading…",
@@ -16648,7 +16650,9 @@
       "live_reminder": "Starting soon",
       "event_cancelled": "Cancelled",
       "event_seat_free": "A seat is free",
-      "task_made": "Made automatically"
+      "task_made": "Made automatically",
+      "file_blocked": "Blocked by the virus check",
+      "file_unchecked": "Blocked: not checked in time"
     },
     "kindSettings": {
       "alwaysOn": "Always on",
@@ -16706,7 +16710,9 @@
       "task_assigned": "Assigned by {actor}",
       "task_due": "Task due",
       "task_overdue": "Task overdue",
-      "task_made": "Made automatically"
+      "task_made": "Made automatically",
+      "file_blocked": "Blocked by the virus check",
+      "file_unchecked": "Blocked: not checked in time"
     },
     "someone": "Someone",
     "unread": "Unread",

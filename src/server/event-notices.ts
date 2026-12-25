@@ -6,6 +6,7 @@ import type { FeedItem } from "../lib/notification-feed";
 import { personalNoticeCommunities } from "../lib/personal-home";
 import { joinedCommunities } from "./community-joining";
 import { communityLiveEnabled } from "./community-live";
+import { fileScanOn } from "./files/scan-gate";
 import { listMyEvents } from "./my-events";
 import { withUser } from "./tenancy";
 
@@ -15,7 +16,7 @@ import { withUser } from "./tenancy";
  */
 export async function eventFeed(db: Database, userId: string): Promise<(FeedItem & { tenantId: string })[]> {
   const rows = await withUser(db, userId, (tx) => tx.select().from(eventNotices).where(eq(eventNotices.recipientUserId, userId)).orderBy(desc(eventNotices.createdAt)).limit(50));
-  const reminders = [...await liveReminderFeed(db, userId), ...await servingFeed(db, userId)];
+  const reminders = [...await liveReminderFeed(db, userId), ...await servingFeed(db, userId), ...await fileFeed(db, userId)];
   if (!rows.some((row) => row.eventId)) return reminders;
   const mine = await listMyEvents(db, userId) ?? [];
   return [...reminders, ...rows.flatMap((row) => {
@@ -33,6 +34,14 @@ async function servingFeed(db: Database, userId: string, read: string[] | "all" 
     unread: !item.readAt, href: "/account/serving", tenantId: item.tenantId }));
 }
 
+/** An upload of theirs that the virus check blocked, or could not check in time (0418). Their own only; no mail. */
+async function fileFeed(db: Database, userId: string): Promise<(FeedItem & { tenantId: string })[]> {
+  if (!fileScanOn()) return [];
+  const { rows } = await withUser(db, userId, (tx) => tx.execute<{ id: string; tenant_id: string; table_name: string; name: string; state: string; decided_at: string; read_at: string | null }>(sql`select * from public.file_scan_notices()`));
+  return rows.map((row) => ({ source: "file" as const, id: row.id, kind: row.state === "infected" ? "file_blocked" : "file_unchecked", subject: row.name, actorName: null, createdAt: new Date(row.decided_at).toISOString(),
+    unread: !row.read_at, href: row.table_name === "community_files" ? "/communities" : `/workspaces/${row.tenant_id}/files`, tenantId: row.tenant_id }));
+}
+
 /** "Starting soon" for livestreams in the person's communities (0327): written when due, on this read, and only while the start still holds. */
 async function liveReminderFeed(db: Database, userId: string): Promise<(FeedItem & { tenantId: string })[]> {
   if (!communityLiveEnabled()) return [];
@@ -48,4 +57,5 @@ export async function readEventNotices(db: Database, userId: string, ids: string
   await withUser(db, userId, (tx) => tx.update(eventNotices).set({ readAt: new Date() })
     .where(and(eq(eventNotices.recipientUserId, userId), isNull(eventNotices.readAt), ids === "all" ? undefined : inArray(eventNotices.id, ids))));
   await servingFeed(db, userId, ids);
+  if (fileScanOn()) await withUser(db, userId, (tx) => tx.execute(sql`select public.file_scan_read(${ids === "all" ? sql`null` : sql`array[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::uuid[]`})`));
 }

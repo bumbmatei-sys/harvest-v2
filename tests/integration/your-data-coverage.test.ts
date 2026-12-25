@@ -166,6 +166,8 @@ const reviewedNotExported = {
     doc_templates: "created_by updated_by",
     docs: "owner_id",
     files: "owner_id",
+    // The virus check of a ministry's upload (0418): a check record, detached when the account is deleted.
+    file_scans: "uploader_id",
   // Shared ministry records and operational actor references. Exporting the source row could disclose another person’s data.
     campaign_boards: "created_by",
     // Who pressed delete on a ministry: the owner's act, kept until the ministry is erased.

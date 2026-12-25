@@ -32,7 +32,8 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_COMMUNITY_LIVE_COMMENTS` | unset | off unless `enabled` | on | off | live comments | Live activation |
 | `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM` | unset | off unless `enabled` | on | off | host control room | Live activation |
 | `HARVEST_COMMUNITY_LIVE_PRAYER` | unset | off unless `enabled` (development or test only) | off | off (refused by the code) | collecting prayer requests | HC-DEC3/4/5, pack §12 |
-| `HARVEST_PUBLIC_FILE_SCAN` | unset | off unless `enabled` | off | off unless `enabled` | says a real malware check releases public uploads; without it the public "Public PDFs" block is not offered and serves nothing | a wired malware scanner |
+| `HARVEST_FILE_SCAN` | unset | off unless `test` | off | off | with `test`, every upload is held ("being checked") until the **pretend** virus check releases or blocks it; refused on staging and production, whatever it says | a real scanner and the founder's go |
+| `HARVEST_PUBLIC_FILE_SCAN` | unset | off unless `enabled` | off | off unless `enabled` | says a real malware check releases public uploads; without it the public "Public PDFs" block is not offered and serves nothing. Needs `HARVEST_FILE_SCAN` on as well | a wired malware scanner |
 | `HARVEST_LINK_IN_BIO` | unset | on | on | off (the screens rule; no value opens it) | link in bio; `disabled` turns it off, which the earlier-editor CI job uses | link in bio activation |
 | `HARVEST_UNIFIED_NAV` | unset | on | on | off unless `enabled` | the newer phone menu; `disabled` restores the old one | founder approval of the phone rework |
 | `HARVEST_PHONE_MENU` | on | on | on | **on** | Harvest Mobile phone menu; `disabled` is the emergency off switch | approved 4 Dec |
@@ -98,6 +99,7 @@ These are `false` in the code. No variable or dashboard setting can turn one on:
 | `WORKER_CRON_ENABLED`, `WORKER_QUEUE_ENABLED` | the Worker's scheduled and queued jobs |
 | `CONNECT_RETENTION_ENABLED`, `CONNECT_SYNTHETIC_PURGE_ENABLED`, `CHAT_RETENTION_ENABLED`, `COMMUNITY_APPLICATION_PURGE_ENABLED`, `COMMUNITY_NOTIFICATION_PURGE_ENABLED`, `NEWSLETTER_RETENTION_ENABLED`, `DOCS_TRASH_PURGE_ENABLED` | each scheduled clean-up |
 | `SOCIAL_PUBLISH_JOB_ENABLED`, `SOCIAL_INBOX_JOB_ENABLED`, `SOCIAL_ANALYTICS_JOB_ENABLED`, `SOCIAL_ANALYTICS_REFRESH_ENABLED`, `SOCIAL_AUTO_DM_SENDER_ENABLED`, `SOCIAL_HUMAN_REPLY_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK` | social accounts, posting, inbox, replies and automatic messages |
+| `FILE_SCAN_JOB_ENABLED` | the virus check's retries and seven-day limit |
 | `ADS_INTEGRATION_ENABLED`, `ADS_AUDIENCE_UPLOAD_ENABLED`, `ADS_CONVERSIONS_SEND_ENABLED`, `ADS_LEAD_FORM_PUBLISH_ENABLED`, `ADS_RESULTS_SYNC_ENABLED`, `ZERNIO_ADS_LIVE_NETWORK` | ads |
 | `INTEGRATION_ENABLED`, `OFFICE_INTEGRATION_ENABLED`, `OFFICE_MAIL_SEND_ENABLED`, `OFFICE_CALENDAR_WRITE_ENABLED`, `OFFICE_FILE_EXPORT_ENABLED`, `OFFICE_LIVE_NETWORK` | connected mail, calendar and files |
 | `COMMUNITY_EMAIL_LIVE_DELIVERY`, `COMMUNITY_EMAIL_FEEDBACK_ENABLED`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `CRM_NOTIFICATION_EMAIL_ENABLED`, `CRM_NOTIFICATION_PUSH_ENABLED` | sending to real people |
