@@ -16,6 +16,9 @@ export const PhoneSheet = Sheet;
 export const PhoneSheetTrigger = SheetTrigger;
 export const PhoneSheetClose = SheetClose;
 
+/** `onOpenAutoFocus` for a drawer that opens with nothing to type in: the drawer takes the focus, not its X. */
+export function focusSheet(event: Event) { event.preventDefault(); (event.target as HTMLElement).focus(); }
+
 export function PhoneSheetContent({ title, closeLabel, className, children, ...props }: Omit<React.ComponentProps<typeof SheetContent>, "title" | "side"> & { title: string; closeLabel: string }) {
   return <SheetContent side="bottom" showCloseButton={false} showHandle={false} aria-describedby={undefined} data-slot="phone-sheet"
     overlayClassName="bg-[var(--hv-shade)] backdrop-blur-[3px]"

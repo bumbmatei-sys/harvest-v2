@@ -51,7 +51,7 @@ export function createImport(db: Database, userId: string, workspace: string, da
   return withTenant(db, userId, uuidInput.parse(workspace), "crm:import", async (tx, tenantId) => {
     const [created] = await tx.insert(crmImports).values({
       tenantId, entity: input.entity, clientKey: input.clientKey, fileName: input.fileName, headers: parsed.headers,
-      mapping: suggestMapping(input.entity, parsed.headers), rowCount: parsed.rows.length, createdBy: userId,
+      mapping: suggestMapping(input.entity, parsed.headers), onMatch: input.onMatch ?? "skip", rowCount: parsed.rows.length, createdBy: userId,
     }).onConflictDoNothing({ target: [crmImports.tenantId, crmImports.clientKey] }).returning();
     if (!created) {
       const [existing] = await tx.select().from(crmImports).where(and(eq(crmImports.tenantId, tenantId), eq(crmImports.clientKey, input.clientKey)));

@@ -2492,7 +2492,7 @@
       "changed": "Changed",
       "skipped": "Skipped",
       "problems": "Problems",
-      "created": "Created",
+      "created": "Added",
       "updated": "Updated",
       "notImportedCount": "Not imported",
       "badgeNew": "New",
@@ -2522,7 +2522,8 @@
       "menu": "Import",
       "status": "Import status",
       "report": "Download problem report",
-      "undo": "Undo this import"
+      "undo": "Undo this import",
+      "needsOrganization": "Needs an organization"
     },
     "phone": {
       "more": "More actions",
@@ -2566,7 +2567,6 @@
     "file": "CSV file",
     "fileHelp": "Comma, semicolon or tab separated, UTF-8.",
     "chooseAFile": "Choose a CSV file to continue.",
-    "upload": "Upload and map",
     "uploading": "Uploading…",
     "cancel": "Cancel",
     "noImportsYet": "No imports yet",
@@ -2702,7 +2702,8 @@
     "rowCount": "{count, plural, one {# row} other {# rows}}",
     "noName": "No name",
     "loadingImports": "Loading imports",
-    "loadingImport": "Loading import"
+    "loadingImport": "Loading import",
+    "next": "Next"
   },
   "Exports": {
     "yes": "Yes",

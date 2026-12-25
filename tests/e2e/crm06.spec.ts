@@ -90,7 +90,7 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   await capture(page, "import-upload-320-light");
   await page.setViewportSize({ width: 1440, height: 1000 });
   // Keyboard from here: focus the button and press Enter.
-  await upload.getByRole("button", { name: "Upload and map" }).focus();
+  await upload.getByRole("button", { name: "Next" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Import people" })).toBeVisible();
   // The columns are matched and the rows checked on arrival; nothing is saved yet.
@@ -117,7 +117,9 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   // What happens to people who are already here: chosen by keyboard, and the rows are checked again.
-  for (const choice of ["Fill in what is missing", "Skip them"]) {
+  // It starts on filling empty fields.
+  await expect(page.getByRole("button", { name: "Already in People Fill in what is missing" })).toBeVisible();
+  for (const choice of ["Skip them", "Fill in what is missing", "Skip them"]) {
     await page.getByRole("button", { name: /^Already in People/ }).click();
     await page.getByRole("dialog", { name: "Already in People" }).getByRole("radio", { name: choice }).focus();
     await page.keyboard.press("Space");
@@ -144,7 +146,7 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   await page.getByRole("button", { name: "Import 2 people" }).filter({ visible: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-import-screen="completed"]')).toBeVisible();
-  await expect(counts).toContainText("2Created");
+  await expect(counts).toContainText("2Added");
   await expect(counts).toContainText("2Not imported");
   await both(page, "import-results");
   await expectResultTargets(page);

@@ -49,7 +49,9 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
           : badge === "skipped" && row.recordName ? t("matchedWith", { name: row.recordName })
             : row.warning ? t(`rowWarnings.${row.warning as "company_not_found"}`) : contact || s(item.entity === "person" ? "noContact" : "noDomain");
     return { key: row.rowNumber, name: cell(row.raw, "name") || row.recordName || t("noName"), detail, badge,
-      label: s(badge === "new" ? "badgeNew" : badge === "changed" ? "badgeChanged" : badge === "problem" ? "badgeProblem" : "badgeSkipped"),
+      // After the import the badges say the same words as the counts.
+      label: finished ? s(badge === "new" ? "created" : badge === "changed" ? "updated" : badge === "problem" ? "notImportedCount" : "skipped")
+        : s(badge === "new" ? "badgeNew" : badge === "changed" ? "badgeChanged" : badge === "problem" ? "badgeProblem" : "badgeSkipped"),
       href: row.recordId && row.recordName && (row.action !== "create" || row.created) ? `${records}/${row.recordId}` : undefined };
   });
   const counts = finished

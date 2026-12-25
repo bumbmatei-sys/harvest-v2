@@ -13,7 +13,7 @@ export const screenRow = "border-b border-[var(--hv-row-line)] last:border-b-0";
 export function ScreenColumns({ side, children }: { side: React.ReactNode; children: React.ReactNode }) {
   return <div className="mx-auto grid w-full min-w-0 max-w-xl gap-4 lg:max-w-none lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-start xl:grid-cols-[minmax(0,480px)_minmax(0,1fr)]">
     <div className="grid min-w-0 gap-4">{side}</div>
-    <div className="grid min-w-0 content-start gap-3 lg:rounded-tl-[22px] lg:bg-muted/50 lg:p-6"><div className="mx-auto grid w-full min-w-0 max-w-[700px] gap-3">{children}</div></div>
+    <div className="grid min-w-0 content-start gap-3 lg:-me-6 lg:-mb-6 lg:min-h-[calc(100dvh-9.5rem)] lg:rounded-tl-[22px] lg:bg-[color-mix(in_srgb,var(--foreground)_5%,var(--background))] lg:p-6"><div className="mx-auto grid w-full min-w-0 max-w-[700px] gap-3">{children}</div></div>
   </div>;
 }
 

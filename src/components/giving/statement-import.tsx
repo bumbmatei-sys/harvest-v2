@@ -20,7 +20,7 @@ import { fullScreen } from "@/components/builder/full-screen";
 import { ScreenBar, ScreenDock } from "@/components/builder/screen-bar";
 import { CountTiles, screenCard, ScreenColumns, screenRow, SetupRow, type CountTile } from "@/components/builder/screen-parts";
 import { DropZone } from "@/components/forms/kit-drop-zone";
-import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { focusSheet, PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { QuickSheet } from "@/components/quick-create/quick-form";
 import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -167,16 +167,16 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
           </button>
         </li>)}</ul>}
     </ScreenColumns>
-    <ScreenDock>{main(builderMainButton)}</ScreenDock>
+    <ScreenDock>{main(cn(builderMainButton, "h-[50px]"))}</ScreenDock>
 
-    {sheet === "file" && <QuickSheet formId="statement" title={s("choose")} submitLabel={t("import.upload")} busyLabel={t("import.uploading")} busy={busy} submitDisabled={!file} error={error} onClose={() => { setSheet(null); setFile(null); setError(""); }} onSubmit={() => void inspect()} marker={{ "data-new-statement": "" }}>
+    {sheet === "file" && <QuickSheet formId="statement" title={s("choose")} submitLabel={t("import.upload")} busyLabel={t("import.uploading")} busy={busy} submitDisabled={!file} error={error} onClose={() => { setSheet(null); setFile(null); setError(""); }} onSubmit={() => void inspect()} marker={{ "data-new-statement": "" }} focusWindow>
       <Field className="gap-2"><FieldLabel htmlFor="statement-file">{t("import.file")}</FieldLabel>
         <Input className="sr-only" id="statement-file" type="file" accept=".csv,text/csv" aria-describedby="statement-file-help" onChange={(event) => { setFile(event.currentTarget.files?.[0] ?? null); setError(""); }} />
         <DropZone htmlFor="statement-file" title={file ? file.name : s("chooseCsv")} hint={s("fileHelp")} />
         <FieldDescription id="statement-file-help" className="sr-only">{s("fileHelp")}</FieldDescription></Field>
     </QuickSheet>}
     <PhoneSheet open={sheet === "columns"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
-      {sheet === "columns" && upload && <PhoneSheetContent fit title={s("columns")} closeLabel={s("close")} className="max-h-[92dvh] overflow-y-auto" data-statement-columns="">
+      {sheet === "columns" && upload && <PhoneSheetContent fit data-accent-action="" onOpenAutoFocus={focusSheet} title={s("columns")} closeLabel={s("close")} className="max-h-[92dvh] overflow-y-auto" data-statement-columns="">
         {error && <Alert variant="destructive" role="alert" className="mb-2"><AlertDescription>{error}</AlertDescription></Alert>}
         <ul>{upload.headers.map((header, index) => {
           const examples = upload.samples.slice(1).map((row) => row[index] ?? "").filter(Boolean).slice(0, 2).join(", ");
@@ -203,7 +203,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
       </PhoneSheetContent>}
     </PhoneSheet>
     <PhoneSheet open={chosen !== null} onOpenChange={(open) => { if (!open) setChosen(null); }}>
-      {chosen && <PhoneSheetContent fit title={name(chosen)} closeLabel={s("close")} data-statement-payment="">
+      {chosen && <PhoneSheetContent fit data-accent-action="" onOpenAutoFocus={focusSheet} title={name(chosen)} closeLabel={s("close")} data-statement-payment="">
         <p className="text-center text-sm text-muted-foreground">{[formatCents(chosen.amountCents, chosen.currency, locale), s("bankLine", { date: day(chosen.giftDate) }), chosen.reference].filter(Boolean).join(" · ")}</p>
         <p className="mb-2 text-center text-sm font-medium">{chosen.suggestion.kind === "new_gift" ? t("import.matches.new_gift") : t(`import.matches.${chosen.suggestion.kind}`, { name: chosen.suggestion.name ?? t("import.unnamed") })}</p>
         <div className="flex flex-col">
@@ -214,7 +214,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
       </PhoneSheetContent>}
     </PhoneSheet>
     <PhoneSheet open={sheet === "menu"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
-      {sheet === "menu" && <PhoneSheetContent fit title={s("title")} closeLabel={s("close")}>
+      {sheet === "menu" && <PhoneSheetContent fit data-accent-action="" onOpenAutoFocus={focusSheet} title={s("title")} closeLabel={s("close")}>
         <div className="flex flex-col">
           <button type="button" className={phoneSheetOption} onClick={() => setSheet("file")}><Upload aria-hidden="true" />{t("import.newUpload")}</button>
           {page.rows.length > 0 && <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => { setSheet(null); setDiscarding(true); }}><Trash2 aria-hidden="true" />{s("discardAll")}</button>}

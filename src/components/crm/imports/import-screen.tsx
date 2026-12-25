@@ -9,7 +9,7 @@ import { BuilderChoices, builderMainButton } from "@/components/builder/builder-
 import { fullScreen } from "@/components/builder/full-screen";
 import { ScreenBar, ScreenDock } from "@/components/builder/screen-bar";
 import { CountTiles, screenCard, ScreenColumns, screenRow, SetupRow } from "@/components/builder/screen-parts";
-import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { focusSheet, PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import UserAvatar from "@/components/user-avatar";
 import { NewImportDialog } from "@/components/crm/imports/new-import-dialog";
 import { useCrmRequest } from "@/components/crm/request";
@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
-import { mappingSchema, targetsFor, type ImportEntity } from "@/lib/crm-import";
+import { isJobTitleHeader, mappingSchema, targetsFor, type ImportEntity } from "@/lib/crm-import";
 import { cn } from "@/lib/utils";
 
 export type ImportScreenRow = { key: number; name: string; detail: string; badge: "new" | "changed" | "skipped" | "problem"; label: string; href?: string };
@@ -43,6 +43,8 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
   const [sheet, setSheet] = useState<"columns" | "match" | "menu" | null>(openColumns && editable ? "columns" : null);
   const [fileOpen, setFileOpen] = useState(false), [undoOpen, setUndoOpen] = useState(false);
   const [mapping, setMapping] = useState(data.mapping), [error, setError] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState<number | null>(null);
+  /** Columns where a job title was picked while no organization column is there to hold it. */
+  const [refused, setRefused] = useState<number[]>([]);
   // Saves run one after another so each carries the version the previous one returned.
   const version = useRef(data.version), pending = useRef(Promise.resolve());
   useEffect(() => { version.current = Math.max(version.current, data.version); }, [data.version]);
@@ -59,12 +61,16 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
     return pending.current;
   }
   // Nothing is saved by looking: the rows are checked as soon as the columns make sense, and again after a change.
-  const preview = useCallback(async () => {
+  // In the same queue as the saves: a choice made while the rows are being checked waits for the version the check returns.
+  const preview = useCallback(() => {
     setBusy(true); setError("");
-    const result = await request<{ version: number }>(`${endpoint}/preview`, { method: "POST", body: { version: version.current } });
-    setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
-    version.current = result.data.version; router.refresh();
+    pending.current = pending.current.then(async () => {
+      const result = await request<{ version: number }>(`${endpoint}/preview`, { method: "POST", body: { version: version.current } });
+      setBusy(false);
+      if (!result.ok) { setError(result.error); return; }
+      version.current = result.data.version; router.refresh();
+    });
+    return pending.current;
   }, [request, endpoint, router]);
   const checked = useRef(0);
   const wanted = status === "draft" && sheet !== "columns" && problems.length === 0;
@@ -95,6 +101,15 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
     router.refresh();
   }
 
+  // A column that cannot be used never blocks: the target moves to the column just picked, and a job title without an organization column is left out.
+  function choose(index: number, target: string | null) {
+    const next = mapping.map((value, position) => (position === index ? target : value === target ? null : value));
+    const orphan = next.includes("company") ? [] : next.flatMap((value, position) => (value === "title" ? [position] : []));
+    for (const position of orphan) next[position] = null;
+    setRefused((current) => [...current.filter((position) => position !== index), ...orphan]);
+    setMapping(next); void save({ mapping: next });
+  }
+  const needsOrganization = (index: number, header: string) => entity === "person" && !mapping[index] && !mapping.includes("company") && (refused.includes(index) || isJobTitleHeader(header));
   const title = s(entity === "person" ? "titlePeople" : "titleOrganizations");
   const state = editable ? s("nothingSaved") : s(status === "running" ? "importing" : status === "completed" ? "imported" : status === "failed" ? "failed" : "undone");
   const matched = mapping.filter(Boolean).length;
@@ -135,17 +150,17 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
             })}</ul>}
           {status !== "draft" && pagination}
     </ScreenColumns>
-    <ScreenDock>{main(builderMainButton)}</ScreenDock>
+    <ScreenDock>{main(cn(builderMainButton, "h-[50px]"))}</ScreenDock>
 
     <PhoneSheet open={sheet === "columns"} onOpenChange={(open) => { if (!open) void closeColumns(); }}>
-      {sheet === "columns" && <PhoneSheetContent fit title={s("columns")} closeLabel={t("cancel")} className="max-h-[92dvh] overflow-y-auto" data-import-columns="">
+      {sheet === "columns" && <PhoneSheetContent fit data-accent-action="" onOpenAutoFocus={focusSheet} title={s("columns")} closeLabel={t("cancel")} className="max-h-[92dvh] overflow-y-auto" data-import-columns="">
         {error && <Alert variant="destructive" role="alert" className="mb-2"><AlertDescription>{error}</AlertDescription></Alert>}
         <ul>{data.headers.map((header, index) => {
           const examples = data.samples.map((row) => row[index] ?? "").filter(Boolean).slice(0, 2).join(", ");
           return <li key={`${index}-${header}`} className="flex min-h-[62px] items-center gap-3 border-b border-[var(--hv-row-line)] py-2 last:border-b-0">
-            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{header}</span><span className="block truncate text-[13px] text-muted-foreground">{examples}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{header}</span><span className="block truncate text-[13px] text-muted-foreground">{needsOrganization(index, header) ? <span className="text-warning">{s("needsOrganization")}</span> : examples}</span></span>
             <NativeSelect aria-label={t("fieldFor", { column: header })} value={mapping[index] ?? ""} className={cn("h-11 max-w-[11rem] rounded-full border-0 bg-[var(--hv-field)] ps-4 font-semibold", !mapping[index] && "text-muted-foreground")}
-              onChange={(event) => { const next = mapping.map((value, position) => (position === index ? event.target.value || null : value)); setMapping(next); void save({ mapping: next }); }}>
+              onChange={(event) => choose(index, event.target.value || null)}>
               <NativeSelectOption value="">{s("notImported")}</NativeSelectOption>
               {targetsFor(entity).map((target) => <NativeSelectOption key={target} value={target}>{t(`targets.${target}`)}</NativeSelectOption>)}
             </NativeSelect>
@@ -156,14 +171,14 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
       </PhoneSheetContent>}
     </PhoneSheet>
     <PhoneSheet open={sheet === "match"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
-      {sheet === "match" && <PhoneSheetContent fit title={s(entity === "person" ? "alreadyPeople" : "alreadyOrganizations")} closeLabel={t("cancel")} data-import-match="">
+      {sheet === "match" && <PhoneSheetContent fit data-accent-action="" onOpenAutoFocus={focusSheet} title={s(entity === "person" ? "alreadyPeople" : "alreadyOrganizations")} closeLabel={t("cancel")} data-import-match="">
         <BuilderChoices id="on-match" label={t("onMatch")} value={data.onMatch} options={[{ value: "fill", label: s("fill") }, { value: "skip", label: s("skipThem") }]}
           onChange={(value) => { setSheet(null); void save({ onMatch: value }).then(() => router.refresh()); }} />
         <p className="mt-3 text-xs text-muted-foreground">{t(data.onMatch === "fill" ? "fillEmptyHelp" : "skipMatchesHelp")}</p>
       </PhoneSheetContent>}
     </PhoneSheet>
     <PhoneSheet open={sheet === "menu"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
-      {sheet === "menu" && <PhoneSheetContent fit title={title} closeLabel={t("cancel")}>
+      {sheet === "menu" && <PhoneSheetContent fit data-accent-action="" onOpenAutoFocus={focusSheet} title={title} closeLabel={t("cancel")}>
         <div className="flex flex-col">
           {report && <a className={phoneSheetOption} href={`/api/workspaces/${tenantId}/crm/imports/${id}/report`} download onClick={() => setSheet(null)}><Download aria-hidden="true" />{s("report")}</a>}
           {diagnostics && <Link className={phoneSheetOption} href={`${root}/imports/status`}><History aria-hidden="true" />{s("status")}</Link>}
