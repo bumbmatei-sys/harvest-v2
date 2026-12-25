@@ -4887,6 +4887,11 @@ export const platformStaff = pgTable("platform_staff", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), role: text("role").$type<typeof platformStaffRoles[number]>().notNull(), grantedBy: text("granted_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), revokedAt: timestamp("revoked_at", { withTimezone: true }),
 }, (t) => [check("platform_staff_shape", sql`${t.role} in ('reviewer','admin') and length(${t.grantedBy}) between 1 and 200`)]);
+/** 0374: one month of the first week totals, already suppressed. Written once by `platform_first_week_totals` and never changed; no application grant. */
+export const platformFirstWeekMonths = pgTable("platform_first_week_months", {
+  month: date("month").primaryKey(), totals: jsonb("totals").notNull(), countedAt: timestamp("counted_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const platformStaffAudit = pgTable("platform_staff_audit", {
   id: uuid("id").primaryKey().defaultRandom(), actorId: text("actor_id").notNull(), action: text("action").notNull(), targetType: text("target_type"), targetId: text("target_id"),
   tenantId: uuid("tenant_id"), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

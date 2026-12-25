@@ -1,6 +1,6 @@
 {
   "id": "2c08107d-57ab-47e7-bd1a-767528bf4ed4",
-  "prevId": "876f0ad1-2da7-4812-93b3-011b2424353d",
+  "prevId": "58d1f813-e2dd-4fcd-955a-4258015a4b87",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -51202,6 +51202,38 @@
       },
       "isRLSEnabled": false
     },
+    "public.platform_first_week_months": {
+      "name": "platform_first_week_months",
+      "schema": "",
+      "columns": {
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "totals": {
+          "name": "totals",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counted_at": {
+          "name": "counted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.platform_staff": {
       "name": "platform_staff",
       "schema": "",
@@ -52957,21 +52989,6 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk": {
-          "name": "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk",
-          "tableFrom": "service_shared_parts",
-          "tableTo": "files",
-          "columnsFrom": [
-            "tenant_id",
-            "file_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "service_shared_parts_tenant_id_service_id_services_tenant_id_id_fk": {
           "name": "service_shared_parts_tenant_id_service_id_services_tenant_id_id_fk",
           "tableFrom": "service_shared_parts",
@@ -52994,6 +53011,21 @@
           "columnsFrom": [
             "tenant_id",
             "role_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk": {
+          "name": "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk",
+          "tableFrom": "service_shared_parts",
+          "tableTo": "files",
+          "columnsFrom": [
+            "tenant_id",
+            "file_id"
           ],
           "columnsTo": [
             "tenant_id",

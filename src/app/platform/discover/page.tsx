@@ -8,9 +8,10 @@ import { staffRole } from "@/server/platform/staff";
 import { StaffReview } from "@/components/discover/staff-review";
 import { Badge } from "@/components/ui/badge";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
+import { staffMetadata } from "@/server/platform/staff-metadata";
 
 export const dynamic = "force-dynamic";
-export async function generateMetadata(): Promise<Metadata> { const t = await getTranslations("DiscoverScreens"); return { title: t("staff.title"), robots: { index: false, follow: false } }; }
+export function generateMetadata(): Promise<Metadata> { return staffMetadata(discoverGateOpen(), async () => (await getTranslations("DiscoverScreens"))("staff.title")); }
 
 // Harvest staff only. Everyone else (signed out, a member, a revoked reviewer) gets the same neutral 404 as an unknown page, and nothing links here. Hard-off with the rest of Discover.
 // A sign-in older than 15 minutes still opens the page; the review routes answer 401 and the screen asks for a new sign-in.
