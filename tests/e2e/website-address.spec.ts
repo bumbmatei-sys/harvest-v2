@@ -75,7 +75,7 @@ test("a public page answers on the website address, signed out, and nothing else
     expect(await strayLinks(visitor)).toEqual([]);
   }
   await expect.poll(() => visitor.evaluate(() => navigator.serviceWorker.getRegistrations().then((all) => all.length))).toBe(0);
-  for (const path of ["/ministry", "/events", "/give", `/events/${event.slug}`]) {
+  for (const path of ["/ministry", "/events", "/courses", "/give", `/events/${event.slug}`]) {
     await visitor.goto(`${website}/@${handle}${path}`, { waitUntil: "networkidle" });
     expect(await strayLinks(visitor), path).toEqual([]);
   }
