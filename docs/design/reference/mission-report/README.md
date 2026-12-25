@@ -1,4 +1,6 @@
-# Mission report: drawing for the founder (not approved, nothing built)
+# Mission report: drawing approved by the founder on 25 December 2026
+
+"I approve the images. Build them." Built in three pieces: album, hearts, photos from the trip team.
 
 A mission report is an article with a photo album from a ministry trip. Sample data, synthetic pictures. Open in a browser.
 
