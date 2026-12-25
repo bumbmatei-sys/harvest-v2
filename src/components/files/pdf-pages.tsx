@@ -133,7 +133,7 @@ export function PdfPages({ data, name }: { data: Blob; name: string }) {
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-3 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <span className="pointer-events-auto flex h-11 items-center rounded-full bg-card px-4 text-sm font-semibold tabular-nums shadow-soft" data-pdf-count="" aria-live="polite">{t("pageAt", { page: current, count: doc.numPages })}</span>
-          <ButtonGroup className="pointer-events-auto rounded-full shadow-soft" aria-label={t("zoom")}>
+          <ButtonGroup className="pointer-events-auto rounded-full bg-card shadow-soft" aria-label={t("zoom")}>
             <Button type="button" variant="secondary" className="size-11 rounded-l-[22px] bg-card disabled:text-muted-foreground disabled:opacity-100" aria-label={t("zoomOut")} disabled={zoom === 0} onClick={() => zoomTo(zoom - 1)}><MinusIcon aria-hidden="true" /></Button>
             <ButtonGroupSeparator className="!my-2.5 bg-border" />
             <Button type="button" variant="secondary" className="size-11 rounded-r-[22px] bg-card disabled:text-muted-foreground disabled:opacity-100" aria-label={t("zoomIn")} disabled={zoom === zooms.length - 1} onClick={() => zoomTo(zoom + 1)}><PlusIcon aria-hidden="true" /></Button>
