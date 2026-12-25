@@ -99,8 +99,9 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     else await page.locator("[data-product-save]").click();
     await expect(page.locator("[data-file-line]").filter({ hasText: "saved offline" })).toHaveCount(3);
     await expect(page.getByRole("button", { name: "Open Cards to print" })).toBeVisible();
-    // No public page for this ministry yet: no row that would only repeat its name.
-    await expect(page.locator("[data-product-ministry]")).toHaveCount(0);
+    // No public page for this ministry yet: it is named, and nothing to press.
+    await expect(page.locator("[data-product-ministry]").filter({ visible: true })).toContainText("Grace Church");
+    await expect(page.locator("a[data-product-ministry], [data-product-ministry] a")).toHaveCount(0);
     await expect(page.locator("[data-review-row]")).toBeVisible();
     await expect(root.getByText(/download/i)).toHaveCount(0);
     await check(page, `owned-${width}-${mode}`);
@@ -168,16 +169,21 @@ for (const mode of ["light", "dark"] as const) {
         await check(page, `computer-${name}-${width}-${mode}`);
       }
     };
-    // Nothing else from this ministry and no public page: the top card and the files, no card about the ministry.
+    // Nothing else from this ministry and no public page: the top card, the files and the ministry's card without a button.
     await look(visitor, alone, "alone-signed-out");
     await expect(visitor.locator("[data-product-inside] [data-file-card]")).toHaveCount(3);
     await expect(visitor.locator("[data-product-inside]")).toContainText(["Cards to print"]);
     await expect(visitor.locator("[data-product-inside] button")).toHaveCount(0);
-    await expect(visitor.locator("[data-product-more-from]")).toHaveCount(0);
+    await expect(visitor.locator("[data-product-more-from] [data-product-ministry]")).toContainText("Grace Church");
+    await expect(visitor.locator("[data-product-more-from] a")).toHaveCount(0);
     for (const title of ["Walking with John", "Prayers for new parents", "Serving your street", "A quiet morning", "A fifth one"]) await list(await make(title, ["notes"]));
     const longSlug = await make(long, ["notes"]);
     await look(visitor, longSlug, "long-signed-out");
-    await expect(visitor.locator("[data-product-more-from] a")).toHaveCount(4);
+    // Four others, and the ministry's card with the way to its page, which now has something to show.
+    await expect(visitor.locator("[data-product-more-from] [data-product-ministry] a")).toHaveAttribute("href", `/creators/${tenant}`);
+    await expect(visitor.locator("[data-product-more-from] a")).toHaveCount(5);
+    await expect(visitor.locator("[data-product-card] a").filter({ hasText: "Grace Church" })).toHaveAttribute("href", `/creators/${tenant}`);
+    await expect(visitor.locator("[data-product-more-from]").getByText("Free, 1 file")).toHaveCount(4);
     await look(reader, alone, "before");
     await reader.getByRole("button", { name: "Get it for free", exact: true }).filter({ visible: true }).click();
     await expect(reader.getByRole("dialog").locator("canvas[data-pdf-page]")).toHaveCount(24);

@@ -18,6 +18,6 @@ export function FileFace({ index, mime, name, line }: { index: number; mime: str
   const Icon = mime?.startsWith("image/") ? ImageIcon : FileText;
   return <>
     <span aria-hidden="true" className={cn("flex size-12 shrink-0 items-center justify-center rounded-[14px] text-[var(--hv-tile-fg)]", tones[index % tones.length])}><Icon className="size-5" /></span>
-    <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{name}</span><span className="block truncate text-sm text-muted-foreground" data-card-line="">{line}</span></span>
+    <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{name}</span><span className="block text-sm break-words text-muted-foreground" data-card-line="">{line}</span></span>
   </>;
 }

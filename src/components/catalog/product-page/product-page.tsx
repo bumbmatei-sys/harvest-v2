@@ -25,9 +25,10 @@ export type ProductPageProps = {
   /** The person's files, once they have the product. */ owned: { id: string; name: string }[] | null;
   /** The first pages ("Look inside"), where the owner added them. */ lookInside?: React.ReactNode;
   /** Save, where the product is listed in Discover. */ save?: React.ReactNode;
+  /** The ministry's public page, where it has one. */ ministryHref: string | null;
 };
 
-export async function ProductPage({ slug, landing, hasCover, more, link, backHref, reviewForm, signedIn, signInHref, facts, owned, lookInside, save }: ProductPageProps) {
+export async function ProductPage({ slug, landing, hasCover, more, link, backHref, reviewForm, signedIn, signInHref, facts, owned, lookInside, save, ministryHref }: ProductPageProps) {
   const t = await getTranslations("ProductPage"), c = await getTranslations("CoursePage"), l = await getTranslations("CatalogLanding"), p = await getTranslations("CatalogPublic");
   const format = await getFormatter();
   const cover = hasCover ? publicCoverSrc(slug) : null, rating = landing.rating.average;
@@ -35,7 +36,6 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
   const total = facts.reduce((sum, file) => sum + file.size, 0);
   const ebook = facts.length > 0 && facts.every((file) => file.mime === "application/pdf");
   const by = t(ebook ? "ebookBy" : "by", { name: landing.host });
-  const ministryHref = landing.author ? `/creators/${landing.author.tenantId}` : null;
   const ministryLink = "rounded-sm outline-none underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50";
   // Only facts that exist.
   const cards = [
@@ -57,6 +57,9 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
 
   const between = Boolean(landing.body || lookInside || reviewForm || landing.reviews.length || landing.faq.length || landing.included.length || landing.shownAuthor
     || landing.about.heading || landing.about.body || landing.about.photo || landing.cta.quote);
+  // With only the "Write a review" row between the files and "More from", it is one card of a file card's width, height and tile.
+  const rowOnly = !(landing.body || lookInside || landing.reviews.length || landing.faq.length || landing.included.length || landing.shownAuthor || landing.about.heading || landing.about.body || landing.about.photo || landing.cta.quote);
+  const reviewCard = "lg:[&_[data-review-row]]:min-h-20 lg:[&_[data-review-row]]:w-[calc((100%-2.25rem)/3)] lg:[&_[data-review-row]]:gap-3.5 lg:[&_[data-review-row]]:rounded-[20px] lg:[&_[data-review-row]]:p-4 lg:[&_[data-review-row]>span:first-child]:size-12 lg:[&_[data-review-row]>span:first-child]:rounded-[14px]";
   const page = <div className="min-w-0 pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-0" data-slot="catalog-landing" data-product-page={files ? "owned" : "get"}>
     <ScrollHeader title={landing.title} back={c("back")} share={c("share")} shareTitle={t("shareTitle")} link={link} fallback={backHref} />
     {/* Phones: before getting it, the book stands on the header's grey band; after, the band is the title bar and the book is on the sheet. */}
@@ -74,7 +77,8 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
         actions={files ? <>
           {files[0] && <div className="w-[230px]"><ReadNow file={files[0]} /></div>}
           <OwnedSave />
-          <CourseShareButton round link={link} title={t("shareTitle")} label={c("share")} />
+          {/* The ground and edge of "Save offline" beside it, so the circle shows in dark too. */}
+          <div className="[&>button]:border dark:[&>button]:border-input dark:[&>button]:bg-input/30"><CourseShareButton round link={link} title={t("shareTitle")} label={c("share")} /></div>
         </> : <>
           <div className="min-w-[230px] [&_a]:px-8 [&_button]:px-8"><GetProduct slug={slug} signedIn={signedIn} signInHref={signInHref} /></div>
           {/* The shared buttons fill their place; here each is as wide as its words. */}
@@ -91,7 +95,7 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
         </ul>}
       </section>}
       {/* With nothing between the files and "More from" on a computer, no room is held for it. */}
-      <div className={`flex min-w-0 flex-col gap-8 lg:max-w-3xl ${between ? "" : "lg:hidden"}`}>
+      <div className={`flex min-w-0 flex-col gap-8 ${rowOnly ? reviewCard : "lg:max-w-3xl"} ${between ? "" : "lg:hidden"}`}>
         <header className="space-y-3 lg:hidden">
           {files && <div className="space-y-4 pb-1 text-center lg:hidden">
             <ProductBook small slug={slug} title={landing.title} cover={cover} />
@@ -110,12 +114,11 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
         {/* On a computer the longer text and the first pages stay after getting it too; the phone page shows the files instead. */}
         {landing.body && <section aria-label={t("about")} className={files ? "min-w-0 max-lg:hidden" : "min-w-0"}><RichTextView format="doc" doc={landing.body} className="min-h-0! text-base" /></section>}
         {lookInside && <div className={files ? "max-lg:hidden lg:order-first" : "lg:order-first"}>{lookInside}</div>}
-        {/* Only where there is a public page to go to: without one the row would just repeat the name. */}
-        {files && ministryHref && <section aria-labelledby="product-ministry" className="space-y-2 lg:hidden">
+        {files && <section aria-labelledby="product-ministry" className="space-y-2 lg:hidden">
           <h2 id="product-ministry" className="text-sm font-semibold text-muted-foreground">{t("samePeople")}</h2>
-          <Link href={ministryHref} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-product-ministry="">
+          {ministryHref ? <Link href={ministryHref} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-product-ministry="">
             {ministry}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          </Link>
+          </Link> : <div className={`${card} flex min-h-16 items-center gap-3 p-4`} data-product-ministry="">{ministry}</div>}
         </section>}
         <PageSections slug={slug} landing={landing} more={more} reviewForm={reviewForm} aboutPhoto teacher={{ heading: t("author"), line: landing.host }} quietReviews moreClassName="lg:hidden" />
       </div>

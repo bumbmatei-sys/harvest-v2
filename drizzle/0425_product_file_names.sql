@@ -20,4 +20,16 @@ BEGIN
     WHERE c.tenant_id = item.tenant_id AND c.item_id = item.id AND f.visibility = 'private' AND f.status = 'ready';
   PERFORM set_config('app.catalog_tenant', '', true);
   RETURN result;
-END $$;
+END $$;--> statement-breakpoint
+-- The ministry of a product a signed-out person may open, for the address of its public page. The same id that address already shows.
+CREATE OR REPLACE FUNCTION public.catalog_ministry(p_slug text) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE target uuid;
+BEGIN
+  PERFORM set_config('app.catalog_slug', coalesce(p_slug, ''), true);
+  SELECT i.tenant_id INTO target FROM public.catalog_items i WHERE i.slug = p_slug AND i.state = 'published' AND i.visibility IN ('listed','unlisted','public');
+  PERFORM set_config('app.catalog_slug', '', true);
+  RETURN target;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.catalog_ministry(text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.catalog_ministry(text) TO harvest_app;

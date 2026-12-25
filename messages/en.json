@@ -20409,7 +20409,8 @@
     "readNow": "Read now",
     "samePeople": "From the same people",
     "share": "Share",
-    "savedLine": "{line}, saved offline"
+    "savedLine": "{line}, saved offline",
+    "moreFiles": "Free, {count, plural, one {# file} other {# files}}"
   },
   "Privacy": {
     "title": "Privacy requests",

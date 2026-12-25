@@ -6,16 +6,19 @@ import { initials, noPhoto } from "@/components/catalog/course-page/no-photo";
 import { card } from "@/components/catalog/course-page/course-page";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { getDb } from "@/db/client";
 import { publicPath } from "@/lib/catalog";
 import { CALM_COVERS } from "@/lib/theme-registry";
 import { cn } from "@/lib/utils";
+import { landingFiles } from "@/server/catalog-landing";
 import type { DiscoverCard } from "@/server/discover/public";
 import { ProductBook } from "./product-book";
 
 /** The landscape behind the book is never the book's own. */
-function otherLandscape(slug: string) {
+const otherLandscape = (slug: string) => nextCover(calmCoverVariant(slug));
+function nextCover(variant: CalmCoverVariant) {
   const all = Object.keys(CALM_COVERS) as CalmCoverVariant[];
-  return all[(all.indexOf(calmCoverVariant(slug)) + 1) % all.length];
+  return all[(all.indexOf(variant) + 1) % all.length];
 }
 
 export async function ProductHero({ slug, title, cover, kind, owned, ministry, ministryHref, intro, facts, actions }: {
@@ -44,25 +47,30 @@ export async function ProductHero({ slug, title, cover, kind, owned, ministry, m
   </div>;
 }
 
-/** Up to four others of the same ministry, then the ministry's card. With nothing else, only the card; without a public page, no card. */
+/** Up to four others of the same ministry, then the ministry's card, with a button where it has a public page. */
 export async function ProductMore({ ministry, ministryHref, more }: { ministry: string; ministryHref: string | null; more: DiscoverCard[] }) {
   const t = await getTranslations("ProductPage");
   const others = more.slice(0, 4);
-  if (!others.length && !ministryHref) return null;
+  const files = await Promise.all(others.map((entry) => entry.type === "product" ? landingFiles(getDb(), entry.slug).then((list) => list.length) : 0));
+  // Two books side by side never share a landscape.
+  const covers = others.reduce<CalmCoverVariant[]>((chosen, entry) => {
+    const own = calmCoverVariant(entry.slug);
+    return [...chosen, own === chosen.at(-1) ? nextCover(own) : own];
+  }, []);
   return <section aria-label={t("moreFrom", { name: ministry })} className="hidden space-y-3.5 lg:block" data-product-more-from="">
     {others.length > 0 && <h2 className="px-0.5 text-[21px] font-semibold tracking-tight">{t("moreFrom", { name: ministry })}</h2>}
     <div className="grid grid-cols-6 items-start gap-6">
-      {others.map((entry) => <Link key={entry.id} href={entry.type === "community" ? `/communities/${entry.slug}` : publicPath(entry.type === "course" ? "course" : "download", entry.slug)} prefetch={false}
+      {others.map((entry, index) => <Link key={entry.id} href={entry.type === "community" ? `/communities/${entry.slug}` : publicPath(entry.type === "course" ? "course" : "download", entry.slug)} prefetch={false}
         className="min-w-0 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <ProductBook size="fill" slug={entry.slug} title={entry.name} cover={entry.coverUrl ?? null} />
+        <ProductBook size="fill" variant={covers[index]} slug={entry.slug} title={entry.name} cover={entry.coverUrl ?? null} />
         <span className="mt-3 block truncate text-[15px] font-semibold">{entry.name}</span>
-        <span className="block truncate text-sm text-muted-foreground">{t("moreKind", { kind: entry.type, free: entry.free ? "yes" : "no" })}</span>
+        <span className="block truncate text-sm text-muted-foreground">{entry.free && files[index] ? t("moreFiles", { count: files[index] }) : t("moreKind", { kind: entry.type, free: entry.free ? "yes" : "no" })}</span>
       </Link>)}
-      {ministryHref && <div className={`${card} col-span-2 flex h-62 min-w-0 flex-col items-center justify-center p-4 text-center`} data-product-ministry="">
+      <div className={`${card} col-span-2 flex h-62 min-w-0 flex-col items-center justify-center p-4 text-center`} data-product-ministry="">
         <Avatar aria-hidden="true" className="size-17"><AvatarFallback className={cn(noPhoto, "text-[22px]")}>{initials(ministry)}</AvatarFallback></Avatar>
         <p className="mt-3 max-w-full truncate text-[19px] font-semibold">{ministry}</p>
-        <Button asChild variant="secondary" data-round="" className="mt-4 min-h-11 rounded-full px-6"><Link href={ministryHref} prefetch={false}>{t("seePage")}</Link></Button>
-      </div>}
+        {ministryHref && <Button asChild variant="secondary" data-round="" className="mt-4 min-h-11 rounded-full px-6"><Link href={ministryHref} prefetch={false}>{t("seePage")}</Link></Button>}
+      </div>
     </div>
   </section>;
 }
