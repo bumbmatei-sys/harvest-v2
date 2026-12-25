@@ -17,9 +17,8 @@ test("phone header names the page; drafts and requests say one thing once", asyn
     await expect(title, path).toBeVisible();
     await expect(title, path).toHaveText(name);
   }
-  // Follow-up has no search, so its ••• stands in the top header beside the bell, not on a row of its own.
   await page.goto(`${root}/connect/follow-up`);
-  await page.locator("[data-phone-header-row] [data-phone-more]").click();
+  await page.locator("[data-follow-up-menu]:visible").click();
   await expect(page.getByRole("dialog", { name: "Follow-up" }).getByRole("button", { name: "Open cases" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("main [data-phone-more]")).toHaveCount(0);
