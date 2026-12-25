@@ -89,7 +89,7 @@ try {
   assert(await page.evaluate(() => !!navigator.serviceWorker.controller), "Production worker did not control the page");
   await context.setOffline(true);
   await page.goto("http://127.0.0.1:3200/workspaces");
-  assert.equal(await page.locator("h1").textContent(), "You’re offline");
+  assert.equal(await page.getByRole("heading", { level: 1 }).textContent(), "You’re offline");
   const axe = await new AxeBuilder({ page }).analyze();
   assert.equal(axe.violations.length, 0, "Production offline fallback has axe violations");
   const paths = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (key) =>

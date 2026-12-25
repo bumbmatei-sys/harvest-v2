@@ -67,7 +67,13 @@ describe("offline copies", () => {
     expect(await (await readOfflineFile("user-a", resource().key))?.text()).toBe("hello");
     await removeOfflineFile("user-a", other.key);
     expect((await listOfflineFiles("user-a")).map((row) => row.key)).toEqual([resource().key]);
+    // Missing from the Library list but still served (the list stops at the newest items), or no clear answer: the copy stays.
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: [{ lessonId: lesson, fileId: file }] })));
+    expect(await pruneOfflineFiles("user-a", new Set())).toHaveLength(1);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 500 })));
+    expect(await pruneOfflineFiles("user-a", new Set())).toHaveLength(1);
     // Access ended: the copy goes; another person's copies are not touched.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
     expect(await pruneOfflineFiles("user-a", new Set())).toEqual([]);
     expect(await listOfflineFiles("user-b")).toHaveLength(1);
     stores.set("harvest-offline-v2", new Map());

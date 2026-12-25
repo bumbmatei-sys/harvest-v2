@@ -1,5 +1,7 @@
 /* Only these public files are ever stored. Navigation and API responses are never cached. */
-const CACHE = "harvest-offline-v4";
+// The built offline files' own hash (scripts/generate-offline.ts): the cache is renewed whenever they change.
+importScripts("/offline/version.js");
+const CACHE = `harvest-offline-v5-${self.OFFLINE_VERSION}`;
 // The offline screen and its reader: public files with no personal data in them.
 const STATIC = ["/offline.html", "/offline.css", "/offline/app.js", "/offline/pdf.worker.min.mjs", "/icons/icon-192.png", "/icons/icon-512.png"];
 self.addEventListener("install", (event) => {

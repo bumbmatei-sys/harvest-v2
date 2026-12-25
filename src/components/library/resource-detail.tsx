@@ -51,7 +51,7 @@ export function ResourceDetail({ resource, user }: { resource: MyResource; user:
     return () => { live = false; };
   }, [resource]);
   const cover = state.copy?.cover ?? picture.cover, pages = state.copy?.pages ?? picture.pages;
-  return <div className="mx-auto flex w-full max-w-md flex-col items-center pb-40 text-center lg:pb-0" data-resource-detail={resource.key} data-unified-phone="">
+  return <div className="mx-auto flex w-full max-w-md flex-col items-center pb-40 text-center max-lg:pt-6 lg:pb-0" data-resource-detail={resource.key} data-unified-phone="">
     <FileCover resource={resource} cover={cover} size="big" />
     <h1 className="mt-6 text-2xl font-bold tracking-tight break-words">{resource.title}</h1>
     {resource.ministry && <p className="mt-1 text-muted-foreground">{resource.ministry}</p>}

@@ -1,5 +1,5 @@
 "use client";
-import type { MyResource } from "@/lib/my-resources";
+import { productFileAddress, type MyResource } from "@/lib/my-resources";
 
 /**
  * Offline copies of Library resources (Harvest Mobile FA-7 Downloads), kept in the browser's Cache Storage beside the PWA's own cache
@@ -64,11 +64,26 @@ export async function removeOfflineFile(user: string, key: string) {
   changed();
 }
 
+/**
+ * Whether the server now refuses this one file. The Library list stops at the newest courses and purchases, so a file missing from it is asked
+ * about on its own; anything but a clear "no" keeps the copy.
+ */
+async function accessEnded(file: OfflineFile) {
+  const item = `/api/catalog/${encodeURIComponent(file.slug)}`, init = { cache: "no-store", credentials: "same-origin" } as const;
+  try {
+    const response = file.source === "lesson" ? await fetch(`${item}/resources`, init) : await fetch(productFileAddress(file.slug, file.fileId), { ...init, method: "HEAD" });
+    if (response.status === 403 || response.status === 404) return true;
+    if (!response.ok || file.source !== "lesson") return false;
+    const { items } = await response.json() as { items: { lessonId: string; fileId: string }[] };
+    return !items.some((row) => row.lessonId === file.lessonId && row.fileId === file.fileId);
+  } catch { return false; }
+}
+
 /** Deletes the copies of resources the person can no longer open (access ended, item unpublished). `available` is the current Library. */
 export async function pruneOfflineFiles(user: string, available: ReadonlySet<string>) {
   const kept: OfflineFile[] = [];
   for (const file of await listOfflineFiles(user)) {
-    if (available.has(file.key)) kept.push(file); else await removeOfflineFile(user, file.key);
+    if (available.has(file.key) || !await accessEnded(file)) kept.push(file); else await removeOfflineFile(user, file.key);
   }
   return kept;
 }

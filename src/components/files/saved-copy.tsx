@@ -7,6 +7,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useOfflineSupported } from "@/components/library/resource-parts";
+import { announce } from "@/lib/announce";
 import { authClient } from "@/lib/auth-client";
 import { keepFile, refKey, type FileRef } from "@/lib/member-files";
 import { listOfflineFiles, offlineChanged, offlineOwnerKey, offlineSupported, readOfflineFile, removeOfflineFile, type OfflineFile } from "@/lib/offline-files";
@@ -47,7 +48,8 @@ export function useSavedCopy(file: FileRef | null) {
     setBusy(true);
     const saved = await keepFile(user, file).catch(() => null);
     setBusy(false);
-    if (saved) { setCopy(saved); notify.success(t("savedNote")); } else notify.error(t("saveFailed"));
+    // The button itself shows it, so the words are for screen readers: a notice would cover the reader's own controls.
+    if (saved) { setCopy(saved); announce(t("savedNote")); } else notify.error(t("saveFailed"));
   }
   async function remove() {
     if (!user || !key) return;

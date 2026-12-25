@@ -36,8 +36,10 @@ function Offline() {
     <div className="phone-header-curve relative z-10"><PhoneDetailHeader title={titleOf(open)} backLabel={messages.FileViewer.back} onBack={() => window.history.back()} testId="file-viewer-header" /></div>
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><FileView key={open.key} file={open} load={() => readOfflineFile(user, open.key)} /></div>
   </main>;
-  if (files.length === 0) return <main className="flex min-h-dvh items-center justify-center p-6" data-offline-empty="">
-    <EmptyState illustration="offline" title={t.heading} description={t.description} headingLevel={1} action={<Button type="button" className="min-h-13 w-48 rounded-full text-base" onClick={again}>{t.retry}</Button>} />
+  if (files.length === 0) return <main className="flex min-h-dvh flex-col lg:items-center lg:justify-center" data-offline-empty="">
+    <div aria-hidden="true" className="phone-header-curve relative h-19 lg:hidden" />
+    <EmptyState illustration="offline" title={t.heading} description={t.description} headingLevel={1} action={<Button type="button" className="min-h-13 w-48 rounded-full text-base" onClick={again}>{t.retry}</Button>}
+      className="flex-none justify-start max-lg:pt-32 [&_[data-slot=empty-description]]:text-[17px] [&_[data-slot=empty-title]]:text-[22px] [&_[data-slot=empty-title]]:font-bold" />
   </main>;
   const note = <p className="flex items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground lg:justify-start"><WifiOff aria-hidden="true" className="size-4" />{t.heading}</p>;
   return <main className="mx-auto w-full max-w-3xl px-4 pb-10 lg:pt-13" data-offline-list="">
@@ -51,7 +53,7 @@ function Offline() {
       <button type="button" data-offline-file={file.key} onClick={() => { window.history.pushState({ reading: true }, ""); setOpen(file); }}
         className="flex min-h-21 w-full items-center gap-3 px-3.5 py-2.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
         <span className="flex w-[46px] shrink-0 justify-center"><FileCover resource={file} cover={file.cover} size="small" /></span>
-        <span className="min-w-0 flex-1"><span className="line-clamp-2 font-semibold">{titleOf(file)}</span><span className="block truncate text-sm text-muted-foreground">{lineOf(file)}</span></span>
+        <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[17px] leading-snug font-bold">{titleOf(file)}</span><span className="block truncate text-sm text-muted-foreground">{lineOf(file)}</span></span>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </button></li>)}</ul>
   </main>;
