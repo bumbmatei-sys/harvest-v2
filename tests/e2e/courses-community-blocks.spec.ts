@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as check, test, type Page } from "./helpers/test";
@@ -6,7 +7,9 @@ import { settleForAxe } from "./helpers/settle";
 
 // The Courses and products block and the community card, as in the drawings of 24 Dec 2026: latest three or chosen, "See all", the public list.
 // Phone and computer, light and dark. Synthetic data only; nothing is paid or sent.
-test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+// SHOT_SCALE=2 takes the pictures at device scale 2.
+const scale = Number(process.env.SHOT_SCALE ?? 1);
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, deviceScaleFactor: scale });
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_E2E_SHOTS ?? "test-results/courses-community-blocks";
 
@@ -45,6 +48,18 @@ test("a ministry puts its courses and community on its page and a visitor sees t
     await send("put", `${api}/catalog/${created.id}/state`, { version: created.version, state: "published" });
     ids.push(created.id);
   }
+  // A priced course (its card says no price) and a free product with one file.
+  const paid = await send("post", `${api}/catalog`, { kind: "course", slug: `leading-prayer-${stamp}`, title: "Leading prayer", summary: "For prayer leaders", visibility: "listed", lessons: [lesson] });
+  await send("put", `${api}/catalog/${paid.id}/state`, { version: paid.version, state: "published" });
+  await send("put", `${api}/catalog/${paid.id}/landing`, { version: 0, subtitle: "", body: null, included: [], aboutHeading: "", aboutBody: "", aboutPhotoId: null, faq: [], ctaQuote: "", ctaLabel: "",
+    price: { cents: 4900, currency: "EUR" }, sale: null });
+  const bytes = Buffer.from("Prayer guide\n".repeat(50));
+  const upload = await (await page.request.post(`${api}/files`, { headers, data: { name: "prayer-guide.txt", mime: "text/plain", size: bytes.length,
+    checksum: createHash("sha256").update(bytes).digest("hex"), visibility: "private" } })).json();
+  expect((await page.request.put(upload.upload.url, { headers: upload.upload.headers, data: bytes })).ok()).toBe(true);
+  expect((await page.request.post(`${api}/files/${upload.file.id}/confirm`, { headers })).status()).toBe(200);
+  const guide = await send("post", `${api}/catalog`, { kind: "download", slug: `prayer-guide-${stamp}`, title: "Prayer guide", visibility: "listed", fileIds: [upload.file.id] });
+  await send("put", `${api}/catalog/${guide.id}/state`, { version: guide.version, state: "published" });
   const community = await send("post", `${api}/communities`, { name: "Hope family", slug: `hope-${stamp}` });
   const settings = await send("patch", `${api}/communities/${community.id}`, { version: community.version, visibility: "listed", allowOpen: true, tagline: "Prayer, questions and small groups" });
   await send("post", `${api}/communities/${community.id}/publish`, { version: settings.version, published: true });
@@ -67,7 +82,7 @@ test("a ministry puts its courses and community on its page and a visitor sees t
   await expect(page.locator('[data-image-slot="circle"]')).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
 
   const fields = page.locator("[data-article-block-fields]");
-  const openBlock = () => page.getByRole("button", { name: /^Products and courses Courses/ }).first().click();
+  const openBlock = () => page.getByRole("button", { name: /^Courses and products Courses/ }).first().click();
   await openBlock();
   await expect(fields.locator("[data-article-latest]")).toHaveCount(3);
   await look(page, "editor-latest");
@@ -77,13 +92,18 @@ test("a ministry puts its courses and community on its page and a visitor sees t
   const pub = await visitor.newPage(), block = pub.locator("[data-bio-catalog]"), card = pub.locator("[data-bio-community]");
   await pub.goto(`/@${handle}`);
   await expect(block.getByRole("listitem")).toHaveCount(3);
-  await expect(block.getByRole("listitem").first()).toContainText("1 lesson · Free");
+  await expect(block.getByRole("listitem").first()).toContainText("1 file · Free");
+  await expect(block.getByRole("listitem").nth(1)).toContainText("1 lesson");
+  await expect(block.getByRole("listitem").nth(1)).not.toContainText("Free");
+  // Three cards: the first is as wide as the two below it.
+  const [wide, narrow] = await Promise.all([0, 1].map(async (at) => (await block.getByRole("listitem").nth(at).boundingBox())!.width));
+  expect(wide).toBeGreaterThan(narrow * 1.8);
   await expect(card).toContainText("Prayer, questions and small groups");
   await expect(card.getByText("Join", { exact: true })).toBeVisible();
   await look(pub, "page", [[390, 844], [1440, 900]]);
   await block.locator("[data-bio-see-all]").click();
   await expect(pub).toHaveURL(new RegExp(`/@${handle}/courses$`), { timeout: 120_000 });
-  await expect(pub.locator("[data-bio-catalog] li")).toHaveCount(4);
+  await expect(pub.locator("[data-bio-catalog] li")).toHaveCount(6);
   await look(pub, "all", [[390, 844], [1440, 900]]);
 
   // Chosen, in the owner's order.

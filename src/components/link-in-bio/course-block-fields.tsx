@@ -25,7 +25,7 @@ export function CourseBlockFields({ block, tenantId, courses, canCreate, onChang
   return <PickBlockFields block={{ id: block.id, title: block.title, mode: block.mode ?? "chosen", slugs: block.itemIds, seeAll: block.seeAll ?? false }} items={ordered.map(item)}
     onChange={({ slugs, ...patch }) => onChange({ ...patch, ...(slugs ? { itemIds: slugs } : {}), ...(block.mode || patch.mode || (!slugs && patch.seeAll === undefined) ? {} : { mode: "chosen" as const }) })}
     create={canCreate ? { label: t("courseNew"), run: async () => {
-      const href = `/workspaces/${tenantId}/courses`;
+      const href = `/workspaces/${tenantId}/products/new/course`;
       if (!await beforeLeaving(href)) return undefined;
       router.push(href);
       return null;

@@ -12,7 +12,7 @@ export function BioCommunity({ name, tagline, slug, picture, join, preview, onOp
   const link = { href: `/communities/${slug}`, onClick: preview ? stop : onOpen, tabIndex: preview ? -1 : undefined };
   return <section aria-label={t("communityLabel")} className="space-y-2.5" data-bio-community>
     <h2 className="px-1 text-[15px] font-bold">{t("communityLabel")}</h2>
-    <MediaCard seed={slug || name} picture={picture} title={name} line={tagline} level={3} link={link}
+    <MediaCard seed={slug || name} picture={picture} title={name} line={tagline && <span className="block whitespace-normal">{tagline}</span>} level={3} link={link}
       action={<Button asChild data-accent-action="" className="min-h-11 rounded-full px-5"><a {...link} tabIndex={-1} aria-hidden="true">{join ? t("join") : t("view")}</a></Button>} />
   </section>;
 }
