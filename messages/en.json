@@ -5438,13 +5438,43 @@
     "createCommunity": "Create community",
     "members_count": "{count, plural, one {# member} other {# members}}"
   },
+  "MyRegistration": {
+    "back": "Back",
+    "going": "You’re going",
+    "maybe": "You answered maybe",
+    "waiting": "You’re on the waiting list",
+    "cancelled": "Cancelled",
+    "atDoor": "Show this at the door",
+    "passFailed": "Your code is not available right now.",
+    "passQr": "Check-in code for {title}",
+    "online": "Online",
+    "onlineOnlyGoing": "The link is only for people who are going",
+    "reminder": "Reminder",
+    "daysBefore": "{count, plural, one {# day before} other {# days before}}",
+    "hoursBefore": "{count, plural, one {# hour before} other {# hours before}}",
+    "minutesBefore": "{count, plural, one {# minute before} other {# minutes before}}",
+    "calendar": "Calendar",
+    "change": "Change answer"
+  },
   "PublicEvent": {
     "free": "Free",
     "noDate": "Date to come",
     "hours": "{from} to {to}",
     "addToCalendar": "Add to calendar",
     "directions": "Directions",
-    "otherDates": "Other dates"
+    "directionsTo": "{place}, directions",
+    "otherDates": "Other dates",
+    "join": "Join online",
+    "joinAt": "The link opens {time}",
+    "cancelled": "Cancelled",
+    "from": "From {name}",
+    "seeOthers": "See other events",
+    "days": "{from} to {to}",
+    "starts": "Starts {day} at {time}",
+    "youGoing": "You’re going",
+    "youNotGoing": "You’re not going",
+    "change": "Change",
+    "onlineOnlyGoing": "The link is only for people who are going"
   },
   "Events": {
     "duplicate": "Duplicate",
@@ -5479,7 +5509,7 @@
       "going": "Going",
       "maybe": "Maybe",
       "not_going": "Not going",
-      "waitlisted": "On the waitlist"
+      "waitlisted": "On the waiting list"
     },
     "full": "Full",
     "seatsLeft": "{count, plural, one {# seat left} other {# seats left}}",
@@ -5490,9 +5520,9 @@
     "yourResponse": "Your response",
     "going": "Going",
     "notGoing": "Not going",
-    "joinWaitlist": "Join waitlist",
+    "joinWaitlist": "Join waiting list",
     "claimSeat": "Claim seat",
-    "leaveWaitlist": "Leave waitlist",
+    "leaveWaitlist": "Leave waiting list",
     "waitlistWaiting": "You will be able to claim a seat when one opens.",
     "addToCalendar": "Add to calendar",
     "joinOnline": "Join online",
@@ -5506,7 +5536,7 @@
       "going": "You are going.",
       "maybe": "Saved.",
       "not_going": "You are not going.",
-      "waitlisted": "You are on the waitlist."
+      "waitlisted": "You are on the waiting list."
     },
     "steps": {
       "details": "Details",
@@ -5539,6 +5569,7 @@
     "keepEvent": "Keep event",
     "cancelTitle": "Cancel this event?",
     "cancelBody": "Members who responded will see it as cancelled.",
+    "cancelMessage": "Message to guests (optional)",
     "saveDraft": "Save",
     "saving": "Saving",
     "savedNotice": "Saved.",
@@ -7083,7 +7114,7 @@
     "locationOptional": "Location (optional)",
     "rsvp": {
       "maybe": "Maybe",
-      "waitlisted": "Waitlisted"
+      "waitlisted": "Waiting list"
     }
   },
   "SettingsScreens": {
@@ -16182,6 +16213,8 @@
       "declined": "Referral declined",
       "withdrawn": "Referral withdrawn",
       "live_reminder": "Starting soon",
+      "event_cancelled": "Cancelled",
+      "event_seat_free": "A seat is free",
       "task_made": "Made automatically"
     },
     "kindSettings": {
@@ -18050,8 +18083,8 @@
       "viewDetails": "View details",
       "rsvp": "RSVP",
       "goingButton": "Going",
-      "waitlistedButton": "On the waitlist",
-      "joinWaitlist": "Join waitlist",
+      "waitlistedButton": "On the waiting list",
+      "joinWaitlist": "Join waiting list",
       "noRsvps": "No RSVPs yet",
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
@@ -18066,7 +18099,7 @@
       "failed": "Could not save your answer. Try again.",
       "full": "This gathering is full.",
       "youGoing": "You are going.",
-      "waitlisted": "You are on the waitlist.",
+      "waitlisted": "You are on the waiting list.",
       "cancelled": "RSVP cancelled.",
       "myCalendar": "My calendar"
     },
@@ -18169,6 +18202,7 @@
     "menuToReview": "Menu, something to review"
   },
   "PublicMinistry": {
+    "seatsTaken": "{count, plural, one {# seat, taken} other {# seats, all taken}}",
     "linkCopied": "Link copied",
     "repeats": "{frequency, select, weekly {Every week} biweekly {Every two weeks} other {Every month}}",
     "allDates": "Answer for all dates",
@@ -18226,7 +18260,13 @@
     "follow": "Follow",
     "following": "Following",
     "followFailed": "That did not save. Try again.",
-    "copyFailed": "Could not copy the link."
+    "copyFailed": "Could not copy the link.",
+    "waitJoin": "Join the waiting list",
+    "waiting": "You’re on the waiting list",
+    "waitingHint": "We tell you in the app when a seat is free",
+    "waitLeave": "Leave the waiting list",
+    "takeSeat": "Take your seat",
+    "waitOpen": "A seat is free. Answer Going."
   },
   "PublicGive": {
     "title": "Give",

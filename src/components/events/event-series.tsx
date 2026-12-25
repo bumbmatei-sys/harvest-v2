@@ -47,12 +47,13 @@ export type SeriesScope = "one" | "following" | "all";
  * Which dates a change is for: a bottom drawer on phones, a dialog on wider screens. The button sits right under the choices. For more than one date,
  * `onPreview` says what would happen first; anything cancelled, left alone, answered or staffed is shown before it is done.
  */
-export function SeriesScopeSheet({ open, title, confirm, destructive = false, one, onClose, onPreview, onConfirm }: {
+export function SeriesScopeSheet({ open, title, confirm, destructive = false, one, onClose, onPreview, onConfirm, field }: {
+  /** Shown above the button, for a change that takes a few words with it. */ field?: React.ReactNode;
   open: boolean; title: string; confirm: string; destructive?: boolean; /** "This date" is offered. */ one: boolean;
   onClose: () => void; onPreview: (scope: SeriesScope) => Promise<SeriesImpact | null>; onConfirm: (scope: SeriesScope) => void;
 }) {
   const phone = useIsMobile();
-  const body = <ScopeChoice key={`${open}:${one}`} confirm={confirm} destructive={destructive} one={one} onPreview={onPreview} onConfirm={onConfirm} />;
+  const body = <ScopeChoice key={`${open}:${one}`} confirm={confirm} destructive={destructive} one={one} onPreview={onPreview} onConfirm={onConfirm} field={field} />;
   const close = (next: boolean) => { if (!next) onClose(); };
   if (phone) return <PhoneDrawer fit open={open} onOpenChange={close} title={title} data-series-scope="">
     <div className="px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">{body}</div></PhoneDrawer>;
@@ -60,7 +61,7 @@ export function SeriesScopeSheet({ open, title, confirm, destructive = false, on
     <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>{body}</DialogContent></Dialog>;
 }
 
-function ScopeChoice({ confirm, destructive, one, onPreview, onConfirm }: { confirm: string; destructive: boolean; one: boolean;
+function ScopeChoice({ confirm, destructive, one, onPreview, onConfirm, field }: { confirm: string; destructive: boolean; one: boolean; field?: React.ReactNode;
   onPreview: (scope: SeriesScope) => Promise<SeriesImpact | null>; onConfirm: (scope: SeriesScope) => void }) {
   const t = useTranslations("Events.repeat"), locale = useLocale(), id = useId();
   const [scope, setScope] = useState<SeriesScope>(one ? "one" : "following");
@@ -93,6 +94,7 @@ function ScopeChoice({ confirm, destructive, one, onPreview, onConfirm }: { conf
     {impact && impact.moves.length > 0 && <ul aria-label={t("newDates")} className="grid max-h-40 gap-1 overflow-y-auto text-sm text-muted-foreground" tabIndex={0} data-series-moves="">
       {impact.moves.map((move) => <li key={move.id}>{t("moved", { from: formatDay(move.from, move.timeZone, locale), to: formatDay(move.to, move.timeZone, locale) })}</li>)}
     </ul>}
+    {field}
     <Button type="button" variant={destructive ? "destructive" : "default"} className="min-h-11 w-full" disabled={busy} onClick={() => void go()}>{confirm}</Button>
   </div>;
 }

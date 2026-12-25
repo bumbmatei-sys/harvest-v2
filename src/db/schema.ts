@@ -3112,10 +3112,13 @@ export const events = pgTable("events", {
   seriesRoot: uuid("series_root"),
   // Edited on its own, so a change to the series leaves it as it is.
   seriesChanged: boolean("series_changed").notNull().default(false),
+  // What the ministry wrote to guests when it cancelled.
+  cancelMessage: text("cancel_message"),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ columns: [t.tenantId, t.seriesId], foreignColumns: [eventSeries.tenantId, eventSeries.id] }),
   unique("events_series_date").on(t.tenantId, t.seriesId, t.seriesDate),
   index("events_series_root_idx").on(t.tenantId, t.seriesRoot),
+  check("event_cancel_message", sql`${t.cancelMessage} is null or char_length(${t.cancelMessage}) <= 500`),
   check("event_series_pair", sql`(${t.seriesId} is null) = (${t.seriesDate} is null)`),
   index("events_tenant_start_idx").on(t.tenantId, t.startsAt, t.id),
   check("event_content", sql`length(btrim(${t.title})) between 1 and 120 and length(${t.description}) <= 4000 and length(${t.timeZone}) between 1 and 100`),
@@ -3238,12 +3241,15 @@ export const eventNotices = pgTable("event_notices", {
   eventId: uuid("event_id"),
   liveEventId: uuid("live_event_id"),
   liveStartsAt: timestamp("live_starts_at", { withTimezone: true }),
+  // What happened to the calendar event: its time or place changed, it was cancelled, or a seat came free on its waiting list.
+  kind: text("kind", { enum: ["changed", "cancelled", "seat_free"] }).notNull().default("changed"),
   groupKey: uuid("group_key").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   readAt: timestamp("read_at", { withTimezone: true }),
 }, (t) => [
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.liveEventId], foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.id] }).onDelete("cascade"),
+  check("event_notice_kind", sql`${t.kind} in ('changed', 'cancelled', 'seat_free')`),
   check("event_notice_subject", sql`num_nonnulls(${t.eventId}, ${t.liveEventId}) = 1 and (${t.liveEventId} is null) = (${t.liveStartsAt} is null)`),
   uniqueIndex("event_notice_live_once").on(t.recipientUserId, t.liveEventId, t.liveStartsAt).where(sql`${t.liveEventId} is not null`),
   uniqueIndex("event_notice_unread").on(t.tenantId, t.recipientUserId, t.groupKey).where(sql`${t.readAt} is null`),

@@ -60,6 +60,10 @@ export const accountCases: MatrixCase<Ministries>[] = [
   // Nobody in the matrix registered for this event, so every signed-in caller gets the same 404; my-events.test.ts covers a registrant's download.
   { path: "/api/account/events/[tenantId]/[eventId]/calendar", method: "GET", ...account, allowedFor: () => false,
     prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001", eventId: "00000000-0000-4000-8000-000000000002" } }) },
+  // The caller's own join link: nobody in the matrix answered this event, so each gets no link.
+  { path: "/api/account/events/[tenantId]/[eventId]/link", method: "GET", ...account,
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001", eventId: "00000000-0000-4000-8000-000000000002" } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ link: null }) },
   { path: "/api/account/serving", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/serving/invitations", method: "GET", ...account,

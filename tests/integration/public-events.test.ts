@@ -74,7 +74,7 @@ describe("public ministry events", () => {
     const events = await publicMinistryEvents(db(), handle);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ slug: page.slug, title: "Sunday gathering", online: false, location: "12 Main Street, Orlando", capacity: 40, going: null, timeZone: "America/New_York" });
-    expect(Object.keys(events[0]).sort()).toEqual(["capacity", "description", "endsAt", "going", "id", "location", "online", "slug", "startsAt", "timeZone", "title"]);
+    expect(Object.keys(events[0]).sort()).toEqual(["capacity", "description", "endsAt", "full", "going", "id", "location", "online", "slug", "startsAt", "timeZone", "title", "waitlist"]);
     expect((await publicMinistryEvent(db(), handle, page.slug!))?.title).toBe("Sunday gathering");
   });
 

@@ -108,9 +108,9 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await member.getByRole("dialog").getByRole("button", { name: "RSVP", exact: true }).click();
   await expect(member.getByRole("dialog").getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
   await member.keyboard.press("Escape");
-  // The sheet links to the event page in its community.
+  // The sheet links to their own registration for an event they answered; "Change answer" there goes to the community page.
   await cards.first().click();
-  await expect(member.getByRole("dialog").getByRole("link", { name: "Open event page" })).toHaveAttribute("href", `/communities/${slug}/events/${ids.sunday}`);
+  await expect(member.getByRole("dialog").getByRole("link", { name: "Open event page" })).toHaveAttribute("href", `/account/events/${tenant}/${ids.sunday}`);
   await member.keyboard.press("Escape");
   // The answer changes elsewhere: the next tap is refused, and the one after it works without reopening the page.
   const held = (await (await member.request.get(`/api/workspaces/${tenant}/events/${ids.sunday}`)).json()) as { rsvpVersion: number };
