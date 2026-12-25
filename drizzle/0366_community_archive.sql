@@ -6,11 +6,11 @@ ALTER TABLE "community_notifications" ADD CONSTRAINT "community_notification_kin
 -- Archiving keeps a community readable and stops new writing and joining. The same guards that refuse a paused community refuse an archived one.
 CREATE FUNCTION public.community_is_archived(p_tenant uuid, p_community uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE prior text := coalesce(current_setting('app.community_definer_tenant', true), ''); archived boolean;
+DECLARE previous text := current_setting('app.community_definer_tenant', true); archived boolean;
 BEGIN
   PERFORM set_config('app.community_definer_tenant', p_tenant::text, true);
   SELECT c.archived_at IS NOT NULL INTO archived FROM public.communities c WHERE c.tenant_id = p_tenant AND c.id = p_community;
-  PERFORM set_config('app.community_definer_tenant', prior, true);
+  PERFORM set_config('app.community_definer_tenant', coalesce(previous, ''), true);
   RETURN coalesce(archived, false);
 END $$;
 REVOKE ALL ON FUNCTION public.community_is_archived(uuid, uuid) FROM PUBLIC;
@@ -58,13 +58,13 @@ END $$;
 -- Members are told once, in the app, when their community is archived.
 CREATE FUNCTION public.community_archived_notice() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE prior text := coalesce(current_setting('app.community_definer_tenant', true), ''); actor text := nullif(current_setting('app.user_id', true), ''); m record;
+DECLARE previous text := current_setting('app.community_definer_tenant', true); actor text := nullif(current_setting('app.user_id', true), ''); m record;
 BEGIN
   PERFORM set_config('app.community_definer_tenant', NEW.tenant_id::text, true);
   FOR m IN SELECT user_id FROM public.community_memberships WHERE tenant_id = NEW.tenant_id AND community_id = NEW.id AND status = 'active' LOOP
     PERFORM public.community_notify_as(actor, NEW.tenant_id, NEW.id, m.user_id, 'archived', 'community', NEW.id::text, NULL, '{}'::jsonb);
   END LOOP;
-  PERFORM set_config('app.community_definer_tenant', prior, true);
+  PERFORM set_config('app.community_definer_tenant', coalesce(previous, ''), true);
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.community_archived_notice() FROM PUBLIC, harvest_app;
