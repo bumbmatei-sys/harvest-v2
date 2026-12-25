@@ -11817,7 +11817,16 @@
       "courseNew": "New course",
       "courseGone": "No longer open to visitors",
       "courseAdd": "{count, plural, =0 {Done} one {Add # item} other {Add # items}}",
-      "stream": "Livestream"
+      "stream": "Livestream",
+      "pdfs": "Public PDFs",
+      "pdfWhich": "Which PDFs",
+      "pdfPick": "Choose PDFs",
+      "pdfSearch": "Search PDFs",
+      "pdfNew": "Upload PDF",
+      "pdfGone": "No longer public",
+      "pdfAdd": "{count, plural, =0 {Done} one {Add # PDF} other {Add # PDFs}}",
+      "pdfOnPage": "PDFs on your page",
+      "pdfAddFile": "Add a PDF"
     },
     "design": {
       "heading": "Design",
@@ -11987,7 +11996,11 @@
       "join": "Join",
       "liveNow": "Live now",
       "watch": "Watch",
-      "streamLabel": "Livestream"
+      "streamLabel": "Livestream",
+      "pdfLine": "PDF · {size}",
+      "noPdfs": "Nothing to show yet.",
+      "pdfsTitle": "PDFs and ebooks",
+      "pdfPages": "PDF · {count, plural, one {# page} other {# pages}}"
     },
     "mode": {
       "unavailable": "Your page is not available in this environment."

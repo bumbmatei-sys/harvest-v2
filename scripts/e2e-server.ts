@@ -66,6 +66,8 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   FILES_REQUIRE_SCAN_PRIVATE: "false",
   // The first week totals page is off everywhere until the privacy review; the browser test server opens it on its throwaway database.
   HARVEST_TOTALS_REPORT: "enabled",
+  // The public PDFs block is offered only where uploads are checked; browser tests mark their files as checked themselves.
+  HARVEST_PUBLIC_FILE_SCAN: "enabled",
   // Newsletter automations are hard-off by default; the browser tests turn them on (entering and stopping only; nothing is sent).
   HARVEST_NEWSLETTER_AUTOMATIONS: "1",
   // Event check-in (screens and, once merged, the server routes of PR #479) is off by default; the browser tests turn it on. The check-in spec stubs the three routes.
