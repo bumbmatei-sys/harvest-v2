@@ -18,7 +18,7 @@ import { signOut } from "@/lib/sign-out";
 import type { InvitationPreview } from "@/server/access";
 
 type Accepted = { tenantId: string; role: string; joined: boolean };
-type State = { state: "loading" | "signedOut" | "accepted" | "declined"; tenantId?: string } | InvitationPreview;
+type State = { state: "loading" | "signedOut" | "accepted" | "declined" | "failed"; tenantId?: string } | InvitationPreview;
 const signIn = "/sign-in?next=%2Finvitations%2Faccept";
 const storage = () => { try { return window.sessionStorage; } catch { return undefined; } };
 const card = "overflow-hidden rounded-2xl bg-card shadow-soft";
@@ -37,9 +37,10 @@ export function InvitationAccept({ email }: { email: string | null }) {
   async function read() {
     if (!token.current) { setView({ state: "closed" }); return; }
     const result = await request<InvitationPreview>("/api/workspace-invitations/preview", { method: "POST", body: { token: token.current } });
-    if (result.ok) { setView(result.data); return; }
-    if (result.status === 401) { setView({ state: "signedOut" }); return; }
-    notify.error(result.error);
+    if (result.ok) { takeInvitationToken(storage()); setView(result.data); return; }
+    // The secret is no longer in the address: keep it for this tab until there is an answer, so a reload does not lose the invitation.
+    holdInvitationToken(storage(), token.current);
+    setView({ state: result.status === 401 ? "signedOut" : "failed" });
   }
   useEffect(() => {
     // The fragment is cleared right after it is read, so a second run (development strict mode) keeps the token it already has.
@@ -127,6 +128,7 @@ export function InvitationAccept({ email }: { email: string | null }) {
             {view.state === "other" && <>{home}<Button type="button" className={big} onClick={() => void switchAccount()}>{t("switch")}</Button></>}
             {view.state === "accepted" && view.tenantId && open(view.tenantId)}
             {(view.state === "declined" || view.state === "closed") && home}
+            {view.state === "failed" && <>{home}<Button type="button" className={big} onClick={() => { setView({ state: "loading" }); void read(); }}>{t("retry")}</Button></>}
           </div>
           {email && view.state !== "signedOut" && <p className="pt-3 text-center text-xs text-muted-foreground">{t("signedInAs", { email })}</p>}
         </>}

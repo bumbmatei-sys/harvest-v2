@@ -131,6 +131,29 @@ test("an invitee opens the link, accepts and joins; an expired link says so", as
   } finally { await invitee.context.close(); }
 });
 
+test("an invitation that could not be read is kept and can be tried again", async ({ page, browser }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  await signIn(page, `invite-owner-${randomUUID()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Hope Mission", audience: "church" } })).json()).tenantId as string;
+  const email = `invitee-${randomUUID()}@example.invalid`;
+  const { acceptUrl } = await (await page.request.post(`/api/workspaces/${tenant}/invitations`, { headers, data: { email, role: "member", grants: {} } })).json() as { acceptUrl: string };
+  const invitee = await person(browser, errors);
+  try {
+    await signIn(invitee.page, email);
+    let fail = true;
+    await invitee.page.route("**/api/workspace-invitations/preview", (route) => fail ? route.abort() : route.continue());
+    await invitee.page.goto(acceptUrl);
+    await expect(invitee.page.getByRole("heading", { name: "We couldn't open your invitation" })).toBeVisible({ timeout: 60_000 });
+    // A reload keeps it too: the answer never came, so the link is not spent.
+    await invitee.page.reload();
+    await expect(invitee.page.getByRole("button", { name: "Try again" })).toBeVisible();
+    fail = false;
+    await invitee.page.getByRole("button", { name: "Try again" }).click();
+    await expect(invitee.page.getByRole("heading", { name: "Hope Mission invites you to the team" })).toBeVisible();
+  } finally { await invitee.context.close(); }
+});
+
 test("a signed-out visitor is signed in and brought back to the invitation", async ({ page, browser }) => {
   test.setTimeout(300_000);
   const errors: string[] = [];

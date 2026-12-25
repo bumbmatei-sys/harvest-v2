@@ -14041,6 +14041,9 @@
     "acceptedTitle": "You joined",
     "acceptedBody": "You are now part of this ministry.",
     "declinedTitle": "You said no",
+    "failedTitle": "We couldn't open your invitation",
+    "failedBody": "Check your connection and try again.",
+    "retry": "Try again",
     "declinedBody": "The invitation is closed.",
     "closedTitle": "This invitation can't be used",
     "closedBody": "Ask the ministry for a new one."
