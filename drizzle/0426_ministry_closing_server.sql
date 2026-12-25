@@ -139,7 +139,8 @@ BEGIN
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.events_cancelled_by_closing(uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.events_cancelled_by_closing(uuid) TO harvest_app;--> statement-breakpoint
--- One event put back by the owner of a ministry that is open again. An event that has ended cannot be. The people who answered are told once.
+-- One event put back by the owner of a ministry that is open again. An event that has ended cannot be. The people who answered are told once, about that
+-- date alone: its own group, so a repeating event's unread "Cancelled" for the other dates is not replaced.
 CREATE FUNCTION public.event_restore_after_closing(p_tenant uuid, p_event uuid) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); prior text := coalesce(current_setting('app.events_tenant', true), ''); ev public.events;
@@ -162,7 +163,7 @@ BEGIN
     WHERE tenant_id = p_tenant AND id = p_event;
   PERFORM set_config('app.event_notice', p_tenant::text, true);
   INSERT INTO public.event_notices (tenant_id, recipient_user_id, event_id, group_key, kind)
-    SELECT p_tenant, r.user_id, p_event, coalesce((to_jsonb(ev) ->> 'series_root')::uuid, p_event), 'restored' FROM public.event_rsvps r
+    SELECT p_tenant, r.user_id, p_event, p_event, 'restored' FROM public.event_rsvps r
       WHERE r.tenant_id = p_tenant AND r.event_id = p_event AND r.state IN ('going', 'maybe', 'waitlisted') AND r.user_id IS DISTINCT FROM actor
     ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO UPDATE SET event_id = excluded.event_id, kind = excluded.kind, created_at = now();
   PERFORM set_config('app.event_notice', '', true);

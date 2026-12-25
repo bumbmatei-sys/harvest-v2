@@ -32,7 +32,9 @@ export async function eventFeed(db: Database, userId: string): Promise<(FeedItem
   const mine = await listMyEvents(db, userId) ?? [];
   return [...reminders, ...rows.flatMap((row) => {
     const event = mine.find((item) => item.tenantId === row.tenantId && item.eventId === row.eventId);
-    return event ? [{ source: "event" as const, id: row.id, kind: `event_${row.kind}`, subject: event.title, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: `/account/events/${row.tenantId}/${row.eventId}`, tenantId: row.tenantId }] : [];
+    // One date of an event put back is named by its day, so a repeating event does not read as all back.
+    const subject = event && row.kind === "restored" ? `${event.title}, ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: event.timeZone }).format(new Date(event.startsAt))}` : event?.title;
+    return event ? [{ source: "event" as const, id: row.id, kind: `event_${row.kind}`, subject: subject!, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: `/account/events/${row.tenantId}/${row.eventId}`, tenantId: row.tenantId }] : [];
   })];
 }
 
