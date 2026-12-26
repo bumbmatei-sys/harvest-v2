@@ -1,5 +1,6 @@
 /** Harvest-owned composition: the shared PhoneRoundButton, shadcn Item, Popover, Calendar and Button. Notes: docs/ui-sources. */
 "use client";
+import { printableDay } from "@/lib/calendar-day";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
@@ -31,7 +32,7 @@ export function StartScreen({ planId, title }: { planId: string; title: string }
         <PopoverTrigger asChild>
           <Button type="button" variant="outline" className="h-14 w-full justify-start gap-3 rounded-2xl bg-card px-4 text-[15px] shadow-soft">
             <CalendarDays aria-hidden="true" className="size-5" /><span className="flex-1 text-left">{t("startDate")}</span>
-            <span className="text-muted-foreground">{chosen === null || chosen === today ? t("today") : format.dateTime(asDate(chosen), { weekday: "short", day: "numeric", month: "short" })}</span>
+            <span className="text-muted-foreground">{chosen === null || chosen === today ? t("today") : format.dateTime(printableDay(chosen), { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })}</span>
             <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
           </Button>
         </PopoverTrigger>

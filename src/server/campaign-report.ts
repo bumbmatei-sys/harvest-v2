@@ -47,7 +47,7 @@ async function around(db: Database, userId: string, tenant: string, campaign: st
       const small = found.registrations - found.attendance > 0 && found.registrations - found.attendance < 5;
       return { registrations: suppressed(found.registrations), attendance: small ? null : suppressed(found.attendance) };
     }).catch(refused),
-    listCampaignEvents(db, userId, tenant, campaign).then((view) => view?.events.length ?? null).catch(refused),
+    listCampaignEvents(db, userId, tenant, campaign).then((view) => view?.events.filter((event) => event.status !== "cancelled").length ?? null).catch(refused),
     listCampaignTeam(db, userId, tenant, campaign).then((view) => view?.people.length ?? null).catch(refused),
     campaignFollowUpCounts(db, userId, tenant, campaign).then((found) => ({
       opened: suppressed(found.waiting + found.assigned + found.connected + found.closed), connected: suppressed(found.connected) })).catch(refused),

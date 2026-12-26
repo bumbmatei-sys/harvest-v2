@@ -1,5 +1,7 @@
 /** Harvest-owned: the privacy request list and one request (missing screens `requests`, `request`). No kit code; the phone editor header, phone drawer, shared cards and fields. Nothing is sent from here. */
 "use client";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
+import { zonedIsoDate, zonedStartOfDay } from "@/lib/time-zone";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -140,13 +142,14 @@ function One({ tenantId, request: item }: { tenantId: string; request: PrivacyRe
 
 function NewRequest({ tenantId, onDone }: { tenantId: string; onDone: () => void }) {
   const t = useTranslations("Privacy"), send = useRequest(), router = useRouter();
-  const [dates] = useState(() => { const now = Date.now(); return { today: new Date(now).toISOString().slice(0, 10), earliest: new Date(now - 364 * 86_400_000).toISOString().slice(0, 10) }; });
+  const zone = useMinistryTimeZone();
+  const [dates] = useState(() => { const now = Date.now(); return { today: zonedIsoDate(new Date(now), zone), earliest: zonedIsoDate(new Date(now - 364 * 86_400_000), zone) }; });
   const [person, setPerson] = useState<{ id: string; label: string } | null>(null), [kind, setKind] = useState<typeof kinds[number]>("access"), [received, setReceived] = useState(dates.today);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true); setError("");
-    const result = await send(`/api/workspaces/${tenantId}/rights-requests`, { method: "POST", body: { kind, contactId: person?.id ?? null, ...(received === dates.today ? {} : { receivedAt: `${received}T12:00:00Z` }) } });
+    const result = await send(`/api/workspaces/${tenantId}/rights-requests`, { method: "POST", body: { kind, contactId: person?.id ?? null, ...(received === dates.today ? {} : { receivedAt: new Date(zonedStartOfDay(Number(received.slice(0, 4)), Number(received.slice(5, 7)), Number(received.slice(8, 10)), zone).getTime() + 12 * 3_600_000).toISOString() }) } });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
     router.refresh(); onDone();

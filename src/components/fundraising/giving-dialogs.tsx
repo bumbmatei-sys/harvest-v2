@@ -573,7 +573,7 @@ export function StatementMatchDialog({ tenantId, payment, initial, open, onOpenC
     return () => { live = false; };
   }, [person, payment.currency, request, tenantId, today]);
   const choose = (next: Person) => { setPerson(next); setSchedule(""); setSchedules(null); };
-  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { timeZone: "UTC", dateStyle: "medium" });
 
   return <FormDialog open={open} onOpenChange={onOpenChange} title={t("import.changeTitle")} submitLabel={t("import.confirm")} busyLabel={t("import.confirming")}
     description={t("import.changePayment", { payer: payment.label, amount: formatCents(payment.amountCents, payment.currency, locale), date: day(payment.giftDate) })}

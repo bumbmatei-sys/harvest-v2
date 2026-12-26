@@ -1,19 +1,20 @@
 /** Blog index header layout reference: Shadcn UI Kit item changelog2 (premium, founder-approved 27 Nov 2026), used as a layout reference only; Harvest code, theme tokens and catalogue copy. Notes: docs/ui-sources.md. */
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { ChevronLeft, ChevronRight, Newspaper, Rss } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
 import { BlogArticleCard } from "@/components/blog/blog-card";
+import { Moment } from "@/components/reader-zone";
 import { blogPath, type BlogCard, type BlogIndexView } from "@/lib/blog";
 import { absoluteUrl, blogImagePath } from "@/server/blog-public";
 import { BlogArticleList } from "@/components/blog/blog-article-list";
 
 /** The cards of a list, with the picture through the blog's public picture address. */
 export async function BlogCards({ handle, cards, headingLevel = 2 }: { handle: string; cards: BlogCard[]; headingLevel?: 2 | 3 }) {
-  const t = await getTranslations("Blog.public"), format = await getFormatter();
+  const t = await getTranslations("Blog.public");
   return <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3" data-blog-cards>{cards.map((card) => <li key={card.slug} className="flex">
-    <BlogArticleCard className="w-full" headingLevel={headingLevel} card={{ href: blogPath(handle, card.slug), title: card.title, excerpt: card.excerpt, date: format.dateTime(new Date(card.publishedAt), { dateStyle: "medium" }),
+    <BlogArticleCard className="w-full" headingLevel={headingLevel} card={{ href: blogPath(handle, card.slug), title: card.title, excerpt: card.excerpt, date: <Moment at={card.publishedAt} options={{ dateStyle: "medium" }} />,
       dateTime: card.publishedAt, minutes: card.readingMinutes ? t("minutes", { count: card.readingMinutes }) : undefined, coverUrl: card.coverId ? blogImagePath(handle, card.coverId) : null }} />
   </li>)}</ul>;
 }

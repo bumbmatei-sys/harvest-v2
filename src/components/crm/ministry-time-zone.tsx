@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext } from "react";
+import { NextIntlClientProvider, useLocale } from "next-intl";
 import { zonedIsoDate } from "@/lib/time-zone";
 
 const Zone = createContext("UTC");
@@ -8,7 +9,9 @@ const Zone = createContext("UTC");
 const Clock = createContext("en-US");
 
 export function MinistryTimeZoneProvider({ timeZone, clockLocale = "en-US", children }: { timeZone: string; /** The person's clock convention (`clockLocale` on the server). */ clockLocale?: string; children: React.ReactNode }) {
-  return <Zone.Provider value={timeZone}><Clock.Provider value={clockLocale}>{children}</Clock.Provider></Zone.Provider>;
+  const locale = useLocale();
+  // Every date on these pages that names no zone is written in the ministry's, also after moving here from a personal page.
+  return <Zone.Provider value={timeZone}><Clock.Provider value={clockLocale}><NextIntlClientProvider locale={locale} timeZone={timeZone}>{children}</NextIntlClientProvider></Clock.Provider></Zone.Provider>;
 }
 export const useClockLocale = () => useContext(Clock);
 export const useMinistryTimeZone = () => useContext(Zone);
