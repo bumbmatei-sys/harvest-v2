@@ -6,8 +6,6 @@ import { alt, art, avatarColors, base, optionalUrl, picture, rowIcons, text } fr
 import { rowIconFiles } from "../rows";
 import { definePart, empty } from "./define";
 
-const rule = (colour: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="em-rule" style="border-top:1px solid ${colour};font-size:0;line-height:0;height:1px">&nbsp;</td></tr></table>`;
-
 export const sideBySide = definePart(z.object({ ...base, type: z.literal("sideBySide"), title: text(120), text: text(300), buttonLabel: text(60), buttonUrl: optionalUrl, imageUrl: optionalUrl, ...picture, alt, art }).strict())({
   type: "sideBySide",
   create: (id) => ({ id, type: "sideBySide", title: "", text: "", buttonLabel: "", buttonUrl: "", imageUrl: "", alt: "", art: "wheat" }),
