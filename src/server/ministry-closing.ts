@@ -1,21 +1,22 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { auditLogs, ministryClosings } from "../db/schema";
+import { auditLogs, ministryClosings, workspaceMembers, workspaces } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
+import { CLOSING_DAYS, closingDaysLeft } from "../lib/closing-days";
 import { releaseOfficeAccounts } from "./office-provider/release";
 import type { OfficeRevoker } from "./account-deletion";
 import { AccessError } from "./permissions";
 import { checkCapacity, planEnforcementEnabled } from "./plans";
 import { assertFreshSignIn } from "./platform/staff";
-import { withTenant } from "./tenancy";
+import { withTenant, withUser } from "./tenancy";
 
 /** Closing and keeping a ministry need a sign-in within the last 15 minutes: the same rule as deleting an account. */
 export const CLOSING_FRESH_SIGN_IN_MINUTES = 15;
-/** A closed ministry is erased this many days after closing. The erase job is off. */
-export const CLOSING_DAYS = 30;
+/** The erase job is off. */
+export { CLOSING_DAYS };
 
 const closeInput = z.object({ name: z.string().max(200) }).strict();
 type Outcome = "done" | "unchanged" | "not_owner" | "not_found" | "wrong_name";
@@ -82,4 +83,51 @@ export async function restoreEventAfterClosing(db: Database, userId: string, wor
   if (outcome === "not_found") throw new AccessError(404, message("Errors.eventNotPutBack"));
   if (outcome === "past") throw new AccessError(409, message("Errors.eventAlreadyEnded"));
   if (outcome === "closing") throw new AccessError(409, message("Errors.ministryClosing"), { code: "MINISTRY_CLOSING" });
+}
+
+/** What a person sees of a closing ministry: its name, their role and the two days. Null while it is open. */
+export function closingScreen(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
+    const [row] = await tx.select({ name: workspaces.name, timeZone: workspaces.timeZone, closedAt: ministryClosings.closedAt }).from(ministryClosings)
+      .innerJoin(workspaces, eq(workspaces.tenantId, ministryClosings.tenantId)).where(eq(ministryClosings.tenantId, tenantId));
+    return row ? { tenantId, name: row.name, role, timeZone: row.timeZone, closedAt: row.closedAt.toISOString(), erasedAfter: new Date(row.closedAt.getTime() + CLOSING_DAYS * 86_400_000).toISOString() } : null;
+  }, { allowClosing: true });
+}
+
+export type ClosedAccount = { type: "mail" | "calendar" | "files" | "social"; platform: string };
+
+/**
+ * The owner's view around closing: whether this sign-in is recent enough to close or keep, and, once the ministry is open again, the events
+ * that can still be put back and the accounts the last closing let go.
+ */
+export function ownerClosingState(db: Database, userId: string, workspace: string, signedInAt: Date | string | null | undefined, now = new Date()) {
+  let fresh = true;
+  try { assertFreshSignIn(signedInAt, now, CLOSING_FRESH_SIGN_IN_MINUTES); } catch { fresh = false; }
+  return withTenant(db, userId, uuidInput.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
+    if (role !== "owner") throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+    const events = (await tx.execute<{ v: ClosingCancelledEvent[] }>(sql`select public.events_cancelled_by_closing(${tenantId}::uuid) as v`)).rows[0]!.v;
+    const [last] = await tx.select({ metadata: auditLogs.metadata }).from(auditLogs).where(and(eq(auditLogs.tenantId, tenantId), eq(auditLogs.action, "ministry.close_accounts"))).orderBy(sql`${auditLogs.createdAt} desc`).limit(1);
+    return { fresh, events, accounts: ((last?.metadata as { accounts?: ClosedAccount[] } | undefined)?.accounts ?? []) };
+  }, { allowClosing: true });
+}
+
+/** The ministries the person owns that are closing, and whether each has another owner. */
+export async function ownedClosingMinistries(db: Database, userId: string) {
+  const memberships = await withUser(db, userId, (tx) => tx.select().from(workspaceMembers).where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.roleId, "owner"))));
+  const found = await Promise.all(memberships.map((membership) => withTenant(db, userId, membership.tenantId, "workspace:read", async (tx, tenantId) => {
+    const [closing] = await tx.select({ closedAt: ministryClosings.closedAt, name: workspaces.name, timeZone: workspaces.timeZone }).from(ministryClosings)
+      .innerJoin(workspaces, eq(workspaces.tenantId, ministryClosings.tenantId)).where(eq(ministryClosings.tenantId, tenantId));
+    if (!closing) return undefined;
+    const owners = await tx.select({ userId: workspaceMembers.userId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.roleId, "owner")));
+    return { tenantId, soleOwner: owners.length === 1, ...closing };
+  }, { allowClosing: true }).catch((error: unknown) => { if (error instanceof AccessError) return undefined; throw error; })));
+  return found.filter((row) => row !== undefined).sort((a, b) => b.closedAt.getTime() - a.closedAt.getTime());
+}
+
+/** The closing ministries the switcher lists under the open ones: the owner's own, until the day they are erased. */
+export async function closingForSwitcher(db: Database, userId: string, now = new Date()) {
+  return (await ownedClosingMinistries(db, userId)).flatMap((ministry) => {
+    const erasedAfter = new Date(ministry.closedAt.getTime() + CLOSING_DAYS * 86_400_000);
+    return erasedAfter > now ? [{ tenantId: ministry.tenantId, name: ministry.name, daysLeft: closingDaysLeft(erasedAfter, ministry.timeZone, now) }] : [];
+  });
 }

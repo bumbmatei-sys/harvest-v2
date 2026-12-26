@@ -185,7 +185,7 @@ describe("closing the ministry", () => {
     for (const told of [people.owner, people.admin]) expect(await notices(told)).toContain("ministry_closing");
     for (const not of [people.member, people.viewer, people.outsider]) expect(await notices(not)).not.toContain("ministry_closing");
     expect(await eventFeed(db(), people.outsider)).toContainEqual(expect.objectContaining({ kind: "event_cancelled", subject: "Harbour supper" }));
-    expect(await eventFeed(db(), people.admin)).toEqual([expect.objectContaining({ kind: "event_ministry_closing", subject: ministry_name, href: `/workspaces/${people.tenant}` })]);
+    expect(await eventFeed(db(), people.admin)).toEqual([expect.objectContaining({ kind: "event_ministry_closing", subject: ministry_name, href: `/workspaces/${people.tenant}/home` })]);
     expect(await myRegistration(db(), people.outsider, people.tenant, soon.id)).toMatchObject({ status: "cancelled", rsvp: "going" });
     await expect(restoreEventAfterClosing(db(), people.owner, people.tenant, soon.id)).rejects.toMatchObject({ status: 409 });
 

@@ -8,13 +8,16 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { phoneSettingsQuery } from "@/lib/settings-sections";
-import { Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
+import { ArrowLeftRight, Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
 import { settingsModules, type ModuleRow } from "@/components/settings/settings-modules";
 import { useSoonRows } from "@/components/settings/soon-rows";
 import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
+import { usePutBackRow } from "@/components/ministry-closing/put-back-row";
+import { CloseMinistryScreen } from "@/components/ministry-closing/close-ministry-screen";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { navEntries, visibleTo } from "@/lib/navigation";
 import { can } from "@/lib/permissions";
@@ -136,17 +139,21 @@ export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; 
 
 /**
  * Data and security, as far as it works today: Export (people and organizations as CSV), Import (the CRM import screen) and, for the owner, Administration with
- * Transfer ownership (the Ownership screen). Activity and audit history, Recently deleted, retention and Delete ministry have no backing yet and are not shown.
+ * Transfer ownership (the Ownership screen). Activity and audit history, Recently deleted, retention have no backing yet and are not shown.
  */
 export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; screen?: string | null; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog.panels"), root = useTranslations("SettingsDialog"), soon = useSoonRows();
   const tenant = shell.tenantId;
+  const putBack = usePutBackRow(screen === "danger" && shell.role === "owner" ? tenant : null);
   if (!tenant) return null;
   const fileRow = (kind: string, icon: typeof Download, label: string): SettingsListRow => ({ id: `export-${kind}`, kind: "open", icon, label, value: t("csv"), onSelect: () => void fetchFile(`/api/workspaces/${tenant}/exports/${kind}`) });
-  // The reference's Danger zone, with what exists today: handing the ministry on, and taking the data out first. Deleting a ministry is not offered.
-  if (screen === "danger" && shell.role === "owner") return <div className="max-w-xl" data-settings-screen="data/danger"><p className="st-intro">{t("dangerIntro")}</p><SettingsList groups={[
-    rows("ownership", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, label: t("transferOwnership"), onSelect: () => onOpen("members/ownership") }], t("ownershipGroup")),
-    rows("before", [{ id: "export-data", kind: "open", icon: Download, label: t("exportData"), onSelect: () => onOpen("data") }], t("beforeDeleting")),
+  // The approved drawing's Danger zone: hand the ministry on, take the data out first, or close it. All three are the owner's.
+  if (screen === "close" && shell.role === "owner") return <CloseMinistryScreen tenantId={tenant} name={shell.ministryName ?? ""} timeZone={shell.timeZone ?? "UTC"} onCancel={() => onOpen("data/danger")} />;
+  if (screen === "danger" && shell.role === "owner") return <div className="max-w-xl" data-settings-screen="data/danger"><SettingsList groups={[
+    rows("cancelled", putBack),
+    rows("ownership", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, leading: <AppTile app={{ icon: ArrowLeftRight, tone: "orange" }} />, label: t("transferOwnership"), chevron: true, onSelect: () => onOpen("members/ownership") }], t("ownershipGroup")),
+    rows("before", [{ id: "export-data", kind: "open", icon: Download, leading: <AppTile app={{ icon: Download, tone: "blue" }} />, label: t("exportData"), chevron: true, onSelect: () => onOpen("data") }], t("beforeDeleting")),
+    rows("danger-zone", [{ id: "close-ministry", kind: "open", icon: Trash2, leading: <AppTile app={{ icon: Trash2, tone: "rose" }} className="bg-danger-fill [&_svg]:text-danger-fill-foreground" />, label: t("closeMinistry"), detail: t("closeMinistryDetail"), destructive: true, chevron: true, onSelect: () => onOpen("data/close") }], t("dangerZone")),
   ]} /></div>;
   return <div className="max-w-xl"><SettingsList groups={[
     // The export routes answer with a CSV file (Content-Disposition), so a download link click saves it and leaves this page where it is.

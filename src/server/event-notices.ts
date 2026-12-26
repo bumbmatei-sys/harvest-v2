@@ -4,6 +4,7 @@ import type { Database } from "../db/client";
 import { eventNotices, workspaces } from "../db/schema";
 import type { FeedItem } from "../lib/notification-feed";
 import { personalNoticeCommunities } from "../lib/personal-home";
+import { ministryHomePath } from "../lib/ministry-landing";
 import { joinedCommunities } from "./community-joining";
 import { communityLiveEnabled } from "./community-live";
 import { listMyEvents } from "./my-events";
@@ -16,7 +17,7 @@ async function closingFeed(db: Database, userId: string, rows: (typeof eventNoti
     const name = await withTenant(db, userId, row.tenantId, "workspace:read", async (tx, tenantId) =>
       (await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, tenantId)))[0]?.name ?? null, { allowClosing: true })
       .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
-    return name ? { source: "event" as const, id: row.id, kind: "event_ministry_closing", subject: name, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: `/workspaces/${row.tenantId}`, tenantId: row.tenantId } : null;
+    return name ? { source: "event" as const, id: row.id, kind: "event_ministry_closing", subject: name, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: ministryHomePath(row.tenantId), tenantId: row.tenantId } : null;
   }));
   return items.filter((item) => item !== null);
 }

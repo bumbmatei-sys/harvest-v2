@@ -158,6 +158,8 @@ function contentList(scenario: string, permission: Permission): MatrixCase<Recor
 export const workspaceRecordCases: MatrixCase<Records>[] = [
   // Closing and keeping the ministry, and putting an event back (U10-10): the owner alone, grants give nothing. The owner types a wrong name, keeps
   // a ministry that is open and asks for an event that is not there, so nothing changes for the other rows.
+  { path: "/api/workspaces/[tenantId]/closing", method: "GET", staff: ["owner"], denied: 403,
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ events: [] }) },
   { path: "/api/workspaces/[tenantId]/closing", method: "POST", staff: ["owner"], denied: 403, status: 400, tables: [ministryClosings],
     prepare: () => ({ body: { name: "Not the ministry’s name" } }) },
   { path: "/api/workspaces/[tenantId]/closing", method: "DELETE", staff: ["owner"], denied: 403, tables: [ministryClosings] },
