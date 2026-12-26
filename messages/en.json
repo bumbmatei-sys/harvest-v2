@@ -1300,7 +1300,9 @@
     "ministryClosing": "This ministry is closing.",
     "communityArchived": "This community is archived.",
     "inviteAgainLater": "This invitation cannot be sent again yet.",
-    "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved."
+    "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved.",
+    "maybeSavedSafe": "No answer came back, so this may already be saved. Saving again here is safe: nothing is made twice.",
+    "alreadySavedWithOtherDetails": "An earlier try was saved with other details. Check the list before saving again."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
