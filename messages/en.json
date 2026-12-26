@@ -17333,7 +17333,8 @@
       "referral": "Church referral",
       "roster": "Serving",
       "booking": "Meeting",
-      "plan": "Free plan"
+      "plan": "Free plan",
+      "automation": "Automatic step"
     },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
@@ -17375,7 +17376,10 @@
       "booking_cancelled": "Meeting cancelled",
       "intake_started": "Full at 100 people. Public forms stay open until {date}",
       "intake_ending": "Public forms close on {date}",
-      "intake_ended": "Public forms closed on {date}"
+      "intake_ended": "Public forms closed on {date}",
+      "step_failed_followup_task": "A new follow-up could not get its task",
+      "step_failed_thanks_task": "A confirmed gift could not get its thank-you task",
+      "step_failed_project_report": "A finished project could not get its report draft"
     },
     "kindSettings": {
       "alwaysOn": "Always on",
@@ -21103,6 +21107,7 @@
   "AutomaticSteps": {
     "steps": {
       "followup_task": "A new follow-up gets a task",
+      "thanks_task": "A confirmed gift gets a thank-you task",
       "project_report": "A finished project gets a report draft"
     },
     "stopAll": "Stop all",
@@ -21115,6 +21120,8 @@
     "retry": "Try again",
     "made": {
       "followUpTask": "Follow up with a new person",
+      "thanksTask": "Send a thank-you",
+      "thanksTaskBody": "Who gave is shown to owners and admins in Settings, under Automatic steps.",
       "reportTitle": "Report: {project}",
       "reportHeadings": {
         "happened": "What happened",
@@ -21125,6 +21132,7 @@
     },
     "ran": {
       "followup_task": "Task made",
+      "thanks_task": "Task made",
       "project_report": "Report draft made"
     }
   },

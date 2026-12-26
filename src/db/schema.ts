@@ -6782,8 +6782,11 @@ export const automationSteps = pgTable("automation_steps", {
   step: text("step").notNull(),
   enabled: boolean("enabled").notNull().default(false),
   enabledAt: timestamp("enabled_at", { withTimezone: true }),
+  // Set when the step could not make what it owed, cleared when it works again: one notice to the owner per failing spell.
+  failedAt: timestamp("failed_at", { withTimezone: true }),
+  failureReadAt: timestamp("failure_read_at", { withTimezone: true }),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.step] }),
-  check("automation_steps_known", sql`${t.step} in ('followup_task','project_report') and (not ${t.enabled} or ${t.enabledAt} is not null)`)]);
+  check("automation_steps_known", sql`${t.step} in ('followup_task','thanks_task','project_report') and (not ${t.enabled} or ${t.enabledAt} is not null)`)]);
 
 /** U07: what a step made, once per source record. */
 export const automationRuns = pgTable("automation_runs", {
