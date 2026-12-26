@@ -45,7 +45,7 @@ it("names the ministry of a live code only, and nothing for a disabled link or a
   // Every setting the function used is cleared, and only the app may run it.
   const settings = await f.db.transaction(async (tx) => {
     await tx.execute(sql`select public.resolve_connect_landing_ministry('qr', ${link.publicCode})`);
-    return (await tx.execute<{ v: string | null }>(sql`select string_agg(coalesce(current_setting(n, true), ''), '') as v from unnest(array['app.connect_resolve_code','app.connect_resolve_tenant','app.connect_landing_link','app.connect_ministry_tenant','app.discover_read','app.bio_tenant']) n`)).rows[0]!.v;
+    return (await tx.execute<{ v: string | null }>(sql`select string_agg(coalesce(current_setting(n, true), ''), '') as v from unnest(array['app.connect_resolve_code','app.connect_resolve_tenant','app.connect_landing_link','app.blog_public_tenant','app.discover_read','app.bio_tenant']) n`)).rows[0]!.v;
   });
   expect(settings ?? "").toBe("");
   const fn = "public.resolve_connect_landing_ministry(text,text)";

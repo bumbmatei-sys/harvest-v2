@@ -1,14 +1,10 @@
 -- Placeholder number; renumbered at joining.
 -- A QR or short link's page names the ministry it belongs to, and links to its public page where that is published. Same live-link checks as the
 -- landing's community (0153), and nothing for a ministry that is closing or that Harvest has suspended. The name and the page's handle leave the server, never an id.
-DO $$
-BEGIN
-  EXECUTE format($p$CREATE POLICY connect_landing_ministry_name ON public.workspaces FOR SELECT TO %I
-    USING (tenant_id = nullif(current_setting('app.connect_ministry_tenant', true), '')::uuid)$p$, current_user);
-END $$;--> statement-breakpoint
+-- The name is read through the public article's policy (0416), whose flag the reset functions already blank: no new policy and no new flag.
 CREATE FUNCTION public.resolve_connect_landing_ministry(p_kind text, p_code text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE l record; live boolean; name text; handle text; facts jsonb; suspended boolean; discover text := coalesce(current_setting('app.discover_read', true), ''); prior text := coalesce(current_setting('app.bio_tenant', true), '');
+DECLARE l record; live boolean; name text; handle text; facts jsonb; suspended boolean; article text := coalesce(current_setting('app.blog_public_tenant', true), ''); discover text := coalesce(current_setting('app.discover_read', true), ''); prior text := coalesce(current_setting('app.bio_tenant', true), '');
 BEGIN
   IF NOT coalesce((p_kind='qr' AND p_code ~ '^[a-f0-9]{32}$') OR (p_kind='short' AND p_code ~ '^[0-9A-HJKMNP-TV-Z]{12}$'),false) THEN RETURN NULL; END IF;
   PERFORM set_config('app.connect_resolve_code',p_code,true);
@@ -28,9 +24,9 @@ BEGIN
   PERFORM set_config('app.discover_read', discover, true);
   IF suspended THEN RETURN NULL; END IF;
   facts := public.ministry_public_profile(l.tenant_id, NULL);
-  PERFORM set_config('app.connect_ministry_tenant', l.tenant_id::text, true);
+  PERFORM set_config('app.blog_public_tenant', l.tenant_id::text, true);
   SELECT w.name INTO name FROM public.workspaces w WHERE w.tenant_id = l.tenant_id;
-  PERFORM set_config('app.connect_ministry_tenant', '', true);
+  PERFORM set_config('app.blog_public_tenant', article, true);
   name := coalesce(nullif(btrim(facts->'fields'->>'name'), ''), name);
   PERFORM set_config('app.bio_tenant', l.tenant_id::text, true);
   SELECT b.handle INTO handle FROM public.bio_pages b WHERE b.tenant_id = l.tenant_id AND b.status = 'published';
