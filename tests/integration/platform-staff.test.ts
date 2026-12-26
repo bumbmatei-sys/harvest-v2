@@ -52,7 +52,7 @@ it("keeps the staff tables out of reach: forced row security, no application or 
 });
 
 it("knows staff by an active role only", async () => {
-  expect(await staffRole(f.db, "ps-reviewer")).toBe("reviewer");
+  expect(await staffRole(f.db, "ps-reviewer")).toBe("helper");
   expect(await staffRole(f.db, "ps-admin")).toBe("admin");
   expect(await staffRole(f.db, "ps-owner")).toBeNull();
   expect(await staffRole(f.db, "ps-gone")).toBeNull();

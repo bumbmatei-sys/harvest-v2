@@ -1,4 +1,6 @@
 "use client";
+import { SaveClash } from "@/components/save-clash";
+import { theirSave } from "@/lib/their-save";
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Circle, CircleCheck } from "lucide-react";
@@ -46,19 +48,25 @@ export function LessonNote({ slug, lesson, initial }: { slug: string; lesson: st
   const t = useTranslations("CatalogPublic"), request = useRequest(), id = useId();
   const [body, setBody] = useState(initial), [saved, setSaved] = useState(initial), [busy, setBusy] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
+  const [theirs, setTheirs] = useState<string | null>(null);
   const invalid = !validNote(body);
-  async function save() {
+  async function save(from = saved) {
     if (invalid) return;
-    setBusy(true); setError(""); setNotice("");
-    const result = await request<{ saved: true }>(`/api/catalog/${slug}/lessons/${lesson}/note`, { method: "PUT", body: { body } });
+    setBusy(true); setError(""); setNotice(""); setTheirs(null);
+    const result = await request<{ saved: true }>(`/api/catalog/${slug}/lessons/${lesson}/note`, { method: "PUT", body: { body, was: from } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) {
+      const stored = theirSave<{ body: string }>(result);
+      if (stored) setTheirs(stored.body); else setError(result.error);
+      return;
+    }
     setSaved(body); setNotice(t(body.trim() ? "noteSaved" : "noteDeleted"));
   }
   return <Card className="gap-4">
     <CardHeader><CardTitle><h3 className="text-base font-semibold">{t("notesTitle")}</h3></CardTitle></CardHeader>
     <CardContent className="space-y-3">
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+      {theirs !== null && <SaveClash theirs={[{ label: t("noteLabel"), value: theirs }]} device disabled={busy} onMine={() => { setSaved(theirs); void save(theirs); }} onTheirs={() => { setBody(theirs); setSaved(theirs); setTheirs(null); }} />}
       <Field data-invalid={invalid ? true : undefined}>
         <FieldLabel htmlFor={`${id}-note`}>{t("noteLabel")}</FieldLabel>
         <Textarea id={`${id}-note`} rows={5} value={body} maxLength={noteLimit} aria-invalid={invalid ? true : undefined} aria-describedby={`${id}-private`}

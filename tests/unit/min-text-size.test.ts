@@ -26,8 +26,8 @@ function findOffenders(): string[] {
 const ALLOWLIST: Record<string, string> = {
   "src/components/social/review-dialog.tsx:31": "RingMark's inner span holds the platform SVG logo, not text.",
   "src/components/social/delivery-results.tsx:24": "RingMark's inner span holds the platform SVG logo, not text.",
-  "src/lib/email/parts/older.ts:100": "Email spacer div is aria-hidden and holds only &nbsp;.",
-  "src/lib/email/render.ts:178": "Hidden email preheader (display:none) is never visible text.",
+  "src/lib/email/parts/older.ts:102": "Email spacer div is aria-hidden and holds only &nbsp;.",
+  "src/lib/email/render.ts:183": "Hidden email preheader (display:none) is never visible text.",
 };
 
 describe("minimum text size", () => {

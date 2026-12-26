@@ -22,6 +22,8 @@ export function useAlbum(tenantId: string, postId: string) {
   const api = `/api/workspaces/${tenantId}/blog/posts/${postId}/album`;
   const [stored, setStored] = useState<Album | null>(null), [pending, setPending] = useState<Change[]>([]), [busy, setBusy] = useState(""), [error, setError] = useState("");
   const [asking, setAsking] = useState<number | null>(null);
+  // Captions whose save did not go through, kept so they can be sent again after the field is gone.
+  const [unsaved, setUnsaved] = useState<Record<string, string>>({});
   const latest = useRef<Album | null>(null), queue = useRef<Promise<unknown>>(Promise.resolve()), held = useRef<Change | null>(null);
   const keep = useCallback((album: Album) => { latest.current = album; setStored(album); }, []);
   const reload = useCallback(async () => { const result = await request<Album>(api, { method: "GET" }); if (result.ok) keep(result.data); return result.ok; }, [api, keep, request]);
@@ -63,9 +65,10 @@ export function useAlbum(tenantId: string, postId: string) {
     let problem = files.length > room ? t("full", { count: albumLimits.photos }) : "";
     for (const [index, file] of chosen.entries()) {
       setBusy(t("uploading", { position: index + 1, count: chosen.length }));
-      const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, onStage: () => undefined, onProgress: () => undefined });
+      const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, edge: albumLimits.edge, onStage: () => undefined, onProgress: () => undefined });
       if (outcome.ok) added.push({ fileId: outcome.id, caption: "", name: file.name });
-      else problem = t("refused", { name: file.name });
+      // What the server said (storage full, today's limit) is what happened; the file's own kind and size is said only when that is the reason.
+      else problem = "error" in outcome && outcome.error ? outcome.error : t("refused", { name: file.name });
     }
     if (added.length) await change((photos) => [...photos, ...added.filter((photo) => !photos.some((old) => old.fileId === photo.fileId))].slice(0, albumLimits.photos));
     setBusy("");
@@ -79,7 +82,11 @@ export function useAlbum(tenantId: string, postId: string) {
     const place = (photo: AlbumPhoto) => { const index = order.indexOf(photo.fileId); return index < 0 ? order.length : index; };
     void change((photos) => [...photos].sort((a, b) => place(a) - place(b)));
   }
-  const caption = (fileId: string, text: string) => change((photos) => photos.map((photo) => photo.fileId === fileId ? { ...photo, caption: text } : photo));
+  const caption = useCallback((fileId: string, text: string) => change((photos) => photos.map((photo) => photo.fileId === fileId ? { ...photo, caption: text } : photo)).then((ok) => {
+    setUnsaved((held) => { const rest = { ...held }; delete rest[fileId]; return ok ? rest : { ...rest, [fileId]: text }; });
+    return ok;
+  }), [change]);
+  const retryCaptions = () => Object.entries(unsaved).forEach(([fileId, text]) => void caption(fileId, text));
   const remove = (fileId: string) => change((photos) => photos.filter((photo) => photo.fileId !== fileId));
   function answer(yes: boolean) {
     const next = held.current;
@@ -87,6 +94,23 @@ export function useAlbum(tenantId: string, postId: string) {
     setAsking(null);
     return yes && next ? change(next, true) : Promise.resolve(false);
   }
-  return { album, busy, error, add, move, caption, remove, asking, answer };
+  /** Sets which team photos are in the album, in its turn among the other saves. Answers "names_question" when the article is already public. */
+  const chooseTeam = useCallback((chosen: string[], namesChecked = false) => {
+    const done = queue.current.then(async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const base = latest.current;
+        if (!base) return { ok: false as const, error: "" };
+        const result = await request<Album>(`/api/workspaces/${tenantId}/blog/posts/${postId}/team-photos`, { method: "PUT", body: { chosen, rev: base.rev, ...(namesChecked ? { namesChecked: true } : {}) } });
+        if (result.ok) { keep(result.data); return { ok: true as const }; }
+        if (result.details?.reason === "names_question") return { ok: false as const, asks: true };
+        if (result.details?.reason === "stale" && attempt < 2 && await reload()) continue;
+        return { ok: false as const, error: result.error };
+      }
+      return { ok: false as const, error: "" };
+    });
+    queue.current = done.catch(() => false);
+    return done;
+  }, [keep, postId, reload, request, tenantId]);
+  return { album, busy, error, add, move, caption, unsaved, retryCaptions, remove, asking, answer, chooseTeam, reload };
 }
 export type AlbumState = ReturnType<typeof useAlbum>;

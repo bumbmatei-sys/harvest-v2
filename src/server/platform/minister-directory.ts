@@ -9,6 +9,7 @@ import { ministerDirectoryEnabled } from "../minister-profile";
 import { AccessError } from "../permissions";
 import { withUser } from "../tenancy";
 import { assertFreshSignIn, staffRole } from "./staff";
+import { roleAllows } from "../../lib/staff-roles";
 
 // Reports of minister profiles and takedown: active platform staff admins only, re-checked by the database, audited.
 const notFound = () => new AccessError(404, message("Errors.workspaceUnavailable"));
@@ -67,7 +68,7 @@ export async function ministerStaffResponse(request: Request, write: boolean, ru
     const session = await getAuth().api.getSession({ headers: request.headers });
     if (!session) throw new AccessError(401, message("Errors.signInToContinue"));
     const db = getDb();
-    if ((await staffRole(db, session.user.id)) !== "admin") throw notFound();
+    if (!roleAllows(await staffRole(db, session.user.id), "publish")) throw notFound();
     assertFreshSignIn(session.session.createdAt, now());
     return Response.json(await run(db, session.user.id), { headers });
   } catch (error) {

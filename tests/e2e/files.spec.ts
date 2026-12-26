@@ -1,4 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID, createHmac } from "node:crypto";
+import { Client } from "pg";
 import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -82,7 +83,7 @@ test("workspace upload → progress → verified file → private download; publ
   expect((await request.get(`/api/files/public/${tenantId}/${fileId}`)).status()).toBe(404);
   await openUpload();
   await page.getByLabel("Visibility", { exact: true }).selectOption("public");
-  await page.getByLabel("Choose file").setInputFiles({ name: "public-notes.txt", mimeType: "text/plain", buffer: Buffer.from("awaiting malware check") });
+  await page.getByLabel("Choose file").setInputFiles({ name: "public-notes.txt", mimeType: "text/plain", buffer: Buffer.from("harvest-scan:infected") });
   await page.getByRole("button", { name: "Upload file", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "File quarantined" })).toBeVisible();
   await closeUpload();
@@ -91,6 +92,29 @@ test("workspace upload → progress → verified file → private download; publ
   await expect(publicRow.getByRole("button", { name: /Download/ })).toHaveCount(0);
   await expect(publicRow.getByRole("link", { name: /Public link/ })).toHaveCount(0);
   await capture("04-quarantined");
+  // Held while being checked, then blocked by the scanner's signed answer.
+  await openUpload();
+  await page.getByLabel("Choose file").setInputFiles({ name: "held-notes.txt", mimeType: "text/plain", buffer: Buffer.from("harvest-scan:silent held notes") });
+  await page.getByRole("button", { name: "Upload file", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "It is being checked." })).toBeVisible();
+  await closeUpload();
+  const heldRow = page.getByRole("row").filter({ hasText: "held-notes.txt" });
+  await expect(heldRow.getByText("Being checked", { exact: true })).toBeVisible();
+  await expect(heldRow.getByRole("button", { name: /Download/ })).toHaveCount(0);
+  await capture("04b-being-checked");
+  const db = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await db.connect();
+  const { rows: [{ key, checksum }] } = await db.query("select key, checksum from files where tenant_id=$1 and name='held-notes.txt'", [tenantId]);
+  await db.end();
+  const serverEnv = JSON.parse(await readFile(`${process.env.HARVEST_E2E_MAILBOX}.server-env`, "utf8")) as Record<string, string>;
+  const body = JSON.stringify({ key, checksum, verdict: "infected", receipt: randomUUID(), at: Date.now() });
+  const signature = createHmac("sha256", createHmac("sha256", serverEnv.BETTER_AUTH_SECRET).update("file-scan-answer").digest()).update(body).digest("hex");
+  const send = (sign: string) => request.post("/api/files/scan-answer", { headers: { "content-type": "application/json", "x-scan-signature": sign }, data: body });
+  expect((await send("0".repeat(64))).status()).toBe(401);
+  expect((await send(signature)).status()).toBe(204);
+  expect((await send(signature)).status()).toBe(204);
+  await page.reload();
+  await expect(heldRow.getByText("Quarantined", { exact: true })).toBeVisible();
   const publicFile = (await (await page.request.get(base)).json()).find((file: { name: string }) => file.name === "public-notes.txt");
   expect((await request.get(`/api/files/public/${tenantId}/${publicFile.id}`)).status()).toBe(404);
   await openUpload();

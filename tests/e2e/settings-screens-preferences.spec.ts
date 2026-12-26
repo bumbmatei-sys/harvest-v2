@@ -142,6 +142,6 @@ test("Notifications: one Email frequency row, which asks which community when th
   await row.click();
   const choice = page.getByRole("dialog", { name: "Email frequency" });
   await expect(choice.getByRole("link")).toHaveCount(2);
-  await expect(choice.getByRole("link", { name: "Youth Group" })).toBeVisible();
+  await expect(choice.getByRole("link", { name: "Youth Group" })).toHaveAttribute("href", /\?tab=settings$/);
   await page.screenshot({ path: "audit-shots/email-frequency-390.png" });
 });

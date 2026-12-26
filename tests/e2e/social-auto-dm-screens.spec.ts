@@ -95,12 +95,12 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
 
   // ---- Empty: no rules ---------------------------------------------------------------------------------------------
   await page.reload();
-  await expect(page.getByText("No rules yet")).toBeVisible();
-  await audit(page, "empty-no-rules", { ready: async () => { await boardReady(); await expect(page.getByText("No rules yet")).toBeVisible(); } });
+  await expect(page.getByText("No automatic messages yet")).toBeVisible();
+  await audit(page, "empty-no-rules", { ready: async () => { await boardReady(); await expect(page.getByText("No automatic messages yet")).toBeVisible(); } });
 
   // ---- Editor: build a rule on the page ---------------------------------------------------------------------------
-  await page.getByRole("link", { name: "New rule" }).first().click();
-  await expect(page.getByRole("heading", { name: "New rule", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "New automatic message" }).first().click();
+  await expect(page.getByRole("heading", { name: "New automatic message", level: 1 })).toBeVisible();
   const account = page.getByTestId("step-trigger").locator("select").first();
   await expect(account.locator("option")).toHaveCount(2); // Instagram and Facebook only
   await account.selectOption(ig);
@@ -108,7 +108,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await expect(page.locator('label[data-value="persistent_menu"]')).toHaveAttribute("data-state", "unavailable");
   await expect(page.locator('label[data-value="persistent_menu"]')).toContainText("Facebook only");
   await expect(page.locator('label[data-value="live_comment"]')).toContainText("No verified way to read live comments yet.");
-  await page.getByLabel("Rule name").fill("Prayer night guide");
+  await page.getByLabel("Message name").fill("Prayer night guide");
   await page.getByLabel("Keywords", { exact: true }).fill("guide");
   await page.getByLabel("Keywords", { exact: true }).press("Enter");
   await expect(page.getByTestId("review-missing")).toBeVisible();
@@ -237,7 +237,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await row.getByRole("checkbox").check();
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0, { timeout: 15_000 });
   await page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true }).click();
-  await expect(page.getByText("Auto-DM rule created. It is off.")).toBeVisible();
+  await expect(page.getByText("Automatic message created. It is off.")).toBeVisible();
   const created = ((await (await page.request.get(`${api}/auto-dm`)).json()).rules as { id: string; postId: string | null; name: string; enabled: boolean }[]).find((item) => item.postId);
   expect(created?.name).toBe("Comment keyword: prayer"); expect(created?.enabled).toBe(false);
   await page.goto(base);
@@ -294,7 +294,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
 
   // ---- Not found and the sidebar --------------------------------------------------------------------------------------
   await page.goto(`${base}/${randomUUID()}`);
-  await expect(page.getByText("Rule not found")).toBeVisible();
+  await expect(page.getByText("Automatic message not found")).toBeVisible();
   await page.goto(base);
   if (unifiedNavOn) await expect(await tabItem(page, "Auto-DM")).toHaveAttribute("aria-current", "page"); // a tab of Manage's Automations section
   else {

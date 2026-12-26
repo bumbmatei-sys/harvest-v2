@@ -53,11 +53,11 @@ async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
 const preview = (page: Page) => page.frameLocator('iframe[title="Email preview"]').first();
 const picker = (page: Page, scope: string) => page.locator(`[data-image-picker="${scope}"]`);
 const partDrawer = (page: Page) => page.locator('[data-editor-drawer="part"]');
-const openCover = (page: Page) => page.locator("[data-add-cover], [data-email-canvas] > div:first-child [data-canvas-picture]").first().click();
+const openCover = (page: Page) => page.locator("[data-add-cover], [data-email-canvas] > div:first-of-type [data-canvas-picture]").first().click();
 /** Taps a part and opens its fields from the toolbar. */
 async function options(page: Page, type: string, name: string) {
   await page.locator(`[data-email-canvas] li[data-block-type="${type}"]`).click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: `${name}: all options` }).click();
+  await page.getByRole("button", { name: `Edit ${name}` }).click();
 }
 
 test("newsletter images: cover, image block, library, alt rule, video thumbnail, errors and persistence", async ({ page }) => {
@@ -109,13 +109,15 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await page.locator('[data-add="picture"]').click();
   await options(page, "image", "Picture");
   const block = partDrawer(page).locator("[data-image-picker]");
-  await block.getByRole("button", { name: "Library" }).click();
+  await block.getByRole("button", { name: "Change: Picture" }).click();
+  await page.locator("[data-picture-dialog]").getByRole("button", { name: "Library" }).click();
   await expect(page.getByTestId("image-library").getByRole("button")).toHaveCount(1);
   await page.getByRole("button", { name: "Use cover.png" }).click();
   await expect(block.getByTestId("image-preview")).toBeVisible();
   await expect(block.getByText("Describe the image, or mark it decorative.")).toBeVisible();
   await block.getByLabel("Image description").fill("Sunday gathering");
-  await partDrawer(page).getByLabel("Image link (optional)").fill("https://example.com/visit");
+  await partDrawer(page).getByLabel("Goes to").selectOption("web");
+  await partDrawer(page).getByLabel("Web address").fill("https://example.com/visit");
   await page.keyboard.press("Escape");
   await asReader(page, async () => { await expect(preview(page).locator('a[href="https://example.com/visit"] img[alt="Sunday gathering"]')).toBeVisible(); });
   await options(page, "image", "Picture");
@@ -129,8 +131,7 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await page.keyboard.press("Escape");
 
   // Video block: a link, a suggestion offered for a known host (never fetched here), an uploaded thumbnail, a play button in the email.
-  await page.locator('[data-add="more"]').click();
-  await page.getByRole("button", { name: "Video", exact: true }).click();
+  await page.locator('[data-add="video"]').click();
   await options(page, "video", "Video");
   const video = partDrawer(page);
   await video.getByLabel("Video link").fill("http://insecure.example/watch");

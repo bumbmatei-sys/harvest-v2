@@ -22,6 +22,8 @@ const signIn: Record<string, string> = {
 /** No column says whose a row is: nothing to walk between two people. */
 const nobodys: Record<string, string> = {
   bible_books: "The public Bible text.", bible_chapters: "The public Bible text.", bible_languages: "The public Bible text.", bible_verses: "The public Bible text.", bible_versions: "The public Bible text.",
+  help_issues: "Harvest's published known issues, written by staff; the app reads published ones only.", help_news: "Harvest's published news, written by staff; the app reads published rows only.",
+  help_pictures: "Reached through the sender's own report (policy help_own; help.test.ts proves another person reaches none).",
   worker_job_leases: "Job names and times; the app has no grant.", worker_job_receipts: "Job receipts; the app has no grant.",
 };
 /** Table and action pairs whose control cannot reach the row. Every entry needs its reason. */

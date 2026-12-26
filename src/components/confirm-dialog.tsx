@@ -7,6 +7,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { runConfirm, type ConfirmResult } from "@/lib/confirm-flow";
+import { cn } from "@/lib/utils";
 
 /**
  * A confirmation step before a consequential action. Wraps AlertDialog: the cancel button gets first focus, the
@@ -14,7 +15,9 @@ import { runConfirm, type ConfirmResult } from "@/lib/confirm-flow";
  * from the tab order, so keyboard focus stays where it is) and the dialog cannot be dismissed. A thrown error or a
  * returned message keeps it open. All text comes from the caller; it never fetches or decides permissions.
  */
-export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, keepFirst = false, otherLabel, onOther , children}: {
+export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, keepFirst = false, centered = false, otherLabel, onOther , children}: {
+  /** The words and both buttons sit in the middle on the computer too, and the buttons are round there. */
+  centered?: boolean;
   /** One small field the answer goes with (a message to the people affected). */
   children?: React.ReactNode;
   /** A second way out that keeps the work ("Hide it instead"). */
@@ -49,17 +52,17 @@ export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive
   }
   const blocked = busy ? { "aria-disabled": true as const } : {};
   // Round like every other button of a window (the form look).
-  const blockedClass = "rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50";
+  const blockedClass = cn("rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50", centered && "rounded-full!");
   return <AlertDialog open={isOpen} onOpenChange={(next) => { if (!busy || next) apply(next); }}>
     {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
     <AlertDialogContent data-tone={tone} aria-busy={busy || undefined} {...(description ? {} : { "aria-describedby": undefined })}
       onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
       onCloseAutoFocus={(event) => { const target = returnFocusRef?.current; if (target) { event.preventDefault(); target.focus(); } }}>
-      <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle>{description && <AlertDialogDescription>{description}</AlertDialogDescription>}</AlertDialogHeader>
+      <AlertDialogHeader className={centered ? "sm:place-items-center! sm:text-center!" : undefined}><AlertDialogTitle>{title}</AlertDialogTitle>{description && <AlertDialogDescription>{description}</AlertDialogDescription>}</AlertDialogHeader>
       {children}
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <span role="status" className="sr-only">{busy ? (busyLabel ?? confirmLabel) : ""}</span>
-      <AlertDialogFooter className={otherLabel ? "flex-col sm:flex-col" : undefined}>
+      <AlertDialogFooter className={cn(centered && "sm:justify-center", otherLabel && "flex-col sm:flex-col")}>
         {/* With a second way out: the safe choices first, the destructive one last. */}
         {otherLabel && <Button type="button" variant="secondary" className="min-h-11 rounded-full" disabled={busy} onClick={onOther}>{otherLabel}</Button>}
         <AlertDialogCancel size="responsive" variant={keepFirst ? "default" : "outline"} className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>

@@ -2,8 +2,8 @@ import { expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
-  auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls,
-  discoverListings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists, inquiries, inquiryBlocks,
+  auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls, events,
+  discoverListings, ministryClosings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists, inquiries, inquiryBlocks,
 } from "@/db/schema";
 import { permissionArea, roleToken, type AccessLevel } from "@/lib/access-areas";
 import { can, type Permission } from "@/lib/permissions";
@@ -156,6 +156,15 @@ function contentList(scenario: string, permission: Permission): MatrixCase<Recor
 }
 
 export const workspaceRecordCases: MatrixCase<Records>[] = [
+  // Closing and keeping the ministry, and putting an event back (U10-10): the owner alone, grants give nothing. The owner types a wrong name, keeps
+  // a ministry that is open and asks for an event that is not there, so nothing changes for the other rows.
+  { path: "/api/workspaces/[tenantId]/closing", method: "GET", staff: ["owner"], denied: 403,
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ events: [] }) },
+  { path: "/api/workspaces/[tenantId]/closing", method: "POST", staff: ["owner"], denied: 403, status: 400, tables: [ministryClosings],
+    prepare: () => ({ body: { name: "Not the ministry’s name" } }) },
+  { path: "/api/workspaces/[tenantId]/closing", method: "DELETE", staff: ["owner"], denied: 403, tables: [ministryClosings] },
+  { path: "/api/workspaces/[tenantId]/closing/events/[eventId]", method: "POST", staff: ["owner"], denied: 403, status: 404, tables: [events],
+    prepare: () => ({ params: { eventId: randomUUID() } }) },
   // Publish
   contentList("social grant only", "social:schedule"),
   contentList("newsletter grant only", "newsletter:campaigns"),
@@ -199,6 +208,12 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   // Whether the article names its writer: read by the blog's managers; saying no is open to them too (saying yes is the writer's own, tested with the page).
   ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/author", method, p("blog:manage", 404), 200, method === "PUT" ? { shown: false } : undefined),
     prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article } }) }) as MatrixCase<Records>),
+  // Photos from the trip team, as staff choose them: the blog's managers; everyone else receives the neutral 404.
+  ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/team-photos", method, p("blog:manage", 404), 200),
+    prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article }, body: method === "PUT" ? { chosen: [], rev: "4f53cda18c2baa0c0354bb5f9a3ecbe5" } : undefined }) }) as MatrixCase<Records>),
+  // A photo that is not this report's trip's: managers reach the lookup and find nothing.
+  ...(["GET", "DELETE"] as const).map((method) => ({ ...row("/blog/posts/[postId]/team-photos/[photoId]", method, p("blog:manage", 404), 404),
+    prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article, photoId: "00000000-0000-4000-8000-000000000000" } }) }) as MatrixCase<Records>),
   // A mission report's album: the blog's managers read and keep it; everyone else receives the neutral 404.
   ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/album", method, p("blog:manage", 404), 200),
     prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article }, /* `rev` names the empty list. */ body: method === "PUT" ? { photos: [], rev: "4f53cda18c2baa0c0354bb5f9a3ecbe5" } : undefined }) }) as MatrixCase<Records>),

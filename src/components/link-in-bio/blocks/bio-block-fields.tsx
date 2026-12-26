@@ -135,15 +135,16 @@ const fromLocal = (value: string) => { const time = new Date(value).getTime(); r
 /** Gallery pictures: upload through the same private, scanned path as the profile photo, then order and remove them. Up to twelve per block. */
 function GalleryFields({ block, patch, endpoint, urls }: { block: Extract<BioBlock, { type: "gallery" }>; patch: (change: Record<string, unknown>) => void; endpoint: string; urls: Record<string, string | null> }) {
   const t = useTranslations("LinkInBio.blocks");
-  const [status, setStatus] = useState<"idle" | "busy" | CoverProblem>("idle");
+  const [status, setStatus] = useState<"idle" | "busy" | CoverProblem>("idle"), [refusal, setRefusal] = useState("");
   const full = block.fileIds.length >= bioLimits.galleryPhotos;
   async function add(file: File | undefined) {
     if (!file || full) return;
     const early = coverFileProblem(file);
+    setRefusal("");
     if (early) { setStatus(early); return; }
     setStatus("busy");
     const result = await uploadEventCover(`${endpoint}/gallery`, file, { onPhase: () => undefined, onProgress: () => undefined });
-    if (!result.ok) { setStatus(result.problem); return; }
+    if (!result.ok) { setRefusal(result.message ?? ""); setStatus(result.problem); return; }
     setStatus("idle"); patch({ fileIds: [...block.fileIds, result.fileId] });
   }
   return <div className="space-y-3 sm:col-span-2" data-bio-gallery-editor>
@@ -163,7 +164,7 @@ function GalleryFields({ block, patch, endpoint, urls }: { block: Extract<BioBlo
       <Label htmlFor={`gu-${block.id}`} className={cn("inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-medium has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50", (full || status === "busy") && "pointer-events-none opacity-60")}>
         <Upload className="size-4" aria-hidden="true" />{t("galleryAdd")}
         <input id={`gu-${block.id}`} type="file" accept={coverAccept} className="sr-only" disabled={full || status === "busy"} data-testid="gallery-input" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void add(file); }} /></Label>
-      <span className="text-sm text-muted-foreground" role="status">{status === "busy" ? t("galleryUploading") : status !== "idle" ? t("galleryProblem") : full ? t("maxItems", { max: bioLimits.galleryPhotos }) : ""}</span>
+      <span className="text-sm text-muted-foreground" role="status">{status === "busy" ? t("galleryUploading") : status !== "idle" ? refusal || t("galleryProblem") : full ? t("maxItems", { max: bioLimits.galleryPhotos }) : ""}</span>
     </div>
   </div>;
 }

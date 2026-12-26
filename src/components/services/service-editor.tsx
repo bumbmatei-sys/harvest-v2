@@ -1,5 +1,6 @@
 /** Harvest-owned composition of the shared builder header and autosave, phone drawer, colour tiles, dnd-kit (already used by the builder) and installed shadcn parts (drawings approved 23 Dec 2026, U03-15). No new kit code. */
 "use client";
+import { DayTimeField } from "@/components/day-time-field";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -315,7 +316,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
         </div>}
         {panel === "details" && <form className={cn("flex flex-col gap-4 pt-1", builderFields)} onSubmit={(event) => { event.preventDefault(); keepDetails(); }}>
           <Label className="flex flex-col items-stretch gap-2">{t("name")}<Input value={details.title} maxLength={120} onChange={(event) => setDetails({ ...details, title: event.target.value })} /></Label>
-          <Label className="flex flex-col items-stretch gap-2">{t("starts")}<Input type="datetime-local" value={details.starts} onChange={(event) => setDetails({ ...details, starts: event.target.value })} /></Label>
+          <DayTimeField id="service-details-starts" label={t("starts")} value={details.starts} onChange={(starts) => setDetails({ ...details, starts })} />
           <Label className="flex flex-col items-stretch gap-2">{t("arriveBefore")}<Input type="number" inputMode="numeric" min={0} max={600} value={details.arriveMinutes ?? ""} onChange={(event) => setDetails({ ...details, arriveMinutes: event.target.value === "" ? null : Math.min(600, Math.max(0, Math.round(Number(event.target.value)))) })} /></Label>
           <Button type="submit" data-round="" className={builderMainButton} disabled={!details.title.trim()}>{t("done")}</Button>
         </form>}

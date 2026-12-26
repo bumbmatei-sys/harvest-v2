@@ -57,10 +57,14 @@ describe("CRM-05 shared model", () => {
     expect(noteInput.safeParse({ target: "task", targetId: "00000000-0000-4000-8000-000000000001", body: "x" }).success).toBe(false);
     expect(noteInput.safeParse({ target: "deal", targetId: "00000000-0000-4000-8000-000000000001", body: "x".repeat(10_001) }).success).toBe(false);
   });
-  it("parses task list URL state with 'me' and open as defaults", () => {
+  it("parses task list URL state with everyone's open tasks as defaults", () => {
     const parsed = parseTaskQuery({ assignee: "any", due: "overdue", sort: "-priority", page: "3" });
     expect(parsed.success && parsed.data).toMatchObject({ assignee: "any", status: "open", due: "overdue", sort: "-priority", page: 3 });
-    expect(parsed.success && taskQueryParams(parsed.data).toString()).toBe("assignee=any&due=overdue&sort=-priority&page=3");
+    expect(parsed.success && taskQueryParams(parsed.data).toString()).toBe("due=overdue&sort=-priority&page=3");
+    // "Mine" is in the address; everyone's is the default and is left out.
+    expect(parseTaskQuery({})).toMatchObject({ success: true, data: { assignee: "any", status: "open" } });
+    const mine = parseTaskQuery({ assignee: "me" });
+    expect(mine.success && taskQueryParams(mine.data).toString()).toBe("assignee=me");
     for (const raw of [{ status: "cancelled" }, { due: "soon" }, { sort: "drop" }]) expect(parseTaskQuery(raw).success).toBe(false);
   });
   it("round-trips microsecond timeline cursors and rejects anything else", () => {

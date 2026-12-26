@@ -85,7 +85,8 @@ describe("archive and restore a project", () => {
       reminders: (await unreadNotificationCount(fixture.db, "owner-a", tenantA)).unread,
       home: (await workspaceHome(fixture.db, "owner-a", tenantA, new Date(), ["tasks"])).tasks?.length,
     });
-    const all = { list: 1, overdue: 1, board: 1, calendar: 1, reminders: 1, home: 1 };
+    // Tasks shows everyone's by default, so the unassigned "Kept task" above is listed too.
+    const all = { list: 2, overdue: 1, board: 2, calendar: 1, reminders: 1, home: 1 };
     expect(await seen()).toEqual(all);
     await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: true });
     expect(await seen()).toEqual({ list: 0, overdue: 0, board: 0, calendar: 0, reminders: 0, home: 0 });

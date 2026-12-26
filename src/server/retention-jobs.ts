@@ -4,10 +4,11 @@ import { syntheticReferralsEnabled } from "./church-referral-mode";
 import { churchReferralRetention } from "./church-referral-retention";
 import { requireWorkerRole, workerDatabaseUrl } from "./worker-role";
 
-const rules = [
+/** Also the clean-up schedule's `rule:` tasks (src/server/cleanup/run.ts). */
+export const retentionRules = [
   "connect_responses", "connect_tombstones", "hosted_form_responses", "verified_contact_review", "closed_followup_cases",
   "newsletter_deliveries", "newsletter_clicks", "newsletter_automation_clicks",
-  "giving_statement_rows", "community_live_prayers", "community_applications", "community_channel_messages", "community_direct_messages", "event_checkin_actions", "public_address_holds", "minister_reports", "inquiries", "church_listing_facts", "serving_invitations", "audit_logs", "retention_run_logs",
+  "giving_statement_rows", "community_live_prayers", "community_applications", "community_channel_messages", "community_direct_messages", "event_checkin_actions", "public_address_holds", "minister_reports", "community_reports", "community_harvest_reports", "discover_reports", "giving_reports", "church_listing_reports", "inquiries", "church_listing_facts", "serving_invitations", "audit_logs", "retention_run_logs",
 ] as const;
 
 export type RetentionAlert = { rule: string; reason: "failed" | "stale"; errorCode: string | null };
@@ -40,7 +41,7 @@ export async function checkRetentionRules(pool: Pick<Pool, "query">, sendAlert?:
 
 export async function runRetentionRules(pool: Pick<Pool, "query">) {
   const outcomes: Outcome[] = [];
-  for (const rule of rules) {
+  for (const rule of retentionRules) {
     const started = performance.now();
     try {
       const { rows: [{ outcome }] } = await pool.query<{ outcome: Outcome }>("select public.retention_run_rule($1) as outcome", [rule]);

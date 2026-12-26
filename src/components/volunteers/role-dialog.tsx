@@ -2,6 +2,8 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { SaveClash } from "@/components/save-clash";
+import { settle, threeWay } from "@/lib/three-way";
 import { departmentKeys } from "@/lib/campaign-wizard";
 import { X } from "lucide-react";
 import type { RosterRole } from "@/lib/volunteer-roster-ui";
@@ -15,19 +17,23 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import type { RosterContext } from "./volunteers-screen";
 
+type Words = { name: string; department: string; description: string; archived: boolean };
+
 /** Create or edit a team (a volunteer role): name, an optional department, a description and, for a new team, its first people. Archiving is in the team's menu. */
 export function RoleDialog({ open, onOpenChange, role, context }: { open: boolean; onOpenChange: (open: boolean) => void; role: RosterRole | null; /** Without the roster (a new team made from a service) there is nobody to pick here. */ context: RosterContext | Pick<RosterContext, "act"> }) {
   const t = useTranslations("Volunteers"), departments = useTranslations("CampaignWizard.departments");
-  const fresh = () => ({ name: role?.name ?? "", department: role?.department ?? "", description: role?.description ?? "" });
-  const [draft, setDraft] = useState(fresh), [invalid, setInvalid] = useState(false), [busy, setBusy] = useState(false);
+  const fresh = () => ({ name: role?.name ?? "", department: role?.department ?? "", description: role?.description ?? "", archived: role?.archived ?? false });
+  // What the form started from: a save names it, so another leader's newer words are not written over.
+  const [draft, setDraft] = useState(fresh), [was, setWas] = useState(fresh), [theirs, setTheirs] = useState<Words | null>(null), [invalid, setInvalid] = useState(false), [busy, setBusy] = useState(false);
   const [people, setPeople] = useState<{ person: NewPerson; name: string }[]>([]);
-  const close = (next: boolean) => { if (!next) { setDraft(fresh()); setInvalid(false); setPeople([]); } onOpenChange(next); };
+  const close = (next: boolean) => { if (!next) { setDraft(fresh()); setWas(fresh()); setTheirs(null); setInvalid(false); setPeople([]); } onOpenChange(next); };
 
-  async function save() {
-    const name = draft.name.trim();
+  async function save(from: Words = was, words = draft) {
+    const name = words.name.trim();
     if (!name || name.length > 120) { setInvalid(true); return; }
     setBusy(true);
-    const ok = await context.act({ action: "role", ...(role ? { id: role.id, archived: role.archived } : { people: people.map((item) => item.person) }), name, department: draft.department || null, description: draft.description.trim() });
+    const ok = await context.act({ action: "role", ...(role ? { id: role.id, archived: words.archived, was: { name: from.name, department: from.department || null, description: from.description, archived: from.archived } } : { people: people.map((item) => item.person) }), name, department: words.department || null, description: words.description.trim() }, undefined,
+      (stored) => { const saved = stored as { name: string; department: string | null; description: string; archived: boolean }; setTheirs({ name: saved.name, department: saved.department ?? "", description: saved.description, archived: saved.archived }); });
     setBusy(false);
     if (ok) close(false);
   }
@@ -35,6 +41,10 @@ export function RoleDialog({ open, onOpenChange, role, context }: { open: boolea
   if (!open) return null;
   return <QuickSheet formId="team" title={role ? t("roleForm.editTitle") : t("roleForm.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} error="" onClose={() => close(false)} onSubmit={() => void save()} marker={{ "data-role-dialog": "" }}>
     <div className="flex flex-col gap-[15px]">
+      {theirs && <SaveClash disabled={busy}
+        theirs={threeWay<Words>(was, draft, theirs).clashes.filter((key) => key !== "archived").map((key) => ({ label: t(`roleForm.${key as "name" | "department" | "description"}`), value: key === "department" ? (theirs.department ? departments(theirs.department as (typeof departmentKeys)[number]) : t("roleForm.noDepartment")) : String(theirs[key]) }))}
+        onMine={() => { const words = settle<Words>(was, draft, theirs, "mine"); setDraft(words); setWas(theirs); setTheirs(null); void save(theirs, words); }}
+        onTheirs={() => { setDraft(settle<Words>(was, draft, theirs, "theirs")); setWas(theirs); setTheirs(null); }} />}
       <QuickField id="role-name" label={t("roleForm.name")}><Input id="role-name" required maxLength={120} value={draft.name} aria-invalid={invalid || undefined} onChange={(event) => { setInvalid(false); setDraft({ ...draft, name: event.target.value }); }} />
         {invalid && <FieldError>{t("roleForm.nameIssue")}</FieldError>}</QuickField>
       <QuickField id="role-department" label={t("roleForm.department")}><NativeSelect id="role-department" className="w-full" value={draft.department} onChange={(event) => setDraft({ ...draft, department: event.target.value })}>

@@ -21,7 +21,7 @@ function delivery(body: unknown, attempts: number, record: (result: DeliveryResu
 
 const allow = () => true;
 const slot = Date.UTC(2026, 10, 21, 2, 7);
-const connect = { job: "connect_retention", scheduledTime: slot } as const;
+const connect = { job: "cleanup", scheduledTime: slot } as const;
 let expiredHolder: ReturnType<typeof jobLease> | undefined;
 const nativeDeadLetters: unknown[] = [];
 
@@ -34,9 +34,9 @@ async function checks(env: Bindings) {
   const sent: JobDispatch[] = [];
   const fakeJobs: JobPort = { async run(dispatch) { sent.push(dispatch); return "done"; } };
   await dispatchScheduled({ cron: "*/5 * * * *", scheduledTime: slot }, fakeJobs, allow);
-  assert.deepEqual(sent.map(dispatch => dispatch.job), ["social_publish", "social_inbox"]);
+  assert.deepEqual(sent.map(dispatch => dispatch.job), ["social_publish", "social_inbox", "file_scan"]);
   await dispatchScheduled({ cron: "unknown", scheduledTime: slot }, fakeJobs, allow);
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 3);
 
   const poison = { ...connect, tenantId: "forged" };
   const production = { HARVEST_ENV: "production", ...Object.fromEntries(
@@ -115,11 +115,8 @@ const worker = {
       else if (path === "/social") await social(env, await request.json() as TransientReply);
       else if (path === "/retention") {
         const jobs = createWorkerJobPort(env, { allowed: allow });
-        for (const job of ["connect_synthetic_purge", "chat_retention", "newsletter_retention",
-          "community_application_purge", "community_notification_purge"] as const) {
-          assert.equal(await jobs.run({ job, scheduledTime: slot }), "done");
-          assert.equal(await jobs.run({ job, scheduledTime: slot }), "duplicate");
-        }
+        assert.equal(await jobs.run({ job: "cleanup", scheduledTime: slot + 4 }), "done");
+        assert.equal(await jobs.run({ job: "cleanup", scheduledTime: slot + 4 }), "duplicate");
       } else if (path === "/lease/start") {
         const contenders = [jobLease(env, { ...connect, scheduledTime: slot + 2 }), jobLease(env, { ...connect, scheduledTime: slot + 2 })];
         const states = await Promise.all(contenders.map(lease => lease.acquire()));

@@ -120,7 +120,7 @@ export type MyApplication = { id: string; slug: string; name: string; status: "p
 /** The published communities the person is an active member of, for the Settings pop-up's profile section (one member-path query, no invitations or hosted lists). */
 /** Shared within one page render (the ministry layout asks twice when it builds the Settings menu); route handlers read it each call. */
 export const joinedCommunities = cache(function joinedCommunities(db: Database, userId: string) {
-  return withUser(db, userId, (tx) => tx.select({ slug: communities.slug, name: communities.name, memberCount: communities.memberCount }).from(communityMemberships)
+  return withUser(db, userId, (tx) => tx.select({ slug: communities.slug, name: communities.name, memberCount: communities.memberCount, chatEnabled: communities.chatEnabled, dmPolicy: communities.dmPolicy }).from(communityMemberships)
     .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
     .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
     .orderBy(communities.name));

@@ -93,16 +93,35 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(`**/api/workspaces/${tenant}/files`, async (route) => { if (route.request().method() === "POST") await held; await route.continue(); });
-  await page.locator("[data-album-side] [data-album-input]").setInputFiles(await pictures(page, 1));
+  // A large photo, as a phone takes it: it is made smaller on the device before it is sent.
+  const large = Buffer.from(await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 4000, height: 3000 }), draw = canvas.getContext("2d")!;
+    draw.fillStyle = "#3f7d77"; draw.fillRect(0, 0, 4000, 3000);
+    return Array.from(new Uint8Array(await (await new Promise<Blob>((done) => canvas.toBlob((value) => done(value!), "image/jpeg", 0.9))).arrayBuffer()));
+  }));
+  await page.locator("[data-album-side] [data-album-input]").setInputFiles({ name: "large.jpg", mimeType: "image/jpeg", buffer: large });
   await side.getByRole("textbox", { name: "Caption for photo 1" }).fill("Written while uploading");
   await expect.poll(async () => (await stored())[0]?.caption).toBe("Written while uploading");
   release();
   await expect.poll(async () => (await stored()).length, { timeout: 90_000 }).toBe(9);
   expect((await stored())[0].caption).toBe("Written while uploading");
   await page.unroute(`**/api/workspaces/${tenant}/files`);
+  await expect.poll(() => side.locator("[data-album-tile] img").nth(8).evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(2560);
   await side.getByRole("button", { name: "Photo 9", exact: true }).click({ position: { x: 60, y: 60 } });
   await side.getByRole("button", { name: "Remove photo" }).click();
   await expect.poll(async () => (await stored()).length).toBe(8);
+
+  // A full ministry: the album says what the server said, not that the file is of the wrong kind or size.
+  await page.route(`**/api/workspaces/${tenant}/files`, async (route) => route.request().method() === "POST"
+    ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "This ministry's storage is full.", details: { reason: "storage_full" } }) }) : route.continue());
+  await page.locator("[data-album-side] [data-album-input]").setInputFiles(files.slice(0, 1));
+  await expect(side.getByRole("alert")).toHaveText("This ministry's storage is full.");
+  await page.unroute(`**/api/workspaces/${tenant}/files`);
+
+  // The handle lies over the middle of a small photo: a click on it chooses the photo too.
+  await side.getByRole("button", { name: "Move photo 3" }).click();
+  await expect(side.getByRole("button", { name: "Photo 3", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await side.getByRole("button", { name: "Photo 1", exact: true }).click({ position: { x: 60, y: 60 } });
 
   // The writer may turn the report back into an article, and into a report again.
   const kind = async () => ((await (await page.request.get(`/api/workspaces/${tenant}/blog/posts/${article}`)).json()) as { post: { kind: string } }).post.kind;
@@ -125,6 +144,17 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   await page.keyboard.press("Escape");
   await expect(screen).toBeHidden();
   await expect.poll(async () => (await stored())[0].caption).toBe("Typed, then closed");
+  // The connection fails just as the screen closes: the words are kept and offered again.
+  const album = `**/api/workspaces/${tenant}/blog/posts/${article}/album`;
+  await page.route(album, (route) => route.abort());
+  await page.locator("[data-album-block]").click();
+  await screen.getByRole("textbox", { name: "Caption for photo 1" }).fill("Written where there is no signal");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-album-unsaved]")).toBeVisible();
+  await page.unroute(album);
+  await page.locator("[data-album-unsaved]").getByRole("button", { name: "Try again" }).click();
+  await expect.poll(async () => (await stored())[0].caption).toBe("Written where there is no signal");
+  await expect(page.locator("[data-album-unsaved]")).toBeHidden();
   await page.locator("[data-album-block]").click();
   await look(page, "album-phone");
   await screen.getByRole("button", { name: "Done" }).click();
@@ -181,6 +211,37 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   await visitor.goto(`/blog/${handle}`);
   await expect(visitor.locator("[data-bio-article]").first()).toContainText("Mission report, 8 photos");
   await look(visitor, "articles-phone");
+
+  // Hearts: signed out, a tap asks to sign in; signed in, one heart, taken back by tapping again.
+  await visitor.goto(`/blog/${handle}/${post.slug}`);
+  const heart = visitor.locator("[data-blog-heart] button").first();
+  await expect(heart).toHaveText("");
+  await heart.click();
+  await expect(visitor.locator("[data-blog-signin]")).toContainText("Your heart is counted once.");
+  await look(visitor, "heart-signin-phone");
+  await visitor.getByRole("button", { name: "Not now" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/blog/${handle}/${post.slug}`);
+  const mine = page.locator("[data-blog-heart] button").first();
+  await expect(mine).toHaveAttribute("aria-pressed", "false");
+  await mine.click();
+  await expect(mine).toHaveText("1");
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+  await look(page, "heart-phone");
+  await mine.click();
+  await expect(mine).toHaveText("");
+  await mine.click();
+  await expect(mine).toHaveText("1");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Staff switch them off in Publish.
+  await page.goto(`/workspaces/${tenant}/blog/${article}`);
+  const again = await openPublishDrawer(page);
+  await again.getByRole("switch", { name: "Reactions" }).click();
+  await look(page, "reactions-desktop");
+  await again.locator("[data-publish-main]").click();
+  await expect(page.locator("[data-publish-drawer]")).toHaveCount(0);
+  await visitor.reload();
+  await expect(visitor.locator("[data-blog-heart]")).toHaveCount(0);
 
   // Taking the article back closes its photos.
   const picture = `/blog/${handle}/images/${((await (await page.request.get(`/api/workspaces/${tenant}/blog/posts/${article}/album`)).json()) as { photos: { fileId: string }[] }).photos[0].fileId}`;

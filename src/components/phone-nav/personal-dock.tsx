@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useFailure } from "@/hooks/use-failure";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { PlusIcon } from "@/lib/phone-icons";
 import { useTranslations } from "next-intl";
@@ -25,10 +26,12 @@ export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?:
   const t = useTranslations("ComponentsAppShell");
   const pathname = usePathname(), user = userKey(name);
   const [saved, setSaved] = useState<string[] | null>(null);
+  // What the server holds: a save that fails puts this order back.
+  const stored = useRef<string[] | null>(null), failure = useFailure();
   useEffect(() => {
     let live = true;
     // Signed-out visitors have no profile: the read is refused and the defaults stay.
-    void fetch("/api/account/home-prefs", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)).then((prefs: { favorites: string[] | null } | null) => { if (live && prefs) setSaved(prefs.favorites); }).catch(() => undefined);
+    void fetch("/api/account/home-prefs", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)).then((prefs: { favorites: string[] | null } | null) => { if (live && prefs) { stored.current = prefs.favorites; setSaved(prefs.favorites); } }).catch(() => undefined);
     return () => { live = false; };
   }, []);
   const pinned = saved ?? [...defaultPersonalFavorites];
@@ -40,7 +43,12 @@ export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?:
   useEffect(() => { if (tool && !tool.offGrid) writeLastTool(user, "personal", tool.id); }, [user, tool]);
   const change = (ids: string[]) => {
     setSaved(ids);
-    void fetch("/api/account/home-prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids }) }).catch(() => undefined);
+    void fetch("/api/account/home-prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids }) })
+      .then((response) => response.ok, () => false).then((ok) => {
+        if (ok) { stored.current = ids; return; }
+        setSaved(stored.current);
+        failure("pins", () => change(ids));
+      });
   };
   return <PhoneAppDock mode="personal" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
     create={create.length ? <PhoneCreateMenu groups={create} suggested={suggested} personal trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /><GlassRim /></button>} /> : null} />;

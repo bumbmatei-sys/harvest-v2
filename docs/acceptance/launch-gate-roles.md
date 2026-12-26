@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 991 |
-| Role matrix | 871 |
-| Not covered by ministry roles | 120 |
+| Explicit API methods | 1024 |
+| Role matrix | 879 |
+| Not covered by ministry roles | 145 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -293,7 +293,15 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/feeds/communities/[file]` | GET | — |
 | `/api/feeds/social/[file]` | GET | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
+| `/api/files/scan-answer` | POST | — |
 | `/api/health` | GET | — |
+| `/api/help/issues` | GET | — |
+| `/api/help/issues/[issueId]/me-too` | PUT, DELETE | — |
+| `/api/help/news` | GET | — |
+| `/api/help/pictures/[pictureId]` | GET | — |
+| `/api/help/reports` | GET, POST | — |
+| `/api/help/reports/[reportId]` | GET, POST | — |
+| `/api/help/reports/[reportId]/pictures` | POST | — |
 | `/api/integrations/ads/webhook/[provider]` | POST | — |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | — |
 | `/api/integrations/social/posting-media/[token]` | GET, HEAD | — |
@@ -322,6 +330,11 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/giving/ministries/[tenantId]/standing` | POST | — |
 | `/api/platform/giving/reports` | GET | — |
 | `/api/platform/giving/reports/[id]/resolve` | POST | — |
+| `/api/platform/help/messages/[messageId]` | DELETE | — |
+| `/api/platform/help/pictures/[pictureId]` | GET, DELETE | — |
+| `/api/platform/help/published` | GET, PUT | — |
+| `/api/platform/help/reports` | GET | — |
+| `/api/platform/help/reports/[reportId]` | GET, POST | — |
 | `/api/platform/inquiries/[inquiryId]/resolution` | PUT | — |
 | `/api/platform/inquiries/reports` | GET | — |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | — |
@@ -329,6 +342,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/reading-plans` | GET | — |
 | `/api/platform/reading-plans/[planId]/decision` | POST | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
+| `/api/public/blog/[handle]/[slug]/heart` | PUT, DELETE | — |
 | `/api/public/churches` | GET | — |
 | `/api/public/churches/[tenantId]` | GET | — |
 | `/api/public/churches/map` | POST | — |
@@ -348,6 +362,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/reading-plans` | GET | — |
 | `/api/reading-plans/[planId]` | GET | — |
 | `/api/reading-plans/[planId]/cover` | GET | — |
+| `/api/trips/[ministryId]/[campaignId]/photos` | GET, POST | — |
+| `/api/trips/[ministryId]/[campaignId]/photos/[photoId]` | GET, DELETE | — |
 | `/api/vitals` | POST | — |
 | `/api/workspace-invitations/accept` | POST | — |
 | `/api/workspace-invitations/decline` | POST | — |
@@ -375,6 +391,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/destinations` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/slug` | GET | GET |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/state` | POST | POST |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]/team-photos` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]/team-photos/[photoId]` | GET, DELETE | GET, DELETE |
 | `/api/workspaces/[tenantId]/campaigns` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/archive` | POST | POST |
@@ -440,6 +458,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/church-referrals/[referralId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/church-referrals/liaisons` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/church-referrals/notices` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/closing` | GET, POST, DELETE | GET, POST, DELETE |
+| `/api/workspaces/[tenantId]/closing/events/[eventId]` | POST | POST |
 | `/api/workspaces/[tenantId]/communities` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/communities/[communityId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/communities/[communityId]/applications` | GET | GET |
@@ -851,7 +871,15 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/feeds/communities/[file]` | GET | Private calendar addressed by a revocable bearer token |
 | `/api/feeds/social/[file]` | GET | Public feed file |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
+| `/api/files/scan-answer` | POST | Signed virus scanner answer, checked over the exact body |
 | `/api/health` | GET | Public, no sign-in: answers only whether the app reaches its database |
+| `/api/help/issues` | GET | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/issues/[issueId]/me-too` | PUT, DELETE | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/news` | GET | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/pictures/[pictureId]` | GET | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/reports` | GET, POST | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/reports/[reportId]` | GET, POST | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/help/reports/[reportId]/pictures` | POST | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
 | `/api/integrations/ads/webhook/[provider]` | POST | Signed provider callback |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | Published image visibility |
 | `/api/integrations/social/posting-media/[token]` | GET, HEAD | Signed provider media URL |
@@ -868,6 +896,11 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/churches/[tenantId]/decision` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/[tenantId]/verification` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/queue` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/help/messages/[messageId]` | DELETE | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/pictures/[pictureId]` | GET, DELETE | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/published` | GET, PUT | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/reports` | GET | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/reports/[reportId]` | GET, POST | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
 | `/api/platform/inquiries/[inquiryId]/resolution` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/inquiries/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | Platform staff and platform-scoped authorization |
@@ -886,6 +919,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/giving/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans/[planId]/decision` | POST | Platform staff and platform-scoped authorization |
+| `/api/public/blog/[handle]/[slug]/heart` | PUT, DELETE | Any signed-in reader's own heart on a published article; no ministry role applies. [Integration cases](../../tests/integration/blog-hearts.test.ts) |
 | `/api/public/churches` | GET | Public publication or intake contract |
 | `/api/public/churches/[tenantId]` | GET | Public publication or intake contract |
 | `/api/public/churches/map` | POST | Public publication or intake contract |
@@ -905,6 +939,8 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/reading-plans` | GET | Public approved reading plans; no session. [Integration cases](../../tests/integration/reading-plans.test.ts) |
 | `/api/reading-plans/[planId]` | GET | Public approved reading plan; no session. [Integration cases](../../tests/integration/reading-plans.test.ts) |
 | `/api/reading-plans/[planId]/cover` | GET | A redirect to the approved cover; no session. With `draft=1`, the ministry's and Harvest staff only. [Integration cases](../../tests/integration/reading-plans.test.ts) |
+| `/api/trips/[ministryId]/[campaignId]/photos` | GET, POST | Only a person on that trip's team, and only their own photos. [Integration cases](../../tests/integration/blog-team.test.ts) |
+| `/api/trips/[ministryId]/[campaignId]/photos/[photoId]` | GET, DELETE | Only a person on that trip's team, and only their own photos. [Integration cases](../../tests/integration/blog-team.test.ts) |
 | `/api/vitals` | POST | Anonymous speed reports (route pattern, device class, app version); off unless HARVEST_WEB_VITALS=enabled, same-origin rule and 8 kB limit |
 | `/api/workspace-invitations/accept` | POST | Recipient-bound invitation token |
 | `/api/workspace-invitations/decline` | POST | Recipient-bound invitation token |
