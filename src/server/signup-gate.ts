@@ -1,9 +1,6 @@
-import "server-only";
 import { sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { communitiesEnabled } from "./communities-mode";
-import { getPublicCommunity } from "./community-joining";
-import { readInvitationFlow } from "./connect-invitations";
 import { signupByInvitation } from "./signup-switch";
 
 /**
@@ -27,11 +24,15 @@ export async function linkMaySignUp(db: Database, headers: Headers | undefined) 
   if (!headers) return false;
   const slug = /^\/communities\/([a-z0-9][a-z0-9-]{1,46}[a-z0-9])(?:\?qr=(?:[a-f0-9]{32}|[0-9A-HJKMNP-TV-Z]{12}))?$/.exec(headers.get(signInLinkHeader) ?? "")?.[1];
   if (slug && communitiesEnabled()) {
+    // Loaded here: both reach server-only modules, and sign-in itself is also loaded outside the server.
+    const { getPublicCommunity } = await import("./community-joining");
     const community = await getPublicCommunity(db, slug).catch(() => null);
     if (community && (community.allowOpen || community.allowApply)) return true;
   }
   const flow = /(?:^|;\s*)harvest_connect_flow=([^;]+)/.exec(headers.get("cookie") ?? "")?.[1];
-  return flow ? Boolean(await readInvitationFlow(db, flow).catch(() => null)) : false;
+  if (!flow) return false;
+  const { readInvitationFlow } = await import("./connect-invitations");
+  return Boolean(await readInvitationFlow(db, flow).catch(() => null));
 }
 
 /** Where no mail goes out, wait about as long as sending takes, so the answer's timing tells little. */
