@@ -37,16 +37,23 @@ export function makeAuth(db: Database, config: {
   }
   const otpKey = authOtpKey(config.secret), limits = config.limits ?? signInLimits();
   const otpBehavior = authOtpHooks(db);
-  /** One row for each code mail that really went out, kept a day: the daily total is counted from these, not from requests. */
-  const countMail = async () => {
-    if (limits.mailsPerDay === null) return;
-    const now = Date.now();
-    await db.execute(sql`delete from rate_limits where key like ${`${mailKey}%`} and last_request <= ${now - dayMs}`);
-    await db.execute(sql`insert into rate_limits (id, key, count, last_request) values (${randomUUID()}, ${mailKey + randomUUID()}, 1, ${now})`);
-    const { rows: [day] } = await db.execute<{ total: number }>(sql`select count(*)::int as total from rate_limits where key like ${`${mailKey}%`}`);
+  /** A place in the day's total, taken in one locked step before sending. One row a mail, kept a day. No id when the total is full. */
+  const takeMail = async (total: number) => db.transaction(async (tx) => {
+    const now = Date.now(), id = randomUUID();
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${mailKey}, 0))`);
+    await tx.execute(sql`delete from rate_limits where key like ${`${mailKey}%`} and last_request <= ${now - dayMs}`);
+    const { rows: [day] } = await tx.execute<{ total: number; oldest: string | number | null }>(sql`
+      select count(*)::int as total, min(last_request) as oldest from rate_limits where key like ${`${mailKey}%`}`);
+    if (day.total >= total) return { id: null, retryAt: Number(day.oldest ?? now) + dayMs };
+    await tx.execute(sql`insert into rate_limits (id, key, count, last_request) values (${id}, ${mailKey + id}, 1, ${now})`);
     // Said once, as the day reaches half of its total: the same kind of line the background jobs raise.
-    if (day.total === Math.ceil(limits.mailsPerDay / 2)) console.error(JSON.stringify({ event: "sign_in_mail_alert", reason: "half_of_daily_total" }));
-  };
+    if (day.total + 1 === Math.ceil(total / 2)) console.error(JSON.stringify({ event: "sign_in_mail_alert", reason: "half_of_daily_total" }));
+    return { id, retryAt: 0 };
+  });
+  /** Nothing was sent, so the place is free again. */
+  const giveBack = async (id: string | null) => { if (id) await db.execute(sql`delete from rate_limits where id = ${id}`); };
+  /** The place this request holds, by its endpoint context. */
+  const held = new WeakMap<object, string>();
   const auth = betterAuth({
     appName: "Harvest", secret: config.secret, baseURL: config.baseURL, trustedOrigins: config.trustedOrigins,
     database: drizzleAdapter(db, { provider: "pg", schema: authSchema, transaction: true }),
@@ -80,14 +87,14 @@ export function makeAuth(db: Database, config: {
       if (!parsed.success) throw new APIError("BAD_REQUEST", { message: message("Errors.enterAValidEmailAddress") });
       const email = parsed.data.toLowerCase();
       const reservation = randomUUID();
+      if (limits.mailOff) throw new APIError("TOO_MANY_REQUESTS", { message: message("Errors.somethingWentWrongPleaseTryAgain"), code: "MAIL_OFF" });
       // The day's total, for everyone: at the limit no code is sent until the oldest counted mail is a day old. Signed-in people are not touched.
+      let place: string | null = null;
       if (limits.mailsPerDay !== null) {
-        const since = Date.now() - dayMs;
-        const { rows: [day] } = await db.execute<{ total: number; oldest: string | number | null }>(sql`
-          with sent as (select last_request as at from rate_limits where key like ${`${mailKey}%`} and last_request > ${since})
-          select (select count(*)::int from sent) as total,
-            (select at from sent order by at offset greatest((select count(*) from sent) - ${limits.mailsPerDay}, 0) limit 1) as oldest`);
-        if (day.total >= limits.mailsPerDay) throw new APIError("TOO_MANY_REQUESTS", { message: message("Errors.somethingWentWrongPleaseTryAgain"), code: "MAIL_TOTAL", retryAt: new Date(Number(day.oldest ?? Date.now()) + dayMs).toISOString() });
+        const taken = await takeMail(limits.mailsPerDay);
+        if (!taken.id) throw new APIError("TOO_MANY_REQUESTS", { message: message("Errors.somethingWentWrongPleaseTryAgain"), code: "MAIL_TOTAL", retryAt: new Date(taken.retryAt || Date.now() + dayMs).toISOString() });
+        place = taken.id;
+        held.set(ctx.context, place);
       }
       // The row conflict serializes cooldown and rolling issuance checks across instances.
       const result = await db.execute(sql`
@@ -103,6 +110,7 @@ export function makeAuth(db: Database, config: {
             where t > now() - interval '24 hours') < ${otpPolicy.codesPerDay}
         returning sent_at`);
       if (!result.rowCount) {
+        await giveBack(place);
         // When the next code may be asked for: after the cooldown, or when the hour's or day's oldest counted code is old enough.
         const { rows: [next] } = await db.execute<{ wait: number }>(sql`
           select greatest(1, ceil(extract(epoch from greatest(
@@ -116,6 +124,7 @@ export function makeAuth(db: Database, config: {
       ctx.context.runInBackgroundOrAwait = async (promise) => {
         try { await promise; }
         catch (error) {
+          await giveBack(place);
           await db.transaction(async (tx) => {
             // A late failure must not release or delete a newer send's reservation/code.
             const released = await tx.execute(sql`
@@ -145,14 +154,16 @@ export function makeAuth(db: Database, config: {
         if (type !== "sign-in") throw new APIError("BAD_REQUEST", { message: message("Errors.onlySignInCodesAreSupported") });
         await otpBehavior.deliver({ email, type }, async () => {
           // Sign-up by invitation: an address without an account or invitation gets no mail, and the same answer as any other.
-          if (!(await maySignUp(db, email.toLowerCase())) && !(await linkMaySignUp(db, getCurrentAuthEndpointContext().headers))) return likeSending();
+          if (!(await maySignUp(db, email.toLowerCase())) && !(await linkMaySignUp(db, getCurrentAuthEndpointContext().headers))) {
+            await giveBack(held.get(getCurrentAuthEndpointContext().context) ?? null);
+            return likeSending();
+          }
           const [user] = await db.select({ locale: users.locale }).from(users).where(eq(users.email, email)).limit(1);
           const context = getCurrentAuthEndpointContext();
           const locale = resolveLocale(user?.locale, context.getCookie?.("locale"), context.headers?.get("accept-language"));
           if (config.stagingRealSignInMail) await sendSignInCode(email, otp, locale, config.mail, config.stagingRealSignInMail);
           else if (config.mail) await sendSignInCode(email, otp, locale, config.mail);
           else await sendSignInCode(email, otp, locale);
-          await countMail();
         });
       },
     })],

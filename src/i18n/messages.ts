@@ -18,6 +18,7 @@ export function errorMessage(error: { message?: string; code?: string } | string
   if (typeof error === "object" && error) {
     if (error.code === "INVALID_OTP") return message("Errors.invalidCode", undefined, locale);
     if (error.code === "OTP_EXPIRED") return message("Errors.expiredCode", undefined, locale);
+    if (error.code === "TOO_MANY_ATTEMPTS") return message("Errors.codeNoLongerWorks", undefined, locale);
   }
   return message(fallback, undefined, locale);
 }

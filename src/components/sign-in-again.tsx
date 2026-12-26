@@ -11,6 +11,7 @@ import { useSignInLimit } from "@/components/sign-in/use-sign-in-limit";
 import { authClient } from "@/lib/auth-client";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { RESEND_SECONDS } from "@/lib/resend-seconds";
+import { requestError } from "@/i18n/errors";
 import { backAgain, hostSignInAgain, isSamePerson, setPagePerson, signInAgain, signInNeeded, watchSignInNeeded, whoIsSignedIn } from "@/lib/session-held";
 import "@/components/sign-in/sign-in-steps.css";
 
@@ -62,6 +63,8 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
   const [sent, setSent] = useState(false), [code, setCode] = useState(""), [busy, setBusy] = useState(false), [problem, setProblem] = useState<"send" | "wait" | "code" | "other" | "limit" | null>(null);
   // When a new code may be asked for, and the clock that counts down to it.
   const [resendAt, setResendAt] = useState(0), [now, setNow] = useState(() => Date.now()), codeField = useRef<HTMLInputElement>(null);
+  // A new code was refused for now: one already in the inbox can still be typed.
+  const [fromInbox, setFromInbox] = useState(false);
   const view = useVisualViewport(open), wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const answer = useRef<((back: boolean) => void) | null>(null), typing = useRef<HTMLElement | null>(null), place = useRef<Range | null>(null);
   const needed = useSyncExternalStore(watchSignInNeeded, signInNeeded, () => false);
@@ -81,7 +84,7 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
   useEffect(() => {
     hostSignInAgain((known) => new Promise<boolean>((done) => {
       answer.current = done;
-      setEmail(known ?? ""); setSent(false); setCode(""); setBusy(false); setProblem(null); setOpen(true);
+      setEmail(known ?? ""); setSent(false); setFromInbox(false); setCode(""); setBusy(false); setProblem(null); setOpen(true);
     }));
     return () => hostSignInAgain(null);
   }, []);
@@ -116,10 +119,10 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
     const early = result?.error?.status === 429 && ((result.error as { retryAfter?: number }).retryAfter ?? 60) <= 60;
     // A longer limit (this address, this network, today's mail) is said with how long to wait, as the sign-in page says it.
     const refused = !early && result?.error ? limit(result.error) : null;
-    if (refused) { setLimited(refused); setProblem("limit"); return; }
+    if (refused) { setLimited(refused); setProblem("limit"); if (!sent) { setSent(true); setFromInbox(true); setCode(""); } setNow(Date.now()); setResendAt(Date.now() + RESEND_SECONDS * 1000); return; }
     if (!result || (result.error && !early)) { setProblem("send"); return; }
     if (early) setProblem("wait");
-    setSent(true); setCode(""); setNow(Date.now()); setResendAt(Date.now() + RESEND_SECONDS * 1000);
+    setSent(true); setFromInbox(false); setCode(""); setNow(Date.now()); setResendAt(Date.now() + RESEND_SECONDS * 1000);
   }
   async function verify(digits: string) {
     setBusy(true); setProblem(null);
@@ -127,7 +130,10 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
     setBusy(false);
     const refused = result?.error ? limit(result.error) : null;
     if (refused) { setLimited(refused); setProblem("limit"); setCode(""); return; }
-    if (!result || result.error) { setProblem("code"); setCode(""); return; }
+    if (!result || result.error) {
+      if (result?.error?.code === "TOO_MANY_ATTEMPTS") { setLimited(requestError(result.error)); setProblem("limit"); } else setProblem("code");
+      setCode(""); return;
+    }
     // Someone else's account: nothing of this page is sent in their name.
     if (!isSamePerson(result.data.user.id)) { setProblem("other"); setSent(false); return; }
     close(true);
@@ -145,7 +151,7 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
         if (at && field.contains(at.startContainer)) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(at); }
       }}>
       <AlertDialogHeader className="sm:place-items-center! sm:text-center!"><AlertDialogTitle>{t("title")}</AlertDialogTitle>
-        <AlertDialogDescription>{sent ? t("sentTo", { email }) : t(email ? "stays" : "notKnown")}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogDescription>{sent ? (fromInbox ? steps.rich("fromInbox", { email, b: (chunks) => <b>{chunks}</b> }) : t("sentTo", { email })) : t(email ? "stays" : "notKnown")}</AlertDialogDescription></AlertDialogHeader>
       {problem && <Alert variant="destructive" role="alert"><AlertDescription>{problem === "limit" ? limited : t(problem === "send" ? "couldNotSend" : problem === "wait" ? "waitMinute" : problem === "code" ? "wrongCode" : "otherAccount")}</AlertDescription></Alert>}
       {sent && <div>
         <InputOTP ref={codeField} inputMode="numeric" autoComplete="one-time-code" pattern={REGEXP_ONLY_DIGITS} maxLength={6} autoFocus disabled={busy} value={code} aria-label={t("code")} aria-invalid={problem === "code"}

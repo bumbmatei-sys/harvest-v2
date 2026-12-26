@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../../src/db/schema";
 import { testDatabase } from "../database";
+import { requestError } from "../../src/i18n/errors";
 import { makeAuth, otpPolicy, signInLimits } from "../../src/server/auth";
 import { GET as getAuthRoute, POST as postAuthRoute } from "../../src/app/api/auth/[...all]/route";
 const mocks = vi.hoisted(() => ({ send: vi.fn() }));
@@ -322,6 +323,33 @@ describe("Better Auth email code against PostgreSQL; Resend is always mocked", (
     expect(mocks.send).toHaveBeenCalledTimes(1);
     await expect(ask("later@example.test")).rejects.toMatchObject({ body: { code: "MAIL_TOTAL" } });
   }, 30_000);
+  it("takes a place in the day's total before sending, gives it back when nothing went out, and can be switched off", async () => {
+    const small = makeAuth(fixture.db, { secret, baseURL, limits: { ...roomy, mailsPerDay: 3 } }), alert = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ask = (n: number) => small.api.sendVerificationOTP({ body: { email: `together${n}@example.test`, type: "sign-in" } });
+    try {
+      await Promise.allSettled(Array.from({ length: 20 }, (_, n) => ask(n)));
+      expect(mocks.send).toHaveBeenCalledTimes(3);
+      await fixture.admin.query("delete from rate_limits");
+      mocks.send.mockResolvedValueOnce({ data: null, error: { name: "application_error", message: "down" } });
+      await expect(ask(100)).rejects.toBeTruthy();
+      expect((await fixture.admin.query("select * from rate_limits where key like 'sign-in-mail:%'")).rowCount).toBe(0);
+    } finally { alert.mockRestore(); }
+    mocks.send.mockClear();
+    for (const limits of [{ ...roomy, mailsPerDay: 0 }, { ...roomy, mailOff: true }]) {
+      const off = makeAuth(fixture.db, { secret, baseURL, limits });
+      await expect(off.api.sendVerificationOTP({ body: { email: "nobody@example.test", type: "sign-in" } })).rejects.toMatchObject({ status: "TOO_MANY_REQUESTS" });
+    }
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(signInLimits({ HARVEST_SIGNIN_MAILS_PER_DAY: "0" }).mailsPerDay).toBe(0);
+    expect(signInLimits({ HARVEST_SIGNIN_MAIL: "OFF" }).mailOff).toBe(true);
+  }, 30_000);
+  it("says a code no longer works after too many wrong tries, and only then", async () => {
+    const code = await sendCode("tries@example.test"), wrong = code === "000000" ? "000001" : "000000";
+    const answers: unknown[] = [];
+    for (let i = 0; i <= otpPolicy.attempts; i++) answers.push((await (await request("/sign-in/email-otp", { email: "tries@example.test", otp: wrong })).json() as { code: string }).code);
+    expect(answers).toEqual([...Array<string>(otpPolicy.attempts).fill("INVALID_OTP"), "TOO_MANY_ATTEMPTS"]);
+    expect(requestError({ code: "TOO_MANY_ATTEMPTS" })).toBe("This code no longer works. Ask for a new one.");
+  });
   it("persists HTTP rate limits across auth instances", async () => {
     const statuses: number[] = [];
     for (let i = 0; i <= signInLimits().sendPerMinute; i++) statuses.push((await request("/email-otp/send-verification-otp", { email: `rate${i}@example.test`, type: "sign-in" })).status);
