@@ -66,7 +66,8 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   });
   function change(next: { name?: string; locale?: string; city?: string }, immediate = false) {
     typed.current = { ...typed.current, ...next };
-    if (mode !== "profile" || !typed.current.name.trim()) return;
+    // An empty name is never sent (the stored one stays), and it holds nothing else back.
+    if (mode !== "profile") return;
     auto.schedule(true);
     if (immediate) auto.flush();
   }
@@ -79,6 +80,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
     auto.schedule(true);
     auto.flush();
   }
+  const nameMissing = mode === "profile" && !name.trim();
   const welcome = `/account/welcome${from ? `?from=${encodeURIComponent(from)}` : ""}`;
   const values = () => ({ name: name.trim(), locale: locale === "auto" ? null : locale, cityRegion: city.trim() || null });
 
@@ -102,7 +104,8 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   return <form onSubmit={submit} className="space-y-5">
     {theirs && <SaveClash device theirs={both.map((key) => ({ label: labels[key], value: theirText(key) }))} onMine={() => choose("mine")} onTheirs={() => choose("theirs")} />}
     <Field><FieldLabel htmlFor="account-name">{t("name")}</FieldLabel>
-      <Input id="account-name" className="min-h-11" value={name} onChange={(e) => { setName(e.target.value); change({ name: e.target.value }); }} onBlur={auto.flush} maxLength={100} autoComplete="name" required disabled={!hydrated || busy} /></Field>
+      <Input id="account-name" className="min-h-11" value={name} onChange={(e) => { setName(e.target.value); change({ name: e.target.value }); }} onBlur={auto.flush} maxLength={100} autoComplete="name" required disabled={!hydrated || busy} aria-invalid={nameMissing} aria-describedby={nameMissing ? "account-name-missing" : undefined} />
+      {nameMissing && <p id="account-name-missing" role="alert" className="text-sm text-destructive">{t("nameMissing")}</p>}</Field>
     <Field><FieldLabel htmlFor="account-locale">{t("language")}</FieldLabel>
       <Select value={locale} onValueChange={(value) => { setLocale(value); change({ locale: value }, true); }} disabled={!hydrated || busy}>
         <SelectTrigger className="min-h-11" id="account-locale"><SelectValue /></SelectTrigger>
@@ -119,8 +122,8 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
         </label>)}
       </RadioGroup>
     </FormSection>}
-    <SignInAgainLine>{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>
-    {mode === "profile" ? !theirs && <SavedStatus state={auto.state} className="st-saved flex items-center gap-1.5 whitespace-nowrap" /> : <div className="flex flex-wrap gap-3">
+    {mode === "profile" ? error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : <SignInAgainLine>{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>}
+    {mode === "profile" ? !theirs && <SavedStatus state={nameMissing && auto.state !== "error" ? "incomplete" : auto.state} silent={nameMissing && auto.state !== "error"} className="st-saved flex items-center gap-1.5 whitespace-nowrap" /> : <div className="flex flex-wrap gap-3">
       <Button className="min-h-11" disabled={!hydrated || busy || !name.trim()}>{t(busy ? "saving" : "saveContinue")}</Button>
       <Button type="button" variant="outline" className="min-h-11" disabled={!hydrated || busy} onClick={() => void send("/api/account/onboarding", "POST", { action: "skip" }, welcome)}>{t("skip")}</Button>
     </div>}

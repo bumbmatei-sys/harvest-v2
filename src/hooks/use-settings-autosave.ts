@@ -37,8 +37,9 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean, signa
         try { ok = await quietly(() => saveRef.current(value, false, stop.signal)); } catch { ok = false; }
         // Given up for the newer value that left with the page: that one says how it went.
         if (stop.signal.aborted) ok = true;
-        unsent.current = ok ? null : { value };
-        if (!ok) break;
+        // A newer value waiting replaces a refused one: it is sent next, and only its answer counts.
+        unsent.current = ok || latest.current ? null : { value };
+        if (!ok && !latest.current) break;
       }
       running.current = false;
       if (mounted.current) setState(ok && !refused.current ? "saved" : "error");
@@ -73,7 +74,9 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean, signa
   useEffect(() => {
     const back = () => { if (unsent.current && !latest.current) latest.current = unsent.current; unsent.current = null; flush(); };
     window.addEventListener(signedInAgain, back);
-    return () => window.removeEventListener(signedInAgain, back);
+    // What could not be sent without a connection goes once it is back.
+    window.addEventListener("online", back);
+    return () => { window.removeEventListener(signedInAgain, back); window.removeEventListener("online", back); };
   }, [flush]);
   /** Saves anything waiting and resolves once nothing is in flight, for an action that must run after it. */
   const settle = useCallback(async () => { flush(); await current.current; }, [flush]);

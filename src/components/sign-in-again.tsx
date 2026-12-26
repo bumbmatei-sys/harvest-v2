@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -13,6 +13,7 @@ import { RESEND_SECONDS } from "@/lib/first-run";
 import { backAgain, hostSignInAgain, isSamePerson, setPagePerson, signInAgain, signInNeeded, watchSignInNeeded, whoIsSignedIn } from "@/lib/session-held";
 import "@/components/sign-in/sign-in-steps.css";
 
+const noWatch = () => () => {};
 // Set where a shell already shows the line for everything inside it, so it is said once.
 const SaidAbove = createContext(false);
 
@@ -21,12 +22,32 @@ export function SignInAgainArea({ children }: { children?: React.ReactNode }) {
   return <><SignInAgainLine /><SaidAbove.Provider value>{children}</SaidAbove.Provider></>;
 }
 
+type Lines = { add: (id: string, fallback: boolean) => () => void; watch: (listener: () => void) => () => void; chosen: () => string | undefined };
+const OneLine = createContext<Lines | null>(null);
+function lines(): Lines {
+  const mounted: { id: string; fallback: boolean }[] = [], listeners = new Set<() => void>();
+  const tell = () => listeners.forEach((listener) => listener());
+  return {
+    add(id, fallback) { const line = { id, fallback }; mounted.push(line); tell(); return () => { mounted.splice(mounted.indexOf(line), 1); tell(); }; },
+    watch(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    chosen: () => (mounted.find((line) => !line.fallback) ?? mounted[0])?.id,
+  };
+}
+
+/** A window with several places for the line says it once: by the first of them, and at its `fallback` place only when it has no other. */
+export function SignInAgainOnce({ children }: { children: React.ReactNode }) {
+  const [all] = useState(lines);
+  return <OneLine.Provider value={all}>{children}</OneLine.Provider>;
+}
+
 /** While a save waits for a sign-in, this line stands where the screen's own error would, with the way back. Otherwise the screen's own shows. */
-export function SignInAgainLine({ children }: { children?: React.ReactNode }) {
+export function SignInAgainLine({ children, fallback = false }: { children?: React.ReactNode; fallback?: boolean }) {
   const t = useTranslations("SignInAgain"), needed = useSyncExternalStore(watchSignInNeeded, signInNeeded, () => false);
-  const saidAbove = useContext(SaidAbove);
+  const saidAbove = useContext(SaidAbove), once = useContext(OneLine), id = useId();
+  useEffect(() => once?.add(id, fallback), [once, id, fallback]);
+  const mine = useSyncExternalStore(once?.watch ?? noWatch, () => !once || once.chosen() === id, () => true);
   if (!needed) return children ?? null;
-  if (saidAbove) return null;
+  if (saidAbove || !mine) return null;
   return <Alert variant="destructive" role="alert" data-sign-in-line=""><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{t("line")}
     <Button type="button" variant="outline" className="min-h-11 text-foreground" onClick={() => void signInAgain()}>{t("signIn")}</Button></AlertDescription></Alert>;
 }

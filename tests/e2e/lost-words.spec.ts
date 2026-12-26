@@ -401,3 +401,139 @@ test("A4: a profile or a new note written on one person's page never lands in an
   await expect(note).toHaveValue("Note typed by the first person");
   await elsewhere.close();
 });
+
+async function community(page: Page) {
+  const { email, tenant } = await ministry(page);
+  expect((await page.request.put("/api/account/profile", { headers, data: { name: "Pastor Daniel Brooks", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const slug = `held-${Date.now().toString(36)}`, endpoint = `/api/workspaces/${tenant}/communities`;
+  const made = await (await page.request.post(endpoint, { headers, data: { name: "Bible Study", slug } })).json();
+  const settings = await (await page.request.patch(`${endpoint}/${made.id}`, { headers, data: { version: made.version, visibility: "listed", allowOpen: true } })).json();
+  expect((await page.request.post(`${endpoint}/${made.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
+  return { email, slug };
+}
+const said = (page: Page, body: string) => page.locator("article").getByText(body, { exact: true });
+const sendButton = (page: Page) => page.getByRole("button", { name: "Send message", exact: true });
+
+for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
+  test(`A13: signed out, a community chat and its thread keep their words (${device})`, async ({ page }) => {
+    test.setTimeout(600_000);
+    await page.setViewportSize({ width, height: 844 });
+    const { email, slug } = await community(page);
+    await page.goto(`/communities/${slug}/chat`, { timeout: 180_000 });
+    if (width < 1024) await page.getByRole("navigation", { name: "Channels" }).getByRole("button", { name: /^General/ }).click();
+    const field = page.getByRole("textbox", { name: "Write a message" });
+    await field.fill("Good morning, everyone.");
+    await sendButton(page).click();
+    await expect(said(page, "Good morning, everyone.")).toBeVisible({ timeout: 180_000 });
+    await field.fill("Words for the channel");
+    await page.context().clearCookies();
+    // The next refresh is refused: the chat and the words stay, and the line stands at the field.
+    await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+    await expect(field).toHaveValue("Words for the channel");
+    await expect(said(page, "Good morning, everyone.")).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await sendButton(page).click();
+    await signInThere(page, email);
+    await expect(window_(page)).toBeHidden();
+    await expect(said(page, "Words for the channel")).toBeVisible();
+    await expect(line(page)).toHaveCount(0);
+    await expect(field).toHaveValue("");
+
+    const morning = page.locator("article").filter({ hasText: "Good morning, everyone." });
+    if (width < 1024) await morning.getByRole("button", { name: "Message actions" }).click();
+    await morning.getByRole("button", { name: "Reply", exact: true }).click();
+    const reply = page.getByRole("textbox", { name: "Reply", exact: true });
+    await reply.fill("Words for the thread");
+    await page.context().clearCookies();
+    await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+    await expect(reply).toHaveValue("Words for the thread");
+    await sendButton(page).last().click();
+    await signInThere(page, email);
+    await expect(window_(page)).toBeHidden();
+    await expect(said(page, "Words for the thread")).toBeVisible();
+    await expect(reply).toHaveValue("");
+    // Sent once each.
+    await page.waitForTimeout(6_000);
+    await expect(said(page, "Words for the thread")).toHaveCount(1);
+  });
+
+  test(`A13: signed out, a private message keeps its words (${device})`, async ({ page, browser }) => {
+    test.setTimeout(600_000);
+    const { email, slug } = await community(page);
+    const elsewhere = await browser.newContext({ baseURL: origin });
+    const ruth = await elsewhere.newPage();
+    await signIn(ruth);
+    expect((await ruth.request.put("/api/account/profile", { headers, data: { name: "Ruth Adams", locale: null, cityRegion: null } })).ok()).toBe(true);
+    await ruth.goto(`/communities/${slug}`, { timeout: 180_000 });
+    await ruth.getByRole("button", { name: "Join", exact: true }).click();
+    const joining = ruth.getByRole("dialog", { name: /^Join / });
+    await joining.getByLabel("I confirm I am 18 or older").click();
+    await joining.getByRole("button", { name: "Join", exact: true }).click();
+    await expect(joining).toBeHidden();
+    await elsewhere.close();
+
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.goto(`/communities/${slug}/messages`, { timeout: 180_000 });
+    await page.getByRole("button", { name: "New message", exact: true }).click();
+    const compose = page.getByRole("dialog", { name: "New message" });
+    await compose.getByRole("textbox", { name: "Search people" }).fill("Ruth");
+    await compose.getByRole("button", { name: "Ruth Adams", exact: true }).click();
+    await compose.getByRole("textbox", { name: "Write to Ruth Adams" }).fill("Welcome, Ruth.");
+    await compose.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(said(page, "Welcome, Ruth.")).toBeVisible({ timeout: 180_000 });
+    await page.setViewportSize({ width, height: 844 });
+    const field = page.getByRole("textbox", { name: "Message", exact: true });
+    await field.fill("Words for Ruth");
+    await page.context().clearCookies();
+    await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+    await expect(field).toHaveValue("Words for Ruth");
+    await expect(said(page, "Welcome, Ruth.")).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await sendButton(page).click();
+    await signInThere(page, email);
+    await expect(window_(page)).toBeHidden();
+    await expect(said(page, "Words for Ruth")).toBeVisible();
+    await expect(line(page)).toHaveCount(0);
+    await page.waitForTimeout(6_000);
+    await expect(said(page, "Words for Ruth")).toHaveCount(1);
+  });
+}
+
+for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
+  test(`A13: Settings says a missing name, says a sign-out once, and saves when back online (${device})`, async ({ page }) => {
+    test.setTimeout(600_000);
+    await page.setViewportSize({ width, height: 844 });
+    const { email } = await ministry(page);
+    expect((await page.request.put("/api/account/profile", { headers, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+    const profile = async () => JSON.stringify(await (await page.request.get("/api/account/profile")).json());
+    await page.goto("/profile?settings=profile", { timeout: 180_000 });
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    const name = settings.getByLabel("Display name");
+    await expect(name).toHaveValue("Paul Grant", { timeout: 180_000 });
+    await name.fill("");
+    await settings.getByLabel("Bio").fill("Serves at Hill Church");
+    await expect.poll(profile).toContain("Serves at Hill Church");
+    expect(await profile()).toContain("Paul Grant");
+    await expect(settings.getByText("Add your name. It is not saved empty.")).toBeVisible();
+    await expect(settings.getByText("Changes saved")).toHaveCount(0);
+    await name.fill("Paul Grant");
+    await expect(settings.getByText("Changes saved")).toBeVisible();
+
+    await page.context().setOffline(true);
+    await settings.getByLabel("City").fill("Written offline");
+    await expect(settings.getByText("Changes not saved. Try again.")).toBeVisible();
+    await page.context().setOffline(false);
+    await expect.poll(profile).toContain("Written offline");
+    await expect(settings.getByText("Changes saved")).toBeVisible();
+
+    await page.context().clearCookies();
+    await settings.getByLabel("Country").fill("Written signed out");
+    await expect(line(page)).toHaveCount(1);
+    await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+    await expect(settings.getByText("Changes not saved. Try again.")).toHaveCount(0);
+    await line(page).getByRole("button", { name: "Sign in" }).click();
+    await signInThere(page, email);
+    await expect(window_(page)).toBeHidden();
+    await expect.poll(profile).toContain("Written signed out");
+  });
+}

@@ -2,6 +2,9 @@
 "use client";
 
 import { LeaveGuard } from "@/components/leave-guard";
+import { SignInAgainLine } from "@/components/sign-in-again";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
+import { heldPoll, heldRead, signInNeeded } from "@/lib/session-held";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -64,14 +67,14 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
   const latestSeq = useRef(0n);
   const retryUntil = useRef(0);
   const sendable = conversation.canSend && !blocked;
-  const markSupport = useCallback((upTo: string) => chatRequest(`/api/communities/${slug}/chat/support`, "PATCH", { action: "read", id: conversation.id, upTo }), [slug, conversation.id]);
+  const markSupport = useCallback((upTo: string) => chatRequest(`/api/communities/${slug}/chat/support`, "PATCH", { action: "read", id: conversation.id, upTo }, true), [slug, conversation.id]);
 
   const refresh = usePolling({
     resource: endpoint,
     mode: "active",
     poll: async signal => {
       const since = cursor.current;
-      const response = await fetch(`${endpoint}/messages${since === null ? "" : `?since=${since}`}`, {
+      const response = await heldPoll(`${endpoint}/messages${since === null ? "" : `?since=${since}`}`, {
         cache: "no-store", signal, headers: tag.current ? { "If-None-Match": tag.current } : undefined,
       });
       if (!response.ok) return response;
@@ -93,11 +96,15 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
     onStop: setDenied,
   });
 
+  useSignedInAgain(() => { setError(""); refresh(); });
+
   const visible = useMemo(() => messages.filter(item => history?.before == null || BigInt(item.seq) >= BigInt(history.before)), [messages, history]);
   const latestLoaded = messages.reduce<DmMessage | undefined>((latest, item) =>
     item.deletedAt || latest && BigInt(item.seq) <= BigInt(latest.seq) ? latest : item, undefined);
 
   const reportFailure = (status: number, outcome: unknown, headers?: Headers) => {
+    // The line at the field already says it.
+    if (status === 401 && signInNeeded()) return setError("");
     const failure = dmFailure(status, outcome);
     if (failure === "slow") {
       const delay = retryAfterDelay(headers?.get("Retry-After") ?? null) || 10_000;
@@ -111,7 +118,7 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
     setPaging(true);
     setError("");
     try {
-      const response = await fetch(`${endpoint}/messages?before=${history.before}`, { cache: "no-store" });
+      const response = await heldRead(`${endpoint}/messages?before=${history.before}`, { cache: "no-store" });
       if (!response.ok) return reportFailure(response.status, undefined, response.headers);
       const page: DmPage = await response.json();
       setMessages(current => mergeDmMessages(current, page.events));
@@ -175,6 +182,7 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
         <Bubble align="end" variant="tinted"><BubbleContent>{pending.text}</BubbleContent>
           <span className="self-end text-xs text-muted-foreground">{t("sending")}</span></Bubble></MessageScrollerItem>}
     </MessageList>
+    <SignInAgainLine />
     {inlineError}
     {blocked ? <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
         <p className="text-sm text-muted-foreground">{t("youBlocked", { name })}</p>

@@ -1,5 +1,8 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chats-view.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+
+import { heldPoll } from "@/lib/session-held";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
 import { LeaveGuard } from "@/components/leave-guard";
 import { DockCreate } from "@/components/communities/phone/dock-create";
 
@@ -97,7 +100,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
     onProfile={person => { const member = members.find(entry => entry.userId === person.id); setProfileMessage(true); setProfile({ userId: person.id, name: person.name, role: person.role, joinedAt: member?.joinedAt }); }} />;
 
   async function loadList(signal?: AbortSignal) {
-    const response = await fetch(base, { signal, cache: "no-store" });
+    const response = await heldPoll(base, { signal, cache: "no-store" });
     if (response.ok) {
       const result: DmListData & { outcome: string } = await response.json();
       if (!signal?.aborted && result.outcome === "ok") setData(result);
@@ -105,6 +108,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
     return response;
   }
   const refreshList = usePolling({ resource: base, mode: "rail", poll: signal => loadList(signal), onStop: setStopped });
+  useSignedInAgain(refreshList);
 
   function select(id: string) {
     setSelected(id);

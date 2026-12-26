@@ -73,7 +73,7 @@ export function useAccountProfile() {
   const change = useCallback((patch: Partial<Editable>, immediate = false) => {
     if (!latest.current) return;
     show(patch);
-    if (!latest.current.name.trim()) return;
+    // An empty name is never sent (the stored one stays), and it holds nothing else back.
     auto.schedule(true);
     if (immediate) auto.flush();
   }, [auto, show]);
@@ -87,5 +87,8 @@ export function useAccountProfile() {
     auto.schedule(true);
     auto.flush();
   }, [auto, show, theirs]);
-  return { state, change, flush: auto.flush, saving: auto.state, clash: theirs ? { choose, ...theirs } : null, retry: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
+  // Never a tick while the name on the screen is not the one stored.
+  const nameMissing = state.status === "ready" && !state.profile.name.trim();
+  const saving = nameMissing && auto.state !== "error" ? "incomplete" as const : auto.state;
+  return { state, change, flush: auto.flush, saving, nameMissing, clash: theirs ? { choose, ...theirs } : null, retry: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
 }
