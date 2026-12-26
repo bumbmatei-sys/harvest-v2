@@ -45,7 +45,7 @@ beforeAll(async () => {
 afterAll(async () => { await fixture?.close(); });
 
 describe("campaign wizard database shape", () => {
-  it("forces RLS, grants no delete or whole-table update, and limits the wizard SECURITY DEFINER to accepting an invitation", async () => {
+  it("forces RLS, grants no delete or whole-table update, and limits the wizard SECURITY DEFINER to accepting and previewing an invitation", async () => {
     const rls = await fixture.admin.query("select relname, relrowsecurity, relforcerowsecurity from pg_class where relname in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') order by relname");
     expect(rls.rows).toEqual([{ relname: "campaign_draft_assignments", relrowsecurity: true, relforcerowsecurity: true }, { relname: "campaign_draft_invitations", relrowsecurity: true, relforcerowsecurity: true }, { relname: "campaign_drafts", relrowsecurity: true, relforcerowsecurity: true },
       { relname: "campaign_files", relrowsecurity: true, relforcerowsecurity: true }]);
@@ -59,7 +59,7 @@ describe("campaign wizard database shape", () => {
       .toEqual([{ d: false, u: false, p: false }]);
     expect((await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaign_files' and privilege_type='UPDATE' order by 1")).rows.map((r) => r.column_name)).toEqual(["retired_at", "status"]);
     expect((await fixture.admin.query("select proname, proconfig, has_function_privilege('harvest_app', oid, 'EXECUTE') as app, has_function_privilege('public', oid, 'EXECUTE') as pub from pg_proc where prosecdef and proname <> 'campaign_list_progress' and (prosrc ilike '%campaign_draft%' or prosrc ilike '%campaign_files%') order by proname")).rows)
-      .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_team_sync", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false },
+      .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_invitation_preview", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_team_sync", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false },
         // 0398: reviewed; reads whether one address has an open project-team invitation, returns yes or no.
         { proname: "signup_allowed", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false },
         // 0397: the storage limit trigger; it only reads whether a cover being changed has one at least as large. Not callable by the app.
