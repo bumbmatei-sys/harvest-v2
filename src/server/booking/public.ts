@@ -109,12 +109,12 @@ async function book(db: Database, key: Buffer, id: string, user: string | null, 
 }
 
 /**
- * The limits of code mail for one address, the same row and numbers as sign-in codes: one a minute, five an hour, twenty a day. No account is looked up
- * and nothing of sign-in is touched.
+ * The limits of code mail for one address, with the numbers of sign-in codes (one a minute, five an hour, twenty a day) and a count of its own, kept under
+ * the address's fingerprint. No account is looked up and nothing of sign-in is touched.
  */
-async function reserveCodeMail(db: Database, email: string) {
+async function reserveCodeMail(db: Database, counter: string) {
   const { rowCount } = await db.execute(sql`
-    insert into otp_cooldowns (email, sent_at, issued_at, reservation_id) values (${email}, now(), array[now()], gen_random_uuid())
+    insert into otp_cooldowns (email, sent_at, issued_at, reservation_id) values (${counter}, now(), array[now()], gen_random_uuid())
     on conflict (email) do update set sent_at = now(),
       issued_at = array(select t from unnest(otp_cooldowns.issued_at) t where t > now() - interval '24 hours') || array[now()]
     where otp_cooldowns.sent_at <= now() - interval '60 seconds'
@@ -164,7 +164,7 @@ export async function holdBooking(db: Database, handle: string, raw: unknown, vi
   // A hold moved to another time keeps the code already sent.
   if (r.kept) return held;
   // Mailed only for a time actually held, so losing a race costs no wait. Over the address's limit, a hold just made is let go.
-  try { await reserveCodeMail(db, email); } catch (error) {
+  try { await reserveCodeMail(db, `booking:${address}`); } catch (error) {
     if (r.created) await db.execute(sql`select public.booking_release(${r.id!}::uuid)`);
     throw error;
   }

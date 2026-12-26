@@ -32,6 +32,8 @@ export default function SignIn() {
   const [canGoBack, setCanGoBack] = useState(false);
   // What "Try again" does after the server could not be reached: the same check, or asking for the new code. Never one for the other.
   const [retry, setRetry] = useState<"check" | "send" | null>(null);
+  // A new code was refused for now: one already in the inbox can still be typed.
+  const [fromInbox, setFromInbox] = useState(false);
   // Back appears only when there is a page of this site to go back to (the tour, or the page the person came from).
   useEffect(() => {
     const navigation = (window as { navigation?: { canGoBack?: boolean } }).navigation;
@@ -49,8 +51,10 @@ export default function SignIn() {
     setBusy(true); setError(""); setCodeInvalid(false); setRetry(null);
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in", fetchOptions: { headers: cameFrom() } });
-      if (result.error) { setError(limit(result.error) ?? requestError(result.error, { text: t("couldNotSendYourCode") })); if (serverFailed(result.error)) setRetry("send"); }
-      else { setSent(true); setOtp(""); setResendAt(Date.now() + RESEND_SECONDS * 1000); }
+      const refused = result.error && limit(result.error);
+      if (refused) { setError(refused); if (!sent) { setSent(true); setFromInbox(true); setOtp(""); } setResendAt(Date.now() + RESEND_SECONDS * 1000); }
+      else if (result.error) { setError(requestError(result.error, { text: t("couldNotSendYourCode") })); if (serverFailed(result.error)) setRetry("send"); }
+      else { setSent(true); setFromInbox(false); setOtp(""); setResendAt(Date.now() + RESEND_SECONDS * 1000); }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); setRetry("send"); }
     finally { setBusy(false); }
   }
@@ -90,8 +94,8 @@ export default function SignIn() {
       if (!signedIn && guard.isCurrent(ticket)) { guard.end(ticket); setBusy(false); }
     }
   }
-  const leave = () => { guard.supersede(); setBusy(false); setSent(false); setOtp(""); setError(""); setCodeInvalid(false); setRetry(null); };
+  const leave = () => { guard.supersede(); setBusy(false); setSent(false); setFromInbox(false); setOtp(""); setError(""); setCodeInvalid(false); setRetry(null); };
   return <SignInSteps step={sent ? "code" : "email"} email={email} onEmail={setEmail} onSend={() => void send()} code={otp} onCode={(value) => { setOtp(value); setCodeInvalid(false); setError(""); setRetry(null); }}
-    onComplete={(code) => { void verify(code); }} onResend={() => void send()} onChangeEmail={leave} onBack={canGoBack ? () => window.history.back() : undefined}
+    fromInbox={fromInbox} onComplete={(code) => { void verify(code); }} onResend={() => void send()} onChangeEmail={leave} onBack={canGoBack ? () => window.history.back() : undefined}
     resendAt={resendAt} onRetry={retry === "check" ? () => void verify(otp) : retry === "send" && sent ? () => void send() : undefined} legal={<LegalSignUpLine />} busy={busy} ready={hydrated} invalid={codeInvalid} error={error} />;
 }

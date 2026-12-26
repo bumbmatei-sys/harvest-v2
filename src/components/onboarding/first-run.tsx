@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { firstRunKey } from "@/lib/first-run-storage";
 import { PlanCards } from "./plan-step";
 import { SignInSteps } from "@/components/sign-in/sign-in-steps";
+import { requestError } from "@/i18n/errors";
 import { useSignInLimit } from "@/components/sign-in/use-sign-in-limit";
 import { LegalSignUpLine } from "@/components/legal/legal-sign-up-line";
 import type { BillingInterval } from "@/lib/plan-catalog";
@@ -94,6 +95,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   const [code, setCode] = useState(""), [invalid, setInvalid] = useState(false), [resendAt, setResendAt] = useState(0);
   // What the code step's "Try again" does after the server could not be reached: the same check, or asking for the new code.
   const [retry, setRetry] = useState<"check" | "send" | null>(null);
+  const [fromInbox, setFromInbox] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null);
   const [address, setAddress] = useState<{ open: boolean; available: boolean; handle: string } | null>(null);
   const logoUrl = useMemo(() => logo ? URL.createObjectURL(logo) : "", [logo]);
@@ -186,8 +188,14 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     sending.current = true; setBusy(true); setError(""); setRetry(null);
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" });
-      if (result.error) { setError(limit(result.error) ?? t("email.sendFailed")); if (resend && serverFailed(result.error)) setRetry("send"); return; }
-      setCode(""); setInvalid(false); setResendAt(Date.now() + RESEND_SECONDS * 1000);
+      const refused = result.error && limit(result.error);
+      if (result.error && !refused) { setError(t("email.sendFailed")); if (resend && serverFailed(result.error)) setRetry("send"); return; }
+      if (refused) {
+        // No new code for now: one already in the inbox can still be typed.
+        if (!resend) { setFromInbox(true); setCode(""); setInvalid(false); go("verify"); }
+        setError(refused); setResendAt(Date.now() + RESEND_SECONDS * 1000); return;
+      }
+      setFromInbox(false); setCode(""); setInvalid(false); setResendAt(Date.now() + RESEND_SECONDS * 1000);
       if (!resend) go("verify");
     } catch { setError(t("email.connectionFailed")); if (resend) setRetry("send"); }
     finally { sending.current = false; setBusy(false); }
@@ -200,7 +208,12 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       // A failure of the server says nothing about the code.
       const refused = result.error && limit(result.error);
       if (refused) { setError(refused); return; }
-      if (result.error) { if (serverFailed(result.error)) { setError(t("email.connectionFailed")); setRetry("check"); } else setInvalid(true); return; }
+      if (result.error) {
+        if (serverFailed(result.error)) { setError(t("email.connectionFailed")); setRetry("check"); }
+        // A used-up code says so; any other refusal is the code itself.
+        else { setInvalid(true); if (result.error.code === "TOO_MANY_ATTEMPTS") setError(requestError(result.error)); }
+        return;
+      }
       const signedInAs = result.data.user.id;
       await Promise.all([forgetOthersAfterSignIn(signedInAs), forgetBibleDataAfterSignIn(signedInAs)]);
       owner.current = signedInAs;
@@ -352,7 +365,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   if (step === "email" || step === "verify") return <div data-onboarding={step} data-ready={ready || undefined}>
     <SignInSteps step={step === "email" ? "email" : "code"} email={email} onEmail={(value) => keep({ email: value })} onSend={() => void sendCode()} code={code} onCode={codeChanged}
       onComplete={(digits) => void verify(digits)} onResend={() => void sendCode(true)} onChangeEmail={() => go("email")} onBack={() => go("welcome")}
-      legal={<LegalSignUpLine />} resendAt={resendAt} onRetry={retry === "check" ? () => void verify(code) : retry === "send" ? () => void sendCode(true) : undefined} busy={busy} invalid={invalid} error={error} />
+      legal={<LegalSignUpLine />} resendAt={resendAt} fromInbox={fromInbox} onRetry={retry === "check" ? () => void verify(code) : retry === "send" ? () => void sendCode(true) : undefined} busy={busy} invalid={invalid} error={error} />
   </div>;
   return <div className="ob" data-onboarding={step} data-ready={ready || undefined}>
     <main id="main-content" tabIndex={-1} className="ob-app">
