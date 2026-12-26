@@ -93,13 +93,20 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   let release = () => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(`**/api/workspaces/${tenant}/files`, async (route) => { if (route.request().method() === "POST") await held; await route.continue(); });
-  await page.locator("[data-album-side] [data-album-input]").setInputFiles(await pictures(page, 1));
+  // A large photo, as a phone takes it: it is made smaller on the device before it is sent.
+  const large = Buffer.from(await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 4000, height: 3000 }), draw = canvas.getContext("2d")!;
+    draw.fillStyle = "#3f7d77"; draw.fillRect(0, 0, 4000, 3000);
+    return Array.from(new Uint8Array(await (await new Promise<Blob>((done) => canvas.toBlob((value) => done(value!), "image/jpeg", 0.9))).arrayBuffer()));
+  }));
+  await page.locator("[data-album-side] [data-album-input]").setInputFiles({ name: "large.jpg", mimeType: "image/jpeg", buffer: large });
   await side.getByRole("textbox", { name: "Caption for photo 1" }).fill("Written while uploading");
   await expect.poll(async () => (await stored())[0]?.caption).toBe("Written while uploading");
   release();
   await expect.poll(async () => (await stored()).length, { timeout: 90_000 }).toBe(9);
   expect((await stored())[0].caption).toBe("Written while uploading");
   await page.unroute(`**/api/workspaces/${tenant}/files`);
+  await expect.poll(() => side.locator("[data-album-tile] img").nth(8).evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(2560);
   await side.getByRole("button", { name: "Photo 9", exact: true }).click({ position: { x: 60, y: 60 } });
   await side.getByRole("button", { name: "Remove photo" }).click();
   await expect.poll(async () => (await stored()).length).toBe(8);

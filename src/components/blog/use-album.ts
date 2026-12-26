@@ -65,7 +65,7 @@ export function useAlbum(tenantId: string, postId: string) {
     let problem = files.length > room ? t("full", { count: albumLimits.photos }) : "";
     for (const [index, file] of chosen.entries()) {
       setBusy(t("uploading", { position: index + 1, count: chosen.length }));
-      const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, onStage: () => undefined, onProgress: () => undefined });
+      const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, edge: albumLimits.edge, onStage: () => undefined, onProgress: () => undefined });
       if (outcome.ok) added.push({ fileId: outcome.id, caption: "", name: file.name });
       else problem = t("refused", { name: file.name });
     }
