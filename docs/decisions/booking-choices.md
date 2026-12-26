@@ -9,4 +9,8 @@ The rules are `docs/design/reference/booking/README.md`. These were not said the
 - Past the limit of open bookings (three per address and ministry) the answer says so, only after the address is confirmed.
 - The team may move a meeting at short notice and past the day's usual number; two meetings at once stay impossible.
 - A person saved by booking is matched by email only; their source reads "Booked a meeting".
-- Kept (decided): notes, addresses and numbers 30 days, bookings 12 months; `public.booking_cleanup` on the one clean-up schedule.
+- Kept (decided): the note 30 days; the booking, with name, address and number, 12 months; a hold never confirmed until the next clean-up, within a day; `public.booking_cleanup` on the one clean-up schedule.
+- A visitor's confirmed address is kept in the booking, sealed. It is in the ministry's meetings file (without the note), in "Download my data" of an
+  account with that confirmed address, and goes when that account is deleted. A replay of deletions after a restore does not yet remove these.
+- Erasing a person in People empties their bookings (name, address, number, note) and cancels coming ones; merging moves them to the kept person.
+- A member leaving or deleting the account tells the visitor nothing until an owner gives the meeting to someone; then they are told who, with a new link.

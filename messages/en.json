@@ -2794,7 +2794,12 @@
       "form": "Form",
       "submitted": "Submitted",
       "question": "Question",
-      "answer": "Answer"
+      "answer": "Answer",
+      "meeting": "Meeting",
+      "member": "Member",
+      "start": "Starts",
+      "end": "Ends",
+      "status": "Status"
     },
     "export": "Export",
     "exportTitle": "Export {list}",
@@ -2822,6 +2827,10 @@
       "event": {
         "draft": "Draft",
         "published": "Published",
+        "cancelled": "Cancelled"
+      },
+      "meeting": {
+        "booked": "Booked",
         "cancelled": "Cancelled"
       }
     }
@@ -8108,7 +8117,8 @@
       },
       "exportProjects": "Export projects",
       "exportEvents": "Export events",
-      "exportAnswers": "Export form answers"
+      "exportAnswers": "Export form answers",
+      "exportMeetings": "Export meetings"
     },
     "rootRows": {
       "ministry": "Ministry details",
