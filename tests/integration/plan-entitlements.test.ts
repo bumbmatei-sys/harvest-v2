@@ -5,6 +5,7 @@ import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createContact, listContacts } from "../../src/server/contacts";
+import { createTask, updateTask } from "../../src/server/crm-tasks";
 import { repeatEvent, saveEvent, transitionEvent, transitionEventSeries } from "../../src/server/events";
 import { archiveCommunity, createCommunity, grantCommunityAccess } from "../../src/server/communities";
 import { changeMinistryPlan, checkCapacity, getMinistryUsage, ministryPlan, requireFeature } from "../../src/server/plans";
@@ -291,5 +292,48 @@ describe("storage and newsletter limits, at and above", () => {
     await expect(asOwner(meter, 1)).rejects.toMatchObject({ details: { reason: "plan_limit", meter, limit: planLimit("starter", meter) } });
     expect(await count(table)).toBe(kept);
     await onPlan("pro");
+  });
+});
+
+describe("what the storage meter counts, and the task limit on restore", () => {
+  let tenant: string;
+  const used = async (meter: MeterId) => (await getMinistryUsage(fixture.db, "owner-meter", tenant)).meters[meter].used;
+  async function seed(statement: string) {
+    const client = await fixture.admin.connect();
+    try {
+      await client.query("set session_replication_role = replica");
+      await client.query(statement, [tenant]);
+    } finally { await client.query("reset session_replication_role"); client.release(); }
+  }
+  beforeAll(async () => {
+    await fixture.db.insert(users).values({ id: "owner-meter", name: "owner-meter", email: "owner-meter@example.invalid" });
+    tenant = (await createWorkspace(fixture.db, "owner-meter", "Plan M")).tenantId;
+  });
+
+  it("counts every kind of stored file as the storage limit does, but no blocked upload and none never finished", async () => {
+    const file = (status: string, days: number, size: number, extra = "") => seed(`insert into files (tenant_id, id, name, mime, size, checksum, key, owner_id, status, visibility, created_at ${extra && ", deleted_at"})
+      select $1::uuid, n, 'x', 'text/plain', ${size}, repeat('a', 64), 'workspaces/' || ($1::uuid)::text || '/files/' || n, 'owner-meter', '${status}', 'private', now() - interval '${days} days' ${extra}
+      from gen_random_uuid() as n`);
+    await file("ready", 400, 1);
+    await file("pending", 0, 10);
+    await file("pending", 2, 100);
+    await file("quarantined", 1, 1000);
+    await file("deleted", 1, 10000, ", now()");
+    await seed(`insert into community_picture_files (id, tenant_id, community_id, uploader_id, key, name, mime, size, checksum, status)
+      select n, $1::uuid, c, 'owner-meter', 'workspaces/' || ($1::uuid)::text || '/communities/' || c || '/picture/' || n, 'x', 'image/png', 100000, repeat('a', 64), 'ready'
+      from gen_random_uuid() as n, gen_random_uuid() as c`);
+    // Ready, an upload still open today, and the picture.
+    expect(await used("storageBytes")).toBe(1 + 10 + 100000);
+  });
+
+  it("lets no archived task come back past the limit", async () => {
+    const limit = planLimit("free", "tasks") as number;
+    const task = await createTask(fixture.db, "owner-meter", tenant, { title: "Archived" });
+    const archived = await updateTask(fixture.db, "owner-meter", tenant, task.id, { version: task.version, archived: true });
+    await seed(`insert into crm_tasks (tenant_id, title, created_by) select $1::uuid, 't', 'owner-meter' from generate_series(1, ${limit})`);
+    expect(await used("tasks")).toBe(limit);
+    await expect(updateTask(fixture.db, "owner-meter", tenant, task.id, { version: archived.version, archived: false })).rejects.toMatchObject({ status: 403, details: { meter: "tasks" } });
+    await expect(createTask(fixture.db, "owner-meter", tenant, { title: "One more" })).rejects.toMatchObject({ status: 403 });
+    expect(await used("tasks")).toBe(limit);
   });
 });
