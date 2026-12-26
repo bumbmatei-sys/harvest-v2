@@ -153,6 +153,43 @@ test("A13: a save that runs by itself opens nothing, and a session question that
   await expect(editor).toContainText("First words typed on more");
 });
 
+test("A13: a refusal that arrives after signing in is sent again, not a reason to leave", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { tenant, email } = await ministry(page);
+  const api = `/api/workspaces/${tenant}/docs`;
+  const doc = await (await page.request.post(api, { headers, data: { title: "Late answer" } })).json() as { id: string; pageId: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`, { timeout: 180_000 });
+  const editor = page.locator(".docs-prose");
+  await expect(editor).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator('[data-save-state="saved"]:visible')).toBeVisible();
+  // One refused save is answered only after the person has signed in again.
+  let hold = false, release = () => {}, held = false;
+  const released = new Promise<void>((done) => { release = done; });
+  await page.route(`**${api}/${doc.id}/pages/${doc.pageId}`, async (route) => {
+    if (route.request().method() !== "PATCH" || !hold) return route.continue();
+    hold = false;
+    const refused = await route.fetch();
+    held = true;
+    await released;
+    await route.fulfill({ response: refused });
+  });
+  await page.context().clearCookies();
+  await editor.click();
+  await page.keyboard.type("Before the line ");
+  await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+  hold = true;
+  await page.keyboard.type("and after it");
+  await expect.poll(() => held).toBe(true);
+  await line(page).getByRole("button", { name: "Sign in" }).click();
+  await signInThere(page, email);
+  await expect(window_(page)).toBeHidden();
+  release();
+  await expect.poll(async () => { const response = await page.request.get(`${api}/${doc.id}/pages/${doc.pageId}`); return response.ok() ? JSON.stringify(await response.json()) : ""; }).toContain("Before the line and after it");
+  await page.waitForTimeout(1_000);
+  await expect(page).toHaveURL(new RegExp(`/docs/${doc.id}`));
+  await expect(editor).toContainText("Before the line and after it");
+});
+
 test("A13: a page that could not ask who it belongs to still signs in only its own person", async ({ page }) => {
   test.setTimeout(600_000);
   await page.route("**/api/auth/get-session", (route) => route.fulfill({ status: 429, body: "{}" }));

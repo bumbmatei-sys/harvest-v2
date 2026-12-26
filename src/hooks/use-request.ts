@@ -34,10 +34,10 @@ export function useRequest() {
   useEffect(() => { rememberPerson(); }, []);
   return useCallback(async <T,>(path: string, init: { method: string; body?: unknown; headers?: Record<string, string>; keepalive?: boolean; signal?: AbortSignal }, fallback?: ErrorFallback) => {
     const quiet = savingByItself();
-    for (;;) {
+    for (let again = false; ; again = true) {
       const result = await request<T>(path, init, fallback);
       if (result.ok || result.status !== 401) return result;
-      const next = await afterRefusal(init.method !== "GET", quiet);
+      const next = await afterRefusal(init.method !== "GET", quiet, again);
       if (next === "again" && !init.signal?.aborted) continue;
       if (next === "leave") router.replace("/sign-in");
       return result;
