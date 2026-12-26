@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 vi.mock("server-only", () => ({}));
 import { users } from "../../src/db/schema";
@@ -30,6 +30,9 @@ afterAll(async () => { await fixture.close(); });
 describe("tasks in the ministry's time zone", () => {
   it.each(zones)("%s: a wall-clock due time is saved there and filed under that day", async (zone) => {
     const tenant = tenants[zone], me = owner(zone);
+    // A fixed clock, so the day cannot turn over between writing the two tasks and reading them.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-15T00:00:00Z"));
     const today = instantToZoned(new Date(), zone).slice(0, 10);
     const late = `${today}T23:59`, early = `${today}T00:00`;
     const lateTask = await createTask(fixture.db, me, tenant, { title: "Late", dueAt: late, assigneeUserId: me });
@@ -47,6 +50,7 @@ describe("tasks in the ministry's time zone", () => {
     const calendar = await listTaskCalendar(fixture.db, me, tenant, taskCalendarQuery.parse({ from: today, to: today }));
     expect(calendar.tasks.map((task) => task.title)).toEqual(["Early", "Late"]);
   });
+  afterEach(() => { vi.useRealTimers(); });
 });
 
 describe("campaign board dates are whole days of the ministry's", () => {
