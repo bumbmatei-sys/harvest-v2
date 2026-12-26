@@ -161,11 +161,77 @@ Also: names in full15.sh (not in the repo) and build memory before main.
 
 ## Walk part 2: ministry app on the phone (People, Connect, Inbox, Calendar)
 
+- Organizations still has the old computer table in a box: blue "Add organization" touches the box edge, four small square buttons, rows of uneven height. Should look like People (header search + •••, plain rows). src/components/crm/list-page.tsx, list-toolbar.tsx
+- "No domain" under every organization says nothing: leave it out. src/components/crm/list-row-summary.tsx
+- Person and organization page: grey initials circle, the list has coloured ones. Use InitialsCircle.
+- "Link person" / "Choose a person" is a small floating list; in an organization it sticks to the left screen edge, in New privacy request it covers the drawer title. Use a drawer on the phone. src/components/crm/record-picker.tsx
+- Project > Add an event: the floating list is as wide as the screen and long names are cut off at the edge. Same file/kind of picker.
+- Imports: title says "People", ••• stands alone without search, dashed box, small square blue button. src/components/crm/imports
+- Pipelines: old look (small square blue button + ••• above the chips, count floating lower), empty state in a box with a second same button. src/components/crm/deals/deal-toolbar.tsx
+- Add journey card: "At least one is required" is at the bottom out of sight and the button is active; and content shows through under the main button at the bottom edge. src/components/crm/deals/deal-form.tsx
+- Person > Activity: "Add note" small, square, blue; not like other main buttons.
 
+**Tasks / reports**
+
+- Ministry overview: long grey text with "CRM tasks", "Connect follow-up cases", "source evidence expired". Shorten to one plain line. src/components/crm/reports/reports-phone-unified.tsx
+
+**Connect**
+
+- Referrals: old look (small square blue button, boxed empty card). src/components/church-referrals/referral-sent-list.tsx, refer-church-button.tsx
+- "Refer to another church" and "Assign people" fill the whole screen instead of a drawer up to 80%. src/components/church-referrals/refer-church-dialog.tsx, src/components/volunteers/assign-dialog.tsx
+- QR codes and links: empty screen without its one main button ("New link").
+- Follow-up case: tapping "Assign" already writes "Case updated" / "Waiting for someone" before anyone is chosen. Write only after choosing. src/components/connect-admin/follow-up-case-view.tsx:76. In that drawer the "Assign" button is small on the left, should be full width.
+- Follow-up case •••: red "Withdraw" stands first; dangerous row goes last. Same file.
+- Follow-up •••: "Open cases" is a boxed button among plain rows.
+
+**Teams / services**
+
+- Shift page with nobody: no "Assign people" button on the page, only in •••. src/components/volunteers/shift-sheet.tsx
+- Shift rows: team name missing, and "1 missing" sits on its own line so rows are very high. src/components/volunteers/rota.tsx
+- Volunteers "Away": ••• is gone while the other tabs mostly have it; fine if meant.
+- Empty service shows "Starts 9:00 AM / Ends 9:00 AM": hide "Ends" until there is a part. src/components/services/service-editor.tsx:230
+- New service: date in browser style "02/21/2027, 09:00 AM", elsewhere "Dec 26, 2026" + time. Same in Project > New milestone.
+
+**Inbox**
+
+- Comments: every row is headed "Comment", never who wrote it. If the name is known, show it. src/components/social/inbox/inbox-thread.tsx:308
+- Filters drawer: title left, capital headings CHANNELS / TYPE, unlike all other drawers. src/components/social/inbox/inbox-filters.tsx
+- Conversation •••: chosen person marked with a blue dot, elsewhere a check mark. src/components/social/inbox/inbox-team.tsx
+- Inbox settings: page still titled "Inbox" with a "Back to inbox" button in the page and the bottom bar; should be a detail page with arrow + own title. src/components/social/inbox/inbox-settings.tsx
+
+**Calendar / events**
+
+- Events list: published first, then drafts, so Dec 26 comes after Jan 12. Sort by date.
+- Event page: no header band, two loose buttons at the top. 
+- Guests / Check-in: the chips touch the curved header, no space above. "Scan pass" small and square.
+- Events month: "Select a day" although today is marked; show today's events at once. Week starts Sunday here, Monday in Volunteers > Away.
+- Privacy requests, Follow-up, Waiting headers are a little taller than Person, Task lists, Volunteers (68 vs 60px).
 
 ## Walk part 1: personal app on the phone
 
-
+- Application settings of Bible, Library, Notes, Saved, Prayer, Churches, Serving open an empty "Coming soon" page: hide the row (components/personal/application-settings.ts)
+- Bible > Versions and Languages: first row sits under the header without space (app/bible/versions)
+- Bible: the three tabs sit in the header on Read, below it on Plans and Saved; Plans has an extra big title and its own search button (app/bible/plans)
+- Bible: tab says "Saved", the title menu says "Bookmarks"
+- Activity: rows are called "Note" instead of the note's title (server/personal-activity.ts)
+- Churches: chips stand lower and tighter than on other lists, the location button touches them; first moment shows an empty map frame before the list
+- Ministers: the filter button is stuck to the search field, elsewhere it stands apart
+- Minister profile: old form look (boxed radio buttons, square Preview/Save) (components/ministers/minister-profile-form.tsx)
+- Direct page /account/profile: old look beside Settings > Profile; one of the two is enough
+- Settings > Profile: initials circle grey, in the header brown
+- Settings: Blocked people empty is one bare line instead of the empty drawing
+- Settings > Help and support: "Contact support" breaks into two lines
+- Community drawers (search, members, rules, invite, event): title at the left and square buttons; all others centred and round (components/communities)
+- "Copy invite path": "Copy invite link" (messages en.json:18461)
+- Community Overview/About without a photo: empty grey area; the public page has the landscape
+- Community event page: old look, small square "Add to calendar" and "Add a note"
+- Community members page: old card with Role/Joined; the Members drawer looks right
+- Community > Classroom empty: drawing inside a second card
+- New channel: "Tier (coming soon)" and "Tag (coming soon)" in the choices
+- Lesson notes and note drawer: square "Save note"; "Save bookmark" is a grey pill between plain rows
+- Customize Home: "Done" is blue and square, elsewhere black and round
+- "…" menus that turn into a drawer ("First steps", "More actions" in Resources) do not dim the page behind
+- "Write, or press '/' for commands" in Notes on a phone: say "Write"
 
 ## Decided by the orchestrator, 26 December 2026
 - Volunteers stays under People in the side menu.
