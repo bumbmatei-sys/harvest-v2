@@ -122,8 +122,13 @@ it("resolves decline requests, queues data-only reminders and hides archived rol
   for (let i = 0; i < 2; i++) await run(admin, { action: "reminder", slotId: shift.id, dueAt });
   const reminders = await volunteerNotifications(f.db, otherMember, tenant);
   expect(reminders.items?.filter(notice => notice.kind === "volunteer_reminder")).toHaveLength(1);
+  const bellReminders = async () => (await ministryFeed(f.db, otherMember, tenant)).items.filter((item) => item.kind === "volunteer_reminder" && item.subject === "Decline shift");
+  expect(await bellReminders()).toHaveLength(1);
   const decline = await run(otherMember, { action: "decline", slotId: shift.id });
+  // Declined, so the reminder stops showing, waiting for an answer or approved.
+  expect(await bellReminders()).toEqual([]);
   await run(owner, { action: "approve", requestId: decline.id });
+  expect(await bellReminders()).toEqual([]);
   expect((await roster(admin)).slots.find(row => row.id === shift.id)).toMatchObject({ filled: 0 });
   expect((await volunteerNotifications(f.db, otherMember, tenant)).items).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: "volunteer_changed", slotId: shift.id }),
@@ -372,4 +377,67 @@ it("the roster function itself answers nothing about a ministry the caller is no
   const answer = async (user: string) => (await callAs<{ result: { outcome: string } }>(f.db, { user, ministry: tenant }, counts))[0].result.outcome;
   expect(await answer(owner)).toBe("ok");
   expect(await answer(outsider)).toBe("missing");
+});
+
+it("shows the reminder of someone assigned again after saying no", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic again team" });
+  const shift = await slot("Again shift", { roleId: team.id });
+  await run(admin, { action: "assign", slotId: shift.id, userId: otherMember });
+  const decline = await run(otherMember, { action: "decline", slotId: shift.id });
+  await run(owner, { action: "approve", requestId: decline.id });
+  await run(admin, { action: "assign", slotId: shift.id, userId: otherMember });
+  expect(await run(admin, { action: "reminder", slotId: shift.id, dueAt: `${day}T09:00:00Z` })).toMatchObject({ sent: true });
+  expect((await ministryFeed(f.db, otherMember, tenant)).items.filter((item) => item.kind === "volunteer_reminder" && item.subject === "Again shift")).toHaveLength(1);
+});
+
+// Two leaders, one form: a save names what it started from.
+it("keeps another leader's words about a team, and asks when both changed the same one", async () => {
+  const was = { name: "Synthetic two-saves team", description: "", department: null, archived: false };
+  const team = await run(admin, { action: "role", name: was.name });
+  await run(admin, { action: "role", id: team.id, ...was, description: "Theirs", was });
+  await run(admin, { action: "role", id: team.id, ...was, name: "Renamed", was });
+  const stored = async () => (await f.admin.query("select name, description from volunteer_roles where id=$1", [team.id])).rows[0];
+  expect(await stored()).toEqual({ name: "Renamed", description: "Theirs" });
+  await expect(run(admin, { action: "role", id: team.id, ...was, name: "Mine", was })).rejects.toMatchObject({ status: 409, details: { reason: "changed" } });
+  expect(await stored()).toEqual({ name: "Renamed", description: "Theirs" });
+});
+
+it("keeps another leader's places on a shift, and asks when both changed them", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic two-saves shift team" });
+  const made = await slot("Synthetic two-saves shift", { needed: 1, roleId: team.id });
+  const was = { roleId: team.id, title: "Synthetic two-saves shift", startsAt, endsAt, needed: 1, open: true };
+  const save = (change: object) => run(admin, { action: "slot", id: made.id, ...was, ...change, was });
+  await save({ needed: 4 });
+  await save({ title: "Renamed shift" });
+  const stored = async () => (await f.admin.query("select title, needed from volunteer_slots where id=$1", [made.id])).rows[0];
+  expect(await stored()).toEqual({ title: "Renamed shift", needed: 4 });
+  await expect(save({ needed: 2 })).rejects.toMatchObject({ status: 409, details: { reason: "changed" } });
+  expect(await stored()).toEqual({ title: "Renamed shift", needed: 4 });
+});
+
+it("merges places and names: nothing old is written over, and no plain error", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic merge team" });
+  const stored = async (id: string | undefined) => (await f.admin.query("select title, needed, to_char(starts_at at time zone 'UTC','HH24:MI') as from, to_char(ends_at at time zone 'UTC','HH24:MI') as to from volunteer_slots where id=$1", [id])).rows[0];
+  const made = await slot("Synthetic merge shift", { needed: 1, roleId: team.id });
+  const was = { roleId: team.id, title: "Synthetic merge shift", startsAt, endsAt, needed: 1, open: true };
+  const save = (change: object) => run(admin, { action: "slot", id: made.id, ...was, ...change, was });
+  // Somebody makes it three places and fills two; renaming from the old form is not refused as full.
+  await save({ needed: 3 });
+  await run(admin, { action: "assign", slotId: made.id, userId: member });
+  await run(admin, { action: "assign", slotId: made.id, userId: otherMember });
+  await save({ title: "Renamed merge shift" });
+  expect(await stored(made.id)).toMatchObject({ title: "Renamed merge shift", needed: 3 });
+  // One moves the end earlier, the other the start later: asked, never a shift that ends before it starts.
+  await save({ endsAt: `${day}T10:30:00Z` });
+  await expect(save({ startsAt: `${day}T11:00:00Z` })).rejects.toMatchObject({ status: 409, details: { reason: "changed" } });
+  expect(await stored(made.id)).toMatchObject({ from: "10:00", to: "10:30" });
+});
+
+it("keeps another planner's places on a service's shift when this screen did not change them", async () => {
+  const [{ id: service }] = (await f.admin.query("insert into services (tenant_id, title, starts_at, created_by) values ($1, 'Synthetic service', $2, $3) returning id", [tenant, startsAt, admin])).rows;
+  const team = await run(admin, { action: "role", name: "Synthetic places team" });
+  const made = await slot("Synthetic service shift", { needed: 3, roleId: team.id, serviceId: service });
+  await run(admin, { action: "places", slotId: made.id, needed: 5, was: { needed: 3 } });
+  await run(admin, { action: "places", slotId: made.id, needed: 3, was: { needed: 3 } });
+  expect((await f.admin.query("select needed from volunteer_slots where id=$1", [made.id])).rows[0].needed).toBe(5);
 });

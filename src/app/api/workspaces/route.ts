@@ -2,12 +2,18 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { createWorkspace, listWorkspaces } from "@/server/workspaces";
+import { closingForSwitcher } from "@/server/ministry-closing";
 import { audiences } from "@/lib/audience";
 import { goalIds } from "@/lib/first-run";
 import { wishIntervals, wishPlans } from "@/lib/onboarding-store";
 export const runtime = "nodejs";
+/** The person's ministries; with `?closing=1`, the closing ones they own instead (the switcher lists them under the open ones). */
 export async function GET(request: Request) {
-  try { return Response.json(await listWorkspaces(getDb(), await verifiedUser(request))); }
+  try {
+    const userId = await verifiedUser(request);
+    if (new URL(request.url).searchParams.get("closing") === "1") return Response.json(await closingForSwitcher(getDb(), userId), { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json(await listWorkspaces(getDb(), userId));
+  }
   catch (error) { return errorResponse(error); }
 }
 export async function POST(request: Request) {

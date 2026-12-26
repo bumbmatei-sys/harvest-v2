@@ -50,6 +50,16 @@ import { AdMessages } from "./art/ad-messages";
 import { AdConversions } from "./art/ad-conversions";
 import { AdAppPromotion } from "./art/ad-app-promotion";
 import { AdObjective } from "./art/ad-objective";
+import { HelpSent } from "./art/help-sent";
+import { HelpOffline } from "./art/help-offline";
+import { HelpServing } from "./art/help-serving";
+import { HelpAllWell } from "./art/help-all-well";
+import { MinistryClosing } from "./art/ministry-closing";
+import { MinistryLock } from "./art/ministry-lock";
+import { MinistryOpen } from "./art/ministry-open";
+import { MinistryWaiting } from "./art/ministry-waiting";
+import { MinistryYours } from "./art/ministry-yours";
+import { TeamCheck } from "./art/team-check";
 
 /**
  * The illustration registry (founder exception, 11 Dec 2026: the one set of pictures drawn in code). Each name maps to one small SVG component in ./art,
@@ -83,9 +93,14 @@ export const illustrations = {
   emptyCheckIn: EmptyCheckIn,
   emptyProducts: EmptyProducts,
   emptyWaiting: EmptyWaiting,
+  helpSent: HelpSent,
+  helpOffline: HelpOffline,
+  helpServing: HelpServing,
+  helpAllWell: HelpAllWell,
   success: Success,
   error: ErrorArt,
   noAccess: NoAccess,
+  teamCheck: TeamCheck,
   offline: Offline,
   notFound: NotFound,
   coverBlank: CoverBlank,
@@ -107,6 +122,11 @@ export const illustrations = {
   adConversions: AdConversions,
   adAppPromotion: AdAppPromotion,
   adObjective: AdObjective,
+  ministryClosing: MinistryClosing,
+  ministryLock: MinistryLock,
+  ministryOpen: MinistryOpen,
+  ministryWaiting: MinistryWaiting,
+  ministryYours: MinistryYours,
 } as const satisfies Record<string, ComponentType<{ id: string }>>;
 
 export type IllustrationName = keyof typeof illustrations;
@@ -116,11 +136,13 @@ export const isIllustrationName = (value: unknown): value is IllustrationName =>
 /** The pictures by where they are used, in the order the preview page shows them. Every name is in exactly one group. */
 export const illustrationGroups = {
   empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect", "emptyReading", "emptyLive", "emptyPoints", "emptyAds", "emptyReplies", "emptyNewsletter", "emptyCheckIn", "emptyProducts", "emptyWaiting"],
-  status: ["success", "error", "noAccess", "offline", "notFound"],
+  status: ["success", "error", "noAccess", "teamCheck", "offline", "notFound"],
   docs: ["coverBlank", "coverMeetingNotes", "coverSermonNotes", "coverPlan"],
   forms: ["coverSignUp", "coverPrayerRequest", "coverVolunteer"],
   newsletter: ["coverAnnouncement", "coverWeeklyUpdate", "coverEventInvite"],
   ads: ["adAwareness", "adTraffic", "adEngagement", "adVideoViews", "adLeadGeneration", "adMessages", "adConversions", "adAppPromotion", "adObjective"],
+  help: ["helpSent", "helpOffline", "helpServing", "helpAllWell"],
+  closing: ["ministryClosing", "ministryLock", "ministryOpen", "ministryWaiting", "ministryYours"],
 } as const satisfies Record<string, readonly IllustrationName[]>;
 export type IllustrationGroup = keyof typeof illustrationGroups;
 export const illustrationGroupEntries = Object.entries(illustrationGroups) as [IllustrationGroup, readonly IllustrationName[]][];

@@ -37,7 +37,7 @@ export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClos
     } });
     if (v.picture) steps.push({ id: "picture", run: async (draft) => {
       const uploaded = await uploadEventCover(`${base}/${draft.id}/picture`, v.picture!, { onPhase: () => undefined, onProgress: () => undefined });
-      if (!uploaded.ok) return { ok: false, error: "" };
+      if (!uploaded.ok) return { ok: false, error: uploaded.message ?? "" };
       const result = await request<{ version: number }>(`${base}/${draft.id}/picture/cover`, { method: "PUT", body: { fileId: uploaded.fileId, version: draft.version } });
       return result.ok ? { ok: true, version: result.data.version } : { ok: false, error: result.error };
     } });

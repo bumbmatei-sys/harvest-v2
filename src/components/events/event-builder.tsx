@@ -1,5 +1,6 @@
 /** One event on one screen (founder's drawing, docs/design/reference/events): cover, title and text in place, rows that open drawers, and the visitor's view beside them from 1024px. Built from the shared builder parts (phone sheet, round buttons, choices, autosave) and the installed shadcn parts. */
 "use client";
+import { DayTimeField } from "@/components/day-time-field";
 import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -60,16 +61,6 @@ function Row({ icon, tone, title, detail, value, onClick, id }: { icon: LucideIc
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
     </button>
   </li>;
-}
-
-/** A day and a time that together are one "YYYY-MM-DDTHH:mm". */
-function Moment({ id, label, value, onChange, disabled, invalid }: { id: string; label: string; value: string; onChange: (value: string) => void; disabled: boolean; invalid?: boolean }) {
-  const t = useTranslations("EventBuilder"), day = value.slice(0, 10), time = value.slice(11, 16);
-  return <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] items-end gap-2" data-invalid={invalid || undefined}>
-    <Field><FieldLabel htmlFor={`${id}-day`}>{label}</FieldLabel>
-      <DatePicker id={`${id}-day`} required value={day} disabled={disabled} onChange={(next) => onChange(`${next}T${time || "10:00"}`)} className="h-12 lg:min-h-12" /></Field>
-    <Input id={`${id}-time`} type="time" aria-label={t("timeOf", { what: label })} value={time} disabled={disabled} required aria-invalid={invalid || undefined} onChange={(event) => onChange(`${day}T${event.target.value}`)} />
-  </div>;
 }
 
 export function EventBuilder({ tenantId, ministry, eventId, initial, initialFields, initialPage, listHref, rosterHref, teamHref, copiedJoinLink, intent, communities, nextSteps = [] }: {
@@ -292,8 +283,8 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     cover: { title: t("cover"), body: <EventCoverPicker endpoint={endpoint} saved={!!data} coverFileId={data?.coverFileId ?? null} version={data?.version ?? 0} url={cover.url} onUrlFailed={cover.failed}
       onChange={coverChanged} onBusyChange={setCoverBusy} disabled={cancelled} /> },
     when: { title: t("when"), body: <>
-      <Moment id="event-start" label={events("fieldStart")} value={fields.startsAt} disabled={cancelled} invalid={problems.includes("start")} onChange={setStart} />
-      <Moment id="event-end" label={events("fieldEnd")} value={fields.endsAt} disabled={cancelled} invalid={problems.includes("end") || problems.includes("order")} onChange={(value) => set("endsAt", value)} />
+      <DayTimeField id="event-start" label={events("fieldStart")} value={fields.startsAt} disabled={cancelled} invalid={problems.includes("start")} onChange={setStart} />
+      <DayTimeField id="event-end" label={events("fieldEnd")} value={fields.endsAt} disabled={cancelled} invalid={problems.includes("end") || problems.includes("order")} onChange={(value) => set("endsAt", value)} />
       {problems.includes("order") && <FieldError>{events("endBeforeStart")}</FieldError>}
       <Field><FieldLabel htmlFor="event-zone">{events("fieldTimeZone")}</FieldLabel>
         <NativeSelect id="event-zone" className="w-full" value={zone} disabled={cancelled} onChange={(event) => {

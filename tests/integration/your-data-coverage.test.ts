@@ -9,6 +9,7 @@ afterAll(async () => { await fixture?.close(); });
 // capability. The catalog also catches SQL-only tables.
 const exported = {
     blog_album_photos: "added_by",
+    blog_hearts: "user_id", blog_team_photos: "user_id",
     blog_posts: "created_by",
     // The project links the account made (0295).
     campaign_links: "created_by",
@@ -20,6 +21,10 @@ const exported = {
     personal_bible_saved: "user_id",
     personal_pins: "user_id",
     legal_acceptances: "user_id",
+    // Help: the reports, their messages and "me too" go into the download; a staff answer's author is detached.
+    help_reports: "user_id",
+    help_issue_votes: "user_id",
+    help_messages: "author_id",
     personal_reading_plans: "user_id",
     personal_saved_plans: "user_id",
     // The unfinished ministry questions of the account (deleted with it) and the "Tell me when it opens" it asked for (detached).
@@ -93,6 +98,8 @@ const exported = {
 };
 
 const reviewedNotExported = {
+  // Help's in-app notices say only that there is an answer or a new state; they leave with their report.
+    help_notices: "user_id",
   // Authentication, access controls and internal accountability records.
     account_deletions: "user_id",
     account_erase_grants: "user_id",
@@ -108,6 +115,13 @@ const reviewedNotExported = {
     platform_staff_audit: "actor_id",
     workspace_ownership_grants: "actor_id",
     platform_staff: "granted_by user_id",
+  // Harvest team security records, like sign-in accounts: the second check's methods and state, and who invited. Removed with the staff role.
+    platform_authenticators: "user_id",
+    platform_check_attempts: "user_id",
+    platform_invitations: "invited_by",
+    platform_passkeys: "user_id",
+    platform_recovery_codes: "user_id",
+    platform_second_checks: "user_id",
     // A ministry's reading plan is the ministry's publishing record; the author reference is staff attribution.
     reading_plans: "created_by",
     workspace_member_access: "granted_by user_id",
@@ -168,6 +182,10 @@ const reviewedNotExported = {
     doc_templates: "created_by updated_by",
     docs: "owner_id",
     files: "owner_id",
+    // Addresses that may sign up while sign-up is by invitation (0398): a staff list with the name of who added each, no account key.
+    signup_allowlist: "added_by",
+    // The virus check of a ministry's upload (0400): a check record; it keeps the account id and file name, as the file's own row does.
+    file_scans: "uploader_id",
   // Shared ministry records and operational actor references. Exporting the source row could disclose another person’s data.
     campaign_boards: "created_by",
     // Who pressed delete on a ministry: the owner's act, kept until the ministry is erased.
@@ -348,6 +366,10 @@ ORDER BY 1
 // Every current base table must have an explicit entry. Classifications refer
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
+  // Help: pictures belong to a report and leave with it; known issues and news are Harvest's own words.
+  "help_pictures",
+  "help_issues",
+  "help_news",
     "ministry_first_steps",
   // One month of the staff totals report (0374): counts already suppressed; no person or ministry.
   "platform_first_week_months",
@@ -471,6 +493,7 @@ const tablesWithoutClassifiedUserColumns = [
   "church_referral_retention_status",
   "community_categories",
   "community_challenges",
+  "platform_challenges",
   "community_chat_purge_runs",
   "community_chat_state",
   "community_daily_counts",

@@ -38,6 +38,11 @@ describe("where sign-in sends a person (no connect claim)", () => {
     expect(isSafeSignInReturn(screen)).toBe(true);
     for (const next of [`${screen}&next=//evil.example.invalid`, screen.replace("ownership", "invitations"), "/workspaces/x/crm/people?settings=members/ownership", screen.split("?")[0]]) expect(isSafeSignInReturn(next), next).toBe(false);
   });
+  it("returns to closing a ministry, or to the closing screen that keeps it", () => {
+    const home = "/workspaces/0b8f6c1a-2d3e-4f50-9a6b-7c8d9e0f1a2b/home", close = "/workspaces/0b8f6c1a-2d3e-4f50-9a6b-7c8d9e0f1a2b/crm/people?settings=data/close";
+    for (const next of [home, close]) expect(isSafeSignInReturn(next), next).toBe(true);
+    for (const next of [`${home}?kept=1`, `${close}&next=//evil.example.invalid`, "/workspaces/x/home", close.replace("close", "danger")]) expect(isSafeSignInReturn(next), next).toBe(false);
+  });
   it("accepts the return paths the sign-in page always accepted and nothing else", () => {
     for (const next of ["/discover", "/platform/discover", "/account/delete", "/invitations/accept", "/courses/intro-course", "/courses/intro-course?save=1", "/products/study-guide/learn"]) expect(isSafeSignInReturn(next), next).toBe(true);
     for (const next of ["/workspaces", "/account/welcome", "/sign-in", "//evil.example.invalid", "/courses/intro-course?save=2", "/courses/intro-course?save=1&next=//evil.example.invalid", "/courses/intro-course/learn?save=1", "/products/study-guide?save=1"]) expect(isSafeSignInReturn(next), next).toBe(false);
@@ -52,5 +57,15 @@ describe("a church profile link", () => {
   });
   it.each([`${church}/`, `${church}?x=1`, "/account/churches/", "/account/churches/abc", "/account/churches/../delete", `//elsewhere.example.test${church}`, `https://elsewhere.example.test${church}`])("is not %s", (next) => {
     expect(isSafeSignInReturn(next)).toBe(false);
+  });
+});
+
+describe("the Harvest team's links", () => {
+  const token = "a".repeat(43);
+  it("returns to the invitation and to the second check, with its setup link", () => {
+    for (const next of [`/platform/join?invite=${token}`, "/platform/check", "/platform/check?next=%2Fplatform%2Fdiscover", `/platform/check?setup=${token}`, `/platform/check?next=%2Fplatform&setup=${token}`])
+      expect(isSafeSignInReturn(next), next).toBe(true);
+    for (const next of ["/platform", "/platform/join", `/platform/join?invite=${token}&next=//evil.example.invalid`, "/platform/check?next=https%3A%2F%2Fevil.example.invalid", "/platform/check?next=%2F%2Fevil.example.invalid", "/platform/check?setup=short", "/platform/team"])
+      expect(isSafeSignInReturn(next), next).toBe(false);
   });
 });

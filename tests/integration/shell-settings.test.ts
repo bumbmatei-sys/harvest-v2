@@ -31,8 +31,8 @@ beforeAll(async () => {
 afterAll(async () => { await f?.close(); });
 
 it("lists only the person's own active memberships in published communities", async () => {
-  expect(await joinedCommunities(f.db, "ss-member")).toEqual([{ slug: "bible-study", name: "Bible Study", memberCount: expect.any(Number) }]);
-  expect(await joinedCommunities(f.db, "ss-other")).toEqual([{ slug: "prayer-team", name: "Prayer Team", memberCount: expect.any(Number) }]);
+  expect(await joinedCommunities(f.db, "ss-member")).toEqual([{ slug: "bible-study", name: "Bible Study", memberCount: expect.any(Number), chatEnabled: true, dmPolicy: "channels_only" }]);
+  expect(await joinedCommunities(f.db, "ss-other")).toEqual([{ slug: "prayer-team", name: "Prayer Team", memberCount: expect.any(Number), chatEnabled: true, dmPolicy: "channels_only" }]);
   // The host is an active member of the communities it created; the unpublished one is not listed.
   expect((await joinedCommunities(f.db, "ss-owner")).map((item) => item.slug)).toEqual(["bible-study", "prayer-team"]);
 });
@@ -41,7 +41,7 @@ it("hands the social test credential to staff only", async () => {
   expect((await shellSettings(f.db, "ss-member")).socialTestCredential).toBeUndefined();
   expect((await shellSettings(f.db, "ss-member", { socialStaff: false })).socialTestCredential).toBeUndefined();
   expect((await shellSettings(f.db, "ss-owner", { socialStaff: true })).socialTestCredential).toBe("harvest-test-credential");
-  expect((await shellSettings(f.db, "ss-member")).communities).toEqual([{ slug: "bible-study", name: "Bible Study" }]);
+  expect((await shellSettings(f.db, "ss-member")).communities).toEqual([{ slug: "bible-study", name: "Bible Study", memberMessages: false }]);
 });
 
 it("tells the shell the viewer's own id, for the link to their profile page, and nobody else's", async () => {

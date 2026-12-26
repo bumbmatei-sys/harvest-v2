@@ -58,7 +58,7 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_NEWSLETTER_TOKEN_KEY: newsletterTokenKey,
   HARVEST_NEWSLETTER_SUPPRESSION_KEYS: JSON.stringify([randomBytes(32).toString("hex")]),
   // CRM contact details are stored only sealed (HC-DEC5): random, test-only encryption and fingerprint keys for this run.
-  CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey,
+  CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey, HARVEST_STAFF_CHECK_KEY_V1: randomBytes(32).toString("hex"),
   HARVEST_E2E_MOCK_EMAIL: "1", NEXT_TELEMETRY_DISABLED: "1",
   // The dev server compiles routes on demand and holds them in memory for the whole run; give it room so a long shard is not killed or starved (ECONNRESET, "destination stream errored").
   NODE_OPTIONS: productionBuild ? process.env.NODE_OPTIONS : `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=3072`.trim(),
@@ -68,6 +68,8 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_TOTALS_REPORT: "enabled",
   // The public PDFs block is offered only where uploads are checked; browser tests mark their files as checked themselves.
   HARVEST_PUBLIC_FILE_SCAN: "enabled",
+  // The virus check with its pretend scanner: a test file's own content says what it answers, anything else is clean at once.
+  HARVEST_FILE_SCAN: "test",
   // Newsletter automations are hard-off by default; the browser tests turn them on (entering and stopping only; nothing is sent).
   HARVEST_NEWSLETTER_AUTOMATIONS: "1",
   // Event check-in (screens and, once merged, the server routes of PR #479) is off by default; the browser tests turn it on. The check-in spec stubs the three routes.

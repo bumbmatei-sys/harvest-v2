@@ -131,6 +131,13 @@ export function shiftBody(draft: ShiftDraft, timeZone: string) {
   return { action: "slot" as const, ...(draft.id ? { id: draft.id } : {}), roleId: draft.roleId, title: draft.title.trim(), startsAt: fromLocalInput(draft.startsAt, timeZone)!, endsAt: fromLocalInput(draft.endsAt, timeZone)!, needed: Number(draft.needed), open: draft.open, eventId: null };
 }
 
+const minute = (at: string | Date) => new Date(at).toISOString().slice(0, 16);
+/** A shift as two saves are compared: to the minute, and its start and end as one field, so a merge never makes a shift that ends before it starts. */
+export const shiftShape = (row: Partial<{ roleId: string; title: string; startsAt: string | Date; endsAt: string | Date; needed: number; open: boolean }>) => ({
+  ...(row.roleId === undefined ? {} : { roleId: row.roleId }), ...(row.title === undefined ? {} : { title: row.title }), ...(row.needed === undefined ? {} : { needed: row.needed }),
+  ...(row.open === undefined ? {} : { open: row.open }), ...(row.startsAt === undefined || row.endsAt === undefined ? {} : { when: `${minute(row.startsAt)}/${minute(row.endsAt)}` }),
+});
+
 /** Conflict codes the roster API sends with a 409, mapped to the screen's messages; anything else is the generic one. */
 export const conflictCodes = ["full", "awaiting_replacement", "conflict"] as const;
 export const conflictKey = (code: unknown) => (conflictCodes as readonly unknown[]).includes(code) ? code as (typeof conflictCodes)[number] : "conflict";

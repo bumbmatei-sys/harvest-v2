@@ -96,10 +96,12 @@ it("shows a member who left as \"Former member\": posts, replies and chat detach
   expect(items.find((item) => item.id === seed.conversation)).toMatchObject({ otherName: null });
 });
 
-it("revokes mail and calendar connections first, and stops the deletion if any revocation fails", async () => {
-  await expect(deleteMyAccount(f.db, me, fresh, { confirm: "DELETE" }, deleter, now, office("TEMPORARY"))).rejects.toMatchObject({ status: 409, details: { code: "OFFICE_DISCONNECT_FAILED" } });
-  // No provider configured for these connections: refused too, never left behind.
-  await expect(deleteMyAccount(f.db, me, fresh, { confirm: "DELETE" }, deleter, now, null)).rejects.toMatchObject({ details: { code: "OFFICE_DISCONNECT_FAILED" } });
+it("disconnects nothing when the deletion fails", async () => {
+  await f.admin.query(`create function refuse_delete() returns trigger language plpgsql as $$ begin raise exception 'synthetic failure'; end $$;
+    create trigger refuse_delete before delete on user_profiles for each row execute function refuse_delete()`);
+  try {
+    await expect(deleteMyAccount(f.db, me, fresh, { confirm: "DELETE" }, deleter, now, office())).rejects.toThrow();
+  } finally { await f.admin.query("drop trigger refuse_delete on user_profiles; drop function refuse_delete()"); }
   expect(await count("select count(*)::int n from office_connections where owner_user_id = $1", [me])).toBe(2);
   expect(await count("select count(*)::int n from users where id = $1 and email = $2", [me, `${me}@example.invalid`])).toBe(1);
   expect(revoked).toEqual([]);

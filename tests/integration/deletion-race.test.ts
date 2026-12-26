@@ -206,10 +206,15 @@ it("lets the detaching of a name pass, and keeps an unknown person's row failing
 
 // Tables with a person column that deletion does not empty, and why each needs no guard. A new table must be guarded or added here with a reason.
 const unguarded: Record<string, string> = {
+  // Harvest team second check (0422): written only for an active staff row, which deletion removes, and emptied by that removal.
+  platform_authenticators: "emptied with the platform_staff row", platform_check_attempts: "emptied with the platform_staff row", platform_passkeys: "emptied with the platform_staff row",
+  platform_invitations: "emptied with the inviter's platform_staff row", platform_recovery_codes: "emptied with the platform_staff row", platform_second_checks: "emptied with the platform_staff row and with the session",
   account_deletions: "the deletion's own record", account_erase_grants: "lives only inside the deletion's transaction",
   campaign_draft_assignments: "goes with the ministry membership", campaign_draft_invitations: "goes with the ministry membership", campaign_followup_team: "goes with the ministry membership",
   campaigns: "the ministry's record; the owner is a member", catalog_items: "the ministry's record; the author shows only with their own workspace_authors row, which deletion removes",
   church_referral_audit: "history kept, emptied by church_referral_account_erase",
+  // No guard: a staff answer locks the report and then writes the notice, deletion locks the account and then removes the report, so a guard would deadlock them.
+  help_notices: "goes with its report (on delete cascade), which deletion removes after waiting for the report's lock",
   church_referral_invites: "emptied by church_referral_account_erase", church_referral_liaisons: "goes with the ministry membership", church_referral_notices: "goes with the ministry membership",
   church_referral_secrets: "emptied by church_referral_account_erase", church_referrals: "history kept, emptied by church_referral_account_erase",
   community_challenge_members: "goes with the community membership", community_live_heartbeats: "goes with the community membership", community_member_invite_links: "goes with the community membership",

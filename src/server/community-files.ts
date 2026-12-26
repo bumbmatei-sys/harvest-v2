@@ -11,6 +11,7 @@ import { forumContext } from "./community-forum";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
 import { inspectCommunityUpload } from "./files/community-upload-verification";
+import { holdForScan } from "./files/scan-gate";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { workerSettings } from "./worker-settings";
 import { withUser } from "./tenancy";
@@ -51,7 +52,8 @@ export async function confirmCommunityUpload(db: Database, storage: StorageAdapt
     await setStatus(db, userId, parsed, id, next);
     file = await read();
   }
-  if (file.status === "uploaded") {
+  if (file.status === "uploaded" && await holdForScan(db, userId, file)) file = await read();
+  else if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, size: file.size, mime: file.mime, checksum: file.checksum });
     await setStatus(db, userId, parsed, id, communityUploadReleased(verdict, workerSettings.getStore()?.features) ? "ready" : "quarantined");
     file = await read();

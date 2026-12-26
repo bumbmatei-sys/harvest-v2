@@ -182,7 +182,7 @@ export const auditLogs = pgTable("audit_logs", {
 }, (t) => [index("audit_logs_tenant_created_idx").on(t.tenantId, t.createdAt), foreignKey({ columns: [t.tenantId], foreignColumns: [workspaces.tenantId] }),
   index("retention_audit_expiry").on(t.createdAt, t.id),
   index("community_chat_mutations_idx").on(t.actorId,t.action,t.createdAt),
-  check("audit_system_actor", sql`${t.actorId} is not null or ${t.action} in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome', 'privacy.contact_decrypt')`)]);
+  check("audit_system_actor", sql`${t.actorId} is not null or ${t.action} in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome', 'privacy.contact_decrypt', 'file.scan.blocked')`)]);
 export const crmRightsRequests = pgTable("crm_rights_requests", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
@@ -990,7 +990,8 @@ export const crmImportRows = pgTable("crm_import_rows", {
 export const files = pgTable("files", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
-  ownerId: text("owner_id").notNull(),
+  // Who uploaded it. Empty once that person is no longer in the ministry: the file stays with the ministry.
+  ownerId: text("owner_id"),
   key: text("key").notNull(), name: text("name").notNull(), mime: text("mime").notNull(),
   size: bigint("size", { mode: "number" }).notNull(), checksum: text("checksum").notNull(),
   // 0379: a public PDF's pages, read on the server at upload.
@@ -1007,7 +1008,8 @@ export const files = pgTable("files", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("files_key_idx").on(t.key), unique("files_tenant_id_id_unique").on(t.tenantId, t.id), index("files_tenant_created_idx").on(t.tenantId, t.createdAt),
-  foreignKey({ columns: [t.tenantId, t.ownerId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
+  // The database empties owner_id only (ON DELETE SET NULL (owner_id), written by hand in the migration: Drizzle cannot name the column).
+  foreignKey({ columns: [t.tenantId, t.ownerId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("set null"),
   check("files_page_count", sql`${t.pageCount} between 1 and 100000`),
   check("files_size", sql`${t.size} BETWEEN 1 AND (case when ${t.socialUpload} then ${sql.raw(String(socialUploadLimits.fileBytes))} else 10485760 end)`),
   check("files_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`),
@@ -3123,6 +3125,8 @@ export const events = pgTable("events", {
   seriesChanged: boolean("series_changed").notNull().default(false),
   // What the ministry wrote to guests when it cancelled.
   cancelMessage: text("cancel_message"),
+  // Set when closing the ministry cancelled it: after an undo the owner may put such an event back.
+  cancelledByClosingAt: timestamp("cancelled_by_closing_at", { withTimezone: true }),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
   foreignKey({ columns: [t.tenantId, t.seriesId], foreignColumns: [eventSeries.tenantId, eventSeries.id] }),
   unique("events_series_date").on(t.tenantId, t.seriesId, t.seriesDate),
@@ -3250,16 +3254,17 @@ export const eventNotices = pgTable("event_notices", {
   eventId: uuid("event_id"),
   liveEventId: uuid("live_event_id"),
   liveStartsAt: timestamp("live_starts_at", { withTimezone: true }),
-  // What happened to the calendar event: its time or place changed, it was cancelled, or a seat came free on its waiting list.
-  kind: text("kind", { enum: ["changed", "cancelled", "seat_free"] }).notNull().default("changed"),
+  // What happened to the calendar event: its time or place changed, it was cancelled or put back, or a seat came free on its waiting list.
+  // "ministry_closing" is about the ministry, told to its owners and admins, and has no event.
+  kind: text("kind", { enum: ["changed", "cancelled", "seat_free", "restored", "ministry_closing"] }).notNull().default("changed"),
   groupKey: uuid("group_key").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   readAt: timestamp("read_at", { withTimezone: true }),
 }, (t) => [
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.liveEventId], foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.id] }).onDelete("cascade"),
-  check("event_notice_kind", sql`${t.kind} in ('changed', 'cancelled', 'seat_free')`),
-  check("event_notice_subject", sql`num_nonnulls(${t.eventId}, ${t.liveEventId}) = 1 and (${t.liveEventId} is null) = (${t.liveStartsAt} is null)`),
+  check("event_notice_kind", sql`${t.kind} in ('changed', 'cancelled', 'seat_free', 'restored', 'ministry_closing')`),
+  check("event_notice_subject", sql`num_nonnulls(${t.eventId}, ${t.liveEventId}) = case when ${t.kind} = 'ministry_closing' then 0 else 1 end and (${t.liveEventId} is null) = (${t.liveStartsAt} is null)`),
   uniqueIndex("event_notice_live_once").on(t.recipientUserId, t.liveEventId, t.liveStartsAt).where(sql`${t.liveEventId} is not null`),
   uniqueIndex("event_notice_unread").on(t.tenantId, t.recipientUserId, t.groupKey).where(sql`${t.readAt} is null`),
   index("event_notice_recipient").on(t.recipientUserId, t.createdAt),
@@ -4894,15 +4899,49 @@ export const communityDailyCounts = pgTable("community_daily_counts", {
 
 // Harvest staff (0103). A person who works for Harvest, not for a ministry. Rows are written only by the grant and revoke functions, which run from an ops script as the migration owner:
 // there is no self-serve path and no application role can read or write these tables. Staff reach only Discover review data, through definer functions that check this table.
-export const platformStaffRoles = ["reviewer", "admin"] as const;
+export const platformStaffRoles = ["owner", "admin", "helper"] as const;
 export const platformStaff = pgTable("platform_staff", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), role: text("role").$type<typeof platformStaffRoles[number]>().notNull(), grantedBy: text("granted_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), revokedAt: timestamp("revoked_at", { withTimezone: true }),
-}, (t) => [check("platform_staff_shape", sql`${t.role} in ('reviewer','admin') and length(${t.grantedBy}) between 1 and 200`)]);
+  /** 0423: set by a reset. Setting up again then needs the owner's one-time link as well as a new sign-in. */
+  setupTokenHash: text("setup_token_hash"), setupExpiresAt: timestamp("setup_expires_at", { withTimezone: true }),
+}, (t) => [check("platform_staff_shape", sql`${t.role} in ('owner','admin','helper') and length(${t.grantedBy}) between 1 and 200`)]);
 /** 0374: one month of the first week totals, already suppressed. Written once by `platform_first_week_totals` and never changed; no application grant. */
 export const platformFirstWeekMonths = pgTable("platform_first_week_months", {
   month: date("month").primaryKey(), totals: jsonb("totals").notNull(), countedAt: timestamp("counted_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** 0422: the second check of Harvest staff (docs/decisions/2026-12-25-harvest-team-area.md). Written only by definer functions; no application grant. */
+export const platformSecondChecks = pgTable("platform_second_checks", {
+  sessionId: text("session_id").primaryKey().references(() => sessions.id, { onDelete: "cascade" }), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  method: text("method").notNull(), checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("platform_second_checks_user_idx").on(t.userId), check("platform_second_checks_shape", sql`${t.method} in ('passkey','authenticator','recovery','setup')`)]);
+export const platformPasskeys = pgTable("platform_passkeys", {
+  credentialId: text("credential_id").primaryKey(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), publicKey: text("public_key").notNull(),
+  counter: bigint("counter", { mode: "number" }).notNull().default(0), transports: jsonb("transports").notNull().default([]), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("platform_passkeys_user_idx").on(t.userId), check("platform_passkeys_shape", sql`length(${t.credentialId}) between 1 and 1400 and length(${t.publicKey}) between 1 and 2000`)]);
+export const platformAuthenticators = pgTable("platform_authenticators", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), secret: text("secret").notNull(), lastStep: bigint("last_step", { mode: "number" }).notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("platform_authenticators_shape", sql`length(${t.secret}) between 1 and 500`)]);
+export const platformRecoveryCodes = pgTable("platform_recovery_codes", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), codeHash: text("code_hash").notNull(), usedAt: timestamp("used_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.userId, t.codeHash] })]);
+export const platformChallenges = pgTable("platform_challenges", {
+  sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }), purpose: text("purpose").notNull(), challenge: text("challenge").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.sessionId, t.purpose] }), check("platform_challenges_shape", sql`${t.purpose} in ('setup','check') and length(${t.challenge}) between 1 and 500`)]);
+export const platformCheckAttempts = pgTable("platform_check_attempts", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), failures: integer("failures").notNull().default(0), locks: integer("locks").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+});
+
+/** 0423: an owner's invitation to the Harvest team. Only the hash of the link's token is kept; 7 days, one use, for one verified address. The row goes when used or taken back. */
+export const platformInvitations = pgTable("platform_invitations", {
+  id: uuid("id").primaryKey().defaultRandom(), email: text("email").notNull(), role: text("role").$type<typeof platformStaffRoles[number]>().notNull(), tokenHash: text("token_hash").notNull().unique(),
+  invitedBy: text("invited_by").notNull().references(() => users.id, { onDelete: "cascade" }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [index("platform_invitations_email_idx").on(t.email), check("platform_invitations_shape", sql`${t.role} in ('owner','admin','helper') and length(${t.email}) between 3 and 320 and ${t.email} = lower(${t.email})`)]);
 
 export const platformStaffAudit = pgTable("platform_staff_audit", {
   id: uuid("id").primaryKey().defaultRandom(), actorId: text("actor_id").notNull(), action: text("action").notNull(), targetType: text("target_type"), targetId: text("target_id"),
@@ -5303,6 +5342,8 @@ export const blogPosts = pgTable("blog_posts", {
   shareFileId: uuid("share_file_id").references(() => files.id, { onDelete: "set null" }),
   seoTitle: text("seo_title"),
   seoDescription: text("seo_description"),
+  /** Readers may give the article a heart; the writer can switch it off in Publish. */
+  reactions: boolean("reactions").notNull().default(true),
   harvestPage: boolean("harvest_page").notNull().default(true),
   // The trip project a mission report was written from; the project can go, the article stays (0390 empties only this column).
   /** "Mission report" is what the writer chose, not what is attached: an ordinary article may name a project or carry photos. */
@@ -5359,6 +5400,27 @@ export const blogAlbumPhotos = pgTable("blog_album_photos", {
   index("blog_album_photos_file_idx").on(t.tenantId, t.fileId),
   check("blog_album_photos_caption", sql`length(${t.caption}) <= 300`),
   check("blog_album_photos_position", sql`${t.position} between 0 and 49`),
+]);
+
+/** Photos from a trip's team (0393), kept apart from the ministry's files until staff choose one. Never read without signing in. */
+export const blogTeamPhotos = pgTable("blog_team_photos", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  campaignId: uuid("campaign_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  bytes: bytea("bytes").notNull(),
+  /** The ministry's copy, made when staff first put the photo in a report. */
+  fileId: uuid("file_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ name: "blog_team_photos_campaign_fk", columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
+  foreignKey({ name: "blog_team_photos_file_fk", columns: [t.tenantId, t.fileId], foreignColumns: [files.tenantId, files.id] }).onDelete("set null"),
+  index("blog_team_photos_trip_idx").on(t.tenantId, t.campaignId, t.createdAt),
+  index("blog_team_photos_user_idx").on(t.userId),
+  index("blog_team_photos_file_idx").on(t.tenantId, t.fileId),
+  check("blog_team_photos_shape", sql`${t.mime} in ('image/jpeg', 'image/png', 'image/webp') and octet_length(${t.bytes}) between 1 and 1572864`),
 ]);
 export const blogExternalDestinations = pgTable("blog_external_destinations", {
   tenantId: uuid("tenant_id").notNull(),
@@ -6735,6 +6797,20 @@ export const ministryClosings = pgTable("ministry_closings", {
   closedBy: text("closed_by").references(() => users.id, { onDelete: "set null" }),
 });
 
+/** The virus check of one uploaded object (0400). Reached only through the file_scan_* functions: the app and worker have no table grants. */
+export const fileScans = pgTable("file_scans", {
+  id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  tableName: text("table_name").notNull(), fileId: uuid("file_id").notNull(), objectKey: text("object_key").notNull(), checksum: text("checksum").notNull(),
+  name: text("name").notNull(), mime: text("mime").notNull(), size: bigint("size", { mode: "number" }).notNull(),
+  uploaderId: text("uploader_id").references(() => users.id, { onDelete: "set null" }),
+  state: text("state", { enum: ["waiting", "clean", "infected", "expired"] }).notNull().default("waiting"),
+  attempts: integer("attempts").notNull().default(0), nextTry: timestamp("next_try", { withTimezone: true }).notNull().defaultNow(),
+  receipts: text("receipts").array().notNull().default(sql`'{}'::text[]`),
+  objectDeletedAt: timestamp("object_deleted_at", { withTimezone: true }), readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), decidedAt: timestamp("decided_at", { withTimezone: true }),
+}, (t) => [unique("file_scans_object").on(t.objectKey, t.checksum), index("file_scans_due").on(t.state, t.nextTry), index("file_scans_uploader").on(t.uploaderId, t.createdAt),
+  check("file_scan_state", sql`${t.state} in ('waiting', 'clean', 'infected', 'expired')`)]);
+
 /** U13-09: the legal texts a person agreed to. Written only for oneself, never changed or removed by the app (0420). */
 export const legalAcceptances = pgTable("legal_acceptances", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -6743,3 +6819,95 @@ export const legalAcceptances = pgTable("legal_acceptances", {
   acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.document, t.version] }),
   check("legal_acceptance_document", sql`${t.document} in ('terms','privacy','guidelines')`)]);
+
+/** 0391: one heart per person and article; tap again to take it back. No comments anywhere. */
+export const blogHearts = pgTable("blog_hearts", {
+  tenantId: uuid("tenant_id").notNull(),
+  postId: uuid("post_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.postId, t.userId] }),
+  foreignKey({ name: "blog_hearts_post_fk", columns: [t.tenantId, t.postId], foreignColumns: [blogPosts.tenantId, blogPosts.id] }).onDelete("cascade"),
+  index("blog_hearts_user_idx").on(t.userId)]);
+/** 0392 (Help): a problem or an idea a person sent to Harvest. Only its sender and Harvest staff read it; no ministry does. */
+export const helpReports = pgTable("help_reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** Sent by the device with the report: sending twice makes one report. */
+  clientKey: uuid("client_key").notNull(),
+  kind: text("kind").notNull(),
+  state: text("state").notNull().default("received"),
+  body: text("body").notNull(),
+  /** A problem: how much it gets in the way. */
+  weight: text("weight"),
+  /** An idea: what it is about. */
+  topic: text("topic"),
+  /** Exactly what "Details we add" showed; null when the person left them out. */
+  details: jsonb("details").$type<{ screen: string; version: string; device: string; browser: string; time: string }>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [unique("help_reports_once").on(t.userId, t.clientKey),
+  index("help_reports_state_idx").on(t.state, t.lastMessageAt),
+  check("help_reports_shape", sql`${t.kind} in ('problem','idea') and ${t.state} in ('received','working','fixed') and length(${t.body}) between 1 and 4000 and (${t.weight} is null or ${t.weight} in ('little','going','stuck'))
+    and (${t.topic} is null or ${t.topic} in ('people','services','events','giving','newsletter','community','other')) and (${t.details} is null or pg_column_size(${t.details}) <= 2000)`)]);
+
+export const helpMessages = pgTable("help_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reportId: uuid("report_id").notNull().references(() => helpReports.id, { onDelete: "cascade" }),
+  fromStaff: boolean("from_staff").notNull().default(false),
+  authorId: text("author_id").references(() => users.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Staff took the words away (they named other people); the person sees that they were removed. */
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+}, (t) => [index("help_messages_report_idx").on(t.reportId, t.createdAt), check("help_messages_body", sql`length(${t.body}) <= 4000`)]);
+
+/** At most three per report: a picture the person chose, re-encoded on their device and parsed by the server. The app role never selects the bytes. */
+export const helpPictures = pgTable("help_pictures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reportId: uuid("report_id").notNull().references(() => helpReports.id, { onDelete: "cascade" }),
+  bytes: bytea("bytes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+}, (t) => [index("help_pictures_report_idx").on(t.reportId), check("help_pictures_size", sql`${t.bytes} is null or octet_length(${t.bytes}) between 1 and 614400`)]);
+
+/** An answer or a change of state, written by the database for the report's sender. In the app only. */
+export const helpNotices = pgTable("help_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reportId: uuid("report_id").notNull().references(() => helpReports.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+}, (t) => [index("help_notices_user_idx").on(t.userId, t.createdAt), check("help_notices_kind", sql`${t.kind} in ('answer','state')`)]);
+
+/** A known issue, in Harvest's own words: it never names who reported it. Shown once published. */
+export const helpIssues = pgTable("help_issues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  body: text("body").notNull().default(""),
+  state: text("state").notNull().default("received"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("help_issues_shape", sql`length(${t.title}) between 1 and 200 and length(${t.body}) <= 2000 and ${t.state} in ('received','working','fixed')`)]);
+
+/** "This happens to me too": once per person. */
+export const helpIssueVotes = pgTable("help_issue_votes", {
+  issueId: uuid("issue_id").notNull().references(() => helpIssues.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.issueId, t.userId] })]);
+
+export const helpNews = pgTable("help_news", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  body: text("body").notNull().default(""),
+  /** With a drawing it stands as a card; without one as a row under "Also better". */
+  picture: text("picture"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("help_news_shape", sql`length(${t.title}) between 1 and 200 and length(${t.body}) <= 2000 and (${t.picture} is null or ${t.picture} ~ '^[A-Za-z]{1,40}$')`)]);
+/** Who may make an account while sign-up is by invitation (scripts/signup-list.ts). No grant for the app or worker: signup_allowed() answers yes or no. */
+export const signupAllowlist = pgTable("signup_allowlist", {
+  email: text("email").primaryKey(), addedBy: text("added_by").notNull(), addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("signup_allowlist_email", sql`${t.email} = lower(btrim(${t.email})) and length(${t.email}) between 3 and 320`)]);

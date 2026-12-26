@@ -27,9 +27,9 @@ export const art = z.enum(artIds).optional();
 export const avatarColors = ["blue", "green", "clay"] as const;
 export type AvatarColor = (typeof avatarColors)[number];
 export const rowFronts = ["date", "icon", "picture", "none"] as const;
-export const rowIcons = ["check", "pin", "person", "people", "heart", "book", "bowl", "box", "home"] as const;
+export const rowIcons = ["check", "pin", "person", "people", "heart", "book", "bowl", "box", "home", "clock", "car", "calendar"] as const;
 export type RowIcon = (typeof rowIcons)[number];
-export const rowColors = ["green", "orange", "violet", "teal", "blue"] as const;
+export const rowColors = ["teal", "blue", "green", "orange", "violet", "red", "grey"] as const;
 export type RowColor = (typeof rowColors)[number];
 /** One row of a list: a date, an icon with its colour, a picture or nothing in front; a title, a second line and a link. Every part may be left out. */
 export const row = z.object({

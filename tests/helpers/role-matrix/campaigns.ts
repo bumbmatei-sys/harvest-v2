@@ -120,7 +120,9 @@ export const campaignCases = areaCases<Records>("/campaigns", [
   },
   {
     path: campaignPath + "/budget", method: "GET", ...read, foreign: foreignCampaign,
-    prepare: (_, records) => ({ ...campaign(records), excluded: [...campaign(records).excluded, "8829"] }),
+    prepare: (_, records) => ({ ...campaign(records),
+      // The other ministry's amount as the answer would write it: the bare digits can occur by chance inside a random id.
+      excluded: [...campaign(records).excluded, '"8829"'] }),
     verify: (text, _, actor) => {
       const result = JSON.parse(text);
       expect(result.totals).toMatchObject({ spentCents: "7301", expenseCount: 1 });

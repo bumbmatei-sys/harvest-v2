@@ -1,11 +1,11 @@
-/** Harvest-owned: every post waiting for a yes or no, whatever its date, as the planner's own cards in the installed sheet. No kit code. Notes: docs/ui-sources/send-for-approval.md. */
+/** Harvest-owned: every post waiting for a yes or no, whatever its date, as the planner's own cards in the shared drawer (a window on a computer). No kit code. Notes: docs/ui-sources/send-for-approval.md. */
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { ResponsivePanel } from "@/components/responsive-panel";
 import { PlannerCard } from "@/components/social/planner/planner-card";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { socialApi, type ConnectionView, type WaitingPost } from "@/lib/social/api";
 import type { PlannerEntry } from "@/lib/social/planner-entries";
@@ -35,9 +35,8 @@ export function WaitingSheet({ tenantId, open, onOpenChange, first, connections,
   }, [api, first, state]);
   const entryOf = (post: WaitingPost): PlannerEntry => ({ kind: "post", id: post.approval.id, at: post.at ?? new Date(0).toISOString(), text: post.text, status: post.at ? "scheduled" : "draft",
     platforms: connections.filter((connection) => post.connectionIds.includes(connection.id)).map((connection) => connection.platform), mediaFileId: post.mediaFileId, approval: post.approval, items: [] });
-  return <Sheet open={open} onOpenChange={onOpenChange}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined} data-testid="waiting-sheet">
-    <SheetHeader><SheetTitle>{t("waiting")}</SheetTitle></SheetHeader>
-    <div className="space-y-3 p-4 pt-0">
+  return <ResponsivePanel open={open} onOpenChange={onOpenChange} title={t("waiting")} name="data-waiting-panel">
+    <div className="space-y-3 px-1 pt-1" data-testid="waiting-sheet">
       {state === "loading" ? <div className="space-y-3" role="status" aria-label={t("waiting")}><Skeleton className="h-32 w-full rounded-[20px]" /></div>
         : state === "failed" ? <p className="text-sm text-destructive" role="alert">{t("loadFailed")}</p>
         : <>
@@ -54,5 +53,5 @@ export function WaitingSheet({ tenantId, open, onOpenChange, first, connections,
           {state.next !== null && <Button type="button" variant="secondary" className="min-h-11 w-full rounded-full" aria-disabled={loading || undefined} onClick={() => { if (!loading) void more(); }}>{t("showMore")}</Button>}
         </>}
     </div>
-  </SheetContent></Sheet>;
+  </ResponsivePanel>;
 }

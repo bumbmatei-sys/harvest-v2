@@ -13,8 +13,8 @@ export const verse = definePart(z.object({ ...base, type: z.literal("verse"), te
   render(block, kit) {
     if (!block.text.trim() && !block.reference.trim()) return empty;
     const own = block.fileId || block.imageUrl ? kit.source(block.fileId, block.imageUrl) : null;
-    const words = (size: number) => kit.p(block.text, kit.line(size, Math.round(size * 1.12), 650, K.white, "letter-spacing:-0.035em;max-width:460px"), "em-verse");
-    const reference = kit.p(block.reference, kit.line(15.5, 22, 500, K.white), "");
+    const words = (size: number) => kit.p(block.text, kit.line(size, Math.round(size * 1.12), 650, K.white, "letter-spacing:-0.035em;max-width:460px"), "em-verse", "text");
+    const reference = kit.p(block.reference, kit.line(15.5, 22, 500, K.white), "", "reference");
     const table = (rows: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>`;
     const inner = block.tall
       ? table(`<tr><td class="em-verse-pad em-verse-tall" height="450" valign="bottom" style="height:450px;padding:0 36px 30px">${words(44)}<div style="padding-top:12px">${reference}</div></td></tr>`)

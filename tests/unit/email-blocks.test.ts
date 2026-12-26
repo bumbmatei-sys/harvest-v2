@@ -358,3 +358,27 @@ describe("a ministry's own colours", () => {
     expect(html.indexOf("Meet the choir")).toBeLessThan(html.indexOf("https://example.org/b.jpg"));
   });
 });
+
+describe("the picture card's layouts and the button switch", () => {
+  const card = (extra: object) => render([{ id: "b-hero", type: "hero", imageUrl: "https://example.org/wheat.jpg", alt: "Wheat", heading: "A new year", text: "Begun together", buttonLabel: "See what is on", buttonUrl: "https://example.org/on", ...extra } as EmailDocument["blocks"][number]]);
+
+  it("lays the words on the picture, on a dark panel", () => {
+    const { html, text } = card({ style: "over" });
+    expect(html).toContain("background-image:url('https://example.org/wheat.jpg')");
+    expect(html).toContain("A new year");
+    expect(html).not.toContain('<img src="https://example.org/wheat.jpg"');
+    expect(text).toContain("See what is on: https://example.org/on");
+  });
+
+  it("leaves the picture out without losing the choice", () => {
+    const { html } = card({ style: "plain" });
+    expect(html).toContain("A new year");
+    expect(html).not.toContain("wheat.jpg");
+  });
+
+  it("sends no button when it is switched off", () => {
+    const { html, text } = card({ noButton: true });
+    expect(html).not.toContain("See what is on");
+    expect(text).not.toContain("example.org/on");
+  });
+});

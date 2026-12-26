@@ -1,5 +1,6 @@
 /** Harvest-owned composition of the shared builder header, phone drawer, colour tiles and installed shadcn parts (drawings approved 23 Dec 2026, U03-15). No new kit code. */
 "use client";
+import { DayTimeField } from "@/components/day-time-field";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -110,7 +111,7 @@ export function ServicesHome({ tenantId, ministry, list }: { tenantId: string; m
       </li>)}</ul>
     </section>}
 
-    {list.coming.length + list.past.length + list.orders.length === 0 && <EmptyState icon={CalendarDays} illustration="emptyList" headingLevel={2} title={t("empty")} />}
+    {list.coming.length + list.past.length + list.orders.length === 0 && <EmptyState icon={CalendarDays} illustration="emptyList" headingLevel={2} title={t("empty")} action={newButton("max-lg:hidden h-11 rounded-full px-6 font-semibold")} />}
 
     <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--hv-row-line)] bg-background px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] lg:hidden">{newButton(builderMainButton)}</div>
 
@@ -118,7 +119,7 @@ export function ServicesHome({ tenantId, ministry, list }: { tenantId: string; m
       <PhoneSheetContent fit title={t("new")} closeLabel={common("phoneBack")} className="overflow-y-auto" data-service-new-drawer="">
         <form className={"flex flex-col gap-4 " + builderFields} onSubmit={(event) => { event.preventDefault(); if (!busy) void create(); }}>
           <Label className="flex flex-col items-stretch gap-2">{t("name")}<Input value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} /></Label>
-          <Label className="flex flex-col items-stretch gap-2">{t("starts")}<Input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} /></Label>
+          <DayTimeField id="service-new-starts" label={t("starts")} value={when} onChange={setWhen} />
           {(last || list.orders.length > 0) && <div className="flex flex-col gap-2"><span aria-hidden="true" className="text-sm font-medium">{t("startFrom")}</span><BuilderChoices id="service-from" label={t("startFrom")} value={from} onChange={setFrom} options={[
             { value: "empty", label: t("fromEmpty") },
             ...(last ? [{ value: `service:${last.id}`, label: t("fromLast"), hint: last.title }] : []),

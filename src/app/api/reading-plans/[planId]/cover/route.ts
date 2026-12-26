@@ -1,6 +1,7 @@
 import { getDb } from "@/db/client";
 import { getAuth } from "@/server/auth-instance";
 import { bibleScreensEnabled } from "@/server/bible-mode";
+import { staffSession } from "@/server/platform/staff-session";
 import { planCoverUrl } from "@/server/reading-plan-covers";
 import { getFileStorage } from "@/server/storage";
 
@@ -14,9 +15,11 @@ export async function GET(request: Request, context: { params: Promise<{ planId:
   if (!bibleScreensEnabled()) return missing();
   try {
     const draft = new URL(request.url).searchParams.get("draft") === "1";
-    const user = draft ? (await getAuth().api.getSession({ headers: request.headers }))?.user.id ?? null : null;
-    if (draft && !user) return missing();
-    const url = await planCoverUrl(getDb(), user, (await context.params).planId, draft, () => getFileStorage(null));
+    const session = draft ? await getAuth().api.getSession({ headers: request.headers }) : null;
+    if (draft && !session) return missing();
+    const planId = (await context.params).planId, read = () => planCoverUrl(getDb(), session?.user.id ?? null, planId, draft, () => getFileStorage(null));
+    // The session is named so that Harvest staff can be asked for their second check.
+    const url = await (session ? staffSession.run(session.session.id, read) : read());
     if (!url) return missing();
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "private, max-age=50", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
   } catch { return missing(); }

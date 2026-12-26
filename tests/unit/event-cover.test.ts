@@ -51,6 +51,13 @@ describe("cover upload", () => {
     expect(calls[0][0]).toBe(`${endpoint}/cover/uploads`);
     expect(JSON.parse(String(calls[0][1].body))).toEqual({ kind: "cover", name: "cover.png", mime: "image/png", size: 3, checksum: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" });
   });
+  it("says the server's own sentence for a reached limit, not that the page changed elsewhere", async () => {
+    const file = new File(["abc"], "cover.png", { type: "image/png" });
+    vi.stubGlobal("fetch", async () => reply(409, { error: "This ministry's storage is full.", details: { reason: "storage_full" } }));
+    expect(await uploadEventCover(endpoint, file, hooks())).toEqual({ ok: false, problem: "failed", message: "This ministry's storage is full." });
+    vi.stubGlobal("fetch", async () => reply(429, { error: "Today's upload limit is reached. Try again tomorrow.", details: { reason: "storage_day" } }));
+    expect(await uploadEventCover(endpoint, file, hooks())).toEqual({ ok: false, problem: "failed", message: "Today's upload limit is reached. Try again tomorrow." });
+  });
   it("reports an interrupted request when the network fails while asking for a slot", async () => {
     vi.stubGlobal("fetch", async () => { throw new TypeError("offline"); });
     expect(await uploadEventCover(endpoint, new File(["abc"], "c.webp", { type: "image/webp" }), hooks())).toEqual({ ok: false, problem: "interrupted" });

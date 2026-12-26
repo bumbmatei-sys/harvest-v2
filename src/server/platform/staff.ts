@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Database } from "../../db/client";
 import { message } from "../../i18n/messages";
 import { decisionInput, discoverTypes } from "../../lib/discover";
+import { toStaffRole, type StaffRole } from "../../lib/staff-roles";
 import { DiscoverValidationError, invalid } from "../discover/owner";
 import { AccessError } from "../permissions";
 import { withUser } from "../tenancy";
@@ -29,8 +30,8 @@ async function staff<T>(db: Database, user: string, run: (tx: Parameters<Paramet
 }
 
 /** The caller's staff role, or null. Never an error: the web layer uses it only to decide between a page and a neutral 404. */
-export async function staffRole(db: Database, user: string): Promise<"reviewer" | "admin" | null> {
-  return withUser(db, user, async tx => ((await tx.execute<{ r: string | null }>(sql`select public.platform_staff_me() as r`)).rows[0].r as "reviewer" | "admin" | null));
+export async function staffRole(db: Database, user: string): Promise<StaffRole | null> {
+  return withUser(db, user, async tx => toStaffRole((await tx.execute<{ r: string | null }>(sql`select public.platform_staff_me() as r`)).rows[0].r));
 }
 const states = z.enum(["pending", "approved", "rejected", "suspended"]);
 export async function staffQueue(db: Database, user: string, rawState: string | undefined, limit = 25) {
