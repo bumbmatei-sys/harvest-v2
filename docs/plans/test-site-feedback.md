@@ -50,7 +50,7 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 - [ ] **33. Discover has no title drawer.** Everything in it is already in the filters. Plain title.
 - [ ] **34. Settings is not a tile in the app menu of the bottom bar.** It lives under the profile picture, in both apps.
 - [ ] **35. The new app icons in the personal app too,** also for the marks in Bible, Saved (note, highlight, bookmark), with point 10.
-- [ ] **36. Prayer in the personal app. Founder's choice open.** Either prayer exists only inside a community, or every free user sees the requests and answers with a "Prayed" button, and a request is erased by itself after 30 days. Do not build before the answer is written here.
+- [ ] **36. Prayer in the personal app. Founder's choice open.** Either prayer exists only inside a community, or every free user sees the requests and answers with a "Prayed" button, and a request is erased by itself after 30 days. Do not build before the answer is written here. Today it is a private list only its owner can read; existing private prayers never become visible to others.
 
 ## Header, accounts and Home
 
@@ -75,6 +75,6 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 ## Also open from the same evening
 
 - U10-07: "Request a correction" in Settings, Privacy, Personal data. The last step of U10; may use migration 0427.
-- #1163: a stricter test for the Points page title. Reviewed.
+- Unstable test: `tests/e2e/event-checkin.spec.ts:349` reads the browser's storage while the sign-in page is still loading after sign-out ("Execution context was destroyed"). Let the reading be tried again until the page stands still; the check itself stays as strict.
 - The test site runs main `b36af627`; migration 0426 and later are not applied there yet. Apply the migrations first, then deploy with `cf-staging.yml`.
 - When the points above are in main and on the test site, check each one there on a phone before telling the founder it is done.
