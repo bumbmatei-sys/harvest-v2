@@ -144,7 +144,8 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await expect(discover.locator('[data-discover-row]:not([data-discover-row="events"])')).toHaveCount(0);
     await chips.getByRole("link", { name: "Courses" }).click();
     await expect(page).toHaveURL(/type=course/);
-    await expect(discover.locator('[data-discover-row="course"]')).toHaveCount(3);
+    // Discover is shared by every test in the run, so only this one's courses are counted.
+    await expect(discover.locator('[data-discover-row="course"]').filter({ hasText: suffix })).toHaveCount(3);
     await chips.getByRole("link", { name: "All" }).click();
     await expect(page).toHaveURL(/\/discover$/);
     await expect(anyEvent).toBeVisible();
@@ -176,7 +177,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
 
     // Search narrows every group.
     await page.goto("/discover");
-    await discover.getByRole("searchbox", { name: "Search Discover" }).fill("Gospels");
+    await discover.getByRole("searchbox", { name: "Search Discover" }).fill(`Gospels ${suffix}`);
     await discover.getByRole("searchbox", { name: "Search Discover" }).press("Enter");
     await expect(page).toHaveURL(/q=Gospels/);
     await expect(discover.locator('[data-discover-row="course"]')).toHaveCount(1);
