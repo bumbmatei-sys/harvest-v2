@@ -127,8 +127,7 @@ test("a person with only a name, and a note on them, pressed again after a lost 
   await expect(form).toContainText(saidLost);
   await form.getByRole("button", { name: "Save person" }).click();
   await expect(page).toHaveURL(/\/crm\/people\/[0-9a-f-]{36}$/);
-  const people = await get<{ items?: { name: string }[]; contacts?: { name: string }[] } | { name: string }[]>("/contacts");
-  expect((Array.isArray(people) ? people : people.items ?? people.contacts ?? []).filter((one) => one.name === "Nora Synthetic")).toHaveLength(1);
+  expect((await get<{ rows: { name: string }[] }>("/contacts")).rows.filter((one) => one.name === "Nora Synthetic")).toHaveLength(1);
   await page.waitForLoadState("networkidle");
   await loseAnswer(page, /\/crm\/notes$/);
   const note = page.getByRole("textbox", { name: "New note" });
