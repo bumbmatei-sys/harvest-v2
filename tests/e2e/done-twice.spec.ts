@@ -27,7 +27,8 @@ async function loseAnswer(page: Page, path: RegExp) {
     if (lost || route.request().method() !== "POST") return route.continue();
     lost = true;
     // The server took it: this test is about a saved record, not a refused one.
-    expect((await route.fetch()).ok()).toBe(true);
+    // On its own connection: a kept one the server has just closed answers the fetch with a reset.
+    expect((await route.fetch({ headers: { ...await route.request().allHeaders(), connection: "close" } })).ok()).toBe(true);
     await route.abort();
   });
 }

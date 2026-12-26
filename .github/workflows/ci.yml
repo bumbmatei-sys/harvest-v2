@@ -152,15 +152,15 @@ jobs:
 
   browser:
     # Each shard gets its own optimized build, disposable Postgres and fake storage. `audit` runs the Phase 0 page audit (tag @phase0-audit,
-    # 244 short cases) on its own: Playwright shards by test count in contiguous blocks, so inside the six shards it would crowd the other specs together.
-    name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/6', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
+    # 244 short cases) on its own: Playwright shards by test count in contiguous blocks, so inside the eight shards it would crowd the other specs together.
+    name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/8', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
     if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 45
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, audit]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, audit]
         repetition: ${{ fromJSON(inputs.browser_repetitions == '3' && '[1,2,3]' || '[1]') }}
     env:
       E2E_SERVER: ${{ inputs.browser_mode == 'baseline' && 'development' || 'production' }}
@@ -176,7 +176,7 @@ jobs:
       - run: npm ci
       # The apt step behind --with-deps sometimes fails on a busy mirror (exit 100); try once more before failing the job.
       - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
-      - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json ${{ matrix.shard == 'audit' && '--grep @phase0-audit' || format('--grep-invert @phase0-audit --shard={0}/6', matrix.shard) }}
+      - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json ${{ matrix.shard == 'audit' && '--grep @phase0-audit' || format('--grep-invert @phase0-audit --shard={0}/8', matrix.shard) }}
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
       - name: Publish browser counts and failing specs

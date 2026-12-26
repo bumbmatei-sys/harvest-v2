@@ -218,8 +218,12 @@ describe("clicks", () => {
     expect((await getBioPage(db(), people.owner, people.tenant)).clicks).toEqual({ aaaaaaaa: 2 });
     const columns = (await fixture.admin.query("select column_name from information_schema.columns where table_name='bio_clicks' order by 1")).rows.map((r) => r.column_name);
     expect(columns).toEqual(["block_id", "clicks", "day", "page_id", "tenant_id"]);
-    for (let i = 0; i < 60; i++) await click("aaaaaaaa", "198.51.100.7");
-    expect((await click("aaaaaaaa", "198.51.100.7")).status).toBe(429);
+    // One minute's limit, on a clock that stands still: sixty clicks on a slow machine would otherwise start a new minute.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (let i = 0; i < 60; i++) await click("aaaaaaaa", "198.51.100.7");
+      expect((await click("aaaaaaaa", "198.51.100.7")).status).toBe(429);
+    } finally { vi.useRealTimers(); }
     expect((await click("aaaaaaaa", "198.51.100.8")).status).toBe(204);
   });
 });
