@@ -2598,6 +2598,13 @@
       "when": 1798274742611,
       "tag": "0402_application_always_told",
       "breakpoints": true
+    },
+    {
+      "idx": 403,
+      "version": "7",
+      "when": 1798275936799,
+      "tag": "0403_lesson_kind",
+      "breakpoints": true
     }
   ]
 }
