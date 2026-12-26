@@ -13,7 +13,7 @@ import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { callAs } from "../helpers/definer-call";
 import { users } from "../../src/db/schema";
-import { createWorkspace } from "../../src/server/workspaces";
+import { createWorkspace, updateWorkspaceName } from "../../src/server/workspaces";
 import { ministryProfileImage, publicMinistryProfile, readMinistryDetails, readMinistryProfile, saveMinistryProfile, publicFacts } from "../../src/server/ministry-profile";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
@@ -248,4 +248,13 @@ it("sends an admin no contacts or hidden facts, and says which of the two reads 
   expect(read.details).not.toHaveProperty("email");
   expect(read.details).not.toHaveProperty("phone");
   expect(read.hidden).toEqual([]);
+});
+
+it("refuses a page editor opened before the ministry was renamed, so the old name is not put back", async () => {
+  const before = await readMinistryProfile(f.db, owner, tenant) as { version: number };
+  const saved = await saveMinistryProfile(f.db, owner, tenant, { version: before.version, fields: { name: { value: "Old public name", visibility: "public" } } }) as { version: number };
+  await updateWorkspaceName(f.db, admin, tenant, { name: "New public name" });
+  // The editor still holds what it loaded and sends every field, the old name with it.
+  await expect(saveMinistryProfile(f.db, owner, tenant, { version: saved.version, fields: { name: { value: "Old public name", visibility: "public" } } })).rejects.toMatchObject({ status: 409 });
+  expect((await readMinistryProfile(f.db, owner, tenant) as { fields: { name?: string } }).fields.name).toBe("New public name");
 });

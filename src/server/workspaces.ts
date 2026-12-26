@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, workspaces, ministryFirstSteps, onboardingResume, planWishes } from "../db/schema";
+import { auditLogs, crmTasks, ministryProfileFields, ministryProfiles, users, workspaceMembers, workspaces, ministryFirstSteps, onboardingResume, planWishes } from "../db/schema";
 import { isMinistryClosing, withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
@@ -54,7 +54,10 @@ export async function updateWorkspaceName(db: Database, userId: string, workspac
   return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
     const [previous] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, tenantId)).for("update");
     const [row] = await tx.update(workspaces).set({ name }).where(eq(workspaces.tenantId, tenantId)).returning();
-    await tx.update(ministryProfileFields).set({ value: name }).where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "name")));
+    const [named] = await tx.update(ministryProfileFields).set({ value: name }).where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "name")))
+      .returning({ field: ministryProfileFields.field });
+    // The page editor sends every field with the version it read: one opened before the rename is refused, not let put the old name back.
+    if (named && previous && previous.name !== name) await tx.update(ministryProfiles).set({ version: sql`${ministryProfiles.version} + 1` }).where(eq(ministryProfiles.tenantId, tenantId));
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.rename", targetId: tenantId, metadata: { name, ...(previous ? { previousName: previous.name } : {}) } });
     return { name: row.name };
   });
