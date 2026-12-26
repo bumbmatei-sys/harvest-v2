@@ -22,6 +22,7 @@ import { inboxStamp } from "@/lib/inbox-time";
 import { browserTimeZone } from "@/lib/social/time";
 import { memberInitials } from "@/lib/community-members";
 import { harvestHref, harvestReadEndpoint, type HarvestRow } from "@/lib/harvest-inbox";
+import { searchIncludes } from "@/lib/search-fold";
 
 type Filter = "all" | "direct" | "unread" | "community";
 
@@ -39,7 +40,7 @@ export function ConnectChats({ rows: initial, communities, views = false }: { /*
   useEffect(() => { const tick = () => setClock({ now: new Date(), timeZone: browserTimeZone() }); tick(); const timer = setInterval(tick, 60_000); return () => clearInterval(timer); }, []);
   const wanted = text.trim().toLocaleLowerCase();
   const shown = rows.filter((row) => (filter === "all" || (filter === "direct" ? row.kind === "dm" : filter === "unread" ? row.unread > 0 : row.kind === "channel"))
-    && (!wanted || [row.title, row.preview ?? "", row.communityName].some((value) => value.toLocaleLowerCase().includes(wanted))));
+    && (!wanted || [row.title, row.preview ?? "", row.communityName].some((value) => searchIncludes(value, wanted))));
   const chips = (["all", "direct", "unread", "community"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
   const when = (at: string | null) => {
     if (!at || !clock) return null;

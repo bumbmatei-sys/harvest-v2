@@ -26,6 +26,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMinistryToday } from "@/components/crm/ministry-time-zone";
+import { searchIncludes } from "@/lib/search-fold";
 
 type Step = "church" | "details" | "consent" | "done";
 type Destinations = { items: ReferralDestination[] } | "unavailable" | "error" | null;
@@ -111,7 +112,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
           </DialogDescription>
         </DialogHeader>
 
-        {step === "church" && <Command shouldFilter className="-mx-2 w-auto">
+        {step === "church" && <Command shouldFilter filter={(value, search) => searchIncludes(value, search) ? 1 : 0} className="-mx-2 w-auto">
           <CommandInput placeholder={t("search")} aria-label={t("search")} className="max-lg:min-h-11" />
           <CommandList className="max-lg:max-h-none">
             {destinations === null ? <div className="flex justify-center py-6" aria-busy="true"><Spinner /></div>
