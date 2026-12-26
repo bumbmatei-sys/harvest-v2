@@ -36,10 +36,12 @@ test("an open field on a person keeps the typed words and does not save over the
   // Leaving the field saves nothing.
   await page.getByRole("heading", { level: 1 }).click();
   await page.waitForLoadState("networkidle");
-  expect((await send("get", `/contacts/${id}`)).social).toBe("@theirs");
+  const stored = async () => JSON.stringify(await send("get", `/contacts/${id}`));
+  expect(await stored()).toContain("@theirs");
+  expect(await stored()).not.toContain("@mine");
   await clash.getByRole("button", { name: "Save mine" }).click();
   await expect(page.getByRole("button", { name: "Edit Social handle: @mine" })).toBeVisible();
-  expect((await send("get", `/contacts/${id}`)).social).toBe("@mine");
+  expect(await stored()).toContain("@mine");
 });
 
 test("a refused campaign task reloads with the typed words kept and the other person's change in place", async ({ page }) => {

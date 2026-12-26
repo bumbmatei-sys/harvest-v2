@@ -454,7 +454,7 @@ test("editor: title, autosave, formatting toolbar, slash menu, handles, pages tr
   await expect(page.locator('[data-save-state="conflict"]:visible')).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "This record changed since you opened it" })).toBeVisible();
   // The typed words are only here now: leaving asks first.
-  await page.getByRole("navigation", { name: "Location" }).getByRole("link").first().click();
+  await page.locator('a[href$="/docs"]:visible').first().click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Keep editing" }).click();
   await expect(editor).toContainText("more");
   await page.getByRole("button", { name: "Reload" }).click();
