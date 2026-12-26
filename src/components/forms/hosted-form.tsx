@@ -57,7 +57,8 @@ export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, em
     <div className="flex flex-col gap-5" data-hosted-form="">
       <header className="flex flex-col items-center gap-2 text-center">
         {/* The editor shows this inside the app, whose phone rule hides page titles: these are the form's own. */}
-        {ministryName && <p data-phone-keep="" className="text-sm font-medium text-muted-foreground">{ministryName}</p>}
+        {/* A title that already says whose it is does not need the name over it as well. */}
+        {ministryName && !title.includes(ministryName) && <p data-phone-keep="" className="text-sm font-medium text-muted-foreground">{ministryName}</p>}
         <h1 data-phone-keep="" className="text-2xl font-bold tracking-tight text-balance break-words">{title}</h1>
         {form.description && <p className="text-sm whitespace-pre-line text-muted-foreground">{recall(form.description, form, {})}</p>}
       </header>

@@ -155,6 +155,9 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   await expect(visitor.getByRole("heading", { name: "Grace Community Church's newsletter" })).toBeVisible();
   await expect(visitor.locator('[data-visitor="form"]')).toBeVisible();
   await expect(visitor).toHaveTitle("Grace Community Church's newsletter");
+  // The title says whose it is, so the name is not written over it again; the required star follows the agreement's last word.
+  await expect(visitor.locator("[data-hosted-form] header p")).toHaveCount(0);
+  await expect(visitor.locator('[data-block-type="consent"] label > span')).toContainText(/at any time\. \*$/);
   await phone(visitor, "signup");
   const email = `visitor-${Date.now()}@example.test`;
   await visitor.getByLabel(/^Email address/).fill(email);
