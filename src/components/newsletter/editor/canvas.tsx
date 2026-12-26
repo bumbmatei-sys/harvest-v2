@@ -167,7 +167,9 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
     };
     const moved = () => leavePill(element);
     element.addEventListener("input", typed); element.addEventListener("click", tapped); document.addEventListener("selectionchange", moved);
-    return () => { element.removeEventListener("input", typed); element.removeEventListener("click", tapped); document.removeEventListener("selectionchange", moved); };
+    // Also at the key itself: the browser reports a tap's selection a moment later than a fast typist's first letter.
+    element.addEventListener("keydown", moved);
+    return () => { element.removeEventListener("input", typed); element.removeEventListener("click", tapped); element.removeEventListener("keydown", moved); document.removeEventListener("selectionchange", moved); };
   }, []);
   return <div ref={node} data-drawn="" />;
 }
