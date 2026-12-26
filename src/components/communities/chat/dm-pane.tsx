@@ -2,7 +2,6 @@
 "use client";
 
 import { LeaveGuard } from "@/components/leave-guard";
-import { SignInAgainLine } from "@/components/sign-in-again";
 import { useSignedInAgain } from "@/hooks/use-signed-in-again";
 import { heldPoll, heldRead, signInNeeded } from "@/lib/session-held";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -182,7 +181,6 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
         <Bubble align="end" variant="tinted"><BubbleContent>{pending.text}</BubbleContent>
           <span className="self-end text-xs text-muted-foreground">{t("sending")}</span></Bubble></MessageScrollerItem>}
     </MessageList>
-    <SignInAgainLine />
     {inlineError}
     {blocked ? <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
         <p className="text-sm text-muted-foreground">{t("youBlocked", { name })}</p>
@@ -190,7 +188,7 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
       </div>
       : !conversation.canSend ? <p role="status" className="shrink-0 border-t px-4 py-3 text-sm text-muted-foreground" data-cp-composer=""><span className="block max-lg:px-4 max-lg:py-3" data-cp-pill="">{support ? support.closed : t(archived ? "readOnlyArchived" : policy === "channels_only" ? "readOnlyOff" : "readOnly")}</span></p>
       : <ChatComposer members={[]} mentionable={false} label={edit ? t("edit") : t("message")} draft={composerDraft} busy={busy} blocked={!online}
-        mode={edit ? "edit" : "send"} onCancel={edit ? () => setEdit(undefined) : undefined} onSend={() => void send()}
+        signInLine mode={edit ? "edit" : "send"} onCancel={edit ? () => setEdit(undefined) : undefined} onSend={() => void send()}
         onChange={next => { if (edit) setEdit({ ...edit, draft: next }); else setDraft(next); }} />}
     <LeaveGuard dirty={Boolean(edit && edit.draft.text !== (edit.message.body ?? ""))} />
     <ConfirmDialog open={!!confirm} onOpenChange={open => { if (!open) setConfirm(undefined); }} tone="destructive"

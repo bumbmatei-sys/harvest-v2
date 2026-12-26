@@ -2,7 +2,6 @@
 "use client";
 
 import { LeaveGuard } from "@/components/leave-guard";
-import { SignInAgainLine } from "@/components/sign-in-again";
 import { useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Pin } from "lucide-react";
@@ -277,7 +276,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
   function composer(inThread: boolean) {
     const editingHere = edit && (inThread ? threadMessages.some(item => item.id === edit.message.id) : !edit.message.parentId);
     const current = editingHere ? edit.draft : inThread ? threadDraft : draft;
-    return <ChatComposer members={allowedMentions} draft={current} busy={busy} blocked={!post || !online}
+    return <ChatComposer members={allowedMentions} draft={current} busy={busy} blocked={!post || !online} signInLine={inThread || !thread}
       mode={editingHere ? "edit" : inThread ? "reply" : "send"} onCancel={editingHere ? () => setEdit(undefined) : undefined}
       onSend={() => void send(inThread)} onChange={next => {
         if (editingHere) setEdit({ ...edit, draft: next });
@@ -308,7 +307,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
       {visible.map(item => row(item))}
       {optimistic()}
     </MessageList>
-    {!thread && <><SignInAgainLine />{inlineError}</>}
+    {!thread && inlineError}
     {post ? composer(false) : <p className="shrink-0 px-4 py-3 text-sm text-muted-foreground" data-cp-composer=""><span className="block max-lg:px-4 max-lg:py-3" data-cp-pill="">{t(access.archived ? "archivedPosting" : access.muted ? "mutedPosting" : "hostsOnly")}</span></p>}
     <LeaveGuard dirty={Boolean(edit && edit.draft.text !== (edit.message.body ?? ""))} />
     <Sheet open={!!thread} onOpenChange={open => { if (!open) { threadRequest.current++; setThread(undefined); if (edit?.message.parentId) setEdit(undefined); } }}>
@@ -324,7 +323,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
           {threadMessages.map(item => row(item, true))}
           {optimistic(thread)}
         </MessageList>
-        {thread && <><SignInAgainLine />{inlineError}</>}
+        {thread && inlineError}
         {post && threadMessages.some(item => item.id === thread && !item.deletedAt && !item.heldAt) && composer(true)}
       </SheetContent>
     </Sheet>

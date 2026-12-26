@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { Client } from "pg";
-import { expect as baseExpect, test, type Page } from "./helpers/test";
+import { expect as baseExpect, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
 // Typed words never get lost (docs/plans/lost-words.md). One test per line of part A, named by its number.
@@ -413,6 +413,20 @@ async function community(page: Page) {
 }
 const said = (page: Page, body: string) => page.locator("article").getByText(body, { exact: true });
 const sendButton = (page: Page) => page.getByRole("button", { name: "Send message", exact: true });
+/** The line stands above the field, and its button can be pressed: nothing lies over it, with a phone's keyboard up too. */
+async function lineAbove(page: Page, field: Locator) {
+  await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+  const size = page.viewportSize()!;
+  for (const height of size.width < 1024 ? [size.height, 480] : [size.height]) {
+    await page.setViewportSize({ width: size.width, height });
+    await field.focus();
+    expect((await line(page).boundingBox())!.y).toBeLessThan((await field.boundingBox())!.y);
+    await line(page).getByRole("button", { name: "Sign in" }).click();
+    await window_(page).getByRole("button", { name: "Not now" }).click();
+    await expect(window_(page)).toBeHidden();
+  }
+  await page.setViewportSize(size);
+}
 
 for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
   test(`A13: signed out, a community chat and its thread keep their words (${device})`, async ({ page }) => {
@@ -428,7 +442,7 @@ for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
     await field.fill("Words for the channel");
     await page.context().clearCookies();
     // The next refresh is refused: the chat and the words stay, and the line stands at the field.
-    await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+    await lineAbove(page, field);
     await expect(field).toHaveValue("Words for the channel");
     await expect(said(page, "Good morning, everyone.")).toBeVisible();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -445,7 +459,7 @@ for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
     const reply = page.getByRole("textbox", { name: "Reply", exact: true });
     await reply.fill("Words for the thread");
     await page.context().clearCookies();
-    await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+    await lineAbove(page, reply);
     await expect(reply).toHaveValue("Words for the thread");
     await sendButton(page).last().click();
     await signInThere(page, email);
@@ -485,7 +499,7 @@ for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
     const field = page.getByRole("textbox", { name: "Message", exact: true });
     await field.fill("Words for Ruth");
     await page.context().clearCookies();
-    await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+    await lineAbove(page, field);
     await expect(field).toHaveValue("Words for Ruth");
     await expect(said(page, "Welcome, Ruth.")).toBeVisible();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
