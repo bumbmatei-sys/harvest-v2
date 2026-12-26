@@ -334,6 +334,8 @@
     "phoneSearchPlaceholder": "Search pages",
     "phoneSearchLoading": "Searching…",
     "phoneSearchNoMatch": "No pages match",
+    "phoneSearchFailed": "Couldn't search your records.",
+    "phoneSearchRetry": "Try again",
     "phoneNotificationsBack": "Back",
     "notificationSettings": "Notification settings",
     "notificationReminders": "Remind me",
