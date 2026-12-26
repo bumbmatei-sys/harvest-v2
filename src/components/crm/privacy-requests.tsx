@@ -22,6 +22,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch";
 import { useRequest } from "@/hooks/use-request";
 import { cn } from "@/lib/utils";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 const kinds = ["access", "erasure", "correction", "restriction", "objection", "portability"] as const;
 const refusals = ["manifestly_unfounded", "excessive", "identity_not_verified", "legal_exemption"] as const;
@@ -89,8 +90,7 @@ function One({ tenantId, request: item }: { tenantId: string; request: PrivacyRe
     setBusy(true); setError("");
     const result = await send(api, { method: "PATCH", body: { id: item.id, version: item.version, verification: next.verification ?? item.verification, outcome: next.outcome ?? null, ...(next.refusalReason ? { refusalReason: next.refusalReason } : {}) } });
     setBusy(false);
-    if (!result.ok) setError(result.error);
-    router.refresh();
+    if (result.ok) router.refresh(); else { setError(result.error); void readAgainIfReachable(() => router.refresh()); }
   }
   async function download() {
     setBusy(true); setError("");

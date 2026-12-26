@@ -22,6 +22,7 @@ import { useCrmRequest } from "../request";
 import { SubtaskFields, SubtaskTicks, useTaskDetail, type Subtask } from "@/components/crm/tasks/task-subtasks";
 import { useOrganizationsOn } from "@/components/crm/people-features";
 import { QuickNewTask } from "@/components/quick-create/quick-new-task";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 export type Relation = { id: string; label: string } | null;
 export type EditableTask = { id: string; version: number; title: string; body: string; priority: TaskPriority; dueAt: Date | string | null; assigneeUserId: string | null;
@@ -144,7 +145,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
         {(failed || error) && <Alert variant="destructive" role="alert" className="mt-3"><AlertDescription>{error || failed}</AlertDescription></Alert>}
         {detail && detail.subtasks.length > 0 && <SubtaskTicks tenantId={tenantId} taskId={task.id} detail={detail} writable={!readOnly}
           onSaved={(version, list) => { setError(""); setDetail((current) => current && { ...current, version, subtasks: list }); }}
-          onRefused={(message) => { setError(message); void reload(); router.refresh(); }} />}
+          onRefused={(message) => { setError(message); void reload(); void readAgainIfReachable(() => router.refresh()); }} />}
         {sheet.links.length > 0 && <div role="list" className="mt-3 divide-y">{sheet.links.map((link) => { const Icon = sheetLink[link.kind]; return <div role="listitem" key={link.href}>
           <Link href={link.href} className="flex min-h-14 items-center gap-3 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <Icon className="size-5 shrink-0" aria-hidden="true" />

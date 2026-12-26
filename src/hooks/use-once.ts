@@ -5,6 +5,15 @@
  * sends, `key(content)`: the same words keep their key, other words take their own, so the next note or document can always be saved. After a lost answer the screen says it may already be saved (`SaveAnswer.maybeSavedSafe`), and `closed` loads the list behind again.
  */
 import { useCallback, useRef } from "react";
+import { whoIsSignedIn } from "@/lib/session-held";
+
+/**
+ * Reads the screen again after a save that got no answer, but only when the server answers now. With no connection a re-read turns into loading the whole
+ * page, which fails and takes what was typed with it.
+ */
+export async function readAgainIfReachable(read: () => void) {
+  if ((await whoIsSignedIn()).kind === "in") read();
+}
 
 export function useOnce() {
   const sent = useRef(new Map<string, string>()), lost = useRef(false);
@@ -25,7 +34,7 @@ export function useOnce() {
   const closed = useCallback((reload: () => void) => {
     if (!lost.current) return;
     lost.current = false; sent.current.clear();
-    reload();
+    void readAgainIfReachable(reload);
   }, []);
   /** An earlier press went unanswered: a refusal now may be about what that one saved. */
   const unanswered = useCallback(() => lost.current, []);

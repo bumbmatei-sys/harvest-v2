@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DropZone } from "@/components/forms/kit-drop-zone";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 type Translate = (key: "requestFailedPleaseTryAgain" | "uploadFailedChooseTheFileAndTryAgain" | "uploadConnectionFailedPleaseTryAgain") => string;
 async function checkedJson(response: Response, t: Translate) {
@@ -62,15 +63,17 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
       await putGrant(file, result.upload, setProgress, t);
       setProgress(100); setPhase(t("verifyingFile")); setRetryId(result.file.id);
       await confirm(result.file.id); form.reset(); setChosen("");
-    } catch (error) { setError(error instanceof Error ? error.message : t("couldNotUploadPleaseTryAgain")); }
-    finally { setPhase(""); router.refresh(); }
+    } catch (error) { setError(error instanceof Error ? error.message : t("couldNotUploadPleaseTryAgain")); void readAgainIfReachable(() => router.refresh()); return; }
+    finally { setPhase(""); }
+    router.refresh();
   }
   async function retry() {
     if (!retryId) return;
     setPhase(t("verifyingFile")); setError("");
     try { await confirm(retryId); }
-    catch { setError(t("fileVerificationFailedPleaseTryAgain")); }
-    finally { setPhase(""); router.refresh(); }
+    catch { setError(t("fileVerificationFailedPleaseTryAgain")); void readAgainIfReachable(() => router.refresh()); return; }
+    finally { setPhase(""); }
+    router.refresh();
   }
   return <div className="space-y-4">
     {!canUpload && <Alert><AlertDescription>{t("yourViewerRoleCanDownloadFilesAskA")}</AlertDescription></Alert>}
