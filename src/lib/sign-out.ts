@@ -8,7 +8,7 @@ import { forgetRemembered } from "@/lib/scroll-memory";
 import { noteDraftKey } from "@/lib/note-draft";
 import { firstRunKey } from "@/lib/first-run-storage";
 import { forgetAllDrafts } from "@/lib/quick-drafts";
-import { forgetUnsavedWork } from "@/lib/sign-out-keys";
+import { forgetMinistryNames, forgetUnsavedWork } from "@/lib/sign-out-keys";
 
 /** Asks whether to sign out while `count` check-ins are still on this device; true signs out. Registered by SignOutConfirmHost (root layout). */
 export type SignOutQuestion = (count: number) => Promise<boolean>;
@@ -30,7 +30,7 @@ export async function signOut<R extends { error: unknown } = Awaited<ReturnType<
   const ask = options.ask === undefined ? question : options.ask;
   if (waiting > 0 && ask && !(await ask(waiting))) return null;
   let result: R;
-  const forget = async () => { await deleteCheckInDevice(); await deleteOfflineFiles(); deleteBibleDeviceData(); forgetAllDrafts(); forgetNotices(); try { forgetUnsavedWork(window.localStorage); } catch { /* no window or blocked storage */ } try { window.sessionStorage.removeItem(noteDraftKey); window.sessionStorage.removeItem(firstRunKey); } catch { /* no window or blocked storage */ } forgetRemembered(typeof window === "undefined" ? undefined : window.sessionStorage); try { forgetRemembered(typeof window === "undefined" ? undefined : window.localStorage); } catch { /* blocked storage */ } };
+  const forget = async () => { await deleteCheckInDevice(); await deleteOfflineFiles(); deleteBibleDeviceData(); forgetAllDrafts(); forgetNotices(); try { forgetUnsavedWork(window.localStorage); } catch { /* no window or blocked storage */ } try { window.sessionStorage.removeItem(noteDraftKey); window.sessionStorage.removeItem(firstRunKey); forgetMinistryNames(window.sessionStorage); } catch { /* no window or blocked storage */ } forgetRemembered(typeof window === "undefined" ? undefined : window.sessionStorage); try { forgetRemembered(typeof window === "undefined" ? undefined : window.localStorage); } catch { /* blocked storage */ } };
   try { result = await end(); } catch (error) { if (options.force) await forget(); throw error; }
   if (!result.error || options.force) await forget();
   return result;
