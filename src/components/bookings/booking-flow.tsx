@@ -137,7 +137,8 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
       {taken && <p role="alert" className="rounded-2xl bg-muted p-3 text-sm">{t(expired ? "expired" : "taken")}</p>}
     </div>, footer: <Button type="button" className={main} disabled={!start} onClick={() => setStep("who")} data-booking-next="">{t("next")}</Button> } : undefined} />;
   return <><Dialog open onOpenChange={(open) => { if (!open) close(); }}>
-    <DialogContent showCloseButton={false} aria-describedby={undefined} data-booking-flow={step} data-accent-action=""
+    {/* This window asks about typed details itself. */}
+    <DialogContent dirty={false} showCloseButton={false} aria-describedby={undefined} data-booking-flow={step} data-accent-action=""
       className={cn("flex max-h-dvh flex-col gap-0 overflow-y-auto p-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-h-[92dvh]",
         columns ? "sm:max-w-[63rem] sm:rounded-3xl" : "sm:max-w-lg", step === "done" && "bg-background", !bare && "max-sm:bg-[var(--hv-header)]")}>
       {bare || columns ? <DialogTitle className="sr-only">{t("book")}</DialogTitle> : <>
