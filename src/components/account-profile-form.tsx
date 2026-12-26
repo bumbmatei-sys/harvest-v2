@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FormSection } from "@/components/form-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel, FieldDescription } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -106,9 +106,9 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
       <Input id="account-name" className="min-h-11" value={name} onChange={(e) => { setName(e.target.value); change({ name: e.target.value }); }} onBlur={auto.flush} maxLength={100} autoComplete="name" required disabled={!hydrated || busy} /></Field>
     <Field><FieldLabel htmlFor="account-locale">{t("language")}</FieldLabel>
       <Select value={locale} onValueChange={(value) => { setLocale(value); change({ locale: value }, true); }} disabled={!hydrated || busy}>
-        <SelectTrigger className="min-h-11" id="account-locale"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="min-h-11" id="account-locale" aria-describedby="account-locale-note"><SelectValue /></SelectTrigger>
         <SelectContent><SelectItem value="auto">{t("automatic")}</SelectItem>{preferredLanguages.map((code: PreferredLanguage) => <SelectItem key={code} value={code}>{languages(`languages.${code}`)}</SelectItem>)}</SelectContent>
-      </Select></Field>
+      </Select><FieldDescription id="account-locale-note">{languages("englishOnly")}</FieldDescription></Field>
     <Field><FieldLabel htmlFor="account-city">{t("city")}</FieldLabel>
       <Input id="account-city" className="min-h-11" value={city} onChange={(e) => { setCity(e.target.value); change({ city: e.target.value }); }} onBlur={auto.flush} maxLength={200} autoComplete="address-level2" disabled={!hydrated || busy} /></Field>
     {mode === "onboarding" && <FormSection as="fieldset" title={t("firstStep")}>

@@ -48,7 +48,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(content(page).getByRole("link", { name: "Purchases and receipts" })).toHaveAttribute("href", "/account/purchases");
     }],
     ["account/email", "account-email", async (page: Page) => { await expect(content(page).getByLabel("New email address")).toBeVisible(); }],
-    ["account/language", "account-language", async (page: Page) => { await expect(content(page).getByLabel("App language")).toBeVisible(); }],
+    ["account/language", "account-language", async (page: Page) => { await expect(content(page).getByLabel("App language")).toBeVisible(); await expect(content(page).getByText("Harvest itself is in English for now.")).toBeVisible(); }],
     ["appearance", "appearance", async (page: Page) => {
       await expect(content(page).getByRole("radiogroup", { name: "Themes" })).toBeVisible();
       await expect(content(page).getByText("Ministry theme")).toHaveCount(0);

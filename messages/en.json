@@ -1348,7 +1348,8 @@
     "help": "Your language preference follows your account. English is currently available. Browser language is used when no preference is saved.",
     "saving": "Saving…",
     "saveFailed": "Could not save your profile. Please try again.",
-    "connectionFailed": "Could not connect. Please try again."
+    "connectionFailed": "Could not connect. Please try again.",
+    "englishOnly": "Harvest itself is in English for now."
   },
   "AccountProfile": {
     "onboardingTitle": "Set up your account",
