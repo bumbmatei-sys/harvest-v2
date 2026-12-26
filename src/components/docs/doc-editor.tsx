@@ -32,7 +32,7 @@ import { PageShareDialog } from "@/components/docs/page-share-dialog";
 import { InsertDialog, type InsertMode } from "@/components/docs/insert-dialog";
 import { ShareDialog } from "@/components/docs/share-dialog";
 import { SignInAgainLine } from "@/components/sign-in-again";
-import { signInNeeded, watchSignInNeeded } from "@/lib/session-held";
+import { pageHeaders, signInNeeded, watchSignInNeeded } from "@/lib/session-held";
 import { DocEditorSurface, type MentionItem, type SurfaceHandle, type SurfaceStats } from "@/components/docs/doc-editor-surface";
 import type { Heading } from "@/components/docs/editor/headings";
 import { PageStylesPanel, readingLabel } from "@/components/docs/page-styles-panel";
@@ -163,7 +163,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
         const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
         const body = JSON.stringify({ version: version.current, ...(overtakes ? { overtakes } : {}), ...fields }), release = reserveKeepalive(body);
         try {
-          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body, ...(release ? { keepalive: true } : {}) });
+          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json", ...pageHeaders() }, body, ...(release ? { keepalive: true } : {}) });
           if (response.ok) {
             version.current = (await response.json()).version;
             savedEdits.current = sentEdits;

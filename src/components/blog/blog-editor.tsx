@@ -34,6 +34,7 @@ import { blogImageNode } from "@/components/blog/blog-image-node";
 import { SearchPreview } from "@/components/blog/search-preview";
 import { useFileUrl } from "@/components/blog/use-file-url";
 import { useRequest } from "@/hooks/use-request";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
 import { Images } from "lucide-react";
 import { SignInAgainLine } from "@/components/sign-in-again";
 import { NamesQuestion } from "@/components/names-question";
@@ -70,7 +71,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
   // Counts the changes to the text, so a save knows whether more was typed while it ran.
-  const bodyEdits = useRef(0);
+  const bodyEdits = useRef(0), saving = useRef(false);
   const extensions = useMemo(() => [blogImageNode(tenantId), blogAlbumNode], [tenantId]);
   const album = useAlbum(tenantId, initial.post.id), albumText = useTranslations("Blog.album");
   const [albumOpen, setAlbumOpen] = useState(false), albumInput = useRef<HTMLInputElement>(null);
@@ -100,6 +101,10 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   /** Saves pending changes; returns the saved article, or null after showing why not. `goesOut`: it is about to be published or scheduled, which fixes
    * its address, so an address still to be made from the title must be made first. */
   async function save(goesOut = false, patch?: Partial<Fields>): Promise<BlogOwnerPost | null> {
+    saving.current = true;
+    try { return await send(goesOut, patch); } finally { saving.current = false; }
+  }
+  async function send(goesOut: boolean, patch?: Partial<Fields>): Promise<BlogOwnerPost | null> {
     const wanted = { ...fields, ...patch };
     const unnamed = autoSlug && Boolean(fields.title.trim());
     if (!dirty && same(wanted, saved) && !(unnamed && goesOut)) return post;
@@ -126,6 +131,8 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     if (await save()) notify.success(t("saved"));
     setBusy(false);
   }
+  // A save that was refused while signed out ("Not now", then "Sign in") is sent now. A save still waiting for the window sends itself.
+  useSignedInAgain(() => { if (saving.current) return; setError(""); if (dirty) void saveOnly(); });
   function discard() { setFields(saved); setBody(post.body); setBodyDirty(false); readBody.current = null; setSurfaceKey((k) => k + 1); setError(""); setSlugIssue(null); }
 
   const status = <StatusBadge tone={tone[post.status]} label={t(`status.${post.status}`)} dot />;

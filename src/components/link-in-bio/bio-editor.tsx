@@ -1,6 +1,7 @@
 "use client";
 import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
 import { sharedMessage } from "@/i18n/errors";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
 import { SignInAgainLine } from "@/components/sign-in-again";
 import { ArticleBlockFields } from "@/components/link-in-bio/article-block-fields";
 import { EventBlockFields } from "@/components/link-in-bio/event-block-fields";
@@ -361,6 +362,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const draftSignups = [...madeForms.filter((form) => form.signup), ...(choices.draftSignups ?? [])].filter((form, at, all) => !liveForms.has(form.formId) && all.findIndex((other) => other.formId === form.formId) === at);
   const waitingForms = definition.blocks.flatMap((block) => (block.type === "form" && block.formId && draftForms.some((form) => form.formId === block.formId))
     || (block.type === "newsletter" && block.formId && draftSignups.some((form) => form.formId === block.formId)) ? [block as BioBlock & { formId?: string }] : []);
+  // What was refused while signed out is not left standing: the message goes, and on a computer the draft is saved (the phone builder saves itself).
+  useSignedInAgain(() => { if (busy) return; setError(""); if (!phone && dirty) void run("save"); });
   const goneForms = new Set(choices.goneForms ?? []);
   const gone = (block: BioBlock) => (block.type === "form" || block.type === "newsletter") && Boolean(block.formId) && goneForms.has(block.formId!);
   const catalog = choices.catalog ?? [], downloads = catalog.filter((x) => x.kind === "download"), forms = choices.forms ?? [];

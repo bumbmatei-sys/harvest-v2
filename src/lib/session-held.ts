@@ -3,6 +3,8 @@
  * small window signs them in again with a code, and is then sent once more. A save that runs by itself never opens anything: a line says so, with a
  * "Sign in" button that opens the same window.
  */
+import { pagePersonHeader } from "./page-person";
+
 export type Who = { kind: "in"; id: string; email: string } | { kind: "out" } | { kind: "unknown" };
 type Person = { id: string; email: string };
 
@@ -16,12 +18,19 @@ export async function whoIsSignedIn(): Promise<Who> {
   } catch { return { kind: "unknown" }; }
 }
 
-let person: Promise<Who> | null = null;
-/** Notes who the page belongs to, while the session is still good. An answer that says nothing is asked for again next time. */
+// The server says whose the page is when it draws it; the question below is only for a page it could not say that about (signed in since).
+let person: string | null = null, asking: Promise<void> | null = null;
+export function setPagePerson(known: Person | null) { if (known) { person = known.id; address = known.email; } }
+let address: string | null = null;
+export const pagePerson = () => person;
+/** For the few requests sent without the shared request function. */
+export const pageHeaders = (): Record<string, string> => person ? { [pagePersonHeader]: person } : {};
 export function rememberPerson() {
-  person ??= whoIsSignedIn().then((who) => { if (who.kind === "unknown") person = null; return who; });
+  if (person) return;
+  asking ??= whoIsSignedIn().then((who) => { asking = null; if (who.kind === "in") { person ??= who.id; address ??= who.email; } });
 }
-const remembered = async (): Promise<Who> => (await person) ?? { kind: "unknown" };
+/** Not known is never the same person. */
+export const isSamePerson = (id: string) => person !== null && person === id;
 
 // Whether a save is waiting for the person to sign in: what the line shows.
 let needed = false;
@@ -51,25 +60,27 @@ export function hostSignInAgain(next: typeof open) { open = next; }
 /** The window, from a press. True once the person is signed in again. */
 export async function signInAgain(): Promise<boolean> {
   if (!open) return false;
-  const before = await remembered();
-  waiting ??= open(before.kind === "in" ? before.email : null).finally(() => { waiting = null; });
+  await asking;
+  waiting ??= open(address).finally(() => { waiting = null; });
   const back = await waiting;
   if (back) backAgain();
   return back;
 }
-export const isSamePerson = async (id: string) => { const before = await remembered(); return before.kind !== "in" || before.id === id; };
 
 /**
  * What to do with a request answered 401. "again": send it once more. "stay": hand the answer back and keep the page. "leave": nothing here is anyone's to
  * lose (a visitor) or the session works and the route wants a fresher sign-in, so go to sign-in as before.
  */
 export async function afterRefusal(write: boolean, quiet: boolean): Promise<"again" | "stay" | "leave"> {
-  const before = await remembered();
-  if (before.kind === "out") return "leave";
+  await asking;
   // Already said so: a save that keeps retrying asks nobody anything.
   if (needed && quiet) return "stay";
   const now = await whoIsSignedIn();
-  if (now.kind === "in") return await isSamePerson(now.id) ? "leave" : "stay";
+  if (person === null) {
+    // A visitor has nothing to lose. A session that just ended, on a page nobody could name, is kept: nothing is sent for whoever signs in next.
+    if (now.kind !== "unknown" && !write) return "leave";
+    if (now.kind === "in") return "leave";
+  } else if (now.kind === "in" && isSamePerson(now.id)) return "leave";
   if (!write) return "stay";
   setNeeded(true);
   if (quiet) return "stay";

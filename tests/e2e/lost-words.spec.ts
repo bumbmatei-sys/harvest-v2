@@ -74,7 +74,7 @@ test("A2: what is typed while a save runs is kept, and still asks to be saved", 
 const window_ = (page: Page) => page.getByRole("alertdialog").filter({ hasText: "Sign in again to save" });
 const line = (page: Page) => page.locator("[data-sign-in-line]:visible");
 /** The code, typed in the window. The person signed in a moment ago, so the one-a-minute rule for their address is cleared first. */
-async function signInThere(page: Page, email: string) {
+async function signInThere(page: Page, email: string, wrongFirst = false) {
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
   await admin.query("delete from otp_cooldowns where email=$1", [email]);
@@ -83,7 +83,16 @@ async function signInThere(page: Page, email: string) {
   const before = (await codes()).length;
   await window_(page).getByRole("button", { name: "Send code" }).click();
   await expect.poll(async () => (await codes()).length).toBeGreaterThan(before);
-  await window_(page).getByLabel("Code").fill((await codes()).at(-1)!.text.match(/\b\d{6}\b/)![0]);
+  const code = (await codes()).at(-1)!.text.match(/\b\d{6}\b/)![0];
+  await expect(window_(page).locator('[data-slot="input-otp-slot"]')).toHaveCount(6);
+  await expect(window_(page)).toContainText(/New code in \d+ s/);
+  if (wrongFirst) {
+    await window_(page).getByLabel("Code").fill(code === "000000" ? "111111" : "000000");
+    await expect(window_(page)).toContainText("That code did not work.");
+    await expect(window_(page).getByLabel("Code")).toBeFocused();
+    if (process.env.LOST_SHOTS) await page.screenshot({ path: `${process.env.LOST_SHOTS}/code.png` });
+  }
+  await window_(page).getByLabel("Code").fill(code);
 }
 
 test("A13: signed out, a pressed Save asks for a code over the page, then saves", async ({ page }) => {
@@ -105,9 +114,13 @@ test("A13: signed out, a pressed Save asks for a code over the page, then saves"
   await line(page).getByRole("button", { name: "Sign in" }).click();
   await expect(window_(page)).toBeVisible();
   await window_(page).getByRole("button", { name: "Not now" }).click();
-  await saveButton(page).click();
-  await signInThere(page, email);
+  // From the line: after the code, the refused save is sent without another press. A wrong code first leaves the cursor in the boxes.
+  await line(page).getByRole("button", { name: "Sign in" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInThere(page, email, true);
   await expect(window_(page)).toBeHidden();
+  await expect(line(page)).toHaveCount(0);
+  await expect(page.getByText("Sign in to continue.")).toHaveCount(0);
   expect(page.url()).toBe(address);
   await expect.poll(async () => { const response = await page.request.get(api); return response.ok() ? JSON.stringify(await response.json()) : ""; }).toContain("Written while signed out");
 });
@@ -138,6 +151,52 @@ test("A13: a save that runs by itself opens nothing, and a session question that
   // The cursor is back in the text.
   await page.keyboard.type(" more");
   await expect(editor).toContainText("First words typed on more");
+});
+
+test("A13: a page that could not ask who it belongs to still signs in only its own person", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.route("**/api/auth/get-session", (route) => route.fulfill({ status: 429, body: "{}" }));
+  const { email } = await article(page);
+  await title(page).fill("Private words");
+  await page.context().clearCookies();
+  await saveButton(page).click();
+  // The page knows from the server whose it is: the code goes to that address, and there is no box for another.
+  await expect(window_(page).getByRole("textbox")).toHaveCount(0);
+  await signInThere(page, email);
+  await expect(window_(page)).toBeHidden();
+});
+
+test("A13: another account in a second tab never saves this page's words", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  const { tenant } = await ministry(page);
+  // The second person: also an admin of the same ministry, so only whose page it is can refuse them.
+  const elsewhere = await browser.newContext({ baseURL: origin });
+  const second = await elsewhere.newPage(), other = await signIn(second);
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  await admin.query("insert into workspace_members (tenant_id, user_id, role_id) select $1, id, 'admin' from users where email = $2", [tenant, other]);
+  await admin.end();
+  const api = `/api/workspaces/${tenant}/docs`;
+  const doc = await (await page.request.post(api, { headers, data: { title: "Two accounts" } })).json() as { id: string; pageId: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`, { timeout: 180_000 });
+  const editor = page.locator(".docs-prose");
+  await expect(editor).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator('[data-save-state="saved"]:visible')).toBeVisible();
+  // The other account takes over the browser's session, as signing in in a second tab does; this page has not been told anything yet.
+  await page.context().clearCookies();
+  await page.context().addCookies(await elsewhere.cookies());
+  const sent = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().includes(`/docs/${doc.id}/pages/`));
+  await editor.click();
+  await page.keyboard.type("Words of the first person");
+  expect((await sent).status()).toBe(401);
+  await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+  await page.keyboard.type(", typed on");
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(3_000);
+  const stored = JSON.stringify(await (await second.request.get(`${api}/${doc.id}/pages/${doc.pageId}`)).json());
+  expect(stored).not.toContain("Words of the first person");
+  await expect(editor).toContainText("Words of the first person, typed on");
+  await elsewhere.close();
 });
 
 test("A4: the page builder keeps a colleague's saved text", async ({ page }) => {
