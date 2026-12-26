@@ -35,6 +35,7 @@ import { newsletterEnabled } from "./newsletter";
 import { loadCrmForm } from "./crm-forms";
 import { can } from "../lib/permissions";
 import { AccessError } from "./permissions";
+import { seesDraftCommunities } from "./draft-communities";
 import { withTenant, withUser } from "./tenancy";
 import { bioGivingMethods, managerGivingPreview } from "./ways-to-give";
 import { waysToGiveEnabled } from "./ways-to-give-mode";
@@ -465,8 +466,8 @@ export type BioChoices = { /** The ministry's newest published articles (at most
   draftSignups?: { formId: string; title: string }[]; lists?: { id: string; name: string }[]; canCreateSignups?: boolean };
 export async function bioChoices(db: Database, user: string, workspace: string): Promise<BioChoices> {
   requireLinkInBioEnabled();
-  const choices = await withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId, role) => {
-    const list = await tx.select({ id: communities.id, name: communities.name, status: communities.status, slug: communities.slug, tagline: communities.tagline }).from(communities).where(eq(communities.tenantId, tenantId)).orderBy(communities.name);
+  const choices = await withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId, role, access) => {
+    const list = await tx.select({ id: communities.id, name: communities.name, status: communities.status, slug: communities.slug, tagline: communities.tagline }).from(communities).where(and(eq(communities.tenantId, tenantId), seesDraftCommunities(access) ? undefined : eq(communities.status, "published"))).orderBy(communities.name);
     const { rows } = await tx.execute<{ slug: string; title: string }>(sql`
       select a.slug, coalesce(nullif(p.definition->>'title', ''), f.name) as title from crm_form_addresses a
       join forms f on f.tenant_id = a.tenant_id and f.id = a.form_id and f.archived_at is null
