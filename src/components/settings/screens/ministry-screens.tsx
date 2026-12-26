@@ -170,7 +170,7 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
       </NativeSelect>}</CardField>
     </FieldCard>
     <p className="st-note">{t("general.note")}</p>
-    <SettingsList groups={[{ id: "regional", rows: soon(Globe, ["currency", "defaultLanguage", "dateFormat", "weekStart"]) }, { id: "defaults", label: t("general.defaults"), rows: soon(Palette, ["landingPage", "suggestions"]) }]} />
+    <SettingsList groups={[{ id: "regional", rows: soon(Globe, ["currency", "defaultLanguage", "dateFormat", "weekStart"]) }, { id: "defaults", label: t("general.defaults"), rows: soon(Palette, ["landingPage"]) }]} />
     <PeopleFeatureSwitches ministry={ministry} />
     <ShowFirstSteps url={`/api/workspaces/${ministry.tenantId}/first-steps`} />
     <SavedStatus state={zoneSave.state} />

@@ -136,7 +136,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "saved" && <PersonalLinksPanel kind="saved" />}
-          {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} receiptsHref={receiptsHref(shell)} onOpen={(key) => guard(() => onSection(key))} />}
+          {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} receiptsHref={pageHref(shell, "receiptSettings")} givingHref={pageHref(shell, "waysToGive")} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "help" && !soon && <HelpScreens screen={screen} item={item} help={shell.settings.help} onTitle={setItemTitle} supportEmail={shell.settings.supportEmail} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
@@ -160,7 +160,7 @@ function MinistryScreens({ ministry, screen, item, onOpen, onLeave }: { ministry
   return <MinistryDetailsPage ministry={ministry} onOpen={onOpen} />;
 }
 
-function receiptsHref(shell: SettingsShell) {
-  const entry = navEntries.find((item) => item.id === "receiptSettings");
+function pageHref(shell: SettingsShell, id: "receiptSettings" | "waysToGive") {
+  const entry = navEntries.find((item) => item.id === id);
   return entry && shell.tenantId && visibleTo(entry, shell.role, shell.audience, shell.features) ? `/workspaces/${shell.tenantId}${entry.path}` : undefined;
 }
