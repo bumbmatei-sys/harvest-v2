@@ -50,7 +50,7 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 - [ ] **33. Discover has no title drawer.** Everything in it is already in the filters. Plain title.
 - [ ] **34. Settings is not a tile in the app menu of the bottom bar.** It lives under the profile picture, in both apps.
 - [ ] **35. The new app icons in the personal app too,** also for the marks in Bible, Saved (note, highlight, bookmark), with point 10.
-- [ ] **36. Prayer in the personal app. Founder's choice open.** Either prayer exists only inside a community, or every free user sees the requests and answers with a "Prayed" button, and a request is erased by itself after 30 days. Do not build before the answer is written here. Today it is a private list only its owner can read; existing private prayers never become visible to others.
+- [ ] **36. Prayer leaves the personal app for the launch; it stays in communities.** Decided by the founder on 27 December. Take out the tile, the Library entry, the + entry, Find and the page `/account/prayer` (an old link leads to Home or the person's communities, no dead end). Nothing is deleted: prayers people already wrote stay private, stay in their data download, and never become visible to others. Check that prayer requests inside a community work well on the phone. An open prayer page for all free users, with a "Prayed" button and requests that erase themselves after 30 days, is an idea for after the beta, because someone has to watch it.
 
 ## Header, accounts and Home
 
