@@ -275,6 +275,34 @@ Also: names in full15.sh (not in the repo) and build memory before main.
 - Module setup > Events, Courses, Store, Files: every row "Coming soon" behind "4 options". Your rule keeps the rows; but say "Coming soon" already on the outer row, so nobody goes in for nothing.
 - "Flag inactive CRM records": "Flag inactive people".
 
+## Walk part 4: the computer
+
+**Money and facts**
+1. Project budget shows "$0" and "USD" in a ministry whose money is in euro, until the project has its first amount: fall back to the ministry's currency. src/server/campaign-budget.ts:98, src/server/campaign-money.ts:42
+2. Notifications: "Expected 2026-11-26, not recorded yet" shows a raw date. messages/en.json:16899 and its caller
+3. Files: "5.3 KiB" should read "5 KB". src/lib/files-screen.ts
+4. Store analytics: "Enrolments" is British spelling, the rest is American. messages/en.json:18240
+
+**Cut off or hard to find**
+5. At 1024 the Docs list hides the star and the ••• behind a sideways scroll inside the table, and Content hides Status and Date the same way: let the title column shrink. src/components/docs/docs-screen.tsx, src/components/content/content-list.tsx
+6. Content: a long title is cut without "…", at 1440 too. src/components/content/content-list.tsx
+7. Finance chart: some month names drop out (Nov at 1440; Jan, Mar, May, Sep, Nov at 1024). src/components/giving/ledger-charts.tsx
+8. Settings > Referrals: nothing shows that the people can be ticked until one is; show an empty circle. src/components/settings/referral-liaisons-panel.tsx
+9. Personal app: the ministry can be reached only through Profile > Your ministries; the icon rail has no way back. At 900px height Churches is half hidden in the rail. src/components/shell/free-member-shell.tsx
+
+**Same thing drawn differently**
+10. Main button: round on Services, Volunteers, Gifts, Pledges, Newsletter, Fundraising, event Edit; square corners on People, Tasks, Events, Docs, Courses, Blog, QR codes and others. One shape.
+11. Back arrow sits top right beside ••• on Reading plans, Store, Your access and Store analytics; everywhere else it is left of the title.
+12. Path at the top: Requests says "Ministries", the planner opened from Publish says only "Publish", Auto-DM sits under Manage. src/lib/navigation.ts
+13. Waiting has chips to Follow-up, Links, Responses and Referrals; those four pages do not have them. src/app/workspaces/[tenantId]/connect/*
+14. Audience: the chosen chip is blue with a border, all other chips are grey.
+15. Import bank statement: the browser's own "Choose File" field; use our upload box. src/components/giving/statement-import.tsx
+16. Fundraising campaign without a photo: plain grey box instead of the calm landscape. src/components/fundraising/fundraising-detail.tsx
+17. First-time empty pages with a small icon in a frame instead of the drawing and one button: QR codes and links, Responses, Follow-up (says "Open cases…" but the action is inside •••), Imports, Pipelines, Privacy requests, personal Churches. Automations has the drawing but no button.
+18. Draft campaign: the blue button says only "Open"; "Open campaign" is clearer. src/components/fundraising/fundraising-detail.tsx
+19. Email: two buttons both say "Connect", only the logo tells them apart; write Gmail and Outlook.
+20. Search with no result: axe reports an empty result list (aria-required-children).
+
 ## Decided by the orchestrator, 26 December 2026
 - Volunteers stays under People in the side menu.
 - Churches: on a phone distance opens as a drawer like every other filter; one shared form for "Use my location".
@@ -284,3 +312,8 @@ Also: names in full15.sh (not in the repo) and build memory before main.
 - One word each: "Blog" (never "Journal"), "Automatic message" (never "rule" or "Auto-DM" as a title), "Automatic messages" for the list.
 - Old-looking screens found in part 3 (receipts, import a statement, fundraiser page, store access, audience, sender, reading plan, email address, community profiles): same shared fields, drawers and round buttons as the approved screens; no new design.
 - "Coming soon" belongs on the outer Settings row when everything behind it is not there yet.
+- One shape for the one main button of a page on the computer: round, as in the approved drawings (shared button, not page by page). Small buttons inside a page keep their shape.
+- The Back arrow stands left of the title everywhere.
+- Waiting keeps its chips; the four pages behind them get the same chip row.
+- Personal app on the computer: the ministry switcher is reachable from the rail; the rail scrolls when the window is low.
+- First-time empty pages: the approved drawings with one button; no new drawings.
