@@ -4558,6 +4558,7 @@
     "title": "Points",
     "sections": "Points sections",
     "tabs": {
+      "overview": "Overview",
       "leaderboard": "Leaderboard",
       "challenges": "Challenges"
     },
@@ -4576,7 +4577,6 @@
     "points": "{count, plural, one {# point} other {# points}}",
     "toNext": "{count, plural, one {# point} other {# points}} to level {level}",
     "topLevel": "Top level reached",
-    "yourLevel": "Your level",
     "off": "Points are off",
     "offMember": "Points are not turned on in this community",
     "turnOn": "Turn on points",
@@ -4711,8 +4711,6 @@
       "top": "Top level"
     },
     "earnTitle": "Points per action",
-    "earnPending": "—",
-    "levelsTitle": "Levels",
     "levelFrom": "{count, plural, one {From # point} other {From # points}}",
     "levelProgress": "{points} of {target}",
     "levelState": "{level}, {state}",
@@ -4721,7 +4719,21 @@
     "howItWorks": "How points work",
     "visibility": {
       "label": "Show me on the leaderboard",
-      "hostHidden": "Hidden by a host"
+      "hostHidden": "Hidden by a host",
+      "listLabel": "Show me in this list",
+      "membersOnly": "Only members see it"
+    },
+    "overview": {
+      "toNext": "{count, number} more to level {level}",
+      "challenge": "Your challenge",
+      "ends": "Ends {day}",
+      "progress": {
+        "post": "{progress} of {target, plural, one {# post} other {# posts}}",
+        "reply": "{progress} of {target, plural, one {# reply} other {# replies}}",
+        "lesson": "{progress} of {target, plural, one {# lesson} other {# lessons}}",
+        "event": "{progress} of {target, plural, one {# event} other {# events}}"
+      },
+      "earnTitle": "How you earn"
     }
   },
   "FreeShell": {
@@ -5095,7 +5107,7 @@
     "title": "Moderation",
     "tabs": {
       "reports": "Reports",
-      "held": "Held",
+      "held": "To approve",
       "members": "Members",
       "appeals": "Appeals",
       "history": "History"
@@ -5155,16 +5167,16 @@
       "contributor": "Contributor",
       "member": "Member"
     },
-    "banned": "Banned",
+    "banned": "Removed",
     "mutedUntil": "Muted until {date}",
     "active": "Active",
     "actionsFor": "Actions for {name}",
     "mute": "{days, plural, one {Mute for # day} other {Mute for # days}}",
     "unmute": "Unmute",
-    "ban": "Ban",
-    "unban": "Unban",
-    "banTitle": "Ban {name}?",
-    "banConsequence": "They lose access to this community and can't rejoin until unbanned.",
+    "ban": "Remove from community",
+    "unban": "Allow back",
+    "banTitle": "Remove {name} from the community?",
+    "banConsequence": "They lose access to this community and can't rejoin until you allow them back.",
     "cancel": "Cancel",
     "host": "Host",
     "action": "Action",
@@ -5180,8 +5192,8 @@
       "held_reject": "Rejected held item",
       "mute": "{days, plural, one {Muted for # day} other {Muted for # days}}",
       "unmute": "Unmuted",
-      "ban": "Banned",
-      "unban": "Unbanned",
+      "ban": "Removed from community",
+      "unban": "Allowed back",
       "warn": "Warned",
       "appeal_approve": "Approved appeal",
       "appeal_decline": "Declined appeal"
@@ -5196,7 +5208,7 @@
     "appealMessage": "Message",
     "appealTitle": "Review appeal",
     "appealReply": "Reply",
-    "approveAppeal": "Approve and unban",
+    "approveAppeal": "Approve and allow back",
     "declineAppeal": "Decline",
     "appealStatus": {
       "open": "Open",
@@ -5223,7 +5235,18 @@
     "reportedWhen": "{reason}, reported {when}",
     "openCount": "Open, {count}",
     "done": "Done",
-    "emptyDone": "Nothing decided yet"
+    "emptyDone": "Nothing decided yet",
+    "where": "{place}, {when}",
+    "reportBadge": "{reason}, {count, plural, one {# report} other {# reports}}",
+    "decided": "Decided",
+    "sendWarning": "Send a warning",
+    "sendWarningDetail": "{name} reads your words",
+    "muteTitle": "Mute",
+    "muteDetail": "{name} can read, not write",
+    "removeDetail": "{name} can write an appeal",
+    "joined": "Joined {date}.",
+    "warnedBefore": "{count, plural, =0 {No warnings before.} one {One warning before.} other {# warnings before.}}",
+    "hostsOnly": "Only moderators see this."
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
@@ -5293,7 +5316,8 @@
     },
     "inApp": "In the app",
     "activeSummary": "{active} of {count} are on",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "updates": "Community updates"
   },
   "WelcomeCard": {
     "title": "Welcome",
@@ -18969,7 +18993,7 @@
       "insideChat": "Everyday conversation",
       "insideChatDesc": "Channels and prayer requests",
       "insideForum": "Stories and discussions",
-      "insideEvents": "Gather together",
+      "insideEvents": "Events",
       "insideLearning": "Learning and resources",
       "host": "Host",
       "moderator": "Moderator"
@@ -18977,8 +19001,7 @@
     "saveFailed": "Could not save. Try again.",
     "profileLine": "{role} · {name}",
     "events": {
-      "title": "Gather together",
-      "subtitle": "Make room for connection.",
+      "title": "Events",
       "filter": "Events",
       "upcoming": "Upcoming",
       "goingChip": "Going · {count}",
@@ -19038,7 +19061,6 @@
       "empty": "No products yet",
       "title": "Products",
       "manage": "Manage",
-      "subtitle": "Learn and grow with {name}.",
       "search": "Search products",
       "types": "Product type",
       "kinds": {

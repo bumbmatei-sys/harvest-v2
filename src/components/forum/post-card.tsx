@@ -1,4 +1,5 @@
 /** Derived from Shadcn UI Kit item social-media-post2 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Community screens). Kit code; local changes: docs/ui-sources.md. */
+import { MemberInitials } from "@/components/communities/member-initials";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -15,7 +16,6 @@ import {
 } from "@/components/ui/card";
 import { PostEngagement } from "@/components/forum/forum-actions";
 import { LinkedItemCards, PostDetailsByline, PostLocation, PostPhotos, type PostDetailsData } from "@/components/forum/post-details";
-import { memberInitials } from "@/lib/community-members";
 
 export type PostCardData = { id: string; title: string; excerpt: string; authorId: string | null; authorName: string | null; createdAt: Date; likes: number; comments: number;
   liked: boolean; likesOff: boolean; coverFileId: string | null; hasVideo: boolean; held: boolean; pinned: boolean;
@@ -47,7 +47,7 @@ export function PostCard({ slug, post, category, menu, meta, detail, footer, chi
         <CardHeader className="flex flex-row items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <Avatar>
-              <AvatarFallback aria-hidden="true">{memberInitials(post.authorId ? author : "")}</AvatarFallback>
+              <AvatarFallback aria-hidden="true"><MemberInitials name={post.authorId ? post.authorName ?? "" : ""} /></AvatarFallback>
             </Avatar>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
