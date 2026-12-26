@@ -253,7 +253,7 @@ it("sends an admin no contacts or hidden facts, and says which of the two reads 
 it("refuses a page editor opened before the ministry was renamed, so the old name is not put back", async () => {
   const before = await readMinistryProfile(f.db, owner, tenant) as { version: number };
   const saved = await saveMinistryProfile(f.db, owner, tenant, { version: before.version, fields: { name: { value: "Old public name", visibility: "public" } } }) as { version: number };
-  await updateWorkspaceName(f.db, admin, tenant, { name: "New public name" });
+  expect(await updateWorkspaceName(f.db, admin, tenant, { name: "New public name" })).toEqual({ name: "New public name", profileVersion: { before: saved.version, after: saved.version + 1 } });
   // The editor still holds what it loaded and sends every field, the old name with it.
   await expect(saveMinistryProfile(f.db, owner, tenant, { version: saved.version, fields: { name: { value: "Old public name", visibility: "public" } } })).rejects.toMatchObject({ status: 409 });
   expect((await readMinistryProfile(f.db, owner, tenant) as { fields: { name?: string } }).fields.name).toBe("New public name");

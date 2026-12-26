@@ -57,9 +57,11 @@ export async function updateWorkspaceName(db: Database, userId: string, workspac
     const [named] = await tx.update(ministryProfileFields).set({ value: name }).where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "name")))
       .returning({ field: ministryProfileFields.field });
     // The page editor sends every field with the version it read: one opened before the rename is refused, not let put the old name back.
-    if (named && previous && previous.name !== name) await tx.update(ministryProfiles).set({ version: sql`${ministryProfiles.version} + 1` }).where(eq(ministryProfiles.tenantId, tenantId));
+    // The screen that renamed is told the version before and after, so its own next save is not the one refused.
+    const [moved] = named && previous && previous.name !== name ? await tx.update(ministryProfiles).set({ version: sql`${ministryProfiles.version} + 1` })
+      .where(eq(ministryProfiles.tenantId, tenantId)).returning({ version: ministryProfiles.version }) : [];
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.rename", targetId: tenantId, metadata: { name, ...(previous ? { previousName: previous.name } : {}) } });
-    return { name: row.name };
+    return { name: row.name, ...(moved ? { profileVersion: { before: moved.version - 1, after: moved.version } } : {}) };
   });
 }
 

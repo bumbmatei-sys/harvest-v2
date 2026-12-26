@@ -32,3 +32,23 @@ test("a second open event screen changes only the switch it presses, so a hidden
   await listed.click();
   await expect.poll(state).toMatchObject({ listed: true, showLocation: false });
 });
+
+// The rename moves the page's version; the screen that renamed must be able to save its own next change.
+for (const key of ["ministry/church", "ministry"] as const) {
+  test(`renaming on ${key} and then typing on the same screen stores both`, async ({ page }) => {
+    test.setTimeout(300_000);
+    await signIn(page);
+    const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+    const api = `/api/workspaces/${tenant}/profile`;
+    expect((await page.request.put(api, { headers: { origin }, data: { version: 0, fields: { name: { value: "Grace Community Church", visibility: "public" } } } })).status()).toBe(200);
+    await page.goto(`/workspaces/${tenant}/crm/people?settings=${key}`);
+    const content = page.getByRole("dialog", { name: "Settings", exact: true }).locator("[data-settings-content]");
+    const renamed = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${tenant}/name`) && response.request().method() === "PATCH");
+    await content.getByLabel("Ministry name", { exact: true }).fill("Grace Harbour Church");
+    expect((await renamed).status()).toBe(200);
+    await content.getByLabel("Website", { exact: true }).fill("https://example.org/grace");
+    await content.getByLabel("Website", { exact: true }).blur();
+    await expect.poll(async () => (await (await page.request.get(api)).json()).fields, { timeout: 30_000 }).toMatchObject({ name: "Grace Harbour Church", website: "https://example.org/grace" });
+    await expect(content.getByText("changed elsewhere")).toHaveCount(0);
+  });
+}

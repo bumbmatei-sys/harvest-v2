@@ -12,7 +12,7 @@ const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fiel
 /**
  * The ministry page (profile fields, images, locations) for the Settings screens: loaded once, edited as a draft and saved by itself as the one whole-page PUT the
  * server expects (one version for the profile and its locations). A page changed elsewhere is never overwritten: the screen offers a reload. The ministry's name
- * is `workspaces.name`; `canonicalName` fills an empty page name so publishing keeps a public name, and `renamed` keeps the draft in step with a rename.
+ * is `workspaces.name`; `canonicalName` fills an empty page name so publishing keeps a public name, and `rename` keeps the draft and its version in step with a rename.
  */
 export function useMinistryPage(tenantId: string, owner: boolean, canonicalName: string) {
   const request = useRequest(), endpoint = `/api/workspaces/${tenantId}/profile`;
@@ -39,7 +39,10 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
 
   // The queued value only says that something changed: what is sent is the draft as it is when the request leaves, so it never carries an id an earlier save replaced.
   const putting = useRef(false);
+  // A rename moves the page's version too, so a save and a rename of this screen take turns.
+  const line = useRef<Promise<unknown>>(Promise.resolve());
   const auto = useSettingsAutosave<MinistryPageDraft>(async (_, leaving) => {
+    if (!leaving) await line.current;
     const read = readRef.current, draft = draftRef.current;
     if (!read || !draft) return true;
     const sending = sendableDraft(draft, read);
@@ -48,7 +51,9 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     if (pageIssues(sending, version).length) return true; // nothing sendable yet; the screen says it is not saved
     const unchanged = owner ? undefined : toDraft(read);
     putting.current = true;
-    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(sending, version, unchanged), keepalive: true });
+    const sent = request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(sending, version, unchanged), keepalive: true });
+    line.current = sent.catch(() => undefined);
+    const result = await sent;
     if (leaving) return result.ok;
     putting.current = false;
     if (result.ok) versionRef.current = result.data.version;
@@ -93,6 +98,21 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     if (url !== undefined) setState((s) => s.status === "ready" ? { ...s, imageUrls: { ...s.imageUrls, [field]: url } } : s);
   }, [edit]);
   /**
+   * The ministry renamed from this screen: `ask` sends it and returns the answer, or null when refused. The page's version is taken on only when this screen
+   * held the one from just before, so a screen that was already behind a colleague's change is still refused.
+   */
+  const rename = useCallback((value: string, ask: () => Promise<{ profileVersion?: { before: number; after: number } } | null>) => {
+    const done = line.current.then(async () => {
+      const answer = await ask();
+      if (!answer) return false;
+      if (answer.profileVersion && versionRef.current === answer.profileVersion.before) versionRef.current = answer.profileVersion.after;
+      setText("name", { value });
+      return true;
+    });
+    line.current = done.catch(() => undefined);
+    return done;
+  }, [setText]);
+  /**
    * Leaving a location unfinished gives up what was typed: a new one goes, a stored one reads as it is stored. Nothing is sent for it (what is stored already
    * reads so: saves hold an unfinished location back).
    */
@@ -106,5 +126,5 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
   }, []);
   const incomplete = state.status === "ready" && pageIssues(state.draft, state.read.version).length > 0;
   useUnsavedGuard(incomplete || auto.state === "error");
-  return { state, edit, setText, setImage, discardLocation, quiet, flush: auto.flush, saving: incomplete ? "incomplete" as const : auto.state, reload: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
+  return { state, edit, setText, rename, setImage, discardLocation, quiet, flush: auto.flush, saving: incomplete ? "incomplete" as const : auto.state, reload: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
 }
