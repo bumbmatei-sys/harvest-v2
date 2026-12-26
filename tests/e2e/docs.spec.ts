@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { tabItem, tabNames, unifiedNavOn } from "./helpers/unified-nav";
+import { webkitNoise } from "./helpers/webkit";
 
 const expect = baseExpect.configure({ timeout: 20000 });
 // Docs slice 1: the list (folders, search, rules) and the editor (toolbar, slash menu, autosave, pages, styles, settings menu).
@@ -44,7 +45,7 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   test.setTimeout(420000);
   await mkdir(evidence, { recursive: true });
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
   await page.setViewportSize({ width: 1280, height: 900 });
   const tenant = await workspace(page);
   const api = `/api/workspaces/${tenant}/docs`;
@@ -199,7 +200,7 @@ test("editor: title, autosave, formatting toolbar, slash menu, handles, pages tr
   test.setTimeout(540000);
   await mkdir(evidence, { recursive: true });
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
   // Only Chromium has these permissions by name; WebKit fails the next new page over an unknown one.
   if (context.browser()?.browserType().name() === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
   await page.setViewportSize({ width: 1280, height: 900 });

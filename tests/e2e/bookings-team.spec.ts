@@ -52,7 +52,13 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
+<<<<<<< HEAD
   page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(`${page.url()} ${error.message}`); });
+=======
+  page.on("pageerror", (error) => errors.push(error.message));
+  // A browser knows its own list of time zones (Safari's is not the server's). The screen must not depend on it while it takes over the page.
+  await page.addInitScript(() => { const all = Intl.supportedValuesOf.bind(Intl); Intl.supportedValuesOf = (key) => all(key).slice(1); });
+>>>>>>> claude/p17-booking-zones
   const stamp = Date.now().toString(36), handle = `team-${stamp}`, headers = { origin };
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Church", audience: "church" }, timeout: 120_000 })).json()).tenantId as string;
