@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { once } from "./once";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { docFavorites, docPageVersions, docShares, docFolders, docPages, docs, users } from "../db/schema";
@@ -199,10 +200,10 @@ async function pageDepth(tx: Transaction, docId: string, pageId: string | null) 
 }
 const touch = (tx: Transaction, tenantId: string, docId: string) => tx.update(docs).set({ updatedAt: new Date(), version: sql`${docs.version}+1` }).where(and(eq(docs.tenantId, tenantId), eq(docs.id, docId)));
 
-export async function createDoc(db: Database, user: string, workspace: string, raw: unknown) {
+export async function createDoc(db: Database, user: string, workspace: string, raw: unknown, key?: unknown) {
   requireDocsEnabled();
   const input = z.object({ title: docTitleSchema.default(""), folderId: z.uuid().nullable().optional(), wiki: z.boolean().optional(), details: z.string().trim().max(5000).optional() }).strict().parse(raw ?? {});
-  return withTenant(db, user, id(workspace), "docs:write", (tx, tenantId) => createDocInTenant(tx, user, tenantId, input));
+  return withTenant(db, user, id(workspace), "docs:write", (tx, tenantId) => once(tx, { tenantId, userId: user, kind: "docs.doc", key, input }, () => createDocInTenant(tx, user, tenantId, input)));
 }
 
 /** Called with an authorized tenant transaction and docs:write permission. */

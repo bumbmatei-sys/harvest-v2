@@ -25,7 +25,7 @@ import { AvailabilityView } from "./availability";
 import { ShiftDialog } from "./shift-dialog";
 import { RoleDialog } from "./role-dialog";
 
-export type RosterAct = (body: Record<string, unknown>, /** What the success message says instead of "Saved". */ done?: string) => Promise<boolean>;
+export type RosterAct = (body: Record<string, unknown>, /** What the success message says instead of "Saved". */ done?: string, /** A new shift's one-time key (hooks/use-once). */ key?: string) => Promise<boolean>;
 export type RosterContext = { roster: Roster; names: RosterNames; me: string; manage: boolean; people: boolean; projects: boolean; timeZone: string; today: string; tenantId: string; servingUrl: string; act: RosterAct };
 
 /**
@@ -43,8 +43,11 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const query = useMediaQuery("(max-width: 1023.98px)") ? "" : typed;
   const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null), [copying, setCopying] = useState<RosterSlot | null>(null);
 
-  const act: RosterAct = async (body, done) => {
-    const result = await request<{ warnings?: RosterWarning[]; sent?: boolean; already?: boolean }>(api, { method: "POST", body });
+  const errors = useTranslations("Errors");
+  const act: RosterAct = async (body, done, key) => {
+    const result = await request<{ warnings?: RosterWarning[]; sent?: boolean; already?: boolean }>(api, { method: "POST", body, ...(key ? { headers: { "Idempotency-Key": key } } : {}) });
+    // Without an answer the schedule is read again at once: the shift may be on it.
+    if (!result.ok && key && (result.status === 0 || result.status >= 500)) { notify.error(errors("maybeSavedSafe")); router.refresh(); return false; }
     if (!result.ok) { notify.error(result.status === 409 ? t(`errors.${conflictKey(result.details?.code)}`) : result.error); return false; }
     const warning = result.data.warnings?.[0];
     // A reminder goes once per shift and person: said plainly when nobody was left to tell.
