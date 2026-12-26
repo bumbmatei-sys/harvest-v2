@@ -35,7 +35,8 @@ test("a full ministry page has every block in one look, with Give beside Follow 
   await ok("put", `${api}/profile`, { version: profile.version, published: true,
     fields: { name: { value: "Harbour Light Church", visibility: "public" }, email: { value: "hello@example.invalid", visibility: "public" }, phone: { value: "+351 912 345 678", visibility: "public" }, serviceTimes: { value: ["Sunday 10:00", "Wednesday 19:00"], visibility: "public" } },
     locations: [{ name: "Harbour hall", address1: "12 Garden Street", city: "Valletta", country: "Malta", primary: true, visibility: "public", services: [{ day: 7, time: "10:00", name: "Sunday service" }, { day: 3, time: "19:00", name: "Midweek prayer" }] }] });
-  await ok("post", `${api}/giving/methods`, { kind: "paypal", label: "Give online", url: "https://paypal.me/synthetic", enabled: true });
+  const online = { kind: "paypal", label: "Give online", url: "https://paypal.me/synthetic", enabled: true };
+  const way = await ok("post", `${api}/giving/methods`, online);
   const lesson = { title: "Welcome", published: true, body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Start here." }] }] } };
   const courses: string[] = [];
   for (const [title, summary] of [["Foundations of faith", "Four lessons"], ["Learning to pray", "Six lessons"]]) {
@@ -116,7 +117,7 @@ test("a full ministry page has every block in one look, with Give beside Follow 
     }
     await visitor.screenshot({ path: `${shots}/page-${width}-${scheme}.png`, fullPage: true });
   }
-  // A page with tabs and no Ways to give block: no Give button, the tab bar, and Report all the same.
+  // A page with tabs and no Ways to give block: Give follows the way that is switched on, not the block; the tab bar and Report all the same.
   const now = await (await page.request.get(`${api}/link-in-bio`)).json();
   const plain = now.draft.blocks.filter((item: { type: string }) => item.type !== "giving")
     .map((item: { type: string }) => ["message", "contacts", "locations"].includes(item.type) ? { ...item, tab: "partnership" } : item);
@@ -127,11 +128,17 @@ test("a full ministry page has every block in one look, with Give beside Follow 
     await visitor.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     await visitor.goto(`/@${handle}`);
     await expect(visitor.locator("[data-bio-page] [data-slot=tabs-list]")).toBeVisible();
-    await expect(visitor.getByRole("link", { name: "Give", exact: true })).toHaveCount(0);
+    await expect(visitor.getByRole("link", { name: "Give", exact: true })).toHaveAttribute("href", `/@${handle}/give`);
     await expect(visitor.locator("[data-bio-footer] [data-giving-report]")).toBeVisible();
     await fits(visitor);
     await visitor.screenshot({ path: `${shots}/no-giving-${width}-light.png`, fullPage: true });
   }
+  // With no way to give left, there is no Give button.
+  expect((await page.request.delete(`${api}/giving/methods/${way.id}`, { headers })).status()).toBeLessThan(300);
+  await visitor.goto(`/@${handle}`);
+  await expect(visitor.locator("[data-bio-footer] [data-giving-report]")).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Give", exact: true })).toHaveCount(0);
+  await ok("post", `${api}/giving/methods`, online);
   await guest.close();
 
   // The editor's preview knows the same things as the live page: Give and Follow stand in it.
