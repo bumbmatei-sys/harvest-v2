@@ -238,9 +238,12 @@ test("owner writes the sales page; visitors see the landing; people who have it 
     const mails = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string; text: string });
     return (code = mails.find((mail) => mail.to === email)?.text.match(/\b\d{6}\b/)?.[0] ?? "").length;
   }).toBe(6);
+  // The button reads "Saved" before the server has answered: reloading then would cut the request off.
+  const stored = save.waitForResponse((response) => response.url().includes("/api/discover/saves") && response.request().method() === "POST");
   await save.getByRole("textbox", { name: "Six-digit code", exact: true }).fill(code);
   const kept = save.locator("[data-course-save]");
   await expect(kept).toHaveText("Saved");
+  expect((await stored).ok()).toBe(true);
   await expect(save).toHaveURL(new RegExp(`/courses/${slug}$`));
   await save.reload();
   await expect(kept).toHaveText("Saved");
