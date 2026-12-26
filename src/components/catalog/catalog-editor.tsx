@@ -94,7 +94,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
   // A saved course or product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
   const hydrated = useSyncExternalStore(never, () => true, () => false);
-  const phone = useMediaQuery("(max-width: 1023.98px)"), desktop = !phone && editable, builder = desktop || (phone && (item !== null || editable));
+  // Someone who may only read gets the same page with its fields locked. An archived one an owner may still act on keeps the step editor.
+  const readable = editable || (!writable && item !== null);
+  const phone = useMediaQuery("(max-width: 1023.98px)"), desktop = !phone && readable, builder = desktop || (phone && (item !== null || editable));
   const author = useItemAuthor(tenantId, writable && initial ? initial.id : null);
   // A new course made with a first lesson opens on it.
   const asked = useSearchParams(), [openLesson, setOpenLesson] = useState<string | null>(() => (asked.get("lesson") ? form.lessons[0]?.key ?? null : null));
@@ -103,10 +105,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!url.searchParams.has("lesson")) return;
-    url.searchParams.delete("lesson"); url.searchParams.delete("video");
+    url.searchParams.delete("lesson");
     window.history.replaceState(window.history.state, "", url);
   }, []);
-  const [videoLessons, setVideoLessons] = useState<ReadonlySet<string>>(() => new Set(asked.get("video") && form.lessons[0] ? [form.lessons[0].key] : []));
   // The device's Back closes the open lesson (the app-wide back layers).
   useBackLayer({ open: openLesson !== null, onOpenChange: (open) => { if (!open) setOpenLesson(null); } });
   // The cover saves by its own route and moves the version too: the two never run together, and both read the newest one here.
@@ -264,12 +265,12 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     setBusy(true); setError("");
     const before = formRef.current;
     if (first) {
-      const lesson = { ...newLesson(), title: `${lessonName} 1`.slice(0, 120) };
+      const lesson = { ...newLesson(), title: `${lessonName} 1`.slice(0, 120), ...(first === "video" ? { videoLesson: true } : {}) };
       formRef.current = { ...before, ...addLesson({ levels: before.levels, sections: before.sections, lessons: before.lessons }, lesson) };
       setForm(formRef.current);
     }
     made.current = false;
-    await save(undefined, first ? { lesson: "1", ...(first === "video" ? { video: "1" } : {}) } : {});
+    await save(undefined, first ? { lesson: "1" } : {});
     // A save that was refused takes the first lesson back, so trying again does not add a second.
     if (first && !made.current) { formRef.current = before; setForm(before); }
     setBusy(false);
@@ -366,7 +367,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const lessonAt = openLesson === null ? -1 : form.lessons.findIndex((lesson) => lesson.key === openLesson);
   const setStructure = (next: CourseStructure) => { setNotice(""); setForm((current) => ({ ...current, ...next })); };
   const patchLesson = (key: string, change: Partial<LessonForm>) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, ...change } : lesson)) })); };
-  const saveNote = autosave.saving || busy ? t("saving") : dirty ? shared("builder.notSaved") : shared("builder.saved");
+  // Nothing is "saved" until something was: an untouched new one says it is a draft, and someone who only reads saves nothing.
+  const saveNote = autosave.saving || busy ? t("saving") : dirty ? shared("builder.notSaved") : item && editable ? shared("builder.saved") : "";
   // A published item has no draft beside it: its changes are saved by the button.
   const saveChanges = state === "published" && dirty && editable ? () => void run("save") : null;
   const removedLesson = removing ? form.lessons.find((row) => row.key === removing.key) : null;
@@ -386,21 +388,23 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   // What both builder layouts are given; the computer's preview and the phone's library are added where each is used.
   const builderProps: CatalogDesktopProps = {
       kind,
+      readerOnly: !writable,
       tenantId,
       askRemove: guarded ? askRemove : undefined,
       restoreLesson,
-      author: <AuthorPanel author={author} ministry={host} editable={editable} />,
+      // Someone who only reads has no list of authors to choose from: the ministry's name stands, with no sales page to open.
+      author: writable ? <AuthorPanel author={author} ministry={host} editable={editable} /> : <p className="text-sm">{host}</p>,
       authorRow: (() => {
+        if (!writable) return { name: host, line: shared("author.ministry"), userId: null };
         // Until the choice is known no name is shown: a wrong one would be worse than none.
         if (!author.data) return { name: shared(author.failed ? "author.loadFailed" : "author.loading"), line: shared("author.author"), userId: null, loading: !author.failed };
         const chosen = author.data.authors.find((row) => row.userId === author.data!.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), userId: chosen.userId } : { name: host, line: shared("author.ministry"), userId: null };
       })(),
       setStructure,
       onOpenLesson: setOpenLesson,
-      videoLessons, onVideoLesson: (key) => setVideoLessons((keys) => new Set(keys).add(key)),
       structure: kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined,
       nextCourse: item && nextCourse.data?.choices.length ? <NextCourseList next={nextCourse} /> : undefined,
-      linked: kind === "course" && item ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined,
+      linked: kind === "course" && item ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} holdSpace /> : undefined,
       progress: kind === "course" && progress && state === "published" ? <ProgressSummaryCard summary={progress} bare /> : undefined,
       item,
       form,
@@ -412,7 +416,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       backHref: listHref,
       status,
       alerts,
-      accessLabel: t(`access.short.${choiceOf(form.visibility)}`),
+      accessLabel: item ? t(`access.short.${choiceOf(form.visibility)}`) : shared("states.draft"),
       shareLink,
       problems: [
         ...checklist.filter((check) => !check.done).map((check) => ({ key: check.id, text: t(`checks.${check.id}`), ...(stepOfCheck(check.id) === "details" ? { section: "details" }
@@ -437,15 +441,15 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       onUnpublish: () => void run("draft"),
       onArchive: () => setArchiving(true),
       access: accessPanel,
-      sales: salesPanel,
+      sales: writable ? salesPanel : null,
       discover: item && <ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item.id} canEdit={editable} />,
       by: previewBy, onCreate: (first?: "video" | "text") => void create(first), history, salesWritten: (landing?.version ?? 0) > 0,
   };
   // A course has one builder on a phone and another on a computer: neither is drawn before the screen's size is known, so no tap lands on the wrong one.
-  if (!hydrated && editable) return <div aria-busy="true" data-builder-loading="" className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-64 w-full" /></div>;
+  if (!hydrated && readable) return <div aria-busy="true" data-builder-loading="" className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-64 w-full" /></div>;
   if (builder && lessonAt >= 0) {
     const lesson = form.lessons[lessonAt], structure = { levels: form.levels, sections: form.sections, lessons: form.lessons };
-    const screen = (frame?: React.ComponentProps<typeof LessonScreen>["frame"]) => <><LessonScreen frame={frame} revision={revision} key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || videoLessons.has(lesson.key)}
+    const screen = (frame?: React.ComponentProps<typeof LessonScreen>["frame"]) => <><LessonScreen frame={frame} revision={revision} key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || lesson.videoLesson === true}
         disabled={!editable} savedNote={saveNote} onSaveChanges={saveChanges} saveBusy={busy} files={files} onFiles={setFiles} alerts={alerts}
         patch={(change) => patchLesson(lesson.key, change)} onBack={() => setOpenLesson(null)}
         canUp={canMoveLesson(structure, lesson.key, -1)} canDown={canMoveLesson(structure, lesson.key, 1)} onMove={(by) => setStructure(moveLesson(structure, lesson.key, by))}

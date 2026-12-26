@@ -14455,6 +14455,7 @@
       "action": "Leave course",
       "question": "Leave this course?",
       "kept": "Your progress is kept.",
+      "keptClosed": "Your progress is kept, but you can't join this course again.",
       "cancel": "Cancel",
       "failed": "Something went wrong. Please try again."
     },
@@ -14482,7 +14483,6 @@
     "backToCourse": "Back to course",
     "playVideo": "Play video",
     "videoTitle": "Video: {title}",
-    "videoNotice": "The video loads from its host when you press play.",
     "place": "{label} {current} of {total}",
     "yourProgress": "Your progress",
     "percentComplete": "{percent}% complete",

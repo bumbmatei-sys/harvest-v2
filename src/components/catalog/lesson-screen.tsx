@@ -90,10 +90,10 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
     {showVideo && <div data-lesson-video="">
       {video && !entering ? <div className="relative [&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview="">{frame
             // A computer shows the cover with a play mark; the outside player loads only after a tap.
-            ? <><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} art={<CalmCover seed={lesson.title || "lesson"} />} />
-              {!disabled && <Button type="button" variant="secondary" data-round="" data-lesson-change-video="" className="absolute end-2.5 top-2.5 min-h-11 rounded-full bg-card px-4 font-semibold shadow-soft" onClick={() => setLinking(true)}>{t("changeVideo")}</Button>}</>
+            ? <><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} quiet art={<CalmCover seed={lesson.title || "lesson"} />} />
+              {!disabled && <Button type="button" variant="secondary" data-round="" data-lesson-change-video="" className="absolute end-2.5 bottom-2.5 min-h-11 rounded-full bg-card px-4 font-semibold shadow-soft" onClick={() => setLinking(true)}>{t("changeVideo")}</Button>}</>
             : <LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened />}
-          {lesson.durationMinutes ? <span className="pointer-events-none absolute end-2.5 bottom-2.5 rounded-lg bg-background/80 px-2 py-0.5 text-xs font-semibold" data-lesson-length="">{t("minutes", { minutes: lesson.durationMinutes })}</span> : null}</div>
+          {lesson.durationMinutes ? <span className={cn("pointer-events-none absolute bottom-2.5 rounded-lg bg-background/80 px-2 py-0.5 text-xs font-semibold", frame && !disabled ? "start-2.5" : "end-2.5")} data-lesson-length="">{t("minutes", { minutes: lesson.durationMinutes })}</span> : null}</div>
         : <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--hv-tile-rose)_18%,var(--card))] p-4">
           <AppTile app={{ icon: SolidPlay, tone: "rose" }} className="size-14 rounded-full" />
           <span className="text-sm font-semibold">{t("addVideo")}</span>

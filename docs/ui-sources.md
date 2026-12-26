@@ -2290,3 +2290,7 @@ The bank statement (`giving/statement-import.tsx`) is drawn from the same page. 
 ## Check-in: the version choice in the shared phone drawer (25 Dec 2026)
 
 `conflict-dialog.tsx` (`dashboard-modal10`, approved 9 Dec 2026) keeps its radio cards and now sits in the shared `PhoneSheet` (a centred window from 1024px) instead of the dialog. No new kit item. The `warning` count of the shared `Indicator` is now written in the page colour, so it is readable on amber in light and dark.
+
+## Course follow-up (26 Dec 2026, U04)
+
+No new kit item. The builder page is now also what someone who may only read sees (fields locked, nothing to add or publish); the lesson video in the builder has a dark play mark and "Change video" at the bottom right, as drawn; the linked-projects drawer uses the stock Skeleton while it loads.
