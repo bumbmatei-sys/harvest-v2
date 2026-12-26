@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { newsletterEnabled } from "@/server/newsletter";
-import { listCampaigns } from "@/server/newsletter-campaigns/campaigns";
+import { campaignListDetails, listCampaigns } from "@/server/newsletter-campaigns/campaigns";
 import { getBrandKit } from "@/server/newsletter-campaigns/brand-kit";
 import { AccessError, can } from "@/server/permissions";
 import { timeZoneOrDefault } from "@/lib/time-zone";
@@ -30,6 +30,8 @@ export default async function CampaignsPage({ params }: { params: Promise<{ tena
   if (!workspace) return <AccessState />;
   if (!can(workspace.role, "newsletter:campaigns")) return <Alert><AlertDescription>{t("viewOnly")}</AlertDescription></Alert>;
   const [page, kit] = await Promise.all([listCampaigns(db, session.user.id, tenantId, { limit: 100 }), getBrandKit(db, session.user.id, tenantId)]);
-  const campaigns = page.items.map((c) => ({ id: c.id, name: c.name, state: newsletterMissed(c.state, c.scheduledAt) ? "missed" : c.state, scheduledAt: c.scheduledAt ? c.scheduledAt.toISOString() : null }));
+  const details = await campaignListDetails(db, session.user.id, tenantId, page.items.map((c) => c.id));
+  const campaigns = page.items.map((c) => ({ id: c.id, name: c.name, state: newsletterMissed(c.state, c.scheduledAt) ? "missed" : c.state, scheduledAt: c.scheduledAt ? c.scheduledAt.toISOString() : null,
+    sentAt: details.get(c.id)?.frozenAt?.toISOString() ?? null, lists: details.get(c.id)?.lists ?? [] }));
   return <CampaignsList timeZone={timeZoneOrDefault(workspace.timeZone)} tenantId={tenantId} ministryName={workspace.name} campaigns={campaigns} brand={kit.kit} />;
 }

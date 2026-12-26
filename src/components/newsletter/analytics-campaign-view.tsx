@@ -33,7 +33,7 @@ export function AnalyticsCampaignView({ tenantId, data }: { tenantId: string; da
     { id: "complained", name: t("tiles.complained"), value: num(totals?.complained), color: "bg-chart-5", ratio: ratio(totals?.complained), target: rate(totals?.complained) },
     { id: "unsubscribed", name: t("tiles.unsubscribed"), value: num(totals?.unsubscribed), color: "bg-chart-1", ratio: ratio(totals?.unsubscribed), target: rate(totals?.unsubscribed) },
     // Clicks are totals only and may include link scanners; never unique readers.
-    { id: "clicks", name: t("tiles.clicks"), value: clicks && !clicks.counting && clicks.total === 0 ? t("clicksOff") : num(clicks?.total), target: t("clicksNote"), color: "bg-chart-3" },
+    { id: "clicks", name: t("tiles.clicks"), words: Boolean(clicks && !clicks.counting && clicks.total === 0), value: clicks && !clicks.counting && clicks.total === 0 ? t("clicksOff") : num(clicks?.total), target: t("clicksNote"), color: "bg-chart-3" },
   ];
   const showClicks = !!clicks && (clicks.counting || clicks.total !== 0);
   const series = [
@@ -56,8 +56,8 @@ export function AnalyticsCampaignView({ tenantId, data }: { tenantId: string; da
       </div>
       <Button asChild variant="outline" size="responsive"><Link href={`${base}/campaigns/${data.campaign.id}`}><MailPlus aria-hidden="true" />{t("openCampaign")}</Link></Button>
     </header>
-    {!data.sent ? <EmptyState icon={MailPlus} title={t("notSent.title")} description={t("notSent.description")} solid headingLevel={2} /> : <>
-      <ReportStatCards stats={stats} columns={4} />
+    {!data.sent ? <EmptyState illustration="emptyNewsletter" icon={MailPlus} title={t("notSent.title")} description={t("notSent.description")} solid headingLevel={2} /> : <>
+      <div className="max-lg:[&>[data-testid=report-stats]>*:last-child:nth-child(odd)]:col-span-2 lg:[&>[data-testid=report-stats]]:flex lg:[&>[data-testid=report-stats]]:flex-wrap lg:[&>[data-testid=report-stats]>*]:flex-[1_1_13rem]"><ReportStatCards stats={stats} columns={4} /></div>
       <ReportTrendCard curve="linear" id="campaign-daily" title={t("campaign.sinceSend")} description={data.outcomesArchived ? t("campaign.archivedNote") : t("campaign.outcomeDay")} caption={t("campaign.outcomeCaption")} dayHeader={t("daily.day")} points={points} series={series} />
       <ReportBarsCard id="status" title={t("campaign.statusTitle")} description="" caption={t("campaign.statusCaption")} keyHeader={t("campaign.statusKey")}
         rows={keys.map((key) => ({ key, label: t(`campaign.status.${key}`), values: { count: status ? status[key] : null } }))} series={[{ key: "count", label: t("campaign.count"), color: "var(--chart-1)" }]} />

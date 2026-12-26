@@ -8,7 +8,7 @@ export type RosterRequest = { id: string; slotId: string; userId: string; replac
 export type RosterAvailability = { userId: string; unavailableDate: string };
 export type RosterVolunteer = { id: string; roleId: string; userId: string | null; contactId: string | null; startDate: string; endDate: string | null; note: string | null; invited?: boolean; displayName?: string | null };
 /** GET /api/workspaces/{tenantId}/volunteers. `volunteers` (the role directory) is only sent to staff. */
-export type Roster = { roles: RosterRole[]; slots: RosterSlot[]; assignments: RosterAssignment[]; requests: RosterRequest[]; availability: RosterAvailability[]; volunteers?: RosterVolunteer[] };
+export type Roster = { roles: RosterRole[]; slots: RosterSlot[]; assignments: RosterAssignment[]; requests: RosterRequest[]; availability: RosterAvailability[]; volunteers?: RosterVolunteer[]; /** Requests nobody has answered yet, in any week. */ pending?: number };
 export type RosterRange = { from: string; to: string };
 /** The roster as the screens read it, times as text as the API sends them: a page that passes the server's own dates on would break every sort by time. */
 export const plainRoster = (roster: unknown): Roster => JSON.parse(JSON.stringify(roster)) as Roster;
@@ -46,6 +46,13 @@ export function monthOf(day: string): RosterRange {
   next.setUTCMonth(next.getUTCMonth() + 1);
   return { from: first, to: addDays(toDay(next), -1) };
 }
+export function addMonths(day: string, months: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date.toISOString().slice(0, 10);
+}
+/** What the Requests tab loads: from a month back to three months ahead. Its count and its Pending list both mean shifts still to come in it. */
+export const requestsRange = (today: string): RosterRange => ({ from: weekOf(addMonths(today, -1)).from, to: addMonths(today, 3) });
 export const rangeQuery = (range: RosterRange) => `?${new URLSearchParams({ from: range.from, to: range.to })}`;
 /** A `YYYY-MM-DD` day as a local Date at midnight (for date formatting and the calendars, which read local dates). */
 export const dayDate = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));

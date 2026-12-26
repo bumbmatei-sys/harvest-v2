@@ -2,7 +2,7 @@
 import { useTranslations, useFormatter } from "next-intl";
 import { requestError } from "@/i18n/errors";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { putFile, PutError, type PutGrant } from "@/lib/put-file";
 import { FILE_MIME_TYPES, MAX_FILE_SIZE, uploadInput } from "@/lib/files";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,8 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
     setRetryId(null);
     setMessage(result.status === "quarantined" ? t("fileQuarantinedItIsUnavailableForDownloadOr") : t("fileUploadedAndReady"));
   }
+  // Arriving from "Upload PDF" on the public page, "Public" is already chosen; everywhere else a file starts private.
+  const asked = useSearchParams().get("visibility") === "public" ? "public" : "private";
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -80,7 +82,7 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
         <FieldDescription id="upload-help" className="sr-only">{t("jPEGJpgJpegPNGPngWebPWebpPDF")}</FieldDescription>
       </Field>
       <Field><FieldLabel htmlFor="upload-visibility">{t("visibility")}</FieldLabel>
-        <NativeSelect id="upload-visibility" name="visibility" defaultValue="private" disabled={busy || !canUpload} aria-describedby="visibility-help">
+        <NativeSelect id="upload-visibility" name="visibility" defaultValue={asked} disabled={busy || !canUpload} aria-describedby="visibility-help">
           <NativeSelectOption value="private">{t("privateToWorkspace")}</NativeSelectOption><NativeSelectOption value="public">{t("public")}</NativeSelectOption>
         </NativeSelect>
         <FieldDescription id="visibility-help">{t("publicUploadsStayQuarantinedUntilAMalwareCheck")}</FieldDescription>

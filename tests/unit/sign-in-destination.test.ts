@@ -33,6 +33,11 @@ describe("where sign-in sends a person (no connect claim)", () => {
     for (const next of [`${plan}?x=1`, `${plan}/`, `${plan}/more`, "/bible/plans/not-an-id", "/bible/plans/../account", "/bible?ref=JHN.1&next=//evil.example.invalid",
       "/bible?v=KJV", "/bible?ref=JHN", "/bible/", "/bibles", "/account/bible/saved?x=1", "/account/bible"]) expect(isSafeSignInReturn(next), next).toBe(false);
   });
+  it("returns to a ministry's ownership screen after the fresh sign-in, and nowhere else in the ministry", () => {
+    const screen = "/workspaces/0b8f6c1a-2d3e-4f50-9a6b-7c8d9e0f1a2b/crm/people?settings=members/ownership";
+    expect(isSafeSignInReturn(screen)).toBe(true);
+    for (const next of [`${screen}&next=//evil.example.invalid`, screen.replace("ownership", "invitations"), "/workspaces/x/crm/people?settings=members/ownership", screen.split("?")[0]]) expect(isSafeSignInReturn(next), next).toBe(false);
+  });
   it("accepts the return paths the sign-in page always accepted and nothing else", () => {
     for (const next of ["/discover", "/platform/discover", "/account/delete", "/invitations/accept", "/courses/intro-course", "/courses/intro-course?save=1", "/products/study-guide/learn"]) expect(isSafeSignInReturn(next), next).toBe(true);
     for (const next of ["/workspaces", "/account/welcome", "/sign-in", "//evil.example.invalid", "/courses/intro-course?save=2", "/courses/intro-course?save=1&next=//evil.example.invalid", "/courses/intro-course/learn?save=1", "/products/study-guide?save=1"]) expect(isSafeSignInReturn(next), next).toBe(false);

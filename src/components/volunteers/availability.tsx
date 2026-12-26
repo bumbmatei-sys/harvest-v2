@@ -49,7 +49,7 @@ export function AvailabilityView({ context, month }: { context: RosterContext; m
           <p className="truncate text-sm font-medium" aria-live="polite">{t("availability.selected", { day: format.dateTime(printableDay(dayDate(selected)), { weekday: "long", day: "numeric", month: "long" }) })}</p>
           <p className="truncate text-xs text-muted-foreground">{mine ? t("availability.away") : null}{manage && others.length > 0 ? `${mine ? " · " : ""}${t("availability.awayCount", { count: others.length })}` : null}</p>
         </div>
-        <Button size="sm" variant={mine ? "outline" : "default"} className="max-sm:w-full max-lg:min-h-11" disabled={busy} onClick={() => void toggle()} data-availability-toggle="">
+        <Button size="sm" variant={mine ? "outline" : "default"} className="max-lg:min-h-12 max-lg:w-full max-lg:rounded-full" disabled={busy} onClick={() => void toggle()} data-availability-toggle="">
           {mine ? t("availability.unmark") : t("availability.mark")}
         </Button>
       </div>

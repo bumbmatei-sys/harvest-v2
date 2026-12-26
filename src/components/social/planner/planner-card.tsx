@@ -34,15 +34,16 @@ export function EntryPicture({ tenantId, fileId, className }: { tenantId: string
   return file.url ? <img src={file.url} alt="" className={className} onError={(event) => { event.currentTarget.style.display = "none"; }} /> : null;
 }
 
-export function PlannerCard({ tenantId, entry, zone, busy, onOpen, onApprove, onDecline }: {
+export function PlannerCard({ tenantId, entry, zone, busy, onOpen, onApprove, onDecline, when, full }: {
   tenantId: string; entry: PlannerEntry; zone: string; busy: boolean; onOpen: () => void; onApprove: () => void; onDecline: () => void;
+  /** Said instead of the clock time, where cards of different days sit together. */ when?: string; /** The whole text. */ full?: boolean;
 }) {
   const t = useTranslations("SocialPublish.planner"), locale = useLocale();
   return <article className="rounded-[20px] border border-border/60 bg-card p-4 shadow-soft" data-testid="planner-card" data-kind={entry.kind}>
     <button type="button" onClick={onOpen} className="flex w-full min-w-0 items-start gap-3 rounded-lg text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <span className="min-w-0 flex-1 space-y-1.5">
-        <span className="flex flex-wrap items-center gap-2"><EntryMarks entry={entry} /><span className="text-sm font-medium">{formatClock(entry.at, zone, locale)}</span><span className="ms-auto"><EntryStatus entry={entry} /></span></span>
-        <span className="line-clamp-3 block break-words text-[15px]">{entry.text || t("noText")}</span>
+        <span className="flex flex-wrap items-center gap-2"><EntryMarks entry={entry} /><span className="text-sm font-medium">{when ?? formatClock(entry.at, zone, locale)}</span><span className="ms-auto"><EntryStatus entry={entry} /></span></span>
+        <span className={full ? "block whitespace-pre-wrap break-words text-[15px]" : "line-clamp-3 block break-words text-[15px]"}>{entry.text || t("noText")}</span>
       </span>
       <EntryPicture tenantId={tenantId} fileId={entry.mediaFileId} className="size-14 shrink-0 rounded-[12px] object-cover" />
     </button>

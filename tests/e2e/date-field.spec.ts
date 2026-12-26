@@ -149,7 +149,7 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles", "Pacific/Auckland
       expect(new Intl.DateTimeFormat("en-CA", { timeZone: body.timeZone }).format(new Date(body.startsAt))).toBe(chosen);
       // A stored day in a money list.
       await page.goto(`/workspaces/${tenant}/giving/gifts`);
-      await expect(page.locator("main")).toContainText("Nov 21, 2026");
+      await expect(page.locator("main")).toContainText("November 21");
     });
   });
 }

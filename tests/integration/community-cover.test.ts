@@ -8,6 +8,7 @@ import { createWorkspace } from "../../src/server/workspaces";
 import { createCommunity, getCommunity, publishCommunity, updateCommunity } from "../../src/server/communities";
 import { setCommunityCover } from "../../src/server/community-pictures";
 import { memberCommunityCover } from "../../src/server/community-cover";
+import { publicCommunityCover } from "../../src/server/community-pictures-public";
 import { withTenant } from "../../src/server/tenancy";
 
 // The community hero cover (0253): a ready upload of the same community chosen through its own route, read only by someone who can read the community.
@@ -52,6 +53,20 @@ describe("community cover", () => {
     const next = (await getCommunity(f.db, owner, tenant, communityId)).version;
     await setCommunityCover(f.db, owner, { tenantId: tenant, communityId }, { fileId: null, version: next });
     expect(await memberCommunityCover(f.db, owner, "cover-main")).toBeNull();
+  });
+
+  it("shows visitors the cover of a public community only", async () => {
+    const file = await upload(communityId);
+    const { version } = await getCommunity(f.db, owner, tenant, communityId);
+    await setCommunityCover(f.db, owner, { tenantId: tenant, communityId }, { fileId: file, version });
+    // Hidden: no public page, so no public cover.
+    expect(await publicCommunityCover(f.db, "cover-main")).toBeNull();
+    const now = (await getCommunity(f.db, owner, tenant, communityId)).version;
+    await updateCommunity(f.db, owner, tenant, communityId, { version: now, visibility: "unlisted" });
+    expect(await publicCommunityCover(f.db, "cover-main")).toMatchObject({ id: file, mime: "image/png" });
+    expect(await publicCommunityCover(f.db, "cover-other")).toBeNull();
+    await f.admin.query("update community_picture_files set retired_at = now() where id = $1", [file]);
+    expect(await publicCommunityCover(f.db, "cover-main")).toBeNull();
   });
 
   it("must be a ready upload of the same community", async () => {

@@ -361,7 +361,7 @@ test("Permission cards: state as text, actions by caller, five widths in both th
   await expect(section).toBeVisible();
   const list = section.getByRole('list', { name: 'Example permissions', exact: true });
   await expect(list.getByRole('listitem')).toHaveCount(3);
-  await expect(list.getByText('Opted in', { exact: true })).toBeVisible(); await expect(list.getByText('Withdrawn', { exact: true })).toBeVisible(); await expect(list.getByText('No opt-in', { exact: true })).toBeVisible();
+  await expect(list.getByText('Said yes', { exact: true })).toBeVisible(); await expect(list.getByText('Withdrawn', { exact: true })).toBeVisible(); await expect(list.getByText('Nothing recorded', { exact: true })).toBeVisible();
   await expect(list.getByRole('button')).toHaveCount(1);
   for (const width of [360, 390, 768, 1280, 1440]) for (const mode of ['light', 'dark']) {
     await page.setViewportSize({ width, height: 1000 });

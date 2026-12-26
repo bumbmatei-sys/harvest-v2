@@ -77,14 +77,14 @@ test("sender: addresses, domain verification, mailing address, readiness and the
     const sender = await tabItem(page, "Sender");
     await expect(sender).toHaveAttribute("aria-current", "page");
     await expect(sender).toHaveAttribute("href", base);
-    await expect(await tabItem(page, "Campaigns")).not.toHaveAttribute("aria-current", "page");
+    await expect(await tabItem(page, "Newsletter")).not.toHaveAttribute("aria-current", "page");
     expect((await tabHrefs(page)).at(-1)).toBe(base);
   } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();
     const sender = sidebar.getByRole("link", { name: "Sender", exact: true });
     await expect(sender).toHaveAttribute("aria-current", "page");
     await expect(sender).toHaveAttribute("href", base);
-    await expect(sidebar.getByRole("link", { name: "Campaigns", exact: true })).not.toHaveAttribute("aria-current", "page");
+    await expect(sidebar.getByRole("link", { name: "Newsletter", exact: true })).not.toHaveAttribute("aria-current", "page");
     await expect(sidebar.locator(`a[href="/workspaces/${tenant}/campaigns"]`)).toHaveCount(0);
     // Sender is the last entry of the Newsletter group.
     const hrefs = await sidebar.locator(`a[href^="/workspaces/${tenant}/newsletter/"]`).evaluateAll((links) => links.map((link) => link.getAttribute("href")));

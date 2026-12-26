@@ -7,6 +7,8 @@ import { ChevronRight, Ellipsis } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import type { PhoneAction } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
@@ -35,6 +37,11 @@ export type ToolRow = {
   optionsLabel?: string;
   /** Draws instead of the app tile (a product cover, a file preview). */
   media?: ReactNode;
+  /**
+   * The row from 768px (drawn, missing screens "tnews"): its own picture and muted line, columns at the end (a date, a status tag) and, with `options`, a
+   * ••• button that opens them. Below 768px the row stays the phone's.
+   */
+  wide?: { media?: ReactNode; subtitle?: ReactNode; meta?: ReactNode; tag?: ReactNode };
   data?: Record<`data-${string}`, string>;
   /** On the title link of a row whose title alone is the link. */
   linkData?: Record<`data-${string}`, string>;
@@ -72,21 +79,33 @@ export function ToolRows({ app, label, rows, className, ...props }: { app: strin
         const opens = Boolean(row.href || row.onOpen);
         const menu = !opens && Boolean(row.options?.length);
         // The whole row is the link or the button, unless it holds a control of its own.
-        const whole = !row.actions && !row.titleOnly && opens;
+        // A wide row with options ends in its own ••• button, so only the title is the link there.
+        const whole = !row.actions && !row.titleOnly && opens && !(row.wide && row.options?.length);
         const title = menu ? <button type="button" data-row-options="" onClick={() => setOptionsFor(row.id)} aria-label={row.optionsLabel ?? t("toolRows.options", { name: row.title })} className={stretch}>{row.title}</button>
           : whole || !opens ? <span className="min-w-0 truncate">{row.title}</span>
           : row.href ? <Link href={row.href} prefetch={false} onClick={row.onNavigate} aria-label={row.openLabel} className={stretch} {...row.linkData}>{row.title}</Link>
           : <button type="button" onClick={row.onOpen} aria-label={row.openLabel} className={stretch}>{row.title}</button>;
         const body = <>
-          {row.media ?? <AppTile app={tile} className="size-6 rounded-[7px] [&>svg]:size-[15px]" />}
+          {row.wide?.media ? <><span className="contents md:hidden">{row.media ?? <AppTile app={tile} className="size-6 rounded-[7px] [&>svg]:size-[15px]" />}</span><span aria-hidden="true" className="size-14 shrink-0 overflow-hidden rounded-xl max-md:hidden">{row.wide.media}</span></>
+            : row.media ?? <AppTile app={tile} className="size-6 rounded-[7px] [&>svg]:size-[15px]" />}
           <ItemContent className="min-w-0 flex-1 gap-[3px]">
-            <ItemTitle className="w-full min-w-0 flex-nowrap text-sm leading-[1.4] font-medium">{title}</ItemTitle>
-            {parts.length > 0 && <ItemDescription className="line-clamp-1 text-xs leading-[1.4]">
+            <ItemTitle className={cn("w-full min-w-0 flex-nowrap text-sm leading-[1.4] font-medium", row.wide && "md:text-[15px] md:font-semibold")}>{title}</ItemTitle>
+            {row.wide?.subtitle && <ItemDescription className="line-clamp-1 text-xs leading-[1.4] max-md:hidden">{row.wide.subtitle}</ItemDescription>}
+            {parts.length > 0 && <ItemDescription className={cn("line-clamp-1 text-xs leading-[1.4]", row.wide && "md:hidden")}>
               {parts.map((part, index) => <span key={index}>{index > 0 && separator}{part}</span>)}
             </ItemDescription>}
           </ItemContent>
+          {row.wide && <ItemActions className="shrink-0 gap-6 text-sm text-muted-foreground max-md:hidden">{row.wide.meta && <span className="tabular-nums">{row.wide.meta}</span>}{row.wide.tag && <span className="flex w-24 justify-center">{row.wide.tag}</span>}</ItemActions>}
           {row.actions ? <ItemActions className="relative z-10 shrink-0 gap-0.5">{row.actions}</ItemActions>
-            : (row.end || opens || menu) && <ItemActions className="shrink-0 gap-2 text-xs text-muted-foreground">{row.end ?? (menu ? <Ellipsis aria-hidden="true" className="size-[15px]" /> : <ChevronRight aria-hidden="true" className="size-[15px] rtl:rotate-180" />)}</ItemActions>}
+            : (row.end || opens || menu) && <ItemActions className={cn("shrink-0 gap-2 text-xs text-muted-foreground", row.wide && "md:hidden")}>{row.end ?? (menu ? <Ellipsis aria-hidden="true" className="size-[15px]" /> : <ChevronRight aria-hidden="true" className="size-[15px] rtl:rotate-180" />)}</ItemActions>}
+          {row.wide && !!row.options?.length && <ItemActions className="relative z-10 shrink-0 max-md:hidden">
+            <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={row.optionsLabel ?? t("toolRows.options", { name: row.title })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">{row.options.filter((action) => !action.hidden).map((action) => {
+                const Icon = action.icon, content = <>{Icon && <Icon aria-hidden="true" />}{action.label}</>;
+                return action.href ? <DropdownMenuItem key={action.id} asChild className="min-h-11" variant={action.destructive ? "destructive" : "default"}><Link href={action.href} {...(action.external ? { target: "_blank", rel: "noopener" } : {})}>{content}</Link></DropdownMenuItem>
+                  : <DropdownMenuItem key={action.id} className="min-h-11" variant={action.destructive ? "destructive" : "default"} onSelect={() => action.onSelect?.()}>{content}</DropdownMenuItem>;
+              })}</DropdownMenuContent></DropdownMenu>
+          </ItemActions>}
         </>;
         const shape = "relative min-h-[55px] w-full flex-nowrap gap-[11px] rounded-none border-0 px-0 py-2 text-start hover:bg-accent/40";
         return (
@@ -97,7 +116,7 @@ export function ToolRows({ app, label, rows, className, ...props }: { app: strin
                   : <button type="button" onClick={row.onOpen} aria-label={row.openLabel}>{body}</button>}
               </Item>}
             {!menu && !!row.options?.length && <button type="button" data-row-options="" aria-label={row.optionsLabel ?? t("toolRows.options", { name: row.title })} onClick={() => setOptionsFor(row.id)}
-              className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:inset-y-0 focus-visible:end-6 focus-visible:z-20 focus-visible:my-auto focus-visible:grid focus-visible:size-11 focus-visible:place-items-center focus-visible:rounded-md focus-visible:bg-popover focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              className={cn("sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:inset-y-0 focus-visible:end-6 focus-visible:z-20 focus-visible:my-auto focus-visible:grid focus-visible:size-11 focus-visible:place-items-center focus-visible:rounded-md focus-visible:bg-popover focus-visible:ring-[3px] focus-visible:ring-ring/50", row.wide && "md:hidden")}>
               <Ellipsis aria-hidden="true" className="size-5" />
             </button>}
           </div>

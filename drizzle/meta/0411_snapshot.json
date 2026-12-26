@@ -1,6 +1,6 @@
 {
   "id": "8d447498-07de-4306-af02-43774c397a65",
-  "prevId": "22ac45a6-7d7c-4b1d-88e8-7744c828c82a",
+  "prevId": "6e736bfc-4873-4969-9896-12cce0578d2c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6312,181 +6312,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.blog_album_photos": {
-      "name": "blog_album_photos",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "post_id": {
-          "name": "post_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "file_id": {
-          "name": "file_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "caption": {
-          "name": "caption",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "added_by": {
-          "name": "added_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "chosen": {
-          "name": "chosen",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "blog_album_photos_order_idx": {
-          "name": "blog_album_photos_order_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "post_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "blog_album_photos_file_idx": {
-          "name": "blog_album_photos_file_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "blog_album_photos_added_by_users_id_fk": {
-          "name": "blog_album_photos_added_by_users_id_fk",
-          "tableFrom": "blog_album_photos",
-          "tableTo": "users",
-          "columnsFrom": [
-            "added_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "blog_album_photos_post_fk": {
-          "name": "blog_album_photos_post_fk",
-          "tableFrom": "blog_album_photos",
-          "tableTo": "blog_posts",
-          "columnsFrom": [
-            "tenant_id",
-            "post_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "blog_album_photos_file_fk": {
-          "name": "blog_album_photos_file_fk",
-          "tableFrom": "blog_album_photos",
-          "tableTo": "files",
-          "columnsFrom": [
-            "tenant_id",
-            "file_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "blog_album_photos_tenant_id_post_id_file_id_pk": {
-          "name": "blog_album_photos_tenant_id_post_id_file_id_pk",
-          "columns": [
-            "tenant_id",
-            "post_id",
-            "file_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "blog_album_photos_caption": {
-          "name": "blog_album_photos_caption",
-          "value": "length(\"blog_album_photos\".\"caption\") <= 300"
-        },
-        "blog_album_photos_position": {
-          "name": "blog_album_photos_position",
-          "value": "\"blog_album_photos\".\"position\" between 0 and 49"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.blog_external_assets": {
       "name": "blog_external_assets",
       "schema": "",
@@ -12476,6 +12301,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "sample_file_ids": {
+          "name": "sample_file_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "ARRAY[]::uuid[]"
+        },
+        "sample_source_id": {
+          "name": "sample_source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "faq": {
           "name": "faq",
           "type": "jsonb",
@@ -12547,32 +12385,32 @@
         "catalog_landings_tenant_id_item_id_catalog_items_tenant_id_id_fk": {
           "name": "catalog_landings_tenant_id_item_id_catalog_items_tenant_id_id_fk",
           "tableFrom": "catalog_landings",
-          "tableTo": "catalog_items",
           "columnsFrom": [
             "tenant_id",
             "item_id"
           ],
+          "tableTo": "catalog_items",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "catalog_landing_about_photo_fk": {
           "name": "catalog_landing_about_photo_fk",
           "tableFrom": "catalog_landings",
-          "tableTo": "files",
           "columnsFrom": [
             "tenant_id",
             "about_photo_id"
           ],
+          "tableTo": "files",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -36818,6 +36656,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "page_count": {
+          "name": "page_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -36890,9 +36734,9 @@
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "files_tenant_created_idx": {
           "name": "files_tenant_created_idx",
@@ -36911,9 +36755,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "social_upload_cleanup_idx": {
           "name": "social_upload_cleanup_idx",
@@ -36932,55 +36776,59 @@
             }
           ],
           "isUnique": false,
-          "where": "\"files\".\"social_upload\" and \"files\".\"status\" in ('pending','uploaded')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"files\".\"social_upload\" and \"files\".\"status\" in ('pending','uploaded')",
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "files_tenant_id_workspaces_tenant_id_fk": {
           "name": "files_tenant_id_workspaces_tenant_id_fk",
           "tableFrom": "files",
-          "tableTo": "workspaces",
           "columnsFrom": [
             "tenant_id"
           ],
+          "tableTo": "workspaces",
           "columnsTo": [
             "tenant_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "files_tenant_id_owner_id_workspace_members_tenant_id_user_id_fk": {
           "name": "files_tenant_id_owner_id_workspace_members_tenant_id_user_id_fk",
           "tableFrom": "files",
-          "tableTo": "workspace_members",
           "columnsFrom": [
             "tenant_id",
             "owner_id"
           ],
+          "tableTo": "workspace_members",
           "columnsTo": [
             "tenant_id",
             "user_id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "files_tenant_id_id_unique": {
           "name": "files_tenant_id_id_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "tenant_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},
       "checkConstraints": {
+        "files_page_count": {
+          "name": "files_page_count",
+          "value": "\"files\".\"page_count\" between 1 and 100000"
+        },
         "files_size": {
           "name": "files_size",
           "value": "\"files\".\"size\" BETWEEN 1 AND (case when \"files\".\"social_upload\" then 4000000000 else 10485760 end)"
@@ -36991,7 +36839,7 @@
         },
         "files_status": {
           "name": "files_status",
-          "value": "\"files\".\"status\" IN ('pending', 'uploaded', 'quarantined', 'ready')"
+          "value": "\"files\".\"status\" IN ('pending', 'uploaded', 'quarantined', 'ready', 'sample')"
         },
         "files_visibility": {
           "name": "files_visibility",
@@ -47326,6 +47174,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "email_hint": {
+          "name": "email_hint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -47340,43 +47194,43 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "newsletter_preference_tokens_tenant_id_subscriber_id_newsletter_subscribers_tenant_id_id_fk": {
           "name": "newsletter_preference_tokens_tenant_id_subscriber_id_newsletter_subscribers_tenant_id_id_fk",
           "tableFrom": "newsletter_preference_tokens",
-          "tableTo": "newsletter_subscribers",
           "columnsFrom": [
             "tenant_id",
             "subscriber_id"
           ],
+          "tableTo": "newsletter_subscribers",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "newsletter_preference_tokens_tenant_id_list_id_subscriber_id_newsletter_subscriptions_tenant_id_list_id_subscriber_id_fk": {
           "name": "newsletter_preference_tokens_tenant_id_list_id_subscriber_id_newsletter_subscriptions_tenant_id_list_id_subscriber_id_fk",
           "tableFrom": "newsletter_preference_tokens",
-          "tableTo": "newsletter_subscriptions",
           "columnsFrom": [
             "tenant_id",
             "list_id",
             "subscriber_id"
           ],
+          "tableTo": "newsletter_subscriptions",
           "columnsTo": [
             "tenant_id",
             "list_id",
             "subscriber_id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
@@ -53214,39 +53068,60 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
       "foreignKeys": {
+        "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk": {
+          "name": "service_shared_parts_tenant_id_file_id_files_tenant_id_id_fk",
+          "tableFrom": "service_shared_parts",
+          "columnsFrom": [
+            "tenant_id",
+            "file_id"
+          ],
+          "tableTo": "files",
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
         "service_shared_parts_tenant_id_service_id_services_tenant_id_id_fk": {
           "name": "service_shared_parts_tenant_id_service_id_services_tenant_id_id_fk",
           "tableFrom": "service_shared_parts",
-          "tableTo": "services",
           "columnsFrom": [
             "tenant_id",
             "service_id"
           ],
+          "tableTo": "services",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "service_shared_parts_tenant_id_role_id_volunteer_roles_tenant_id_id_fk": {
           "name": "service_shared_parts_tenant_id_role_id_volunteer_roles_tenant_id_id_fk",
           "tableFrom": "service_shared_parts",
-          "tableTo": "volunteer_roles",
           "columnsFrom": [
             "tenant_id",
             "role_id"
           ],
+          "tableTo": "volunteer_roles",
           "columnsTo": [
             "tenant_id",
             "id"
           ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {
@@ -60516,6 +60391,181 @@
         "workspace_audience": {
           "name": "workspace_audience",
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.blog_album_photos": {
+      "name": "blog_album_photos",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "post_id": {
+          "name": "post_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caption": {
+          "name": "caption",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "added_by": {
+          "name": "added_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "chosen": {
+          "name": "chosen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "blog_album_photos_order_idx": {
+          "name": "blog_album_photos_order_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "post_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "blog_album_photos_file_idx": {
+          "name": "blog_album_photos_file_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "blog_album_photos_added_by_users_id_fk": {
+          "name": "blog_album_photos_added_by_users_id_fk",
+          "tableFrom": "blog_album_photos",
+          "tableTo": "users",
+          "columnsFrom": [
+            "added_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "blog_album_photos_post_fk": {
+          "name": "blog_album_photos_post_fk",
+          "tableFrom": "blog_album_photos",
+          "tableTo": "blog_posts",
+          "columnsFrom": [
+            "tenant_id",
+            "post_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "blog_album_photos_file_fk": {
+          "name": "blog_album_photos_file_fk",
+          "tableFrom": "blog_album_photos",
+          "tableTo": "files",
+          "columnsFrom": [
+            "tenant_id",
+            "file_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "blog_album_photos_tenant_id_post_id_file_id_pk": {
+          "name": "blog_album_photos_tenant_id_post_id_file_id_pk",
+          "columns": [
+            "tenant_id",
+            "post_id",
+            "file_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "blog_album_photos_caption": {
+          "name": "blog_album_photos_caption",
+          "value": "length(\"blog_album_photos\".\"caption\") <= 300"
+        },
+        "blog_album_photos_position": {
+          "name": "blog_album_photos_position",
+          "value": "\"blog_album_photos\".\"position\" between 0 and 49"
         }
       },
       "isRLSEnabled": false

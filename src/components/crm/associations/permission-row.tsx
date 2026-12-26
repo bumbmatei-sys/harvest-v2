@@ -20,7 +20,7 @@ export async function PermissionRow({ tenantId, contactId, item, canGrant, canWi
   const format = await getFormatter();
   const actions = rowActions(item.status, { canGrant, canWithdraw });
   return <PermissionCard as="li" label={t(`purposes.${item.purpose}`)} status={{ tone: tone(item.status), label: t(`status.${item.status}`) }}
-    meta={item.at ? t(item.status === "withdrawn" ? "withdrawnOn" : "grantedOn", { date: format.dateTime(new Date(item.at), "date"), source: item.source ?? t("unknownSource") }) : undefined}
+    meta={item.at ? t(item.status === "withdrawn" ? "stillOff" : "grantedOn", { date: format.dateTime(new Date(item.at), "date"), source: item.source ?? t("unknownSource"), channel: item.channel ?? "other" }) : undefined}
     actions={actions.length > 0 ? actions.map((status) => {
       const preset = permissionPreset(item.purpose, item, status);
       const button = <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-8" aria-label={t(status === "withdrawn" ? "recordWithdrawalFor" : "recordOptInFor", { purpose: t(`purposes.${item.purpose}`) })}>

@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Bell, Check, ChevronDown } from "lucide-react";
+import { Bell, Check, ChevronDown, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { usePlanLines } from "@/components/plan/plan-lines";
+import { usePlanLines, useSoonLine } from "@/components/plan/plan-lines";
 import { IntervalSwitch, usePlanPrice } from "@/components/plan/plan-price";
 import { planIds, recommendedPlan, type BillingInterval, type PlanId, paidPlanIds, type PaidPlanId } from "@/lib/plan-catalog";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
@@ -24,6 +24,7 @@ const isWish = (id: PlanId): id is PaidPlanId => (paidPlanIds as readonly PlanId
  */
 export function PlanCards({ wish, onWish, interval, onInterval }: { wish?: PaidPlanId; onWish: (plan?: PaidPlanId) => void; interval: BillingInterval; onInterval: (interval: BillingInterval) => void }) {
   const t = useTranslations("Plans.for"), plans = useTranslations("Plans"), lines = usePlanLines(), price = usePlanPrice(interval);
+  const soon = useSoonLine();
   const [open, setOpen] = useState<PlanId>("free");
   const opened = useRef<HTMLLIElement>(null), tapped = useRef(false);
   // The opened card comes into view above the docked button once it has its height.
@@ -39,7 +40,7 @@ export function PlanCards({ wish, onWish, interval, onInterval }: { wish?: PaidP
     const shown = price(id);
     return <span className="ob-price"><b>{shown.amount}</b> <span>{shown.unit}</span><i>{shown.note}</i></span>;
   };
-  const list = (id: PlanId) => <ul className="ob-ticks">{lines(id).map((line) => <li key={line}><Check aria-hidden="true" />{line}</li>)}</ul>;
+  const list = (id: PlanId) => <ul className="ob-ticks">{lines(id).map((line) => soon(line) ? <li key={line} data-soon=""><Clock aria-hidden="true" />{line}</li> : <li key={line}><Check aria-hidden="true" />{line}</li>)}</ul>;
   /* One plan per ministry is remembered; it is saved when the ministry is made. */
   const tell = (id: PlanId) => isWish(id) && <Button type="button" variant="secondary" className="ob-wish" aria-pressed={wish === id} onClick={() => onWish(wish === id ? undefined : id)}>
     {wish === id ? <Check aria-hidden="true" /> : <Bell aria-hidden="true" />}{plans(wish === id ? "wished" : "wish")}</Button>;

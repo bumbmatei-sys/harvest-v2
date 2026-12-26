@@ -113,7 +113,7 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
   // The switch is whole on a phone without scrolling, above the docked button, in the fullest drawer (a song, with a team to choose).
   await page.reload();
   await page.locator("[data-service-part]").first().getByRole("button").first().click();
-  const visibility = part.getByRole("switch", { name: "Team can see this" });
+  const visibility = part.getByRole("switch", { name: "Team can see the note" });
   await expect(visibility).toBeInViewport({ ratio: 1 });
   const switchBox = (await visibility.boundingBox())!, done = (await part.getByRole("button", { name: "Done", exact: true }).boundingBox())!;
   expect(switchBox.y + switchBox.height).toBeLessThanOrEqual(done.y);

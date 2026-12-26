@@ -114,7 +114,7 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
 
   const finished = (report: ReportView) => format.dateTime(new Date(report.finishedAt!), { dateStyle: "medium" });
   const more = (label: string, run: () => void) => <DropdownMenu>
-    <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" disabled={busy} aria-label={t("more")} data-report-more=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+    <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="-me-3.5 size-11" disabled={busy} aria-label={t("more")} data-report-more=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-48"><DropdownMenuItem className="min-h-11" onSelect={run}>{label}</DropdownMenuItem></DropdownMenuContent>
   </DropdownMenu>;
 

@@ -83,3 +83,33 @@ test("an empty Projects and calendar offer the next step on a phone, and Volunte
   await page.goto(`/workspaces/${tenant}/volunteers`);
   await expect(empty.locator('svg[data-illustration="emptyServing"]')).toHaveAttribute("data-size", "md");
 });
+
+test("ads, newsletter statistics and waiting show the second set of drawings, phone and computer, light and dark", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const [path, drawing] of [["social/ads", "emptyAds"], ["newsletter/analytics", "emptyNewsletter"], ["connect/waiting", "emptyWaiting"]]) {
+      await page.goto(`/workspaces/${tenant}/${path}`);
+      // The first page of a run is still being prepared by the server: give each one time.
+      await expect(page.locator(`svg[data-illustration="${drawing}"]`).filter({ visible: true }).first(), `${path} ${width}`).toBeVisible({ timeout: 60_000 });
+      if (path === "newsletter/analytics") { await expect(page.getByRole("link", { name: "New newsletter" })).toBeVisible(); await expect(page.getByTestId("report-stat")).toHaveCount(0); }
+      // On a phone the menu stands in the header row with Back and the title, and the one main button is round and as wide as the screen allows.
+      if (path === "social/ads" && width === 390) {
+        const header = page.locator("header").filter({ has: page.getByRole("button", { name: "Back" }).or(page.getByRole("link", { name: "Back" })) });
+        await expect(header.getByRole("button", { name: "More actions" })).toBeVisible();
+        expect((await header.boundingBox())!.width, "the header is the screen's width").toBe(390);
+        const main = (await page.getByRole("link", { name: "Connect social accounts" }).boundingBox())!;
+        expect(main.width).toBeGreaterThan(280);
+        expect(await page.getByRole("link", { name: "Connect social accounts" }).evaluate((node) => parseFloat(getComputedStyle(node).borderRadius))).toBeGreaterThan(20);
+      }
+      for (const mode of ["light", "dark"] as const) {
+        await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+        await settleForAxe(page);
+        expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((violation) => violation.id), `${path} ${width} ${mode}`).toEqual([]);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
+});
