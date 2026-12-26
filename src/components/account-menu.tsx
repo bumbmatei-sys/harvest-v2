@@ -97,7 +97,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
             const active = item.tenantId === selected;
             return <DropdownMenuItem key={item.tenantId} asChild className={cn(row, active && chosen)}>
               <Link href={ministryHref(item.tenantId)} aria-current={active ? "true" : undefined} onClick={leave}>
-                <MinistryMark logoUrl={item.logoUrl} />
+                <MinistryMark name={item.name} logoUrl={item.logoUrl} />
                 <span className="min-w-0 flex-1"><b data-workspace-name className="block truncate font-semibold tracking-tight">{item.name}</b><small className={cn("mt-[3px] block truncate text-xs", active ? "text-accent-foreground" : "text-muted-foreground")}>{roleDetail(item)}</small></span>
                 {active && <Check aria-hidden="true" className={cn(iconSize, "text-accent-foreground")} />}
               </Link>
@@ -106,7 +106,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
           {searchable && <DropdownMenuItem className={row} onSelect={() => { pending.current = true; setSearchOpen(true); }}><ChevronsUpDown aria-hidden="true" className={iconSize} />{t("switchMinistry")}</DropdownMenuItem>}
           {closing.map((item) => <DropdownMenuItem key={item.tenantId} asChild className={row}>
             <Link href={item.href} onClick={leave} data-closing-row="">
-              <MinistryMark />
+              <MinistryMark name={item.name} />
               <span className="min-w-0 flex-1"><b data-workspace-name className="block truncate font-semibold tracking-tight">{item.name}</b><small className="mt-[3px] block truncate text-xs text-muted-foreground">{item.detail}</small></span>
             </Link>
           </DropdownMenuItem>)}

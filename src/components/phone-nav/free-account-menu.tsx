@@ -8,7 +8,7 @@ import { ownsMinistry } from "@/lib/ministry-landing";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { authClient } from "@/lib/auth-client";
-import { AccountSheet, ProfileAvatar } from "./phone-header";
+import { AccountSheet, ProfileAvatar, SwitcherSheet } from "./phone-header";
 import { ClosingMinistriesProvider } from "@/components/ministry-closing/closing-ministries";
 import { useMyMinistries } from "./use-my-ministries";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -23,11 +23,11 @@ import { initials } from "@/lib/initials";
  * Settings, Customize Home, Notifications, Help and support, and Sign out; everything else is reached from Settings and the app grid. The earlier menu (`initial` false) keeps its full-screen list. Signed out, it is a link to sign-in that comes back here.
  */
 export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, notes = false, home = false, button = true, open: held, onOpenChange }: { /** The Notes screen is open here; otherwise it has no row. */ notes?: boolean; /** The personal Home: the header's picture and title open the sheet, which leaves out the rows Home has buttons for. */ home?: boolean; button?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
-  const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [own, setOwn] = useState(false), [error, setError] = useState(false), [email, setEmail] = useState("");
+  const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [own, setOwn] = useState(false), [switching, setSwitching] = useState(false), [error, setError] = useState(false), [email, setEmail] = useState("");
   // The header may hold the sheet open itself (its picture or title opens it); else the button here does.
   const open = held ?? own, setOpen = (next: boolean) => { setOwn(next); onOpenChange?.(next); };
   // Which ministries to list and whether to offer starting one: asked once, when the sheet first opens. Owners are not offered a second ministry (17 Dec 2026).
-  const { ministries: places, closing, failed, retry } = useMyMinistries(open && signedIn);
+  const { ministries: places, closing, failed, retry } = useMyMinistries((open || switching) && signedIn);
   useEffect(() => {
     if (!open || !signedIn || !initial || email) return;
     let live = true;
@@ -75,7 +75,10 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, note
   ];
   if (initial) return <>
     {button && <PhoneRoundButton plain label={t("account")} data-free-account="" aria-haspopup="dialog" onClick={() => setOpen(true)}>{name ? <ProfileAvatar name={name} size="header" online /> : icon}</PhoneRoundButton>}
-    <ClosingMinistriesProvider value={closing}><AccountSheet open={open} onClose={() => setOpen(false)} name={name || t("personalAccount")} email={email} places={{ ministries: places, failed, onRetry: retry }} home={home} busy={busy} error={error ? t("signOutFailed") : undefined} onSignOut={() => void signOut()} /></ClosingMinistriesProvider>
+    <ClosingMinistriesProvider value={closing}>
+      <AccountSheet open={open} onClose={() => setOpen(false)} onSwitch={() => { setOpen(false); setSwitching(true); }} name={name || t("personalAccount")} email={email} places={{ ministries: places, failed, onRetry: retry }} home={home} busy={busy} error={error ? t("signOutFailed") : undefined} onSignOut={() => void signOut()} />
+      <SwitcherSheet open={switching} onClose={() => setSwitching(false)} name={name ?? ""} ministries={places} failed={failed} onRetry={retry} />
+    </ClosingMinistriesProvider>
   </>;
   return <Sheet open={open} onOpenChange={setOpen}>
     <PhoneRoundButton plain label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{icon}</PhoneRoundButton>

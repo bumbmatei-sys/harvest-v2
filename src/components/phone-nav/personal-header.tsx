@@ -14,7 +14,7 @@ import { PhoneHeaderActions } from "./header-actions";
 
 
 /**
- * The personal app's top bar (founder's navigation reference): Home shows the person's picture, "Personal" and a chevron, and no second picture; every other screen its title and
+ * The personal app's top bar (founder's navigation reference): Home shows the person's picture and "Personal", and no second picture; every other screen its title and
  * the picture on the right, with a chevron only for two or more pages (`phoneTitleMenu`). Home's title and the picture open the one "Your account" sheet (the person, their ministries and the account's rows). The bell opens the notifications screen. Signed out there is no account to switch: the title stays plain and the avatar is the sign-in link.
  */
 export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, returnTo, notes }: { /** The Notes screen is open here (the account menu's row). */ notes?: boolean; home: boolean; title: string; /** The open app's pages: with several, the title opens them as a sheet, as in the ministry. */ pages?: readonly PhonePage[]; name?: string; signedIn: boolean; returnTo: string }) {
@@ -36,7 +36,8 @@ export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, ret
   const body = <>
     {home && <ProfileAvatar name={name ?? ""} size="header" online={signedIn} />}
     <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{label}</span>
-    {menu && <><ArrowDownIcon aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{picker ? t("phonePages") : t("phoneSwitchAccountHint")}</span></>}
+    {menu === "pages" && <><ArrowDownIcon aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phonePages")}</span></>}
+    {menu === "account" && <span className="sr-only">{t("phoneAccountHint")}</span>}
   </>;
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
     {menu

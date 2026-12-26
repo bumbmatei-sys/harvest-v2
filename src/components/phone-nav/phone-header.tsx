@@ -6,11 +6,10 @@ import { subscribeTitleAction, titleAction } from "./title-action";
 import { useTranslations } from "next-intl";
 import { Check, SlidersHorizontal, ChevronRight, LogOut, Plus, type LucideIcon } from "lucide-react";
 import { ArrowDownIcon, BellIcon, ConnectIcon, PeopleIcon, SettingsIcon, type AppIcon } from "@/lib/phone-icons";
-import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { useSettings } from "@/components/settings/settings-context";
 import { ownsMinistry, personalHomePath } from "@/lib/ministry-landing";
 import { useClosingMinistries } from "@/components/ministry-closing/closing-ministries";
-import { ministryHref, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
+import { ministryHref, ministryInitials, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
 import { cn } from "@/lib/utils";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
 import { Button } from "@/components/ui/button";
@@ -29,11 +28,15 @@ import { initials as nameInitials } from "@/lib/initials";
 import { phoneTitleMenu } from "@/lib/phone-title";
 
 const initialsOf = (name: string) => nameInitials(name, 2, "?");
-const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-[image:var(--hv-logo-grad)] text-[var(--hv-logo-fg)]";
-/** The ministry's mark: its logo when it has one, else the pixel wheat (never initials). */
-export function MinistryMark({ logoUrl }: { logoUrl?: string | null }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <span aria-hidden="true" className={logoTile}>{logoUrl ? <img src={logoUrl} alt="" className="size-full object-cover" /> : <HarvestLogo className="size-5" />}</span>;
+const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-muted text-xs font-semibold text-foreground";
+/** The ministry's mark: its own picture when it has one, else its initials. Harvest's wheat stands for Harvest only. */
+export function MinistryMark({ name, logoUrl }: { name: string; logoUrl?: string | null }) {
+  // A picture that cannot be read (held by the file check, or gone) falls back to the initials; a new address is tried again.
+  const [failed, setFailed] = useState<string | null>(null);
+  return <span aria-hidden="true" data-ministry-mark="" className={logoTile}>{logoUrl && failed !== logoUrl
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={logoUrl} alt="" className="size-full object-cover" onError={() => setFailed(logoUrl)} ref={(image) => { if (image?.complete && image.naturalWidth === 0) setFailed(logoUrl); }} />
+    : ministryInitials(name)}</span>;
 }
 /** The profile avatar: the reference's warm gradient, with its online dot where asked (the header button). */
 export function ProfileAvatar({ name, size, online = false }: { name: string; size: "header" | "large" | "row"; online?: boolean }) {
@@ -56,18 +59,18 @@ export function PhoneHeaderRow({ home, title, pageTitle, pages = [], ministryNam
   const [sheet, setSheet] = useState<"switcher" | "account" | "pages" | null>(null);
   const picker = !home && pages.length > 1;
   const published = useSyncExternalStore(subscribeTitleAction, titleAction, () => null), own = home ? null : published;
-  const menu = phoneTitleMenu({ home, homeOpens: "switcher", published: Boolean(own), pages: pages.length });
+  const menu = phoneTitleMenu({ home, homeOpens: null, published: Boolean(own), pages: pages.length });
   const close = () => setSheet(null);
   const more = useHeaderMore();
   const identity = "relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2";
   const body = <>
-    {home && <MinistryMark logoUrl={ministries.find((item) => item.tenantId === selected)?.logoUrl} />}
+    {home && <MinistryMark name={ministryName} logoUrl={ministries.find((item) => item.tenantId === selected)?.logoUrl} />}
     <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : own?.title ?? pageTitle ?? title}</span>
-    {menu && <><ArrowDownIcon className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{menu === "pages" ? t("phonePages") : t("phoneSwitchAccountHint")}</span></>}
+    {menu === "pages" || menu === "action" ? <><ArrowDownIcon className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phonePages")}</span></> : null}
   </>;
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
     {menu
-      ? <button type="button" data-phone-identity="" onClick={() => own ? own.run(pages) : setSheet(menu === "pages" ? "pages" : "switcher")} aria-haspopup="dialog" data-testid={own ? "phone-folder-picker" : undefined}
+      ? <button type="button" data-phone-identity="" onClick={() => own ? own.run(pages) : setSheet("pages")} aria-haspopup="dialog" data-testid={own ? "phone-folder-picker" : undefined}
         className={cn(identity, "rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>{body}</button>
       : <div data-phone-identity="" className={identity}>{body}</div>}
     <PhoneHeaderActions className="ms-auto">
@@ -109,10 +112,10 @@ function MinistryRows({ ministries, selected, failed = false, onRetry, onClose }
     : <div role="status" className="space-y-3 py-3" data-switcher-loading=""><span className="sr-only">{t("ministriesLoading")}</span><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>;
   return <>
     {ministries.map((item) => <Link key={item.tenantId} href={ministryHref(item.tenantId)} onClick={onClose} aria-current={item.tenantId === selected ? "true" : undefined} className={optionClass}>
-      <Row icon={<MinistryMark logoUrl={item.logoUrl} />} title={item.name} detail={roleDetail(item)} end={item.tenantId === selected ? <Check aria-hidden="true" className="size-5 text-[var(--hv-count)]" /> : undefined} />
+      <Row icon={<MinistryMark name={item.name} logoUrl={item.logoUrl} />} title={item.name} detail={roleDetail(item)} end={item.tenantId === selected ? <Check aria-hidden="true" className="size-5 text-[var(--hv-count)]" /> : undefined} />
     </Link>)}
     {closing.map((item) => <Link key={item.tenantId} href={item.href} onClick={onClose} className={optionClass} data-closing-row="">
-      <Row icon={<MinistryMark />} title={item.name} detail={item.detail} />
+      <Row icon={<MinistryMark name={item.name} />} title={item.name} detail={item.detail} />
     </Link>)}
     {ministries.length === 0 && closing.length === 0 && <p role="status" className="py-3 text-sm text-[var(--hv-count)]">{t("noMinistries")}</p>}
     {/* One owned ministry per account (17 Dec 2026): an owner is not offered another one. */}
@@ -154,6 +157,9 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
   const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : t("phonePersonalAccount");
   const icon = (Icon: AppIcon | LucideIcon) => <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" />;
   const chevron = <ChevronRight aria-hidden="true" className="size-4 text-[var(--hv-count)]" />;
+  // Switching lives here only (founder, 26 Dec 2026). With nothing to switch to, the personal app keeps "Start a ministry" in this sheet.
+  const closing = useClosingMinistries(), personalOnly = places?.ministries?.length === 0 && closing.length === 0;
+  const switchRow = (now: string) => <button type="button" className={optionClass} data-switch-account="" onClick={onSwitch}><Row icon={icon(PeopleIcon)} title={t("phoneSwitchAccountTitle")} detail={now} end={chevron} /></button>;
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
     <PhoneSheetContent fit title={t("phoneYourAccount")} closeLabel={t("phoneBack")} data-phone-account-sheet="">
       {places ? <>
@@ -162,15 +168,17 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
           <span className="min-w-0 flex-1"><b className="block truncate text-[17px] tracking-tight">{name}</b><span className="block truncate text-xs text-[var(--hv-count)]">{email || t("phonePersonalAccount")}</span></span>
           <Check aria-hidden="true" className="size-5 shrink-0 text-[var(--hv-count)]" />
         </Link>
-        <p className="mt-3 mb-1 text-xs font-medium text-[var(--hv-count)]">{t("phoneSwitcherMinistries")}</p>
-        <MinistryRows ministries={places.ministries} failed={places.failed} onRetry={places.onRetry} onClose={onClose} />
-        <div aria-hidden="true" className="my-2 border-t border-[var(--hv-line)]" />
+        {personalOnly ? <>
+          <p className="mt-3 mb-1 text-xs font-medium text-[var(--hv-count)]">{t("phoneSwitcherMinistries")}</p>
+          <MinistryRows ministries={places.ministries} onClose={onClose} />
+          <div aria-hidden="true" className="my-2 border-t border-[var(--hv-line)]" />
+        </> : switchRow(t("phoneSwitcherPersonal"))}
       </> : <>
         <div data-account-identity="" className="mb-2 flex items-center gap-3 rounded-[15px] border border-[var(--hv-line)] bg-card p-[15px]">
           <ProfileAvatar name={name} size="large" />
           <span className="min-w-0"><b className="block truncate text-[17px] tracking-tight">{name}</b><span className="block truncate text-xs text-[var(--hv-count)]" title={email}>{detail}</span></span>
         </div>
-        <button type="button" className={optionClass} onClick={onSwitch}><Row icon={icon(PeopleIcon)} title={t("switchMinistry")} detail={t("phoneSwitchDetail")} end={chevron} /></button>
+        {switchRow(current?.name ?? t("phoneSwitcherPersonal"))}
       </>}
       <button type="button" className={optionClass} onClick={() => { onClose(); if (settings) settings.open(undefined, null); else if (!navigationBlocked("/account/preferences")) router.push("/account/preferences"); }}><Row icon={icon(SettingsIcon)} title={t("settings")} detail={t("phoneSettingsDetail")} end={chevron} /></button>
       {!home && <>

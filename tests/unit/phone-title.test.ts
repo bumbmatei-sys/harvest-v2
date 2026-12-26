@@ -11,7 +11,7 @@ const featureSets: NavFeature[][] = [on, [], ...on.map((off) => on.filter((featu
 const roles = ["owner", "admin", "member", "viewer", "guest", "collaborator;crm=view", "collaborator;tasks=view", "collaborator;giving=view", "collaborator;newsletter=view"];
 const audiences = ["church", "ministry_nonprofit", "evangelist_missionary", "creator", undefined] as const;
 const all = (model: ReturnType<typeof resolveCompactPhone>): CompactGroup[] => [...model.fixed, ...model.tools];
-const title = (group: CompactGroup) => phoneTitleMenu({ home: group.id === "home", homeOpens: "switcher", pages: group.pages.length });
+const title = (group: CompactGroup) => phoneTitleMenu({ home: group.id === "home", homeOpens: null, pages: group.pages.length });
 
 describe("The phone title over the whole page registry", () => {
   it("opens pages only for an app with two or more pages this person can open, in every ministry type, role and switched-off part", () => {
@@ -21,10 +21,10 @@ describe("The phone title over the whole page registry", () => {
       const model = resolveCompactPhone({ mode: "ministry", nav: resolveUnifiedPhoneNavigation({ ...viewer, pathname: "/workspaces/demo" }) });
       for (const group of all(model)) {
         const menu = title(group);
-        expect(menu, `${role} ${group.id} ${group.pages.length}`).toBe(group.id === "home" ? "switcher" : group.pages.length > 1 ? "pages" : null);
+        expect(menu, `${role} ${group.id} ${group.pages.length}`).toBe(group.id === "home" ? null : group.pages.length > 1 ? "pages" : null);
         // A list never offers the same screen twice: two rows must be two places.
         if (menu === "pages") { lists.add(group.id); expect(new Set(group.pages.map((page) => page.href)).size, group.id).toBeGreaterThan(1); }
-        else if (menu === null) plain.add(group.id);
+        else if (menu === null && group.id !== "home") plain.add(group.id);
       }
     }
     // The founder's examples: Tasks and Projects have one page; Giving has several.
@@ -46,7 +46,7 @@ describe("The phone title over the whole page registry", () => {
   });
 
   it("keeps a screen's own picker (Mail's folders) on a one-page app, and never on Home", () => {
-    expect(phoneTitleMenu({ home: false, homeOpens: "switcher", published: true, pages: 1 })).toBe("action");
-    expect(phoneTitleMenu({ home: true, homeOpens: "switcher", published: true, pages: 1 })).toBe("switcher");
+    expect(phoneTitleMenu({ home: false, homeOpens: null, published: true, pages: 1 })).toBe("action");
+    expect(phoneTitleMenu({ home: true, homeOpens: null, published: true, pages: 1 })).toBe(null);
   });
 });

@@ -1,10 +1,11 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { useUnsavedGuard } from "@/components/settings/settings-unsaved";
 import { holdBackLocations, sendableDraft } from "@/lib/ministry-page-sendable";
-import { locationIssues, pageIssues, saveBody, toDraft, type ImageField, type MinistryPageDraft, type MinistryPageRead, type TextField, type Visibility } from "@/lib/ministry-page";
+import { locationIssues, pageIssues, saveBody, toDraft, logoChanged, type ImageField, type MinistryPageDraft, type MinistryPageRead, type TextField, type Visibility } from "@/lib/ministry-page";
 
 export type MinistryPageState = { status: "loading" } | { status: "error" } | { status: "ready"; draft: MinistryPageDraft; read: MinistryPageRead; conflict: boolean; imageUrls: Record<ImageField, string | null> };
 const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fields[field] === "string" ? `${read.fields[field]}?v=${read.version}` : null;
@@ -15,7 +16,7 @@ const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fiel
  * is `workspaces.name`; `canonicalName` fills an empty page name so publishing keeps a public name, and `rename` keeps the draft and its version in step with a rename.
  */
 export function useMinistryPage(tenantId: string, owner: boolean, canonicalName: string) {
-  const request = useRequest(), endpoint = `/api/workspaces/${tenantId}/profile`;
+  const router = useRouter(), request = useRequest(), endpoint = `/api/workspaces/${tenantId}/profile`;
   const [state, setState] = useState<MinistryPageState>({ status: "loading" }), [attempt, setAttempt] = useState(0);
   const draftRef = useRef<MinistryPageDraft | null>(null), readRef = useRef<MinistryPageRead | null>(null), versionRef = useRef(0);
   const urls = (read: MinistryPageRead) => ({ logo: imageUrl(read, "logo"), cover: imageUrl(read, "cover") });
@@ -64,6 +65,8 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     const fresh = await request<MinistryPageRead>(endpoint, { method: "GET" });
     if (fresh.ok) {
       readRef.current = fresh.data; versionRef.current = fresh.data.version;
+      // A changed picture shows at once in the header and the switchers.
+      if (logoChanged(read, fresh.data)) router.refresh();
       // The server may have re-created a location (a save sent without its id replaces it) and gives a new one its id only now: line every draft location up with what is
       // stored. One whose id still exists keeps it; a new or replaced one takes the stored location with the same name, street and city that no other draft location holds.
       const stored = new Set(fresh.data.locations.map((f) => f.id)), taken = new Set(draftRef.current?.locations.flatMap((l) => l.id && stored.has(l.id) ? [l.id] : []));

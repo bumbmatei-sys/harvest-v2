@@ -179,3 +179,6 @@ export function withoutLocation(locations: LocationDraft[], key: string) {
  * server still refuses.
  */
 export const ministryPageManage = "members:write" as const;
+
+/** Whether a save changed the ministry's picture, so the headers and switchers drawn by the server are asked again. */
+export const logoChanged = (before: MinistryPageRead, after: MinistryPageRead) => before.settings?.logo?.value !== after.settings?.logo?.value;
