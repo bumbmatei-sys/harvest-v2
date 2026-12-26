@@ -42,7 +42,7 @@ export function PointsLeaderboard({ entries, period, periodHref }: { entries: Le
         : <>{podium.length > 0 && <ol className="grid grid-cols-3 items-end gap-2 pb-2 lg:hidden" data-podium="">
           {podium.map(({ entry, place }) => { const name = entry.name.trim() || t("unnamed"); return <li key={entry.userId} className="min-w-0">
             <Link href={entry.href} prefetch={false} aria-label={t("viewProfileOf", { name })} className="flex min-w-0 flex-col items-center gap-1 rounded-xl text-center outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <InitialsCircle name={name} className={place === 1 ? "size-18 text-xl" : "size-14"} />
+              <InitialsCircle name={entry.name} className={place === 1 ? "size-18 text-xl" : "size-14"} />
               <span className="w-full truncate text-sm font-semibold">{entry.self ? t("you") : name}</span>
               <span className="text-muted-foreground text-xs tabular-nums">{format.number(entry.points)}</span>
               <span className={cn("bg-muted flex w-full justify-center rounded-t-2xl pt-3 text-xl font-bold tabular-nums", place === 1 ? "h-22" : place === 2 ? "h-16" : "h-12")}>{format.number(place)}</span>
