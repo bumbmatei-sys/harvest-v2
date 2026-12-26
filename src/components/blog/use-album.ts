@@ -93,6 +93,23 @@ export function useAlbum(tenantId: string, postId: string) {
     setAsking(null);
     return yes && next ? change(next, true) : Promise.resolve(false);
   }
-  return { album, busy, error, add, move, caption, unsaved, retryCaptions, remove, asking, answer };
+  /** Sets which team photos are in the album, in its turn among the other saves. Answers "names_question" when the article is already public. */
+  const chooseTeam = useCallback((chosen: string[], namesChecked = false) => {
+    const done = queue.current.then(async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const base = latest.current;
+        if (!base) return { ok: false as const, error: "" };
+        const result = await request<Album>(`/api/workspaces/${tenantId}/blog/posts/${postId}/team-photos`, { method: "PUT", body: { chosen, rev: base.rev, ...(namesChecked ? { namesChecked: true } : {}) } });
+        if (result.ok) { keep(result.data); return { ok: true as const }; }
+        if (result.details?.reason === "names_question") return { ok: false as const, asks: true };
+        if (result.details?.reason === "stale" && attempt < 2 && await reload()) continue;
+        return { ok: false as const, error: result.error };
+      }
+      return { ok: false as const, error: "" };
+    });
+    queue.current = done.catch(() => false);
+    return done;
+  }, [keep, postId, reload, request, tenantId]);
+  return { album, busy, error, add, move, caption, unsaved, retryCaptions, remove, asking, answer, chooseTeam };
 }
 export type AlbumState = ReturnType<typeof useAlbum>;

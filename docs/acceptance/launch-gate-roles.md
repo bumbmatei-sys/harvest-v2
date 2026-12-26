@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 987 |
-| Role matrix | 871 |
-| Not covered by ministry roles | 116 |
+| Explicit API methods | 994 |
+| Role matrix | 874 |
+| Not covered by ministry roles | 120 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -348,6 +348,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/reading-plans` | GET | — |
 | `/api/reading-plans/[planId]` | GET | — |
 | `/api/reading-plans/[planId]/cover` | GET | — |
+| `/api/trips/[ministryId]/[campaignId]/photos` | GET, POST | — |
+| `/api/trips/[ministryId]/[campaignId]/photos/[photoId]` | GET, DELETE | — |
 | `/api/vitals` | POST | — |
 | `/api/workspace-invitations/accept` | POST | — |
 | `/api/workspaces` | GET, POST | GET, POST |
@@ -373,6 +375,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/destinations` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/slug` | GET | GET |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/state` | POST | POST |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]/team-photos` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]/team-photos/[photoId]` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/archive` | POST | POST |
@@ -902,6 +906,8 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/reading-plans` | GET | Public approved reading plans; no session. [Integration cases](../../tests/integration/reading-plans.test.ts) |
 | `/api/reading-plans/[planId]` | GET | Public approved reading plan; no session. [Integration cases](../../tests/integration/reading-plans.test.ts) |
 | `/api/reading-plans/[planId]/cover` | GET | A redirect to the approved cover; no session. With `draft=1`, the ministry's and Harvest staff only. [Integration cases](../../tests/integration/reading-plans.test.ts) |
+| `/api/trips/[ministryId]/[campaignId]/photos` | GET, POST | Only a person on that trip's team, and only their own photos. [Integration cases](../../tests/integration/blog-team.test.ts) |
+| `/api/trips/[ministryId]/[campaignId]/photos/[photoId]` | GET, DELETE | Only a person on that trip's team, and only their own photos. [Integration cases](../../tests/integration/blog-team.test.ts) |
 | `/api/vitals` | POST | Anonymous speed reports (route pattern, device class, app version); off unless HARVEST_WEB_VITALS=enabled, same-origin rule and 8 kB limit |
 | `/api/workspace-invitations/accept` | POST | Recipient-bound invitation token |
 | `/api/workspaces/[tenantId]/assistant/conversations` | OPTIONS | CORS preflight follows the Origin and Allow policy |

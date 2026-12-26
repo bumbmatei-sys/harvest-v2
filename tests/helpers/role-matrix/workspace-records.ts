@@ -199,6 +199,12 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   // Whether the article names its writer: read by the blog's managers; saying no is open to them too (saying yes is the writer's own, tested with the page).
   ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/author", method, p("blog:manage", 404), 200, method === "PUT" ? { shown: false } : undefined),
     prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article } }) }) as MatrixCase<Records>),
+  // Photos from the trip team, as staff choose them: the blog's managers; everyone else receives the neutral 404.
+  ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/team-photos", method, p("blog:manage", 404), 200),
+    prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article }, body: method === "PUT" ? { chosen: [], rev: "4f53cda18c2baa0c0354bb5f9a3ecbe5" } : undefined }) }) as MatrixCase<Records>),
+  // A photo that is not this report's trip's: managers reach the lookup and find nothing.
+  { ...row("/blog/posts/[postId]/team-photos/[photoId]", "GET", p("blog:manage", 404), 404),
+    prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article, photoId: "00000000-0000-4000-8000-000000000000" } }) } as MatrixCase<Records>,
   // A mission report's album: the blog's managers read and keep it; everyone else receives the neutral 404.
   ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/album", method, p("blog:manage", 404), 200),
     prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article }, /* `rev` names the empty list. */ body: method === "PUT" ? { photos: [], rev: "4f53cda18c2baa0c0354bb5f9a3ecbe5" } : undefined }) }) as MatrixCase<Records>),

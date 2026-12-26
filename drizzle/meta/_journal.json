@@ -2479,6 +2479,13 @@
       "when": 1798230507634,
       "tag": "0412_blog_hearts",
       "breakpoints": true
+    },
+    {
+      "idx": 413,
+      "version": "7",
+      "when": 1798245885272,
+      "tag": "0413_blog_team_photos",
+      "breakpoints": true
     }
   ]
 }

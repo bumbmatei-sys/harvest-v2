@@ -180,12 +180,12 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
       </div>
       {(placed || photoCount > 0) && <aside aria-label={albumText("title")} className="w-80 shrink-0 self-start overflow-y-auto rounded-2xl bg-card p-4 shadow-soft max-lg:hidden lg:max-h-[calc(100dvh-8rem)] xl:w-96" data-album-side>
         <h2 className="mb-3 text-sm font-semibold">{albumText("heading", { count: photoCount })}</h2>
-        <AlbumPanel narrow tenantId={tenantId} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
+        <AlbumPanel narrow tenantId={tenantId} postId={initial.post.id} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
       </aside>}
     </div></AlbumContext.Provider>}
     {/* Chooses photos when the album is added on a computer. */}
     <AlbumFileInput state={album} inputRef={albumInput} />
-    <AlbumScreen open={albumOpen} onOpenChange={setAlbumOpen} tenantId={tenantId} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
+    <AlbumScreen open={albumOpen} onOpenChange={setAlbumOpen} tenantId={tenantId} postId={initial.post.id} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
     <NamesQuestion open={album.asking !== null} onOpenChange={(open) => { if (!open) void album.answer(false); }} confirm={names("publish")} notYet={names("back")}
       description={albumText("asks", { count: album.asking ?? 0 })} onConfirm={async () => { await album.answer(true); }} />
     {step !== "write" && <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
