@@ -144,13 +144,20 @@ test("ministry Discover for every member, Your listings for owners, items under 
       await expect(member.locator("[data-shell-header]")).toBeHidden();
       const back = member.locator("[data-testid=phone-detail-back]").locator("visible=true");
       await expect(back).toHaveCount(1);
-      expect((await member.locator("[data-course-page]").boundingBox())!.y).toBeLessThanOrEqual(1);
+      expect((await member.locator("[data-course-page] > div").first().boundingBox())!.y).toBeLessThanOrEqual(0.5);
       expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(48);
       await member.screenshot({ path: `docs/screenshots/ministry-discover/member-course-start-phone.png` });
-      await member.locator("[data-course-page] h2").last().scrollIntoViewIfNeeded();
-      await member.mouse.wheel(0, 2_000);
-      await expect(back.first()).toBeInViewport();
+      // A short screen, scrolled to the end, whatever scrolls (the ministry app scrolls its own box, not the window).
+      await member.setViewportSize({ width, height: 500 });
+      const moved = await member.locator("[data-course-page]").evaluate((page) => {
+        for (let box = page.parentElement; box; box = box.parentElement) box.scrollTop = box.scrollHeight;
+        window.scrollTo(0, document.body.scrollHeight);
+        return -page.getBoundingClientRect().top;
+      });
+      expect(moved).toBeGreaterThan(232);
+      await expect(back.locator("nth=0")).toBeInViewport();
       await member.screenshot({ path: `docs/screenshots/ministry-discover/member-course-scrolled-phone.png` });
+      await member.setViewportSize({ width, height });
     }
     await expect(member.getByRole("link", { name: "Get it now" }).locator("visible=true")).toHaveCount(0);
     await audit(member, `member-course-start-${width}`);
