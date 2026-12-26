@@ -15,8 +15,8 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SettingsList, type SettingsListGroup } from "@/components/settings/settings-list";
 import { PhoneDetailHeader } from "./detail-header";
 import { PhoneRoundButton } from "./create-button";
+import { initials } from "@/lib/initials";
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toLocaleUpperCase();
 
 /**
  * The free app's profile button. Signed in, the unified menu opens the "Your account" bottom sheet (phone-header): the person and their ministries,

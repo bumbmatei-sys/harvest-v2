@@ -14,10 +14,12 @@ import { otpPolicy } from "../auth-otp-hash";
 import { chargeRateLimit } from "../request-rate-limit";
 import { withUser } from "../tenancy";
 import { deliverBookingCode, type BookingCodeFacts } from "../booking-email";
+import { intakeClosed, markPublicIntake } from "../plan-intake";
 import { addressHash, codeHash, managePath, newCode, readBooking, signBooking } from "./link";
 import { seal, unseal } from "./crypto";
 import { bookingKey, bookingMailOn } from "./mode";
 import { dayIn, freeSlots, type SlotKind, type SlotMember } from "./slots";
+import { initials } from "../../lib/initials";
 
 type Kind = SlotKind & { name: string; place: "in_person" | "phone" | "video"; address: string };
 type Member = SlotMember & { userId: string; name: string; kinds: Kind[] };
@@ -46,7 +48,6 @@ function meeting(data: Page, kindId: string) {
   for (const member of data.members) { const kind = member.kinds.find((k) => k.id === kindId); if (kind) return { member, kind }; }
   throw unavailable();
 }
-const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]?.toUpperCase() ?? "").join("");
 
 export async function bookingOffer(db: Database, handle: string): Promise<{ hosts: PublicHost[]; proof: string }> {
   const key = visitorKey(), data = await page(db, handle);
@@ -57,6 +58,12 @@ export async function bookingOffer(db: Database, handle: string): Promise<{ host
       kinds: member.kinds.map((k) => ({ id: k.id, name: k.name, minutes: k.minutes, place: k.place, address: k.address })) };
   });
   return { hosts, proof: signBooking(key, "proof", handle, Date.now()) };
+}
+
+/** Booking is a public way in (0404): on the Free plan it closes with the ministry's other forms. A page opened while open may still send for two hours. */
+export async function bookingClosed(db: Database, handle: string, opened?: unknown) {
+  const key = visitorKey(), proof = typeof opened === "string" ? readBooking(key, "proof", opened) : null;
+  return intakeClosed(db, "bio", handle, proof && proof.id === handle ? new Date(proof.n) : null);
 }
 
 export async function bookingSlots(db: Database, handle: string, query: unknown): Promise<PublicSlots> {
@@ -100,6 +107,8 @@ async function book(db: Database, key: Buffer, id: string, user: string | null, 
   if (!held || !email) return { outcome: "expired" };
   const run = async (tx: Parameters<Parameters<Database["transaction"]>[0]>[0]) => {
     await installSealedIdentifiers(tx, { email, phone: phone ?? undefined });
+    // The person this adds came in by a public way, and counts with the others.
+    await markPublicIntake(tx);
     return (await tx.execute<{ r: Confirmed }>(sql`select public.booking_confirm(${id}::uuid, ${held.address}, ${email}, ${phone}, ${code}, ${BOOKING_OPEN_PER_ADDRESS}) as r`)).rows[0].r;
   };
   const r = user ? await withUser(db, user, run) : await db.transaction(run);

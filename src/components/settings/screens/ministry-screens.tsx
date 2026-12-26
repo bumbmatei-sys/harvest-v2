@@ -90,7 +90,13 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
     if (response.ok) router.refresh();
     return response.ok;
   };
-  const rename = useSettingsAutosave<string>(async (value, _, signal) => { const ok = await send("name", { name: value }, signal); if (ok) page.setText("name", { value }); return ok; });
+  const rename = useSettingsAutosave<string>((value, _, signal) => page.rename(value, async () => {
+    const { response, leave } = await heldFetch(`/api/workspaces/${ministry.tenantId}/name`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }), keepalive: true, signal });
+    if (leave) { router.replace("/sign-in"); return {}; }
+    if (!response.ok) return null;
+    router.refresh();
+    return response.json();
+  }));
   const type = useSettingsAutosave<Audience>((value) => send("audience", { audience: value }));
   // A wrong website is named at its field after a short pause (an error appearing on blur would move the button being pressed).
   const website = page.state.status === "ready" ? page.state.draft.text.website.value.trim() : "", [settled, setSettled] = useState("");

@@ -49,11 +49,12 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
   const [name, setName] = useState(ministry.name), [preview, setPreview] = useState(false), [picking, setPicking] = useState<ImageField | null>(null);
   // The switches the person has set in this sitting: nothing turns them back.
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set()), touch = (field: string) => setTouched((all) => new Set(all).add(field));
-  const rename = useSettingsAutosave<string>(async (value, _, signal) => {
+  const rename = useSettingsAutosave<string>((value, _, signal) => page.rename(value, async () => {
     const response = await fetch(`/api/workspaces/${ministry.tenantId}/name`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }), keepalive: true, signal });
-    if (response.ok) { page.setText("name", { value }); router.refresh(); }
-    return response.ok;
-  });
+    if (!response.ok) return null;
+    router.refresh();
+    return response.json();
+  }));
   if (page.state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
   if (page.state.status === "error") return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{shared("loadFailed")} <Button type="button" variant="link" onClick={page.reload}>{shared("retry")}</Button></AlertDescription></Alert>;
   const { draft, read, conflict, imageUrls } = page.state;

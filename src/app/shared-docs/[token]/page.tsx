@@ -8,6 +8,7 @@ import { getDb } from "@/db/client";
 import { docToHtml } from "@/lib/docs-convert";
 import { readPublicDoc } from "@/server/docs-sharing";
 import { AccessError } from "@/server/permissions";
+import { initials as nameInitials } from "@/lib/initials";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -19,7 +20,7 @@ export default async function SharedDocPage({ params, searchParams }: { params: 
   if (!doc) notFound();
   const t = await getTranslations("Docs"), format = await getFormatter();
   const current = doc.pages.find((p) => p.id === page) ?? doc.pages.filter((p) => p.parentId === null)[0] ?? doc.pages[0];
-  const initials = doc.ministry.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toLocaleUpperCase()).join("");
+  const initials = nameInitials(doc.ministry);
   // Checks read as circles and cannot be changed: the stored marks become a picture with its own words.
   const html = current ? docToHtml(current.content).replace(/(<li data-type="taskItem" data-checked="(true|false)">)[\u2610\u2611] /g,
     (_, open: string, done: string) => `${open}<span class="shared-check" role="img" aria-label="${t(done === "true" ? "sharedDone" : "sharedNotDone")}"></span>`) : "";

@@ -303,12 +303,15 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await page.getByLabel("Notes", { exact: false }).fill("Synthetic browser seed for the contacts workflow.");
   await page.route(`**${api}`, (route) => route.request().method() === "POST" ? route.abort("failed") : route.continue());
   await page.getByRole("button", { name: "Save person", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Could not connect");
+  await expect(page.getByRole("alert")).toContainText("No answer came back, so this may already be saved.");
   await capture(page, "contact-create-error-terracotta-dark");
   await page.unroute(`**${api}`);
   await page.getByRole("button", { name: "Save person", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Synthetic Ada Rivers", exact: true })).toBeVisible();
   const detail = new URL(page.url()).pathname, contactId = detail.split("/").at(-1)!;
+  // Pressed twice around the lost answer: one person.
+  const saved = (await (await page.request.get(`${api}?q=${encodeURIComponent(`ada-${marker}@example.test`)}`)).json()) as { rows: unknown[] };
+  expect(saved.rows).toHaveLength(1);
   const consentData = { purpose: "marketing", noticeVersion: "notice-v1", channel: "email", status: "granted", source: "Test", evidence: "Test" };
   expect((await page.request.patch(`${api}/${contactId}`, { headers: { origin }, data: { name: "Injected", tenantId } })).status()).toBe(400);
   expect((await page.request.post(`${api}/${contactId}/consents`, { headers: { origin }, data: { ...consentData, tenantId } })).status()).toBe(400);

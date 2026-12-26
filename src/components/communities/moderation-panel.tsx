@@ -35,6 +35,7 @@ import { moderationCard, PhoneAnswer, PhoneItemCard, PhoneMemberRow, PhoneMember
 import { EditHistory } from "./edit-history";
 
 import type { ChatHeld } from "@/lib/chat-view";
+import { searchIncludes } from "@/lib/search-fold";
 
 type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held: HeldItem[]; chatHeld?: ChatHeld[]; members: ModerationMember[]; history: HistoryEntry[]; appeals: AppealItem[]; dmReports?: DmReport[]; /** There are more members than were read. */ moreMembers?: boolean; /** The server search in force. */ memberQuery?: string };
 
@@ -58,7 +59,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   const current = queue.find((q) => q.reportId === reviewing) ?? null, currentAppeal = appeals.find((x) => x.id === appealId) ?? null, openAppeals = appeals.filter((x) => x.status === "open").length;
   const itemLabel = (i: { targetType: string; title: string; excerpt: string }) => (i.targetType === "comment" || i.targetType === "message") ? i.excerpt : i.title;
   const postHref = (postId: string | null) => postId ? `/communities/${slug}/posts/${postId}` : null;
-  const visibleMembers = members.filter((m) => moreMembers || memberQuery || m.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleMembers = members.filter((m) => moreMembers || memberQuery || searchIncludes(m.name, search));
   // A community too big to read at once: one box, and it asks the server.
   const everyone = (moreMembers || memberQuery) && <div className="space-y-2" data-member-everyone="">
     <MemberSearch action={`/communities/${slug}/moderation`} query={memberQuery} />

@@ -514,6 +514,7 @@
   "request_repeats_clear": "done-twice.test.ts via once",
   "resolve_connect_landing": "connect-landing.test.ts",
   "resolve_connect_landing_community": "c20-recommendations.test.ts",
+  "resolve_connect_landing_ministry": "connect-landing-ministry.test.ts",
   "resolve_connect_link": "hc03-connect-links.test.ts",
   "rollback_crm_import": "crm-imports.test.ts",
   "service_file": "service-planning.test.ts via openServiceFile",

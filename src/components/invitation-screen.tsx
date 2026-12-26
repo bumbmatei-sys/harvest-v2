@@ -10,6 +10,7 @@ import { CalmCover } from "@/components/cards/calm-cover";
 import { Illustration } from "@/components/illustration/illustration";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { initials as nameInitials } from "@/lib/initials";
 
 export const invitationCard = "overflow-hidden rounded-2xl bg-card shadow-soft";
 export const invitationButton = "min-h-13 flex-1 rounded-full text-base";
@@ -22,7 +23,7 @@ export function InvitationScreen({ state, words, loading = false, mark, heading,
   actions: React.ReactNode; footnote?: string;
 }) {
   const router = useRouter();
-  const initials = mark?.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toLocaleUpperCase()).join("");
+  const initials = nameInitials(mark ?? "");
   return <main id="main-content" className="min-h-dvh bg-background lg:flex lg:items-center lg:justify-center lg:bg-[var(--hv-header)] lg:p-8">
     <div className="relative flex min-h-dvh w-full flex-col bg-background lg:min-h-0 lg:max-w-md lg:overflow-hidden lg:rounded-3xl lg:shadow-soft" data-invitation={state}>
       <div className="relative h-52 shrink-0 overflow-hidden">

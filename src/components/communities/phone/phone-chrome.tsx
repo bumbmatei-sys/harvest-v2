@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { rememberCommunityReturn } from "@/components/communities/community-return";
 import { notificationHref, summaryKey, type NotificationPrefs, type NotificationView } from "@/lib/notifications";
 import type { CommunityPhone } from "@/server/community-phone";
+import { searchIncludes } from "@/lib/search-fold";
 
 export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "activity" | "search" | "manage" | `profile:${string}` | `product:${string}`;
 export type PhoneConfig = CommunityPhone & {
@@ -168,7 +169,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
 
   const productId = sheet?.startsWith("product:") ? sheet.slice(8) : null, product = productId ? phone.products.find((item) => item.id === productId) : null;
   const profileId = sheet?.startsWith("profile:") ? sheet.slice(8) : null, person = profileId ? phone.members.find((member) => member.userId === profileId) : null;
-  const rows = phone.members.filter((member) => member.name.toLowerCase().includes(filter.toLowerCase()));
+  const rows = phone.members.filter((member) => searchIncludes(member.name, filter));
   const roleLabel = (role: string) => roles(role as "owner");
   const notificationsOn = prefs ? prefs.announcements && !prefs.muted : false;
   const link = phone.link && !invites.on ? phone.link : null;

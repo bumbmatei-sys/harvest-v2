@@ -6,6 +6,7 @@ import { CalmCover } from "@/components/cards/calm-cover";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { CommunityField } from "@/lib/editor-preview";
 import { cn } from "@/lib/utils";
+import { firstCharacter } from "@/lib/initials";
 
 /** `picture`: the community picture's image address (public page: its signed-redirect route), or null/absent for its first letter.
  *  `coverUrl`: the uploaded cover's image address; without it the community has the calm landscape made from its address. */
@@ -29,7 +30,7 @@ export function CommunityPageView({ data, join, preview = false, framed = false,
     {/* The community picture in the phone Home tile's rounded square (Shadcn UI Kit avatar5, approved 2026-12-03); the first letter without one, as in the editor. */}
     <Avatar aria-hidden="true" className="-mt-14 size-16 rounded-[18px] border-4 border-background">
       {data.picture && <AvatarImage src={data.picture} alt="" className="object-cover" data-community-picture />}
-      <AvatarFallback className="rounded-[14px] bg-primary text-lg font-semibold text-primary-foreground">{(data.name.trim()[0] ?? "").toUpperCase()}</AvatarFallback>
+      <AvatarFallback className="rounded-[14px] bg-primary text-lg font-semibold text-primary-foreground">{firstCharacter(data.name.trim()).toUpperCase()}</AvatarFallback>
     </Avatar>
     <Title {...mark("name")} className="text-2xl font-bold tracking-tight break-words">{data.name}</Title>
     {data.tagline && <p {...mark("tagline")} className="-mt-2 text-muted-foreground break-words">{data.tagline}</p>}

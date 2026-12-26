@@ -12,6 +12,7 @@ import { PlatformLogo } from "@/components/social/platform-logo";
 import { useReason } from "@/components/social/use-reason";
 import { StatusBadge } from "@/components/status-badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { firstCharacter } from "@/lib/initials";
 
 /** The right column's preview: a tab per selected account (and All), the post as it will be sent with that account's counter, and the server's errors and warnings. */
 export function ComposerPreview({ state, connections, previews, picked: chosen, onPick, ministryName = null, bare = false }: {
@@ -35,7 +36,7 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
       {count && nearLimit(count) && <CountLine count={count} testId="preview-count" />}
     </div>
     <article className={bare ? "space-y-3 rounded-2xl border bg-card p-3" : "space-y-3 rounded-2xl border border-border/60 p-3"}>
-      <header className="flex items-center gap-2"><span className="inline-flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">{author.slice(0, 1).toUpperCase()}</span>
+      <header className="flex items-center gap-2"><span className="inline-flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">{firstCharacter(author).toUpperCase()}</span>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author}</p>{platform && <PlatformLogo colored platform={platform} className="size-4 text-muted-foreground" />}</header>
       {platform && state.type === "post" && destinationThread(state, platform).length > 0 && <p className="text-xs text-muted-foreground" data-testid="preview-first-part">{threadText("part", { index: 1, total: destinationThread(state, platform).length + 1 })}</p>}
       {text ? <p className="whitespace-pre-wrap break-words text-sm" data-testid="preview-text">{text}</p> : <p className="text-sm text-muted-foreground" data-testid="preview-empty">{t("noText")}</p>}
