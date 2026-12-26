@@ -75,8 +75,15 @@ test("the phone keyboard row: a pressed button looks pressed, the link box keeps
   await expect(page.locator('.ProseMirror a[href*="example.org"]')).toHaveText("example.org");
   // A refused address stays in the open box with the reason; http becomes https and a plain email address a mail link.
   const address = page.getByRole("textbox", { name: "Link address" }), box = page.locator("[data-docs-link]");
-  const add = async (typed: string) => {
+  // Once a link is added the box closes and the text takes focus again a frame later: a key pressed before that is lost,
+  // the cursor stays in the link and the row shows "Remove link" where "Link" was.
+  const newLine = async () => {
+    await expect(box).toHaveCount(0);
+    await expect(page.locator(".ProseMirror")).toBeFocused();
     await page.keyboard.press("Enter");
+  };
+  const add = async (typed: string) => {
+    await newLine();
     await keys.getByRole("button", { name: "Link", exact: true }).click();
     await address.fill(typed);
     await address.press("Enter");
@@ -90,7 +97,7 @@ test("the phone keyboard row: a pressed button looks pressed, the link box keeps
   await expect(page.locator('.ProseMirror a[href="https://example.net/a"]')).toHaveText("http://example.net/a");
   await add("hello@example.org");
   await expect(page.locator('.ProseMirror a[href="mailto:hello@example.org"]')).toHaveText("hello@example.org");
-  await page.keyboard.press("Enter");
+  await newLine();
   await bold.click();
   await keys.getByRole("button", { name: "Bulleted list", exact: true }).click();
   await page.keyboard.type("Bring bread");
