@@ -27,15 +27,15 @@ describe("free times", () => {
     const day = member("UTC", every("09:00", "11:00"));
     const at = (over: Partial<SlotMember> = {}, k = kind, now = before, moving: string | null = null) => freeSlots({ ...day, ...over }, k, "2027-01-04", 1, "UTC", now, moving).map((s) => s.slice(11, 16));
     expect(at({ busy: [busy] })).toEqual(["09:00", "10:00", "10:30"]);
-    expect(at({ busy: [busy] }, { ...kind, breakMinutes: 15 })).toEqual(["10:00"]);
+    expect(at({ busy: [busy] }, { ...kind, breakMinutes: 15 })).toEqual(["10:00", "10:30"]);
     expect(at({ busy: [busy] }, { ...kind, maxPerDay: 1 })).toEqual([]);
     expect(at({ busy: [busy] }, { ...kind, maxPerDay: 1 }, before, "b")).toEqual(["09:00", "09:30", "10:00", "10:30"]);
     expect(at({ daysOff: [{ from: "2027-01-04", to: "2027-01-05" }] })).toEqual([]);
     expect(at({}, { ...kind, noticeHours: 2 }, Date.parse("2027-01-04T08:00:00Z"))).toEqual(["10:00", "10:30"]);
   });
-  it("offers a time only when the whole meeting and its break fit into the free hours", () => {
+  it("offers a time only when the whole meeting fits into the free hours; the break may run past them", () => {
     const quarter = member("UTC", every("09:00", "09:15"));
     const at = (minutes: number, breakMinutes = 0) => freeSlots(quarter, { ...kind, minutes, breakMinutes }, "2027-01-04", 1, "UTC", before).length;
-    expect([at(15), at(30), at(45), at(60), at(15, 5)]).toEqual([1, 0, 0, 0, 0]);
+    expect([at(15), at(30), at(45), at(60), at(15, 5)]).toEqual([1, 0, 0, 0, 1]);
   });
 });

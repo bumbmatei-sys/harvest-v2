@@ -405,6 +405,10 @@ BEGIN
   SELECT jsonb_build_object('id', b.id, 'tenantId', b.tenant_id, 'version', b.link_version, 'status', b.status, 'kindId', b.kind_id, 'kind', b.kind_name, 'minutes', b.minutes, 'place', b.place,
       'address', b.address, 'directions', b.directions, 'hostUserId', b.host_user_id, 'hostName', coalesce(u.name, ''), 'ministry', w.name, 'name', b.name,
       'startsAt', b.starts_at, 'endsAt', b.ends_at, 'timeZone', b.visitor_zone, 'email', b.email_sealed, 'videoLink', m.video_link,
+      'memberTimeZone', m.time_zone, 'note', b.note, 'phone', b.phone_sealed,
+      -- This booking is what put the person into People.
+      'newInPeople', EXISTS (SELECT FROM public.contact_source_events s WHERE s.tenant_id = b.tenant_id AND s.contact_id = b.contact_id AND s.kind = 'booking' AND s.outcome = 'created')
+        AND NOT EXISTS (SELECT FROM public.bookings x WHERE x.tenant_id = b.tenant_id AND x.contact_id = b.contact_id AND x.created_at < b.created_at),
       'handle', (SELECT p.handle FROM public.bio_pages p WHERE p.tenant_id = b.tenant_id AND p.status = 'published' LIMIT 1)) INTO result
     FROM public.bookings b JOIN public.workspaces w ON w.tenant_id = b.tenant_id
       LEFT JOIN public.users u ON u.id = b.host_user_id

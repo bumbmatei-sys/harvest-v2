@@ -91,4 +91,6 @@ export type BookingOverview = { me: MemberSettings & { userId: string; name: str
 // ---- What the emails get (Builder 7). ----
 export const bookingMailKinds = ["booked", "day_before", "hour_before", "moved", "cancelled", "team"] as const;
 export type BookingMailKind = typeof bookingMailKinds[number];
-export type BookingMail = { id: string; kind: BookingMailKind; to: "visitor" | "member"; address: string; booking: VisitorBooking; visitorName: string };
+export type BookingMail = { id: string; kind: BookingMailKind; to: "visitor" | "member"; address: string; booking: VisitorBooking; visitorName: string;
+  memberTimeZone: string; ministryAddress: string | null; /** The video site's name, never the link. */ site: string | null;
+  /** For the member's mails only; null for the visitor's. */ member: { visitorEmail: string; phone: string | null; note: string | null; newInPeople: boolean; /** The booking in Harvest, as a path. */ openPath: string } | null };

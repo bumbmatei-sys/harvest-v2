@@ -125,6 +125,9 @@ it("writes each mail once and claims none for a cancelled meeting but its cancel
   const due = await claimBookingMails(f.db, 50);
   expect(due.every((m) => m.kind === "cancelled" || m.booking.manage.startsWith("/booking/"))).toBe(true);
   expect(due.some((m) => m.to === "member" && m.kind === "team")).toBe(true);
+  // The note and the number go to the member only.
+  expect(due.filter((m) => m.to === "visitor").every((m) => m.member === null)).toBe(true);
+  expect(due.find((m) => m.to === "member" && m.kind === "team")).toMatchObject({ memberTimeZone: "UTC", member: { openPath: expect.stringMatching(/^\/workspaces\/.+booking=/) } });
   expect(await claimBookingMails(f.db, 50)).toEqual([]);
   for (const m of due) await settleBookingMail(f.db, m.id, true);
 });

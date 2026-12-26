@@ -23,7 +23,8 @@ type Kind = SlotKind & { name: string; place: "in_person" | "phone" | "video"; a
 type Member = SlotMember & { userId: string; name: string; kinds: Kind[] };
 type Page = { tenantId: string; ministry: string; members: Member[] };
 type Stored = { id: string; tenantId: string; version: number; status: "booked" | "cancelled"; kindId: string | null; kind: string; minutes: number; place: Kind["place"]; address: string; directions: string;
-  hostUserId: string | null; hostName: string; ministry: string; name: string; startsAt: string; endsAt: string; timeZone: string; /** Sealed. */ email: string | null; videoLink: string | null; handle: string | null };
+  hostUserId: string | null; hostName: string; ministry: string; name: string; startsAt: string; endsAt: string; timeZone: string; /** Sealed. */ email: string | null; videoLink: string | null; handle: string | null;
+  memberTimeZone: string | null; note: string | null; /** Sealed. */ phone: string | null; newInPeople: boolean };
 
 /** A wrong or old link, a member who is not shown, a meeting that is off and a closing ministry are the same answer. */
 const unavailable = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
