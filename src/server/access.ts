@@ -112,6 +112,30 @@ export function listInvitations(db: Database, actorId: string, workspace: string
   return withTenant(db, actorId, workspace, "members:write", (tx) => tx.select({ id: workspaceInvitations.id, email: workspaceInvitations.email, role: workspaceInvitations.role, canManageAdmins: workspaceInvitations.canManageAdmins, grants: workspaceInvitations.grants,
     status: workspaceInvitations.status, expiresAt: workspaceInvitations.expiresAt }).from(workspaceInvitations).where(eq(workspaceInvitations.tenantId, workspace)).orderBy(desc(workspaceInvitations.createdAt)));
 }
+export type InvitationPreview =
+  | { state: "ready"; ministry: string; inviter: string; role: typeof workspaceInvitations.$inferSelect.role; grants: AccessGrants; email: string; expiresAt: string }
+  | { state: "other"; email: string } | /** Used, withdrawn, declined, expired or unknown: one neutral answer. */ { state: "closed" };
+/** "a•••@example.org": enough for the invited person to know their address, not enough to read it off a forwarded link. */
+export const maskEmail = (email: string) => `${email.slice(0, 1)}•••${email.slice(email.lastIndexOf("@"))}`;
+const tokenInput = z.string().min(16).max(200);
+/** What the invitation page may say before anything is answered. A link that no longer works names no ministry. */
+export function previewInvitation(db: Database, userId: string, token: unknown): Promise<InvitationPreview> {
+  const tokenHash = hashInvitationToken(tokenInput.parse(token));
+  return withUser(db, userId, async (tx) => {
+    const out = (await tx.execute<{ r: InvitationPreview }>(sql`select public.workspace_invitation_preview(${tokenHash}) as r`)).rows[0].r;
+    return out.state === "ready" || out.state === "other" ? { ...out, email: maskEmail(out.email) } : out;
+  });
+}
+/** "No, thank you": the invited account closes its own invitation. */
+export function declineInvitation(db: Database, userId: string, token: unknown) {
+  const tokenHash = hashInvitationToken(tokenInput.parse(token));
+  return withUser(db, userId, async (tx) => {
+    const out = await call(tx, sql`select public.workspace_invitation_decline(${tokenHash}) as r`);
+    if (out.outcome !== "ok") fail(out.outcome);
+    return { declined: true as const };
+  });
+}
+
 /** The signed-in account accepts an invitation made for its e-mail address. The token alone is not enough. */
 export function acceptInvitation(db: Database, userId: string, token: unknown) {
   const tokenHash = hashInvitationToken(z.string().min(16).max(200).parse(token));

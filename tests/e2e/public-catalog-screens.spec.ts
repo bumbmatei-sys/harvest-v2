@@ -264,10 +264,8 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   const openAccess = async () => {
     await page.goto(`/workspaces/${tenant}/products/${withCover.id}`);
     await hydrated(page);
-    const width = page.viewportSize()!.width;
-    // Phones: a saved course is the one-screen builder; access is one of its drawers.
-    if (width < 1024) { await page.locator('[data-builder-section="access"]').click(); }
-    else await page.getByRole("button", { name: /^(Step \d+ )?Access/ }).first().click();
+    // A saved course is the builder, on a phone and on a computer; access is one of its drawers.
+    await page.locator('[data-builder-section="access"]').click();
   };
   await openAccess();
   // No community is chosen yet, so there are no figures to show.

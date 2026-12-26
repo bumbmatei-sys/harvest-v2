@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, MapPin } from "lucide-react";
 import { getDb } from "@/db/client";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
@@ -18,7 +18,9 @@ import { initials } from "@/lib/volunteer-roster-ui";
 import { blogEnabled } from "@/server/blog-mode";
 import { publicBlogPost } from "@/server/blog";
 import { absoluteUrl, blogImagePath, blogPageCharge } from "@/server/blog-public";
-import { blogPath } from "@/lib/blog";
+import { aroundAlbum, blogPath } from "@/lib/blog";
+import { publicBlogAlbum } from "@/server/blog-album";
+import { ArticleAlbum } from "@/components/blog/article-album";
 
 // One published article. Draft, scheduled, unpublished and unknown articles all answer the same 404; no draft text reaches the metadata.
 export const dynamic = "force-dynamic";
@@ -41,6 +43,7 @@ export default async function BlogArticlePage({ params }: Props) {
   if ((await blogPageCharge()).limited) return <PublicFrame personal notice={false}><p role="status" className="text-sm text-muted-foreground">{t("busy")}</p></PublicFrame>;
   const { handle, slug } = await params, view = await publicBlogPost(getDb(), handle, slug);
   if (!view) notFound();
+  const album = await publicBlogAlbum(getDb(), handle, slug), text = aroundAlbum(view.body), photos = album?.photos ?? [];
   const blog = view.blog, minutes = view.readingMinutes > 0 ? t("minutes", { count: view.readingMinutes }) : null;
   const skip = (await getTranslations("Connect"))("skipToContent");
   // What visitors read: no Harvest bar. On a phone the cover runs to the edges with the two round buttons on it and the article sits on it as a sheet.
@@ -71,8 +74,11 @@ export default async function BlogArticlePage({ params }: Props) {
                   <span className="min-w-0 truncate font-semibold">{view.writer}</span></>}
                 {minutes && <span className="shrink-0 text-muted-foreground">{minutes}</span>}
               </div>}
+              {album?.project && <p className="inline-flex max-w-full items-center gap-2 rounded-2xl bg-secondary px-3 py-1.5 text-sm font-semibold text-secondary-foreground" data-blog-project><MapPin aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{album.project}</span></p>}
             </header>
-            <RichTextView format="doc" doc={view.body} className="min-h-0! text-lg md:text-xl" imageSrc={(id) => blogImagePath(blog.handle, id)} />
+            <RichTextView format="doc" doc={text.before} className="min-h-0! text-lg md:text-xl" imageSrc={(id) => blogImagePath(blog.handle, id)} />
+            <ArticleAlbum photos={photos.map((photo) => ({ id: photo.id, src: blogImagePath(blog.handle, photo.id), caption: photo.caption }))} />
+            {(text.after.content?.length ?? 0) > 0 && <RichTextView format="doc" doc={text.after} className="min-h-0! text-lg md:text-xl" imageSrc={(id) => blogImagePath(blog.handle, id)} />}
             {view.closing && <Card data-blog-closing>
               <CardHeader><CardTitle><h2 className="text-xl">{view.closing.title}</h2></CardTitle>
                 {view.closing.description && <CardDescription className="line-clamp-3 text-base">{view.closing.description}</CardDescription>}</CardHeader>

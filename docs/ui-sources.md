@@ -761,7 +761,7 @@ The founder approved eleven kit items for the Community screens on **27 Nov 2026
 | `list-block3` | `src/components/communities/notification-settings-sheet.tsx` | 56 of 135 (41%) | Inside the existing Sheet with Save; four switch rows and an Email row; no descriptions (copy rules). |
 | `dashboard-modal15` | `src/components/communities/email-frequency-dialog.tsx` | 44 of 83 (53%) | The four email frequencies; Save sends the email route on its own. |
 | `dashboard-modal12` | `src/components/communities/unsubscribe-confirm.tsx` | 23 of 65 (35%) | The window is the whole page (always open, not dismissable); token handling unchanged. |
-| `dashboard-modal12` (reuse, founder approval 2026-12-05, no new kit item) | `src/components/ministry-invitation-accept.tsx` | 21 of 106 (19%) | Ministry invitation page (`/invitations/accept`): the same window as the unsubscribe page, full screen below 640px. Ready, accepted (Open ministry), not found, expired and closed states with a Signed in as line; the fragment token, the sign-in round trip and the route's error mapping are Harvest's. |
+| `dashboard-modal12` (reuse, founder approval 2026-12-05, no new kit item) | `src/components/ministry-invitation-accept.tsx` | 21 of 106 (19%) | Ministry invitation page (`/invitations/accept`): the same window as the unsubscribe page, full screen below 640px. Ready, accepted (Open ministry), not found, expired and closed states with a Signed in as line; the fragment token, the sign-in round trip and the route's error mapping are Harvest's. Replaced on 25 Dec 2026 by the approved public-pages drawing; the file no longer carries kit code. |
 
 Harvest-owned, no kit item: the phone bottom bar; the forum sort switch (New, Best this week); the composer and its "What's on your mind?" card (PR #339); the shared `ListingCard` (PR #338, not used by the new Classroom and Products rows); `shelf-action.tsx` (the existing enrol, details, continue and open buttons moved out of the old shelf card). Behaviour kept: routes, permissions, held and removed states, Former member (`forumAuthorName`), likes and replies, enrolment, unsubscribe token handling and chat polling. One flow change: the email frequency now saves from its own window (same route), and the sheet's Save sends only the switches.
 
@@ -989,10 +989,8 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 
 | Piece | Kit item | Harvest file | Notes |
 | --- | --- | --- | --- |
-| Rota by day, row menu, people avatars | tables23 (premium) on the shared `DataTable` | `src/components/volunteers/rota.tsx` | 13 of 147 lines identical (8%). DataTable gained optional group headings (`groups`, a heading row per day with its count; cards mode too), unit tested; no TanStack Table. |
+| Rota by day | none since 25 December 2026 | `src/components/volunteers/rota.tsx` | Drawn day cards (see "Missing screens: Volunteers"); tables23 is no longer used. |
 | Group headings in DataTable | tables23 layout | `src/components/data-table.tsx`, `src/lib/data-table.ts` (`groupRows`) | Shared, optional; existing tables unchanged. The file keeps its tables14 header. |
-| My shifts | dashboard-dropdown2 row style (approved 3 Dec) | `rota.tsx` | Accept or decline a swap, withdraw, can't serve, ask for a swap. |
-| Week grid (from 1024px) | shared `WeekView` (Office Calendar) | `rota.tsx` | List or Week toggle; the phone keeps the list by day. |
 | Shift detail | shared right `Sheet`, `PhoneDetailHeader`, `PhoneRoundButton` (button-group15) | `src/components/volunteers/shift-sheet.tsx` | Full screen on a phone; staff Edit and Assign in the More menu. |
 | New or edit shift, new or edit team | form-layout18 (premium) | `src/components/volunteers/shift-dialog.tsx`, `role-dialog.tsx` | 11 of 89 (12%) and 14 of 61 (22%). datetime-local start and end in the ministry's time zone, as the event form; no react-hook-form. |
 | Assign people | dashboard-modal17 (premium, registry file modal-dialogs/21) | `src/components/volunteers/assign-dialog.tsx` | 7 of 51 (13%). The swap dialog was removed with swaps (22 Dec 2026). |
@@ -2238,13 +2236,54 @@ No new kit item. `my-registration.tsx` uses the shared phone detail header (now 
 
 `src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.
 
+## Missing screens: task lists (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. `/crm/tasks/lists` uses the shared phone header and its action slot, `ToolRows`, `Card`, `EmptyState`; the list sheet is the shared quick-create sheet with the shared `RadioGroup` drawn as the three color dots. Rename, color and archive sit in the list's own tasks (header menu), so the drawn screen keeps its chevrons. The three stored colors are drawn with the shared `--hv-tile-green`, `--hv-tile-blue` and `--hv-tile-violet` shades. An opened list has the shared phone page header (Back, the list's name, the menu) over the Tasks list layout.
+
+## "Look inside" on the product page (drawing of 24 Dec 2026)
+
+Harvest-owned: `catalog/landing/look-inside.tsx` (a row of page pictures) and `catalog/look-inside-switch.tsx` (the shared `Switch` and `Spinner` in the Sales page editor; pages drawn with the pdf.js already used by the file viewer). No kit item installed.
 ## Courses and products block, community card (founder drawings, 24 Dec 2026)
 
 Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
 
 The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.
+
+## Course builder on a computer (founder approval 25 Dec 2026, relayed by the orchestrator)
+
+Harvest-owned, no kit item and no kit code: `catalog-builder-desktop.tsx`, drawn in `docs/design/reference/courses/course-builder-desktop-*.html`. It composes what already exists: the phone builder's rows, drawers and lesson logic (`builder-phone.tsx`, `catalog-builder-phone.tsx`), the lesson screen (`lesson-screen.tsx`, placed by its `frame` prop), `ImageSlot`, the editor preview card (`builder/preview-card.tsx`, now focusable so it can be scrolled by keyboard), the round header buttons and the shared history helper. Downloads keep the step editor, as do read-only and archived courses.
+## Leave course (25 Dec 2026, U04)
+
+No new kit item. `src/components/catalog/leave-course.tsx` composes the stock shadcn DropdownMenu and AlertDialog from `src/components/ui` with the phone round button derived from button-group15; it sits in the learner course screen on phones and in the course title row on a computer.
+
 ## Missing screens: volunteer shifts (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
 
 No new kit item. The shift menu is the shared `DropdownMenu` and shift sheet; cancelling uses the shared phone sheet (a dialog on a computer) with `PersonRow` and `Textarea`, deleting the shared `ConfirmDialog`; "Duplicate" opens the shared quick-create shift sheet filled from the shift. The cancelled state is the shared `Badge`. The full-shift note on Serving (taken from the parked `claude/u07-handoffs` work) is the shared `Card` and `Button`.
 
 The shift panel was redrawn to the same page (25 December, orchestrator review): the phone header band with title and day, a soft `Card` with the team's `AppTile` and `InitialsCircle` rows carrying each answer (`StatusBadge`), the menu as a `PhoneSheet` with a grey rounded group, and on a computer "Assign people" beside a `DropdownMenu` of the rest.
+
+## PDFs block (drawing b2)
+
+Harvest-owned: `blocks/bio-pdfs.tsx` (rows on the shared `Card` and `AppTile`, opening the existing `FileViewer`), `pdf-block-fields.tsx` (the shared pick controls) and `public-ministry/pdf-list.tsx`. No kit item installed.
+## Missing screens: Volunteers (founder's drawings "tvol" and "vol", `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. The rota is a day grid of the shared `Card`, with `InitialsCircle` stacks and `StatusBadge` tags (Full, how many are missing, Cancelled); the joined switch is the shared `Tabs` with `SegmentedTabsList`. On a phone the page has the shared page header (Back, title, menu). The week grid and its List or Week toggle, and the My shifts card, are no longer on this page (a person's own shifts are in Serving).
+
+## Courses and products block, community card (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
+
+The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.
+
+## Sign-in with the landscape (25 Dec 2026)
+
+Harvest-owned layout from the founder's approved drawing (`docs/design/reference/sign-in`, version B); no kit code is copied. One component, `src/components/sign-in/sign-in-steps.tsx` (with `sign-in-steps.css`), draws the email step and the code step for both `/sign-in` and the first-run onboarding. It composes the shared shadcn `Button`, `Input` and `InputOTP`, the existing `CalmCover` landscape (`dusk`) and `HarvestLogo`. The verse is Matthew 5:16 (King James Version, public domain).
+
+This replaces the `signin-form1` email step and the `dashboard-modal26` code step of 17 Dec 2026 (`src/app/sign-in/page.tsx` no longer derives from a kit file and `code-step.tsx` is removed), so their two `kitProvenance` rows are removed. The sign-in behaviour is unchanged.
+
+## Import people, drawn (founder's drawings, `docs/design/reference/ministry-tools`, 25 December 2026)
+
+No new kit item. `builder/screen-bar.tsx` is the drawn head and foot of a full screen (the builder's header band and one docked button; a title bar on a computer). `crm/imports/import-screen.tsx` uses the shared `AppTile`, `UserAvatar`, `Badge`, `Progress`, `PhoneSheet` drawers, `BuilderChoices`, `NativeSelect` and `AlertDialog`; choosing a file is the shared `QuickSheet`.
+## Check-in: the version choice in the shared phone drawer (25 Dec 2026)
+
+`conflict-dialog.tsx` (`dashboard-modal10`, approved 9 Dec 2026) keeps its radio cards and now sits in the shared `PhoneSheet` (a centred window from 1024px) instead of the dialog. No new kit item. The `warning` count of the shared `Indicator` is now written in the page colour, so it is readable on amber in light and dark.

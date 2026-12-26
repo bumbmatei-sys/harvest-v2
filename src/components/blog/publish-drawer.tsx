@@ -47,6 +47,7 @@ export type PublishDrawerProps = {
   open: boolean; onOpenChange: (open: boolean) => void; tenantId: string; post: BlogOwnerPost; timeZone: string; handle: string;
   /** The editor holds changes that are not saved yet. */ dirty: boolean;
   /** What still keeps the article from going out, as sentences. */ missing: string[]; blocked: boolean;
+  /** Photos in the article's album, said with the names question. */ photos?: number;
   /** Saves pending editor changes and the "On your blog" choice; null when it failed (the editor shows why). */
   save: (goesOut: boolean, patch?: { harvestPage: boolean }) => Promise<BlogOwnerPost | null>;
   onPost: (post: BlogOwnerPost) => void; error: string; onFail: (result: { error: string; details?: Record<string, string | number> }) => void;
@@ -61,10 +62,10 @@ export function PublishDrawer(props: PublishDrawerProps) {
   </ResponsivePanel>;
 }
 
-function Body({ tenantId, post, timeZone, handle, dirty, missing, blocked, save, onPost, onOpenChange, error, onFail, busy, setBusy, setFooter }: PublishDrawerProps & {
+function Body({ photos = 0, tenantId, post, timeZone, handle, dirty, missing, blocked, save, onPost, onOpenChange, error, onFail, busy, setBusy, setFooter }: PublishDrawerProps & {
   busy: boolean; setBusy: (busy: boolean) => void; setFooter: (footer: { label: string; disabled: boolean; run: () => void } | null) => void;
 }) {
-  const t = useTranslations("Blog"), p = useTranslations("Blog.drawer"), e = useTranslations("Blog.external"), names = useTranslations("NamesQuestion"), request = useRequest();
+  const t = useTranslations("Blog"), p = useTranslations("Blog.drawer"), e = useTranslations("Blog.external"), names = useTranslations("NamesQuestion"), album = useTranslations("Blog.album"), request = useRequest();
   const base = `/api/workspaces/${tenantId}`, api = `${base}/blog/posts/${post.id}`;
   const published = post.status === "published";
   const [when, setWhen] = useState<"now" | "later">(post.status === "scheduled" ? "later" : "now"), [picking, setPicking] = useState(false);
@@ -283,7 +284,7 @@ function Body({ tenantId, post, timeZone, handle, dirty, missing, blocked, save,
     <ConfirmDialog open={unpublish} onOpenChange={setUnpublish} tone="neutral" title={t("unpublishTitle")} description={t("unpublishBody")}
       confirmLabel={t("unpublishConfirm")} cancelLabel={t("cancel")} busyLabel={t("saving")} onConfirm={async () => { await takeBack("unpublish"); }} />
     {/* U07-03: asked before a story made from another record goes out; "not yet" leaves it a draft. */}
-    <NamesQuestion open={asking} onOpenChange={setAsking} confirm={names(when === "later" ? "schedule" : "publish")} notYet={names("keep")}
+    <NamesQuestion description={photos ? album("asks", { count: photos }) : undefined} open={asking} onOpenChange={setAsking} confirm={names(when === "later" ? "schedule" : "publish")} notYet={names("keep")}
       onConfirm={async () => { setAsking(false); await run(true); }} />
   </div>;
 }

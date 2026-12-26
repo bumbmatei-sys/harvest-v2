@@ -7,6 +7,7 @@ import { builderMainButton } from "@/components/builder/builder-phone";
 import { InitialsCircle } from "@/components/initials-circle";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,9 +51,9 @@ function Choice({ icon, tone, title, detail, end, danger, onClick }: { icon: Luc
 export type MemberMove = { action: "mute"; days: number } | { action: "unmute" | "unban" };
 
 /** What to do about a person: warn (their words written here), mute for a chosen time, remove, or let back in. Each asks what it asks for on a computer. */
-export function PhoneMemberSheet({ member, allowed, canUnban, note, busy, onClose, onMove, onWarn, onRemove }: {
-  member: ModerationMember | null; allowed: boolean; canUnban: boolean; /** Said under the choices: since when, and earlier warnings. */ note: string; busy: boolean;
-  onClose: () => void; onMove: (move: MemberMove) => void; onWarn: (reason: string) => void; onRemove: () => void;
+export function PhoneMemberSheet({ member, allowed, canUnban, note, busy, error, onClose, onMove, onWarn, onRemove }: {
+  member: ModerationMember | null; allowed: boolean; canUnban: boolean; /** Said under the choices: since when, and earlier warnings. */ note: string; busy: boolean; /** Why the last answer did not go through. */ error: string;
+  onClose: () => void; onMove: (move: MemberMove) => void; /** Resolves to whether the warning was sent; until then the words stay. */ onWarn: (reason: string) => Promise<boolean>; onRemove: () => void;
 }) {
   const t = useTranslations("Moderation"), [step, setStep] = useState<"menu" | "warn" | "mute">("menu"), [reason, setReason] = useState("");
   const name = member?.name.trim() || t("unnamed");
@@ -76,7 +77,8 @@ export function PhoneMemberSheet({ member, allowed, canUnban, note, busy, onClos
         {step === "warn" && <>
           <label htmlFor="phone-warn" className="px-1 text-sm font-medium">{t("warnReason")}</label>
           <Textarea id="phone-warn" rows={4} value={reason} maxLength={moderationLimits.warning} onChange={(event) => setReason(event.target.value)} />
-          <Button type="button" data-round="" className={builderMainButton} disabled={busy || !reason.trim()} onClick={() => { const text = reason.trim(); close(); onWarn(text); }}>{t("warnSend")}</Button>
+          {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+          <Button type="button" data-round="" className={builderMainButton} disabled={busy || !reason.trim()} onClick={() => void onWarn(reason.trim()).then((sent) => { if (sent) close(); })}>{t("warnSend")}</Button>
         </>}
       </div>}
     </PhoneSheetContent>

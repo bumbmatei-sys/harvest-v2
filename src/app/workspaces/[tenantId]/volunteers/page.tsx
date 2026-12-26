@@ -12,7 +12,7 @@ import { listWizardMembers } from "@/server/campaign-wizard-members";
 import { getContact } from "@/server/contacts";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
-import { isDay, monthOf, visibleTabs, weekOf, zonedToday, type RosterNames, type RosterRange, type RosterTab, plainRoster } from "@/lib/volunteer-roster-ui";
+import { isDay, monthOf, visibleTabs, requestsRange, weekOf, zonedToday, type RosterNames, type RosterRange, type RosterTab, plainRoster } from "@/lib/volunteer-roster-ui";
 import { AccessState } from "@/components/access-state";
 import { VolunteersScreen } from "@/components/volunteers/volunteers-screen";
 
@@ -38,7 +38,7 @@ export default async function VolunteersPage({ params, searchParams }: Props) {
   const tab: RosterTab = tabs.includes(query.tab as RosterTab) ? query.tab as RosterTab : "rota";
   const today = zonedToday(workspace.timeZone), day = isDay(query.day) ? query.day : today;
   // Availability shows a month; Requests looks back a month and ahead three; Rota and Teams show the week.
-  const range: RosterRange = tab === "availability" ? monthOf(day) : tab === "requests" ? { from: weekOf(addMonths(today, -1)).from, to: addMonths(today, 3) } : weekOf(day);
+  const range: RosterRange = tab === "availability" ? monthOf(day) : tab === "requests" ? requestsRange(today) : weekOf(day);
   const found = await getVolunteerRoster(db, user, tenantId, range).catch(denied);
   if (!found) return <AccessState />;
   const roster = plainRoster(found);
@@ -58,10 +58,4 @@ export default async function VolunteersPage({ params, searchParams }: Props) {
     manage={manage} people={can(workspace.role, "contacts:read")} projects={can(workspace.role, "campaigns:read")} timeZone={workspace.timeZone} servingUrl={servingPageLink()} />;
   if (!from) return screen;
   return <div className="space-y-3"><Button asChild variant="outline" className="min-h-11"><Link href={from} prefetch={false} data-next-step-back=""><ArrowLeft aria-hidden="true" />{back}</Link></Button>{screen}</div>;
-}
-
-function addMonths(day: string, months: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCMonth(date.getUTCMonth() + months);
-  return date.toISOString().slice(0, 10);
 }

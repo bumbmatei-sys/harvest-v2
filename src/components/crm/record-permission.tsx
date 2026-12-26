@@ -13,11 +13,11 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
+import { blockingRefusal, type Refusal } from "@/lib/consent-refusal";
 import { purposeGrantChannels, type ConsentChannel, type ConsentPurpose } from "@/lib/consent-purposes";
 import { cn } from "@/lib/utils";
 
-/** A "no" the person still stands by. */
-export type Refusal = { purpose: string; channel: string | null; at: string };
+export type { Refusal };
 const kinds = ["newsletter", "messaging", "form_follow_up", "outreach_follow_up", "marketing"] as const satisfies readonly ConsentPurpose[];
 const channels = ["email", "sms", "social"] as const;
 const ways = ["inPerson", "phone", "form", "email", "other"] as const;
@@ -44,9 +44,9 @@ function PermissionForm({ tenantId, contactId, personName, purpose, channel, ref
   // Some kinds only count on one channel (the newsletter is by email).
   const allowed: readonly ConsentChannel[] = purposeGrantChannels[kind] ?? channels;
   const sent = allowed.includes(by) ? by : allowed[0]!;
-  // A "no" wins: a yes dated before it, or given another way, would save and change nothing, so it is not saved.
+  // Not saved while a standing "no" would make it change nothing.
   const when = date === today ? opened : Date.parse(`${date}T12:00:00Z`);
-  const no = refused.find((item) => item.purpose === kind && (item.channel !== sent || when <= Date.parse(item.at)));
+  const no = blockingRefusal(refused, kind, sent, when);
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (no) return;

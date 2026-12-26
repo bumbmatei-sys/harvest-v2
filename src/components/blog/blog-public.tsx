@@ -21,14 +21,14 @@ export async function BlogCards({ handle, cards, headingLevel = 2 }: { handle: s
 /** The public index: title, intro and the feed link, then the cards and page links, or the empty state. */
 export async function BlogIndex({ view, pageAddress }: { view: BlogIndexView; /** The ministry's published page, for "back". */ pageAddress: string | null }) {
   const t = await getTranslations("Blog.public");
-  const page = (n: number) => n === 1 ? blogPath(view.handle) : `${blogPath(view.handle)}?page=${n}`;
+  const page = (n: number) => { const query = [view.kind ? `show=${view.kind}` : "", n > 1 ? `page=${n}` : ""].filter(Boolean).join("&"); return query ? `${blogPath(view.handle)}?${query}` : blogPath(view.handle); };
   return <div className="mx-auto w-full max-w-3xl space-y-4" data-blog-index>
     {/* The page's name for a reader of the outline and for search; the bar above says Articles. */}
     <h1 className="sr-only">{view.title}</h1>
-    {view.posts.length === 0 ? <div className="space-y-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">{view.intro && <p className="text-center text-sm text-muted-foreground" data-blog-intro>{view.intro}</p>}
+    {view.posts.length === 0 && !view.kind ? <div className="space-y-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">{view.intro && <p className="text-center text-sm text-muted-foreground" data-blog-intro>{view.intro}</p>}
       <EmptyState illustration="emptyFiles" icon={Newspaper} title={t("emptyTitle")} description={t("emptyBody")} headingLevel={2} solid /></div>
       : <BlogArticleList handle={view.handle} page={pageAddress} title={view.title} intro={view.intro} link={absoluteUrl(blogPath(view.handle)) ?? blogPath(view.handle)}
-        posts={view.posts.map((card) => ({ slug: card.slug, title: card.title, excerpt: card.excerpt, publishedAt: card.publishedAt, coverId: card.coverId, minutes: card.readingMinutes, writer: card.writer ?? undefined }))} />}
+        posts={view.posts.map((card) => ({ slug: card.slug, title: card.title, excerpt: card.excerpt, publishedAt: card.publishedAt, coverId: card.coverId, minutes: card.readingMinutes, writer: card.writer ?? undefined, photos: card.photos, report: card.report }))} kind={view.kind} both={Boolean(view.reports && view.articles)} />}
     <p className="flex justify-end"><a href={`${blogPath(view.handle)}/rss.xml`} type="application/rss+xml" className="inline-flex min-h-11 items-center gap-2 rounded-md px-1 text-[13px] text-muted-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"><Rss aria-hidden="true" className="size-4" />{t("rss")}</a></p>
     {view.pages > 1 && <nav aria-label={t("pagination")} className="flex flex-wrap items-center justify-between gap-3">
       {view.page > 1 ? <Button asChild variant="outline" className="min-h-11"><Link href={page(view.page - 1)} rel="prev"><ChevronLeft aria-hidden="true" />{t("previous")}</Link></Button> : <span />}

@@ -47,13 +47,16 @@ async function api(page: Page, method: "get" | "post" | "put" | "patch", path: s
 }
 async function text(download: Download) { return (await readFile((await download.path())!, "utf8")).replace(/^﻿/, ""); }
 const lines = (csv: string) => csv.split(/\r\n/).filter(Boolean);
-/** Results-page actions must be comfortable to tap: at least 44px tall at every width (the compact density is phones only, founder 4 Dec 2026). */
+/** The finished screen's main action and the report behind ••• must be comfortable to tap: at least 44px tall at every width. */
 async function expectResultTargets(page: Page) {
-  for (const link of [page.getByRole("link", { name: "Download problem report" }), page.getByRole("link", { name: "Open People" })]) {
+  const target = async (link: ReturnType<Page["getByRole"]>) => {
     await expect(link).toBeVisible();
-    const box = (await link.boundingBox())!;
-    expect(box.height, await link.innerText()).toBeGreaterThanOrEqual(44);
-  }
+    expect((await link.boundingBox())!.height, await link.innerText()).toBeGreaterThanOrEqual(44);
+  };
+  await target(page.getByRole("link", { name: "View people" }).filter({ visible: true }));
+  await page.locator("[data-screen-menu]").filter({ visible: true }).click();
+  await target(page.getByRole("dialog", { name: "Import people" }).getByRole("link", { name: "Download problem report" }));
+  await page.keyboard.press("Escape");
 }
 
 test("CRM-06: CSV import with mapping, preview and problem report; filtered export; rollback; merge", async ({ page, browser }) => {
@@ -87,59 +90,67 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   await capture(page, "import-upload-320-light");
   await page.setViewportSize({ width: 1440, height: 1000 });
   // Keyboard from here: focus the button and press Enter.
-  await upload.getByRole("button", { name: "Upload and map" }).focus();
+  await upload.getByRole("button", { name: "Next" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Import synthetic-people.csv" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Import steps" }).locator('[aria-current="step"]')).toHaveText(/Map columns/);
+  await expect(page.getByRole("heading", { name: "Import people" })).toBeVisible();
+  // The columns are matched and the rows checked on arrival; nothing is saved yet.
+  const counts = page.locator("#main-content [data-import-counts]");
+  await expect(counts).toContainText("2New");
+  await page.getByRole("button", { name: /^Columns/ }).click();
+  const columns = page.getByRole("dialog", { name: "Columns" });
   for (const [column, value] of [["Full name", "name"], ["E-mail", "email"], ["Mobile", "phone"], ["Church", "company"], ["Role", "title"]]) {
-    await expect(page.getByLabel(`Harvest field for ${column}`)).toHaveValue(value);
+    await expect(columns.getByLabel(`Harvest field for ${column}`)).toHaveValue(value);
   }
-  await both(page, "import-map");
-  const mapUrl = page.url();
+  // The drawer alone: axe reads the dimmed list behind a modal through the overlay.
+  expect((await new AxeBuilder({ page }).include('[data-import-columns]').analyze()).violations).toEqual([]);
+  await columns.getByRole("button", { name: "Done" }).click();
+  await expect(columns).toBeHidden();
+  const previewUrl = page.url();
   for (const viewport of [{ width: 320, height: 844 }, { width: 1024, height: 900 }, { width: 1440, height: 1000 }]) {
     await page.setViewportSize(viewport);
     await gotoHydrated(page, `${root}/crm/imports`);
     if (viewport.width >= 1024) await expect(page.locator('[data-slot="sidebar"][data-state]')).toHaveAttribute("data-state", "expanded");
     await expectFullWidthShell(page);
-    await gotoHydrated(page, mapUrl);
-    await expectFullWidthShell(page);
+    await page.goto(previewUrl);
+    await expect(counts).toBeVisible();
+    if (viewport.width >= 1024) await expectFullWidthShell(page);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole("radio", { name: "Fill empty fields" }).focus();
-  await page.keyboard.press("Space");
-  await expect(page.getByText("Saved")).toBeVisible();
-  await page.getByRole("radio", { name: "Skip it" }).focus();
-  await page.keyboard.press("Space");
-  await page.getByRole("button", { name: "Preview import" }).focus();
-  await page.keyboard.press("Enter");
+  // What happens to people who are already here: chosen by keyboard, and the rows are checked again.
+  // It starts on filling empty fields.
+  await expect(page.getByRole("button", { name: "Already in People Fill in what is missing" })).toBeVisible();
+  for (const choice of ["Skip them", "Fill in what is missing", "Skip them"]) {
+    await page.getByRole("button", { name: /^Already in People/ }).click();
+    await page.getByRole("dialog", { name: "Already in People" }).getByRole("radio", { name: choice }).focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: `Already in People ${choice}` })).toBeVisible();
+  }
 
   // Preview: nothing saved yet; two new, one skipped, two problems.
-  await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible();
-  const counts = page.locator("dl");
-  await expect(counts).toContainText("New2");
-  await expect(counts).toContainText("Skipped1");
-  await expect(counts).toContainText("Problems2");
+  await expect(counts).toContainText("2New");
+  await expect(counts).toContainText("1Skipped");
+  await expect(counts).toContainText("2Problems");
   expect((await api(page, "get", `${apiRoot}/contacts?q=ruth`)).body.total ?? 0).toBe(0);
-  const rows = page.getByRole("table", { name: "Rows in synthetic-people.csv" });
+  const rows = page.getByRole("list", { name: "Rows in synthetic-people.csv" });
   await expect(rows.getByText("Matches Synthetic Existing")).toBeVisible();
-  await expect(rows.getByText(/No organization matches/).last()).toBeVisible();
+  await expect(rows.getByText(/No organization matches/)).toBeVisible();
   await both(page, "import-preview");
-  await page.getByRole("navigation", { name: "Rows in synthetic-people.csv" }).getByRole("link", { name: /Problems/ }).click();
+  await counts.getByRole("link", { name: /Problems/ }).click();
   await expect(page).toHaveURL(/outcome=problem/);
-  await expect(rows.getByRole("row")).toHaveCount(3);
-  await expect(rows.getByText("An earlier row in this file has the same email, phone, handle or domain.").last()).toBeVisible();
-  await expect(rows.getByText("The email address is not valid.").last()).toBeVisible();
+  await expect(rows.getByRole("listitem")).toHaveCount(2);
+  await expect(rows.getByText("An earlier row in this file has the same email, phone, handle or domain.")).toBeVisible();
+  await expect(rows.getByText("The email address is not valid.")).toBeVisible();
   await capture(page, "import-preview-conflicts-light");
 
   // Import with real progress, then results.
-  await page.getByRole("button", { name: "Import 2 rows" }).focus();
+  await page.getByRole("button", { name: "Import 2 people" }).filter({ visible: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Results" })).toBeVisible();
-  await expect(page.getByText("Completed", { exact: true }).first()).toBeVisible();
-  await expect(page.locator("dl")).toContainText("Created2");
-  await expect(page.locator("dl")).toContainText("Not imported2");
+  await expect(page.locator('[data-import-screen="completed"]')).toBeVisible();
+  await expect(counts).toContainText("2Added");
+  await expect(counts).toContainText("2Not imported");
   await both(page, "import-results");
   await expectResultTargets(page);
+  await page.locator("[data-screen-menu]").filter({ visible: true }).click();
   const reportDownload = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download problem report" }).click();
   const report = lines(await text(await reportDownload));
@@ -190,7 +201,8 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   // Roll back the import: the two people it created (untouched since) are removed.
   const imports = (await api(page, "get", `${apiRoot}/crm/imports`)).body as { id: string }[];
   await gotoHydrated(page, `${root}/crm/imports/${imports[0].id}`);
-  await page.getByRole("button", { name: "Roll back import" }).click();
+  await page.locator("[data-screen-menu]").filter({ visible: true }).click();
+  await page.getByRole("button", { name: "Undo this import" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Roll back import" }).click();
   await expect(page.getByText(/This import was rolled back: 2 removed, 0 reverted, 0 kept/)).toBeVisible();
   await capture(page, "import-rolled-back-light");
@@ -227,9 +239,8 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000 }]) {
     await page.setViewportSize(viewport);
     await gotoHydrated(page, `${root}/crm/imports/${imports[0].id}`);
-    await expect(page.getByRole("heading", { name: "Results" })).toBeVisible();
-    await expectFullWidthShell(page);
-    await expectResultTargets(page);
+    await expect(page.locator('[data-import-screen="rolled_back"]')).toBeVisible();
+    if (viewport.width >= 1024) await expectFullWidthShell(page);
     if (viewport.width === 390) await capture(page, "import-390-light");
     for (const list of ["people", "companies", "tasks"]) { await gotoHydrated(page, `${root}/crm/${list}`); await expectFullWidthShell(page); }
   }

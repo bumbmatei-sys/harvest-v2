@@ -50,8 +50,9 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     setBusy(true); setError("");
     const result = await request(path, { method: "POST", body });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) { setError(result.error); return false; }
     after?.(); router.refresh();
+    return true;
   }
   const current = queue.find((q) => q.reportId === reviewing) ?? null, currentAppeal = appeals.find((x) => x.id === appealId) ?? null, openAppeals = appeals.filter((x) => x.status === "open").length;
   const itemLabel = (i: { targetType: string; title: string; excerpt: string }) => (i.targetType === "comment" || i.targetType === "message") ? i.excerpt : i.title;
@@ -175,7 +176,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
       <Button variant="ghost" size="icon" className="size-11" disabled={busy} aria-label={t("actionsFor", { name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {m.status === "active" && allowed && <>
-          <DropdownMenuItem className="min-h-11" onSelect={() => { setWarning(m); setWarnReason(""); }}><MessageSquareWarning aria-hidden="true" />{t("warn")}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={() => { setError(""); setWarning(m); setWarnReason(""); }}><MessageSquareWarning aria-hidden="true" />{t("warn")}</DropdownMenuItem>
           {muteDays.map((days) => <DropdownMenuItem key={days} className="min-h-11" onSelect={() => void act(`${base}/members`, { userId: m.userId, action: "mute", days })}><Clock aria-hidden="true" />{t("mute", { days })}</DropdownMenuItem>)}
           {m.mutedUntil && <DropdownMenuItem className="min-h-11" onSelect={() => void act(`${base}/members`, { userId: m.userId, action: "unmute" })}><Volume2 aria-hidden="true" />{t("unmute")}</DropdownMenuItem>}
           <DropdownMenuSeparator />
@@ -241,10 +242,10 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
       <TabsContent value="history" className="mt-4"><DataTable label={t("tabs.history")} columns={historyColumns} rows={historyRows} empty={emptyState("emptyHistory", History)} /></TabsContent>
     </Tabs>
 
-    <PhoneMemberSheet member={person} allowed={person ? mayActOn(person) : false} canUnban={person ? mayUnban(person) : false} busy={busy} onClose={() => setActing(null)}
+    <PhoneMemberSheet member={person} allowed={person ? mayActOn(person) : false} canUnban={person ? mayUnban(person) : false} busy={busy} onClose={() => { setError(""); setActing(null); }} error={error}
       note={person ? [person.joinedAt ? t("joined", { date: date(person.joinedAt) }) : "", t("warnedBefore", { count: person.warnings }), t("hostsOnly")].filter(Boolean).join(" ") : ""}
       onMove={(move) => { if (person) void act(`${base}/members`, { userId: person.userId, ...move }); }}
-      onWarn={(reason) => { if (person) void act(`${base}/warnings`, { userId: person.userId, reason }); }}
+      onWarn={async (reason) => person ? act(`${base}/warnings`, { userId: person.userId, reason }) : false}
       onRemove={() => setBanning(person)} />
 
     <Sheet open={current !== null} onOpenChange={(next) => { if (!next) setReviewing(null); }}>
@@ -299,6 +300,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
         <DialogHeader><DialogTitle>{t("warnTitle", { name: warning?.name.trim() || t("unnamed") })}</DialogTitle></DialogHeader>
         <div className="space-y-2"><Label htmlFor="warn-reason">{t("warnReason")}</Label>
           <Textarea id="warn-reason" rows={4} value={warnReason} maxLength={moderationLimits.warning} onChange={(e) => setWarnReason(e.target.value)} /></div>
+        {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         <DialogFooter><Button className="min-h-11" disabled={busy || !warnReason.trim()}
           onClick={() => { const m = warning; if (m) void act(`${base}/warnings`, { userId: m.userId, reason: warnReason.trim() }, () => setWarning(null)); }}>{t("warnSend")}</Button></DialogFooter>
       </DialogContent>

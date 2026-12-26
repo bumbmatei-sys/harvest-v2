@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { GET as list, POST as apply } from "../../src/app/api/workspaces/[tenantId]/events/[eventId]/check-ins/route";
+import { POST as going } from "../../src/app/api/workspaces/[tenantId]/events/[eventId]/check-ins/going/route";
 import { GET as pass } from "../../src/app/api/workspaces/[tenantId]/events/[eventId]/pass/route";
 import * as schema from "../../src/db/schema";
 import { createCommunity } from "../../src/server/communities";
@@ -88,6 +89,8 @@ async function call(handler: typeof list, eventId: string, actor: string, {
   expect(response.headers.get("Content-Type")).toContain("application/json");
   return { status: response.status, body: await response.json(), retryAfter: response.headers.get("Retry-After") };
 }
+/** Only someone who is going is checked in: the visitor, who first answered "maybe", says they are coming. */
+const comes = (id: string) => rsvpEvent(fixture.db, visitor, tenantId, id, { state: "going", expectedVersion: 1 });
 const tap = (userId: string, baseVersion = 0) => ({
   clientActionId: randomUUID(), action: "check_in", baseVersion, occurredAt: when(0), userId,
 });
@@ -108,6 +111,9 @@ it("matches roster access for all workspace roles and isolates ministries", asyn
   // A collaborator with Communities at manage is an event manager (events_is_manager, 0219): the roster and check-in share that rule.
   expect(await eventRoster(fixture.db, "collaborator", tenantId, id, null)).toHaveLength(2);
   expect(await call(list, id, "collaborator")).toMatchObject({ status: 200 });
+  // "Maybe" is not going: the server refuses the check-in until they are.
+  expect(await call(apply, id, "collaborator", { body: tap(visitor) })).toMatchObject({ status: 422, body: { error: "not_signed_up" } });
+  await comes(id);
   expect(await call(apply, id, "collaborator", { body: tap(visitor) })).toMatchObject({ status: 200 });
   for (const actor of [...deniedRoles.filter(role => role !== "collaborator").map(role => role === "member" ? member : role), visitor, outsider]) {
     await expect(eventRoster(fixture.db, actor, tenantId, id, null)).rejects.toMatchObject({ status: 404 });
@@ -278,6 +284,7 @@ it("enforces the window and published status and lets a valid UUID round trip", 
   const recent = await create();
   const late = await create();
   const draft = await create(undefined, undefined, false);
+  await comes(recent);
   await fixture.admin.query("update events set starts_at=now()-interval '14 hours', ends_at=now()-interval '13 hours' where id=$1", [late]);
   await fixture.admin.query("update events set starts_at=now()-interval '2 hours', ends_at=now()-interval '1 hour' where id=$1", [recent]);
   for (const event of [early, late, draft]) {
@@ -290,6 +297,7 @@ it("enforces the window and published status and lets a valid UUID round trip", 
 
 it("limits 120 submissions in a rolling minute per staff member per event", async () => {
   const id = await create(), other = await create();
+  await comes(id); await comes(other);
   const action = tap(visitor);
   expect(await call(apply, id, admin, { body: action })).toMatchObject({ status: 200 });
   for (let i = 1; i < 120; i++) expect(await call(apply, id, admin, { body: action })).toMatchObject({ status: 200 });
@@ -306,6 +314,7 @@ it("limits 120 submissions in a rolling minute per staff member per event", asyn
 
 it("restores definer settings, protects its tables, and purges only expired action replays", async () => {
   const id = await create();
+  await comes(id);
   const client = await fixture.pool.connect();
   try {
     await client.query("begin");
@@ -333,3 +342,56 @@ it("restores definer settings, protects its tables, and purges only expired acti
     current: { checkedIn: false, version: 2 },
   } });
 });
+
+it("lists public guests by name, never as lapsed, puts those going first, and marks someone as going at the door", async () => {
+  const id = await create();
+  await fixture.admin.query(`insert into users (id,name,email) values ('public-guest','Grace Guest','public-guest@example.invalid'), ('nameless','', 'nameless@example.invalid')`);
+  await fixture.admin.query(`insert into event_rsvps (tenant_id,event_id,user_id,state,sources)
+    values ($1,$2,'public-guest','going','{"public":{"epoch":"public","until":null}}'), ($1,$2,'nameless','not_going','{"public":{"epoch":"public","until":null}}')`, [tenantId, id]);
+  const roster = async () => Object.fromEntries((await eventRoster(fixture.db, owner, tenantId, id, null)).map((entry) => [entry.userId, [entry.name, entry.state, entry.eligible]]));
+  expect(await roster()).toMatchObject({ "public-guest": ["Grace Guest", "going", true], nameless: ["", "not_going", true], [member]: ["Sample Member", "going", true] });
+
+  const listed = (await call(list, id, owner)).body;
+  expect(listed.items.map((item: { rsvp: string }) => item.rsvp).slice(0, 2)).toEqual(["going", "going"]);
+  expect(listed.counts).toEqual({ checkedIn: 0, going: 2 });
+  const guest = listed.items.find((item: { name: string }) => item.name === "Grace Guest");
+  expect(await call(apply, id, owner, { body: tap(guest.userId) })).toMatchObject({ status: 200, body: { record: { checkedIn: true, eligible: true } } });
+  const stranger = listed.items.find((item: { name: string }) => item.name === "");
+  expect(await call(apply, id, owner, { body: tap(stranger.userId) })).toMatchObject({ status: 422, body: { error: "not_signed_up" } });
+  for (const actor of [member, "viewer", outsider]) expect(await call(going, id, actor, { path: "check-ins/going", body: { userId: stranger.userId } })).toMatchObject({ status: 404 });
+  expect(await call(going, id, admin, { path: "check-ins/going", body: { userId: stranger.userId } })).toMatchObject({ status: 200, body: { record: { rsvp: "going" } } });
+  expect(await call(apply, id, admin, { body: tap(stranger.userId) })).toMatchObject({ status: 200, body: { record: { checkedIn: true } } });
+  expect((await call(list, id, owner)).body.counts).toEqual({ checkedIn: 2, going: 3 });
+
+  // A member who lost access is the one who shows as lapsed, and is neither counted nor checked in.
+  const memberRow = listed.items.find((item: { name: string }) => item.name === "Sample Member");
+  await fixture.admin.query("update community_memberships set status = 'banned' where tenant_id = $1 and user_id = $2", [tenantId, member]);
+  try {
+    expect((await roster())[member]).toEqual(["Sample Member", "going", false]);
+    expect((await call(list, id, owner)).body.counts).toEqual({ checkedIn: 2, going: 2 });
+    expect(await call(apply, id, owner, { body: tap(memberRow.userId) })).toMatchObject({ status: 422, body: { error: "not_signed_up" } });
+  } finally { await fixture.admin.query("update community_memberships set status = 'active' where tenant_id = $1 and user_id = $2", [tenantId, member]); }
+});
+
+it("marks someone as going only inside the check-in window, so their own answer stands before and after it", async () => {
+  const day = 60 * 24;
+  const mark = (id: string, userId: string) => call(going, id, owner, { path: "check-ins/going", body: { userId } });
+  const id = await create(when(10 * day), when(10 * day + 60));
+  const listed = (await call(list, id, owner)).body;
+  const maybe = listed.items.find((item: { rsvp: string }) => item.rsvp === "maybe");
+  const answer = async () => (await fixture.admin.query("select state from event_rsvps where event_id=$1 and state <> 'going'", [id])).rows.map((row) => row.state);
+  // Ten days before: refused, and the list says so.
+  expect(listed.open).toBe(false);
+  expect(await mark(id, maybe.userId)).toMatchObject({ status: 422, body: { error: "event_not_open" } });
+  // Nineteen days after: refused.
+  await fixture.admin.query("update events set starts_at=now()-interval '19 days 1 hour', ends_at=now()-interval '19 days' where id=$1", [id]);
+  expect((await call(list, id, owner)).body.open).toBe(false);
+  expect(await mark(id, maybe.userId)).toMatchObject({ status: 422, body: { error: "event_not_open" } });
+  expect(await answer()).toEqual(["maybe"]);
+  // Inside: allowed.
+  await fixture.admin.query("update events set starts_at=now()+interval '11 hours', ends_at=now()+interval '12 hours' where id=$1", [id]);
+  expect((await call(list, id, owner)).body.open).toBe(true);
+  expect(await mark(id, maybe.userId)).toMatchObject({ status: 200, body: { record: { rsvp: "going" } } });
+  expect(await answer()).toEqual([]);
+});
+

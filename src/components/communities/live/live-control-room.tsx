@@ -86,7 +86,7 @@ export function LiveControlRoom({ slug, initial, prayer, video, backHref, watchH
 
   if (!event) return <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-4 lg:p-6" data-phone-fullscreen="">
     <BuilderHeader title={t("title")} backHref={backHref} />
-    <EmptyState icon={RadioTower} title={t("noEvents")} />
+    <EmptyState illustration="emptyLive" icon={RadioTower} title={t("noEvents")} />
   </div>;
 
   async function lifecycle(action: "start" | "end" | "replay") {

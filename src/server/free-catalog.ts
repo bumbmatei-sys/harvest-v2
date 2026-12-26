@@ -15,6 +15,7 @@ import { noteLimit, validNote, type ProgressSummary } from "../lib/course-progre
 import { suppressSmall } from "../lib/connect-retention";
 import { message } from "../i18n/messages";
 import { freeCatalogEnabled } from "./free-catalog-mode";
+import { discardSample, dropObjects } from "./catalog-sample";
 import { refreshDiscoverListing } from "./discover/refresh";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
@@ -329,8 +330,9 @@ export function wasEverPublished(db: Database, user: string, tenant: string, id:
   });
 }
 
-export function updateCatalogItem(db: Database, user: string, tenant: string, id: string, raw: unknown) {
-  return ministry(db, user, tenant, true, async (tx, scope) => {
+export async function updateCatalogItem(db: Database, user: string, tenant: string, id: string, raw: unknown) {
+  let dropped: string[] = [];
+  const saved = await ministry(db, user, tenant, true, async (tx, scope) => {
     const current = await lockItem(tx, scope, id);
     const input = edit.parse(raw);
     const live = input.live === true && current.state === "published";
@@ -340,6 +342,11 @@ export function updateCatalogItem(db: Database, user: string, tenant: string, id
     if (live && input.draft.slug !== current.slug) throw invalid();
     if (input.draft.coverFileId) await requireCatalogAssets(tx, scope, [input.draft.coverFileId], true);
     await writeDraft(tx, current, input.draft);
+    // A replaced file takes its "Look inside" pictures with it.
+    if (current.kind === "download") {
+      const { rows: [sample] } = await tx.execute<{ source: string | null }>(sql`select sample_source_id as source from catalog_landings where tenant_id = ${scope}::uuid and item_id = ${id}::uuid`);
+      if (sample?.source && input.draft.kind === "download" && !input.draft.fileIds.includes(sample.source)) dropped = await discardSample(tx, scope, id);
+    }
     const fields = itemFields(input.draft);
     if (live || fields.visibility === legacyCatalogVisibility(current.visibility)) fields.visibility = current.visibility;
     const [item] = await tx.update(catalogItems).set({ ...fields, version: current.version + 1, updatedAt: new Date() })
@@ -350,6 +357,8 @@ export function updateCatalogItem(db: Database, user: string, tenant: string, id
     await refreshDiscoverListing(tx, scope, item.kind === "course" ? "course" : "product", id);
     return { id, version: item.version };
   });
+  await dropObjects(dropped);
+  return saved;
 }
 const publication = z.object({ version, visibility: z.enum(catalogPublicationVisibilities).optional(),
   coverFileId: uuid.nullable().optional() }).strict().refine(value => value.visibility !== undefined || value.coverFileId !== undefined);
@@ -370,8 +379,9 @@ export function setCatalogPublication(db: Database, user: string, tenant: string
   });
 }
 
-export function setCatalogState(db: Database, user: string, tenant: string, id: string, raw: unknown) {
-  return ministry(db, user, tenant, true, async (tx, scope) => {
+export async function setCatalogState(db: Database, user: string, tenant: string, id: string, raw: unknown) {
+  let dropped: string[] = [];
+  const moved = await ministry(db, user, tenant, true, async (tx, scope) => {
     const current = await lockItem(tx, scope, id);
     const input = transition.parse(raw);
     if (input.version !== current.version || current.state === "archived") throw conflict();
@@ -382,10 +392,14 @@ export function setCatalogState(db: Database, user: string, tenant: string, id: 
     }
     const [item] = await tx.update(catalogItems).set({ state: input.state, version: current.version + 1, updatedAt: new Date() })
       .where(itemScope(scope, id)).returning();
+    // Archiving is how a product is taken away, so its pictures go with it.
+    if (input.state === "archived" && current.kind === "download") dropped = await discardSample(tx, scope, id);
     await audit(tx, scope, user, "catalog.state", item);
     await refreshDiscoverListing(tx, scope, item.kind === "course" ? "course" : "product", id);
     return { id, version: item.version, state: item.state };
   });
+  await dropObjects(dropped);
+  return moved;
 }
 export function setCommunityProductLink(db: Database, user: string, tenant: string, communityId: string, id: string, raw: unknown, remove = false) {
   return ministry(db, user, tenant, true, async (tx, scope) => {
@@ -472,6 +486,14 @@ export async function getPublicCatalogItem(db: Database, slug: string, user?: st
   return { ...item, ...openCardPrice(price ?? null, priceLabel) };
 }
 export const enrolInCatalogItem = (db: Database, user: string, slug: string) => access<{ enrolled: true }>(db, slug, "enrol", user);
+/** The person ends their own enrolment (0389). Progress and notes stay; joining again works while the course is open to them. 404 if never joined. */
+export async function leaveCourse(db: Database, user: string, slug: string) {
+  ensureEnabled();
+  if (!slugSchema.safeParse(slug).success) throw notFound();
+  const result = await withUser(db, user, (tx) => tx.execute<{ done: boolean }>(sql`select public.catalog_leave(${slug}) as done`));
+  if (!result.rows[0]?.done) throw notFound();
+  return { left: true as const };
+}
 export const getCatalogContent = (db: Database, user: string, slug: string) => access<Content>(db, slug, "content", user);
 type CatalogFile = { key: string; mime: string; size: number };
 const inlineMimes = new Set<string>(FILE_MIME_TYPES);

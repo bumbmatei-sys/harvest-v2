@@ -45,8 +45,8 @@ export type PhoneCourseTab = "lessons" | "about" | "resources";
  * the learner's progress, then Lessons (numbered rows under the course's own headings), About and Resources, the learner's own notes on this course,
  * and Continue learning fixed at the bottom. Full screen: no top bar pill and no dock.
  */
-export function PhoneCourse({ slug, title, summary, host, link, coverSrc, modules, notes, lessonTitles, tab, continueId }: {
-  slug: string; title: string; summary: string; host: string | null; link: string; coverSrc: string | null; modules: Modules; notes: Note[];
+export function PhoneCourse({ slug, menu, title, summary, host, link, coverSrc, modules, notes, lessonTitles, tab, continueId }: {
+  slug: string; /** The course's "…". */ menu?: React.ReactNode; title: string; summary: string; host: string | null; link: string; coverSrc: string | null; modules: Modules; notes: Note[];
   lessonTitles: Map<string, string>; tab: PhoneCourseTab; continueId: string | null;
 }) {
   const t = useTranslations("CatalogPublic"), p = useTranslations("CatalogPublic.phone"), router = useRouter();
@@ -55,7 +55,7 @@ export function PhoneCourse({ slug, title, summary, host, link, coverSrc, module
   const tabs = [{ id: "lessons", icon: ListVideo, label: t("lessons") }, { id: "about", icon: Info, label: t("about") }, { id: "resources", icon: Folder, label: t("resources") }] as const;
   const notesShown = notes.filter((note) => note.body.trim() && lessonTitles.has(note.lessonId)).slice(0, 2);
   return <div className="space-y-5" data-phone-course="">
-    <div className={top}><PhoneDetailHeader title={p("yourCourse")} backLabel={p("backToLearning")} onBack={() => router.push("/account/learning")} /></div>
+    <div className={top}><PhoneDetailHeader title={p("yourCourse")} backLabel={p("backToLearning")} onBack={() => router.push("/account/learning")} action={menu} /></div>
     <header className="space-y-3">
       <CatalogCover src={coverSrc} kind="course" seed={slug} className="size-14 overflow-hidden rounded-2xl" />
       {host && <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{host}</p>}

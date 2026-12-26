@@ -60,8 +60,8 @@ for (const width of [390, 1440]) {
       const invite = await page.request.post(`${api}/invitations`, { headers, data: { email, role, ...(grants ? { grants } : {}) } });
       expect(invite.status(), await invite.text()).toBe(201);
       await guest.goto((await invite.json()).acceptUrl);
-      await guest.getByRole("button", { name: "Accept invitation" }).click();
-      await expect(guest.getByRole("heading", { name: "Invitation accepted" })).toBeVisible();
+      await guest.getByRole("button", { name: "Join", exact: true }).click();
+      await expect(guest.getByRole("heading", { name: "You joined" })).toBeVisible();
       return { guest, context };
     };
     const noEntry = async (guest: typeof page) => {

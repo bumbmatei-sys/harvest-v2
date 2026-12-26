@@ -66,11 +66,11 @@ export type BuilderSection = { id: string; title: string; meta?: string; icon: L
 export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean; /** Anywhere else: called once the drawer is closed. */ go?: () => void };
 
 /** One row: its tile, name, a line of what is inside, a handle to drag and a menu that does the same without dragging. */
-function Row({ row, onOpen, onMenu }: { row: BuilderRow; onOpen: () => void; /** Absent: the row only opens, and ends in a chevron. */ onMenu?: () => void }) {
+function Row({ row, onOpen, onMenu, selected }: { row: BuilderRow; onOpen: () => void; /** Absent: the row only opens, and ends in a chevron. */ onMenu?: () => void; /** Its screen is the one open. */ selected?: boolean }) {
   const t = useTranslations("Builder");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.id });
-  return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-builder-block={row.id} data-hidden={row.hidden || undefined}
-    className={cn("flex min-h-14 items-center gap-1 border-b border-[var(--hv-row-line)] bg-card last:border-b-0 motion-safe:transition-colors data-[new]:bg-selected", isDragging && "relative z-10 shadow-lg")}>
+  return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-builder-block={row.id} data-hidden={row.hidden || undefined} aria-current={selected || undefined}
+    className={cn("flex min-h-14 items-center gap-1 border-b border-[var(--hv-row-line)] bg-card last:border-b-0 motion-safe:transition-colors data-[new]:bg-selected aria-[current]:bg-selected", isDragging && "relative z-10 shadow-lg")}>
     <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("drag", { label: row.label })}
       className="flex size-11 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>
     <button type="button" onClick={onOpen} data-builder-open="" className={cn("flex min-h-14 min-w-0 flex-1 items-center gap-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", row.hidden && "opacity-55")}>
@@ -84,6 +84,22 @@ function Row({ row, onOpen, onMenu }: { row: BuilderRow; onOpen: () => void; /**
       className="flex size-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Ellipsis aria-hidden="true" className="size-5" /></button>
       : <ChevronRight aria-hidden="true" className="me-3 size-4 shrink-0 text-muted-foreground rtl:rotate-180" />}
   </li>;
+}
+
+/** The rows on their own, dragged or opened, for an editor's computer layout. */
+export function BuilderRows({ label, items, selected, onOpen, onMove }: { label: string; items: BuilderRow[]; selected?: string; onOpen: (id: string) => void; onMove: (id: string, by: number) => void }) {
+  const sensors = useRowSensors();
+  return <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+    if (over && active.id !== over.id) onMove(String(active.id), items.findIndex((row) => row.id === over.id) - items.findIndex((row) => row.id === active.id));
+  }}>
+    <SortableContext items={items.map((row) => row.id)} strategy={verticalListSortingStrategy}>
+      <ol aria-label={label}>{items.map((row) => <Row key={row.id} row={row} selected={row.id === selected} onOpen={() => onOpen(row.id)} />)}</ol>
+    </SortableContext>
+  </DndContext>;
+}
+// An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the row where it was.
+function useRowSensors() {
+  return useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
 }
 
 export type BuilderPhoneProps = {
@@ -116,8 +132,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
     const wait = setTimeout(() => setEditing(rows.reopen!), 0);
     return () => clearTimeout(wait);
   }, [rows.reopen]);
-  // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the row where it was.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
+  const sensors = useRowSensors();
   const items = rows.items, current = items.find((row) => row.id === editing), chosen = items.find((row) => row.id === menuFor), panel = sections.find((item) => item.id === section);
   const position = items.findIndex((row) => row.id === menuFor);
   const needle = query.trim().toLowerCase(), found = add.options.filter((option) => !needle || option.name.toLowerCase().includes(needle));
@@ -177,7 +192,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
   }
   const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 
-  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="">
+  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-tablet-screen="editor">
     <BuilderHeader onRetry={onRetry} title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />
     {alerts}
     <div className="contents" onClickCapture={remember}>{header(setSection)}</div>

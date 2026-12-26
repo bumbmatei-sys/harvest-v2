@@ -8,8 +8,10 @@ import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { nextCourseAfter } from "@/server/next-course";
-import { publicLanding, publicOutline } from "@/server/catalog-landing";
-import { discoverListingId, moreFromCreator } from "@/server/creator-page";
+import { landingFiles, landingSample, publicLanding, publicOutline } from "@/server/catalog-landing";
+import { LookInside } from "@/components/catalog/landing/look-inside";
+import { ProductPage } from "@/components/catalog/product-page/product-page";
+import { discoverListingId, moreFromCreator, ministryPageHref } from "@/server/creator-page";
 import { CoursePage } from "@/components/catalog/course-page/course-page";
 import { CourseSaveButton } from "@/components/catalog/course-page/save-button";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
@@ -75,6 +77,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   if (chosen) landing.shownAuthor = { name: chosen.name, line: chosen.line, photoSrc: chosen.photo ? `/api/catalog/${slug}/author-photo?v=${chosen.photo.slice(0, 8)}` : null, href: authorPagePath(kind, slug) };
   const content = session ? await getCatalogContent(getDb(), session.user.id, slug).catch(missing) : null;
   const here = publicPath(kind, slug), signIn = `/sign-in?personal=1&next=${encodeURIComponent(here)}`;
+  // "Look inside": only pictures the owner added, never the product's files.
+  const samplePages = kind === "download" ? (await landingSample(getDb(), slug)).length : 0;
   const shown = displayPrice(landing.price), photoSrc = `/api/catalog/${slug}/photo`;
   // Selling is closed: a priced item says so, and nothing of its price, old price or sale reaches the page or the browser.
   const paid = shown !== null, price = paid ? (await getTranslations("CardPrice"))("closed") : t("free");
@@ -115,6 +119,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       </aside>
       {kind === "download" && content && <section aria-labelledby="catalog-files" className="min-w-0 space-y-3"><h2 id="catalog-files" className="text-lg font-semibold">{t("files")}</h2>
         <DownloadList slug={slug} files={content.files} /></section>}
+      {samplePages > 0 && <LookInside slug={slug} pages={samplePages} />}
       {landing.included.length > 0 && <div className="min-w-0"><LandingIncluded items={landing.included} /></div>}
       <div className="min-w-0"><LandingReviews reviews={landing.reviews} rating={landing.rating}
         form={reviewForm} /></div>
@@ -125,7 +130,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     <LandingCta quote={landing.cta.quote || landing.title} priceLine={content ? t(kind === "course" ? "enrolled" : "owned") : price} label={cta} href={ctaHref} />
   </div>;
   // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
-  if (base) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
+  if (base && !(kind === "download" && !paid)) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
   // Phones (FA-5, founder 11 Dec 2026): the compact full-screen product page of the free app's prototype, with no top pill, dock or site footer; from 1024px the landing.
   if (kind === "course") {
     const cp = await getTranslations("CoursePage");
@@ -146,7 +151,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       }
     }
     const course = <CoursePage slug={slug} landing={landing} lessons={outline} hasCover={Boolean(item.hasCover)} price={paid ? content ? "mine" : "closed" : "free"} more={others?.items ?? []}
-      link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} reviewForm={reviewForm} action={start}
+      link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} action={start}
+      reviewForm={landing.reviews.length ? reviewForm : landing.viewer.canReview || landing.viewer.review ? <ReviewForm sheet row slug={slug} initial={landing.viewer.review} signInHref={null} /> : undefined}
       save={save}
       progress={done ? <div className="space-y-2" data-course-progress="">
         <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums"><span>{cp("lessonsDone", { done: done.done, total: done.total })}</span><span>{cp("percent", { percent: done.percent })}</span></p>
@@ -160,7 +166,32 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       {course}
     </DiscoverFrame>;
   }
-  const data: PhoneProductData = { kind, slug, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
+  // A free product (founder drawing, 24 Dec 2026): one page for phone and computer in the course page's look. A priced one keeps the landing below.
+  if (!paid) {
+    const [facts, others, ministryHref] = await Promise.all([landingFiles(getDb(), slug), moreFromCreator(getDb(), slug, { limit: "4" }).catch(missing), ministryPageHref(getDb(), slug)]);
+    let save: React.ReactNode;
+    if (discoverGateOpen()) {
+      const viewer = session?.user.id ?? null, listed = await discoverListingId(getDb(), slug).catch(() => null);
+      if (listed) {
+        const kept = viewer ? await listDiscoverSaveKeys(getDb(), viewer, discoverRouteDeps()).catch(() => []) : [];
+        save = <CourseSaveButton type="product" id={listed} saved={kept.includes(`product:${listed}`)} signInHref={session ? null : `/sign-in?personal=1&next=${encodeURIComponent(`${here}?save=1`)}`} />;
+      }
+    }
+    const product = <ProductPage slug={slug} ministryHref={ministryHref} landing={landing} hasCover={Boolean(item.hasCover)} more={others?.items ?? []} link={`${appOrigin()}${here}`} backHref={base ?? "/discover"}
+      reviewForm={landing.viewer.canReview || landing.viewer.review ? <ReviewForm sheet row={!landing.reviews.length} slug={slug} initial={landing.viewer.review} signInHref={null} />
+        : landing.reviews.length && !session ? reviewForm : undefined} signedIn={Boolean(session)} signInHref={signIn} facts={facts} owned={content ? content.files : null} save={save}
+      lookInside={samplePages > 0 ? <LookInside slug={slug} pages={samplePages} /> : undefined} />;
+    if (base) return <div className="min-w-0" data-catalog-ministry="">{product}</div>;
+    return <DiscoverFrame signedIn={Boolean(session)} tab={content ? "library" : "discover"} brand={brand} // Signed in, the computer page stands beside the side menu with no bar of its own (the drawing); signed out it keeps the public header.
+      pageHeader={session ? undefined : <LandingNav host={landing.host} signInHref={signIn} />}
+      headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8"
+      // One left and one right edge for the top bar, the page and the line at the foot.
+      footerClassName={session ? "hidden" : "max-lg:hidden lg:max-w-[69rem]! lg:px-0!"}
+      footer={<p>{l("byHost", { host: landing.host })}</p>}>
+      {product}
+    </DiscoverFrame>;
+  }
+  const data: PhoneProductData = { kind, slug, samplePages, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
     author: landing.shownAuthor ?? null,
     creatorHref: landing.shownAuthor ? authorPagePath(kind, slug) : landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
     price: offer, included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,

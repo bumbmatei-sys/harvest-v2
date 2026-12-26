@@ -105,6 +105,21 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await page.getByRole("dialog", { name: "Warn Rebecca" }).getByRole("button", { name: "Send warning" }).click();
     await expect(members.getByRole("row").filter({ hasText: "Rebecca" }).getByRole("cell", { name: "1", exact: true })).toBeVisible();
     await shoot(page, "members", async () => { await page.getByRole("tab", { name: "Members" }).click(); });
+    // A warning that does not go through keeps the host's words (phone drawer).
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("tab", { name: "Members" }).click();
+    await page.getByRole("button", { name: "Actions for Rebecca" }).click();
+    const drawer = page.locator("[data-member-sheet]");
+    await drawer.getByRole("button", { name: /Send a warning/ }).click();
+    await drawer.getByLabel("Reason").fill("Words worth keeping.");
+    await page.route("**/moderation/warnings", (route) => route.abort());
+    await drawer.getByRole("button", { name: "Send warning" }).click();
+    await expect(drawer.getByRole("alert")).toBeVisible();
+    await expect(drawer.getByLabel("Reason")).toHaveValue("Words worth keeping.");
+    await page.unroute("**/moderation/warnings");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await warned.page.goto(`/communities/${slug}/forum`);
     const alert = warned.page.getByRole("alert").filter({ hasText: "Please keep replies kind." });
     await expect(alert.getByText("Warning from the hosts").filter({ visible: true })).toBeVisible();

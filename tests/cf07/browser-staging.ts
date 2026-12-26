@@ -58,7 +58,7 @@ if (process.env.CI || process.env.CF07_RUN_STAGING !== "1") {
 
     step = "sign-in page";
     await check(page, await page.goto(`${origin}/sign-in`), step);
-    await page.getByRole("heading", { name: "Sign in to Harvest" }).waitFor();
+    await page.getByRole("heading", { name: "Welcome to Harvest" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
     await shot(page, "sign-in-light");
     passed.push(step);
@@ -66,7 +66,7 @@ if (process.env.CI || process.env.CF07_RUN_STAGING !== "1") {
     step = "OTP sign-in through the form";
     const email = `${randomUUID()}@example.invalid`;
     await page.getByLabel("Email address").fill(email);
-    await page.getByRole("button", { name: "Send sign-in code" }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("status").waitFor();
     const { code } = await seed<{ code: string | null }>("/code", { to: email });
     assert.ok(code, "synthetic mailbox received one code");

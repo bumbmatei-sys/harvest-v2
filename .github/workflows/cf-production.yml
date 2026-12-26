@@ -40,7 +40,7 @@ jobs:
     name: build (no secrets)
     if: ${{ github.ref == 'refs/heads/main' && inputs.action == 'deploy' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       CF08_DEPLOY_JOB: '1'
       CF08_PREPARE_PRODUCTION: '1'
@@ -58,6 +58,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      # The build leaves the type check out on GitHub's machines (scripts/next-build.mjs), so a type error stops the deploy here.
+      - run: npm run typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       - name: Build for Workers (pinned tooling and cookie patch)
         run: scripts/cf-build.sh
       - name: Check the Worker startup budget (local profile; Cloudflare's limit is 1 s)

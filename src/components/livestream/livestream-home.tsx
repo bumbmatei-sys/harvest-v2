@@ -61,7 +61,7 @@ export function LivestreamHome({ tenantId, communities, events }: { tenantId: st
 
   const room = (event: MinistryLiveEvent) => communities.some((item) => item.slug === event.communitySlug && item.controlRoom);
   const add = <PhoneRoundButton label={t("new")} onClick={start} data-live-new=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>;
-  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-live-home="">
+  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list" data-live-home="">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={add} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
@@ -93,7 +93,7 @@ export function LivestreamHome({ tenantId, communities, events }: { tenantId: st
       </li>)}</ul>
     </section>}
 
-    {events.length > 0 && again.length === 0 && <section aria-label={t("watchAgain")} data-live-no-past=""><EmptyState icon={Radio} illustration="emptyList" size="compact" headingLevel={2} title={t("pastEmpty")} /></section>}
+    {events.length > 0 && again.length === 0 && <section aria-label={t("watchAgain")} data-live-no-past=""><EmptyState icon={Radio} illustration="emptyLive" size="compact" headingLevel={2} title={t("pastEmpty")} /></section>}
 
     {again.length > 0 && <section aria-labelledby="live-again" className="flex flex-col gap-2">
       <h2 id="live-again" className="px-1 text-sm font-semibold">{t("watchAgain")}</h2>
@@ -110,7 +110,7 @@ export function LivestreamHome({ tenantId, communities, events }: { tenantId: st
     </section>}
 
     {events.length === 0 && <div className="flex flex-col items-center gap-3" data-live-empty="">
-      <EmptyState icon={Radio} illustration="emptyList" headingLevel={2} title={t("empty")} />
+      <EmptyState icon={Radio} illustration="emptyLive" headingLevel={2} title={t("empty")} />
       <Button type="button" data-round="" className={builderMainButton + " max-w-xs"} onClick={start}>{t("new")}</Button>
     </div>}
 

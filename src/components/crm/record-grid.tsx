@@ -150,6 +150,8 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
   const rowHeight = density === "compact" ? "h-9" : "h-12";
   // Phone list pages (prototype, founder 3 Dec 2026): plain rows with an avatar or icon, the name, a caption line and a chevron; the grid card is hidden.
   // People rows (founder, 4 Dec 2026) end with the viewer's star toggle beside the link instead of the chevron; the desktop table has it by the name.
+  // A row action kept in a cell (remove from this list) stays reachable on the phone, at the end of the row.
+  const rowAction = (row: GridRow) => writable ? Object.values(row.cells).find((cell) => cell.action)?.action : undefined;
   const phoneRows = <ul aria-label={label} data-phone-rows className="hidden phone-list:block">
     {rows.map((row) => <li key={row.id} className="flex items-center gap-1 border-b last:border-b-0">
       {selection?.selecting ? <label className="flex min-h-16 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 [[data-unified-phone]_&]:min-h-14 [[data-unified-phone]_&]:py-2">
@@ -162,7 +164,8 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span>{(row.caption ?? row.secondary) && <span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span>}</span>
         {row.starred === undefined && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
       </Link>
-      {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} />}</>}</li>)}
+      {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} />}
+      {rowAction(row) && <Button type="button" variant="ghost" size="icon" disabled={busy} aria-label={rowAction(row)!.label} title={rowAction(row)!.label} onClick={() => void runAction(rowAction(row)!)} className="size-11 shrink-0"><UserMinus aria-hidden="true" /></Button>}</>}</li>)}
   </ul>;
   // The list card (ListPage) frames the grid: on desktop this is the table only, with its own container for the column rules.
   return <>{phoneRows}<div ref={cardRef} className="@container min-w-0 phone-list:hidden">

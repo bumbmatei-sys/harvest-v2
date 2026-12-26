@@ -25,7 +25,7 @@ export function WaitingList({ tenantId, rows, kind, tabs }: { tenantId: string; 
   // A team invitation is told by the role it offers; every other row by what was asked.
   const about = (row: { kind: WaitingKind; about: string }) => row.kind === "team" && row.about ? t(`roles.${row.about}` as never) : row.about;
   const shown = wanted ? rows.filter((row) => `${row.name ?? t("unnamed")} ${about(row)}`.toLocaleLowerCase().includes(wanted)) : rows;
-  return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="">
+  return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={<PhoneRoundButton label={t("filter")} onClick={() => setMenu(true)} data-waiting-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <h1 className="text-2xl font-bold tracking-tight max-lg:hidden">{t("title")}</h1>
     <div className="flex flex-wrap items-center gap-2 max-lg:hidden">
@@ -43,7 +43,7 @@ export function WaitingList({ tenantId, rows, kind, tabs }: { tenantId: string; 
         <Badge variant="secondary" className="shrink-0 lg:w-24 lg:justify-center">{t(`kinds.${row.kind}`)}</Badge>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground max-lg:hidden" />
       </Link></li>)}</ul>
-      : <EmptyState icon={Hourglass} title={wanted ? t("noMatch") : kind ? t("emptyKind") : t("empty")}
+      : <EmptyState illustration={wanted || kind ? undefined : "emptyWaiting"} icon={Hourglass} title={wanted ? t("noMatch") : kind ? t("emptyKind") : t("empty")}
         action={kind && !wanted ? <Button asChild variant="outline" size="responsive"><Link href={base}>{t("showAll")}</Link></Button> : undefined} />}
     <PhoneSheet open={menu} onOpenChange={setMenu}>
       {menu && <PhoneSheetContent fit title={t("title")} closeLabel={common("phoneBack")} data-waiting-filters="">

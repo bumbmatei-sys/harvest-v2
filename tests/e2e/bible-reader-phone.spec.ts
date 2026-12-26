@@ -218,6 +218,10 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await scheme(page, "light");
   const swatches = sheet.locator("[data-reading-swatch]");
   await expect(swatches).toHaveCount(8);
+  // One row of page colours, each a full tap target.
+  const boxes = await Promise.all((await swatches.all()).map(async (swatch) => (await swatch.boundingBox())!));
+  expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
+  for (const box of boxes) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   const colours: Record<string, string> = { white: "rgb(255, 255, 255)", cream: "rgb(248, 243, 234)", grey: "rgb(236, 238, 239)", sepia: "rgb(244, 234, 213)", dark: "rgb(43, 45, 47)", navy: "rgb(28, 42, 62)", black: "rgb(0, 0, 0)" };
   for (const [theme, colour] of Object.entries(colours)) {
     await sheet.locator(`[data-reading-swatch="${theme}"]`).click();

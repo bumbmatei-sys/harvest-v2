@@ -1,4 +1,4 @@
-import { checkInApplied, checkInConflict, checkInList, checkInRejected, passResponse, type CheckInList, type CheckInPass, type CheckInRequest, type SendOutcome } from "./contract";
+import { checkInApplied, checkInConflict, checkInList, checkInRecord, checkInRejected, passResponse, type CheckInList, type CheckInPass, type CheckInRecord, type CheckInRequest, type SendOutcome } from "./contract";
 
 export const checkInBase = (tenantId: string, eventId: string) => `/api/workspaces/${encodeURIComponent(tenantId)}/events/${encodeURIComponent(eventId)}`;
 
@@ -60,4 +60,13 @@ export async function getCheckInPass(tenantId: string, eventId: string, run: Fet
 /** A failure worth retrying later with the same id: no connection, a timeout or a server error (never a 4xx answer). */
 export function retryable(outcome: SendOutcome) {
   return outcome.kind === "offline" || (outcome.kind === "failed" && (outcome.status >= 500 || outcome.status === 408 || outcome.status === 429));
+}
+
+/** Marks someone who did not say they were coming as going; the fresh record comes back. Null when nothing was saved. */
+export async function sendGoing(tenantId: string, eventId: string, userId: string, run: Fetch = fetch): Promise<CheckInRecord | null> {
+  try {
+    const response = await run(`${checkInBase(tenantId, eventId)}/check-ins/going`, { ...noStore, method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ userId }) });
+    const parsed = response.ok ? checkInRecord.safeParse((await json(response) as { record?: unknown } | null)?.record) : null;
+    return parsed?.success ? parsed.data : null;
+  } catch { return null; }
 }

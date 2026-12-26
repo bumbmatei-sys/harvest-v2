@@ -82,13 +82,6 @@
 .ob .ob-small.ob-ok { color: var(--category-green-ink); }
 .ob .ob-small.ob-warn { color: var(--category-amber-ink); }
 .ob-alert { color: var(--destructive) !important; font-size: .875rem; }
-.ob-code { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-.ob-code > span { display: grid; place-items: center; height: 60px; font-size: 1.5rem; font-weight: 700; background: var(--card); border: 2px solid transparent; border-radius: 15px; box-shadow: var(--shadow-soft); }
-.ob-code > span[data-current] { border-color: var(--primary); }
-.ob-code > span[data-invalid] { border-color: var(--destructive); }
-.ob .ob-code input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .001; font-size: 16px; }
-.ob-code:focus-within > span[data-current] { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ob-links { display: flex; justify-content: space-between; flex-wrap: wrap; }
 .ob-avatar { display: grid; place-items: center; align-self: center; width: 104px; height: 104px; margin: 6px 0; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 2.2rem; font-weight: 700; position: relative; }
 .ob-logo { border-radius: 28px; cursor: pointer; }
 .ob-logo > span:not(.ob-camera) > svg { width: 44px; height: 44px; }
@@ -169,6 +162,7 @@
 .ob-ticks { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: .9375rem; }
 .ob-ticks li { display: flex; gap: 10px; align-items: flex-start; }
 .ob-ticks li svg { width: 17px; height: 17px; color: var(--primary); flex: none; margin-top: 3px; }
+.ob-ticks li[data-soon], .ob-ticks li[data-soon] svg { color: var(--muted-foreground); }
 .ob-ask { display: contents; }
 .ob-pair { display: flex; flex-direction: column; gap: 12px; }
 /* Computer: the phone on the left, whole, and the step beside it. */

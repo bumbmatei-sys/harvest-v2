@@ -43,7 +43,8 @@ export function MyRegistrationScreen({ event, person, changeHref }: { event: MyE
   return <main id="main-content" className="mx-auto min-h-dvh max-w-[520px] bg-background pb-10" data-registration="">
     <div className="phone-header-curve phone-header-pin mb-3" data-registration-state=""><PhoneDetailHeader title={event.title} subtitle={state} backLabel={t("back")} onBack={() => router.push("/account/events")} /></div>
     <div className="space-y-3 px-4">
-      {cancelled && event.cancelMessage && <div className="rounded-[18px] bg-foreground/[0.05] px-4 py-3"><p className="text-sm whitespace-pre-line break-words" data-cancel-message="">{event.cancelMessage}</p></div>}
+      {cancelled && event.cancelMessage && <div className="rounded-[18px] bg-foreground/[0.05] px-4 py-3" data-cancel-message=""><p className="text-sm whitespace-pre-line break-words">{event.cancelMessage}</p>
+        {event.hostName && <p className="mt-1 text-xs text-muted-foreground" data-cancel-from="">{t("from", { name: event.hostName })}</p>}</div>}
       {event.passPath && <Card className="items-center gap-2 px-4 py-5 text-center shadow-soft" data-registration-code="">
         {code.token ? <PassCode token={code.token} label={t("passQr", { title: event.title })} /> : code.failed ? <p role="alert" className="text-sm text-muted-foreground">{t("passFailed")}</p> : <Skeleton className="aspect-square w-full max-w-56" />}
         <p className="text-base font-semibold">{t("atDoor")}</p><p className="text-sm text-muted-foreground">{person}</p>

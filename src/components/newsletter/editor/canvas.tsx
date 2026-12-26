@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useTranslations } from "next-intl";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { Bold, GripVertical, ImagePlus, Italic, Link as LinkIcon, Trash2, Type } from "lucide-react";
+import { Bold, CalendarDays, GripVertical, ImagePlus, Italic, Link as LinkIcon, Trash2, Type } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -15,10 +15,11 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { publicFilePath } from "@/lib/files";
-import { defaultBrand, fontStacks, httpsUrl, radiusPx, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
-import { heroPanel, onColor, readable, tint } from "@/lib/email/render";
+import { defaultBrand, fontStacks, httpsUrl, radiusPx, type ArtId, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
+import { buttonFill, deep, networkOf, onColor, readable, tint } from "@/lib/email/render";
 import { emailColors } from "@/lib/email/email-theme-registry";
 import { safeHref, type RichDoc } from "@/lib/rich-text";
+import { rowColours, rowIconFiles } from "@/lib/email/rows";
 import { cn } from "@/lib/utils";
 
 const InlineText = dynamic(() => import("@/components/newsletter/editor/inline-text"), { ssr: false });
@@ -112,65 +113,119 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const ids = doc.blocks.map((block) => block.id);
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onReorder(ids.indexOf(String(active.id)), ids.indexOf(String(over.id))); };
   const merge = useCallback((value: string) => value.replace(/\{\{(firstName|ministryName)\}\}/g, (_, key) => key === "firstName" ? firstName : ministryName), [firstName, ministryName]);
+  const canvasColour = /^#[0-9a-f]{6}$/i.test(brand.canvas) && brand.canvas.toLowerCase() !== emailColors.formerCanvas ? brand.canvas : emailColors.defaultCanvas;
   const primary = /^#[0-9a-f]{6}$/i.test(brand.primary) ? brand.primary : emailColors.defaultPrimary;
-  const accent = /^#[0-9a-f]{6}$/i.test(brand.accent) ? brand.accent : emailColors.defaultAccent;
   const quiet = { color: emailColors.muted };
-  const button = (label: string, key: string, id: string, centered = false, panel?: ReturnType<typeof heroPanel>) => <div className={cn("mt-2 mb-4", centered && "flex justify-center")}>
-    <span data-email-button="" className="inline-block min-w-40 border-2 px-6 py-3 text-center text-base font-semibold" style={{ borderColor: panel?.button ?? primary, borderRadius: radiusPx[brand.buttonRadius],
-      background: panel ? panel.button : brand.buttonStyle === "solid" ? primary : "transparent", color: panel ? panel.buttonInk : brand.buttonStyle === "solid" ? onColor(primary) : readable(primary, emailColors.white) }}>
+  const fill = buttonFill(primary), soft = tint(primary, 0.88);
+  // The drawn button (the sent email's measures at phone width): full width, round, in the ministry's colour.
+  const button = (label: string, key: string, id: string) => <div className="flex justify-center">
+    <span data-email-button="" className="flex min-h-[54px] w-full items-center justify-center border-2 px-6 text-[17px] font-semibold sm:w-[260px]" style={{ borderColor: fill, borderRadius: radiusPx[brand.buttonRadius],
+      background: brand.buttonStyle === "solid" ? fill : "transparent", color: brand.buttonStyle === "solid" ? onColor(fill) : readable(primary, emailColors.white) }}>
       <Field label={rich("buttonLabel")} max={60} value={label} onChange={(value) => onPatch(id, { [key]: value }, `${id}-${key}`)} className="text-center [field-sizing:content]" /></span></div>;
 
   function body(block: EmailBlock): ReactNode {
     const set = (key: string) => (value: string) => onPatch(block.id, { [key]: value }, `${block.id}-${key}`);
     const field = (key: string, label: string, max: number, className?: string) => <Field label={label} max={max} value={String((block as unknown as Record<string, unknown>)[key] ?? "")} onChange={set(key)} className={className} />;
+    /** One field of one row of a list part. */
+    const cell = (index: number, key: string, label: string, max: number, className?: string) => { const items = (block as { items: Record<string, unknown>[] }).items;
+      return <Field label={label} max={max} value={String(items[index]?.[key] ?? "")} onChange={(value) => onPatch(block.id, { items: items.map((item, i) => i === index ? { ...item, [key]: value } : item) }, `${block.id}-${index}-${key}`)} className={className} />; };
+    const picture = (url: string, fileId: string | undefined, art: ArtId | undefined, alt: string, className: string) => {
+      const src = fileId ? publicFilePath(tenantId, fileId) : httpsUrl(url) ?? (!url && art ? `/email/${art}.jpg` : null);
+      return <button type="button" onClick={() => onPicture(block.id)} data-canvas-picture="" aria-label={t("addPicture")} className={cn("block w-full overflow-hidden outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", !src && "grid place-items-center text-sm", className)} style={src ? undefined : { background: tint(emailColors.ink, 0.94), color: emailColors.muted }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- the email's own picture, shown as the reader gets it */}
+        {src ? <img src={src} alt={alt} className="block size-full object-cover" /> : <ImagePlus aria-hidden="true" className="size-5" />}</button>;
+    };
+    const card = (children: ReactNode, className?: string) => <div className={cn("overflow-hidden rounded-[22px] shadow-soft", className)} style={{ background: emailColors.white }}>{children}</div>;
+    const rule = (inset: string) => <span aria-hidden="true" className={cn("absolute top-0 right-4 border-t", inset)} style={{ borderColor: emailColors.line }} />;
+    const dayTile = (value: ReactNode) => <span className="flex h-[52px] w-12 shrink-0 flex-col items-center justify-center rounded-[14px] text-center text-[13px] leading-tight font-bold uppercase" style={{ background: emailColors.day, color: emailColors.white }}>{value}</span>;
+    const person = (name: string, role: string, onSoft: boolean, nameKey: string, roleKey: string) => <div className="flex items-center gap-3">
+      <span aria-hidden="true" className="grid size-[46px] shrink-0 place-items-center rounded-full text-[15px] font-semibold" style={{ background: onSoft ? emailColors.white : soft, color: readable(primary, onSoft ? emailColors.white : soft) }}>{merge(name).split(/\s+/).filter(Boolean).map((word) => word[0]).join("").slice(0, 2).toUpperCase()}</span>
+      <span className="min-w-0 flex-1">{field(nameKey, rich("name"), 120, "text-[16.5px] leading-[21px] font-semibold")}<span className="block" style={quiet}>{field(roleKey, rich("role"), 80, "text-[14.5px] leading-5")}</span></span></div>;
     switch (block.type) {
-      case "header": return <div className={cn("flex items-center gap-3 pb-1", block.align === "center" && "justify-center")}>
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold" style={{ background: primary, color: onColor(primary) }}>{ministryName.split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase()}</span>
-        {field("title", ministryName, 120, "max-w-80 font-semibold")}</div>;
+      case "header": return <div className={cn("flex items-center gap-[11px] px-1 py-1", block.align === "center" && "justify-center")}>
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full text-[13px] font-bold" style={{ background: deep(primary), color: emailColors.white }}>{ministryName.split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase()}</span>
+        {field("title", ministryName, 120, "max-w-80 text-base font-semibold")}</div>;
       case "hero": {
-        const words = <>{field("heading", rich("heading"), 160, "mb-2 text-[26px] leading-8 font-bold tracking-tight")}{field("text", rich("text"), 600, "mb-2 leading-7")}</>;
-        if (block.fileId || httpsUrl(block.imageUrl)) return <div>
-          <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="mb-4" />{words}{button(block.buttonLabel, "buttonLabel", block.id)}</div>;
-        const panel = heroPanel(primary, accent);
-        return <div className="relative rounded-lg px-5 pt-8 pb-2" style={{ background: panel.background, color: panel.ink }} data-hero-panel="">
-          <button type="button" onClick={() => onPicture(block.id)} data-canvas-picture="" aria-label={t("addPicture")} className="absolute end-1 top-1 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><ImagePlus aria-hidden="true" className="size-5" /></button>
-          <div aria-hidden="true" className="mb-5 h-[3px] w-11" style={{ background: panel.accent }} />{words}{button(block.buttonLabel, "buttonLabel", block.id, false, panel)}</div>;
+        const open = block.style === "open", centre = block.align === "center";
+        const words = <>
+          {block.kicker !== undefined && <span className={cn("mb-2 block text-base font-semibold", centre && "text-center")} style={{ color: readable(primary, emailColors.white) }}>{field("kicker", rich("kicker"), 60, centre ? "text-center" : undefined)}</span>}
+          {field("heading", rich("heading"), 160, cn("font-bold tracking-[-0.038em]", open ? "text-[40px] leading-[44px]" : "mb-3 text-[33px] leading-9", centre && "text-center"))}
+          <span className="block" style={open ? undefined : quiet}>{field("text", rich("text"), 600, cn(open ? "pt-4 text-[21px] leading-[30px]" : "text-[17px] leading-[26px]", centre && "text-center"))}</span>
+          {(block.buttonLabel || block.buttonUrl) && <div className="pt-[22px]">{button(block.buttonLabel, "buttonLabel", block.id)}</div>}</>;
+        const art = picture(block.imageUrl, block.fileId, block.art, block.alt, open ? "h-[330px] rounded-[26px]" : centre ? "h-[270px]" : "h-[226px]");
+        if (open) return <div>{art}<div className="px-1.5 pt-6">{words}</div></div>;
+        return card(<>{art}<div className="px-[22px] pt-6 pb-[26px]" style={{ background: emailColors.white }} data-hero-panel="">{words}</div></>);
       }
-      case "text": return <div className="relative">
+      case "text": return <div className="relative px-1.5">
         {/* A hint on the screen only: it is never stored or sent. */}
-        {!block.doc.content.some((node) => "content" in node && node.content?.length) && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={quiet} data-text-hint="">{t("writeHere")}</span>}
+        {!block.doc.content.some((node) => "content" in node && node.content?.length) && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 px-1.5" style={quiet} data-text-hint="">{t("writeHere")}</span>}
         {selected === block.id && !disabled
           ? <InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
-          : <div className="relative min-h-6"><RichTextView doc={merged(block.doc, merge)} />
+          : <div className="relative min-h-6 text-[17px] leading-[26px]"><RichTextView doc={merged(block.doc, merge)} />
             {/* A new newsletter's greeting with nothing under it yet: the hint shows where to write. */}
             {!disabled && greetingOnly(block.doc) && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 text-[15px] leading-relaxed" style={quiet} data-news-hint="">{t("writeNews")}</span>}</div>}
       </div>;
-      case "imageText": return <div className={cn("flex flex-col gap-4 sm:flex-row", block.side === "right" && "sm:flex-row-reverse")}>
-        <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="sm:w-2/5" />
-        <div className="min-w-0 flex-1">{field("heading", rich("heading"), 160, "mb-2 text-lg font-bold")}{field("text", rich("text"), 800, "leading-7")}</div></div>;
-      case "columns": return <div className="grid gap-4 sm:grid-cols-2">
-        <div>{field("leftHeading", rich("leftHeading"), 100, "mb-2 text-lg font-bold")}{field("leftText", rich("leftText"), 500, "text-[15px] leading-6")}</div>
-        <div>{field("rightHeading", rich("rightHeading"), 100, "mb-2 text-lg font-bold")}{field("rightText", rich("rightText"), 500, "text-[15px] leading-6")}</div></div>;
-      case "quote": return <div className="rounded-xl p-5" style={{ background: tint(accent, 0.86) }}>{field("text", rich("text"), 600, "text-xl leading-8 italic")}{field("cite", rich("cite"), 120, "mt-2 text-xs tracking-wide uppercase")}</div>;
-      case "event": return <div className="rounded-2xl p-4" style={{ background: tint(primary, 0.9) }}>{field("title", rich("title"), 160, "font-semibold")}
-        <div className="my-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">{field("date", rich("date"), 60, "w-auto")}{field("time", rich("time"), 60, "w-auto")}</div>
-        {field("location", rich("location"), 160, "text-sm")}{button(block.buttonLabel, "buttonLabel", block.id)}</div>;
-      case "giving": return <div className="rounded-xl p-6 text-center" style={{ background: tint(primary, 0.9) }}>{field("heading", rich("heading"), 160, "mb-2 text-center text-2xl font-semibold")}{field("text", rich("text"), 500, "mb-2 text-center leading-7")}{button(block.buttonLabel, "buttonLabel", block.id, true)}</div>;
-      case "video": return <div><Picture tenantId={tenantId} url={block.thumbnailUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} />{field("caption", rich("caption"), 200, "mt-2 text-sm")}</div>;
-      case "image": return <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} />;
-      case "social": return <button type="button" onClick={() => onOpenPart(block.id)} className="flex min-h-11 w-full flex-wrap justify-center gap-4 text-sm font-semibold underline">{block.links.map((link, index) => <span key={index}>{link.label || rich("addLink")}</span>)}</button>;
-      case "divider": return <hr className="my-2" style={{ borderColor: tint(emailColors.ink, 0.88) }} />;
+      case "signoff": return <div className="px-1.5">{person(block.name, block.role, false, "name", "role")}</div>;
+      case "title": return <div className="px-1 pt-3">{field("text", rich("heading"), 100, "text-[21px] leading-[27px] font-semibold tracking-[-0.025em]")}</div>;
+      case "events": case "facts": case "articles": return card(<>{block.items.map((item, index) => {
+        const src = item.front !== "picture" ? null : item.fileId ? publicFilePath(tenantId, item.fileId) : httpsUrl(item.imageUrl ?? "") ?? (item.art ? `/email/${item.art}.jpg` : null);
+        return <div key={index} className="relative flex items-center gap-3.5 px-4 py-[13px]">{index > 0 && rule(src ? "left-[122px]" : "left-[78px]")}
+          {item.front === "date" ? dayTile(cell(index, "day", rich("date"), 20, "text-center text-[13px] leading-tight font-bold uppercase"))
+            : item.front === "icon" ? <span aria-hidden="true" className="grid h-[52px] w-12 shrink-0 place-items-center rounded-[14px]" style={{ background: rowColours[item.color ?? "teal"] }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- the email's own icon on its tile */}
+              <img src={`/email/${rowIconFiles[item.icon ?? "check"]}`} alt="" className="size-6" /></span>
+            // eslint-disable-next-line @next/next/no-img-element -- the row's own small picture, shown as the reader gets it
+            : src ? <img src={src} alt={item.alt ?? ""} className="h-[76px] w-[92px] shrink-0 rounded-[14px] object-cover" /> : null}
+          <span className="min-w-0 flex-1">{cell(index, "title", rich("title"), 200, "text-[16.5px] leading-[21px] font-semibold")}<span className="block" style={quiet}>{cell(index, "detail", rich("detail"), 200, "text-[14.5px] leading-5")}</span></span></div>; })}</>);
+      case "event": return <div>{card(<div className="flex items-center gap-3.5 px-4 py-[13px]">
+        {dayTile(<span>{/\b([12]?\d|3[01])\b/.exec(block.date)?.[1] ?? <CalendarDays aria-hidden="true" className="size-5" />}</span>)}
+        <span className="min-w-0 flex-1">{field("title", rich("title"), 160, "text-[16.5px] leading-[21px] font-semibold")}<span className="flex flex-wrap gap-x-2 text-[14.5px] leading-5" style={quiet}>{field("date", rich("date"), 60, "w-auto")}{field("time", rich("time"), 60, "w-auto")}{field("location", rich("location"), 160, "w-auto")}</span></span></div>)}
+        {(block.buttonLabel || block.buttonUrl) && <div className="pt-3.5">{button(block.buttonLabel, "buttonLabel", block.id)}</div>}</div>;
+      case "verse": {
+        const own = block.fileId || block.imageUrl;
+        return <div>{own ? picture(block.imageUrl, block.fileId, undefined, block.alt, "mb-2 h-[226px] rounded-[22px]") : null}
+          <div className="relative flex min-h-[340px] flex-col justify-between rounded-[22px] bg-cover bg-center px-[26px] py-[30px]" style={{ backgroundColor: emailColors.verse, backgroundImage: own ? undefined : `url(/email/${block.art ?? "verse"}.jpg)`, color: emailColors.white }}>
+            {field("text", rich("text"), 200, "text-[35px] leading-[39px] font-semibold tracking-[-0.035em]")}{field("reference", rich("cite"), 80, "text-[15.5px] font-medium")}
+            {!own && <button type="button" onClick={() => onPicture(block.id)} data-canvas-picture="" aria-label={t("addPicture")} className="absolute end-1 bottom-1 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><ImagePlus aria-hidden="true" className="size-5" /></button>}</div></div>;
+      }
+      case "imageText": return card(<div className="flex items-center gap-3.5 px-4 py-[13px]">{picture(block.imageUrl, block.fileId, undefined, block.alt, "h-[76px] !w-[92px] shrink-0 rounded-[14px]")}
+        <span className="min-w-0 flex-1">{field("heading", rich("heading"), 160, "text-[16.5px] leading-[21px] font-semibold")}<span className="block" style={quiet}>{field("text", rich("text"), 800, "text-[14.5px] leading-5")}</span></span></div>);
+      case "columns": return <div className="flex flex-col gap-3 px-1">
+        <div>{field("leftHeading", rich("leftHeading"), 100, "mb-2 text-[21px] leading-[27px] font-semibold")}{field("leftText", rich("leftText"), 500, "text-[17px] leading-[26px]")}</div>
+        <div>{field("rightHeading", rich("rightHeading"), 100, "mb-2 text-[21px] leading-[27px] font-semibold")}{field("rightText", rich("rightText"), 500, "text-[17px] leading-[26px]")}</div></div>;
+      case "quote": return <div className="rounded-[22px] px-[22px] pt-[26px] pb-[22px]" style={{ background: soft }}>{field("text", rich("text"), 600, "mb-[18px] text-[23px] leading-[30px] font-medium tracking-[-0.022em]")}
+        {block.role ? person(block.cite, block.role, true, "cite", "role") : <span className="block" style={quiet}>{field("cite", rich("cite"), 120, "text-[15px]")}</span>}</div>;
+      case "giving": {
+        const goal = Number((block.goal ?? "").replace(/[^\d.]/g, "")) || 0, share = goal ? Math.min(100, Math.round((Number((block.raised ?? "").replace(/[^\d.]/g, "")) || 0) / goal * 100)) : 0;
+        return card(<div className="px-[22px] pt-6 pb-[26px]">{field("heading", rich("heading"), 160, "text-[21px] leading-[27px] font-bold tracking-[-0.025em]")}
+          {block.text && <span className="mt-2.5 block" style={quiet}>{field("text", rich("text"), 500, "text-[17px] leading-[26px]")}</span>}
+          {(block.goal ?? "") !== "" || (block.raised ?? "") !== "" ? <><div className="mt-4 mb-2.5 h-[9px] overflow-hidden rounded-full" style={{ background: emailColors.line }}><div className="h-full rounded-full" style={{ width: `${share}%`, background: fill }} /></div>
+            <div className="mb-[18px] flex flex-wrap items-baseline gap-1 text-base" style={quiet}>{field("raised", rich("raised"), 20, "w-auto font-semibold")}<span>{t("of")}</span>{field("goal", rich("goal"), 20, "w-auto")}</div></> : <div className="h-4" />}
+          {button(block.buttonLabel, "buttonLabel", block.id)}</div>);
+      }
+      case "photos": return <div className="grid grid-cols-2 gap-2">{block.items.map((item, index) => <div key={index} className={cn("relative", index === 0 && "col-span-2")}>
+        {picture(item.imageUrl, item.fileId, item.art, item.alt, index === 0 ? "h-[210px] rounded-[20px]" : "h-[140px] rounded-2xl")}
+        {index === block.items.length - 1 && index > 0 && block.more.trim() && <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center rounded-2xl text-2xl font-semibold" style={{ background: emailColors.dim, color: emailColors.white }}>{block.more}</span>}</div>)}</div>;
+      case "prayer": return card(<>{block.items.map((item, index) => <div key={index} className="relative px-[18px] py-[15px]">{index > 0 && rule("left-[18px] !right-[18px]")}
+        {cell(index, "title", rich("text"), 200, "text-[16.5px] leading-6")}</div>)}</>);
+      case "button": return button(block.label, "label", block.id);
+      case "video": return <div><Picture tenantId={tenantId} url={block.thumbnailUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="overflow-hidden rounded-[22px]" />{field("caption", rich("caption"), 200, "mt-2 px-1.5 text-sm")}</div>;
+      case "image": return <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="overflow-hidden rounded-[22px]" />;
+      case "social": return <button type="button" onClick={() => onOpenPart(block.id)} className="flex min-h-11 w-full flex-wrap justify-center gap-2.5 pt-3">{block.links.map((link, index) => <span key={index} className="grid size-11 place-items-center overflow-hidden rounded-full shadow-soft">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the email's own network icon */}
+        <img src={`/email/social-${link.url && httpsUrl(link.url) ? networkOf(httpsUrl(link.url)!) : ["instagram", "youtube", "facebook"].find((name) => link.label.toLowerCase() === name) ?? "web"}.png`} alt={link.label || rich("addLink")} className="size-11" /></span>)}</button>;
+      case "divider": return <hr className="my-2" style={{ borderColor: emailColors.line }} />;
       case "spacer": return <div className={cn(block.size === "small" ? "h-3" : block.size === "large" ? "h-12" : "h-7")} />;
-      case "footer": return <div className="text-sm" style={quiet}>{field("note", rich("note"), 300, "text-center whitespace-pre-line")}</div>;
+      case "footer": return <div className="px-1.5 text-[17px] leading-[26px]">{field("note", rich("note"), 300, "whitespace-pre-line")}</div>;
     }
   }
 
-  return <Tags value={names}><Merge value={merge}><div data-email-canvas="" className="relative overflow-hidden rounded-[20px] shadow-soft" style={{ fontFamily: fontStacks[brand.font], background: emailColors.white, color: emailColors.ink }} inert={disabled || undefined}>
+  return <Tags value={names}><Merge value={merge}><div data-email-canvas="" className="relative overflow-hidden rounded-[20px] shadow-soft" style={{ fontFamily: fontStacks[brand.font], background: canvasColour, color: emailColors.ink }} inert={disabled || undefined}>
     {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><Picture tenantId={tenantId} url={doc.cover.imageUrl} fileId={doc.cover.fileId} alt={doc.cover.alt} empty={t("addCover")} onTap={() => onPicture(COVER)} /></div>
       : !disabled && <button type="button" onClick={() => onPicture(COVER)} data-add-cover="" className="flex min-h-11 w-full items-center justify-center gap-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" style={{ background: tint(emailColors.ink, 0.96), color: emailColors.muted }}>
         <ImagePlus aria-hidden="true" className="size-4" />{t("addCover")}</button>}
     <DndContext id="email-parts" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}><SortableContext items={ids} strategy={verticalListSortingStrategy}>
-    <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col gap-1 p-3 sm:p-4">
+    <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col gap-1 p-2 sm:p-4">
       {doc.blocks.map((block) => { const chosen = selected === block.id;
         return <Part key={block.id} id={block.id} hold={!grip && !disabled} chosen={chosen} gripLabel={t("drag", { label: types(block.type) })} data-block-type={block.type} data-chosen={chosen || undefined} aria-label={types(block.type)}
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}

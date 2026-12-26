@@ -58,7 +58,9 @@ test("desktop polish: store, events, audience, forms and connect at 1280", async
   await noSideways();
 
   await page.goto(`${root}/products/new/course`);
-  await expect(page.getByRole("button", { name: /Access/ }).filter({ visible: true }).first()).toContainText("Not started");
+  // A new course is the builder with nothing done yet.
+  await expect(page.locator("[data-course-builder]")).toBeVisible();
+  await expect(page.locator("[data-builder-block]")).toHaveCount(0);
   await expect(ticked).toHaveCount(0);
 
   await page.goto(`${root}/newsletter/audience`);
