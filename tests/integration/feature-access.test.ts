@@ -180,7 +180,10 @@ it("the member-only read policies and every role test are area-aware; no policy 
   for (const key of ["campaign_response_links.campaign_response_links_read", "campaign_response_link_codes.campaign_response_link_codes_read", "catalog_items.catalog_metadata", "doc_templates.docs_template_read", "forms.forms_read", "form_versions.form_versions_read"]) {
     expect(pol.find((p) => `${p.tablename}.${p.policyname}` === key)?.t, key).toContain("access_role");
   }
-  const raw = pol.filter((p) => /role_id/.test(p.t.replace(/access_role\([^)]*\)/g, ""))).map((p) => `${p.tablename}.${p.policyname}`).sort();
+  // docs_role (0417) is access_role with one stricter case for private docs, so a role handed to it is tested the same way.
+  expect((await f.admin.query("select prosrc from pg_proc where proname = 'docs_role'")).rows[0].prosrc).toMatch(/public\.access_role\(p_tenant, p_user, 'office'/);
+  const inCall = /docs_role\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g;
+  const raw = pol.filter((p) => /role_id/.test(p.t.replace(/access_role\([^)]*\)/g, "").replace(inCall, ""))).map((p) => `${p.tablename}.${p.policyname}`).sort();
   // campaign_invitations_definer_join (0110) only pins the joining row's role to the inert campaign_guest inside the invitation definer; it tests no actor.
   expect(raw).toEqual([
     "contact_consents.crm_visibility", "contact_first_sources.crm_source_visibility", "contact_form_sources.crm_source_visibility",

@@ -32,6 +32,7 @@ import { resumeSteps, type Resume, type WishPlan } from "@/lib/onboarding-store"
 import { StepPicture, type Picture } from "./step-picture";
 import { goalTiles, tileIcon, typeTiles, type ArtIcon } from "./art";
 import "./onboarding.css";
+import { initials } from "@/lib/initials";
 
 type Props = {
   /** `welcome` for a visitor; `profile` for someone already signed in who has not finished their profile. */
@@ -82,7 +83,6 @@ const ministryAnswers: readonly Step[] = ["type", "goal", "name", "plan"];
 const isResumeStep = (step: Step): step is Resume["step"] => (resumeSteps as readonly string[]).includes(step);
 /** Evangelist and missionary share one stored type; it resumes as the evangelist card. */
 const typeOfAudience = (audience: Resume["audience"]) => typeIds.find((id) => audience !== null && typeAudience[id] === audience) ?? null;
-const initials = (value: string) => value.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? "").join("");
 
 export function FirstRun({ start, userId, email: knownEmail = "", name: knownName = "", home = personalHomePath, returnTo, resume }: Props) {
   const t = useTranslations("Onboarding"), request = useRequest(), limit = useSignInLimit();

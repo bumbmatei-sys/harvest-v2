@@ -3,28 +3,20 @@ import type { Database } from "../db/client";
 import { campaigns, communities, contacts, crmTasks, taskProjects, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { dayKey } from "../lib/event-view";
-import { can, type Permission } from "../lib/permissions";
+import type { Permission } from "../lib/permissions";
 import { timeZoneOrDefault, zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
 import { communitiesEnabled } from "./communities-mode";
 import { communityPictureSrc } from "./community-pictures";
 import { listNotifications } from "./crm-tasks";
 import { eventsEnabled, listEvents } from "./events";
 import { upcomingRange } from "./event-page";
-import { canAccessFeature, featureAccessFor } from "./feature-access";
+import { mayRead } from "./may-read";
 import { fundraisingEnabled } from "./fundraising";
 import { withTenant } from "./tenancy";
 import { givingLedgerOnce } from "./giving-ledger-once";
 import { churchDirectoryListingEnabled, readChurchListing } from "./church-directory";
 
-/**
- * Whether the member (role token `access`) may read with `permission` in `tenant`: the capability, plus a collaborator's area grant at the level
- * the tenant transaction itself demands (`featureAccessFor`, as in `withTenant`), so a block shows exactly when the module's own page opens.
- */
-export function mayRead(tenant: string, access: string, permission: Permission) {
-  if (!can(access, permission)) return false;
-  const feature = featureAccessFor(permission);
-  return !feature || canAccessFeature(tenant, { tenantId: tenant, access }, feature.key, feature.level);
-}
+export { mayRead };
 
 /** Switches the overview reads: module activation flags that also hide the module's own pages. */
 export type OverviewSwitches = { communities: boolean; events: boolean; giving: boolean };

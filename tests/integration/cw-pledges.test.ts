@@ -69,7 +69,7 @@ describe("fundraising campaigns", () => {
     const shown = await campaignFundraising(f.db, "p-owner", tenantA, budgetCampaign);
     expect(shown.fundraising?.id).toBe(fromBudget.id);
     expect(shown.fundraising?.totals).toEqual({ raisedCents: "0", giftCount: 0, pledgedCents: "0", pledgeCount: 0 });
-    expect(await campaignFundraising(f.db, "p-owner", tenantA, outreach)).toEqual({ fundraising: null, defaults: null });
+    expect(await campaignFundraising(f.db, "p-owner", tenantA, outreach)).toEqual({ fundraising: null, projectRaisedCents: null, defaults: null });
   });
 
   it("follows draft, open, closed, archived with versions, no reopening, and audits without amounts", async () => {

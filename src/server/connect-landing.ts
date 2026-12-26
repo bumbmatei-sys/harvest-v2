@@ -71,6 +71,13 @@ export async function resolvePublishedLanding(db: Database, kind: "qr" | "short"
     return { locale: row.locale, title: row.public_title, definition: parsed ? definition as LandingDefinition : undefined, ...(community ? { community } : {}) };
   } catch { console.error("connect_landing_resolve_failed"); return undefined; }
 }
+/** The ministry a live code belongs to: its name and its published page's handle. None for a closing or suspended ministry. */
+export async function resolveLandingMinistry(db: Database, kind: "qr" | "short", code: string): Promise<{ name: string; handle: string | null } | undefined> {
+  try {
+    const { rows } = await db.execute<{ found: { name: string; handle: string | null } | null }>(sql`select public.resolve_connect_landing_ministry(${kind},${code}) as found`);
+    return rows[0]?.found ?? undefined;
+  } catch { console.error("connect_landing_ministry_failed"); return undefined; }
+}
 /** C20: the recommended community of the current published snapshot, only while it is published, listed, the ministry's own and not suspended by Harvest. */
 async function resolveLandingCommunity(db: Database, kind: "qr" | "short", code: string): Promise<LandingCommunity | undefined> {
   const { rows } = await db.execute<{ community_slug: string; community_name: string; community_tagline: string | null }>(

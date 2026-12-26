@@ -26,6 +26,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMinistryToday } from "@/components/crm/ministry-time-zone";
+import { searchIncludes } from "@/lib/search-fold";
+
+import { firstCharacter } from "@/lib/initials";
 
 type Step = "church" | "details" | "consent" | "done";
 type Destinations = { items: ReferralDestination[] } | "unavailable" | "error" | null;
@@ -111,7 +114,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
           </DialogDescription>
         </DialogHeader>
 
-        {step === "church" && <Command shouldFilter className="-mx-2 w-auto">
+        {step === "church" && <Command shouldFilter filter={(value, search) => searchIncludes(value, search) ? 1 : 0} className="-mx-2 w-auto">
           <CommandInput placeholder={t("search")} aria-label={t("search")} className="max-lg:min-h-11" />
           <CommandList className="max-lg:max-h-none">
             {destinations === null ? <div className="flex justify-center py-6" aria-busy="true"><Spinner /></div>
@@ -124,7 +127,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
                         const chosen = selected?.tenantId === church.tenantId;
                         return <CommandItem key={church.tenantId} value={church.name} data-checked={chosen} aria-checked={chosen} disabled={busy}
                           className="min-h-11 lg:min-h-9" data-referral-church={church.name} onSelect={() => setSelected(chosen ? null : church)}>
-                          <Avatar aria-hidden="true"><AvatarFallback>{church.name[0]}</AvatarFallback></Avatar>
+                          <Avatar aria-hidden="true"><AvatarFallback>{firstCharacter(church.name)}</AvatarFallback></Avatar>
                           <div className="flex min-w-0 flex-1 flex-col"><span className="font-medium break-words">{church.name}</span></div>
                           <Check aria-hidden="true" className={cn("size-4 text-foreground", !chosen && "invisible")} />
                         </CommandItem>;

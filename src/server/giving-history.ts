@@ -37,7 +37,7 @@ export async function giftDonorSearch(tenant: string, q: string) {
   const address = q.includes("@") ? await identifierSearch(tenant, sql`c.id`, q) : undefined;
   return sql`id in (select g.id from public.giving_ledger_entries g ${giftAttribution}
     left join public.contacts c on c.tenant_id = g.tenant_id and c.id = ${giftContact} and c.erased_at is null
-    where g.tenant_id = ${tenant} and (coalesce(c.name, ${supporterName}) ilike ${like} ${address ? sql`or ${address}` : sql.empty()}))`;
+    where g.tenant_id = ${tenant} and (public.search_fold(coalesce(c.name, ${supporterName})) like public.search_fold(${like}) ${address ? sql`or ${address}` : sql.empty()}))`;
 }
 
 /** The giver of each of these entries, for a reader of donors: the contact's name (for a reader of contacts), else the name typed on the gift. */

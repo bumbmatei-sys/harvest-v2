@@ -6,6 +6,7 @@ import { dayKey } from "@/lib/event-view";
 import { useMoment, useReaderZone } from "@/components/reader-zone";
 import { Ava, Ic } from "@/components/communities/phone/ui";
 import { dmName, type DmConversation } from "@/lib/dm-view";
+import { searchIncludes } from "@/lib/search-fold";
 
 export function PhoneDmList({ chats, current, blockedIds, onSelect, canStart = false, support, children }: { chats: DmConversation[]; current?: string; blockedIds: ReadonlySet<string>; onSelect: (id: string) => void;
   /** Whether this person can start a conversation here; the empty list says which. */ canStart?: boolean;
@@ -13,7 +14,7 @@ export function PhoneDmList({ chats, current, blockedIds, onSelect, canStart = f
   const t = useTranslations("CommunityDm"), p = useTranslations("CommunityPhone.messages"), moment = useMoment(), readerZone = useReaderZone();
   const [query, setQuery] = useState("");
   const showSupport = !!support && (!query.trim() || support.title.toLowerCase().includes(query.trim().toLowerCase()));
-  const shown = chats.filter((chat) => dmName(chat, t("formerMember")).toLowerCase().includes(query.trim().toLowerCase()));
+  const shown = chats.filter((chat) => searchIncludes(dmName(chat, t("formerMember")), query));
   return <div className="cp cp-main min-h-0 flex-1 overflow-y-auto lg:hidden" style={{ minHeight: 0 }} data-phone-messages="">
     <div className="cp-between"><div><h1 className="cp-h1">{p("title")}</h1><p className="cp-p cp-sub">{p("subtitle")}</p></div>
 </div>

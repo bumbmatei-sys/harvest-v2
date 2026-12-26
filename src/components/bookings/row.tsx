@@ -5,6 +5,7 @@ import { ChevronRight, type LucideIcon } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
+import { initials } from "@/lib/initials";
 
 export const bookingCard = "overflow-hidden rounded-[20px] bg-card shadow-soft";
 /** The line between two rows stops short of the card's edges. */
@@ -38,5 +39,5 @@ const toneClass: Record<typeof tones[number], string> = {
 export function Initials({ name, className }: { name: string; className?: string }) {
   const tone = tones[[...name].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0) % tones.length];
   return <span aria-hidden="true" className={cn("flex size-11 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold", toneClass[tone], className)}>
-    {name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]?.toUpperCase() ?? "").join("")}</span>;
+    {initials(name)}</span>;
 }

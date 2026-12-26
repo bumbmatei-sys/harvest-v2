@@ -207,10 +207,9 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   }
   const guestField = <div className="grid gap-2"><Label htmlFor="event-guest-note">{events("cancelMessage")}</Label>
     <Textarea id="event-guest-note" maxLength={500} value={guestNote} onChange={(event) => setGuestNote(event.target.value)} /></div>;
-  async function listing(next: Partial<EventPublicPage>) {
+  async function listing(only: "listed" | "online" | "showLocation", on: boolean) {
     setPageBusy(true); setError("");
-    const { listed, online, showLocation } = { ...page, ...next };
-    const result = await request<EventPublicPage>(`${endpoint}/public-page`, { method: "PUT", body: { listed, online, showLocation } });
+    const result = await request<EventPublicPage>(`${endpoint}/public-page`, { method: "PUT", body: { only, on } });
     if (result.ok) setPage(result.data); else fail(result);
     setPageBusy(false);
   }
@@ -312,11 +311,11 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       <Field data-invalid={problems.includes("join") || undefined}><FieldLabel htmlFor="event-join">{events("fieldJoinLink")}</FieldLabel>
         <Input id="event-join" type="url" inputMode="url" value={fields.joinUrl} maxLength={2048} placeholder={events("joinPlaceholder")} disabled={cancelled} aria-invalid={problems.includes("join") || undefined} onChange={(event) => set("joinUrl", event.target.value)} />
         {problems.includes("join") && <FieldError>{events("invalidLink")}</FieldError>}</Field>
-      <Toggle id="event-online" label={events("publicOnline")} checked={page.online} disabled={!data || cancelled || pageBusy} onChange={(online) => void listing({ online })} />
-      <Toggle id="event-place-public" label={events("publicLocation")} checked={page.showLocation} disabled={!data || cancelled || pageBusy || page.online} onChange={(showLocation) => void listing({ showLocation })} />
+      <Toggle id="event-online" label={events("publicOnline")} checked={page.online} disabled={!data || cancelled || pageBusy} onChange={(on) => void listing("online", on)} />
+      <Toggle id="event-place-public" label={events("publicLocation")} checked={page.showLocation} disabled={!data || cancelled || pageBusy || page.online} onChange={(on) => void listing("showLocation", on)} />
     </> },
     who: { title: t("who"), body: <div className="grid gap-4" data-event-public-page="">
-      <Toggle id="event-listed" label={events("publicListed")} checked={page.listed} disabled={!data || cancelled || pageBusy} onChange={(listed) => void listing({ listed })} />
+      <Toggle id="event-listed" label={events("publicListed")} checked={page.listed} disabled={!data || cancelled || pageBusy} onChange={(on) => void listing("listed", on)} />
       <Field data-invalid={problems.includes("capacity") || undefined}><FieldLabel htmlFor="event-capacity">{events("fieldCapacity")}</FieldLabel>
         <Input id="event-capacity" inputMode="numeric" value={fields.capacity} placeholder={events("noLimit")} disabled={cancelled} aria-invalid={problems.includes("capacity") || undefined} onChange={(event) => set("capacity", event.target.value.replace(/\D/g, "").slice(0, 9))} />
         {problems.includes("capacity") && <FieldError>{events("invalidCapacity")}</FieldError>}</Field>

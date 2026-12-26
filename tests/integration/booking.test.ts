@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
-import { bookingOffer, bookingSlots, cancelByLink, confirmBooking, holdBooking, manageBooking, manageSlots, moveByLink } from "../../src/server/booking/public";
+import { bookingClosed, bookingOffer, bookingSlots, cancelByLink, confirmBooking, holdBooking, manageBooking, manageSlots, moveByLink } from "../../src/server/booking/public";
 import { claimBookingMails, settleBookingMail } from "../../src/server/booking/mail";
 import { sendBookingMails } from "../../src/server/booking/send";
 import { addressHash, signBooking } from "../../src/server/booking/link";
@@ -316,4 +316,15 @@ it("lets no guest offer or see meetings, and treats somebody lowered to guest li
   const stray = (await f.admin.query("insert into booking_kinds(tenant_id,host_user_id,name,minutes,place,address,directions,break_minutes,notice_hours,max_per_day,active) values($1,$2,'Stray',30,'in_person','','',0,0,4,true) returning id", [tenant, helper])).rows[0].id as string;
   expect(await names()).not.toContain("Helper Kim");
   expect((await f.db.execute<{ r: { outcome: string } }>(sql`select public.booking_hold(${stray}::uuid, ${at[2]}::timestamptz, 'UTC', 'n', 'h', 'e', null, null, gen_random_uuid(), 10, 'UTC', null) as r`)).rows[0].r).toEqual({ outcome: "not_available" });
+});
+
+it("closes with the ministry's other public forms on the Free plan, and lets a page opened before send for two hours", async () => {
+  await f.admin.query("insert into ministry_intake_grace(tenant_id,free_limit,started_at,ends_at,ended_at) values($1,0,now() - interval '31 days',now() - interval '1 day',now() - interval '1 hour')", [tenant]);
+  expect(await bookingClosed(f.db, handle)).toBe(false);
+  vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", "enforced");
+  try {
+    expect(await bookingClosed(f.db, handle)).toBe(true);
+    expect(await bookingClosed(f.db, handle, signBooking(Buffer.from(key, "hex"), "proof", handle, Date.now() - 2 * 3_600_000))).toBe(false);
+    expect(await bookingClosed(f.db, handle, proof())).toBe(true);
+  } finally { await f.admin.query("delete from ministry_intake_grace"); vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", ""); }
 });

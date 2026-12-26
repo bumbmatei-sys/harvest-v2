@@ -7,6 +7,7 @@ import { httpsUrl, type AvatarColor, type Row } from "./schema";
 import type { EmailKit, Part } from "./kit";
 import { emailButton, emailCard as card, emailRow as fullRow, emailTable as table, escapeHtml } from "./shell";
 import { rowIconFiles, rowTiles, type RowMarks } from "./rows";
+import { initials as nameInitials } from "../initials";
 
 export { buttonFill, buttonOn, contrast, deep, inkOn, onColor, readable, seen, shade, tint };
 export { networkOf } from "./parts/social";
@@ -64,7 +65,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const edit = (field: string) => context.editing ? ` data-edit="${escapeHtml(field)}"` : "";
   const p = (value: string, style: string, classes = "em-ink", field?: string) => value.trim() ? `<p class="${classes}"${field ? edit(field) : ""} style="${style}">${multiline(value)}</p>` : "";
   // The editor marks a merge tag's name with invisible characters; they are no one's initial.
-  const initials = (name: string) => name.replace(/[\u2061-\u2064]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
+  const initials = (name: string) => nameInitials(name.replace(/[\u2061-\u2064]/g, ""));
   const circle = (size: number, background: string, colour: string, words: string, classes = "") => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="${classes}" align="center" valign="middle" width="${size}" height="${size}" bgcolor="${background}" style="width:${size}px;height:${size}px;border-radius:${size / 2}px;background:${background};color:${colour};font-family:${font};font-size:${size > 40 ? 15 : 13}px;font-weight:700;text-align:center;white-space:nowrap;padding:0">${escapeHtml(words)}</td></tr></table>`;
 
   /** Outlook-safe button: a VML round rectangle for Outlook, a padded anchor everywhere else. */

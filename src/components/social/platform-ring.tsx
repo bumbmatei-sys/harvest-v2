@@ -12,8 +12,9 @@ import { PlatformLogo } from "@/components/social/platform-logo";
 import type { SocialPlatform } from "@/lib/social/platforms";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { cn } from "@/lib/utils";
+import { initials as nameInitials } from "@/lib/initials";
 
-const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => Array.from(word)[0]?.toUpperCase()).join("");
+const initialsOf = (name: string) => nameInitials(name);
 const toneStroke: Record<RingTone, string> = { ok: "stroke-primary", near: "stroke-warning", over: "stroke-destructive", unknown: "stroke-muted-foreground" };
 
 /** The ring alone (also used in rows that only display a platform). `count` is the shared per-platform counter result; nothing here counts. */

@@ -16,6 +16,7 @@ import { installSealedIdentifiers } from "./crm-identifiers";
 import { pgCode } from "./contacts";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { searchFold } from "../lib/search-fold";
 
 const missing = () => new AccessError(404, message("Errors.thisImportIsNotAvailable"));
 const stale = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { reason: "stale" });
@@ -159,7 +160,7 @@ async function personContext(tx: Transaction, tenantId: string, parsed: ReturnTy
     for (const row of await tx.select({ contactId: contactCompanyLinks.contactId, companyId: contactCompanyLinks.companyId }).from(contactCompanyLinks).where(and(eq(contactCompanyLinks.tenantId, tenantId), inArray(contactCompanyLinks.contactId, ids)))) records.get(row.contactId)?.companies.add(row.companyId);
   }
   const names = [...new Set(parsed.flatMap((row) => (row.ok && row.value.normalizedName.length >= DUPLICATE_MIN_LENGTH ? [row.value.normalizedName] : [])))];
-  const nameRows = names.length ? await tx.selectDistinct({ name: contacts.normalizedName }).from(contacts).where(and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt), inArray(contacts.normalizedName, names))) : [];
+  const nameRows = names.length ? await tx.selectDistinct({ name: sql<string>`public.search_fold(${contacts.normalizedName})` }).from(contacts).where(and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt), inArray(sql`public.search_fold(${contacts.normalizedName})`, names.map(searchFold)))) : [];
   const refs = parsed.flatMap((row) => (row.ok ? [companyReference(row.value.company)] : [])).filter((ref): ref is NonNullable<typeof ref> => !!ref);
   const domains = [...new Set(refs.flatMap((ref) => ("domain" in ref ? [ref.domain] : [])))], companyNames = [...new Set(refs.flatMap((ref) => ("name" in ref ? [ref.name] : [])))];
   const companyByDomain = new Map((domains.length ? await tx.select({ id: companies.id, domain: companies.domain }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(companies.domain, domains))) : []).map((row) => [row.domain!, row.id]));
@@ -178,7 +179,7 @@ function decidePerson(row: ReturnType<typeof parsePersonRow>, context: PersonCon
   }
   const matched = [...new Set(row.keys.map((key) => context.byKey.get(key)).filter((id): id is string => !!id))];
   if (matched.length > 1) return { action: "conflict", error: "matches_several_records" };
-  if (matched.length === 0) return { action: "create", companyId, warning: warning ?? (context.names.has(value.normalizedName) ? "possible_duplicate_name" : undefined) };
+  if (matched.length === 0) return { action: "create", companyId, warning: warning ?? (context.names.has(searchFold(value.normalizedName)) ? "possible_duplicate_name" : undefined) };
   const recordId = matched[0], record = context.records.get(recordId);
   if (onMatch === "skip" || !record) return { action: "skip", recordId, companyId, warning };
   const identifiers = (["email", "phone", "social"] as const).filter((kind) => value[kind] && !record.kinds.has(kind));
@@ -195,13 +196,13 @@ async function companyContext(tx: Transaction, tenantId: string, parsed: ReturnT
   const byDomain = new Map((domains.length ? await tx.select({ id: companies.id, domain: companies.domain, description: companies.description }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(companies.domain, domains))) : [])
     .map((row) => [row.domain!, { id: row.id, description: row.description }]));
   const names = [...new Set(parsed.flatMap((row) => (row.ok && row.value.normalizedName.length >= DUPLICATE_MIN_LENGTH ? [row.value.normalizedName] : [])))];
-  const nameRows = names.length ? await tx.selectDistinct({ name: companies.normalizedName }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(companies.normalizedName, names))) : [];
+  const nameRows = names.length ? await tx.selectDistinct({ name: sql<string>`public.search_fold(${companies.normalizedName})` }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(sql`public.search_fold(${companies.normalizedName})`, names.map(searchFold)))) : [];
   return { byDomain, names: new Set(nameRows.map((row) => row.name)) };
 }
 function decideCompany(row: ReturnType<typeof parseCompanyRow>, context: CompanyContext, onMatch: "skip" | "fill"): Decision {
   if (!row.ok) return { action: "error", error: row.error };
   const existing = row.value.domain ? context.byDomain.get(row.value.domain) : undefined;
-  if (!existing) return { action: "create", warning: context.names.has(row.value.normalizedName) ? "possible_duplicate_name" : undefined };
+  if (!existing) return { action: "create", warning: context.names.has(searchFold(row.value.normalizedName)) ? "possible_duplicate_name" : undefined };
   if (onMatch === "fill" && row.value.description && !existing.description) return { action: "update", recordId: existing.id, fill: { description: true } };
   return { action: "skip", recordId: existing.id };
 }

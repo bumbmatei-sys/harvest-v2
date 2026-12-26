@@ -79,6 +79,8 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   await page.keyboard.press("Enter");
   await expect(dialog.getByText("Nothing was saved: there is no yes from this person for Messages. Record their permission first.")).toBeVisible();
   await page.keyboard.press("Escape");
+  // Typed words are asked about before they go.
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
   await expect(page.getByRole("list", { name: "Timeline" }).getByText("asked about the youth trip")).toHaveCount(0);
 
   // Record the messaging opt-in from its own row: "Record permission" opens with that kind chosen.

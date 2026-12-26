@@ -62,3 +62,13 @@ BEGIN
     RAISE EXCEPTION 'private docs: unexpected body of docs_sharing_guard'; END IF;
   EXECUTE pg_catalog.replace(definition, anchor, 'public.docs_role(m.tenant_id, m.user_id, m.role_id, OLD.visibility)');
 END $$;
+--> statement-breakpoint
+-- The new owner-role flag is blanked with the others wherever a scope is cleared.
+DO $$ DECLARE item text; definition text; anchor constant text := quote_literal('app.access_target') || ',';
+BEGIN
+  FOREACH item IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_catalog.pg_get_functiondef(item::regprocedure);
+    IF length(definition) - length(replace(definition, anchor, '')) <> length(anchor) THEN RAISE EXCEPTION 'private docs: unexpected body of %', item; END IF;
+    EXECUTE pg_catalog.replace(definition, anchor, anchor || quote_literal('app.docs_visibility') || ',');
+  END LOOP;
+END $$;

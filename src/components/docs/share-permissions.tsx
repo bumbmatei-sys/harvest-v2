@@ -13,6 +13,7 @@ import { useDocsCall } from "@/components/docs/docs-api";
 import { shareRoles, type ShareRole } from "@/lib/docs";
 import type { Sharing } from "@/server/docs-sharing";
 import type { PageShareView } from "@/server/docs-page-shares";
+import { searchIncludes } from "@/lib/search-fold";
 
 type Access = "private" | ShareRole;
 type View = { shares: { userId: string; name: string; role: ShareRole }[]; people: { userId: string; name: string }[]; canManage: boolean; ownerId?: string; access?: Access };
@@ -39,7 +40,7 @@ export function SharePermissions({ tenantId, docId, pageId, scope, ownerName, on
   }
   const sharePath = scope === "doc" ? "/shares" : "";
   const manage = data?.canManage ?? false, needle = query.trim().toLowerCase();
-  const matches = data && needle && !chosen ? data.people.filter((p) => p.name.toLowerCase().includes(needle) && p.userId !== data.ownerId).slice(0, 6) : [];
+  const matches = data && needle && !chosen ? data.people.filter((p) => searchIncludes(p.name, needle) && p.userId !== data.ownerId).slice(0, 6) : [];
   const owner = data?.ownerId ? { name: ownerName } : undefined;
   const roleSelect = (value: ShareRole, change: (r: ShareRole) => void, label: string, small = false) => <Select value={value} onValueChange={(v) => change(v as ShareRole)}>
     <SelectTrigger size={small ? "sm" : "default"} aria-label={label} className="min-h-11 lg:min-h-9"><SelectValue /></SelectTrigger>

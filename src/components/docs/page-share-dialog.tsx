@@ -10,6 +10,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useDocsCall } from "@/components/docs/docs-api";
 import { shareRoles, type ShareRole } from "@/lib/docs";
 import type { PageShareView } from "@/server/docs-page-shares";
+import { searchIncludes } from "@/lib/search-fold";
 
 /** "Share this page": invite a member to this one page at view, comment or edit. They see no other page of the doc. */
 export function PageShareDialog({ open, onOpenChange, tenantId, docId, pageId }: { open: boolean; onOpenChange: (o: boolean) => void; tenantId: string; docId: string; pageId: string }) {
@@ -19,7 +20,7 @@ export function PageShareDialog({ open, onOpenChange, tenantId, docId, pageId }:
   useEffect(() => { if (!open) return; let live = true; call<PageShareView>("GET", `/pages/${pageId}/shares`).then((r) => { if (!live) return; if (r.ok) setData(r.data); else setError(r.error); }); return () => { live = false; }; }, [open, call, pageId]);
   async function act(method: string, path: string, body?: unknown) { setError(""); const r = await call(method, `/pages/${pageId}/shares${path}`, body); if (!r.ok) setError(r.error); else { setQuery(""); await load(); } }
   const manage = data?.canManage ?? false;
-  const matches = data && query.trim() ? data.people.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6) : [];
+  const matches = data && query.trim() ? data.people.filter((p) => searchIncludes(p.name, query)).slice(0, 6) : [];
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" aria-describedby={undefined} data-page-share-dialog>
     <DialogHeader><DialogTitle>{t("sharePage")}</DialogTitle></DialogHeader>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
