@@ -403,6 +403,7 @@
   "ministry_intake_tick": "intake-grace-community.test.ts",
   "ministry_payment_account_change": "ministry-payments.test.ts",
   "ministry_plan_count": "bio-first-get.test.ts via exists",
+  "ministry_plan_exempt": "owner-plan-exempt.test.ts",
   "ministry_plan_event_status": "crm08-webhooks.test.ts via operate",
   "ministry_public_cancelled_event": "events-guests.test.ts via cancelledPublicEvent",
   "ministry_public_event_ref": "events-guests.test.ts via publicEventLink",

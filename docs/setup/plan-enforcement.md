@@ -41,6 +41,13 @@ deletion and the data export. A downgrade leaves records over the cap readable; 
 `ministry_plans.staff_override = 'all_features'` makes every meter and feature unlimited for that ministry. It is set by an operator with database access
 (for example a staging or test ministry). No application route writes it, and the owner's plan change does not clear it.
 
+## Harvest's own ministries
+
+A ministry whose current owner is on the staff list with the role owner has no plan limits, and the storage safety limits do not apply to it (migration
+`0452_owner_plan_exempt`). The database decides it from the staff list and the ministry's membership; no address, setting or request value does. It ends when
+the role is lowered or taken away or the ministry changes owner. Admins and helpers on the staff list get nothing. The plan page says "No limits", as it does
+for the operator's override. Limits against misuse stay.
+
 ## Plan changes
 
 Owners change the plan (`plan:manage`, owner only); owners and admins read usage (`plan:read`). Each change writes a `ministry_plan_changes` row and an
