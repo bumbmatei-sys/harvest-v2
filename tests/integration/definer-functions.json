@@ -408,6 +408,7 @@
   "ministry_public_event_ref": "events-guests.test.ts via publicEventLink",
   "ministry_public_events": "ministry-closing-public.test.ts",
   "ministry_public_give_pages": "ai-usage-limits.test.ts via denied",
+  "ministry_public_giving": "public-give.test.ts via publicGiveData",
   "ministry_public_profile": "ministry-closing-public.test.ts",
   "ministry_set_closing": "ministry-closing.test.ts",
   "my_events": "my-events.test.ts",

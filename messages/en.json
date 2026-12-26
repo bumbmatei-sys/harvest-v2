@@ -19442,8 +19442,6 @@
     "share": "Share"
   },
   "Money": {
-    "raisedIn": "Raised in {currency}: {amount}",
-    "spentIn": "Spent in {currency}: {amount}",
     "title": {
       "finance": "Finance",
       "budget": "Project budget"

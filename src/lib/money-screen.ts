@@ -10,6 +10,8 @@ import { budgetCategories, type BudgetCategory } from "./campaign-budget";
 /** One row of a project's money: a gift or a gift reversal (signed positive or negative), or an expense (negative). */
 export type MoneyTransaction = {
   id: string; kind: "gift" | "reversal" | "expense";
+  /** The currency this row was recorded in; rows of different currencies are never added together. */
+  currency: string;
   /** Signed: money in is positive, spending negative. */
   amountCents: string;
   date: string;
@@ -25,7 +27,7 @@ export type MoneyTransaction = {
 export const moneyTransactionPage = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   transactions: z.array(z.object({
-    id: z.uuid(), kind: z.enum(["gift", "reversal", "expense"]), amountCents: z.string().regex(/^-?\d{1,19}$/), date: z.string(), name: z.string(), detail: z.string(),
+    id: z.uuid(), kind: z.enum(["gift", "reversal", "expense"]), currency: z.string().regex(/^[A-Z]{3}$/), amountCents: z.string().regex(/^-?\d{1,19}$/), date: z.string(), name: z.string(), detail: z.string(),
     reference: z.string().nullable(), payee: z.string().nullable(), version: z.number().int().nullable(), voidedAt: z.string().nullable(),
   })),
 });
@@ -89,4 +91,15 @@ export function wholeMoney(cents: string, currency: string | null, locale = "en"
   const digits = { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 };
   const text = new Intl.NumberFormat(locale, currency ? { style: "currency", currency, ...digits } : digits).format(Number(value < 0n ? -value : value) / 100);
   return value < 0n ? `\u2212${text}` : text;
+}
+
+export type CurrencyFigures = { currency: string | null; raisedCents: string | null; spentCents: string; plannedCents: string; remainingCents: string };
+/**
+ * A project's figures, one entry per currency, never added together. Its own currency stands first and is left out only when nothing at all is in it
+ * and another currency has something; a plan is always in the project's own currency.
+ */
+export function figuresByCurrency(own: CurrencyFigures, others: readonly { currency: string; raisedCents: string; spentCents: string }[]): CurrencyFigures[] {
+  const rest = others.map((other) => ({ currency: other.currency, raisedCents: other.raisedCents, spentCents: other.spentCents, plannedCents: "0", remainingCents: (-BigInt(other.spentCents)).toString() }));
+  const used = [own.raisedCents ?? "0", own.spentCents, own.plannedCents].some((cents) => BigInt(cents) !== 0n);
+  return used || !rest.length ? [own, ...rest] : rest;
 }

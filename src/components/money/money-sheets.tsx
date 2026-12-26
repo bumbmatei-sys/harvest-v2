@@ -122,8 +122,8 @@ export function PlanForm({ currency, planned, onSubmit }: { currency: string | n
 }
 
 /** A gift or expense in full, with Edit and Void for expenses (owners and admins only reach it), and the other view's link. */
-export function TransactionDetail({ row, projectName, currency, other, onEdit, onVoid, onOther }: {
-  row: MoneyTransaction; projectName: string; currency: string | null; other: string; onEdit: () => void; onVoid: () => void; onOther: () => void;
+export function TransactionDetail({ row, projectName, editable, other, onEdit, onVoid, onOther }: {
+  row: MoneyTransaction; projectName: string; /** An expense is edited only in the project's own currency; any can be voided. */ editable: boolean; other: string; onEdit: () => void; onVoid: () => void; onOther: () => void;
 }) {
   const t = useTranslations("Money"), format = useFormatter(), locale = useLocale(), expense = row.kind === "expense";
   return <div>
@@ -132,9 +132,9 @@ export function TransactionDetail({ row, projectName, currency, other, onEdit, o
     <Line label={expense ? t("detail.description") : t("detail.donor")} value={row.name || (expense ? t("symbols.empty") : t("anonymous"))} />
     <Line label={t("detail.date")} value={format.dateTime(printableDay(dayDate(row.date)), { timeZone: "UTC", dateStyle: "long" })} />
     <Line label={expense ? t("detail.category") : t("detail.method")} value={(expense ? t(`categories.${row.detail}`) : row.detail) || t("symbols.empty")} />
-    <Line label={t("detail.amount")} value={wholeMoney(row.amountCents, currency, locale)} />
+    <Line label={t("detail.amount")} value={wholeMoney(row.amountCents, row.currency, locale)} />
     {expense && <>
-      <Button type="button" variant="outline" className={sheetButton} onClick={onEdit}>{t("detail.edit")}</Button>
+      {editable && <Button type="button" variant="outline" className={sheetButton} onClick={onEdit}>{t("detail.edit")}</Button>}
       <Button type="button" variant="outline" className={cn(sheetButton, "text-[var(--money-red)]")} onClick={onVoid}>{t("detail.void")}</Button>
     </>}
     <Button type="button" className={sheetButton} onClick={onOther}>{other}</Button>

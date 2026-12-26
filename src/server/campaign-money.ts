@@ -14,7 +14,7 @@ import { withTenant } from "./tenancy";
 
 /**
  * Finance and Project budget screen reads and writes that sit beside the campaign budget service (src/server/campaign-budget.ts):
- * the project's transactions (gifts and expenses, same attribution and signed corrections as the Finance ledger, so the figures match exactly) and an
+ * the project's transactions (gifts and expenses in every currency, same attribution and signed corrections as the Finance ledger, so the figures match exactly) and an
  * all-or-nothing save of the plan. Owners and admins only: individual gifts and expenses are finance records.
  */
 const managers = ["owner", "admin"];
@@ -45,7 +45,7 @@ export async function getMoneyTransactions(db: Database, userId: string, workspa
       ? sql`left join public.contacts c on (c.tenant_id, c.id) = (g.tenant_id, ${giftContact}) and c.erased_at is null` : sql.empty();
     // The ledger rows decide which entries belong to the campaign (direct or through a fundraiser, signed corrections); the joins add the detail.
     const { rows } = await tx.execute<Row>(sql`
-      select e.id, e.kind, e.amount_cents::text as "amountCents", e.entry_date::text as date, e.category, e.note,
+      select e.id, e.kind, e.currency, e.amount_cents::text as "amountCents", e.entry_date::text as date, e.category, e.note,
         case when e.entry_type = 'expense' then -e.amount_cents else e.amount_cents end::text as "signedCents",
         e.version, to_jsonb(e."voidedAt") as "voidedAt",
         ${donor} as donor, coalesce(g.method_label, original.method_label) as method,
@@ -56,7 +56,6 @@ export async function getMoneyTransactions(db: Database, userId: string, workspa
       left join public.ministry_expenses x on e.entry_type = 'expense' and (x.tenant_id, x.id) = (${tenantId}::uuid, e.id)
       ${giftAttribution}
       ${contacts}
-      where e.currency = ${currency}
       order by e.entry_date desc, e.id
       limit 2000
     `);
@@ -64,7 +63,7 @@ export async function getMoneyTransactions(db: Database, userId: string, workspa
       const expense = row.kind === "expense";
       const category = (budgetCategories as readonly string[]).includes(row.category) ? row.category : "other";
       return {
-        id: row.id, kind: row.kind, amountCents: (row as unknown as { signedCents: string }).signedCents, date: row.date,
+        id: row.id, kind: row.kind, currency: row.currency, amountCents: (row as unknown as { signedCents: string }).signedCents, date: row.date,
         name: expense ? row.note ?? "" : row.donor ?? "", detail: expense ? category : row.method ?? "",
         reference: row.reference, payee: row.payee, version: expense ? row.version : null, voidedAt: row.voidedAt as string | null,
       };

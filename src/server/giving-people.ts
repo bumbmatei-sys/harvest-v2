@@ -20,7 +20,7 @@ const dead = sql`exists (select 1 from public.giving_ledger_entries r where (r.t
  * The ministry's currencies, its own first: the one with the most gifts (corrections do not count), then, with no gifts, those of its fundraisers,
  * pledges and recurring gifts. There is no currency setting yet.
  */
-async function currencyOrder(tx: Transaction, tenantId: string) {
+export async function currencyOrder(tx: Transaction, tenantId: string) {
   return (await tx.execute<{ currency: string }>(sql`select currency from (
       select currency, 1 as gift from public.giving_ledger_entries where tenant_id = ${tenantId} and kind = 'gift'
       union all select currency, 0 from public.fundraising_campaigns where tenant_id = ${tenantId}
