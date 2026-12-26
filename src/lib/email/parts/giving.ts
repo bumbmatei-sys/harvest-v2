@@ -5,14 +5,14 @@ import { definePart, empty } from "./define";
 
 const amount = (value: string) => Number(value.replace(/[^\d.]/g, "")) || 0;
 /** A giving goal: the bar, the amounts as they stand on the day of sending, and one button. Without a goal it is a plain appeal with a button. */
-export const giving = definePart(z.object({ ...base, type: z.literal("giving"), heading: text(160), text: text(500), buttonLabel: text(60), buttonUrl: optionalUrl, raised: text(20).optional(), goal: text(20).optional() }).strict())({
+export const giving = definePart(z.object({ ...base, type: z.literal("giving"), heading: text(160), text: text(500), buttonLabel: text(60), buttonUrl: optionalUrl, noButton: z.boolean().optional(), raised: text(20).optional(), goal: text(20).optional() }).strict())({
   type: "giving",
   create: (id, c) => ({ id, type: "giving", heading: c("heading"), text: c("text"), buttonLabel: c("button"), buttonUrl: "" }),
   fields: [["heading", "text"], ["text", "area"], ["raised", "text"], ["goal", "text"], ["buttonLabel", "text"], ["buttonUrl", "url"]],
   summary: (block) => block.heading,
-  links: (block) => [{ label: block.buttonLabel, url: block.buttonUrl }],
+  links: (block) => block.noButton ? [] : [{ label: block.buttonLabel, url: block.buttonUrl }],
   render(block, kit) {
-    const btn = kit.button(block.buttonLabel, block.buttonUrl, "left"), goal = amount(block.goal ?? "");
+    const btn = block.noButton ? empty : kit.button(block.buttonLabel, block.buttonUrl, "buttonLabel", "left"), goal = amount(block.goal ?? "");
     if (!block.heading.trim() && !block.text.trim() && !btn.html && !goal) return empty;
     const share = goal ? Math.max(0, Math.min(100, Math.round((amount(block.raised ?? "") / goal) * 100))) : 0;
     const day = kit.sentDay;
@@ -20,8 +20,8 @@ export const giving = definePart(z.object({ ...base, type: z.literal("giving"), 
     // A goal with no amount typed yet draws no bar.
     const bar = goal ? `<div style="margin:16px 0 10px">${kit.table(`<tr>${share ? cell("em-fill", kit.bar, "9px", `${share}%`) : ""}${share < 100 ? cell("em-track", K.line, share ? "0 9px 9px 0" : "9px") : ""}</tr>`)}</div>` : "";
     const amounts = goal ? `<p class="em-muted" style="${kit.line(16, 24, 400, kit.muted, "margin-bottom:18px")}"><strong class="em-ink" style="color:${kit.ink}">${kit.esc(block.raised ?? "")}</strong> of ${kit.esc(block.goal ?? "")} on ${day}</p>` : "";
-    const heading = block.heading.trim() ? `<h3 class="em-ink" style="${kit.line(21, 27, 700, kit.ink, "letter-spacing:-0.025em")}">${kit.esc(block.heading)}</h3>` : "";
-    return { html: kit.card(`<div class="em-in" style="padding:32px 34px 34px">${heading}${kit.p(block.text, kit.line(17, 26, 400, kit.muted, "margin-top:10px;margin-bottom:6px"), "em-muted")}${bar}${amounts}${btn.html ? `<div style="padding-top:${goal ? 0 : 16}px">${btn.html}</div>` : ""}</div>`),
+    const heading = block.heading.trim() ? `<h3 class="em-ink"${kit.edit("heading")} style="${kit.line(21, 27, 700, kit.ink, "letter-spacing:-0.025em")}">${kit.esc(block.heading)}</h3>` : "";
+    return { html: kit.card(`<div class="em-in" style="padding:32px 34px 34px">${heading}${kit.p(block.text, kit.line(17, 26, 400, kit.muted, "margin-top:10px;margin-bottom:6px"), "em-muted", "text")}${bar}${amounts}${btn.html ? `<div style="padding-top:${goal ? 0 : 16}px">${btn.html}</div>` : ""}</div>`),
       text: [kit.merge(block.heading), kit.merge(block.text), goal ? `${kit.merge(block.raised ?? "")} of ${kit.merge(block.goal ?? "")} on ${day}` : "", btn.text].filter(Boolean).join("\n") };
   },
 });

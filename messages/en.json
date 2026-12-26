@@ -10421,7 +10421,7 @@
     "blocks": {
       "header": "Header",
       "hero": "Picture card",
-      "text": "Letter",
+      "text": "Text",
       "imageText": "Image with text",
       "columns": "Two columns",
       "quote": "Quote",
@@ -10434,14 +10434,14 @@
       "footer": "Closing words",
       "image": "Picture",
       "cover": "Cover image",
-      "signoff": "Sign-off",
-      "title": "Section title",
+      "signoff": "Signature",
+      "title": "Heading",
       "events": "Events",
       "facts": "Details",
-      "verse": "Verse",
+      "verse": "Bible verse",
       "articles": "Articles",
       "photos": "Photos",
-      "prayer": "Prayer list",
+      "prayer": "List",
       "button": "Button"
     },
     "editor": {
@@ -10497,6 +10497,37 @@
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
+      "tapOpens": "Tap opens",
+      "nowhere": "Nothing",
+      "map": "Map",
+      "removeThisRow": "Remove row",
+      "ourPage": "Our page",
+      "giving": "Giving",
+      "anEvent": "An event",
+      "webAddress": "Web address",
+      "buttonDefault": "Learn more",
+      "needsLink": "Add where the button goes. Without it the email is sent with no button.",
+      "fromEventsSub": "Date, time and place fill in by themselves",
+      "changeNamed": "Change: {name}",
+      "noEvents": "No coming events.",
+      "fromEvents": "Add from my events",
+      "dragRow": "Move row {number}",
+      "editRow": "Edit row {number}",
+      "allRows": "All rows",
+      "rows": "Rows",
+      "blockTitle": "Title",
+      "buttonText": "Button text",
+      "goesTo": "Goes to",
+      "button": "Button",
+      "optional": "Optional",
+      "linkAddress": "Link {number} address",
+      "picture": "Picture",
+      "change": "Change",
+      "changePicture": "Change picture",
+      "noPicture": "No picture",
+      "ownPicture": "Your picture",
+      "done": "Done",
+      "layouts": {"left": "Left", "centered": "Centered", "wide": "Wide", "over": "On picture", "none": "No picture"},
       "title": "Title",
       "showLogo": "Show logo",
       "imageUrl": "Image link",
@@ -10533,7 +10564,7 @@
       "suggesting": "Fetching thumbnail",
       "suggestFailed": "No thumbnail could be fetched. Upload one instead.",
       "thumbnailNeeded": "Upload a thumbnail for this video.",
-      "kicker": "Small line",
+      "kicker": "Small line above",
       "role": "Role",
       "name": "Name",
       "raised": "Raised so far",
@@ -10547,7 +10578,7 @@
       "style": "Layout",
       "row": "Item {number}",
       "removeRow": "Remove item {number}",
-      "addRow": "Add item",
+      "addRow": "Add row",
       "side": "Image side",
       "align": "Alignment",
       "size": "Size",
@@ -10602,8 +10633,19 @@
         "thumb-growth": "Young wheat, small",
         "thumb-hills": "Hills, small",
         "thumb-seedling": "Seedling, small",
-        "thumb-fields": "Wheat, small"
-      }
+        "thumb-fields": "Wheat, small",
+        "clock": "Clock",
+        "car": "Car",
+        "calendar": "Calendar",
+        "red": "Red",
+        "grey": "Grey"
+      },
+      "moveUp": "Move {label} up",
+      "moveDown": "Move {label} down",
+      "copyPart": "Copy {label}",
+      "editPart": "Edit {label}",
+      "edit": "Edit",
+      "addBelow": "Add a block below"
     },
     "defaults": {
       "title": "'{{ministryName}}'",
@@ -10626,31 +10668,44 @@
       "subject": "Subject"
     },
     "design": {
-      "title": "Brand kit",
       "logo": "Logo link",
       "primary": "Main color",
-      "accent": "Accent color",
       "canvas": "Background",
-      "font": "Font",
+      "font": "Letters",
       "buttonStyle": "Button style",
-      "buttonRadius": "Button corners",
+      "buttonRadius": "Corners",
       "address": "Mailing address",
       "solid": "Solid",
       "outline": "Outline",
-      "square": "Square",
-      "soft": "Soft",
-      "pill": "Pill",
-      "save": "Save brand kit",
       "saved": "Brand kit saved.",
       "saveFailed": "Could not save the brand kit.",
-      "applied": "Applied to this email.",
-      "fonts": {
-        "helvetica": "Helvetica",
-        "georgia": "Georgia",
-        "trebuchet": "Trebuchet",
-        "verdana": "Verdana",
-        "palatino": "Palatino",
-        "tahoma": "Tahoma"
+      "color": "Color",
+      "ownColor": "Another color",
+      "details": "Ministry details",
+      "everyNew": "Use this for every new newsletter",
+      "done": "Done",
+      "colors": {
+        "blue": "Blue",
+        "green": "Green",
+        "teal": "Teal",
+        "violet": "Violet",
+        "red": "Red",
+        "clay": "Clay"
+      },
+      "letters": {
+        "modern": "Modern",
+        "classic": "Classic",
+        "friendly": "Friendly"
+      },
+      "corners": {
+        "round": "Round",
+        "soft": "Soft",
+        "square": "Square"
+      },
+      "backgrounds": {
+        "grey": "Grey",
+        "white": "White",
+        "tinted": "Tinted"
       }
     },
     "send": {
@@ -10922,6 +10977,8 @@
       "search": "Search newsletters"
     },
     "one": {
+      "rowTitle": "Row",
+      "allRows": "All rows",
       "title": "Newsletter",
       "noAudience": "Choose who gets it",
       "people": "{count, plural, one {# person} other {# people}}",
@@ -10948,9 +11005,12 @@
       "leaveBody": "Your last change is still being saved.",
       "leave": "Leave",
       "stay": "Stay",
-      "startWithTemplate": "Start with a template"
+      "startWithTemplate": "Start with a template",
+      "partDone": "Done",
+      "addBlock": "Add a block"
     },
     "canvas": {
+      "blockTools": "Block tools",
       "addPicture": "Add a picture",
       "parts": "{count, plural, one {# part} other {# parts}} of the email",
       "toolbar": "{label} tools",
@@ -10969,17 +11029,37 @@
       "of": "of"
     },
     "add": {
-      "text": "Text",
-      "picture": "Picture",
-      "button": "Button",
-      "event": "Event",
-      "article": "Article",
-      "more": "More",
       "newEvent": "New event",
       "newArticle": "New article",
       "readMore": "Read more",
       "loadFailed": "Couldn't be loaded.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "search": "Search blocks",
+      "nothing": "No block has that name.",
+      "emptyList": "Empty list",
+      "groups": {
+        "start": "Start",
+        "words": "Words",
+        "lists": "Lists",
+        "more": "More"
+      },
+      "hero": "Picture card",
+      "big": "Big picture",
+      "verse": "Bible verse",
+      "video": "Video",
+      "text": "Text",
+      "title": "Heading",
+      "quote": "Quote",
+      "signoff": "Signature",
+      "events": "Events",
+      "facts": "Details",
+      "articles": "Articles",
+      "prayer": "List",
+      "photos": "Photos",
+      "giving": "Giving goal",
+      "button": "Button",
+      "social": "Social links",
+      "picture": "Picture"
     }
   },
   "NewsletterAudience": {

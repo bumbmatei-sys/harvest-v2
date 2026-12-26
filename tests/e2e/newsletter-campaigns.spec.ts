@@ -36,7 +36,7 @@ const part = (page: Page, type: string) => canvas(page).locator(`li[data-block-t
 /** Taps a part and opens its fields from the toolbar. */
 async function options(page: Page, type: string, name: string) {
   await part(page, type).click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: `${name}: all options` }).click();
+  await page.getByRole("button", { name: `Edit ${name}` }).click();
 }
 
 test("campaigns: templates, block editor, brand kit, preview, test send and the Send step", async ({ page }) => {
@@ -87,21 +87,20 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   if (process.env.HARVEST_SHELL_MODES !== "disabled") await expect(page.getByRole("link", { name: "Back to newsletters" })).toBeVisible();
   await expect(row(page, "mail")).toContainText("Weekly update");
   expect(await order(page)).toEqual(["header", "hero", "text", "signoff", "title", "events", "verse", "title", "articles", "giving", "social", "footer"]);
-  await expect(part(page, "hero").getByRole("textbox", { name: "Heading" })).toHaveValue("A new year, begun together");
+  await part(page, "hero").click({ position: { x: 2, y: 2 } });
+  await expect(part(page, "hero").getByRole("textbox", { name: "Heading" })).toHaveText("A new year, begun together");
   await shoot(page, "write");
 
   // Add (More), move with the buttons and the keyboard, undo.
-  await page.locator('[data-add="more"]').click();
-  await page.getByRole("button", { name: "Prayer list" }).click();
+  await page.locator('[data-add="prayer"]').click();
   expect(await order(page)).toHaveLength(13);
-  await options(page, "verse", "Verse");
-  await page.getByRole("button", { name: "Move up" }).click();
-  await page.keyboard.press("Escape");
+  await part(page, "verse").click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: "Move Bible verse up" }).click();
   expect((await order(page)).indexOf("verse")).toBeLessThan((await order(page)).indexOf("events"));
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect((await order(page)).indexOf("events")).toBeLessThan((await order(page)).indexOf("verse"));
   await part(page, "verse").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Drag Verse" }).focus();
+  await page.getByRole("button", { name: "Drag Bible verse" }).focus();
   // One arrow is enough, also when the place above has to be scrolled in; what is said to a screen reader follows it.
   const above = (await part(page, "events").getAttribute("data-block"))!, said = page.locator('[id^="DndLiveRegion"]');
   await page.keyboard.press("Space"); await page.waitForTimeout(250);
@@ -114,12 +113,15 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await row(page, "mail").click();
   await page.getByRole("textbox", { name: "Subject", exact: true }).fill("Grace news this week");
   await page.keyboard.press("Escape");
+  await part(page, "hero").click({ position: { x: 2, y: 2 } });
   await part(page, "hero").getByRole("textbox", { name: "Heading" }).fill("Hello from <b>Grace</b>");
   await options(page, "hero", "Picture card");
-  await page.getByLabel("Button link").fill("http://insecure.test");
+  await page.getByRole("switch", { name: "Button" }).click();
+  await page.getByLabel("Goes to").selectOption("web");
+  await page.getByLabel("Web address").fill("http://insecure.test");
   await expect(page.getByText("Use a secure https link.")).toBeVisible();
   await expect(page.locator('[data-save-status="invalid"]')).toBeAttached();
-  await page.getByLabel("Button link").fill("https://example.com/events");
+  await page.getByLabel("Web address").fill("https://example.com/events");
   await page.keyboard.press("Escape");
   await part(page, "text").click({ position: { x: 4, y: 4 } });
   await canvas(page).getByRole("textbox", { name: "Email text" }).fill("A short welcome from {{firstName}}.");
@@ -135,10 +137,11 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
 
   // Brand kit: a colour, a font and the address change the email.
   await row(page, "design").click();
-  await page.getByRole("textbox", { name: "Main color" }).last().fill("#7a1f3d");
-  await page.getByLabel("Font").selectOption("verdana");
+  await page.getByLabel("Main color", { exact: true }).fill("#7a1f3d");
+  await page.getByRole("radio", { name: "Classic" }).click();
+  await page.getByRole("button", { name: "Ministry details" }).click();
   await page.getByLabel("Mailing address").fill("12 Mill Road, Springfield");
-  await page.getByRole("button", { name: "Save brand kit" }).click();
+  await page.getByRole("switch", { name: "Use this for every new newsletter" }).click();
   await expect(page.getByText("Brand kit saved.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(canvas(page)).toContainText("12 Mill Road, Springfield");
