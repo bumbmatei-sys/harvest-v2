@@ -3,9 +3,10 @@
 import type { Pool } from "pg";
 
 export const bigCounts = { people: 5_000, gifts: 20_000, events: 300, members: 1_000, posts: 500, docs: 200, projects: 100 };
+/** A ministry of the size expected in the beta: 300 people and 1,000 gifts, the rest in proportion. */
+export const betaCounts: typeof bigCounts = { people: 300, gifts: 1_000, events: 50, members: 100, posts: 50, docs: 30, projects: 10 };
 
-export async function seedBigMinistry(admin: Pool, tenant: string, owner: string) {
-  const n = bigCounts;
+export async function seedBigMinistry(admin: Pool, tenant: string, owner: string, n = bigCounts) {
   const run = (text: string, values: unknown[]) => admin.query(text, values);
   await run(`insert into contacts (tenant_id, name)
     select $1, name from (select (array['Ana','Ben','Cara','Dan','Eva','Filip','Grace','Hope','Ion','Joy'])[1 + g % 10] || ' ' ||
