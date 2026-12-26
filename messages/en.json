@@ -14412,6 +14412,7 @@
     "signOutFailed": "Could not sign out. Check your connection and try again."
   },
   "MinistryInvitation": {
+    "switchFailed": "Could not sign out. Try again.",
     "metaTitle": "Ministry invitation",
     "loading": "Opening your invitation",
     "back": "Back",
