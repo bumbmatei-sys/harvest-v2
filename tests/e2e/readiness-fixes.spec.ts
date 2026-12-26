@@ -201,6 +201,8 @@ test("the shade behind a menu sheet covers the whole screen", async ({ page }) =
   await post(page, `${api}/lists`, { audienceId: audience, name: "Synthetic list" });
   await page.goto(`/workspaces/${tenant}/newsletter/audience`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  // On a phone a list's actions sit at the end of the chip row once the list is open.
+  await page.locator("[data-audience-chips]").getByRole("link", { name: /^Synthetic list/ }).click();
   await page.getByRole("button", { name: /^Actions for Synthetic list/ }).click();
   const shade = page.locator("[data-sheet-menu] [data-slot=phone-sheet-overlay]");
   await expect(shade).toBeVisible();
