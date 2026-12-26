@@ -33,6 +33,9 @@ export function inspectSource(source: string, file = "component.tsx"): Violation
     || (ts.isNewExpression(node) && node.expression.getText(sf) === "Date" && ((node.arguments?.length ?? 0) > 1 || /T00:00:00[`"']$/.test(node.arguments?.[0]?.getText(sf) ?? "")));
   function visit(node: ts.Node) {
     if (ts.isCallExpression(node) && /\.(?:dateTime|dateTimeRange)$/.test(node.expression.getText(sf)) && node.arguments[0] && localMidnight(node.arguments[0])) report("day", node, node.getText(sf));
+    // A plain day is written as that day in every zone only when the formatter is told UTC; the default is the ministry's or the person's zone.
+    if (ts.isCallExpression(node) && /\.(?:dateTime|dateTimeRange)$/.test(node.expression.getText(sf)) && node.arguments[0] && /^(?:printableDay|expiryDay)\(/.test(node.arguments[0].getText(sf))
+      && !node.arguments.slice(1).some((argument) => argument.getText(sf).includes('timeZone: "UTC"'))) report("day", node, node.getText(sf));
     if (ts.isJsxText(node)) report("i18n", node, node.text);
     if (ts.isJsxAttribute(node) && userAttributes.test(node.name.getText(sf))) {
       if (node.initializer && ts.isStringLiteral(node.initializer)) rendered(node.initializer);
@@ -90,6 +93,8 @@ export const CONSENT_GATE_EXEMPTIONS: Record<string, string> = {
   "src/server/community-email.ts": "Member-preference community notification worker (fixed templates); preference and eligibility are re-checked at claim in SQL.",
   "scripts/send-community-email.ts": "Operator script for the same worker, local test mailbox only.",
   "src/server/booking-email.ts": "Service mails about a meeting the person booked themselves; booking gives and needs no consent, and real delivery is off.",
+  "src/server/booking/public.ts": "Sends only the code that confirms the address a person typed to book; it goes through booking-email, whose real delivery is off.",
+  "src/server/booking/send.ts": "Service mails about a booked meeting, to the person who booked and the team member met; they go through booking-email, whose real delivery is off.",
   "src/server/team-invitation-email.ts": "The invitation to join a ministry's own team, sent to the address an admin typed; not outreach, and real delivery is off.",
   "src/server/access.ts": "Hands the team invitation to its adapter; real delivery is a constant off switch.",
   "src/server/connect-invitation-email.ts": "Provider adapter for the fixed Connect invitation; connect_invitation_eligible re-checks account_communications at dispatch.",

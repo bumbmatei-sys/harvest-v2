@@ -87,7 +87,7 @@ function FilterFields({ draft, setDraft, categories, campaigns }: { draft: Draft
 /** The set filters as removable chips under the search (phone `filters` place, desktop toolbar line). */
 export function LedgerFilterChips({ filters, campaigns, onRemove }: { filters: LedgerFilters; campaigns: readonly { id: string; name: string }[]; onRemove: (keys: (keyof LedgerFilters)[]) => void }) {
   const t = useTranslations("Ledger"), format = useFormatter(), categoryName = useCategoryName();
-  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { timeZone: "UTC", dateStyle: "medium" });
   const chips = [
     filters.from && { id: "period", keys: ["from", "to"] as (keyof LedgerFilters)[], label: filters.to && filters.to !== filters.from ? t("periodRange", { from: day(filters.from), to: day(filters.to) }) : day(filters.from) },
     filters.category && { id: "category", keys: ["category"] as (keyof LedgerFilters)[], label: filters.category === "gift" ? t("kinds.gift") : categoryName(filters.category) },

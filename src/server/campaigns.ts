@@ -72,6 +72,13 @@ export function searchCampaignsByName(db: Database, userId: string, workspace: s
   }));
 }
 
+/** Every project of the ministry by name, archived ones too (a gift keeps its project's name; a picker leaves the archived out). */
+export function listCampaignNames(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", (tx, tenantId) =>
+    tx.select({ id: campaigns.id, name: campaigns.name, archivedAt: campaigns.archivedAt }).from(campaigns).where(eq(campaigns.tenantId, tenantId))
+      .orderBy(desc(campaigns.createdAt), desc(campaigns.id)));
+}
+
 export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1, { completed = false, ongoing = false, planning = false, archived = false }: { completed?: boolean; ongoing?: boolean; planning?: boolean; /** Only archived projects. */ archived?: boolean } = {}) {
   const page = campaignPage.parse(pageInput);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId) => {

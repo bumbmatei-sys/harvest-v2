@@ -2,11 +2,11 @@ import { getDb } from "@/db/client";
 import { message } from "@/i18n/messages";
 import { csvResponse } from "@/server/csv-response";
 import { errorResponse, verifiedUser } from "@/server/http";
-import { exportEvents, exportFormAnswers, exportProjects } from "@/server/ministry-exports";
+import { exportEvents, exportFormAnswers, exportMeetings, exportProjects } from "@/server/ministry-exports";
 import { AccessError } from "@/server/permissions";
 
 export const runtime = "nodejs";
-const files = new Map([["projects", exportProjects], ["events", exportEvents], ["form-answers", exportFormAnswers]]);
+const files = new Map([["projects", exportProjects], ["events", exportEvents], ["form-answers", exportFormAnswers], ["meetings", exportMeetings]]);
 
 /** GET one of Data and security's CSV files. Each checks its own screen's permission. */
 export async function GET(request: Request, context: { params: Promise<{ tenantId: string; kind: string }> }) {

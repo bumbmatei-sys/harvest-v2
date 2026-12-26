@@ -16,6 +16,7 @@ import { withTenant, withUser } from "./tenancy";
 import { workerSettings } from "./worker-settings";
 import { asStaff, staffAreaResponse, staffInvalid, staffNotFound } from "./platform/staff-area";
 import { staffRole } from "./platform/staff";
+import { roleAllows } from "../lib/staff-roles";
 
 // Harvest staff takedown for communities, posts and replies (founder, 27 Nov 2026: like the giving takedown, docs/acceptance/community-takedown.md).
 export type HarvestReportOutcome = "ok" | "invalid" | "not_found" | "limited";
@@ -157,7 +158,7 @@ export async function staffResolveCommunityReport(db: Database, user: string, id
 export async function staffCommunityTakedown(db: Database, user: string, raw: unknown) {
   const body = takedownSchema.safeParse(raw);
   if (!body.success) throw staffInvalid();
-  if ((await staffRole(db, user)) !== "admin") throw staffNotFound();
+  if (!roleAllows(await staffRole(db, user), "publish")) throw staffNotFound();
   const { targetType, targetId, hidden, reason } = body.data;
   const done = await asStaff(db, user, async (tx) => (await tx.execute<{ r: boolean }>(sql`select public.platform_community_takedown(${targetType}, ${targetId}::uuid, ${hidden}, ${reason ?? null}) as r`)).rows[0].r);
   if (!done) throw staffNotFound();
@@ -172,6 +173,6 @@ export async function staffDeclineAppeal(db: Database, user: string, id: string)
   if (!done) throw staffNotFound();
   return { declined: true };
 }
-/** Staff route wrapper: off with Communities; otherwise the shared staff rules (origin on writes, fresh sign-in, active staff role, neutral 404). */
-export const communityStaffResponse = (request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>, now = () => new Date()) =>
-  staffAreaResponse(() => communitiesEnabled(), request, write, run, now);
+/** Staff route wrapper: off with Communities; otherwise the shared staff rules (origin on writes, second check, active staff role, neutral 404). */
+export const communityStaffResponse = (request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>) =>
+  staffAreaResponse(() => communitiesEnabled(), request, write, run);

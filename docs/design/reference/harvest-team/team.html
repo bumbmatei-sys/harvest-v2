@@ -179,7 +179,15 @@ const srch=`<div class="fld" style="background:var(--card);box-shadow:var(--sh);
 const one2=`<div style="text-align:center;margin:2px 0 18px"><span class="crest" style="background:#1d4a63;width:72px;height:72px;border-radius:22px;font-size:24px;margin:0 auto 11px">GC</span><h2 style="font-size:23px;letter-spacing:-.03em">Grace Church</h2><p style="color:var(--mu)">Pro, since December 2</p></div>${card(row(tl(GLOBE,B),"Public page","Open",R)+row(tl(FLAG,T),"Problems they sent","1 open",R)+row(tl(WARN,O),"Reports about them","None",R)+row(tl(MAIL,G),"Contact","office@example.org",R))}<div class="nt" style="margin-top:18px;background:var(--pill);color:var(--mu);text-align:center">Their people, gifts, messages and notes can’t be opened from here.</div>`;
 const hist=lb("Today")+card(row(ini("RC","b"),"Hid a giving page","Ruth, 4:20 PM")+row(ini("DP"),"Published What’s new","Daniel, 2:05 PM")+row(ini("AM","c"),"Answered a problem","Ana, 11:32 AM"))+lb("Yesterday")+card(row(ini("DP"),"Invited Joel Stone","Daniel, 5:48 PM")+row(ini("RC","b"),"Checked Hillside Church","Ruth, 3:10 PM"));
 const pn=(on)=>`<div class="nv"><div class="who"><img src="wheat.png" alt="" style="background:none;padding:0">Harvest team</div>${["Home","Problems and ideas","Reports","Churches","Ministries","What’s new","Known issues","Team","History"].map(x=>`<a class="${x==on?"on":""}">${x}</a>`).join("")}</div>`;
-const pd=(on,b2,over="")=>`<div class="dk" style="position:relative">${pn(on)}<div class="mn"><div class="cr1">Harvest team</div>${b2}</div>${over}</div>`;
+const PAU='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M10 9.200v5.600M14 9.200v5.600"/></svg>';
+const strip=x=>x.replace(/^<div class="ph">|<\/div>$/g,"");
+const oneB=one2.replace(/<div class="nt".*$/,"");
+const pz=oneB+`<div style="height:14px"></div>`+card(row(tl(PAU,N),"Pause ministry","",R));
+const pzd=one2.replace(/<div class="nt".*$/,"").replace('Pro, since December 2</p>','Pro, since December 2</p><span class="tag wr" style="display:inline-block;margin-top:10px">Paused today</span>').replace("Open","Closed")+`<div style="height:14px"></div>`+card(row(tl(LIST,N),"Why","False giving page","")+row(ini("DP"),"Paused by Daniel","Today, 4:20 PM",""))+`<div style="height:16px"></div>`+btn("End the pause","dark");
+const why=n=>`<div class="rl">${["False giving page","Pretends to be someone else","Spam","Something else"].map((r,i)=>`<div class="${i==n?"on":""}" style="min-height:54px;padding:10px 16px"><span><b>${r}</b></span><span class="o"></span></div>`).join("")}</div>`;
+const ask=(l)=>`<p class="sub" style="margin:-4px 6px 16px">${l}</p>${why(0)}<span class="fl">Note for the team</span><div class="fld ghost">Only the Harvest team reads this</div><div style="height:18px"></div>${redBtn("Pause")}`;
+const acc=`<div class="fld" style="background:var(--card);box-shadow:var(--sh);border-radius:99px;margin-bottom:14px"><span class="v">joel@example.org</span></div>`+card(row(tl(MAIL,B),"joel@example.org","Account is open","")+row(cr("NH","#5b2f1f"),"Owns New Hope Mission","Not paused with the account",R)+row(tl(PAU,N),"Pause account","",R));
+const pd=(on,b2,over="")=>`<div class="dk" style="position:relative">${pn(on)}<div class="mn">${b2}</div>${over}</div>`;
 const tt=(t,b2="")=>`<div class="tt"><h1>${t}</h1>${b2}</div>`;
 const phoneP=(t,b2)=>phoneW(t,b2).replace(/<span><\/span><\/div>/,`<span class="rd">${PLUS}</span></div>`);
 const S={
@@ -191,6 +199,10 @@ const S={
  person:()=>drawer(phoneP("Team",teamL).replace(/^<div class="ph">|<\/div>$/g,""),"",personD),
  mins:()=>phoneW("Ministries",srch+minL),
  min:()=>phoneW("Ministry",one2),
+ pause:()=>phoneW("Ministry",pz),
+ pausew:()=>drawer(strip(phoneW("Ministry",pz)),"Pause Grace Church?",ask("Their pages close and nothing is sent. The team can still sign in and read. Nothing is deleted.")),
+ paused:()=>phoneW("Ministry",pzd),
+ acc:()=>phoneW("Accounts",acc),
  hist:()=>phoneW("History",hist),
  dhome:()=>pd("Home",`<div style="height:18px"></div>${hero}<div class="hg"><div>${lb("Waiting")}${wait}</div><div>${lb("Ministries")}${plans}<div style="height:16px"></div>${card(row(tl(WARN,O),"Known issues","1 open",R)+row(tl(SPARK,B),"What’s new","Last one December 20",R))}</div></div>`),
  dteam:()=>pd("Team",tt("Team",btn("Add someone","dark"))+card([...people,["JS","d","Joel Stone","Invited until January 1","Helper",""]].map(p=>row(ini(p[0],p[1]),p[2],p[3],st(p[4],p[5])+(p[4]=="Owner"?'<span style="width:20px"></span>':`<span style="color:var(--mu);width:20px">${DOTS}</span>`))).join("")),`<div class="dim"></div><div class="win" style="width:480px"><div class="dh"><h2>Add to the team</h2><i>${X}</i></div>${add}</div>`),

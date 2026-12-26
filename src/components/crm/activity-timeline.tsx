@@ -1,6 +1,8 @@
 /** Derived from Shadcn UI Kit item todo-app6 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 5). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
+import { LeaveGuard } from "@/components/leave-guard";
 import { useFormatter, useTranslations } from "next-intl";
+import { useOnce } from "@/hooks/use-once";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -175,6 +177,7 @@ function NoteEntry({ note, actor, editable, tenantId }: { note: TimelineNote; ac
       <p className="shrink-0 pt-0.5 text-xs text-muted-foreground"><time dateTime={note.createdAt.toISOString()}>{format.dateTime(note.createdAt, { timeStyle: "short", timeZone })}</time>{note.editedAt && <span> {tl("edited")}</span>}</p>
     </div>
     {editing ? <form className="mt-2 space-y-2" onSubmit={(event) => { event.preventDefault(); void send({ body: draft }); }}>
+      <LeaveGuard dirty={draft !== note.body} />
       <Label htmlFor={id} className="sr-only">{tl("editNote")}</Label>
       <Textarea id={id} value={draft} maxLength={10_000} disabled={busy} autoFocus onChange={(event) => setDraft(event.target.value)} className="min-h-24"
         onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setEditing(false); setDraft(note.body); } if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void send({ body: draft }); } }} />
@@ -193,16 +196,18 @@ export function NoteComposer({ tenantId, target, targetId }: { tenantId: string;
   const tl = useTranslations("Timeline");
   const router = useRouter();
   const crmRequest = useCrmRequest();
-  const [body, setBody] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [body, setBody] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), once = useOnce(), errors = useTranslations("SaveAnswer");
   async function submit() {
     if (!body.trim()) return;
     setBusy(true); setError("");
-    const result = await crmRequest(`/api/workspaces/${tenantId}/crm/notes`, { method: "POST", body: { target, targetId, body } });
+    const result = await crmRequest(`/api/workspaces/${tenantId}/crm/notes`, { method: "POST", headers: { "Idempotency-Key": once.key({ target, targetId, body }) }, body: { target, targetId, body } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
-    setBody(""); router.refresh();
+    // Without an answer the list is read again at once: the note may be in it.
+    if (!result.ok) { const lost = once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error); if (lost) router.refresh(); return; }
+    once.answered(result); setBody(""); router.refresh();
   }
   return <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <LeaveGuard dirty={Boolean(body.trim())} />
     <Label htmlFor={`note-${targetId}`} className="sr-only">{tl("newNote")}</Label>
     <InputGroup className="h-auto">
       <InputGroupTextarea id={`note-${targetId}`} value={body} maxLength={10_000} disabled={busy} placeholder={tl("notePlaceholder")} onChange={(event) => setBody(event.target.value)} className="max-h-40 min-h-20" aria-describedby={`note-${targetId}-hint`}

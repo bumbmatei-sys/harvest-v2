@@ -7,7 +7,7 @@ const noStore = { "Cache-Control": "private, no-store" };
 
 export async function GET(request: Request) {
   try {
-    const { db, user } = await requireStaff(request, "answer");
-    return Response.json(await staffReports(db, user, new URL(request.url).searchParams.get("state")), { headers: noStore });
+    const gate = await requireStaff(request, "answer");
+    return Response.json(await gate.run(async () => staffReports(gate.db, gate.user, new URL(request.url).searchParams.get("state"))), { headers: noStore });
   } catch (error) { return errorResponse(error); }
 }

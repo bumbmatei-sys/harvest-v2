@@ -23,6 +23,7 @@ import { withUser } from "@/server/tenancy";
 import { createWorkspace, putMember } from "@/server/workspaces";
 import { emptyBioDefinition } from "@/lib/link-in-bio";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 // 0273. Accepting a ministry or campaign invitation, a staff grant, a channel membership, enrolling and answering an event could each wait for the person's account deletion and then write their row
 // again. Restricted migration owner, separate connections. Synthetic data only.
@@ -38,6 +39,7 @@ beforeAll(async () => {
   vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
   vi.stubEnv("BETTER_AUTH_URL", "https://app.example.invalid");
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   vi.stubEnv("NODE_ENV", "test");
   vi.stubEnv("HARVEST_CONNECT_INTAKE", "synthetic");
   vi.stubEnv("HARVEST_CONNECT_TEST_KEY", "a".repeat(64));
@@ -117,7 +119,7 @@ async function prepare(kind: typeof kinds[number]): Promise<{ person: string; st
     return { person, start: () => acceptCampaignInvitation(many, person, { token: link.split("/").pop() }) };
   }
   if (kind === "staff grant") return { person, start: async () => {
-    const { rows } = await ownerPool.query("select public.platform_staff_grant($1, 'reviewer', 'synthetic') as done", [person]);
+    const { rows } = await ownerPool.query("select public.platform_staff_grant($1, 'helper', 'synthetic') as done", [person]);
     if (!rows[0].done) refused("no account");
   } };
   if (kind === "channel membership") {

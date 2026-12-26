@@ -58,4 +58,20 @@ describe("a church profile link", () => {
   it.each([`${church}/`, `${church}?x=1`, "/account/churches/", "/account/churches/abc", "/account/churches/../delete", `//elsewhere.example.test${church}`, `https://elsewhere.example.test${church}`])("is not %s", (next) => {
     expect(isSafeSignInReturn(next)).toBe(false);
   });
+  it("returns to a ministry's public page and to one of its events, with the answer an email asked about, and to nothing shaped like them", () => {
+    for (const next of ["/@grace", "/@grace-church/ministry", "/@grace/events/sunday-gathering", "/@grace/events/sunday-gathering?answer=going", "/@grace/events/a?answer=not-going"]) expect(isSafeSignInReturn(next), next).toBe(true);
+    for (const next of ["/@", "/@ab", "/@Grace", "/@grace/", "//@grace", "/@grace/give", "/@grace?answer=going", "/@grace/events", "/@grace/events/", "/@grace/events/a/rsvp", "/@grace/events/a--b",
+      "/@grace/events/-a", `/@grace/events/${"a".repeat(81)}`, "/@grace/events/a?answer=maybe", "/@grace/events/a?answer=going&next=//evil.example.invalid", "/@grace/events/a?x=1",
+      "/@grace/events/a#x", "/@grace/events/..", "/@grace//evil.example.invalid", "https://evil.example.invalid/@grace"]) expect(isSafeSignInReturn(next), next).toBe(false);
+  });
+});
+
+describe("the Harvest team's links", () => {
+  const token = "a".repeat(43);
+  it("returns to the invitation and to the second check, with its setup link", () => {
+    for (const next of [`/platform/join?invite=${token}`, "/platform/check", "/platform/check?next=%2Fplatform%2Fdiscover", `/platform/check?setup=${token}`, `/platform/check?next=%2Fplatform&setup=${token}`])
+      expect(isSafeSignInReturn(next), next).toBe(true);
+    for (const next of ["/platform", "/platform/join", `/platform/join?invite=${token}&next=//evil.example.invalid`, "/platform/check?next=https%3A%2F%2Fevil.example.invalid", "/platform/check?next=%2F%2Fevil.example.invalid", "/platform/check?setup=short", "/platform/team"])
+      expect(isSafeSignInReturn(next), next).toBe(false);
+  });
 });

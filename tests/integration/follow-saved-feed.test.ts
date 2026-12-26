@@ -16,12 +16,14 @@ import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 const owner = "fsf-owner", ann = "fsf-ann", bob = "fsf-bob";
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string;
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values([owner, ann, bob].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenant = (await createWorkspace(f.db, owner, "Feed fixture", "evangelist_missionary")).tenantId;
 }, 120_000);

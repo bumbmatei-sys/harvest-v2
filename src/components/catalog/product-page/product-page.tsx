@@ -21,8 +21,8 @@ import { ProductBook } from "./product-book";
 export type ProductPageProps = {
   slug: string; landing: PublicLanding; hasCover: boolean; more: DiscoverCard[]; link: string; backHref: string; reviewForm?: React.ReactNode;
   signedIn: boolean; signInHref: string;
-  /** Each file, in order: type, size, and for a visitor its name and page count. */ facts: { mime: string; size: number; name?: string | null; pages?: number | null }[];
-  /** The person's files, once they have the product. */ owned: { id: string; name: string }[] | null;
+  /** Each file, in order: type, size, and for a visitor its name and page count. */ facts: { mime: string; size: number; name?: string | null; title?: string | null; pages?: number | null }[];
+  /** The person's files, once they have the product. */ owned: { id: string; name: string; title?: string }[] | null;
   /** The first pages ("Look inside"), where the owner added them. */ lookInside?: React.ReactNode;
   /** Save, where the product is listed in Discover. */ save?: React.ReactNode;
   /** The ministry's public page, where it has one. */ ministryHref: string | null;
@@ -89,7 +89,7 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
         <h2 id="product-files" className="px-0.5 text-[21px] font-semibold tracking-tight">{files ? t("yourFiles") : t("inside")}</h2>
         {files ? <OwnedCards files={files} label={t("yourFiles")} /> : <ul className="grid gap-4.5 lg:grid-cols-3">
           {facts.map((file, index) => {
-            const name = file.name ? fileTitle(file.name, landing.title, facts.length) : t("type", { mime: fileKind(file.mime) });
+            const name = file.name ? fileTitle(file.name, landing.title, facts.length, file.title) : t("type", { mime: fileKind(file.mime) });
             return <li key={index} className={`${fileCard} min-w-0`} data-file-card=""><FileFace index={index} mime={file.mime} name={name} line={[t("type", { mime: fileKind(file.mime) }), file.pages ? t("pages", { count: file.pages }) : size(file.size)].join(", ")} /></li>;
           })}
         </ul>}

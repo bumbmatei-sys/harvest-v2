@@ -17,7 +17,7 @@ import { PillRow } from "@/components/phone-nav/page-pills";
 import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { CourseResources } from "@/components/catalog/course-resources";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
-import { LessonComplete, LessonNote } from "@/components/catalog/lesson-progress";
+import { LessonComplete, LessonNote, type LessonDrafts } from "@/components/catalog/lesson-progress";
 import { CourseContent } from "@/components/catalog/learner/course-content";
 import { CourseModules, type ModuleGroup } from "@/components/catalog/learner/course-modules";
 import { InstructorSection } from "@/components/catalog/learner/instructor-section";
@@ -128,8 +128,8 @@ export type PhoneLessonView = "overview" | "outline" | "notes";
  * The lesson screen on phones (Harvest Mobile lesson): back to the course, "Lesson 2 of 3" and the lessons list; the course and place, the title and kind,
  * the video when the lesson has one, the views (Lesson, Outline when it has one, Notes), and previous, Mark complete and next fixed at the bottom.
  */
-export function PhoneLesson({ slug, courseTitle, lesson, video, place, position, views, open, previousId, nextId, completed, onComplete, note, modules }: {
-  slug: string; courseTitle: string; lesson: Lesson; video: LessonVideo | null; place: string; position: string; views: PhoneLessonView[]; open: PhoneLessonView;
+export function PhoneLesson({ drafts, slug, courseTitle, lesson, video, place, position, views, open, previousId, nextId, completed, onComplete, note, modules }: {
+  drafts: LessonDrafts; slug: string; courseTitle: string; lesson: Lesson; video: LessonVideo | null; place: string; position: string; views: PhoneLessonView[]; open: PhoneLessonView;
   previousId: string | null; nextId: string | null; completed: boolean; onComplete: (on: boolean) => void; note: string; modules: Modules;
 }) {
   const t = useTranslations("CatalogPublic"), p = useTranslations("CatalogPublic.phone"), router = useRouter();
@@ -166,7 +166,7 @@ export function PhoneLesson({ slug, courseTitle, lesson, video, place, position,
       {open === "outline" && <ol className="list-decimal space-y-2 ps-6 leading-relaxed marker:text-muted-foreground" aria-label={t("outline")} data-lesson-outline="">
         {(lesson.outline ?? []).map((point, at) => <li key={at} className="break-words ps-1">{point}</li>)}
       </ol>}
-      {open === "notes" && <LessonNote key={`note-${lesson.id}`} slug={slug} lesson={lesson.id} initial={note} />}
+      {open === "notes" && <LessonNote drafts={drafts} key={`note-${lesson.id}`} slug={slug} lesson={lesson.id} initial={note} />}
     </div>
     <div className={footer} data-phone-lesson-footer="">
       {previousId ? <Link href={href(previousId)} prefetch={false} aria-label={t("previous")} className={side}><ChevronLeft aria-hidden="true" className="size-5" /></Link> : <span className="size-11 shrink-0" />}

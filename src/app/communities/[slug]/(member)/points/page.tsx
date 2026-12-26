@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { listLimit } from "@/lib/community-lists";
 import { getTranslations } from "next-intl/server";
 import { Trophy } from "lucide-react";
 import { getDb } from "@/db/client";
@@ -39,7 +40,7 @@ export default async function PointsPage({ params, searchParams }: { params: Pro
 
   const [summary, directory] = await Promise.all([
     readPointsSummary(db, me, ctx.tenantId, ctx.id),
-    memberDirectory(db, me, slug).catch(orPublicPage(slug)),
+    memberDirectory(db, me, slug, { limit: listLimit }).catch(orPublicPage(slug)),
   ]);
   const names = new Map(directory.members.map((member) => [member.userId, member.name]));
   const entries = report.leaderboard.map((row) => ({ ...row, name: names.get(row.userId) ?? "", self: row.userId === me, href: `/communities/${slug}/members/${encodeURIComponent(row.userId)}` }));
