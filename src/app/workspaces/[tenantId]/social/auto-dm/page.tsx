@@ -3,6 +3,9 @@ import { SOCIAL_AUTO_DM_SENDER_ENABLED } from "@/server/social/auto-dm-worker";
 import { AccessState } from "@/components/access-state";
 import { AutoDmBoard } from "@/components/social/auto-dm/auto-dm-board";
 import { autoDmPageContext } from "@/server/social-auto-dm-page";
+import { pageTitle } from "@/lib/page-title";
+
+export async function generateMetadata() { return { title: await pageTitle("autoDm") }; }
 
 type Props = { params: Promise<{ tenantId: string }> };
 

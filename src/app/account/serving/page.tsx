@@ -16,9 +16,10 @@ import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { ServingScreen } from "@/components/serving/serving-screen";
 import { MyServing as Invitations } from "@/components/serving/my-serving";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("serving") }; }
 
 /** The signed-in person's own volunteer shifts across their ministries, read from the ministries' rosters (no personal serving data of its own). */
 export default async function MyServing() {

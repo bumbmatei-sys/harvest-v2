@@ -14,9 +14,10 @@ import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
 import { cn } from "@/lib/utils";
 import { PrayerScreen } from "@/components/prayer/prayer-screen";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("prayer") }; }
 
 /** The signed-in person's private prayer list. Only they can read or write it (row-level security by user); nobody else, including a ministry's owners, sees it. */
 export default async function MyPrayers({ searchParams }: { searchParams: Promise<{ open?: string }> }) {

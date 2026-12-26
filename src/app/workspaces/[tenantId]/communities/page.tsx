@@ -13,6 +13,9 @@ import { ArchivedCommunitiesTable, CommunitiesTable, JoinedCommunitiesTable } fr
 import { PhoneListHead, phoneListFlat } from "@/components/phone-nav/phone-list-head";
 import { myCommunities } from "@/server/community-joining";
 import { CreateCommunityDialog } from "@/components/communities/create-community-dialog";
+import { pageTitle } from "@/lib/page-title";
+
+export async function generateMetadata() { return { title: await pageTitle("communities") }; }
 
 // Created | Joined (founder, 6 Dec 2026): Created is the ministry's own communities; Joined is every community the signed-in person belongs to, from any
 // ministry, each opening inside the ministry shell on the desktop (its own shell on phones). On phones the views are pills in the shared list header

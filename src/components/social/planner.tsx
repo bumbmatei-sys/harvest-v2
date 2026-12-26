@@ -383,7 +383,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
       <ChipRow label={t("viewMode")} labelHidden className="mx-0 px-0" chips={viewModes} />
       <ButtonGroup>
       <Popover><PopoverTrigger asChild><Button type="button" variant={filtered ? "default" : "outline"} size="icon-responsive" aria-label={t("filter")}><ListFilter aria-hidden="true" /></Button></PopoverTrigger>
-        <PopoverContent align="end" className="w-64">{filterFields}</PopoverContent></Popover>
+        <PopoverContent align="end" aria-label={t("filter")} className="w-64">{filterFields}</PopoverContent></Popover>
       <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon-responsive" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-52">{moreItems}</DropdownMenuContent></DropdownMenu>
       </ButtonGroup>

@@ -34,11 +34,12 @@ import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { MyCommunitiesRows } from "@/components/communities/phone/my-communities-rows";
 import { communityPhoneCached } from "@/server/community-phone-cache";
 import { Search } from "lucide-react";
+import { pageTitle } from "@/lib/page-title";
 
 const hostedTone = defineStatusTones({ published: "success", draft: "neutral", archived: "pending" });
 const appealTone = defineStatusTones({ open: "pending", approved: "success", declined: "neutral" });
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("myCommunities") }; }
 
 const shows = ["all", "joined", "invited", "pending", "hosted", "removed"] as const;
 type Show = typeof shows[number];

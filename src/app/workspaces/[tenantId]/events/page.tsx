@@ -16,6 +16,9 @@ import { EventsPhoneMenu } from "@/components/events/events-phone-menu";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { dateKey, monthKey, parseDate, parseEventsFilter, olderRange, parseEventsView, parseMonth, pastRange, viewRange, type EventItem } from "@/lib/event-view";
+import { pageTitle } from "@/lib/page-title";
+
+export async function generateMetadata() { return { title: await pageTitle("events") }; }
 
 type Props = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ view?: string; month?: string; date?: string; filter?: string; older?: string }> };
 /** Older windows of past events a person may page back through (about five years), and how far ahead of the shown ones the next is looked for. */

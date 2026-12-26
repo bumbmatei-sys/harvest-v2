@@ -7,6 +7,9 @@ import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { Composer } from "@/components/social/composer";
 import { DraftOrigin } from "@/components/linked-drafts/draft-origin";
+import { pageTitle } from "@/lib/page-title";
+
+export async function generateMetadata() { return { title: await pageTitle("compose") }; }
 
 type Props = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ draft?: string; text?: string }> };
 

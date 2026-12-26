@@ -6,6 +6,9 @@ import { pageSession } from "@/server/page-session";
 import { AccessError } from "@/server/permissions";
 import { listServices } from "@/server/services";
 import { getWorkspace } from "@/server/workspaces";
+import { pageTitle } from "@/lib/page-title";
+
+export async function generateMetadata() { return { title: await pageTitle("services") }; }
 
 // Service planning (U03-15): for whoever manages volunteers.
 export default async function ServicesPage({ params }: { params: Promise<{ tenantId: string }> }) {

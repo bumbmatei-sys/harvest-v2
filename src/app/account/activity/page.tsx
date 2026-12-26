@@ -26,9 +26,10 @@ import { FreePhoneDock, type FreePhoneProps } from "@/components/phone-nav/free-
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("activity") }; }
 
 /** Each kind wears its app's tile colour, as on the other personal lists. */
 const apps = { note: "notes", ownNote: "notes", course: "learning", community: "communities", church: "churches", prayer: "prayer", reminder: "reminder",

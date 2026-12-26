@@ -24,7 +24,7 @@ export function ColumnsMenu({ available, visible, density, onChange }: {
   }
   return <Popover>
     <PopoverTrigger asChild><Button variant="outline" size="icon-responsive" aria-label={t("columns")} title={t("columns")} data-phone-icon><Columns3 aria-hidden="true" /></Button></PopoverTrigger>
-    <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] p-0">
+    <PopoverContent align="end" aria-label={t("columns")} className="w-[min(20rem,calc(100vw-2rem))] p-0">
       <div className="max-h-[min(28rem,70vh)] overflow-y-auto p-3">
         <p className="mb-2 text-xs font-medium text-muted-foreground">{t("shownColumns")}</p>
         <ul className="space-y-0.5" aria-label={t("shownColumns")}>
