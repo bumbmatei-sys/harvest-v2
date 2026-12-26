@@ -122,7 +122,14 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await expect(enrolments.locator("[data-testid=stat-value]")).toHaveCount(0);
     await expect(joins.locator("[data-testid=stat-value]")).toHaveText("6");
     await expect(phone.locator("[data-testid=series-chart], [data-testid=series-unavailable]")).toHaveCount(0);
-    await expect(phone.getByTestId("store-top-items").getByRole("listitem")).toHaveText([/Bible basics.*6/, /Young adults.*6/, /Prayer guide.*Fewer than 5/]);
+    await expect(phone.getByTestId("store-top-items").getByRole("listitem")).toHaveText([/Bible basics.*6/, /Young adults.*6/, /Prayer guide.*Not shown for small groups/]);
+    // The note is a small line under the name, and no name is cut, at either phone width.
+    for (const width of [360, 390]) {
+      await phone.setViewportSize({ width, height: 844 });
+      const names = phone.getByTestId("store-top-items").locator("[data-slot=item-title]");
+      expect(await names.evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).length)).toBe(0);
+      await expect(phone.getByTestId("store-top-items").getByText("Not shown for small groups")).toHaveCSS("font-size", "12px");
+    }
     await audit(phone, "analytics-390-withheld");
     // Four more downloads: every count is 5 or more, so the pair, the daily series and every row are shown.
     for (let i = 1; i < 5; i++) {

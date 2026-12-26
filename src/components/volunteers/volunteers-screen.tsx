@@ -79,8 +79,8 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const move = (direction: -1 | 1) => step === "week" ? addDays(range.from, 7 * direction) : addDays(direction === 1 ? range.to : range.from, direction);
   const period = step === "week"
     // Not dateTimeRange: Node and the browser format ranges with different spaces, which breaks hydration.
-    ? t("week.range", { from: format.dateTime(printableDay(dayDate(range.from)), { day: "numeric", month: "short" }), to: format.dateTime(printableDay(dayDate(range.to)), { day: "numeric", month: "short" }) })
-    : format.dateTime(printableDay(dayDate(range.from)), { month: "long", year: "numeric" });
+    ? t("week.range", { from: format.dateTime(printableDay(dayDate(range.from)), { timeZone: "UTC", day: "numeric", month: "short" }), to: format.dateTime(printableDay(dayDate(range.to)), { timeZone: "UTC", day: "numeric", month: "short" }) })
+    : format.dateTime(printableDay(dayDate(range.from)), { timeZone: "UTC", month: "long", year: "numeric" });
   // A compact row: round arrows (44px on a phone) and This week as a filter chip (product-list5 ChipRow style).
   const stepper = (tab === "rota" || tab === "availability") && <div className="flex items-center gap-1" data-volunteers-period="">
     <Button asChild variant="ghost" size="icon" className="rounded-full max-lg:size-11"><Link href={href({ day: move(-1) })} prefetch={false} aria-label={step === "week" ? t("week.previous") : t("availability.previousMonth")}><ChevronLeft aria-hidden="true" /></Link></Button>

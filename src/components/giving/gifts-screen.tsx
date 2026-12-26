@@ -137,7 +137,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
 
   // The computer's rows (missing screens `money`): the giver, the fund under the name, the date in words, the method, the amount, then •••.
   const thisYear = new Date().getUTCFullYear();
-  const inWords = (value: Date) => format.dateTime(printableDay(value), { month: "long", day: "numeric", ...(value.getFullYear() === thisYear ? {} : { year: "numeric" as const }) });
+  const inWords = (value: Date) => format.dateTime(printableDay(value), { timeZone: "UTC", month: "long", day: "numeric", ...(value.getFullYear() === thisYear ? {} : { year: "numeric" as const }) });
   const rows = <Card className="@container gap-0 overflow-hidden p-0"><ul aria-label={t("listLabel")}>{shown.map((entry) => {
     const voided = states.get(entry.id) === "reversed", name = title(entry), when = dayDate(entry.date);
     return <li key={entry.id} className={cn(line, "flex items-center")}>
@@ -150,7 +150,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
           {voided && <span className="block text-xs text-muted-foreground">{t("voided")}</span>}</span>
       </button>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="me-2 size-11 shrink-0" aria-label={t("actionsFor", { name: `${name} ${format.dateTime(printableDay(when), { dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="me-2 size-11 shrink-0" aria-label={t("actionsFor", { name: `${name} ${format.dateTime(printableDay(when), { timeZone: "UTC", dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setOpen(entry)}><Eye aria-hidden="true" />{t("view")}</DropdownMenuItem>
           {menuItems(entry)}

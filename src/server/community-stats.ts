@@ -7,6 +7,7 @@ import { uuidInput } from "../lib/contact-input";
 import { communityStatsUnavailable, leaveReasons, retentionDays, type CommunityRetention, type CommunityStats, type LeaveReason } from "../lib/community-stats";
 import { leafTotal, percent, periodRegions, periodWindows, regionBounds, releaseRows, reportPeriods, SMALL_GROUP, type ReportRow } from "../lib/crm-reports";
 import { AccessError } from "./permissions";
+import { ministryTimeZone } from "./ministry-time-zone";
 import { withTenant } from "./tenancy";
 
 type Cell = { region: number; key: string; n: number };
@@ -32,7 +33,8 @@ export async function getCommunityStats(db: Database, userId: string, workspace:
     if (!period || !community.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
     const [owned] = await tx.select({ id: communities.id }).from(communities).where(and(eq(communities.tenantId, tenantId), eq(communities.id, community.data)));
     if (!owned) throw new AccessError(404, message("Errors.workspaceUnavailable"));
-    const id = community.data, bounds = regionBounds(now), bounded = bound(bounds), regions = periodRegions(period, now), window = periodWindows(now)[period], first = bounds[0]!;
+    const zone = await ministryTimeZone(tx, tenantId);
+    const id = community.data, bounds = regionBounds(now, zone), bounded = bound(bounds), regions = periodRegions(period, now, zone), window = periodWindows(now, zone)[period], first = bounds[0]!;
     const from = first.toISOString(), to = now.toISOString(), start = window.start.toISOString(), end = window.end.toISOString();
     const scope = (alias: string) => sql`${sql.identifier(alias)}.tenant_id = ${tenantId}::uuid and ${sql.identifier(alias)}.community_id = ${id}::uuid`;
     const cells = async (query: ReturnType<typeof sql>) => (await tx.execute<Cell>(query)).rows;
@@ -78,8 +80,8 @@ export async function getCommunityStats(db: Database, userId: string, workspace:
           and e.left_at < m.joined_at + make_interval(days => ${days})) then 'lost' else 'retained' end as key, count(*)::int as n
       from public.community_memberships m where ${scope("m")} and m.role <> 'owner' and m.joined_at >= ${from}::timestamptz and m.joined_at <= ${to}::timestamptz - make_interval(days => ${days}) group by 1, 2`));
     // Anonymous counters, by region of the day.
-    const counts = await cells(sql`select ${regionOf(sql`d.day::timestamptz`, bounded)} as region, d.kind as key, sum(d.n)::int as n from public.community_daily_counts d
-      where ${scope("d")} and d.day >= ${from}::timestamptz::date and d.day < ${to}::timestamptz::date + 1 group by 1, 2`);
+    const counts = await cells(sql`select ${regionOf(sql`(d.day::timestamp at time zone ${zone})`, bounded)} as region, d.kind as key, sum(d.n)::int as n from public.community_daily_counts d
+      where ${scope("d")} and d.day >= (${from}::timestamptz at time zone ${zone})::date and d.day < (${to}::timestamptz at time zone ${zone})::date + 1 group by 1, 2`);
 
     // One release decision per family of figures, so complementary suppression applies inside the family.
     const family = (keys: readonly string[], source: readonly Cell[]) => {
@@ -100,7 +102,7 @@ export async function getCommunityStats(db: Database, userId: string, workspace:
     const decidedAll = decisions.total;
 
     return {
-      communityId: id, period, timeZone: "UTC", generatedAt: now.toISOString(), minimumGroup: 5, window: { start, end },
+      communityId: id, period, timeZone: zone, generatedAt: now.toISOString(), minimumGroup: 5, window: { start, end },
       members: { active: snapshot("active", "active"), pending: snapshot("pending", "pending"), joined: membersJoined.value("joined") },
       applications: { started: apps.value("started"), approved, declined,
         approvalPercent: decidedAll !== null && approved !== null && decidedAll > 0 ? percent(approved, decidedAll) : null,

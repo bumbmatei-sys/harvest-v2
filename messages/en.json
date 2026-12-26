@@ -18525,7 +18525,7 @@
       "community": "Community"
     },
     "empty": "No joins or enrolments yet",
-    "hidden": "Fewer than 5",
+    "hidden": "Not shown for small groups",
     "rangeDates": "{range} · {dates}"
   },
   "CommunityExtras": {

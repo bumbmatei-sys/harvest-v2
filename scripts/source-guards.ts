@@ -33,6 +33,9 @@ export function inspectSource(source: string, file = "component.tsx"): Violation
     || (ts.isNewExpression(node) && node.expression.getText(sf) === "Date" && ((node.arguments?.length ?? 0) > 1 || /T00:00:00[`"']$/.test(node.arguments?.[0]?.getText(sf) ?? "")));
   function visit(node: ts.Node) {
     if (ts.isCallExpression(node) && /\.(?:dateTime|dateTimeRange)$/.test(node.expression.getText(sf)) && node.arguments[0] && localMidnight(node.arguments[0])) report("day", node, node.getText(sf));
+    // A plain day is written as that day in every zone only when the formatter is told UTC; the default is the ministry's or the person's zone.
+    if (ts.isCallExpression(node) && /\.(?:dateTime|dateTimeRange)$/.test(node.expression.getText(sf)) && node.arguments[0] && /^(?:printableDay|expiryDay)\(/.test(node.arguments[0].getText(sf))
+      && !node.arguments.slice(1).some((argument) => argument.getText(sf).includes('timeZone: "UTC"'))) report("day", node, node.getText(sf));
     if (ts.isJsxText(node)) report("i18n", node, node.text);
     if (ts.isJsxAttribute(node) && userAttributes.test(node.name.getText(sf))) {
       if (node.initializer && ts.isStringLiteral(node.initializer)) rendered(node.initializer);

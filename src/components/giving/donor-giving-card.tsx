@@ -45,7 +45,7 @@ export function DonorGivingCard({ tenantId, contact, history, names }: {
   const states = React.useMemo(() => giftStateMap(history.entries), [history.entries]);
   const gifts = history.entries.filter((entry) => entry.kind === "gift").reverse();
   const rows = filter === "all" ? gifts : gifts.filter((gift) => states.get(gift.id) === filter);
-  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { timeZone: "UTC", dateStyle: "medium" });
   const years = givingYears(history.entries);
 
   return (

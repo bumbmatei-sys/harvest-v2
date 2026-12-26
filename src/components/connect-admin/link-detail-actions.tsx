@@ -42,7 +42,7 @@ export function LinkDetail({ children, endpoint, download, presentHref, editHref
   const [publishing, setPublishing] = useState<"publish" | "end" | null>(null), [asking, setAsking] = useState<"disable" | "rotate" | "archive" | null>(null);
   const live = status !== "archived", published = status === "published";
   // The day on the person's own clock, so only the browser can say it; the server draws the row without it.
-  const endDay = useSyncExternalStore(never, () => expiresAt ? format.dateTime(expiryDay(expiresAt), { dateStyle: "medium" }) : "", () => "");
+  const endDay = useSyncExternalStore(never, () => expiresAt ? format.dateTime(expiryDay(expiresAt), { timeZone: "UTC", dateStyle: "medium" }) : "", () => "");
   const main = canPublish && !published ? "publish" : "share";
   async function copyLink() {
     try { await navigator.clipboard.writeText(url); setCopy("copied"); } catch { setCopy("failed"); }

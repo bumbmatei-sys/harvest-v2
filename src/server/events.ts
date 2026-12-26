@@ -79,9 +79,33 @@ function resultData<T>(result: EventResponse<T>): T {
   if (result.outcome === "not_found") throw new AccessError(404, message("Errors.communityNotFound"));
   throw new AccessError(result.outcome === "invalid" ? 400 : 409, message("Errors.thisRecordChangedReloadAndTryAgain"));
 }
+/** The list action answers one page of this many at a time. */
+const listPage = 100;
+/** A window's first page, and every page after it, so that no event is left out. Bounded far above any real ministry. */
+async function restOfWindow(tx: Transaction, tenant: string, window: { from: string; to: string }, first: EventRecord[]) {
+  const all = [...first];
+  for (let page = first, read = 1; page.length === listPage && read < 50; read++) {
+    const last = page[page.length - 1]!, input = JSON.stringify({ ...window, after: last.id, afterStartsAt: last.startsAt });
+    page = resultData((await tx.execute<{ result: EventResponse<EventRecord[]> }>(sql`select public.events_operate(${tenant}::uuid, null::uuid, 'list', ${input}::jsonb) as result`)).rows[0].result);
+    all.push(...page);
+  }
+  return all;
+}
+/** Several date windows (each at most 99 days) in one actor's transaction, each event once. */
+async function listWindows(db: Database, user: string, tenant: string, windows: { from: string; to: string }[]) {
+  return withEventActor(db, user, tenant, async (tx) => {
+    const rows = (await tx.execute<{ result: EventResponse<EventRecord[]> }>(
+      sql`select public.events_operate(${tenant}::uuid, null::uuid, 'list', w.value) as result from jsonb_array_elements(${JSON.stringify(windows)}::jsonb) with ordinality as w(value, n) order by w.n`)).rows;
+    const events = new Map<string, EventRecord>();
+    for (const [index, row] of rows.entries()) for (const event of await restOfWindow(tx, tenant, windows[index]!, resultData(row.result))) events.set(event.id, event);
+    // An event that crosses a window boundary is in both windows.
+    return [...events.values()];
+  });
+}
 export async function listEvents(db: Database, user: string, tenantId: string, raw: unknown) {
   const range = z.object({ from: datetime, to: datetime }).strict().parse(raw);
-  return resultData(await operate<EventRecord[]>(db, user, tenantId, null, "list", range));
+  const first = resultData(await operate<EventRecord[]>(db, user, tenantId, null, "list", range));
+  return first.length < listPage ? first : withEventActor(db, user, uuid.parse(tenantId), (tx) => restOfWindow(tx, uuid.parse(tenantId), range, first));
 }
 /** Events of any date whose title matches, for the global search: only those this person may open, `community` saying where (`events_search`). */
 export async function searchEvents(db: Database, user: string, tenantId: string, q: string) {
@@ -92,11 +116,8 @@ export async function searchEvents(db: Database, user: string, tenantId: string,
 
 /** Every event from `from` for `days`, read in windows of 99 days (the list action's limit), each event once. */
 export async function listEventsBetween(db: Database, user: string, tenantId: string, from: Date, days: number) {
-  const tenant = uuid.parse(tenantId), step = 99 * 86_400_000, at = (n: number) => new Date(from.getTime() + n * step).toISOString();
-  const windows = JSON.stringify(Array.from({ length: Math.ceil(days / 99) }, (_, n) => ({ from: at(n), to: at(n + 1) })));
-  const rows = await withEventActor(db, user, tenant, async (tx) => (await tx.execute<{ result: EventResponse<EventRecord[]> }>(
-    sql`select public.events_operate(${tenant}::uuid, null::uuid, 'list', w.value) as result from jsonb_array_elements(${windows}::jsonb) with ordinality as w(value, n) order by w.n`)).rows);
-  return [...new Map(rows.flatMap((row) => resultData(row.result)).map((event) => [event.id, event])).values()];
+  const step = 99 * 86_400_000, at = (n: number) => new Date(from.getTime() + n * step).toISOString();
+  return listWindows(db, user, uuid.parse(tenantId), Array.from({ length: Math.ceil(days / 99) }, (_, n) => ({ from: at(n), to: at(n + 1) })));
 }
 
 /** Every event from `now` on, for about five years: the list action takes at most 100 days, so consecutive windows are read in one statement. */
@@ -104,11 +125,7 @@ export async function listComingEvents(db: Database, user: string, tenantId: str
   const tenant = uuid.safeParse(tenantId);
   if (!eventsEnabled() || !tenant.success) throw new AccessError(404, message("Errors.communityNotFound"));
   const step = 99 * 86_400_000, at = (n: number) => new Date(now + n * step).toISOString();
-  const windows = JSON.stringify(Array.from({ length: 19 }, (_, n) => ({ from: at(n), to: at(n + 1) })));
-  const rows = await withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ result: EventResponse<EventRecord[]> }>(
-    sql`select public.events_operate(${tenant.data}::uuid, null::uuid, 'list', w.value) as result from jsonb_array_elements(${windows}::jsonb) with ordinality as w(value, n) order by w.n`)).rows);
-  // An event that crosses a window boundary is in both windows.
-  return [...new Map(rows.flatMap((row) => resultData(row.result)).map((event) => [event.id, event])).values()];
+  return listWindows(db, user, tenant.data, Array.from({ length: 19 }, (_, n) => ({ from: at(n), to: at(n + 1) })));
 }
 export async function getEvent(db: Database, user: string, tenantId: string, id: string) {
   return resultData(await operate<EventRecord>(db, user, tenantId, id, "get"));
