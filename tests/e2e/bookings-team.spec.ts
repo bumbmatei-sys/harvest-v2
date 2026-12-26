@@ -74,6 +74,13 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   expect((await page.request.put(`${api}/me`, { headers, data: { offered: true, timeZone: zone, hours: [[], free, free, free, [], [], []], hideBusy: true, videoProvider: "google_meet", videoLink: "https://meet.google.com/abc-defg-hij", waitingRoomSeen: true }, timeout: 120_000 })).status()).toBe(200);
   await open(page, `${base}?tab=times`);
   await check(page, "times");
+  // Narrow phones: a day with two ranges keeps its switch inside the card.
+  for (const width of [360, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => page.locator("[data-booking-day]").evaluateAll((rows) => rows.every((row) => row.querySelector('[role="switch"]')!.getBoundingClientRect().right <= row.getBoundingClientRect().right - 8)), { message: `switches at ${width}` }).toBe(true);
+  }
+  await page.screenshot({ path: `${shots}/times-375.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // The first meeting, made on the screen.
   await open(page, `${base}?tab=meetings`);
@@ -134,6 +141,13 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   await drawer.locator("[data-booking-move]").click();
   await expect(drawer.locator("[data-slot-times] button").first()).toBeVisible({ timeout: 90_000 });
   await check(page, "move");
+  // Narrow phones: all seven days are inside the calendar's card.
+  for (const width of [360, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => drawer.locator("[data-slot-card]").evaluate((card) => Math.max(...[...card.querySelectorAll("td")].map((cell) => cell.getBoundingClientRect().right)) <= card.getBoundingClientRect().right + 0.5), { message: `calendar at ${width}` }).toBe(true);
+  }
+  await page.screenshot({ path: `${shots}/move-375.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
   await drawer.locator("[data-slot-times] button").last().click();
   await drawer.locator("[data-booking-move-save]").click();
   await expect(page.getByText("Meeting moved.")).toBeVisible();
@@ -151,6 +165,13 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   // The editors.
   await open(page, `${base}/meetings/${talk}`);
   await check(page, "kind");
+  // Something typed: Back asks first.
+  await page.getByLabel("Name", { exact: true }).fill("Talk and pray together");
+  await page.getByTestId("phone-detail-back").click();
+  await expect(page.getByRole("alertdialog")).toContainText("Discard your changes?");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Keep editing" }).click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Talk and pray together");
+  await page.getByLabel("Name", { exact: true }).fill("Talk and pray");
   await page.locator('[data-booking-rule="breakMinutes"]').click();
   await page.getByRole("radio", { name: "30 min" }).last().click();
   await expect(page.locator('[data-booking-rule="breakMinutes"]')).toContainText("30 min");

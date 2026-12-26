@@ -69,10 +69,10 @@ export function TimesEditor({ tenantId, overview, onChanged, heading }: { tenant
       <Card>
         {me.hours.map((entries, index) => {
           const name = t(`days.${index}`);
-          return <li key={index} className={rowLine} data-booking-day={index}><div className={cn(rowBody, "min-h-[62px]")}>
+          return <li key={index} className={rowLine} data-booking-day={index}><div className={cn(rowBody, "min-h-[62px] max-[399px]:gap-2 max-[399px]:px-3")}>
             <span className="flex-1 font-semibold">{name}</span>
             <button type="button" disabled={!entries.length} onClick={() => { setRanges(entries); setEditing(index); }} aria-label={t("edit", { day: name })}
-              className="flex min-h-11 flex-col items-end justify-center rounded-md text-end text-sm whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground">
+              className="flex min-h-11 min-w-0 flex-col items-end justify-center rounded-md text-end text-xs whitespace-nowrap min-[400px]:text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground">
               {entries.length ? entries.map((range) => <span key={range.from} className="tabular-nums">{t("range", hourSpan(clock(range.from), clock(range.to)))}</span>) : <span>{t("notFree")}</span>}
             </button>
             <Switch aria-label={name} checked={entries.length > 0} disabled={busy} onCheckedChange={(on) => void turn(index, on)} />

@@ -25,8 +25,8 @@ export function SlotPicker({ slots, zone, month, onMonth, day, onDay, value, onP
     selected={shown ? dayDate(shown) : undefined} onSelect={(next) => { if (next) onDay(dayKeyOf(next)); }} disabled={(date) => !free.has(dayKeyOf(date))}
     formatters={{ formatWeekdayName: (date) => format.dateTime(dayPrint(dayKeyOf(date)), { weekday: "narrow", timeZone: "UTC" }) }}
     modifiers={{ free: (date) => free.has(dayKeyOf(date)) }} modifiersClassNames={{ free: "[&_button]:bg-primary/10 [&_button]:font-semibold [&_button]:text-primary [&_button[data-selected-single=true]]:bg-primary [&_button[data-selected-single=true]]:text-primary-foreground" }}
-    // Round days with room between them; the month's name on the left and both arrows on the right.
-    className="w-full bg-transparent p-0 [--cell-size:2.75rem] [&_button[data-day]]:rounded-full [&_td]:p-0.5"
+    // Round days with room between them (none below 400px, where seven 44px days only just fit); the month's name on the left and both arrows on the right.
+    className="w-full bg-transparent p-0 [--cell-size:2.75rem] [&_button[data-day]]:rounded-full [&_td]:p-0 min-[400px]:[&_td]:p-0.5"
     classNames={{ root: "w-full", today: "", nav: "absolute inset-x-0 top-0 flex w-full items-center justify-end gap-1", month_caption: "flex h-(--cell-size) w-full items-center justify-start px-2", caption_label: "text-[17px] font-semibold tracking-tight select-none" }} />;
   const heading = <h2 className="font-semibold" aria-live="polite">{shown ? format.dateTime(dayPrint(shown), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }) : ""}</h2>;
   const list = loading ? <div className={cn("grid gap-2", columns ? "grid-cols-1" : "grid-cols-3")} aria-busy="true">{[0, 1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="h-11 rounded-full" />)}</div>
@@ -42,7 +42,7 @@ export function SlotPicker({ slots, zone, month, onMonth, day, onDay, value, onP
     <div className="flex max-h-[36rem] min-h-0 flex-col gap-4 border-s p-6 pt-16">{heading}<div className="min-h-0 flex-1 overflow-y-auto">{list}</div></div>
   </div>;
   return <div className={cn("flex flex-col gap-4", className)} data-slot-picker="">
-    <div className={cn(bookingCard, "p-3")}>{calendar}</div>
+    <div className={cn(bookingCard, "p-2 min-[400px]:p-3")} data-slot-card="">{calendar}</div>
     <div className="flex items-baseline justify-between gap-3 px-1">{heading}<span className="text-sm text-muted-foreground">{t("zone", { city: zoneCity(zone) })}</span></div>
     {list}
   </div>;
