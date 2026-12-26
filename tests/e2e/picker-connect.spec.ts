@@ -71,7 +71,8 @@ test("phone new link: the drawer makes a project from its picker and keeps the t
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/connect/links`);
-  await page.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click());
+  // With no link yet, the empty screen's own button opens the drawer.
+  await page.getByRole("button", { name: "New link" }).filter({ visible: true }).click();
   const drawer = page.locator('[data-slot=phone-sheet][data-quick-create="link"]');
   await drawer.getByLabel("Name", { exact: true }).fill("Foyer poster");
   await expect(drawer.getByLabel("Public title")).toBeHidden();
