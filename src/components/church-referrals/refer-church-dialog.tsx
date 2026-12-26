@@ -28,6 +28,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMinistryToday } from "@/components/crm/ministry-time-zone";
 import { searchIncludes } from "@/lib/search-fold";
 
+import { firstCharacter } from "@/lib/initials";
+
 type Step = "church" | "details" | "consent" | "done";
 type Destinations = { items: ReferralDestination[] } | "unavailable" | "error" | null;
 type Sent = { referral: ReferralStatus; subjectAccess?: { id: string; token: string } };
@@ -125,7 +127,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
                         const chosen = selected?.tenantId === church.tenantId;
                         return <CommandItem key={church.tenantId} value={church.name} data-checked={chosen} aria-checked={chosen} disabled={busy}
                           className="min-h-11 lg:min-h-9" data-referral-church={church.name} onSelect={() => setSelected(chosen ? null : church)}>
-                          <Avatar aria-hidden="true"><AvatarFallback>{church.name[0]}</AvatarFallback></Avatar>
+                          <Avatar aria-hidden="true"><AvatarFallback>{firstCharacter(church.name)}</AvatarFallback></Avatar>
                           <div className="flex min-w-0 flex-1 flex-col"><span className="font-medium break-words">{church.name}</span></div>
                           <Check aria-hidden="true" className={cn("size-4 text-foreground", !chosen && "invisible")} />
                         </CommandItem>;

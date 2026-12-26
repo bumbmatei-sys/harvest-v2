@@ -7,6 +7,7 @@ import { appOrigin } from "../lib/site-address";
 import { emailSender, mailConfigFromEnvironment } from "./email";
 import { otpPolicy } from "./auth-otp-hash";
 import type { SystemMail } from "./system-email";
+import { initials } from "../lib/initials";
 
 /**
  * The four booking emails as drawn (docs/design/reference/booking). Service mails from a ministry: who calls them, when, and never twice or for a
@@ -29,7 +30,6 @@ export type BookingTeamFacts = BookingFacts & { visitorEmail: string; newInPeopl
 type Key = Parameters<typeof message>[0];
 const words = (locale: Locale) => (key: string, values?: Record<string, string | number>) => message(`BookingEmail.${key}` as Key, values, locale);
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? "";
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
 
 /** Days and times as the reader's own zone has them, the zone named beside the meeting. */
 function moment(facts: Pick<BookingFacts, "startsAt" | "endsAt">, zone: string, locale: Locale) {

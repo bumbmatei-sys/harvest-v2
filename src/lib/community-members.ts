@@ -1,5 +1,6 @@
 import type { StatusTone } from "@/lib/status-tone";
 import { defineStatusTones } from "@/lib/status-tone";
+import { firstCharacter } from "./initials";
 
 /** Pure helpers for the community member list (presentation only; the server decides who may see which members). */
 export const memberStatusTone = defineStatusTones({ active: "success", pending: "pending", banned: "danger", left: "neutral", removed: "neutral" }) as (status: string) => StatusTone;
@@ -10,7 +11,7 @@ export const isStaffRole = (role: string) => staffRoles.has(role);
 export function memberInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
-  const first = Array.from(parts[0]!)[0] ?? "?", last = parts.length > 1 ? Array.from(parts[parts.length - 1]!)[0] ?? "" : "";
+  const first = firstCharacter(parts[0]!) || "?", last = parts.length > 1 ? firstCharacter(parts[parts.length - 1]!) : "";
   return `${first}${last}`.toUpperCase();
 }
 

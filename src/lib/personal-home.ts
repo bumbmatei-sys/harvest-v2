@@ -1,4 +1,5 @@
 import { BookOpenCheck, Bookmark, Compass, NotebookPen, type LucideIcon } from "lucide-react";
+import { initials } from "./initials";
 
 /**
  * The personal Home's four quick actions (Harvest Mobile M10; since FA-8 the prototype's "Your space" pill buttons, two to a row, in place of the
@@ -77,7 +78,7 @@ export function seriesIndex(text: string): number {
   return hash % 4;
 }
 /** Up to two initials of a name, for a tinted tile when there is no picture. */
-export const nameInitials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => [...part][0] ?? "").join("").slice(0, 2).toLocaleUpperCase();
+export const nameInitials = (name: string) => initials(name);
 
 /** Where a person's own prayer or reminder opens: its sheet on Prayer, or its day and sheet on Calendar. */
 export const personalItemHref = (type: "prayer" | "reminder", id: string, dueOn: string | null) => type === "prayer" ? `/account/prayer?open=${encodeURIComponent(id)}`

@@ -12,6 +12,7 @@ import { NotificationSettingsSheet } from "@/components/communities/notification
 import { useRequest } from "@/hooks/use-request";
 import { notificationHref, summaryKey, unreadDisplay, type NotificationPrefs, type NotificationView } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
+import { firstCharacter } from "@/lib/initials";
 
 /** C15a: the bell in the community header: a 44px button with the unread count, a popover list and the settings sheet. */
 export function NotificationBell({ slug, unread, prefs, words = false }: { slug: string; unread: number; prefs: NotificationPrefs; /** A worded button, where another bell is already on screen. */ words?: boolean }) {
@@ -67,7 +68,7 @@ export function NotificationBell({ slug, unread, prefs, words = false }: { slug:
           : items.length === 0 ? <Empty className="border-0"><EmptyHeader><EmptyTitle>{t("empty")}</EmptyTitle></EmptyHeader></Empty>
           : <ul className="max-h-96 overflow-y-auto">{items.map((item) => <li key={item.id}>
             <button type="button" onClick={() => void openItem(item)} className={cn("flex min-h-11 w-full items-start gap-3 px-3 py-2 text-left hover:bg-muted/60", !item.read && "bg-muted/40")}>
-              <Avatar className="size-8"><AvatarFallback>{name(item).slice(0, 1).toUpperCase()}</AvatarFallback></Avatar>
+              <Avatar className="size-8"><AvatarFallback>{firstCharacter(name(item)).toUpperCase()}</AvatarFallback></Avatar>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm break-words">{line(item)}</span>
                 <span className="block text-xs text-muted-foreground">{format.relativeTime(new Date(item.createdAt), new Date())}</span>

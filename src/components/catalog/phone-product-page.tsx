@@ -16,9 +16,9 @@ import { CatalogCover } from "./catalog-cover";
 import { LookInside } from "./landing/look-inside";
 import { LandingRatingSummary } from "./landing/landing-rating-summary";
 import { LandingReviewCard, Stars } from "./landing/landing-review-card";
+import { initials } from "@/lib/initials";
 
 type Tab = "overview" | "included" | "reviews";
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
 const pageSize = 6;
 
 export type PhoneProductData = {

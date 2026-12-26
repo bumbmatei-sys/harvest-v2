@@ -17,6 +17,7 @@ import { notify } from "@/lib/toast";
 import { ministryHomePath } from "@/lib/ministry-landing";
 import { signOut } from "@/lib/sign-out";
 import type { InvitationPreview } from "@/server/access";
+import { initials as nameInitials } from "@/lib/initials";
 
 type Accepted = { tenantId: string; role: string; joined: boolean };
 type State = { state: "loading" | "signedOut" | "accepted" | "declined" | "failed"; tenantId?: string } | InvitationPreview;
@@ -96,7 +97,7 @@ export function InvitationAccept({ email }: { email: string | null }) {
     { Icon: Eye, tone: "bg-[var(--hv-tile-green)]", title: t("seesTitle"), text: t("sees") },
     { Icon: Lock, tone: "bg-[var(--hv-tile-violet)]", title: t("yoursTitle"), text: t("yours") },
   ] : [];
-  const initials = ready?.ministry.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toLocaleUpperCase()).join("") ?? "";
+  const initials = nameInitials(ready?.ministry ?? "");
   const heading = view.state === "loading" ? "" : view.state === "ready" ? t("title", { ministry: view.ministry }) : t(`${view.state}Title`);
   const body = view.state === "loading" || view.state === "ready" ? "" : view.state === "other" ? t("otherBody", { email: view.email }) : t(`${view.state}Body`);
   const home = <Button asChild variant="outline" className={`${big} bg-card shadow-soft`}><Link href="/" prefetch={false}>{t("home")}</Link></Button>;

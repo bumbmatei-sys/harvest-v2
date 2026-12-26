@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { ReferralActions } from "./referral-actions";
+import { firstCharacter } from "@/lib/initials";
 
 /**
  * Received referrals for the signed-in liaison: the sending church's published public name (a neutral label when it has none) and lifecycle metadata.
@@ -26,7 +27,7 @@ export function ReferralInbox({ tenantId, items }: { tenantId: string; items: re
       const church = churchLabel(item.counterpartName, t("unnamedChurch"));
       const title = <><span data-referral-church="">{church}</span>{" "}<span className="font-normal text-muted-foreground">{reference}</span></>;
       return <Item key={item.id} role="listitem" size="sm" className="flex-wrap rounded-none border-x-0 border-t-0 border-b-border px-0 last:border-b-0" data-referral-row={item.id} data-state={item.state}>
-        <ItemMedia><Avatar className="border"><AvatarFallback aria-hidden="true">{church[0]?.toUpperCase()}</AvatarFallback></Avatar></ItemMedia>
+        <ItemMedia><Avatar className="border"><AvatarFallback aria-hidden="true">{firstCharacter(church).toUpperCase()}</AvatarFallback></Avatar></ItemMedia>
         <ItemContent className="min-w-0">
           <ItemTitle className="max-w-full flex-wrap">
             {open ? <Link href={`/workspaces/${tenantId}/connect/referrals/${item.id}`} className="inline-flex min-h-11 flex-wrap items-center gap-x-2 underline-offset-4 hover:underline lg:min-h-0">{title}</Link> : <span className="inline-flex flex-wrap items-center gap-x-2">{title}</span>}

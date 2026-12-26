@@ -15,6 +15,7 @@ import { PlanCover } from "./plan-cover";
 import { PlanRow, planHref, type PlanCard } from "./plan-rows";
 import { useSavedPlans } from "./save-plan";
 import { useSharePlan } from "./share-plan";
+import { firstCharacter } from "@/lib/initials";
 
 export type PlanPagePlan = { title: string; description: string; ministry: string; days: number; cover: string | null; handle: string | null; logo: boolean; readers: number | null };
 
@@ -85,7 +86,7 @@ export function PlanPage({ planId, plan, signedIn, following, saved: initial, re
 function Ministry({ plan }: { plan: PlanPagePlan }) {
   const t = useTranslations("ReadingPlans");
   const face = <><Avatar className="size-6 border">{plan.handle && plan.logo && <AvatarImage src={`/@${encodeURIComponent(plan.handle)}/photo`} alt="" />}
-    <AvatarFallback className="bg-card text-xs">{plan.ministry.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar><span className="min-w-0 truncate">{plan.ministry}</span></>;
+    <AvatarFallback className="bg-card text-xs">{firstCharacter(plan.ministry).toUpperCase()}</AvatarFallback></Avatar><span className="min-w-0 truncate">{plan.ministry}</span></>;
   const look = "inline-flex min-h-11 max-w-full items-center gap-2 text-sm text-muted-foreground";
   // The ministry's page opens only when it has one.
   return plan.handle ? <Link href={`/@${encodeURIComponent(plan.handle)}`} prefetch={false} aria-label={t("ministryPage", { ministry: plan.ministry })} className={cn(look, "underline-offset-4 outline-none hover:underline focus-visible:underline")}>{face}</Link>

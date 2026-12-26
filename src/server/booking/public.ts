@@ -19,6 +19,7 @@ import { addressHash, codeHash, managePath, newCode, readBooking, signBooking } 
 import { seal, unseal } from "./crypto";
 import { bookingKey, bookingMailOn } from "./mode";
 import { dayIn, freeSlots, type SlotKind, type SlotMember } from "./slots";
+import { initials } from "../../lib/initials";
 
 type Kind = SlotKind & { name: string; place: "in_person" | "phone" | "video"; address: string };
 type Member = SlotMember & { userId: string; name: string; kinds: Kind[] };
@@ -47,7 +48,6 @@ function meeting(data: Page, kindId: string) {
   for (const member of data.members) { const kind = member.kinds.find((k) => k.id === kindId); if (kind) return { member, kind }; }
   throw unavailable();
 }
-const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]?.toUpperCase() ?? "").join("");
 
 export async function bookingOffer(db: Database, handle: string): Promise<{ hosts: PublicHost[]; proof: string }> {
   const key = visitorKey(), data = await page(db, handle);

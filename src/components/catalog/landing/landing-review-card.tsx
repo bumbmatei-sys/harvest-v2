@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import type { LandingReview } from "@/lib/catalog-landing";
 import { cn } from "@/lib/utils";
 import { noPhoto } from "@/components/catalog/course-page/no-photo";
+import { firstCharacter } from "@/lib/initials";
 
 export function Stars({ value, className }: { value: number; className?: string }) {
   const t = useTranslations("CatalogLanding");
@@ -44,7 +45,7 @@ export function LandingReviewCard({ review, className, compact }: { review: Land
   if (compact) return (
     <div className={cn("bg-card shadow-soft grid w-full gap-3 rounded-2xl p-4", className)} data-course-review="">
       <div className="flex items-center gap-3">
-        <Avatar className="size-10" aria-hidden="true"><AvatarFallback className={noPhoto}>{name.charAt(0).toUpperCase()}</AvatarFallback></Avatar>
+        <Avatar className="size-10" aria-hidden="true"><AvatarFallback className={noPhoto}>{firstCharacter(name).toUpperCase()}</AvatarFallback></Avatar>
         <p className="min-w-0 flex-1 truncate font-medium">{name}</p>
         <Stars value={review.rating} className="shrink-0" />
       </div>
@@ -54,7 +55,7 @@ export function LandingReviewCard({ review, className, compact }: { review: Land
   return (
     <div className={cn("bg-card shadow-soft grid w-full gap-4 rounded-2xl border p-5", className)}>
           <div className="flex items-start gap-4">
-            <Avatar className="size-10" aria-hidden="true"><AvatarFallback>{name.charAt(0).toUpperCase()}</AvatarFallback></Avatar>
+            <Avatar className="size-10" aria-hidden="true"><AvatarFallback>{firstCharacter(name).toUpperCase()}</AvatarFallback></Avatar>
             <div className="grid grow gap-1">
               <div className="flex items-center justify-between gap-2">
                 <div className="font-medium">{name}</div>

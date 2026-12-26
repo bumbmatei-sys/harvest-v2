@@ -4,6 +4,7 @@ import { renderSystemEmail, type SystemEmail } from "../lib/email/system";
 import { siteAddresses } from "../lib/site-address";
 import { supportEmail } from "../lib/support";
 import { emailChangeCodeMinutes, otpPolicy } from "./auth-otp-hash";
+import { initials as nameInitials } from "../lib/initials";
 
 /** A system email: the plain text always, and the drawn version when it can be made. */
 export type SystemMail = { subject: string; text: string; html?: string };
@@ -64,7 +65,7 @@ export function emailChangedMail(locale: Locale): SystemMail {
 export function teamInvitationMail(invitation: { ministry: string; inviter: string; role: string; url: string; days: number }, locale: Locale): SystemMail {
   const t = words_("invite.", locale);
   const { ministry, inviter, url, days } = invitation, role = words_("invite.roles.", locale)(invitation.role);
-  const initials = ministry.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
+  const initials = nameInitials(ministry);
   return compose(t("subject", { ministry }), "invite",
     { title: t("title", { ministry }), lead: t("lead", { inviter: inviter.trim() || t("someone") }), who: { initials, name: ministry, role: t("joinAs", { role }) },
       button: { label: t("accept"), url }, note: t("works", { days }) }, locale);
