@@ -22052,7 +22052,9 @@
     },
     "picker": {
       "zone": "{city} time",
-      "none": "No free times on this day."
+      "none": "No free times on this day.",
+      "failed": "Couldn't load the times.",
+      "retry": "Try again"
     },
     "visitor": {
       "book": "Book a meeting",

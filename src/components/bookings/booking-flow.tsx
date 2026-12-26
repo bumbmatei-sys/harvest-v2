@@ -33,9 +33,11 @@ const json = async <T,>(url: string, init?: RequestInit): Promise<T | null> => {
 const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: string; ministry: string; kindId: string; onClose: () => void }) {
-  const t = useTranslations("Booking.visitor"), u = useTranslations("ComponentsUiSheet"), format = useFormatter(), zone = ownZone();
+  const t = useTranslations("Booking.visitor"), v = useTranslations("Booking.picker"), u = useTranslations("ComponentsUiSheet"), format = useFormatter(), zone = ownZone();
   const base = `/@${handle}/booking`, wide = useMediaQuery("(min-width: 1024px)");
   const [offer, setOffer] = useState<{ hosts: PublicHost[]; proof: string } | null>(null), [failed, setFailed] = useState(false);
+  // No answer is not the same as no times or no meeting: it is said, with a way to try again.
+  const [lost, setLost] = useState(false), [slotsLost, setSlotsLost] = useState(false), [asked, setAsked] = useState(0);
   const [thisMonth] = useState(() => monthStart(zoneDay(Date.now(), zone)));
   const [step, setStep] = useState<Step>("day"), [turned, setMonth] = useState<string | null>(null), [slots, setSlots] = useState<string[] | null>(null);
   const [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [round, setRound] = useState(0), [taken, setTaken] = useState(false);
@@ -51,15 +53,20 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
   const kind: PublicKind | undefined = host?.kinds.find((entry) => entry.id === kindId);
   useEffect(() => {
     let current = true;
-    void json<{ hosts: PublicHost[]; proof: string }>(base).then((found) => { if (current) { setOffer(found); setFailed(!found || !found.hosts.some((entry) => entry.kinds.some((row) => row.id === kindId))); } });
+    void fetch(base, { cache: "no-store" }).then(async (response) => response.ok ? await response.json() as { hosts: PublicHost[]; proof: string } : response.status < 500 && response.status !== 429 ? "gone" as const : null).catch(() => null)
+      .then((found) => {
+        if (!current) return;
+        if (found === null) { setLost(true); return; }
+        setOffer(found === "gone" ? null : found); setFailed(found === "gone" || !found.hosts.some((entry) => entry.kinds.some((row) => row.id === kindId)));
+      });
     return () => { current = false; };
-  }, [base, kindId]);
+  }, [base, kindId, asked]);
   // It opens on the month of the first free time.
   const month = turned ?? (found?.nextFree ? monthStart(zoneDay(found.nextFree, zone)) : thisMonth), offered = !!offer;
   useEffect(() => {
     if (!offered) return;
     let current = true;
-    void json<PublicSlots>(`${base}/slots?${new URLSearchParams({ kind: kindId, from: month, days: "31", timeZone: zone })}`).then((found) => { if (current) setSlots(found?.slots ?? []); });
+    void json<PublicSlots>(`${base}/slots?${new URLSearchParams({ kind: kindId, from: month, days: "31", timeZone: zone })}`).then((found) => { if (current) { setSlots(found?.slots ?? null); setSlotsLost(!found); } });
     return () => { current = false; };
   }, [base, kindId, month, zone, round, offered]);
 
@@ -124,7 +131,7 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
   const columns = wide && step === "day" && !none && !!kind && !!host;
   const bare = step === "code" || step === "done";
   const Where = kind?.place === "phone" ? Phone : kind?.place === "video" ? Video : MapPin;
-  const picker = <SlotPicker slots={slots ?? []} loading={slots === null} zone={zone} month={month} onMonth={(next) => { setSlots(null); setMonth(next); setDay(null); setStart(null); }}
+  const picker = <SlotPicker slots={slots ?? []} loading={slots === null && !slotsLost} failed={slotsLost} onRetry={() => { setSlotsLost(false); setSlots(null); setRound((value) => value + 1); }} zone={zone} month={month} onMonth={(next) => { setSlots(null); setSlotsLost(false); setMonth(next); setDay(null); setStart(null); }}
     day={day} onDay={(next) => { setDay(next); setStart(null); }} value={start} onPick={(value) => { setStart(value); setTaken(false); setExpired(false); }}
     columns={columns ? { info: <div className="space-y-3">
       <Initials name={host!.name} className="size-[60px] text-xl" />
@@ -153,6 +160,7 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
       {columns && <Button type="button" variant="ghost" size="icon" className="absolute end-4 top-4 z-10 size-11 rounded-full bg-muted" aria-label={t("close")} onClick={close}><X aria-hidden="true" /></Button>}
       <div className={cn("flex flex-1 flex-col gap-4", !columns && step !== "code" && "p-4", !bare && !columns && "rounded-t-[26px] bg-background", step === "done" && "justify-center px-6")}>
       {failed ? <p role="alert" className="py-10 text-center text-muted-foreground">{t("notAvailable")}</p>
+        : lost ? <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center text-muted-foreground" data-booking-lost="">{v("failed")}<Button type="button" variant="outline" className="h-11 rounded-full px-5" onClick={() => { setLost(false); setAsked((value) => value + 1); }}>{v("retry")}</Button></div>
         : !offer || !host || !kind ? <div className="space-y-3" aria-busy="true"><Skeleton className="h-72" /><Skeleton className="h-24" /></div>
           : step === "day" ? (none ? <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center" data-booking-none="">
             <Illustration name="emptyTimes" size="lg" /><h2 className="text-[25px] font-semibold tracking-tight">{t("noneTitle")}</h2><p className="text-muted-foreground">{t("noneLine")}</p>
