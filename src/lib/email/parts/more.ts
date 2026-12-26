@@ -58,8 +58,8 @@ export const numbers = definePart(z.object({ ...base, type: z.literal("numbers")
     const items = block.items.map((item, at) => ({ item, at })).filter(({ item }) => item.number.trim());
     if (!items.length && !block.heading.trim()) return empty;
     const heading = block.heading.trim() ? `<h3 class="em-ink"${kit.edit("heading")} style="${kit.line(21, 27, 700, kit.ink, "letter-spacing:-0.025em;margin-bottom:18px")}">${kit.esc(block.heading)}</h3>` : "";
-    const cells = items.map(({ item, at }) => `<td width="${Math.round(100 / items.length)}%" valign="top"><p class="em-brand"${kit.edit(`items.${at}.number`)} style="${kit.line(40, 46, 700, kit.colorText, "letter-spacing:-0.03em")}">${kit.esc(item.number)}</p>${kit.p(item.meaning, kit.line(14.5, 20, 400, kit.muted), "em-muted", `items.${at}.meaning`)}</td>`).join("");
-    return { html: kit.card(`<div class="em-in" style="padding:24px 20px">${heading}${items.length ? kit.table(`<tr>${cells}</tr>`) : ""}</div>`),
+    const cells = items.map(({ item, at }) => `<td width="${Math.round(100 / items.length)}%" valign="top" style="padding:0 10px 0 0"><p class="em-brand"${kit.edit(`items.${at}.number`)} style="${kit.line(40, 46, 700, kit.colorText, "letter-spacing:-0.03em")}">${kit.esc(item.number)}</p>${kit.p(item.meaning, kit.line(14.5, 20, 400, kit.muted), "em-muted", `items.${at}.meaning`)}</td>`).join("");
+    return { html: kit.card(`<div class="em-in" style="padding:24px 20px">${heading}${items.length ? kit.table(`<tr>${cells}</tr>`, "", "table-layout:fixed") : ""}</div>`),
       text: [kit.merge(block.heading), ...items.map(({ item }) => `${kit.merge(item.number)} ${kit.merge(item.meaning)}`.trim())].filter(Boolean).join("\n") };
   },
 });
