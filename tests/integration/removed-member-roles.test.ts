@@ -12,6 +12,7 @@ import { submitLivePrayer } from "../../src/server/community-live-prayer";
 import { enterCommunity, getPublicCommunity } from "../../src/server/community-joining";
 import { createDoc } from "../../src/server/docs";
 import { getSharing, setShare } from "../../src/server/docs-sharing";
+import { deleteMyAccount } from "../../src/server/account-deletion";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 
@@ -62,6 +63,7 @@ beforeAll(async () => {
   await setShare(db, owner, tenant, doc.id, { userId: leader, role: "edit" });
   await setShare(db, owner, tenant, doc.id, { userId: plain, role: "view" });
 }, 240_000);
+const repair = () => readFileSync("drizzle/0435_member_leaves_staff_roles.sql", "utf8").split("--> statement-breakpoint").at(-1)!;
 afterAll(async () => { vi.unstubAllEnvs(); await pool?.end(); await f?.close(); });
 
 it("a removed community owner becomes an ordinary member and an owner of the ministry takes the community", async () => {
@@ -110,9 +112,69 @@ it("the migration repairs what earlier removals left behind, and keeps roles giv
   // As before the fix: a removed person still owns a community and still has a share.
   await f.admin.query("delete from workspace_members where tenant_id=$1 and user_id=$2", [tenant, mod]).catch(() => {});
   await f.admin.query("update community_memberships set role='moderator', updated_at=now()-interval '1 day' where community_id=$1 and user_id=$2", [led, mod]);
-  const migration = readFileSync("drizzle/0435_member_leaves_staff_roles.sql", "utf8").split("--> statement-breakpoint").at(-1)!;
+  const migration = repair();
   await f.admin.query(migration);
   expect(await membership(led, mod)).toMatchObject({ role: "member" });
   expect(await membership(led, owner)).toMatchObject({ role: "owner" });
   expect((await getSharing(db, owner, tenant, docId)).shares.map((share) => share.userId)).toEqual([plain]);
+});
+
+/** A ministry of its own with a second admin who owns one community, live or archived. */
+async function handOver(key: string, archived: boolean, existing: boolean) {
+  const [boss, second] = [`rm-${key}-boss`, `rm-${key}-second`];
+  await db.insert(schema.users).values([boss, second].map((id) => ({ id, name: id, email: email(id), emailVerified: true })));
+  const ministry = (await createWorkspace(db, boss, `Synthetic ${key}`, "church")).tenantId;
+  await putMember(db, boss, ministry, email(second), "admin");
+  const { id } = await createCommunity(db, second, ministry, { slug: `rm-${key}`, name: `Synthetic ${key}` });
+  const { version } = await getCommunity(db, second, ministry, id);
+  const updated = await updateCommunity(db, second, ministry, id, { version, visibility: "listed", allowOpen: true });
+  await publishCommunity(db, second, ministry, id, { version: updated.version, published: true });
+  // The ministry owner is already a member, or has no row at all.
+  if (existing) await join(boss, `rm-${key}`);
+  if (archived) await archiveCommunity(db, boss, ministry, id, { archived: true });
+  return { boss, second, ministry, id };
+}
+
+it.each([["removed-new", false], ["removed-member", true]] as const)("an archived community is handed over when its owner is %s", async (key, existing) => {
+  const it_ = await handOver(key, true, existing);
+  await removeMember(db, it_.boss, it_.ministry, it_.second);
+  expect(await membership(it_.id, it_.boss)).toMatchObject({ role: "owner", status: "active" });
+  expect(await membership(it_.id, it_.second)).toMatchObject({ role: "member" });
+});
+
+it("an owner of an archived community can leave", async () => {
+  const it_ = await handOver("leaves", true, false);
+  await leaveMinistry(db, it_.second, it_.ministry);
+  expect(await membership(it_.id, it_.boss)).toMatchObject({ role: "owner", status: "active" });
+});
+
+it("the app cannot use the hand-over flag to pass the archive guard", async () => {
+  const it_ = await handOver("guard", true, false);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    for (const [name, value] of [["app.user_id", it_.boss], ["app.tenant_id", it_.ministry], ["app.community_hand_over", it_.id]]) await client.query("select set_config($1, $2, true)", [name, value]);
+    await expect(client.query("insert into community_memberships(tenant_id,community_id,user_id,role,status) values($1,$2,$3,'owner','active')", [it_.ministry, it_.id, it_.boss]))
+      .rejects.toMatchObject({ code: "P0423" });
+  } finally { await client.query("rollback"); client.release(); }
+});
+
+it.each([["deleted-live", false], ["deleted-archived", true]] as const)("deleting the account leaves no community without an owner (%s)", async (key, archived) => {
+  const it_ = await handOver(key, archived, false);
+  await deleteMyAccount(db, it_.second, new Date(), { confirm: "DELETE" }, null);
+  expect(await membership(it_.id, it_.boss)).toMatchObject({ role: "owner", status: "active" });
+  expect(await membership(it_.id, it_.second)).toBeUndefined();
+});
+
+it("the repair hands over an archived community and one nobody owns", async () => {
+  const old = await handOver("repair-old", true, false), orphan = await handOver("repair-orphan", true, false);
+  // As before the fix: removed, the row left as it was; and an owner whose account is gone.
+  await f.admin.query("alter table workspace_members disable trigger workspace_member_staff_ends");
+  await removeMember(db, old.boss, old.ministry, old.second);
+  await f.admin.query("alter table workspace_members enable trigger workspace_member_staff_ends");
+  await f.admin.query("delete from community_memberships where community_id=$1", [orphan.id]);
+  await f.admin.query(repair());
+  expect(await membership(old.id, old.boss)).toMatchObject({ role: "owner", status: "active" });
+  expect(await membership(old.id, old.second)).toMatchObject({ role: "member" });
+  expect(await membership(orphan.id, orphan.boss)).toMatchObject({ role: "owner", status: "active" });
 });
