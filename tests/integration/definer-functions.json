@@ -447,6 +447,7 @@
   "reading_plan_save": "reading-plans.test.ts via saveReadingPlanForLater",
   "reading_plan_transition": "cw-pledges.test.ts via transition",
   "reading_plans_published": "reading-plans.test.ts via listPublishedReadingPlans",
+  "connect_landing_ministry": "connect-landing.test.ts via landingMinistry",
   "resolve_connect_landing": "connect-landing.test.ts",
   "resolve_connect_landing_community": "c20-recommendations.test.ts",
   "resolve_connect_link": "hc03-connect-links.test.ts",

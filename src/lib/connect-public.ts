@@ -45,6 +45,8 @@ export type CampaignLanding = Readonly<{
   locale: Locale;
   /** Organizer-entered public title, or null for the generic welcome. */
   title: string | null;
+  /** Whose page this is, and the address of the ministry's public page when it has one. */
+  ministry?: { name: string; handle: string | null };
   resourceIds: readonly StarterResourceId[];
   /** HC-05 owns intake: no campaign link accepts a submission in HC-03. */
   acceptsResponses: false;

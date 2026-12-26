@@ -9,7 +9,7 @@ import * as schema from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCampaign } from "../../src/server/campaigns";
 import { createConnectLink, transitionConnectLink, resolveConnectLink } from "../../src/server/connect-links";
-import { getLanding, writeLanding, resolvePublishedLanding } from "../../src/server/connect-landing";
+import { getLanding, writeLanding, resolvePublishedLanding, landingMinistry } from "../../src/server/connect-landing";
 import { withTenant } from "../../src/server/tenancy";
 import type { LandingDefinition } from "../../src/lib/connect-landing";
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, other: string, campaign: string;
@@ -60,6 +60,10 @@ it("publishes immutable snapshots idempotently without activating a draft QR or 
     const result = await f.db.execute(sql`select * from public.resolve_connect_landing(${kind},${code})`);
     expect(Object.keys(result.rows[0]).sort()).toEqual(["definition", "locale", "public_title"]);
   }
+  // The guest page says whose it is, for a live code only: the name, and no address while the ministry has no published page.
+  expect(await landingMinistry(f.db, "qr", l.publicCode)).toEqual({ name: "Landing A", handle: null });
+  expect(await landingMinistry(f.db, "short", l.shortCode)).toEqual({ name: "Landing A", handle: null });
+  expect(await landingMinistry(f.db, "qr", "0".repeat(32))).toBeUndefined();
   await save(l, 1, { ...definition, heading: "Private next draft" });
   expect((await resolvePublishedLanding(f.db, "qr", l.publicCode))?.definition?.heading).toBe(definition.heading);
   await expect(publish(l, 1)).rejects.toMatchObject({ status: 409 });

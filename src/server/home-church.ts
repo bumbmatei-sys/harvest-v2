@@ -26,6 +26,12 @@ async function card(db: Database, userId: string, tenant: string) {
   return row.v;
 }
 
+/** The address of a ministry's public page, when it has a published one. */
+export async function ministryAddress(db: Database, tenantId: string): Promise<string | null> {
+  const { rows } = await db.execute<{ handle: string | null }>(sql`select public.ministry_address(${tenantId}::uuid) as handle`);
+  return rows[0].handle;
+}
+
 /** The person's home church for the Home button: its name and logo, or null when none is chosen (or the directory is closed). */
 export async function homeChurch(db: Database, userId: string): Promise<{ id: string; name: string; logo: string | null } | null> {
   if (!churchDirectoryListingEnabled()) return null;
@@ -72,7 +78,7 @@ export async function churchPage(db: Database, userId: string, rawTenant: string
   const [communities, courses, address] = await Promise.all([
     listed("community"),
     listed("course"),
-    db.execute<{ handle: string | null }>(sql`select public.ministry_address(${tenant.data}::uuid) as handle`).then(({ rows }) => rows[0].handle),
+    ministryAddress(db, tenant.data),
   ]);
   const events = address ? await publicMinistryEvents(db, address).catch(nothing([])) : [];
   const following = (await withUser(db, userId, (tx) => tx.select({ id: churchFollows.tenantId }).from(churchFollows).where(and(eq(churchFollows.userId, userId), eq(churchFollows.tenantId, tenant.data))))).length > 0;

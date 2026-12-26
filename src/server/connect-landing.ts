@@ -71,6 +71,13 @@ export async function resolvePublishedLanding(db: Database, kind: "qr" | "short"
     return { locale: row.locale, title: row.public_title, definition: parsed ? definition as LandingDefinition : undefined, ...(community ? { community } : {}) };
   } catch { console.error("connect_landing_resolve_failed"); return undefined; }
 }
+/** Whose QR code or short link this is, for a code that is live now: the ministry's name and, when published, its public page's address. */
+export async function landingMinistry(db: Database, kind: "qr" | "short", code: string): Promise<{ name: string; handle: string | null } | undefined> {
+  try {
+    const { rows: [row] } = await db.execute<{ v: { name: string; handle: string | null } | null }>(sql`select public.connect_landing_ministry(${kind},${code}) as v`);
+    return row?.v ?? undefined;
+  } catch { console.error("connect_landing_ministry_failed"); return undefined; }
+}
 /** C20: the recommended community of the current published snapshot, only while it is published, listed, the ministry's own and not suspended by Harvest. */
 async function resolveLandingCommunity(db: Database, kind: "qr" | "short", code: string): Promise<LandingCommunity | undefined> {
   const { rows } = await db.execute<{ community_slug: string; community_name: string; community_tagline: string | null }>(

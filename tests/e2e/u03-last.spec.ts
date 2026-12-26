@@ -24,3 +24,19 @@ test("the empty QR and Responses screens have one main button each", async ({ pa
   }
 });
 
+
+test("a QR code's guest page says whose it is, with a link to the ministry's public page when it has one", async ({ page, browser }) => {
+  test.setTimeout(400_000);
+  await signIn(page, `guest-${randomUUID()}@example.invalid`);
+  const tenant = await ministry(page), api = `/api/workspaces/${tenant}`;
+  await page.goto(`/workspaces/${tenant}/connect/links`);
+  const campaign = (await (await page.request.post(`${api}/campaigns`, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: { name: "Synthetic night", type: "custom_project" } })).json()) as { id: string };
+  const links = `${api}/campaigns/${campaign.id}/connect/links`;
+  const link = (await (await page.request.post(links, { headers, data: { label: "Door", publicTitle: "Welcome night", locale: "en", formVersionId: null } })).json()) as { id: string; publicCode: string };
+  const published = await page.request.post(`${links}/${link.id}/actions`, { headers, data: { action: "publish" } });
+  expect(published.ok(), await published.text()).toBe(true);
+  const guest = await browser.newContext({ viewport: { width: 390, height: 844 } }), visitor = await guest.newPage();
+  await visitor.goto(`/c/${link.publicCode}`);
+  await expect(visitor.locator("div[data-ministry-host]")).toHaveText("GGrace Community Church", { timeout: 90_000 });
+  await guest.close();
+});
