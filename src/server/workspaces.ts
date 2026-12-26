@@ -1,4 +1,5 @@
 import { message } from "../i18n/messages";
+import { mayStartMinistry } from "./signup-gate";
 import { checkCapacity, isSeatRole } from "./plans";
 import { randomUUID } from "node:crypto";
 import { cache } from "react";
@@ -134,6 +135,7 @@ export async function createWorkspace(db: Database, userId: string, name: string
       const [member] = await tx.select({ tenantId: workspaceMembers.tenantId }).from(workspaceMembers).where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.roleId, "owner"))).limit(1);
       return { made: null, existing: member!.tenantId, refusal };
     }
+    if (!(await mayStartMinistry(tx))) throw new AccessError(403, message("Errors.newMinistriesAreByInvitationForNow"));
     const tenantId = randomUUID();
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
     const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId,

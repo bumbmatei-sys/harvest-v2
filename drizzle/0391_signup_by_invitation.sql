@@ -35,8 +35,20 @@ BEGIN
   RETURN allowed;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.signup_allowed(text) FROM PUBLIC;--> statement-breakpoint
+-- Whether the signed-in person is on Harvest's list: only they may start a ministry while sign-up is by invitation.
+CREATE FUNCTION public.signup_listed() RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE previous text := coalesce(current_setting('app.signup_check', true), '');
+  listed boolean;
+BEGIN
+  PERFORM set_config('app.signup_check', 'on', true);
+  listed := EXISTS (SELECT FROM public.users u JOIN public.signup_allowlist a ON a.email = lower(u.email) WHERE u.id = nullif(current_setting('app.user_id', true), ''));
+  PERFORM set_config('app.signup_check', previous, true);
+  RETURN listed;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.signup_listed() FROM PUBLIC;--> statement-breakpoint
 DO $$ BEGIN
-  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_app') THEN GRANT EXECUTE ON FUNCTION public.signup_allowed(text) TO harvest_app; END IF;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_app') THEN GRANT EXECUTE ON FUNCTION public.signup_allowed(text), public.signup_listed() TO harvest_app; END IF;
 END $$;--> statement-breakpoint
 -- The new flag is cleared by every scope reset, like the other definer flags.
 DO $$ DECLARE fn text; def text; anchor constant text := quote_literal('app.access_target') || ',';

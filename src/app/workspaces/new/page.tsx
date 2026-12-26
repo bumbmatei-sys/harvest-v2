@@ -1,5 +1,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { EmptyState } from "@/components/empty-state";
+import { Button } from "@/components/ui/button";
+import { mayStartMinistry } from "@/server/signup-gate";
+import { withUser } from "@/server/tenancy";
 import { getDb } from "@/db/client";
 import { StartMinistryWizard } from "@/components/start-ministry-wizard";
 import { goalPathsByType } from "@/lib/start-ministry-paths";
@@ -18,5 +24,12 @@ export default async function StartMinistry() {
   if (!session) redirect("/sign-in");
   const { owns, path } = await landingFor(getDb(), session.user.id, (await cookies()).get(lastMinistryCookie)?.value);
   if (owns) redirect(path);
+  // Sign-up by invitation: only Harvest's list starts a ministry; everyone else keeps their free account.
+  if (!(await withUser(getDb(), session.user.id, mayStartMinistry))) {
+    const t = await getTranslations("Errors"), home = await getTranslations("ComponentsAppShell");
+    return <main id="main-content" className="flex min-h-dvh items-center justify-center bg-background p-4" data-ministry-by-invitation="">
+      <EmptyState illustration="notFound" className="border-0" title={t("newMinistriesAreByInvitationForNow")} action={<Button asChild className="min-h-11"><Link href={path} prefetch={false}>{home("phoneHome")}</Link></Button>} />
+    </main>;
+  }
   return <main id="main-content" className="min-h-dvh bg-background"><StartMinistryWizard goalPaths={goalPathsByType(enabledNavFeatures())} /></main>;
 }

@@ -59,11 +59,13 @@ describe("campaign wizard database shape", () => {
       .toEqual([{ d: false, u: false, p: false }]);
     expect((await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaign_files' and privilege_type='UPDATE' order by 1")).rows.map((r) => r.column_name)).toEqual(["retired_at", "status"]);
     expect((await fixture.admin.query("select proname, proconfig, has_function_privilege('harvest_app', oid, 'EXECUTE') as app, has_function_privilege('public', oid, 'EXECUTE') as pub from pg_proc where prosecdef and proname <> 'campaign_list_progress' and (prosrc ilike '%campaign_draft%' or prosrc ilike '%campaign_files%') order by proname")).rows)
-      .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_team_sync", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false }]);
+      .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_team_sync", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false },
+        // 0391: reviewed; reads whether one address has an open project-team invitation, returns yes or no.
+        { proname: "signup_allowed", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }]);
     const summary = await fixture.admin.query(`select roles, cmd, qual from pg_policies where tablename='campaign_drafts'
       and policyname='budget_summary' and roles = array[(select tableowner from pg_tables where tablename='campaign_drafts')]::name[]`);
     expect(summary.rows).toEqual([expect.objectContaining({ cmd: "SELECT", qual: expect.stringMatching(/app.campaign_budget_tenant.*app.tenant_id/) })]);
-    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') and policyname not in ('campaign_list_progress_read','budget_summary','campaign_invitations_definer_drafts_lock') order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
+    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') and policyname not in ('campaign_list_progress_read','budget_summary','campaign_invitations_definer_drafts_lock','signup_check_read') order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
     // The invitation definer may lock the draft it reads, never write it (0269).
     expect((await fixture.admin.query("select cmd, with_check, roles::text like '%harvest_app%' as app from pg_policies where policyname='campaign_invitations_definer_drafts_lock'")).rows)
       .toEqual([{ cmd: "UPDATE", with_check: "false", app: false }]);

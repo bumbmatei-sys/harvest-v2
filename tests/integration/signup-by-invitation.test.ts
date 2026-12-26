@@ -7,7 +7,7 @@ vi.mock("resend", () => ({ Resend: class { emails = { send: sends.send }; } }));
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { makeAuth } from "../../src/server/auth";
-import { maySignUp } from "../../src/server/signup-gate";
+import { linkMaySignUp, maySignUp, signInLinkHeader } from "../../src/server/signup-gate";
 import { createWorkspace } from "../../src/server/workspaces";
 
 // U01-12: with sign-up by invitation on, only a known or invited address gets a code and an account. Made-up people; nothing is sent.
@@ -65,6 +65,44 @@ it("counts the list and each kind of open invitation, and nothing closed or out 
   await expect(f.pool.query("select * from signup_allowlist")).rejects.toThrow(/permission denied/);
   // The app may only ask about one address.
   expect((await f.pool.query("select public.signup_allowed('su-listed@example.invalid') as ok")).rows).toEqual([{ ok: true }]);
+});
+
+it("lets only Harvest's list start a ministry; others invited keep their free account", async () => {
+  await f.db.insert(users).values([
+    { id: "su-invited", name: "Invited", email: "su-invited@example.invalid", emailVerified: true },
+    { id: "su-starter", name: "Starter", email: "su-Starter@example.invalid", emailVerified: true },
+  ]);
+  await f.admin.query("insert into signup_allowlist(email, added_by) values ('su-starter@example.invalid','test')");
+  vi.stubEnv("HARVEST_SIGNUP_BY_INVITATION", "enabled");
+  await expect(createWorkspace(f.db, "su-invited", "Not yet", "church")).rejects.toMatchObject({ status: 403, message: "New ministries are by invitation for now." });
+  expect((await createWorkspace(f.db, "su-starter", "Listed church", "church")).tenantId).toBeTruthy();
+  vi.stubEnv("HARVEST_SIGNUP_BY_INVITATION", "");
+  expect((await createWorkspace(f.db, "su-invited", "Now open", "church")).tenantId).toBeTruthy();
+});
+
+it("sends a newcomer from a ministry's open community link or QR code a code, and nobody from a hidden, closed or made-up one", async () => {
+  vi.stubEnv("HARVEST_SIGNUP_BY_INVITATION", "enabled");
+  const from = (next: string) => linkMaySignUp(f.db, new Headers({ [signInLinkHeader]: next }));
+  const state = (status: string, open: boolean, visibility = "listed") => f.admin.query("update communities set status=$2, allow_open=$3, allow_apply=false, visibility=$4 where id=$1", [community, status, open, visibility]);
+  await state("draft", true);
+  expect(await from("/communities/su-circle")).toBe(false);
+  await state("published", false);
+  expect(await from("/communities/su-circle")).toBe(false);
+  await state("published", true, "hidden");
+  expect(await from("/communities/su-circle")).toBe(false);
+  await state("published", true);
+  expect(await from("/communities/su-circle")).toBe(true);
+  expect(await from(`/communities/su-circle?qr=${"a".repeat(32)}`)).toBe(true);
+  for (const next of ["/communities/no-such-circle", "/communities/su-circle/join", "/profile", "https://elsewhere.invalid/communities/su-circle"]) expect(await from(next), next).toBe(false);
+  expect(await linkMaySignUp(f.db, new Headers())).toBe(false);
+  expect(await linkMaySignUp(f.db, new Headers({ cookie: "harvest_connect_flow=made-up" }))).toBe(false);
+
+  const before = mails().length;
+  const response = await auth.handler(new Request(`${origin}/api/auth/email-otp/send-verification-otp`, {
+    method: "POST", headers: { origin, "content-type": "application/json", "x-forwarded-for": "10.2.0.1", [signInLinkHeader]: "/communities/su-circle" },
+    body: JSON.stringify({ email: "su-newcomer@example.invalid", type: "sign-in" }) }));
+  expect(response.status).toBe(200);
+  expect(mails().slice(before)).toEqual(["su-newcomer@example.invalid"]);
 });
 
 it("is off unless the switch says enabled", async () => {
