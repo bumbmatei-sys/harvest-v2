@@ -7,6 +7,7 @@ import { safeHttpsUrl } from "../lib/link-in-bio";
 import { communitySlug } from "./communities";
 import { communitiesEnabled } from "./communities-mode";
 import { AccessError } from "./permissions";
+import { mergeSave } from "./changed-meanwhile";
 import { withUser } from "./tenancy";
 
 const replay = z.strictObject({
@@ -18,7 +19,7 @@ const replay = z.strictObject({
       return char === "\n" || char === "\r" || char === "\t" || code >= 32 && (code < 127 || code > 159);
     })),
 });
-const replayUpdate = z.strictObject({ replay: replay.nullable() });
+const replayUpdate = z.strictObject({ replay: replay.nullable(), was: replay.nullable().optional() });
 type Replay = z.infer<typeof replay>;
 
 async function operate<T>(db: Database, user: string, slug: string, action: string, eventId: string | null = null, value: Replay | null = null) {
@@ -37,6 +38,15 @@ export function ownJoinAnswers(db: Database, user: string, slug: string) {
   return operate<{ answers: Record<string, string | string[]> }>(db, user, slug, "answers");
 }
 export function communityReplay(db: Database, user: string, slug: string, eventId: string, write?: { body: unknown }) {
-  return operate<{ replay: Replay | null }>(db, user, slug, write ? "save_replay" : "read_replay", eventId,
-    write ? replayUpdate.parse(write.body).replay : null);
+  if (!write) return operate<{ replay: Replay | null }>(db, user, slug, "read_replay", eventId);
+  const input = replayUpdate.parse(write.body);
+  if (input.was === undefined) return operate<{ replay: Replay | null }>(db, user, slug, "save_replay", eventId, input.replay);
+  // Read and write under one lock, so two hosts saving at once cannot both read the same "stored".
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`replay:${slug}:${eventId}`}, 0))`);
+    const inner = tx as unknown as Database;
+    const stored = (await operate<{ replay: Replay | null }>(inner, user, slug, "read_replay", eventId)).replay;
+    const merged = mergeSave<{ replay: Replay | null }>({ replay: input.was }, { replay: input.replay }, { replay: stored && { url: stored.url, recap: stored.recap } });
+    return operate<{ replay: Replay | null }>(inner, user, slug, "save_replay", eventId, merged.replay);
+  });
 }

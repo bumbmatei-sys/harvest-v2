@@ -373,3 +373,28 @@ it("the roster function itself answers nothing about a ministry the caller is no
   expect(await answer(owner)).toBe("ok");
   expect(await answer(outsider)).toBe("missing");
 });
+
+// Two leaders, one form: a save names what it started from.
+it("keeps another leader's words about a team, and asks when both changed the same one", async () => {
+  const was = { name: "Synthetic two-saves team", description: "", department: null, archived: false };
+  const team = await run(admin, { action: "role", name: was.name });
+  await run(admin, { action: "role", id: team.id, ...was, description: "Theirs", was });
+  await run(admin, { action: "role", id: team.id, ...was, name: "Renamed", was });
+  const stored = async () => (await f.admin.query("select name, description from volunteer_roles where id=$1", [team.id])).rows[0];
+  expect(await stored()).toEqual({ name: "Renamed", description: "Theirs" });
+  await expect(run(admin, { action: "role", id: team.id, ...was, name: "Mine", was })).rejects.toMatchObject({ status: 409, details: { reason: "changed" } });
+  expect(await stored()).toEqual({ name: "Renamed", description: "Theirs" });
+});
+
+it("keeps another leader's places on a shift, and asks when both changed them", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic two-saves shift team" });
+  const made = await slot("Synthetic two-saves shift", { needed: 1, roleId: team.id });
+  const was = { roleId: team.id, title: "Synthetic two-saves shift", startsAt, endsAt, needed: 1, open: true };
+  const save = (change: object) => run(admin, { action: "slot", id: made.id, ...was, ...change, was });
+  await save({ needed: 4 });
+  await save({ title: "Renamed shift" });
+  const stored = async () => (await f.admin.query("select title, needed from volunteer_slots where id=$1", [made.id])).rows[0];
+  expect(await stored()).toEqual({ title: "Renamed shift", needed: 4 });
+  await expect(save({ needed: 2 })).rejects.toMatchObject({ status: 409, details: { reason: "changed" } });
+  expect(await stored()).toEqual({ title: "Renamed shift", needed: 4 });
+});

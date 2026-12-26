@@ -1,4 +1,5 @@
 "use client";
+import { SaveClash } from "@/components/save-clash";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HandHeart, ImageUp, Lock, Trash2, UsersRound } from "lucide-react";
@@ -24,7 +25,7 @@ const failureKey = { [photoFailure.unsupported]: "photoUnsupported", [photoFailu
  */
 export function ProfilePage({ communities, onOpen }: { communities: number | null; onOpen: (key: string) => void }) {
   const soon = useSoonRows(), t = useTranslations("SettingsScreens.personal"), list = useTranslations("SettingsDialog.screens"), router = useRouter(), input = useRef<HTMLInputElement>(null);
-  const { state, change, flush, saving, retry } = useAccountProfile();
+  const { state, change, flush, saving, clash, retry } = useAccountProfile();
   const [uploaded, setUploaded] = useState<string | null | undefined>(undefined), [busy, setBusy] = useState(false), [problem, setProblem] = useState<string | null>(null);
   if (state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-24 w-24 rounded-full" /><Skeleton className="h-11 w-full" /><Skeleton className="h-11 w-full" /></div>;
   if (state.status === "error") return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert>;
@@ -66,6 +67,7 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
       <CardField label={t("city")}>{(id) => <Input id={id} value={profile.cityRegion ?? ""} maxLength={200} autoComplete="address-level2" onChange={(event) => change({ cityRegion: event.target.value })} onBlur={flush} />}</CardField>
       <CardField label={t("country")}>{(id) => <Input id={id} value={profile.country ?? ""} maxLength={100} autoComplete="country-name" onChange={(event) => change({ country: event.target.value })} onBlur={flush} />}</CardField>
     </FieldCard>
+    {clash && <SaveClash device onMine={() => clash("mine")} onTheirs={() => clash("theirs")} />}
     <SavedStatus state={saving} />
     <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [
       ...(communities !== null && communities > 0 ? [{ id: "communities", kind: "open" as const, icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] : []),

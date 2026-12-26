@@ -2,6 +2,7 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { SaveClash } from "@/components/save-clash";
 import { blankShift, shiftBody, shiftDraft, shiftIssues, type RosterRole, type RosterSlot, type ShiftDraft, type ShiftIssue } from "@/lib/volunteer-roster-ui";
 import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
@@ -21,6 +22,8 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
   // A service's shift takes its name, team and time from the service; only the places are set here.
   const ofService = Boolean(slot?.serviceId);
   const [draft, setDraft] = useState<ShiftDraft>(fresh), [shown, setShown] = useState<ShiftIssue[]>([]), [busy, setBusy] = useState(false);
+  // What the form started from: a save names it, so another leader's newer times or places are not written over.
+  const [was, setWas] = useState(() => slot ? shiftBody(shiftDraft(slot, timeZone), timeZone) : null), [theirs, setTheirs] = useState<ShiftDraft | null>(null);
   const set = (patch: Partial<ShiftDraft>) => { setDraft((current) => ({ ...current, ...patch })); setShown([]); };
   // A team made from the picker is chosen once the roster has read it back (it is found by the name it was given).
   const [naming, setNaming] = useState<string | null>(null), [made, setMade] = useState("");
@@ -30,16 +33,21 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
     set({ roleId: "" }); setMade(name);
   }
   const issue = (...keys: ShiftIssue[]) => keys.find((key) => shown.includes(key));
-  const close = (next: boolean) => { if (!next) { setDraft(fresh()); setShown([]); } onOpenChange(next); };
+  const close = (next: boolean) => { if (!next) { setDraft(fresh()); setShown([]); setTheirs(null); setWas(slot ? shiftBody(shiftDraft(slot, timeZone), timeZone) : null); } onOpenChange(next); };
   // A role of the edited shift that is archived still shows, so the select never silently changes team.
   const options = slot && !roles.some((role) => role.id === slot.roleId) ? [...roles, { id: slot.roleId, name: t("noRole") }] : roles;
 
-  async function save() {
-    const ready = { ...draft, roleId };
+  async function save(from = was, ready: ShiftDraft = { ...draft, roleId }) {
     const body = shiftBody(ready, timeZone);
     if (!body) { setShown(shiftIssues(ready, timeZone)); return; }
     setBusy(true);
-    const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed } : body);
+    const started = from && { roleId: from.roleId, title: from.title, startsAt: from.startsAt, endsAt: from.endsAt, needed: from.needed, open: from.open };
+    const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed, ...(started ? { was: { needed: started.needed } } : {}) } : { ...body, ...(started ? { was: started } : {}) }, undefined, (stored) => {
+      const saved = stored as { needed: number; roleId?: string; title?: string; startsAt?: string; endsAt?: string; open?: boolean };
+      // Times come back to the minute, in UTC.
+      setTheirs(ofService ? { ...ready, needed: String(saved.needed) }
+        : shiftDraft({ ...slot!, roleId: saved.roleId!, title: saved.title!, startsAt: `${saved.startsAt}:00.000Z`, endsAt: `${saved.endsAt}:00.000Z`, needed: saved.needed, open: saved.open! }, timeZone));
+    });
     setBusy(false);
     if (ok) close(false);
   }
@@ -55,6 +63,7 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
   if (!open) return null;
   return <><QuickSheet formId="shift" title={slot ? t("form.editTitle") : t("form.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} submitDisabled={!roleId} error="" onClose={() => close(false)} onSubmit={() => void save()} marker={{ "data-shift-dialog": "" }}>
     <div className="flex flex-col gap-[15px]">
+      {theirs && <SaveClash disabled={busy} onMine={() => { const from = shiftBody(theirs, timeZone); setWas(from); setTheirs(null); void save(from); }} onTheirs={() => { setDraft(theirs); setWas(shiftBody(theirs, timeZone)); setTheirs(null); }} />}
       <QuickField id="shift-title" label={t("form.title")}><Input id="shift-title" maxLength={120} required disabled={ofService} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />{error(issue("title"))}</QuickField>
       <QuickField id="shift-role" label={t("form.role")}>{ofService
         ? <Input id="shift-role" disabled value={options.find((role) => role.id === roleId)?.name ?? ""} />

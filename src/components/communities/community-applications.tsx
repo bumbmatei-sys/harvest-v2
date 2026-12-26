@@ -9,6 +9,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "@/components/crm/request";
+import { SaveClash } from "@/components/save-clash";
+import { theirSave } from "@/lib/their-save";
 import type { Answers, Question } from "@/lib/questions";
 
 export type ApplicationRow = { id: string; name: string; status: "pending" | "info_requested" | "approved" | "declined" | "withdrawn"; answers: Answers;
@@ -20,20 +22,27 @@ export function CommunityApplications({ endpoint, initial }: { endpoint: string;
   const t = useTranslations("CommunityApplications"), format = useFormatter(), request = useCrmRequest();
   const [queue, setQueue] = useState(initial), [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState(""), [note, setNote] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  // The note as it was opened, and another reviewer's newer one when they saved first.
+  const [wasNote, setWasNote] = useState<string | null>(null), [clash, setClash] = useState<{ note: string | null; body: Record<string, unknown> } | null>(null);
   const current = queue.applications.find((a) => a.id === openId) ?? null;
   const label = (id: string) => queue.questions.find((q) => q.id === id)?.label ?? t("removedQuestion");
   async function refresh() { const result = await request<ApplicationQueue>(`${endpoint}/applications`, { method: "GET" }); if (result.ok) setQueue(result.data); }
-  function open(row: ApplicationRow) { setOpenId(row.id); setMessage(""); setNote(row.reviewerNote ?? ""); setError(""); }
-  async function decide(body: Record<string, unknown>) {
+  function open(row: ApplicationRow) { setOpenId(row.id); setMessage(""); setNote(row.reviewerNote ?? ""); setWasNote(row.reviewerNote); setClash(null); setError(""); }
+  async function decide(body: Record<string, unknown>, from = wasNote) {
     if (!current) return;
-    setBusy(true); setError("");
-    const result = await request(`${endpoint}/applications/${current.id}`, { method: "PATCH", body });
+    setBusy(true); setError(""); setClash(null);
+    const result = await request(`${endpoint}/applications/${current.id}`, { method: "PATCH", body: "note" in body && body.note !== undefined ? { ...body, wasNote: from } : body });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) {
+      const theirs = theirSave<{ note: string | null }>(result);
+      if (theirs) setClash({ note: theirs.note, body }); else setError(result.error);
+      return;
+    }
+    if (typeof body.note === "string" || body.note === null) setWasNote(body.note);
     await refresh();
     if (body.action !== "note") setOpenId(null);
   }
-  const noteChange = () => note.trim() !== (current?.reviewerNote ?? "") ? { note: note.trim() || undefined } : {};
+  const noteChange = () => note.trim() !== (wasNote ?? "") ? { note: note.trim() || undefined } : {};
   return <section className="space-y-3" aria-labelledby="community-applications-title">
     <h3 id="community-applications-title" className="text-base font-semibold">{t("title")}</h3>
     {queue.applications.length === 0
@@ -56,9 +65,10 @@ export function CommunityApplications({ endpoint, initial }: { endpoint: string;
               <dt className="text-sm font-medium">{label(id)}</dt><dd className="text-sm whitespace-pre-line break-words">{Array.isArray(value) ? value.join(", ") : value}</dd></div>)}</dl>
             {current.answers && Object.keys(current.answers).length === 0 && <p className="text-sm text-muted-foreground">{t("noAnswers")}</p>}
             {current.infoRequest && <p className="text-sm"><span className="font-medium">{t("askedFor")} </span>{current.infoRequest}</p>}
+            {clash && <SaveClash disabled={busy} onMine={() => { setWasNote(clash.note); void decide(clash.body, clash.note); }} onTheirs={() => { setNote(clash.note ?? ""); setWasNote(clash.note); setClash(null); void refresh(); }} />}
             <div className="space-y-2"><Label htmlFor="application-note">{t("note")}</Label>
               <Textarea id="application-note" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-              {note.trim() !== (current.reviewerNote ?? "") && !["pending", "info_requested"].includes(current.status) &&
+              {note.trim() !== (wasNote ?? "") && !["pending", "info_requested"].includes(current.status) &&
                 <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void decide({ action: "note", note: note.trim() || null })}>{t("saveNote")}</Button>}</div>
             {["pending", "info_requested"].includes(current.status) && <>
               <div className="space-y-2"><Label htmlFor="application-message">{t("message")}</Label>

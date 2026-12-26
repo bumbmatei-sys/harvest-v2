@@ -6,6 +6,7 @@ import { lockAccount, requireAccount } from "./account-lock";
 import { preferredLanguages } from "../i18n/locale";
 import { message } from "../i18n/messages";
 import { isValidTimeZone } from "../lib/time-zone";
+import { mergeSave } from "./changed-meanwhile";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
 
@@ -21,10 +22,14 @@ export const accountProfileInput = z.object({
   bio: bounded(500).nullish(),
   country: bounded(100).nullish(),
   timeZone: bounded(64).refine(isValidTimeZone).nullish(),
+  /** What the screen started from: a field it did not change keeps what is stored now (another device may have saved since). */
+  was: z.object({ name: z.string(), locale: z.string().nullable(), cityRegion: z.string().nullable(), bio: z.string().nullable(), country: z.string().nullable(), timeZone: z.string().nullable() }).partial().strict().optional(),
 }).strict();
 
 export const statusOf = (completedAt: Date | null, skippedAt: Date | null): OnboardingStatus =>
   completedAt ? "completed" : skippedAt ? "skipped" : "pending";
+
+const editable = ({ name, locale, cityRegion, country, bio, timeZone }: AccountProfile) => ({ name, locale, cityRegion, country, bio, timeZone });
 
 async function read(tx: Transaction, userId: string): Promise<AccountProfile> {
   const [row] = await tx.select({
@@ -40,9 +45,10 @@ async function read(tx: Transaction, userId: string): Promise<AccountProfile> {
 const startsFirstSteps = sql`case when ${userProfiles.onboardingCompletedAt} is null and ${userProfiles.onboardingSkippedAt} is null then 'shown' else ${userProfiles.firstSteps} end`;
 
 async function write(tx: Transaction, userId: string, raw: unknown, complete: boolean) {
-  const input = accountProfileInput.parse(raw), now = new Date();
+  const { was, ...sent } = accountProfileInput.parse(raw), now = new Date();
   // Writes the account row, so it takes it in the email change's own strength from the start (two shared locks would deadlock).
   await lockAccount(tx, userId);
+  const input = was ? mergeSave<typeof sent>(was as Partial<typeof sent>, sent, editable(await read(tx, userId)) as typeof sent) : sent;
   await tx.update(users).set({ name: input.name, locale: input.locale, updatedAt: now }).where(eq(users.id, userId));
   // The first run never empties a town the person already saved: an empty box there means "not given".
   const fields = { cityRegion: complete ? input.cityRegion ?? undefined : input.cityRegion, updatedAt: now, bio: input.bio, country: input.country, timeZone: input.timeZone,

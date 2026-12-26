@@ -1,5 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { SaveClash } from "@/components/save-clash";
+import { theirSave } from "@/lib/their-save";
+import { threeWay } from "@/lib/three-way";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { useRouter } from "next/navigation";
@@ -24,20 +27,49 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   const [name, setName] = useState(initial.name), [locale, setLocale] = useState(initial.locale ?? "auto"), [city, setCity] = useState(initial.cityRegion ?? "");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   // The profile saves by itself (founder decision: no Save buttons in Settings); onboarding keeps its Save and continue.
-  const auto = useSettingsAutosave<ReturnType<typeof values>>(async (body) => {
+  // What the server last confirmed, and what the fields hold now: a save names the first, so another device's newer values are not written over.
+  const base = useRef<Initial>(initial), typed = useRef({ name: initial.name, locale: initial.locale ?? "auto", city: initial.cityRegion ?? "" });
+  const [theirs, setTheirs] = useState<Initial | null>(null);
+  const sent = (): Initial => ({ name: typed.current.name.trim() || base.current.name, locale: typed.current.locale === "auto" ? null : typed.current.locale, cityRegion: typed.current.city.trim() || null });
+  function show(next: Initial) {
+    typed.current = { name: next.name, locale: next.locale ?? "auto", city: next.cityRegion ?? "" };
+    setName(next.name); setLocale(next.locale ?? "auto"); setCity(next.cityRegion ?? "");
+  }
+  const auto = useSettingsAutosave<true>(async () => {
+    const body = sent();
     try {
-      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
+      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current }), keepalive: true });
       if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
-      if (response.ok) router.refresh();
-      return response.ok;
+      if (!response.ok) {
+        const answer = await response.json().catch(() => ({})) as { details?: Record<string, unknown> };
+        const stored = theirSave<Initial>({ status: response.status, details: answer.details });
+        setTheirs(stored && { name: stored.name, locale: stored.locale, cityRegion: stored.cityRegion });
+        return false;
+      }
+      const saved = await response.json() as Initial, now = sent();
+      base.current = { name: saved.name, locale: saved.locale, cityRegion: saved.cityRegion };
+      setTheirs(null);
+      // Another device's value arrives in a field that was not typed in since it was sent.
+      if (now.name === body.name && now.locale === body.locale && now.cityRegion === body.cityRegion) show(base.current);
+      router.refresh();
+      return true;
     } catch { return false; }
   });
   function change(next: { name?: string; locale?: string; city?: string }, immediate = false) {
-    if (mode !== "profile") return;
-    const merged = { name: (next.name ?? name).trim(), locale: (next.locale ?? locale) === "auto" ? null : (next.locale ?? locale), cityRegion: (next.city ?? city).trim() || null };
-    if (!merged.name) return;
-    auto.schedule(merged);
+    typed.current = { ...typed.current, ...next };
+    if (mode !== "profile" || !typed.current.name.trim()) return;
+    auto.schedule(true);
     if (immediate) auto.flush();
+  }
+  function choose(keep: "mine" | "theirs") {
+    if (!theirs) return;
+    const { value, clashes } = threeWay<Initial>(base.current, sent(), theirs);
+    if (keep === "theirs") Object.assign(value, Object.fromEntries(clashes.map((key) => [key, theirs[key]])));
+    base.current = theirs;
+    setTheirs(null);
+    show(value);
+    auto.schedule(true);
+    auto.flush();
   }
   const welcome = `/account/welcome${from ? `?from=${encodeURIComponent(from)}` : ""}`;
   const values = () => ({ name: name.trim(), locale: locale === "auto" ? null : locale, cityRegion: city.trim() || null });
@@ -77,6 +109,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
       </RadioGroup>
     </FormSection>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+    {theirs && <SaveClash device onMine={() => choose("mine")} onTheirs={() => choose("theirs")} />}
     {mode === "profile" ? <SavedStatus state={auto.state} className="st-saved flex items-center gap-1.5 whitespace-nowrap" /> : <div className="flex flex-wrap gap-3">
       <Button className="min-h-11" disabled={!hydrated || busy || !name.trim()}>{t(busy ? "saving" : "saveContinue")}</Button>
       <Button type="button" variant="outline" className="min-h-11" disabled={!hydrated || busy} onClick={() => void send("/api/account/onboarding", "POST", { action: "skip" }, welcome)}>{t("skip")}</Button>

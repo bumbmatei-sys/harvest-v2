@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRequest } from "@/hooks/use-request";
+import { SaveClash } from "@/components/save-clash";
+import { theirSave } from "@/lib/their-save";
 import { notify } from "@/lib/toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,17 +18,25 @@ const MAX = 1000;
 export function ReceiptFooterForm({ tenantId, footer: initial }: { tenantId: string; footer: string }) {
   const t = useTranslations("ManualGiving"), request = useRequest();
   const [footer, setFooter] = useState(initial), [busy, setBusy] = useState(false), [error, setError] = useState("");
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true); setError("");
-    const result = await request<{ footer: string }>(`/api/workspaces/${tenantId}/giving/receipt-settings`, { method: "PUT", body: { footer } });
+  // The footer this form started from, and a newer one somebody else saved.
+  const [was, setWas] = useState(initial), [theirs, setTheirs] = useState<string | null>(null);
+  async function save(event?: React.FormEvent, from = was) {
+    event?.preventDefault();
+    setBusy(true); setError(""); setTheirs(null);
+    const result = await request<{ footer: string }>(`/api/workspaces/${tenantId}/giving/receipt-settings`, { method: "PUT", body: { footer, was: from } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) {
+      const stored = theirSave<{ footer: string }>(result);
+      if (stored) setTheirs(stored.footer); else setError(result.error);
+      return;
+    }
+    setWas(result.data.footer);
     setFooter(result.data.footer);
     notify.success(t("settings.saved"));
   }
   return <form onSubmit={(event) => void save(event)} className="space-y-4" data-receipt-footer-form="">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+    {theirs !== null && <SaveClash disabled={busy} onMine={() => { setWas(theirs); void save(undefined, theirs); }} onTheirs={() => { setFooter(theirs); setWas(theirs); setTheirs(null); }} />}
     <Field>
       <FieldLabel htmlFor="receipt-footer">{t("settings.footer")}</FieldLabel>
       <Textarea id="receipt-footer" value={footer} maxLength={MAX} rows={5} onChange={(event) => setFooter(event.target.value)} placeholder={t("settings.footerPlaceholder")} />

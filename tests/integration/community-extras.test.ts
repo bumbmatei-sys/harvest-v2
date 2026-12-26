@@ -73,6 +73,14 @@ it("lets community moderators attach replays to a past event for eligible member
   await expect(communityReplay(f.db, outsider, second, id)).rejects.toMatchObject({ status: 404 });
   await expect(communityReplay(f.db, otherOwner, foreign, id)).rejects.toMatchObject({ status: 404 });
   expect(await write(mod, slug, null)).toEqual({ replay: null });
+  // Two hosts: the one who opened the form before the other saved is asked, and nothing is written over.
+  const theirs = { url: replay.url, recap: "Theirs" }, mine = { url: replay.url, recap: "Mine" };
+  const from = (person: string, value: typeof replay, was: typeof replay | null) => communityReplay(f.db, person, slug, id, { body: { replay: value, was } });
+  await from(mod, theirs, null);
+  await expect(from(mod, mine, null)).rejects.toMatchObject({ status: 409, details: { reason: "changed" } });
+  expect(await communityReplay(f.db, member, slug, id)).toEqual({ replay: theirs });
+  expect(await from(mod, mine, theirs)).toEqual({ replay: mine });
+  await write(mod, slug, null);
   for (const [person, action, url, recap] of [[mod, "save_replay", replay.url, replay.recap], [member, "read_replay", null, null]] as const) {
     const { rows: [state] } = await withUser(f.db, person, async (tx) => {
       await tx.execute(sql`select public.community_extras_operate(${slug},${action},${id}::uuid,${url},${recap})`);

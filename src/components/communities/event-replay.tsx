@@ -2,6 +2,8 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { SaveClash } from "@/components/save-clash";
+import { theirSave } from "@/lib/their-save";
 import { useTranslations } from "next-intl";
 import { ExternalLink } from "lucide-react";
 
@@ -29,15 +31,21 @@ export function EventReplay({ slug, eventId, title, initial, canEdit }: { slug: 
   const t = useTranslations("CommunityExtras"), router = useRouter(), request = useRequest();
   const [replay, setReplay] = useState(initial), [open, setOpen] = useState(false), [confirm, setConfirm] = useState(false);
   const [url, setUrl] = useState(initial?.url ?? ""), [recap, setRecap] = useState(initial?.recap ?? "");
+  // What the form was opened with, and a newer replay another host saved.
+  const [was, setWas] = useState<Replay | null>(initial), [theirs, setTheirs] = useState<{ replay: Replay | null; next: Replay | null } | null>(null);
   const [error, setError] = useState<{ url?: string; recap?: string; form?: string }>({}), [busy, setBusy] = useState(false);
   const video = replay ? parseVideoLink(replay.url) : null;
   const endpoint = `/api/communities/${encodeURIComponent(slug)}/events/${encodeURIComponent(eventId)}/replay`;
 
-  async function save(next: Replay | null) {
-    setBusy(true);
-    const result = await request<{ replay: Replay | null }>(endpoint, { method: "PUT", body: { replay: next } });
+  async function save(next: Replay | null, from = was) {
+    setBusy(true); setTheirs(null);
+    const result = await request<{ replay: Replay | null }>(endpoint, { method: "PUT", body: { replay: next, was: from } });
     setBusy(false);
-    if (!result.ok) { setError({ form: result.error }); notify.error(result.error, { id: "community-replay" }); return false; }
+    if (!result.ok) {
+      const stored = theirSave<{ replay: Replay | null }>(result);
+      if (stored) { setTheirs({ replay: stored.replay, next }); setOpen(true); return false; }
+      setError({ form: result.error }); notify.error(result.error, { id: "community-replay" }); return false;
+    }
     setReplay(result.data.replay); notify.success(t(next ? "replaySaved" : "replayRemoved"), { id: "community-replay" }); router.refresh();
     return true;
   }
@@ -55,11 +63,13 @@ export function EventReplay({ slug, eventId, title, initial, canEdit }: { slug: 
   return <section className="min-w-0 space-y-4" aria-labelledby="event-replay" data-event-replay="">
     <div className="flex items-center justify-between gap-3">
       <h3 id="event-replay" className="text-base font-semibold">{t("replay")}</h3>
-      {canEdit && <Dialog open={open} onOpenChange={(next) => { if (next) { setUrl(replay?.url ?? ""); setRecap(replay?.recap ?? ""); setError({}); } setOpen(next); }}>
+      {canEdit && <Dialog open={open} onOpenChange={(next) => { if (next) { setUrl(replay?.url ?? ""); setRecap(replay?.recap ?? ""); setWas(replay); setTheirs(null); setError({}); } setOpen(next); }}>
         <DialogTrigger asChild><Button type="button" variant="outline" size="responsive" data-replay-edit="">{t(replay ? "editReplay" : "addReplay")}</Button></DialogTrigger>
         <DialogContent className={phoneFormDialog} data-phone-form="">
           <form onSubmit={(event) => void submit(event)} className="space-y-5" noValidate>
             <DialogHeader><DialogTitle>{t(replay ? "editReplay" : "addReplay")}</DialogTitle></DialogHeader>
+            {theirs && <SaveClash disabled={busy} onMine={() => { setWas(theirs.replay); void save(theirs.next, theirs.replay).then((saved) => { if (saved) setOpen(false); }); }}
+              onTheirs={() => { setReplay(theirs.replay); setUrl(theirs.replay?.url ?? ""); setRecap(theirs.replay?.recap ?? ""); setWas(theirs.replay); setTheirs(null); router.refresh(); }} />}
             {error.form && <p role="alert" className="text-sm text-destructive">{error.form}</p>}
             <Field data-invalid={error.url ? true : undefined}><FieldLabel htmlFor="replay-url">{t("replayLink")}</FieldLabel>
               <Input id="replay-url" type="url" inputMode="url" value={url} maxLength={2048} aria-invalid={error.url ? true : undefined} onChange={(event) => { setUrl(event.target.value); setError((current) => ({ ...current, url: undefined })); }} />
