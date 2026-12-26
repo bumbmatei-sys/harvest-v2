@@ -23,14 +23,20 @@ export async function claimBookingMails(db: Database, limit: number): Promise<Bo
     sql`select public.booking_mail_claim(${Math.trunc(limit)}) as data`);
   const mails: BookingMail[] = [];
   for (const row of data) {
-    const address = row.to === "visitor" ? unseal(key, row.address) : row.address;
-    if (!address) continue;
-    const booking = await storedBooking(db, row.bookingId, row.version);
-    const view = visitorView(key, booking);
-    mails.push({ id: row.id, kind: row.kind, to: row.to, address, visitorName: booking.name, booking: view,
-      memberTimeZone: booking.memberTimeZone || booking.timeZone, ministryAddress: await ministryAddress(db, booking.handle), site: view.join && booking.videoLink ? new URL(booking.videoLink).hostname : null,
-      member: row.to === "member" ? { visitorEmail: view.email, phone: unseal(key, booking.phone), note: booking.note, newInPeople: booking.newInPeople,
-        openPath: `/workspaces/${booking.tenantId}/bookings?booking=${booking.id}` } : null });
+    // One booking that cannot be read must not hold back the others: it goes back and is tried again.
+    try {
+      const address = row.to === "visitor" ? unseal(key, row.address) : row.address;
+      if (!address) throw new Error("BOOKING_MAIL_NO_ADDRESS");
+      const booking = await storedBooking(db, row.bookingId, row.version);
+      const view = visitorView(key, booking);
+      mails.push({ id: row.id, kind: row.kind, to: row.to, address, visitorName: booking.name, booking: view,
+        memberTimeZone: booking.memberTimeZone || booking.timeZone, ministryAddress: await ministryAddress(db, booking.handle), site: view.join && booking.videoLink ? new URL(booking.videoLink).hostname : null,
+        member: row.to === "member" ? { visitorEmail: view.email, phone: unseal(key, booking.phone), note: booking.note, newInPeople: booking.newInPeople,
+          openPath: `/workspaces/${booking.tenantId}/bookings?booking=${booking.id}` } : null });
+    } catch {
+      console.error("booking_mail_failed", { id: row.id, kind: row.kind });
+      await settleBookingMail(db, row.id, false);
+    }
   }
   return mails;
 }

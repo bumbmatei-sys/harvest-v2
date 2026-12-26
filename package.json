@@ -42,6 +42,7 @@
     "communities:send-email": "tsx scripts/send-community-email.ts",
     "restore-journal:export": "tsx --import ./scripts/server-only-node.mjs scripts/restore-journal-export.ts",
     "retention:jobs": "tsx scripts/retention-jobs.ts",
+    "booking:mails": "tsx scripts/booking-mails.ts",
     "retention:help": "tsx scripts/help-retention.ts",
     "connect:retention": "tsx scripts/connect-retention.ts",
     "crm:identifiers": "tsx scripts/crm-identifiers.ts",
