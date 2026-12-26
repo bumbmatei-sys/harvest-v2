@@ -20,15 +20,30 @@ import { useAppDark } from "@/hooks/use-app-dark";
 /** The blocks as the drawing groups them. `key` is what the block is called here; most are a block's own type, a few are one of its layouts. */
 const groups = [
   { id: "start", keys: ["hero", "big", "verse", "video"] },
-  { id: "words", keys: ["text", "title", "quote", "signoff"] },
-  { id: "lists", keys: ["events", "facts", "articles", "prayer"] },
-  { id: "more", keys: ["photos", "giving", "button", "social", "picture"] },
+  { id: "words", keys: ["text", "title", "quote", "signoff", "notice"] },
+  { id: "lists", keys: ["events", "facts", "articles", "prayer", "numbers", "steps", "team"] },
+  { id: "more", keys: ["photos", "sideBySide", "beforeAfter", "giving", "button", "social", "picture"] },
 ] as const;
 type Key = (typeof groups)[number]["keys"][number];
 export type AddView = "tiles" | "event" | "article";
 
+type Written = "sideBySide" | "beforeAfter" | "numbers" | "steps" | "notice" | "team";
+const written: readonly string[] = ["sideBySide", "beforeAfter", "numbers", "steps", "notice", "team"] satisfies Written[];
+/** The words of the drawn examples ("more-blocks"), for the small previews only. */
+function example(kind: Written, s: (key: string) => string): EmailBlock {
+  const id = "preview";
+  switch (kind) {
+    case "sideBySide": return { id, type: kind, title: s("garden"), text: s("gardenText"), buttonLabel: s("read"), buttonUrl: "https://example.org", imageUrl: "", alt: "", art: "wheat" };
+    case "beforeAfter": return { id, type: kind, items: [{ imageUrl: "", alt: "", art: "dunes", label: s("before") }, { imageUrl: "", alt: "", art: "seedling", label: s("after") }] };
+    case "numbers": return { id, type: kind, heading: s("month"), items: [{ number: s("meals"), meaning: s("mealsMeaning") }, { number: s("baptisms"), meaning: s("baptismsMeaning") }, { number: s("faces"), meaning: s("facesMeaning") }] };
+    case "steps": return { id, type: kind, heading: s("kitchen"), items: [{ title: s("floor"), detail: s("floorDetail"), state: "done" }, { title: s("stove"), detail: s("stoveDetail"), state: "now" }, { title: s("supper"), detail: s("supperDetail"), state: "next" }] };
+    case "notice": return { id, type: kind, icon: "clock", title: s("later"), text: s("laterText") };
+    case "team": return { id, type: kind, heading: s("hello"), items: [{ name: "Daniel", role: s("pastor") }, { name: "Ana", role: s("welcome") }, { name: "Tom", role: s("cook") }] };
+  }
+}
+
 /** The example each small preview shows: the words of the drawn emails. */
-function sample(key: Key): { id: TemplateId; find: (block: EmailBlock) => boolean } {
+function sample(key: Exclude<Key, Written>): { id: TemplateId; find: (block: EmailBlock) => boolean } {
   const of = (id: TemplateId, type: BlockType) => ({ id, find: (block: EmailBlock) => block.type === type });
   switch (key) {
     case "hero": return of("weekly-update", "hero");
@@ -56,19 +71,20 @@ const previewCss = ".em-pic,.em-pic-tall,.em-big{height:150px!important}.em-play
 
 /** One block drawn alone, as the renderer draws it, made small. */
 function BlockPreview({ kind }: { kind: Key }) {
-  const dark = useAppDark();
+  const dark = useAppDark(), words = useTranslations("NewsletterCampaigns.add.examples");
   const html = useMemo(() => {
-    const { id, find } = sample(kind), doc = templateDocument(id);
+    const own = written.includes(kind) ? example(kind as Written, words) : null;
+    const { id, find } = sample(own ? "text" : kind as Exclude<Key, Written>), doc = templateDocument(id);
     const found = doc.blocks.find(find)!;
-    const block: EmailBlock = kind === "button" ? { id: "preview", type: "button", label: (found as { buttonLabel: string }).buttonLabel, url: "https://example.org" }
+    const block: EmailBlock = own ?? (kind === "button" ? { id: "preview", type: "button", label: (found as { buttonLabel: string }).buttonLabel, url: "https://example.org" }
       : found.type === "hero" && kind === "picture" ? { ...found, heading: "", text: "", kicker: "", buttonLabel: "" }
       : found.type === "hero" && kind !== "video" ? { ...found, buttonLabel: "", text: "" }
       : found.type === "social" ? { ...found, links: found.links.map((link) => ({ ...link, url: `https://${link.label.toLowerCase()}.com` })) }
       : found.type === "hero" ? { ...found, buttonLabel: "", text: "", kicker: "" }
-      : found.type === "giving" ? { ...found, buttonUrl: "https://example.org" } : found;
+      : found.type === "giving" ? { ...found, buttonUrl: "https://example.org" } : found);
     const drawn = renderEmail({ ...doc, blocks: [block] }, { unsubscribe: "https://preview.example.test/unsubscribe", preview: true, ministryName: "" });
     return `<!doctype html><meta charset="utf-8"><style>${drawn.css}body{margin:0;background:${drawn.canvas};padding:12px}${previewCss}${dark ? `${drawn.night}body{background:${emailColors.darkCanvas}}` : ""}</style><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate">${drawn.parts[1]}</table>`;
-  }, [kind, dark]);
+  }, [kind, dark, words]);
   return <Thumbnail html={html} />;
 }
 

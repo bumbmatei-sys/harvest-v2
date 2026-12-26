@@ -10338,6 +10338,12 @@
       }
     },
     "blocks": {
+      "sideBySide": "Side by side",
+      "beforeAfter": "Before and after",
+      "numbers": "In numbers",
+      "steps": "Steps",
+      "notice": "Notice",
+      "team": "Team",
       "header": "Header",
       "hero": "Picture card",
       "text": "Text",
@@ -10416,6 +10422,10 @@
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
+      "number": "Number",
+      "meaning": "What it counts",
+      "state": "Where it stands",
+      "pictureLabel": "Words on the picture",
       "removeThisRow": "Remove row",
       "chooseWhere": "Choose",
       "ourPage": "Our page",
@@ -10508,6 +10518,9 @@
       "icon": "Icon",
       "color": "Color",
       "options": {
+        "done": "Done",
+        "now": "Now",
+        "next": "Next",
         "left": "Left",
         "center": "Centered",
         "right": "Right",
@@ -10565,6 +10578,8 @@
       "addBelow": "Add a block below"
     },
     "defaults": {
+      "before": "Before",
+      "after": "After",
       "title": "'{{ministryName}}'",
       "heading": "Heading",
       "text": "Write something here.",
@@ -10946,6 +10961,33 @@
       "of": "of"
     },
     "add": {
+      "examples": {
+        "garden": "A garden on the roof",
+        "gardenText": "Twelve boxes, one good view.",
+        "read": "Read the story",
+        "before": "Before",
+        "after": "After",
+        "month": "This month together",
+        "meals": "640",
+        "mealsMeaning": "meals shared",
+        "baptisms": "9",
+        "baptismsMeaning": "baptisms",
+        "faces": "31",
+        "facesMeaning": "new faces",
+        "kitchen": "The new kitchen",
+        "floor": "Floor and walls",
+        "floorDetail": "Finished in December",
+        "stove": "Stove and sinks",
+        "stoveDetail": "We are here",
+        "supper": "First supper",
+        "supperDetail": "Planned for March",
+        "later": "One hour later this Sunday",
+        "laterText": "We start at 11:00 AM.",
+        "hello": "Come and say hello",
+        "pastor": "Pastor",
+        "welcome": "Welcome",
+        "cook": "Kitchen"
+      },
       "newEvent": "New event",
       "newArticle": "New article",
       "readMore": "Read more",

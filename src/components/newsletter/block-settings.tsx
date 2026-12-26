@@ -24,7 +24,7 @@ function RowGlyph({ icon }: { icon: RowIcon }) {
   return <Glyph aria-hidden="true" className="size-5" />;
 }
 const merge = ["{{firstName}}", "{{ministryName}}"];
-type ListRow = string | { front?: string; day?: string; icon?: RowIcon; color?: RowColor; art?: ArtId; imageUrl?: string; title?: string; detail?: string };
+type ListRow = string | { name?: string; role?: string; number?: string; meaning?: string; front?: string; day?: string; icon?: RowIcon; color?: RowColor; art?: ArtId; imageUrl?: string; title?: string; detail?: string };
 /** What stands in front of a row, as the email draws it. */
 function RowFront({ item }: { item: ListRow }) {
   if (typeof item === "string") return null;
@@ -114,12 +114,14 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
         <span className="w-full text-center leading-tight whitespace-normal">{t(`layouts.${name}`)}</span></ToggleGroupItem>)}
     </ToggleGroup></div>;
   const shownFields = fields.flatMap((one) => one[0] === "buttonLabel" && hasSwitch ? [buttonSwitch, field(one)] : [field(one)]);
+  /** Rows that are pictures are set where they stand, one under the other. */
+  const pictureRows = block.type === "photos" || block.type === "beforeAfter";
   const rows = part.rows, items = (record.items ?? []) as unknown[];
   const setRow = (index: number, patch: Record<string, unknown> | string, key?: string) => onChange({ items: items.map((item, i) => i === index ? typeof patch === "string" ? patch : { ...item as object, ...patch } : item) }, key);
   const rowField = (item: unknown, index: number, [key, kind]: Field) => {
     const id = `${uid}-${index}-${key}`, row = (typeof item === "string" ? { value: item } : item) as Record<string, unknown>, value = String(row[key] ?? ""), name = `${block.id}-${index}-${key}`;
     // Only what the choice in front needs is asked: a day for a date, an icon and its colour, or a picture.
-    if ((key === "day" && row.front !== "date") || ((key === "icon" || key === "color") && row.front !== "icon") || ((key === "art" || key === "imageUrl") && block.type !== "photos" && row.front !== "picture")) return null;
+    if ((key === "day" && row.front !== "date") || ((key === "icon" || key === "color") && row.front !== "icon") || ((key === "art" || key === "imageUrl") && !pictureRows && row.front !== "picture")) return null;
     if (kind === "picture") return <ImagePicker key={key} tenantId={tenantId} id={id} row label={t("picture")} urlKey="imageUrl" url={value} fileId={row.fileId as string | undefined} alt={String(row.alt ?? "")}
       decorative={row.decorative === true} onChange={(patch, k) => setRow(index, patch, k ? `${block.id}-${index}-${k}` : undefined)} suggestions={suggestions} requireAlt={block.type === "photos"} />;
     if (typeof kind === "object" && (key === "front" || key === "icon" || key === "color")) return <div key={key} className="space-y-2"><span id={id} className="text-sm font-semibold">{t(key)}</span>
@@ -135,19 +137,19 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     if (typeof kind === "object") return choice(id, key, kind.select, row[key], (v) => setRow(index, { [key]: v }));
     if (kind === "switch") return null;
     if (kind === "url") return <GoesTo key={key} tenantId={tenantId} id={id} value={value} onChange={(v) => setRow(index, { [key]: v }, name)} />;
-    return <div key={key} className="space-y-2"><Label htmlFor={id}>{t(key === "value" ? "text" : optionNames[key] ?? key)}</Label>
+    return <div key={key} className="space-y-2"><Label htmlFor={id}>{t(key === "value" ? "text" : block.type === "beforeAfter" && key === "label" ? "pictureLabel" : optionNames[key] ?? key)}</Label>
       <Input id={id} className="min-h-11" maxLength={200} value={named(value)} onChange={(ev) => setRow(index, key === "value" ? coded(ev.target.value) : { [key]: coded(ev.target.value) }, name)} /></div>;
   };
   return <div className={cn("space-y-4", !bare && "border-t p-4")} data-block-editor>
     {layout}
-    {rows && block.type === "photos" && <div className="space-y-3">{items.map((item, index) => <fieldset key={index} className="space-y-3 rounded-xl border p-3" data-part-row="">
+    {rows && pictureRows && <div className="space-y-3">{items.map((item, index) => <fieldset key={index} className="space-y-3 rounded-xl border p-3" data-part-row="">
       <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">{t("row", { number: index + 1 })}</span>
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("removeRow", { number: index + 1 })} onClick={() => onChange({ items: items.filter((_, i) => i !== index) })}><X aria-hidden="true" /></Button></div>
       {rows.fields.map((f) => rowField(item, index, f))}</fieldset>)}
       {items.length < rows.max && <Button type="button" variant="outline" className="min-h-11" onClick={() => onChange({ items: [...items, rows.empty] })}><Plus aria-hidden="true" />{t("addRow")}</Button>}</div>}
-    {rows && block.type !== "photos" && <RowList tenantId={tenantId} items={items as ListRow[]} max={rows.max} empty={rows.empty as ListRow} events={block.type === "events" || block.type === "facts"}
+    {rows && !pictureRows && <RowList tenantId={tenantId} items={items as ListRow[]} max={rows.max} empty={rows.empty as ListRow} events={block.type === "events" || block.type === "facts"}
       onItems={(next) => onChange({ items: next })} front={(item) => <RowFront item={item} />}
-      words={(item) => typeof item === "string" ? { title: named(item), detail: "" } : { title: named(item.title ?? ""), detail: named(item.detail ?? "") }} onOpenRow={onRowOpen}
+      words={(item) => typeof item === "string" ? { title: named(item), detail: "" } : { title: named(item.title ?? item.name ?? item.number ?? ""), detail: named(item.detail ?? item.role ?? item.meaning ?? "") }} onOpenRow={onRowOpen}
       editor={(item, index) => <div className="space-y-3">{rows.fields.map((f) => rowField(item, index, f))}</div>} />}
     {block.type === "text" && <RichTextEditor label={t("richText")} value={block.doc} onChange={(doc) => onChange({ doc }, `${block.id}-doc`)} />}
     {block.type === "social" && <div className="space-y-3">{block.links.map((link, index) => {

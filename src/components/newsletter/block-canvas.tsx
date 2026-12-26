@@ -5,7 +5,7 @@ import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, 
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, CalendarDays, Columns2, Copy, GripVertical, HandHeart, ImageIcon, Minus, MoveVertical, BookOpen, CalendarRange, Heading, HeartHandshake, Images, ListChecks, Newspaper, PanelTop, PenLine, RectangleEllipsis, Signature, Play, Plus, Quote, Share2, Sparkles, Trash2, Type, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Columns2, Copy, GripVertical, HandHeart, ImageIcon, Minus, MoveVertical, BookOpen, CalendarRange, Heading, HeartHandshake, Images, ListChecks, Newspaper, PanelTop, PenLine, RectangleEllipsis, Signature, Play, Plus, Quote, Share2, Sparkles, Trash2, Type, type LucideIcon, Columns2 as SideBySide, SplitSquareHorizontal, ChartNoAxesColumn, ListOrdered, Info, UsersRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -16,7 +16,7 @@ import { plainText } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 import { usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 
-export const blockIcons: Record<BlockType, LucideIcon> = { signoff: Signature, title: Heading, events: CalendarRange, facts: ListChecks, verse: BookOpen, articles: Newspaper, photos: Images, prayer: HeartHandshake, button: RectangleEllipsis, header: PanelTop, hero: Sparkles, text: Type, imageText: ImageIcon, columns: Columns2, quote: Quote, event: CalendarDays, giving: HandHeart, video: Play, image: ImageIcon, social: Share2, divider: Minus, spacer: MoveVertical, footer: PenLine };
+export const blockIcons: Record<BlockType, LucideIcon> = { signoff: Signature, title: Heading, events: CalendarRange, facts: ListChecks, verse: BookOpen, articles: Newspaper, photos: Images, prayer: HeartHandshake, button: RectangleEllipsis, header: PanelTop, hero: Sparkles, text: Type, imageText: ImageIcon, columns: Columns2, quote: Quote, event: CalendarDays, giving: HandHeart, video: Play, image: ImageIcon, social: Share2, divider: Minus, spacer: MoveVertical, footer: PenLine, sideBySide: SideBySide, beforeAfter: SplitSquareHorizontal, numbers: ChartNoAxesColumn, steps: ListOrdered, notice: Info, team: UsersRound };
 
 function summary(block: EmailBlock): string {
   switch (block.type) {

@@ -13,6 +13,7 @@ import { button } from "./button";
 import { social } from "./social";
 import { columns, divider, event, footer, image, imageText, spacer, video } from "./older";
 
-export const emailParts = [header, hero, letter, signoff, title, events, facts, verse, articles, giving, photos, quote, prayer, button, social, image, video, imageText, columns, event, divider, spacer, footer] as const;
+import { beforeAfter, notice, numbers, sideBySide, steps, team } from "./more";
+export const emailParts = [header, hero, letter, signoff, title, events, facts, verse, articles, giving, photos, quote, prayer, button, social, image, video, imageText, columns, event, divider, spacer, footer, sideBySide, beforeAfter, numbers, steps, notice, team] as const;
 /** What the editor's "Add" offers: the drawn blocks. The header is always there and the footer is the renderer's own. */
-export const offeredTypes = ["hero", "text", "signoff", "title", "events", "facts", "verse", "articles", "giving", "photos", "quote", "prayer", "button", "social", "image", "video"] as const;
+export const offeredTypes = ["hero", "text", "signoff", "title", "events", "facts", "verse", "articles", "giving", "photos", "quote", "prayer", "button", "social", "image", "video", "sideBySide", "beforeAfter", "numbers", "steps", "notice", "team"] as const;

@@ -382,3 +382,32 @@ describe("the picture card's layouts and the button switch", () => {
     expect(text).not.toContain("example.org/on");
   });
 });
+
+describe("the blocks written by hand", () => {
+  const made = [
+    { id: "b-side", type: "sideBySide", title: "A garden on the roof", text: "Twelve boxes.", buttonLabel: "Read the story", buttonUrl: "https://example.org/story", imageUrl: "", alt: "", art: "wheat" },
+    { id: "b-pair", type: "beforeAfter", items: [{ imageUrl: "", alt: "", art: "dunes", label: "Before" }, { imageUrl: "", alt: "", art: "seedling", label: "After" }] },
+    { id: "b-num", type: "numbers", heading: "This month", items: [{ number: "640", meaning: "meals shared" }, { number: "9", meaning: "baptisms" }] },
+    { id: "b-step", type: "steps", heading: "The new kitchen", items: [{ title: "Floor", detail: "Finished", state: "done" }, { title: "Stove", detail: "We are here", state: "now" }, { title: "Supper", detail: "", state: "next" }] },
+    { id: "b-note", type: "notice", icon: "clock", title: "One hour later", text: "We start at 11:00 AM." },
+    { id: "b-team", type: "team", heading: "Say hello", items: [{ name: "Daniel Park", role: "Pastor" }, { name: "", role: "" }] },
+  ] as EmailDocument["blocks"];
+
+  it("puts every word in both the page and the plain text", () => {
+    const { html, text } = render(made);
+    for (const word of ["A garden on the roof", "Read the story", "Before", "After", "640", "meals shared", "The new kitchen", "We are here", "One hour later", "We start at 11:00 AM.", "Daniel Park", "Pastor"]) {
+      expect(html).toContain(word);
+      expect(text).toContain(word);
+    }
+    expect(html).toContain("https://example.org/story");
+    expect(text).toContain("[x] Floor: Finished");
+    expect(emailDocumentSchema.safeParse(doc(made)).success).toBe(true);
+  });
+
+  it("sends nothing for a part nobody filled in", () => {
+    const empty = (["sideBySide", "numbers", "steps", "notice", "team"] as const).map((type, index) => newBlock(type, {}, `b-empty${index}`));
+    const { text } = render(empty);
+    expect(text).not.toContain("[");
+    expect(render(empty).html).not.toContain('class="em-card"');
+  });
+});
