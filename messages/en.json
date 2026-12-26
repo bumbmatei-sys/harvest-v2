@@ -20862,6 +20862,7 @@
     "linkedServices": "Services"
   },
   "HostedForm": {
+    "tabTitle": "{form} · {ministry}",
     "pageTitle": "Form",
     "madeWith": "Made with Harvest",
     "loading": "Loading the form",
