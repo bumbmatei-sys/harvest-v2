@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { TeamChooser } from "@/components/blog/team-chooser";
 import { useFileUrl } from "@/components/blog/use-file-url";
 import type { AlbumState } from "@/components/blog/use-album";
 import { coverMimes } from "@/lib/forum";
@@ -30,7 +31,7 @@ export function AlbumFileInput({ state, inputRef }: { state: AlbumState; inputRe
  * The album as its writer arranges it: a grid that is dragged (or moved with the keyboard) into order; the chosen photo has its caption, the cover switch and
  * "remove" under the grid. Every change is saved at once; the cover is part of the article and saves with it.
  */
-export function AlbumPanel({ tenantId, state, coverId, onCover, narrow = false }: { tenantId: string; state: AlbumState; coverId: string | null; onCover: (fileId: string | null) => void; /** The side panel on a computer: four across. */ narrow?: boolean }) {
+export function AlbumPanel({ tenantId, postId, state, coverId, onCover, narrow = false }: { tenantId: string; postId: string; state: AlbumState; coverId: string | null; onCover: (fileId: string | null) => void; /** The side panel on a computer: four across. */ narrow?: boolean }) {
   const t = useTranslations("Blog.album");
   const [chosen, setChosen] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -63,6 +64,7 @@ export function AlbumPanel({ tenantId, state, coverId, onCover, narrow = false }
     {narrow ? <Button type="button" variant="secondary" className="h-12 w-full rounded-full" disabled={!state.album || Boolean(state.busy) || photos.length >= albumLimits.photos} onClick={() => input.current?.click()}>
       {state.busy ? <><Spinner decorative size="sm" />{state.busy}</> : <><Plus aria-hidden="true" />{t("add")}</>}</Button>
       : state.busy ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner decorative size="sm" />{state.busy}</p> : null}
+    {state.album?.project && <TeamChooser tenantId={tenantId} postId={postId} state={state} />}
     <p role="status" className="sr-only">{state.busy}</p>
     {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
     <p className="text-xs text-muted-foreground">{t("location")}</p>
@@ -109,7 +111,7 @@ export function UnsavedCaptions({ state }: { state: AlbumState }) {
 }
 
 /** The album's own screen on a phone: back, the count, "+", the grid and "Done". */
-export function AlbumScreen({ open, onOpenChange, tenantId, state, coverId, onCover }: { open: boolean; onOpenChange: (open: boolean) => void; tenantId: string; state: AlbumState; coverId: string | null; onCover: (fileId: string | null) => void }) {
+export function AlbumScreen({ open, onOpenChange, tenantId, postId, state, coverId, onCover }: { open: boolean; onOpenChange: (open: boolean) => void; tenantId: string; postId: string; state: AlbumState; coverId: string | null; onCover: (fileId: string | null) => void }) {
   const t = useTranslations("Blog.album");
   const input = useRef<HTMLInputElement>(null);
   const count = state.album?.photos.length ?? 0;
@@ -122,7 +124,7 @@ export function AlbumScreen({ open, onOpenChange, tenantId, state, coverId, onCo
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <AlbumFileInput state={state} inputRef={input} />
-        <AlbumPanel tenantId={tenantId} state={state} coverId={coverId} onCover={onCover} />
+        <AlbumPanel tenantId={tenantId} postId={postId} state={state} coverId={coverId} onCover={onCover} />
       </div>
       <div className="px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"><Button type="button" className="h-12 w-full rounded-full" onClick={() => onOpenChange(false)}>{t("done")}</Button></div>
     </DialogContent>

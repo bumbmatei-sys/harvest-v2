@@ -1301,6 +1301,8 @@
     "communityArchived": "This community is archived.",
     "inviteAgainLater": "This invitation cannot be sent again yet.",
     "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved.",
+    "blogTeamFull": "There is no room for more photos from this trip.",
+    "blogAlbumFull": "The album is full.",
     "helpLimit": "That is the most for today. Try again tomorrow."
   },
   "LibEnv": {
@@ -14754,7 +14756,9 @@
       "member": "Member"
     },
     "writeReport": "Write a mission report",
-    "writeReportHint": "A draft linked to this project"
+    "writeReportHint": "A draft linked to this project",
+    "tripAlbum": "Trip album",
+    "tripAlbumHint": "Add your photos from the trip"
   },
   "CampaignDashboard": {
     "title": "Project setup",
@@ -16377,6 +16381,31 @@
       "comingSoon": "Coming soon",
       "reactions": "Reactions",
       "reactionsHint": "Readers can give a heart"
+    },
+    "team": {
+      "title": "Trip album",
+      "yours": "Your photos",
+      "hint": "The team lead chooses what appears in the report.",
+      "location": "Location data is removed from photos.",
+      "add": "Add photos",
+      "uploading": "Adding {position} of {count}",
+      "remove": "Remove photo",
+      "photo": "Photo {position}",
+      "refused": "{name} could not be added.",
+      "back": "Back to serving",
+      "choose": "Choose photos",
+      "fromTeam": "{count} from the team",
+      "open": "Photos from the team ({count})",
+      "show": "{count, plural, =0 {Show no team photos} one {Show # photo} other {Show # photos}}",
+      "by": "Photo {position} from {name}",
+      "count": "{count, plural, =0 {No photos yet} one {# photo} other {# photos}}",
+      "line": "{name} · {photos}",
+      "moreFor": "More for photo {position} from {name}",
+      "removeAny": "Remove",
+      "removeQuestion": "Remove this photo?",
+      "removeConsequence": "It leaves the report too.",
+      "cancel": "Cancel",
+      "ended": "This trip has ended. You can still see and remove your photos."
     }
   },
   "MyNotes": {
@@ -16706,7 +16735,8 @@
     "removedConnections": "Your connected mail and calendar accounts (disconnected)",
     "disconnectFailed": "Could not disconnect your mail and calendar. Try again.",
     "fileTitle": "Your data file",
-    "fileFormat": "JSON"
+    "fileFormat": "JSON",
+    "removedTripPhotos": "Photos you added to trip albums, also from published reports"
   },
   "CatalogLanding": {
     "signIn": "Sign in",

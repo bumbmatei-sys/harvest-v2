@@ -5362,6 +5362,27 @@ export const blogAlbumPhotos = pgTable("blog_album_photos", {
   check("blog_album_photos_caption", sql`length(${t.caption}) <= 300`),
   check("blog_album_photos_position", sql`${t.position} between 0 and 49`),
 ]);
+
+/** Photos from a trip's team (0413), kept apart from the ministry's files until staff choose one. Never read without signing in. */
+export const blogTeamPhotos = pgTable("blog_team_photos", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  campaignId: uuid("campaign_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  mime: text("mime").notNull(),
+  bytes: bytea("bytes").notNull(),
+  /** The ministry's copy, made when staff first put the photo in a report. */
+  fileId: uuid("file_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ name: "blog_team_photos_campaign_fk", columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
+  foreignKey({ name: "blog_team_photos_file_fk", columns: [t.tenantId, t.fileId], foreignColumns: [files.tenantId, files.id] }).onDelete("set null"),
+  index("blog_team_photos_trip_idx").on(t.tenantId, t.campaignId, t.createdAt),
+  index("blog_team_photos_user_idx").on(t.userId),
+  index("blog_team_photos_file_idx").on(t.tenantId, t.fileId),
+  check("blog_team_photos_shape", sql`${t.mime} in ('image/jpeg', 'image/png', 'image/webp') and octet_length(${t.bytes}) between 1 and 1572864`),
+]);
 export const blogExternalDestinations = pgTable("blog_external_destinations", {
   tenantId: uuid("tenant_id").notNull(),
   id: uuid("id").notNull().defaultRandom(),
