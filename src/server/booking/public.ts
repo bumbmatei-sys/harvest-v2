@@ -10,9 +10,12 @@ import { handleProblem } from "../../lib/link-in-bio";
 import { message } from "../../i18n/messages";
 import { installSealedIdentifiers } from "../crm-identifiers";
 import { AccessError } from "../permissions";
+import { otpPolicy } from "../auth-otp-hash";
 import { chargeRateLimit } from "../request-rate-limit";
 import { withUser } from "../tenancy";
-import { addressHash, managePath, readBooking, signBooking } from "./link";
+import { syntheticBookingCodes, type BookingCodeSender } from "./code-mail";
+import { addressHash, codeHash, managePath, newCode, readBooking, signBooking } from "./link";
+import { seal, unseal } from "./crypto";
 import { bookingKey, bookingMailOn } from "./mode";
 import { dayIn, freeSlots, type SlotKind, type SlotMember } from "./slots";
 
@@ -20,7 +23,7 @@ type Kind = SlotKind & { name: string; place: "in_person" | "phone" | "video"; a
 type Member = SlotMember & { userId: string; name: string; kinds: Kind[] };
 type Page = { tenantId: string; ministry: string; members: Member[] };
 type Stored = { id: string; tenantId: string; version: number; status: "booked" | "cancelled"; kindId: string | null; kind: string; minutes: number; place: Kind["place"]; address: string; directions: string;
-  hostUserId: string | null; hostName: string; ministry: string; name: string; startsAt: string; endsAt: string; timeZone: string; email: string; videoLink: string | null; handle: string | null };
+  hostUserId: string | null; hostName: string; ministry: string; name: string; startsAt: string; endsAt: string; timeZone: string; /** Sealed. */ email: string | null; videoLink: string | null; handle: string | null };
 
 /** A wrong or old link, a member who is not shown, a meeting that is off and a closing ministry are the same answer. */
 const unavailable = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
@@ -77,7 +80,7 @@ export function visitorView(key: Buffer, b: Stored): VisitorBooking {
   const manage = managePath(key, b.id, b.version), token = manage.slice("/booking/".length);
   return { kind: b.kind, minutes: b.minutes, place: b.place, hostName: b.hostName, ministry: b.ministry, startsAt: new Date(b.startsAt).toISOString(), endsAt: new Date(b.endsAt).toISOString(),
     timeZone: b.timeZone, address: b.address, directions: b.directions, manage, join: b.place === "video" && b.videoLink ? `${manage}/join` : null,
-    calendarFile: `/api/public/booking/${token}/calendar`, email: b.email, emailed: bookingMailOn() };
+    calendarFile: `/api/public/booking/${token}/calendar`, email: unseal(key, b.email) ?? "", emailed: bookingMailOn() };
 }
 export const storedBooking = stored;
 
@@ -86,21 +89,42 @@ async function verifiedEmail(db: Database, user: string) {
   return row?.verified ? row.email.toLowerCase() : null;
 }
 
-/** Books a held time for the signed-in person whose confirmed address held it. */
-async function book(db: Database, key: Buffer, id: string, user: string, email: string): Promise<ConfirmResult> {
-  const address = addressHash(key, email);
-  const outcome = await withUser(db, user, async (tx) => {
-    const { rows: [held] } = await tx.execute<{ phone: string | null }>(sql`select public.booking_held_phone(${id}::uuid, ${address}) as phone`);
-    await installSealedIdentifiers(tx, { email, phone: held?.phone?.replace(/[\s().-]/g, "") });
-    return (await tx.execute<{ r: { outcome: "booked" | "taken" | "not_available"; id?: string; version?: number } }>(sql`select public.booking_confirm(${id}::uuid, ${address}, ${email}) as r`)).rows[0].r;
-  });
-  if (outcome.outcome === "taken") return { outcome: "taken" };
-  if (outcome.outcome !== "booked") throw unavailable();
-  return { outcome: "booked", booking: visitorView(key, await stored(db, outcome.id!, outcome.version!)) };
+type Confirmed = { outcome: "booked" | "wrong_code" | "expired" | "limit"; id?: string; version?: number; ministry?: string };
+type Held = { email: string | null; phone: string | null; address: string; ministry: string };
+
+/** Turns a held time into a booking: `code` null for the signed-in person whose confirmed address held it, else the hash of the typed code. */
+async function book(db: Database, key: Buffer, id: string, user: string | null, code: string | null): Promise<ConfirmResult> {
+  const { rows: [{ held }] } = await db.execute<{ held: Held | null }>(sql`select public.booking_held(${id}::uuid) as held`);
+  const email = unseal(key, held?.email ?? null), phone = unseal(key, held?.phone ?? null)?.replace(/[\s().-]/g, "") ?? null;
+  if (!held || !email) return { outcome: "expired" };
+  const run = async (tx: Parameters<Parameters<Database["transaction"]>[0]>[0]) => {
+    await installSealedIdentifiers(tx, { email, phone: phone ?? undefined });
+    return (await tx.execute<{ r: Confirmed }>(sql`select public.booking_confirm(${id}::uuid, ${held.address}, ${email}, ${phone}, ${code}, ${BOOKING_OPEN_PER_ADDRESS}) as r`)).rows[0].r;
+  };
+  const r = user ? await withUser(db, user, run) : await db.transaction(run);
+  if (r.outcome === "limit") return { outcome: "limit", ministry: r.ministry! };
+  if (r.outcome !== "booked") return { outcome: r.outcome };
+  return { outcome: "booked", booking: visitorView(key, await stored(db, r.id!, r.version!)) };
+}
+
+/**
+ * The limits of code mail for one address, the same row and numbers as sign-in codes: one a minute, five an hour, twenty a day. No account is looked up
+ * and nothing of sign-in is touched.
+ */
+async function reserveCodeMail(db: Database, email: string) {
+  const { rowCount } = await db.execute(sql`
+    insert into otp_cooldowns (email, sent_at, issued_at, reservation_id) values (${email}, now(), array[now()], gen_random_uuid())
+    on conflict (email) do update set sent_at = now(),
+      issued_at = array(select t from unnest(otp_cooldowns.issued_at) t where t > now() - interval '24 hours') || array[now()]
+    where otp_cooldowns.sent_at <= now() - interval '60 seconds'
+      and (select count(*) from unnest(otp_cooldowns.issued_at) t where t > now() - interval '1 hour') < ${otpPolicy.codesPerHour}
+      and (select count(*) from unnest(otp_cooldowns.issued_at) t where t > now() - interval '24 hours') < ${otpPolicy.codesPerDay}
+    returning sent_at`);
+  if (!rowCount) throw new AccessError(429, message("Errors.pleaseWaitBeforeRequestingAnotherCode60Seconds"));
 }
 
 /** `visitor` is the request's keyed address for the limits; `user` the signed-in account, if any. */
-export async function holdBooking(db: Database, handle: string, raw: unknown, visitor: string, user: string | null): Promise<HoldResult> {
+export async function holdBooking(db: Database, handle: string, raw: unknown, visitor: string, user: string | null, send: BookingCodeSender = syntheticBookingCodes): Promise<HoldResult> {
   const key = visitorKey(), input = holdInput.parse(raw);
   const proof = readBooking(key, "proof", input.proof);
   // Sooner than a second after the page was opened is not a person; a page an hour old asks again.
@@ -109,33 +133,42 @@ export async function holdBooking(db: Database, handle: string, raw: unknown, vi
   if (limit.limited) throw new AccessError(429, message("Errors.somethingWentWrongPleaseTryAgain"));
   const data = await page(db, handle), { member, kind } = meeting(data, input.kind);
   if ((kind.place === "phone") !== Boolean(input.phone?.trim())) throw invalid();
-  if (!free(member, kind, input.startsAt, input.timeZone)) return { outcome: "taken" };
-  const email = input.email.toLowerCase();
-  const { rows: [{ r }] } = await db.execute<{ r: { outcome: "held" | "booked" | "taken" | "limit" | "not_available"; id?: string; expiresAt?: string; version?: number } }>(
-    sql`select public.booking_hold(${input.kind}::uuid, ${input.startsAt}::timestamptz, ${input.timeZone}, ${input.name}, ${addressHash(key, email)}, ${input.phone?.trim() || null}, ${input.note?.trim() || null},
-      ${input.requestId}::uuid, ${BOOKING_HOLD_MINUTES}, ${BOOKING_OPEN_PER_ADDRESS}, ${member.timeZone}) as r`);
+  const email = input.email.toLowerCase(), address = addressHash(key, email), phone = input.phone?.trim();
+  const signedIn = user !== null && await verifiedEmail(db, user) === email;
+  if (!free(member, kind, input.startsAt, input.timeZone)) {
+    // A second press of the same attempt finds its own time held; anything else there is somebody else's.
+    const { rows: [{ again }] } = await db.execute<{ again: boolean }>(sql`select public.booking_attempted(${input.requestId}::uuid, ${address}) as again`);
+    if (!again) return { outcome: "taken" };
+  }
+  // Somebody without an account is sent a code: its limits are asked before anything is held.
+  if (!signedIn) await reserveCodeMail(db, email);
+  const { rows: [{ r }] } = await db.execute<{ r: { outcome: "held" | "booked" | "taken" | "not_available"; id?: string; expiresAt?: string; version?: number } }>(
+    sql`select public.booking_hold(${input.kind}::uuid, ${input.startsAt}::timestamptz, ${input.timeZone}, ${input.name}, ${address}, ${seal(key, email)}, ${phone ? seal(key, phone) : null},
+      ${input.note?.trim() || null}, ${input.requestId}::uuid, ${BOOKING_HOLD_MINUTES}, ${member.timeZone}) as r`);
   if (r.outcome === "taken") return { outcome: "taken" };
-  // Too many open bookings for this address: the same answer as a time somebody else got, so nothing is said about the address.
-  if (r.outcome === "limit") return { outcome: "taken" };
   if (r.outcome === "not_available") throw unavailable();
   if (r.outcome === "booked") {
     // A second tap after it was booked. Only its own person is shown it.
-    if (user && await verifiedEmail(db, user) === email) return { outcome: "booked", booking: visitorView(key, await stored(db, r.id!, r.version!)) };
+    return signedIn ? { outcome: "booked", booking: visitorView(key, await stored(db, r.id!, r.version!)) } : { outcome: "taken" };
+  }
+  if (signedIn) {
+    const done = await book(db, key, r.id!, user, null);
+    if (done.outcome === "booked" || done.outcome === "limit") return done;
     return { outcome: "taken" };
   }
-  if (user && await verifiedEmail(db, user) === email) {
-    const done = await book(db, key, r.id!, user, email);
-    return done.outcome === "booked" ? done : { outcome: "taken" };
-  }
+  const code = newCode();
+  await db.execute(sql`select public.booking_code_set(${r.id!}::uuid, ${address}, ${codeHash(key, r.id!, address, code)})`);
+  await send({ to: email, code, ministry: data.ministry });
   return { outcome: "held", hold: signBooking(key, "hold", r.id!, Date.parse(r.expiresAt!)), expiresAt: new Date(r.expiresAt!).toISOString() };
 }
 
-export async function confirmBooking(db: Database, _handle: string, raw: unknown, user: string): Promise<ConfirmResult> {
-  const key = visitorKey(), hold = readBooking(key, "hold", confirmInput.parse(raw).hold);
+/** The typed code: no account and no session. */
+export async function confirmBooking(db: Database, _handle: string, raw: unknown): Promise<ConfirmResult> {
+  const key = visitorKey(), input = confirmInput.parse(raw), hold = readBooking(key, "hold", input.hold);
   if (!hold || !z.uuid().safeParse(hold.id).success) throw unavailable();
-  const email = await verifiedEmail(db, user);
-  if (!email) throw unavailable();
-  return book(db, key, hold.id, user, email);
+  const { rows: [{ held }] } = await db.execute<{ held: Held | null }>(sql`select public.booking_held(${hold.id}::uuid) as held`);
+  if (!held) return { outcome: "expired" };
+  return book(db, key, hold.id, null, codeHash(key, hold.id, held.address, input.code));
 }
 
 async function linked(db: Database, token: string) {

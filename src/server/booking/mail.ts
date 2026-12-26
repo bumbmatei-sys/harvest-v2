@@ -2,6 +2,7 @@
 import { sql } from "drizzle-orm";
 import type { BookingMail, BookingMailKind } from "../../lib/booking";
 import type { Database } from "../../db/client";
+import { unseal } from "./crypto";
 import { bookingKey, bookingMailOn } from "./mode";
 import { storedBooking, visitorView } from "./public";
 
@@ -13,9 +14,10 @@ export async function claimBookingMails(db: Database, limit: number): Promise<Bo
     sql`select public.booking_mail_claim(${Math.trunc(limit)}) as data`);
   const mails: BookingMail[] = [];
   for (const row of data) {
-    if (!row.address) continue;
+    const address = row.to === "visitor" ? unseal(key, row.address) : row.address;
+    if (!address) continue;
     const booking = await storedBooking(db, row.bookingId, row.version);
-    mails.push({ id: row.id, kind: row.kind, to: row.to, address: row.address, visitorName: booking.name, booking: visitorView(key, booking) });
+    mails.push({ id: row.id, kind: row.kind, to: row.to, address, visitorName: booking.name, booking: visitorView(key, booking) });
   }
   return mails;
 }

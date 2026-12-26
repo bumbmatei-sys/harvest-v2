@@ -6,7 +6,7 @@ const page = "/@[a-z0-9-]+", part = "[a-z0-9-]+";
 // The legal texts those pages link to; they answer only while their switch is on.
 const legal = /^\/legal\/(?:terms|privacy|guidelines)$/;
 const reads = new RegExp(`^${page}(?:/(?:ministry|give|events|courses|photo|banner|qr|message|events/${part}(?:/cover)?|gallery/${part}|live/${part}|pdfs|pdf/${part}(?:/grant)?|signup/${part}|booking(?:/slots)?))?$`);
-const writes = new RegExp(`^${page}/(?:message|click|report|signup/${part}/submit|booking/hold)$`);
+const writes = new RegExp(`^${page}/(?:message|click|report|signup/${part}/submit|booking/(?:hold|confirm))$`);
 // Build files, the one reserved path beside `/@`: scripts, styles, fonts. Their folder names carry the brackets of the routes, plain or percent-encoded.
 const buildFile = /^\/_next\/static\/(?:[A-Za-z0-9._~()@,!\[\]-]|\/|%5[BbDd])+$/;
 

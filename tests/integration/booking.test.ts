@@ -16,8 +16,13 @@ const everyDay = [0, 1, 2, 3, 4, 5, 6].map(() => [{ from: "09:00", to: "12:00" }
 const mail = (id: string) => `${id}@example.invalid`;
 const proof = () => signBooking(Buffer.from(key, "hex"), "proof", handle, Date.now() - 5_000);
 const slots = async () => (await bookingSlots(f.db, handle, { kind, from: day, days: 1, timeZone: "UTC" })).slots;
-const hold = (startsAt: string, email: string, user: string | null = null, requestId = crypto.randomUUID()) =>
-  holdBooking(f.db, handle, { kind, startsAt, timeZone: "UTC", name: "Maya Reed", email, phone: null, note: "Synthetic note", requestId, proof: proof() }, "test-visitor", user);
+const codes = new Map<string, string>();
+const send = async (m: { to: string; code: string }) => { codes.set(m.to, m.code); };
+const hold = async (startsAt: string, email: string, user: string | null = null, requestId = crypto.randomUUID()) => {
+  await f.admin.query("delete from otp_cooldowns");
+  await f.admin.query("delete from rate_limits where key like 'booking:%'");
+  return holdBooking(f.db, handle, { kind, startsAt, timeZone: "UTC", name: "Maya Reed", email, phone: null, note: "Synthetic note", requestId, proof: proof() }, "test-visitor", user, send);
+};
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
@@ -42,25 +47,48 @@ it("offers only a member who said yes, and free times only", async () => {
   await expect(bookingOffer(f.db, "nobody-here")).rejects.toMatchObject({ status: 404 });
 });
 
-it("gives one time to one person, holds it until the address is confirmed, and saves the person only then", async () => {
+it("gives one time to one person and books it with the emailed code, without any account", async () => {
   const [first] = await slots();
-  const requestId = crypto.randomUUID();
-  const [a, b] = await Promise.all([hold(first, mail(visitor), null, requestId), hold(first, mail(other))]);
+  const [a, b] = await Promise.all([hold(first, "guest-one@example.invalid"), hold(first, "guest-two@example.invalid")]);
   expect([a.outcome, b.outcome].toSorted()).toEqual(["held", "taken"]);
-  expect((await f.admin.query("select count(*)::int n from contacts")).rows[0].n).toBe(0);
-  expect(await slots()).not.toContain(first);
-  const winner = a.outcome === "held" ? { held: a, user: visitor, stranger: other } : { held: b as typeof a, user: other, stranger: visitor };
+  const count = async (table: string) => (await f.admin.query(`select count(*)::int n from ${table}`)).rows[0].n as number;
+  expect([await count("contacts"), await slots().then((s) => s.includes(first))]).toEqual([0, false]);
+  const winner = a.outcome === "held" ? { held: a, email: "guest-one@example.invalid" } : { held: b as typeof a, email: "guest-two@example.invalid" };
   if (winner.held.outcome !== "held") throw new Error("no hold");
-  await expect(confirmBooking(f.db, handle, { hold: winner.held.hold }, winner.stranger)).resolves.toEqual({ outcome: "taken" });
-  const done = await confirmBooking(f.db, handle, { hold: winner.held.hold }, winner.user);
-  expect(done).toMatchObject({ outcome: "booked", booking: { hostName: "Daniel Park", place: "in_person", join: null } });
-  expect((await f.admin.query("select count(*)::int n from contacts")).rows[0].n).toBe(1);
-  // A second press of the same button is the same booking.
-  expect(await confirmBooking(f.db, handle, { hold: winner.held.hold }, winner.user)).toMatchObject({ outcome: "booked" });
-  expect((await f.admin.query("select count(*)::int n from bookings")).rows[0].n).toBe(1);
+  // Neither the address nor the code is kept readable.
+  expect(JSON.stringify((await f.admin.query("select * from bookings")).rows)).not.toMatch(new RegExp(`${winner.email}|${codes.get(winner.email)}`));
+  const accounts = await count("users"), code = codes.get(winner.email)!, wrong = code === "000000" ? "000001" : "000000";
+  const confirm = (typed: string) => confirmBooking(f.db, handle, { hold: (winner.held as { hold: string }).hold, code: typed });
+  expect(await confirm(wrong)).toEqual({ outcome: "wrong_code" });
+  expect(await confirm(code)).toMatchObject({ outcome: "booked", booking: { hostName: "Daniel Park", email: winner.email, join: null } });
+  // A second press is the same booking.
+  expect(await confirm(code)).toMatchObject({ outcome: "booked" });
+  expect([await count("users"), await count("sessions"), await count("bookings"), await count("contacts")]).toEqual([accounts, 0, 1, 1]);
+  expect((await f.admin.query("select kind from contact_source_events")).rows).toEqual([{ kind: "booking" }]);
+  expect((await f.admin.query("select kind from contact_first_sources")).rows).toEqual([{ kind: "booking" }]);
+});
+
+it("ends a hold after five wrong codes, limits code mail per address, and says the open limit only once the address is proven", async () => {
+  const free = await slots(), guest = "guest-many@example.invalid";
+  const held = await hold(free[0], guest);
+  if (held.outcome !== "held") throw new Error(held.outcome);
+  const wrong = codes.get(guest) === "000000" ? "000001" : "000000";
+  const answers = [];
+  for (let i = 0; i < 5; i++) answers.push((await confirmBooking(f.db, handle, { hold: held.hold, code: wrong })).outcome);
+  expect(answers).toEqual(["wrong_code", "wrong_code", "wrong_code", "wrong_code", "expired"]);
+  expect(await slots()).toContain(free[0]);
+  // A second code within a minute is refused.
+  await hold(free[0], guest);
+  await expect(holdBooking(f.db, handle, { kind, startsAt: free[1], timeZone: "UTC", name: "Maya", email: guest, phone: null, note: null, requestId: crypto.randomUUID(), proof: proof() }, "test-visitor", null, send)).rejects.toMatchObject({ status: 429 });
+  const book = async (at: string) => { const h = await hold(at, guest); return h.outcome === "held" ? confirmBooking(f.db, handle, { hold: h.hold, code: codes.get(guest)! }) : h; };
+  const later = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
+  const times = (await bookingSlots(f.db, handle, { kind, from: later, days: 1, timeZone: "UTC" })).slots;
+  for (let i = 0; i < 3; i++) expect((await book(times[i])).outcome).toBe("booked");
+  expect(await book(times[3])).toEqual({ outcome: "limit", ministry: "Grace Church" });
 });
 
 it("books at once for someone signed in, moves by the signed link and stops the old one, then cancels", async () => {
+  day = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
   const free = await slots(), done = await hold(free[0], mail(visitor), visitor);
   if (done.outcome !== "booked") throw new Error(done.outcome);
   const token = done.booking.manage.slice("/booking/".length);
