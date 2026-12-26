@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useRequest } from "@/hooks/use-request";
 
-type Editing = { status: TaskStatus; task: BoardTask | null } | null;
+type Editing = { status: TaskStatus; task: BoardTask | null; typed?: Typed } | null;
 // Column dots use theme tokens only.
 const dots: Record<TaskStatus, string> = { todo: "size-2 shrink-0 rounded-full bg-muted-foreground", in_progress: "size-2 shrink-0 rounded-full bg-primary", done: "size-2 shrink-0 rounded-full bg-success" };
 
@@ -75,6 +75,19 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
     if (await send(`${api}/tasks/${task.id}`, "DELETE", { version: task.version })) setEditing(null);
     setBusy(false);
   }
+
+  // The open task as the board has it now. Behind it, every save is refused until the dialog takes it on.
+  const latest = editing?.task ? view.boards.flatMap((entry) => entry.tasks).find((task) => task.id === editing.task!.id) : undefined;
+  const behind = Boolean(editing?.task && latest && latest.version !== editing.task.version);
+  /** Takes the task as it is now and keeps what this person changed; untouched fields show the other person's values. */
+  function reload(form: HTMLFormElement) {
+    const was = editing?.task;
+    if (!was || !latest) return;
+    const data = new FormData(form), typed: Typed = {};
+    for (const [name, before] of Object.entries(formValues(was))) { const now = String(data.get(name) ?? ""); if (now !== before) typed[name as keyof Typed] = now; }
+    setError(""); setEditing({ status: latest.status, task: latest, typed });
+  }
+  const shownValue = (name: keyof Typed) => editing?.typed?.[name] ?? (editing?.task ? formValues(editing.task)[name] : "");
 
   const openNew = (status: TaskStatus) => { setError(""); setEditing({ status, task: null }); };
   const openTask = (task: BoardTask) => { setError(""); setEditing({ status: task.status, task }); };
@@ -147,32 +160,34 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
     <Milestones tenantId={tenantId} campaignId={campaignId} view={view} boardName={boardName} date={date} send={send} />
 
     <Dialog open={editing !== null} onOpenChange={(open) => { if (!open && !busy) setEditing(null); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-[520px]" data-task-sheet="">
+      <DialogContent dirty={editing?.typed && Object.keys(editing.typed).length > 0 ? true : undefined} className="max-h-[90dvh] overflow-y-auto rounded-xl max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-[520px]" data-task-sheet="">
         <DialogHeader><DialogTitle>{editing?.task ? (writable ? t("editTask") : editing.task.title) : t("newTask")}</DialogTitle>
           <DialogDescription>{t("taskDialogDescription", { board: boardName(board) })}</DialogDescription></DialogHeader>
-        {editing && <form onSubmit={submitTask} className="space-y-4">
-          {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+        {editing && <form key={`${editing.task?.id ?? "new"}-${editing.task?.version ?? 0}`} onSubmit={submitTask} className="space-y-4">
+          {error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{behind && <Button type="button" variant="outline" className="min-h-11" disabled={busy}
+            onClick={(event) => reload(event.currentTarget.form!)}>{t("reload")}</Button>}</AlertDescription></Alert>}
+          {editing.typed && !error && <Alert role="status"><AlertDescription>{t("reloadedKept")}</AlertDescription></Alert>}
           <fieldset disabled={!writable || busy} className="space-y-4">
-            <Field className="gap-2"><FieldLabel htmlFor="campaign-task-title">{t("title")}</FieldLabel><Input id="campaign-task-title" name="title" required maxLength={200} defaultValue={editing.task?.title ?? ""} autoFocus /></Field>
+            <Field className="gap-2"><FieldLabel htmlFor="campaign-task-title">{t("title")}</FieldLabel><Input id="campaign-task-title" name="title" required maxLength={200} defaultValue={shownValue("title")} autoFocus /></Field>
             <div className="grid gap-4 sm:grid-cols-2">
               {editing.task && <Field className="gap-2"><FieldLabel htmlFor="campaign-task-status">{t("status")}</FieldLabel>
-                <NativeSelect id="campaign-task-status" name="status" defaultValue={editing.task.status} className="w-full">
+                <NativeSelect id="campaign-task-status" name="status" defaultValue={shownValue("status")} className="w-full">
                   {taskStatuses.map((status) => <NativeSelectOption key={status} value={status}>{t(`columns.${status}`)}</NativeSelectOption>)}</NativeSelect></Field>}
-              <Field className="gap-2"><FieldLabel htmlFor="campaign-task-due">{t("due")}</FieldLabel><Input id="campaign-task-due" name="due" type="date" defaultValue={editing.task?.dueDate ?? ""} /></Field>
+              <Field className="gap-2"><FieldLabel htmlFor="campaign-task-due">{t("due")}</FieldLabel><Input id="campaign-task-due" name="due" type="date" defaultValue={shownValue("due")} /></Field>
               <Field className="gap-2"><FieldLabel htmlFor="campaign-task-assignee">{t("assignee")}</FieldLabel>
-                <NativeSelect id="campaign-task-assignee" name="assignee" defaultValue={editing.task?.assigneeId ?? ""} className="w-full">
+                <NativeSelect id="campaign-task-assignee" name="assignee" defaultValue={shownValue("assignee")} className="w-full">
                   <NativeSelectOption value="">{t("unassigned")}</NativeSelectOption>
                   {editing.task?.assigneeId && !view.assignees.some((person) => person.id === editing.task?.assigneeId) && <NativeSelectOption value={editing.task.assigneeId}>{editing.task.assigneeName ?? t("aMember")}</NativeSelectOption>}
                   {view.assignees.map((person) => <NativeSelectOption key={person.id} value={person.id}>{person.name || t("aMember")}</NativeSelectOption>)}
                 </NativeSelect></Field>
               <Field className="gap-2"><FieldLabel htmlFor="campaign-task-milestone">{t("milestone")}</FieldLabel>
-                <NativeSelect id="campaign-task-milestone" name="milestone" defaultValue={editing.task?.milestoneId ?? ""} className="w-full">
+                <NativeSelect id="campaign-task-milestone" name="milestone" defaultValue={shownValue("milestone")} className="w-full">
                   <NativeSelectOption value="">{t("noMilestone")}</NativeSelectOption>
                   {view.milestones.map((milestone) => <NativeSelectOption key={milestone.id} value={milestone.id}>{milestone.title}</NativeSelectOption>)}
                 </NativeSelect></Field>
             </div>
             <Field className="gap-2"><FieldLabel htmlFor="campaign-task-notes">{t("notes")} <span className="text-xs text-muted-foreground">{t("optional")}</span></FieldLabel>
-              <Textarea id="campaign-task-notes" name="notes" maxLength={5000} defaultValue={editing.task?.notes ?? ""} className="min-h-20" /></Field>
+              <Textarea id="campaign-task-notes" name="notes" maxLength={5000} defaultValue={shownValue("notes")} className="min-h-20" /></Field>
           </fieldset>
           <DialogFooter className="gap-2">
             {writable && editing.task && <Button type="button" variant="ghost" className="min-h-11 text-destructive sm:mr-auto lg:min-h-9" disabled={busy} onClick={() => editing.task && void removeTask(editing.task)}>
@@ -185,6 +200,10 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
     </Dialog>
   </div>;
 }
+
+type Typed = Partial<Record<"title" | "status" | "due" | "assignee" | "milestone" | "notes", string>>;
+/** A task as the dialog's fields hold it. */
+const formValues = (task: BoardTask): Required<Typed> => ({ title: task.title, status: task.status, due: task.dueDate ?? "", assignee: task.assigneeId ?? "", milestone: task.milestoneId ?? "", notes: task.notes ?? "" });
 
 /** Moves a task to `index` in a column (the end when omitted), renumbering that column the way the server does. */
 function place(tasks: BoardTask[], id: string, status: TaskStatus, index?: number) {
