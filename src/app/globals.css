@@ -676,3 +676,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   /* The same outline for the unselected chip on either view: the band is grey under both. */
   [data-phone-views] .compact-chips.compact-chips.compact-chips [data-chip]:not([aria-current="page"]) { border-color: var(--border); }
 }
+
+/* A course or a free product opened inside the ministry app is the public page with its own bar (back, title, more): on phones the app's bar steps aside. */
+@media (max-width: 1023.98px) {
+  body:has([data-own-bar]) [data-shell-header] { display: none; }
+  /* The public frame's own top space, which the page's cover pulls itself up by. */
+  body:has([data-own-bar]) [data-shell-content] { padding-top: .25rem; }
+}
