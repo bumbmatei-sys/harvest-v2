@@ -19,7 +19,7 @@ async function ministryAddress(db: Database, handle: string | null) {
 export async function claimBookingMails(db: Database, limit: number): Promise<BookingMail[]> {
   const key = bookingKey();
   if (!key || !bookingMailOn()) return [];
-  const { rows: [{ data }] } = await db.execute<{ data: { id: string; kind: BookingMailKind; to: "visitor" | "member"; bookingId: string; version: number; address: string | null; dayBefore: boolean; hourBefore: boolean }[] }>(
+  const { rows: [{ data }] } = await db.execute<{ data: { id: string; kind: BookingMailKind; to: "visitor" | "member"; bookingId: string; version: number; address: string | null }[] }>(
     sql`select public.booking_mail_claim(${Math.trunc(limit)}) as data`);
   const mails: BookingMail[] = [];
   for (const row of data) {
@@ -27,7 +27,7 @@ export async function claimBookingMails(db: Database, limit: number): Promise<Bo
     if (!address) continue;
     const booking = await storedBooking(db, row.bookingId, row.version);
     const view = visitorView(key, booking);
-    mails.push({ id: row.id, kind: row.kind, to: row.to, address, visitorName: booking.name, booking: view, reminders: { dayBefore: row.dayBefore, hourBefore: row.hourBefore },
+    mails.push({ id: row.id, kind: row.kind, to: row.to, address, visitorName: booking.name, booking: view,
       memberTimeZone: booking.memberTimeZone || booking.timeZone, ministryAddress: await ministryAddress(db, booking.handle), site: view.join && booking.videoLink ? new URL(booking.videoLink).hostname : null,
       member: row.to === "member" ? { visitorEmail: view.email, phone: unseal(key, booking.phone), note: booking.note, newInPeople: booking.newInPeople,
         openPath: `/workspaces/${booking.tenantId}/bookings?booking=${booking.id}` } : null });

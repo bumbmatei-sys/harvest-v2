@@ -187,8 +187,7 @@ BEGIN
   INSERT INTO public.booking_mails (tenant_id, booking_id, kind, to_whom, link_version, send_after)
     SELECT NEW.tenant_id, NEW.id, x.kind, x.to_whom, NEW.link_version, x.send_after
     FROM (VALUES
-      -- Only the member changed: the person hears whom they now meet, not that the meeting moved.
-      (CASE WHEN event = 'moved' AND NEW.starts_at IS NOT DISTINCT FROM OLD.starts_at THEN 'new_member' ELSE event END, 'visitor', clock_timestamp(), event <> 'booked' OR coalesce(k.email_booked, true)),
+      (event, 'visitor', clock_timestamp(), event <> 'booked' OR coalesce(k.email_booked, true)),
       (CASE WHEN event = 'booked' OR (TG_OP = 'UPDATE' AND NEW.host_user_id IS DISTINCT FROM OLD.host_user_id) THEN 'team' ELSE event END, 'member', clock_timestamp(), NEW.host_user_id IS NOT NULL),
       ('day_before', 'visitor', NEW.starts_at - interval '24 hours', event <> 'cancelled' AND coalesce(k.email_day_before, true)),
       ('day_before', 'member', NEW.starts_at - interval '24 hours', event <> 'cancelled' AND coalesce(k.email_day_before, true) AND NEW.host_user_id IS NOT NULL),
@@ -463,9 +462,8 @@ BEGIN
     UPDATE public.booking_mails q SET claimed_at = clock_timestamp() FROM due WHERE q.id = due.id RETURNING q.*
   )
   SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'kind', c.kind, 'to', c.to_whom, 'bookingId', c.booking_id, 'version', b.link_version,
-      'address', CASE WHEN c.to_whom = 'visitor' THEN b.email_sealed ELSE u.email END,
-      'dayBefore', coalesce(k.email_day_before, true), 'hourBefore', coalesce(k.email_hour_before, true))), '[]'::jsonb) INTO result
-    FROM claimed c JOIN public.bookings b ON b.id = c.booking_id LEFT JOIN public.users u ON u.id = b.host_user_id LEFT JOIN public.booking_kinds k ON k.id = b.kind_id;
+      'address', CASE WHEN c.to_whom = 'visitor' THEN b.email_sealed ELSE u.email END)), '[]'::jsonb) INTO result
+    FROM claimed c JOIN public.bookings b ON b.id = c.booking_id LEFT JOIN public.users u ON u.id = b.host_user_id;
   PERFORM set_config('app.booking_definer', '', true);
   RETURN result;
 END $$;--> statement-breakpoint

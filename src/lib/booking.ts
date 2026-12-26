@@ -89,9 +89,8 @@ export type BookingOverview = { me: MemberSettings & { userId: string; name: str
   /** May see and change everybody's (owner, admin). */ manageAll: boolean; publicPath: string | null; /** False: visitors cannot book here yet. */ visitorsOpen: boolean };
 
 // ---- What the emails get (Builder 7). ----
-export const bookingMailKinds = ["booked", "day_before", "hour_before", "moved", "new_member", "cancelled", "team"] as const;
+export const bookingMailKinds = ["booked", "day_before", "hour_before", "moved", "cancelled", "team"] as const;
 export type BookingMailKind = typeof bookingMailKinds[number];
 export type BookingMail = { id: string; kind: BookingMailKind; to: "visitor" | "member"; address: string; booking: VisitorBooking; visitorName: string;
   memberTimeZone: string; ministryAddress: string | null; /** The video site's name, never the link. */ site: string | null;
-  /** Which reminders this meeting sends. */ reminders: { dayBefore: boolean; hourBefore: boolean };
   /** For the member's mails only; null for the visitor's. */ member: { visitorEmail: string; phone: string | null; note: string | null; newInPeople: boolean; /** The booking in Harvest, as a path. */ openPath: string } | null };

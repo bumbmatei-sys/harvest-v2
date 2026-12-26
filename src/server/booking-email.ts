@@ -23,8 +23,6 @@ export type BookingFacts = {
   startsAt: Date; endsAt: Date; visitorTimeZone: string; memberTimeZone: string; place: BookingPlace;
   /** The signed link of this booking; opening it changes nothing. */ manageUrl: string; calendarUrl?: string | null;
   /** Who reads it: the person who booked (the default) or the team member, who gets the same reminders in their own zone. */ reader?: "visitor" | "member";
-  /** The booking in Harvest: the only link in the team member's mails. */ openUrl?: string;
-  /** Which reminders this meeting sends; both unless said. */ reminders?: { dayBefore: boolean; hourBefore: boolean };
 };
 export type BookingTeamFacts = BookingFacts & { visitorEmail: string; newInPeople?: boolean; note?: string | null; openUrl: string };
 
@@ -52,8 +50,7 @@ function placeRow(facts: BookingFacts, locale: Locale) {
   const t = words(locale), place = facts.place;
   if (place.kind === "in_person") return { title: place.name, detail: [place.address, place.directions].filter((words) => words?.trim()).join("\n") || undefined };
   if (place.kind === "video") return { title: t("videoPlace") };
-  const title = facts.reader === "member" ? t("youCall", { name: first(facts.visitor) }) : t("byPhone", { member: first(facts.member) });
-  return { title, detail: place.phone ?? undefined };
+  return { title: t("byPhone", { member: first(facts.member) }), detail: place.phone ?? undefined };
 }
 
 type Words = Omit<SystemEmail, "lang" | "brand" | "picture" | "mark" | "footer" | "sender">;
@@ -91,24 +88,15 @@ const manageLink = (facts: BookingFacts, locale: Locale) => facts.reader === "me
 const because = (facts: BookingFacts, locale: Locale) => facts.reader === "member" ? undefined : words(locale)("because", { ministry: facts.ministry });
 const directions = (facts: BookingFacts, locale: Locale) => {
   const t = words(locale), place = facts.place;
-  // The team member's button never uses the visitor's own links: it opens the booking in Harvest.
-  if (facts.reader === "member") return facts.openUrl ? { label: t("open"), url: facts.openUrl } : undefined;
   if (place.kind === "video") return { label: t("join"), url: place.joinPageUrl };
   return place.kind === "in_person" && place.directionsUrl ? { label: t("directions"), url: place.directionsUrl } : undefined;
 };
-
-/** Only the reminders that will really come: the meeting's own settings, and none whose moment has passed. */
-function reminderLine(facts: BookingFacts, locale: Locale) {
-  const t = words(locale), ahead = facts.startsAt.getTime() - Date.now(), set = facts.reminders ?? { dayBefore: true, hourBefore: true };
-  const day = set.dayBefore && ahead > 86_400_000, hour = set.hourBefore && ahead > 3_600_000;
-  return day && hour ? t("booked.note") : day ? t("booked.noteDay") : hour ? t("booked.noteHour") : undefined;
-}
 
 export function bookedMail(facts: BookingFacts, locale: Locale): SystemMail {
   const t = words(locale), { rows } = meetingFacts(facts, locale);
   return compose(t("booked.subject", { ministry: facts.ministry }), "newmail", facts, {
     title: t("booked.title", { name: first(facts.visitor) }), lead: t("booked.lead", { member: first(facts.member) }), facts: rows,
-    ...(facts.calendarUrl && { button: { label: t("calendar"), url: facts.calendarUrl } }), link: manageLink(facts, locale), note: reminderLine(facts, locale) }, locale);
+    ...(facts.calendarUrl && { button: { label: t("calendar"), url: facts.calendarUrl } }), link: manageLink(facts, locale), note: t("booked.note") }, locale);
 }
 
 /** The day before. */
@@ -124,7 +112,7 @@ export function videoMail(facts: BookingFacts, locale: Locale): SystemMail {
   const t = words(locale), { rows } = meetingFacts(facts, locale), place = facts.place;
   return compose(t("video.subject"), "changed", facts, {
     title: t("video.title"), lead: t("video.lead", { member: withName(facts) }), facts: place.kind === "video" ? rows.slice(0, 1) : rows,
-    button: directions(facts, locale), link: manageLink(facts, locale), note: facts.reader !== "member" && place.kind === "video" && place.site ? t("video.note", { site: place.site }) : because(facts, locale) }, locale);
+    button: directions(facts, locale), link: manageLink(facts, locale), note: place.kind === "video" && place.site ? t("video.note", { site: place.site }) : because(facts, locale) }, locale);
 }
 
 /** The new time, after the person or the team moved it. */
@@ -132,15 +120,7 @@ export function movedMail(facts: BookingFacts, locale: Locale): SystemMail {
   const t = words(locale), { at, rows } = meetingFacts(facts, locale);
   return compose(t("moved.subject"), "newmail", facts, {
     title: t("moved.title"), lead: t("moved.lead", { member: first(withName(facts)), day: at.day, time: at.time }), facts: rows,
-    ...(facts.reader === "member" ? { button: directions(facts, locale) } : facts.calendarUrl && { button: { label: t("calendar"), url: facts.calendarUrl } }), link: manageLink(facts, locale), note: because(facts, locale) }, locale);
-}
-
-/** Only the member changed: the time stays, the person hears whom they now meet. */
-export function newMemberMail(facts: BookingFacts, locale: Locale): SystemMail {
-  const t = words(locale), { at, rows } = meetingFacts(facts, locale);
-  return compose(t("newMember.subject", { member: first(facts.member) }), "newmail", facts, {
-    title: t("newMember.subject", { member: first(facts.member) }), lead: t("newMember.lead", { member: first(facts.member), day: at.day, time: at.time }), facts: rows,
-    ...(facts.calendarUrl && { button: { label: t("calendar"), url: facts.calendarUrl } }), link: manageLink(facts, locale), note: because(facts, locale) }, locale);
+    ...(facts.reader !== "member" && facts.calendarUrl && { button: { label: t("calendar"), url: facts.calendarUrl } }), link: manageLink(facts, locale), note: because(facts, locale) }, locale);
 }
 
 /** A cancelled meeting: what will not happen, and no link, since the booking's own stops with it. */
@@ -185,10 +165,8 @@ export async function deliverBookingMail(to: string, mail: SystemMail, options: 
     return { sent: true };
   }
   const mailbox = process.env.HARVEST_E2E_MAILBOX;
-  if (!mailbox || runtimeEnv().NODE_ENV === "production") return { sent: false };
-  // Written to the test mailbox counts as done, or the same mail would be claimed again and again.
-  await appendFile(`${mailbox}.booking`, `${JSON.stringify({ to, ...mail })}\n`, { mode: 0o600 });
-  return { sent: true };
+  if (mailbox && runtimeEnv().NODE_ENV !== "production") await appendFile(`${mailbox}.booking`, `${JSON.stringify({ to, ...mail })}\n`, { mode: 0o600 });
+  return { sent: false };
 }
 
 /** The sender the booking server's code mail takes. While delivery is off the code goes to the test mailbox file only, outside production. */

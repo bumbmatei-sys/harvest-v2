@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bookedMail, cancelledMail, codeMail, movedMail, newMemberMail, soonMail, teamMail, videoMail, type BookingFacts } from "../../src/server/booking-email";
+import { bookedMail, cancelledMail, codeMail, movedMail, soonMail, teamMail, videoMail, type BookingFacts } from "../../src/server/booking-email";
 
 const facts: BookingFacts = {
   ministry: "Grace Church", ministryAddress: "12 Garden Street", member: "Daniel Park", visitor: "Maya Reed", meeting: "Talk and pray",
@@ -56,24 +56,5 @@ describe("booking emails", () => {
     expect(mail.text).toContain("\n\n482915\nWorks for 10 minutes");
     expect(mail.text).toContain("Talk and pray");
     expect(mail.html).not.toContain("href=");
-  });
-});
-
-describe("booking emails from the queue", () => {
-  it("names only the reminders the meeting sends, and tells a new member without saying it moved", () => {
-    settings();
-    const far = { ...facts, startsAt: new Date(Date.now() + 5 * 86_400_000), endsAt: new Date(Date.now() + 5 * 86_400_000 + 1_800_000) };
-    expect(bookedMail(far, "en").text).toContain("the day before and one hour before");
-    expect(bookedMail({ ...far, reminders: { dayBefore: false, hourBefore: true } }, "en").text).toContain("You get a reminder one hour before.");
-    expect(bookedMail({ ...far, reminders: { dayBefore: false, hourBefore: false } }, "en").text).not.toContain("reminder");
-    const changed = newMemberMail(far, "en");
-    expect(changed.subject).toMatch(/^You now meet /);
-    expect(changed.text).not.toContain("moved");
-  });
-  it("gives the team member the booking in Harvest and never the visitor's links", () => {
-    settings();
-    const own = { ...facts, reader: "member" as const, openUrl: "/workspaces/w/bookings?booking=b", manageUrl: "/booking/secret", place: { kind: "video" as const, joinPageUrl: "/booking/secret/join" } };
-    for (const mail of [soonMail(own, "en"), videoMail(own, "en"), movedMail(own, "en"), cancelledMail(own, "en")]) expect(mail.text).not.toContain("secret");
-    expect(videoMail(own, "en").text).toContain("/workspaces/w/bookings?booking=b");
   });
 });

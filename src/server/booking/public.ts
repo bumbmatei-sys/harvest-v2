@@ -13,9 +13,7 @@ import { AccessError } from "../permissions";
 import { otpPolicy } from "../auth-otp-hash";
 import { chargeRateLimit } from "../request-rate-limit";
 import { withUser } from "../tenancy";
-import { deliverBookingCode } from "../booking-email";
-import { intakeClosed, markPublicIntake } from "../plan-intake";
-import type { BookingCodeSender } from "./code-mail";
+import { syntheticBookingCodes, type BookingCodeSender } from "./code-mail";
 import { addressHash, codeHash, managePath, newCode, readBooking, signBooking } from "./link";
 import { seal, unseal } from "./crypto";
 import { bookingKey, bookingMailOn } from "./mode";
@@ -61,12 +59,6 @@ export async function bookingOffer(db: Database, handle: string): Promise<{ host
   return { hosts, proof: signBooking(key, "proof", handle, Date.now()) };
 }
 
-/** Booking is a public way in (0404): on the Free plan it closes with the ministry's other forms. A page opened while open may still send for two hours. */
-export async function bookingClosed(db: Database, handle: string, opened?: unknown) {
-  const key = visitorKey(), proof = typeof opened === "string" ? readBooking(key, "proof", opened) : null;
-  return intakeClosed(db, "bio", handle, proof && proof.id === handle ? new Date(proof.n) : null);
-}
-
 export async function bookingSlots(db: Database, handle: string, query: unknown): Promise<PublicSlots> {
   visitorKey();
   const input = slotsInput.parse(query);
@@ -108,8 +100,6 @@ async function book(db: Database, key: Buffer, id: string, user: string | null, 
   if (!held || !email) return { outcome: "expired" };
   const run = async (tx: Parameters<Parameters<Database["transaction"]>[0]>[0]) => {
     await installSealedIdentifiers(tx, { email, phone: phone ?? undefined });
-    // The person this adds came in by a public way, and counts with the others.
-    await markPublicIntake(tx);
     return (await tx.execute<{ r: Confirmed }>(sql`select public.booking_confirm(${id}::uuid, ${held.address}, ${email}, ${phone}, ${code}, ${BOOKING_OPEN_PER_ADDRESS}) as r`)).rows[0].r;
   };
   const r = user ? await withUser(db, user, run) : await db.transaction(run);
@@ -135,7 +125,7 @@ async function reserveCodeMail(db: Database, email: string) {
 }
 
 /** `visitor` is the request's keyed address for the limits; `user` the signed-in account, if any. */
-export async function holdBooking(db: Database, handle: string, raw: unknown, visitor: string, user: string | null, send: BookingCodeSender = deliverBookingCode): Promise<HoldResult> {
+export async function holdBooking(db: Database, handle: string, raw: unknown, visitor: string, user: string | null, send: BookingCodeSender = syntheticBookingCodes): Promise<HoldResult> {
   const key = visitorKey(), input = holdInput.parse(raw);
   const proof = readBooking(key, "proof", input.proof);
   // Sooner than a second after the page was opened is not a person; a page an hour old asks again.

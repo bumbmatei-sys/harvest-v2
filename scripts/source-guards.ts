@@ -90,8 +90,6 @@ export const CONSENT_GATE_EXEMPTIONS: Record<string, string> = {
   "src/server/community-email.ts": "Member-preference community notification worker (fixed templates); preference and eligibility are re-checked at claim in SQL.",
   "scripts/send-community-email.ts": "Operator script for the same worker, local test mailbox only.",
   "src/server/booking-email.ts": "Service mails about a meeting the person booked themselves; booking gives and needs no consent, and real delivery is off.",
-  "src/server/booking/send.ts": "Sends the queued service mails of a booked meeting; booking gives and needs no consent, and real delivery is off.",
-  "src/server/booking/public.ts": "Sends the code that confirms the visitor's own address while they book: not a consent purpose.",
   "src/server/team-invitation-email.ts": "The invitation to join a ministry's own team, sent to the address an admin typed; not outreach, and real delivery is off.",
   "src/server/access.ts": "Hands the team invitation to its adapter; real delivery is a constant off switch.",
   "src/server/connect-invitation-email.ts": "Provider adapter for the fixed Connect invitation; connect_invitation_eligible re-checks account_communications at dispatch.",
