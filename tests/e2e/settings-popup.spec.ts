@@ -87,7 +87,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await openSection(page, "Projects");
     await expect(page).toHaveURL(`${base}/campaigns`);
     await openSection(page, "My tasks");
-    await expect(page).toHaveURL(`${base}/crm/tasks`);
+    await expect(page).toHaveURL(`${base}/crm/tasks?assignee=me`);
   } else {
     for (const group of ["Office", "People", "Connect", "Ministry"]) await expect(nav.getByRole("button", { name: group, exact: true })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Settings", exact: true })).toHaveCount(0);

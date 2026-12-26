@@ -109,6 +109,12 @@ test("a community: a like, a reply and mark all read that fail say so", async ({
   await field.press("Enter");
   await expect(failed(page, "Your reply was not sent.")).toBeVisible();
   await expect(field).toHaveValue("Synthetic reply");
+  // Tried again while it still fails: the line must still be there once the earlier one has gone, never a silent failure.
+  const refusedAgain = page.waitForResponse((response) => response.url().endsWith(`/posts/${made.id}/comments`) && response.request().method() === "POST");
+  await failed(page, "Your reply was not sent.").getByRole("button", { name: "Try again" }).click();
+  await refusedAgain;
+  await page.waitForTimeout(1_000);
+  await expect(failed(page, "Your reply was not sent.")).toBeVisible();
   reply();
   // Words written after the failure are what "Try again" sends: the old ones are not posted over them.
   await field.fill("Synthetic reply, and more");
@@ -120,7 +126,11 @@ test("a community: a like, a reply and mark all read that fail say so", async ({
   // Sent again from the field: the line goes, so nothing can post it a second time.
   const again = await broken(page, `**/api/communities/${slug}/posts/${made.id}/comments`);
   await field.fill("Second synthetic reply");
+  // The line from the first failure is still fading: wait it out, then wait for this attempt's own answer, so the next Enter is not pressed while it is on its way.
+  await expect(failed(page, "Your reply was not sent.")).toHaveCount(0);
+  const refused = page.waitForResponse((response) => response.url().endsWith(`/posts/${made.id}/comments`) && response.request().method() === "POST");
   await field.press("Enter");
+  await refused;
   await expect(failed(page, "Your reply was not sent.")).toBeVisible();
   again();
   await field.press("Enter");
