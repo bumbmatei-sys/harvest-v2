@@ -27,6 +27,12 @@ export const ministryReturn=/^\/@[a-z0-9][a-z0-9-]{1,28}[a-z0-9](?:\/ministry|\/
 // The Bible: the reader (optionally at one passage), saved verses, the plans and one plan. Exact shapes only.
 export const bibleReturn=/^\/(?:bible(?:\?(?:v=[A-Z0-9]{2,12}&)?ref=[1-3]?[A-Z]{2,3}\.\d{1,3}(?:&verse=\d{1,3})?)?|bible\/plans(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:start|overview))?)?|account\/bible\/saved)$/;
 
+/**
+ * A screen of the signed-in app a session ran out on (`back=`): a ministry's screens, the account's and a community's, on this site only. No segment can
+ * start with a dot, so nothing climbs out. Kept apart from `next`: it only says where to go after signing in, never that somebody followed a public link.
+ */
+export const appScreenReturn=/^(?!\/account\/welcome(?:[/?]|$))\/(?:workspaces\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|account|communities\/[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9]))(?:\/[A-Za-z0-9][A-Za-z0-9_.-]{0,100}){0,8}(?:\?[A-Za-z0-9=&%_.+:,-]{0,300})?$/i;
+
 /** A safe `next` path: an invitation, a community, Discover, a catalogue page, a church profile, account deletion or the Bible. Anything else is ignored. */
 export function isSafeSignInReturn(next: string) {
   if (ministryReturn.test(next)) return true;
@@ -34,11 +40,14 @@ export function isSafeSignInReturn(next: string) {
 }
 
 /**
- * Where sign-in sends a person who did not come from a claim (`connect=1` is handled by the page). A safe `next` path wins. Old links from the free
+ * Where sign-in sends a person who did not come from a claim (`connect=1` is handled by the page). A safe `next` path wins, then the app screen the
+ * session ran out on. Old links from the free
  * app (`personal=1`) keep going to the free personal Home. Otherwise the landing rule decides at `/` (founder decisions, 17 Dec 2026).
  */
 export function signInDestination(query: URLSearchParams) {
   const next = query.get("next");
   if (next && isSafeSignInReturn(next)) return next;
+  const back = query.get("back");
+  if (back && appScreenReturn.test(back)) return back;
   return query.get("personal") === "1" ? personalHomePath : "/";
 }

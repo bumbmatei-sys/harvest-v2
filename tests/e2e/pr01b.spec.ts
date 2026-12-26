@@ -492,7 +492,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await writeFile(`${evidence}/axe-results.json`, `${JSON.stringify(accessibility, null, 2)}\n`);
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await page.goto(detail); await expect(page).toHaveURL(/\/sign-in$/);
+  await page.goto(detail); await expect(page).toHaveURL(/\/sign-in(\?back=[^#]*)?$/);
   expect((await page.request.get(api)).status()).toBe(401);
   expect(pageErrors).toEqual([]);
 });

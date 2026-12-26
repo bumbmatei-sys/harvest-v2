@@ -75,3 +75,21 @@ describe("the Harvest team's links", () => {
       expect(isSafeSignInReturn(next), next).toBe(false);
   });
 });
+
+describe("the app screen a session ran out on (back=)", () => {
+  const ministry = "/workspaces/0b8f6c1a-2d3e-4f50-9a6b-7c8d9e0f1a2b";
+  const go = (back: string, extra: Record<string, string> = {}) => signInDestination(new URLSearchParams({ ...extra, back }));
+  it.each([`${ministry}/crm/people/0b9a4a44-1111-4222-8333-944444444444`, `${ministry}/mail`, `${ministry}/crm/tasks?status=all&assignee=any`, "/account/events",
+    "/communities/prayer-circle/chat?channel=0b9a4a44-1111-4222-8333-944444444444"])("returns to %s", (back) => {
+    expect(go(back)).toBe(back);
+    expect(go(back, { personal: "1" })).toBe(back);
+  });
+  it.each(["https://evil.example.invalid", "//evil.example.invalid", `${ministry}/../account`, `${ministry}//evil.example.invalid`, "/account/.hidden", "/account/welcome", "/account/welcome?from=%2Fx", "/sign-in", "/api/workspaces",
+    `${ministry}/x?y=//z`, "/workspaces/x/home", `${ministry}\\evil`])("ignores %s", (back) => {
+    expect(go(back)).toBe("/");
+  });
+  it("yields to a public return path, and never counts as a followed link", () => {
+    expect(go(`${ministry}/mail`, { next: "/discover" })).toBe("/discover");
+    expect(isSafeSignInReturn(`${ministry}/mail`)).toBe(false);
+  });
+});
