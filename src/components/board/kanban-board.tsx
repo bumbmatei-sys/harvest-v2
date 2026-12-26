@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { initials as nameInitials } from "@/lib/initials";
 
 export type KanbanAction = { label: string; icon?: LucideIcon; onSelect: () => void; destructive?: boolean; separatorBefore?: boolean };
 export type KanbanColumn = {
@@ -177,7 +178,7 @@ function SortableCard({ item, attribute, writable, reorder, hintId, menu, onKeyD
 
 /** The person a card belongs to: initials avatar and name (no remote image). */
 export function BoardPerson({ name }: { name: string }) {
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
+  const initials = nameInitials(name, 2, "?");
   return <span className="flex min-w-0 items-center gap-1.5">
     <Avatar size="sm"><AvatarFallback>{initials}</AvatarFallback></Avatar>
     <span className="line-clamp-1">{name}</span>

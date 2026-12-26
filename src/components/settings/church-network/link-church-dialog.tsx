@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { firstCharacter } from "@/lib/initials";
 
 type Search = { items: DirectoryChurch[] } | "unavailable" | "error" | null;
 
@@ -82,7 +83,7 @@ export function LinkChurchDialog({ tenantId, open, links, onOpenChange, onReques
                         const state = directoryState(church.ministryId, links, tenantId), place = churchPlace(church), chosen = selected?.ministryId === church.ministryId;
                         return <CommandItem key={church.ministryId} value={church.ministryId} data-checked={chosen} aria-checked={chosen} disabled={state !== null || busy}
                           className="min-h-11 lg:min-h-9" data-directory-church={church.name} onSelect={() => setSelected(chosen ? null : church)}>
-                          <Avatar aria-hidden="true"><AvatarFallback>{church.name[0]}</AvatarFallback></Avatar>
+                          <Avatar aria-hidden="true"><AvatarFallback>{firstCharacter(church.name)}</AvatarFallback></Avatar>
                           <div className="flex min-w-0 flex-1 flex-col">
                             <span className="font-medium break-words">{church.name}</span>
                             {(state || place) && <span className="text-muted-foreground truncate text-xs">{state ? t(`states.${state}`) : place}</span>}

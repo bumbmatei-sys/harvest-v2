@@ -1,4 +1,5 @@
 import type { BookingKind, PublicHost, VideoProvider } from "./booking";
+import { initials } from "./initials";
 
 /** Days and times of bookings as screens print them: a moment is read in a named zone, never in the server's. */
 const parts = (iso: string | number, zone: string) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
@@ -10,7 +11,7 @@ export const dayDate = (key: string) => { const [y, m, d] = key.split("-").map(N
 export const dayPrint = (key: string) => new Date(`${key}T12:00:00Z`);
 /** "America/New_York" as "New York". */
 export const zoneCity = (zone: string) => zone.split("/").pop()!.replace(/_/g, " ");
-export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]?.toUpperCase() ?? "").join("");
+export { initials };
 export const ownZone = () => { try { return new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 /** The first and last day of the month a day is in. */
 export const monthStart = (key: string) => `${key.slice(0, 8)}01`;
