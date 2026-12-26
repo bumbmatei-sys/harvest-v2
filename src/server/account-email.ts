@@ -1,3 +1,4 @@
+import { emailChangeCodeMinutes } from "./auth-otp-hash";
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -29,7 +30,7 @@ async function mail(deps: EmailChangeDeps, failure: "email_change_code_mail_fail
   const quiet = () => task().catch(() => console.error(failure));
   if (deps.later) deps.later(quiet); else await quiet();
 }
-const DAILY_PER_USER = 5, DAILY_PER_ADDRESS = 3, FRESH_MINUTES = 15, CODE_MINUTES = 10, COOLDOWN_SECONDS = 60, ATTEMPTS = 5;
+const DAILY_PER_USER = 5, DAILY_PER_ADDRESS = 3, FRESH_MINUTES = 15, CODE_MINUTES = emailChangeCodeMinutes, COOLDOWN_SECONDS = 60, ATTEMPTS = 5;
 const requestInput = z.object({ email: z.string().trim().toLowerCase().max(254).pipe(z.email()) }).strict();
 const confirmInput = z.object({ email: requestInput.shape.email, code: z.string().regex(/^\d{6}$/) }).strict();
 const invalidCode = () => new AccessError(400, message("Errors.checkTheSuppliedDetails"), { code: "INVALID_CODE" });

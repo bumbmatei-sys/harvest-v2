@@ -5,6 +5,7 @@ import { defaultBrand, fontStacks, partOf, radiusPx, type EmailDocument } from "
 import { buttonFill, buttonOn, contrast, deep, inkOn, onColor, readable, seen, shade, tint } from "./colour";
 import { httpsUrl, type AvatarColor, type Row } from "./schema";
 import type { EmailKit, Part } from "./kit";
+import { emailButton, emailCard as card, emailRow as fullRow, emailTable as table, escapeHtml } from "./shell";
 import { rowIconFiles, rowTiles } from "./rows";
 
 export { buttonFill, buttonOn, contrast, deep, inkOn, onColor, readable, seen, shade, tint };
@@ -26,7 +27,6 @@ export type RenderContext = { preheader?: string | null; firstName?: string; min
   /** Adds the footer line saying the ministry counts link clicks. */
   clicksCounted?: boolean };
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clamp = (hex: string, fallback: string) => /^#[0-9a-f]{6}$/i.test(hex) ? hex : fallback;
 
 /** Email-safe HTML: tables, inline styles, 600px, bulletproof buttons, https-only links and images, and an unsubscribe + address footer that no block can remove. */
@@ -58,9 +58,6 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
 
   // The drawn parts (docs/design/reference/newsletter/email): white cards with 22px corners and one soft shadow on the soft canvas (square and flat in
   // old Outlook). Inline values are the computer's; the narrow-screen classes below set the phone's.
-  const fullRow = (inner: string) => `<tr><td>${inner}</td></tr>`;
-  const table = (rows: string, attrs = "", style = "") => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${attrs} style="border-collapse:separate;${style}">${rows}</table>`;
-  const card = (inner: string, margin = "0 0 14px") => fullRow(table(`<tr><td class="em-card" bgcolor="${K.white}" style="background:${K.white};border-radius:22px;box-shadow:${K.shadow};overflow:hidden">${inner}</td></tr>`, "", `margin:${margin}`));
   const line = (size: number, height: number, weight = 400, colour: string = ink, extra = "") => `overflow-wrap:anywhere;margin:0;font-family:${font};font-size:${size}px;line-height:${height}px;font-weight:${weight};color:${colour};${extra}`;
   const p = (value: string, style: string, classes = "em-ink") => value.trim() ? `<p class="${classes}" style="${style}">${multiline(value)}</p>` : "";
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
@@ -71,11 +68,8 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   function button(label: string, href: string, align: "center" | "left" = "center", onCanvas = false): Part {
     const url = link(href), labelText = merge(label).trim();
     if (!url || !labelText) return { html: "", text: "" };
-    const solid = brand.buttonStyle === "solid", textColor = solid ? onColor(fill) : onCanvas && contrast(linkText, canvas) < 4.5 ? bgColorText : linkText, arc = Math.min(50, Math.round(radius / 0.44));
-    const html = `<table role="presentation" class="em-btn" cellpadding="0" cellspacing="0" border="0"${align === "center" ? ' align="center"' : ""} width="260" style="width:260px;margin:${align === "center" ? "0 auto" : "0"}"><tr><td align="center"${solid ? ` bgcolor="${fill}"` : ""} class="${solid ? "em-button" : "em-line"}" style="border-radius:${radius}px;border:2px solid ${fill};background:${solid ? fill : "transparent"}">`
-      + `<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeHtml(url)}" style="height:54px;v-text-anchor:middle;width:260px" arcsize="${arc}%" strokecolor="${fill}" ${solid ? `fillcolor="${fill}"` : 'filled="f"'}><w:anchorlock/><center style="color:${textColor};font-family:${font};font-size:16px;font-weight:bold">${escapeHtml(labelText)}</center></v:roundrect><![endif]-->`
-      + `<!--[if !mso]><!--><a href="${escapeHtml(url)}" target="_blank" class="${solid ? "em-onfill" : "em-brand"}" style="display:block;padding:14px 24px;font-family:${font};font-size:17px;line-height:22px;font-weight:600;color:${textColor};text-decoration:none;border-radius:${radius}px">${escapeHtml(labelText)}</a><!--<![endif]-->`
-      + `</td></tr></table>`;
+    const solid = brand.buttonStyle === "solid", textColor = solid ? onColor(fill) : onCanvas && contrast(linkText, canvas) < 4.5 ? bgColorText : linkText;
+    const html = emailButton({ url, label: labelText, align, solid, fill, textColor, radius, font });
     return { html, text: `${labelText}: ${url}` };
   }
   /** An uploaded image is used only through the server-supplied map (so only after the scan passed); otherwise the linked https address. */
