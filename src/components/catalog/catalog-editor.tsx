@@ -174,7 +174,17 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const label = (id: EditorStepId) => (id === "content" ? t(kind === "course" ? "steps.lessons" : "steps.files") : t(`steps.${id}`));
   const title = form.title.trim() || t(kind === "course" ? "newCourse" : "newDownload");
 
-  function fail(result: { status: number; error: string }) { setConflict(result.status === 409); setError(result.error); }
+  function fail(result: { status: number; error: string }) {
+    setConflict(result.status === 409); setError(result.error);
+    if (result.status === 409 && item) void sayArchived(item.id);
+  }
+  /** A refused save may be because somebody archived it meanwhile: then the editor says that, not "changed". */
+  async function sayArchived(id: string) {
+    const fresh = await request<CatalogItem>(`/api/workspaces/${tenantId}/catalog/${id}`, { method: "GET" });
+    if (!fresh.ok || fresh.data.state !== "archived") return;
+    setItem((current) => current && { ...current, state: fresh.data.state });
+    setError(""); setConflict(false);
+  }
   /** Saves the draft: creates it (and opens its editor) or replaces it with the expected version. Returns the current item, or null on a failure. */
   async function save(asDraft?: CatalogItem, then: Record<string, string> = {}, publish = false): Promise<CatalogItem | null> {
     setAttempted(true);
