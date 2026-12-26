@@ -9,6 +9,7 @@ import { setChurchDirectoryOptIn } from "../../src/server/church-directory";
 import { createCommunity } from "../../src/server/communities";
 import { saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
 import { saveMinisterProfile } from "../../src/server/minister-profile";
+import { declineInvitation, inviteMember, previewInvitation } from "../../src/server/access";
 import { saveMinistryProfile } from "../../src/server/ministry-profile";
 import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
@@ -39,6 +40,7 @@ async function ministry(person: string) {
 
 beforeAll(async () => {
   vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
+  vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
   f = await testDatabase({ migrationOwner: true });
   await f.db.insert(users).values([staff, owner, member, other, stranger, listed].map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);
@@ -121,5 +123,27 @@ describe("functions with the owner's rights, called by someone they are not for"
     expect((await row()).status).toBe("sent");
     expect(await withdraw(owner, church)).toBe(true);
     expect((await row()).status).toBe("withdrawn");
+  });
+  it("workspace_invitation_preview and workspace_invitation_decline: only the invited account learns who invites, or turns it down", async () => {
+    const { acceptUrl } = await inviteMember(f.db, owner, church, { email: `${stranger}@example.invalid`, role: "member" });
+    const token = /[A-Za-z0-9_-]{43}/.exec(acceptUrl)![0];
+    const status = async () => (await f.admin.query("select status from workspace_invitations where tenant_id = $1 and email = $2", [church, `${stranger}@example.invalid`])).rows[0].status as string;
+    for (const person of [other, owner, member]) {
+      // Another account is told whose invitation it is (it holds the link), never the ministry or the inviter.
+      expect(await previewInvitation(f.db, person, token), person).toEqual({ state: "other", email: "d•••@example.invalid" });
+      await expect(declineInvitation(f.db, person, token), person).rejects.toMatchObject({ status: 404 });
+    }
+    expect(await status()).toBe("pending");
+    expect(await previewInvitation(f.db, stranger, token)).toMatchObject({ state: "ready", ministry: expect.any(String) });
+    await declineInvitation(f.db, stranger, token);
+    expect(await status()).toBe("declined");
+  });
+  it("catalog_ministry: names the ministry only of a product that is published and may be opened", async () => {
+    await f.admin.query("insert into catalog_items(tenant_id,id,kind,slug,title,state,visibility) values($1,$2,'download','fixture-open','Open','published','listed'),($1,$3,'download','fixture-held','Held','draft','listed')",
+      [church, randomUUID(), randomUUID()]);
+    const ask = (slug: string) => call<string | null>(other, sql`select public.catalog_ministry(${slug}) as v`);
+    expect(await ask("fixture-held")).toBeNull();
+    expect(await ask("no-such-product")).toBeNull();
+    expect(await ask("fixture-open")).toBe(church);
   });
 });

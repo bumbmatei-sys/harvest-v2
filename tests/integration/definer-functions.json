@@ -43,6 +43,7 @@
     "none": "Takes a random token only the server makes; answers yes or no."
   },
   "blog_external_refresh": "external-blog.test.ts",
+  "blog_public_album": "blog-album.test.ts via publicBlogAlbum",
   "blog_public_feed": "blog.test.ts via publicBlogFeed",
   "blog_public_image": "blog.test.ts via publicBlogImage",
   "blog_public_index": "blog.test.ts",
@@ -70,6 +71,8 @@
   "catalog_landing_photo": "catalog-landing.test.ts",
   "catalog_landing_sample": "catalog-landing.test.ts",
   "catalog_learner": "course-progress.test.ts",
+  "catalog_leave": "course-leave.test.ts via leaveCourse",
+  "catalog_ministry": "definer-foreign-callers.test.ts",
   "catalog_more_from_creator": "creator-page.test.ts",
   "catalog_my_learning": "my-learning.test.ts",
   "catalog_my_notes": "course-progress.test.ts",
@@ -288,6 +291,7 @@
   "discover_report": "discover-server.test.ts via reportListing",
   "discover_search": "community-c23-hardening.test.ts",
   "discover_viewer_currency": "catalog-resources.test.ts via searchDiscover",
+  "docs_public_ministry": "docs-collab.test.ts via readPublicDoc",
   "erase_connect_response": "hc02-connect.test.ts",
   "erase_contact": "contact-erasure-references.test.ts",
   "event_cancel_message": "events-guests.test.ts",
@@ -482,6 +486,8 @@
   "workspace_event_chart": "community-email-db.test.ts via weekly",
   "workspace_invitation_accept": "campaign-wizard.test.ts via acceptInvitation",
   "workspace_invitation_create": "feature-access.test.ts",
+  "workspace_invitation_decline": "definer-foreign-callers.test.ts",
+  "workspace_invitation_preview": "definer-foreign-callers.test.ts",
   "workspace_invitation_reissue": {
     "none": "Current ministry only, owner or admin with the right to manage that invitation."
   },
