@@ -10,7 +10,7 @@ import { AccessError } from "./permissions";
 import { screensOpen } from "./staging-screens";
 import { withUser } from "./tenancy";
 
-// Help, the person's side (0421). Every query runs as the person; row security gives them their own rows only.
+// Help, the person's side (0392). Every query runs as the person; row security gives them their own rows only.
 
 /** Reports stay off for real people until the collection gate says yes (docs/decisions/hc-02-activation-gates.md). */
 export const helpEnabled = screensOpen;

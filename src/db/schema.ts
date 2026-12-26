@@ -6755,7 +6755,7 @@ export const blogHearts = pgTable("blog_hearts", {
 }, (t) => [primaryKey({ columns: [t.tenantId, t.postId, t.userId] }),
   foreignKey({ name: "blog_hearts_post_fk", columns: [t.tenantId, t.postId], foreignColumns: [blogPosts.tenantId, blogPosts.id] }).onDelete("cascade"),
   index("blog_hearts_user_idx").on(t.userId)]);
-/** 0421 (Help): a problem or an idea a person sent to Harvest. Only its sender and Harvest staff read it; no ministry does. */
+/** 0392 (Help): a problem or an idea a person sent to Harvest. Only its sender and Harvest staff read it; no ministry does. */
 export const helpReports = pgTable("help_reports", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

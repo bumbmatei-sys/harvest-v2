@@ -6,7 +6,7 @@ import { addPicture, myPicture, myReport, sendReport } from "../../src/server/he
 import { staffPublish, staffReport } from "../../src/server/help-staff";
 import { seedPeople, noNetwork } from "./social-layer-fixture";
 
-// Help (0421): only the sender and Harvest staff reach a report; the database counts the limits and writes the notices.
+// Help (0392): only the sender and Harvest staff reach a report; the database counts the limits and writes the notices.
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let p: Awaited<ReturnType<typeof seedPeople>>;

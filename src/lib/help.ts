@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Help: what a person may send. The same limits stand in the database (0421). */
+/** Help: what a person may send. The same limits stand in the database (0392). */
 export const helpLimits = { text: 4000, pictures: 3, pictureEdge: 1600, pictureBytes: 600 * 1024, title: 200, published: 2000 } as const;
 export const helpKinds = ["problem", "idea"] as const;
 export const helpStates = ["received", "working", "fixed"] as const;

@@ -1,4 +1,4 @@
-// Fixed Help reports leave twelve months after their last message (0421). Off by switch until the scheduled runner is on; never run against production.
+// Fixed Help reports leave twelve months after their last message (0392). Off by switch until the scheduled runner is on; never run against production.
 import { createPool } from "../src/db/pool";
 import { requireWorkerRole, workerDatabaseUrl } from "../src/server/worker-role";
 
