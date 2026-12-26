@@ -33,7 +33,7 @@ import { DocRowMenu } from "@/components/docs/phone/doc-row-menu";
 import { DocsUnifiedDocList, DocsUnifiedFolderList } from "@/components/docs/phone/docs-unified-list";
 import { NotificationsBell, NotificationsSheet, useDocsNotifications } from "@/components/docs/panels/notifications-bell";
 import { useRequest } from "@/hooks/use-request";
-import { useOnce } from "@/hooks/use-once";
+import { readAgainIfReachable, useOnce } from "@/hooks/use-once";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useToolChips } from "@/components/phone-nav/tool-chips";
 import { docHref, docsHref, folderPath, folderSubtree, type DocScope, type ListView } from "@/lib/docs-list";
@@ -138,7 +138,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     creating.current = true;
     const made = { title: "", folderId, ...(wiki ? { wiki: true } : {}) };
     const r = await request<{ id: string }>(api, { method: "POST", headers: { "Idempotency-Key": once.key(made) }, body: made });
-    if (once.answered(r)) { setError(errors("maybeSavedSafe")); router.refresh(); }
+    if (once.answered(r)) { setError(errors("maybeSavedSafe")); void readAgainIfReachable(() => router.refresh()); }
     else if (!r.ok) setError(r.error);
     if (r.ok) { setError(""); router.push(docHref(tenantId, r.data.id)); } else creating.current = false;
   }
