@@ -4,6 +4,7 @@
  * menu, search, more; underline tabs Overview / Products / About on Home) and the bottom bar (Home, Chat, Forum, Events, Messages). The sheets (menu,
  * members, member profile, rules, invite, notifications, search) open from here and from the Overview and About screens through `useCommunityPhone`.
  */
+import { useFailure } from "@/hooks/use-failure";
 import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
 import { Switch } from "@/components/ui/switch";
 import * as React from "react";
@@ -271,7 +272,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
 
 /** The community's own activity (replies, likes, the host queue): the notification list of the desktop bell, loaded when the sheet opens. Opening a row marks it read. */
 function ActivityList({ slug, active, go }: { slug: string; active: boolean; go: (href: string) => void }) {
-  const t = useTranslations("CommunityNotifications"), format = useFormatter(), router = useRouter();
+  const t = useTranslations("CommunityNotifications"), format = useFormatter(), router = useRouter(), failure = useFailure();
   const [items, setItems] = React.useState<NotificationView[] | null>(null), [failed, setFailed] = React.useState(false);
   const base = `/api/communities/${encodeURIComponent(slug)}/notifications`;
   React.useEffect(() => {
@@ -292,7 +293,8 @@ function ActivityList({ slug, active, go }: { slug: string; active: boolean; go:
     go(notificationHref(slug, item)); router.refresh();
   }
   async function markAll() {
-    await fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: null }) }).catch(() => null);
+    const response = await fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: null }) }).catch(() => null);
+    if (!response?.ok) { failure("allRead", () => void markAll()); return; }
     setItems((list) => list?.map((item) => ({ ...item, read: true })) ?? list); router.refresh();
   }
   if (items === null) return <p className="cp-p" role="status">{t("loading")}</p>;

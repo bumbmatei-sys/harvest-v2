@@ -24,6 +24,9 @@ export async function matchingSaved(saved: readonly BibleSavedItem[], filter: Sa
   return items.filter((_, index) => matches[index]);
 }
 
+/** The device would not keep the reading settings; the screen says so in the person's own language. */
+export class SettingsNotKept extends Error { override name = "SettingsNotKept"; }
+
 /** `owner` is the signed-in person's id (null for a visitor): their data has its own key, and other people's keys on this device are deleted. */
 export function createDevicePersonal({ storage, now, owner, getVerses }:
   { storage: DeviceStorage | null; now: () => Date; owner: string | null; getVerses: BibleClient["getVerses"] }) {
@@ -38,7 +41,8 @@ export function createDevicePersonal({ storage, now, owner, getVerses }:
       ...(Array.isArray(stored.refused) ? { refused: stored.refused } : {}) };
     return memory;
   };
-  const save = (store: Store) => { memory = store; try { storage?.setItem(storageKey, JSON.stringify(store)); } catch { /* memory only */ } };
+  /** False when the device would not keep it (storage full or blocked): the store then lives only as long as this page. */
+  const save = (store: Store) => { memory = store; try { storage?.setItem(storageKey, JSON.stringify(store)); return true; } catch { return false; } };
   const id = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
   const device = {
     /** Saved verses still to be sent, forgetting them once the server has them, and setting aside the ones it refuses. */
@@ -72,7 +76,12 @@ export function createDevicePersonal({ storage, now, owner, getVerses }:
     },
     async remove(target) { const store = load(); save({ ...store, saved: store.saved.filter((item) => item.id !== target) }); },
     async getSettings() { return load().settings; },
-    async saveSettings(settings) { const store = load(), next = normaliseSettings({ ...store.settings, ...settings }); save({ ...store, settings: next }); return next; },
+    async saveSettings(settings) {
+      const store = load(), next = normaliseSettings({ ...store.settings, ...settings });
+      // The choice holds for this page either way; the reader is told when the device would not keep it.
+      if (!save({ ...store, settings: next })) throw new SettingsNotKept();
+      return next;
+    },
     async getLastPosition() { return load().last; },
     async saveLastPosition(position) { save({ ...load(), last: position }); },
   };

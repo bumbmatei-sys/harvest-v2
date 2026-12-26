@@ -88,7 +88,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
 
   // My tasks: the sidebar entry opens "assigned to me, open".
   await openPage(page, "Tasks", { section: "My tasks" });
-  await expect(page).toHaveURL(`${root}/crm/tasks`);
+  await expect(page).toHaveURL(`${root}/crm/tasks?assignee=me`);
   const list = page.getByRole("list", { name: "Tasks" });
   await expect(list.getByText("Synthetic follow-up call")).toBeVisible();
   await expect(list.getByRole("link", { name: "Synthetic building fund" })).toBeVisible();

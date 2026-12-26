@@ -2204,6 +2204,7 @@
     "phoneFilters": "Filters",
     "phoneChip": {
       "all": "All",
+      "mine": "Mine",
       "today": "Today",
       "overdue": "Overdue",
       "upcoming": "Upcoming",
@@ -2273,7 +2274,10 @@
     "taskOverdue": "<task></task> is overdue",
     "notifyDue": "Task due",
     "notifyOverdue": "Task overdue",
-    "loadingTasks": "Loading tasks"
+    "loadingTasks": "Loading tasks",
+    "noOpenTasks": "No open tasks",
+    "noOpenTasksHelp": "Every task is done. New ones appear here.",
+    "showCompletedToo": "Show completed too"
   },
   "CrmReports": {
     "phone": {
@@ -20748,5 +20752,14 @@
     "samePeople": "From the same people",
     "share": "Share",
     "savedLine": "{line}, saved offline"
+  },
+  "Failures": {
+    "reply": "Your reply was not sent.",
+    "signOut": "You are still signed in. Signing out did not work.",
+    "pins": "Your pinned apps were not saved.",
+    "reading": "Your reading settings were not saved.",
+    "like": "Your like was not saved.",
+    "allRead": "The notifications were not marked as read.",
+    "tryAgain": "Try again"
   }
 }

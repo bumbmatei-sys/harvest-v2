@@ -44,7 +44,7 @@ export function useMinistryBell(tenantId: string, open: boolean, onOpenChange: (
   const tools = <Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("settings")} onClick={() => setSettings(true)} data-notification-settings=""><Ellipsis aria-hidden="true" className="size-5" /></Button>;
   const sheet = <><NotificationSheet open={open} onOpenChange={onOpenChange} rows={rows} unread={feed.unread} onMarkAll={() => void feed.readAll()} error={feed.error || reminders.error}
     onRetry={feed.error && !feed.items ? () => void feed.load() : undefined} tools={tools} empty={t("empty")}
-    top={overdue > (feed.items?.filter((item) => item.kind === "task_overdue").length ?? overdue) && <Link href={`/workspaces/${tenantId}/crm/tasks?due=overdue`} onClick={() => onOpenChange(false)} data-overdue-link="" className="flex min-h-12 items-center gap-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+    top={overdue > (feed.items?.filter((item) => item.kind === "task_overdue").length ?? overdue) && <Link href={`/workspaces/${tenantId}/crm/tasks?assignee=me&due=overdue`} onClick={() => onOpenChange(false)} data-overdue-link="" className="flex min-h-12 items-center gap-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
       <AlarmClock aria-hidden="true" className="size-4 text-warning" />{tasks("youHaveOverdue", { count: overdue })}</Link>} />
     <NoticeKindSheet tenantId={tenantId} open={settings} onOpenChange={setSettings} onSaved={() => { void feed.load(); void reminders.load(); }} /></>;
   return { unread: feed.unread, sheet, load: feed.load };

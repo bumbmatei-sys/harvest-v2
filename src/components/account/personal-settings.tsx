@@ -1,5 +1,6 @@
 /** Harvest-owned composition, no kit code of its own: the shared Settings pop-up's provider for the free app. */
 "use client";
+import { useFailure } from "@/hooks/use-failure";
 import { createContext, useContext, useState } from "react";
 import { SettingsProvider } from "@/components/settings/settings-host";
 import type { NavFeature } from "@/lib/navigation";
@@ -15,10 +16,15 @@ export const usePersonalViewer = () => useContext(Viewer);
 export function PersonalSettings({ email, name, features, settings, children }: { email: string; name: string; /** The switched-on modules, so a row that works never reads "Coming soon". */ features: readonly NavFeature[]; settings: ShellSettings; children: React.ReactNode }) {
   // A frame inside another one (a page and its parts) keeps the outer pop-up: one address parameter, one dialog.
   const outer = useContext(Viewer);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), failure = useFailure();
   async function signOut() {
     setBusy(true);
-    try { const result = await signOutDevice(); if (result && !result.error) { window.location.replace("/discover"); return; } } catch { /* stays signed in; the menu stays usable */ }
+    // Null: the person chose to stay signed in. Anything else that is not a sign-out is said, and they stay signed in.
+    try {
+      const result = await signOutDevice();
+      if (result && !result.error) { window.location.replace("/discover"); return; }
+      if (result) failure("signOut", () => void signOut());
+    } catch { failure("signOut", () => void signOut()); }
     setBusy(false);
   }
   if (outer) return children;
