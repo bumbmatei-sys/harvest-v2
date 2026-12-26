@@ -11670,7 +11670,10 @@
       "doneTitle": "Thank you",
       "doneBody": "If this link is still valid, you are now signed up. Links work once and expire after 30 minutes.",
       "failed": "Could not confirm. Try again.",
-      "invalidTitle": "This link is not valid."
+      "invalidTitle": "This link no longer works",
+      "invalidBody": "Sign up again to get a new one.",
+      "signUpAgain": "Sign up again",
+      "home": "Go to the home page"
     },
     "confirmationEmail": {
       "subject": "Confirm your sign-up to {ministry}",
@@ -21040,7 +21043,8 @@
     "kindMinistry": "Ministry",
     "kindMissionary": "Missionary",
     "kindIn": "{kind} in {city}",
-    "pausedTitle": "This form is closed for now"
+    "pausedTitle": "This form is closed for now",
+    "newsletterTitle": "{ministry}'s newsletter"
   },
   "Waiting": {
     "title": "Waiting",
