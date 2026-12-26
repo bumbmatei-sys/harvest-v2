@@ -1,6 +1,6 @@
 # Gifts for levels in communities (drawings)
 
-Status: drawn 26 December 2026, waiting for the founder's approval. **Not built before the beta**; it is the first item after it.
+Status: **approved by the founder on 26 December 2026.** Not built before the beta; it is the first item after it.
 
 Open `level-gifts.html?s=<screen>&theme=light|dark`. Sample data only.
 
