@@ -286,6 +286,7 @@ test("a mailing address someone else saved meanwhile is not replaced without say
   const first = await (await page.request.put(`${api}/mailing-address`, { headers: { origin }, data: { address: "1 First Street, Springfield" } })).json() as { version: number };
   await page.goto(`/workspaces/${tenant}/newsletter/sender`);
   const box = page.locator("#sender-mailing").getByRole("textbox");
+  await page.waitForLoadState("networkidle");
   await box.fill("2 My Street, Springfield");
   const theirs = await page.request.put(`${api}/mailing-address`, { headers: { origin }, data: { address: "3 Their Street, Springfield", version: first.version } });
   expect(theirs.ok(), await theirs.text()).toBeTruthy();

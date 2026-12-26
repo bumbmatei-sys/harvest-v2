@@ -169,17 +169,18 @@ test("an automation asks before it is left with a change not yet saved, or refus
   expect(made.status(), await made.text()).toBeLessThan(300);
   const id = (await made.json()).id as string;
   await page.goto(`/workspaces/${tenant}/newsletter/automations/${id}`);
-  const away = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Automations" });
+  await page.waitForLoadState("networkidle");
+  const away = page.getByRole("navigation", { name: "Automations", exact: true }).getByRole("link", { name: "Automations" });
   const question = page.getByRole("alertdialog", { name: "Leave this automation?" });
   // Left at once: the change is still waiting to be saved.
-  await page.getByLabel("Name", { exact: true }).fill("Welcome");
+  await page.getByLabel("Automation name").fill("Welcome");
   await away.click();
   await expect(question).toBeVisible();
   await question.getByRole("button", { name: "Stay" }).click();
   await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   // Refused by the server: it says so, and leaving still asks.
   await page.route(`**/newsletter/automations/${id}`, (route) => route.request().method() === "PATCH" ? route.fulfill({ status: 500, json: { error: "no" } }) : route.continue());
-  await page.getByLabel("Name", { exact: true }).fill("Welcome again");
+  await page.getByLabel("Automation name").fill("Welcome again");
   await expect(page.locator('[data-save-status="error"]')).toBeAttached();
   await away.click();
   await question.getByRole("button", { name: "Leave" }).click();
