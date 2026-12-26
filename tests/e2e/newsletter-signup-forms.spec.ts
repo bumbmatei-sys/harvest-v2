@@ -33,6 +33,18 @@ async function shoot(page: Page, name: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true });
 }
+/** A visitor's screen on a phone: clean for axe and not scrolling sideways, light and dark. */
+async function phone(page: Page, name: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.reload();
+    await expect(page.locator("[data-visitor] h1")).toBeVisible();
+    await settleForAxe(page);
+    expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+    await shoot(page, `${name}-${scheme}`);
+  }
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+}
 
 test("sign-up forms: preset builder, publish, share, public page, double opt-in, counts, roles and nav", async ({ page, browser }) => {
   // A unique address per attempt: a retry must not collide with the first attempt's published form.
@@ -139,7 +151,11 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   // The public page (a visitor with no session): fill, consent, submit, then the message and the fake sink.
   const visitor = await (await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 800 }, reducedMotion: "reduce", deviceScaleFactor: kitScale })).newPage();
   await visitor.goto(`/subscribe/${slug}`);
-  await expect(visitor.getByRole("heading", { name: "Join our newsletter" })).toBeVisible();
+  // The page every public form has: whose newsletter it is, the ministry's circle, one main button.
+  await expect(visitor.getByRole("heading", { name: "Grace Community Church's newsletter" })).toBeVisible();
+  await expect(visitor.locator('[data-visitor="form"]')).toBeVisible();
+  await expect(visitor).toHaveTitle("Grace Community Church's newsletter");
+  await phone(visitor, "signup");
   const email = `visitor-${Date.now()}@example.test`;
   await visitor.getByLabel(/^Email address/).fill(email);
   await visitor.getByLabel(/^First name/).fill("Ada"); await visitor.getByLabel(/^Last name/).fill("Lovelace");
@@ -154,7 +170,7 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   await visitor.waitForTimeout(1200);
   await visitor.getByRole("button", { name: "Sign up" }).click();
   await expect(visitor.locator("[data-form-done]")).toContainText("Check your email");
-  await shoot(visitor, "public-confirmation-message");
+  for (const scheme of ["dark", "light"] as const) { await visitor.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await shoot(visitor, `signup-thanks-${scheme}`); }
 
   // Nothing is granted yet: Audience has no such person, and the counts say one is waiting.
   const sinkUrl = `/api/newsletter/confirmation-sink?to=${encodeURIComponent(email)}`;
@@ -172,9 +188,12 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   // The link: opening it only shows a button; the button confirms.
   await visitor.goto(messages[0].path);
   await expect(visitor.getByRole("heading", { name: "Confirm your sign-up" })).toBeVisible();
-  await shoot(visitor, "confirm-page");
+  await expect(visitor.locator("[data-confirm-ministry]")).toHaveText("Grace Community Church");
+  await phone(visitor, "confirm");
   await visitor.getByRole("button", { name: "Confirm" }).click();
   await expect(visitor.locator("[data-confirm-done]")).toBeVisible();
+  await expect(visitor.locator("[data-confirm-done]").getByRole("link")).toHaveCount(1);
+  for (const scheme of ["dark", "light"] as const) { await visitor.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await shoot(visitor, `confirm-done-${scheme}`); }
   await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/contacts?q=Lovelace`)).json()).total).toBe(1);
   await page.getByRole("button", { name: "Refresh" }).click();
   await expect(counts.getByTestId("report-stat").filter({ hasText: "Waiting for confirmation" }).getByTestId("report-value")).toHaveText("0");
@@ -183,7 +202,13 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
 
   // The embed: the public page without chrome.
   await visitor.goto(`/subscribe/${slug}?embed=1`);
-  await expect(visitor.getByRole("heading", { name: "Join our newsletter" })).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Grace Community Church's newsletter" })).toBeVisible();
+
+  // A link that lost part of itself says so, with the way back to this sign-up.
+  await visitor.goto(`/newsletter/confirm?email=${encodeURIComponent(email)}&token=cut&form=${slug}`);
+  await expect(visitor.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Sign up again" })).toHaveAttribute("href", `/subscribe/${slug}`);
+  await phone(visitor, "confirm-gone");
 
   // Audience shows the confirmed person on both lists.
   await page.goto(`/workspaces/${tenant}/newsletter/audience`);
@@ -218,7 +243,9 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   await page.getByRole("alertdialog").getByRole("button", { name: "Archive" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Join our newsletter" })).toHaveCount(1);
   await visitor.goto(`/subscribe/${slug}`);
-  await expect(visitor.locator("[data-signup-unavailable]")).toBeVisible();
+  await expect(visitor.locator("[data-form-unavailable]")).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "Try again" })).toBeVisible();
+  await phone(visitor, "signup-closed");
 
   // Roles: a member and a viewer see no screen and no navigation entry; the API refuses them.
   for (const role of ["member", "viewer"]) {

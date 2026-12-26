@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { FormCover, PublicForm } from "@/components/forms/public-form";
 import { useFormSender } from "@/components/forms/use-form-sender";
+import { useSignupTitle } from "@/components/newsletter/use-signup-title";
 import type { FormAnswers, FormDefinition } from "@/lib/crm-forms";
 
 type Manifest = {
@@ -23,7 +24,7 @@ type Manifest = {
  * newsletter section: the title and description beside the form box (stacked on phones); the embed drops the section's outer spacing.
  */
 export function HostedSignup({ slug, embed = false, endpoint = `/api/f/${encodeURIComponent(slug)}` }: { slug: string; embed?: boolean; /** A public ministry page signs up under its own address. */ endpoint?: string }) {
-  const t = useTranslations("NewsletterForms.hosted"), closed = useTranslations("HostedForm");
+  const t = useTranslations("NewsletterForms.hosted"), closed = useTranslations("HostedForm"), signupTitle = useSignupTitle();
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy" | "paused">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
   const opened = useRef<string | undefined>(undefined);
   const load = useCallback(async () => {
@@ -74,7 +75,7 @@ export function HostedSignup({ slug, embed = false, endpoint = `/api/f/${encodeU
                   {t("badge")}
                 </Badge>}
               <h1 className="text-2xl leading-tight font-bold text-balance md:text-3xl">
-                {manifest.title}
+                {embed ? signupTitle(manifest.title, manifest.ministryName, true) : manifest.title}
               </h1>
               {manifest.description && <p className="text-muted-foreground text-balance whitespace-pre-line">
                 {manifest.description}

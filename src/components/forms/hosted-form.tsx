@@ -10,6 +10,7 @@ import { PublicForm } from "@/components/forms/public-form";
 import { FormArt } from "@/components/forms/form-art";
 import { VisitorFrame } from "@/components/forms/visitor-frame";
 import { useFormSender } from "@/components/forms/use-form-sender";
+import { useSignupTitle } from "@/components/newsletter/use-signup-title";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { recall, type FormAnswers, type FormDefinition } from "@/lib/crm-forms";
@@ -17,7 +18,7 @@ import { initialsOf } from "@/lib/public-ministry";
 import { FORM_ART } from "@/lib/theme-registry";
 import { cn } from "@/lib/utils";
 
-type Manifest = {
+export type Manifest = {
   title: string; description: string; cover: FormDefinition["cover"]; logoUrl: string; endTitle: string; endBody: string; ministryName: string | null;
   nameField: string | null; ownEnd: { title: boolean; body: boolean };
   ministry: { handle: string; kind: string | null; city: string | null; logo: boolean } | null;
@@ -26,13 +27,13 @@ type Manifest = {
 };
 const address = (slug: string) => `/api/f/${encodeURIComponent(slug)}`;
 const kinds: Record<string, "kindChurch" | "kindMinistry" | "kindMissionary"> = { church: "kindChurch", ministry_nonprofit: "kindMinistry", evangelist_missionary: "kindMissionary" };
-const mainButton = "h-13 w-full rounded-full text-base font-semibold";
+export const mainButton = "h-13 w-full rounded-full text-base font-semibold";
 
-function Logo({ src, name, className }: { src: string; name: string; className: string }) {
+export function Logo({ src, name, className }: { src: string; name: string; className: string }) {
   return src ? <img src={src} alt="" className={cn("rounded-full object-cover", className)} />
     : <span aria-hidden="true" className={cn("grid place-items-center rounded-full font-semibold", className)} style={{ background: FORM_ART.logo, color: FORM_ART.tick }}>{initialsOf(name)}</span>;
 }
-const logoOf = (manifest: Manifest) => ({ src: manifest.ministry?.logo ? `/@${encodeURIComponent(manifest.ministry.handle)}/photo` : manifest.logoUrl, name: manifest.ministryName ?? manifest.title });
+export const logoOf = (manifest: Manifest) => ({ src: manifest.ministry?.logo ? `/@${encodeURIComponent(manifest.ministry.handle)}/photo` : manifest.logoUrl, name: manifest.ministryName ?? manifest.title });
 
 /** The end text a new form is given. A visitor of such a form reads "<Ministry> has your answers." instead. */
 export function useDefaultEnd() { return useTranslations("CrmForms.defaults")("endBody"); }
@@ -48,6 +49,8 @@ export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, em
   const t = useTranslations("HostedForm");
   // The preview's end says what a visitor reads where the ministry wrote nothing of its own.
   const end = useDefaultEnd(), ownBody = form.endBody !== end;
+  const signupTitle = useSignupTitle();
+  const title = signupTitle(recall(form.title, form, {}), ministryName, Boolean(form.newsletter));
   const shown: FormDefinition = { ...form, endBody: preview && !ownBody ? (ministryName ? t("hasAnswers", { ministry: ministryName }) : t("weHaveAnswers")) : form.endBody,
     settings: { ...form.settings, theme: "light", background: "plain" } };
   return <VisitorFrame screen="form" cover={form.cover} embedded={embedded} over={<Logo src={logoUrl} name={ministryName ?? form.title} className={cn("size-20 text-lg ring-4 ring-background", !embedded && "sm:ring-card")} />}>
@@ -55,7 +58,7 @@ export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, em
       <header className="flex flex-col items-center gap-2 text-center">
         {/* The editor shows this inside the app, whose phone rule hides page titles: these are the form's own. */}
         {ministryName && <p data-phone-keep="" className="text-sm font-medium text-muted-foreground">{ministryName}</p>}
-        <h1 data-phone-keep="" className="text-2xl font-bold tracking-tight text-balance break-words">{recall(form.title, form, {})}</h1>
+        <h1 data-phone-keep="" className="text-2xl font-bold tracking-tight text-balance break-words">{title}</h1>
         {form.description && <p className="text-sm whitespace-pre-line text-muted-foreground">{recall(form.description, form, {})}</p>}
       </header>
       {/* The shared form look; the ministry's own button colour, where it chose one, stays. */}
@@ -67,12 +70,12 @@ export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, em
 }
 
 /** The heading of a finished screen takes focus, so a screen reader says it. */
-function Heading({ children }: { children: string }) {
+export function Heading({ children }: { children: string }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   return <h1 ref={ref} tabIndex={-1} className="text-[30px] leading-[1.15] font-bold tracking-tight text-balance break-words outline-none sm:text-[32px]">{children}</h1>;
 }
-const Line = ({ children }: { children: string }) => <p className="mx-auto mt-2.5 max-w-xs text-[17px] leading-normal whitespace-pre-line text-balance text-muted-foreground">{children}</p>;
+export const Line = ({ children }: { children: string }) => <p className="mx-auto mt-2.5 max-w-xs text-[17px] leading-normal whitespace-pre-line text-balance text-muted-foreground">{children}</p>;
 
 function Closed({ busy, paused }: { busy: boolean; /** Closed for now (Free plan): nothing to ask for, nothing to retry. */ paused: boolean }) {
   const t = useTranslations("HostedForm");
@@ -139,10 +142,13 @@ export function HostedForm({ slug }: { slug: string }) {
 
   const send = useFormSender<Manifest>(slug, load, setManifest);
   // The page arrives without the form, so the browser tab takes its name once it is here.
-  const tab = useTranslations("HostedForm");
+  const tab = useTranslations("HostedForm"), signupTitle = useSignupTitle();
   useEffect(() => {
-    if (manifest) document.title = manifest.ministryName ? tab("tabTitle", { form: manifest.title, ministry: manifest.ministryName }) : manifest.title;
-  }, [manifest, tab]);
+    if (!manifest) return;
+    const named = signupTitle(manifest.title, manifest.ministryName, Boolean(manifest.newsletter));
+    // A title that already names the ministry is not followed by the name again.
+    document.title = manifest.ministryName && named === manifest.title ? tab("tabTitle", { form: manifest.title, ministry: manifest.ministryName }) : named;
+  }, [manifest, tab, signupTitle]);
 
   if (state === "loading") return <Loading />;
   if (state !== "ready" || !manifest) return <Closed busy={state === "busy"} paused={state === "paused"} />;
