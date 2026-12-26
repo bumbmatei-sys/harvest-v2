@@ -1,4 +1,5 @@
 "use client";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarDays, ClipboardList, ExternalLink, Link2, Play } from "lucide-react";
@@ -18,6 +19,7 @@ import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import { BioArticles } from "@/components/link-in-bio/blocks/bio-articles";
 import { BioEvents } from "@/components/link-in-bio/blocks/bio-events";
 import { BioCatalog } from "@/components/link-in-bio/blocks/bio-catalog";
+import { BioPdfs } from "@/components/link-in-bio/blocks/bio-pdfs";
 import { BioStreamCard } from "@/components/link-in-bio/blocks/bio-stream";
 import { BioCommunity } from "@/components/link-in-bio/blocks/bio-community";
 import { BioAbout, BioText, BioServices } from "@/components/link-in-bio/blocks/bio-facts";
@@ -37,7 +39,7 @@ function beacon(handle: string, block: string) {
   try { void fetch(`/@${encodeURIComponent(handle)}/click`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block }) }).catch(() => undefined); } catch { /* A click is never blocked by counting. */ }
 }
 const linkTypes = new Set<BioViewBlock["type"]>(["link", "event", "form"]);
-const wideTypes = new Set<BioViewBlock["type"]>(["articles", "catalog", "events", "files", "gallery"]);
+const wideTypes = new Set<BioViewBlock["type"]>(["articles", "catalog", "events", "files", "gallery", "pdfs", "stream", "community"]);
 const besideTypes = new Set<BioViewBlock["type"]>(["services", "locations", "location", "contacts", "contact"]);
 /** Blocks in the owner's order, with neighbouring link rows grouped into one bordered list; `feature` is drawn as a card of its own. */
 function runs(blocks: BioViewBlock[], feature?: string) {
@@ -101,6 +103,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
         {preview && item.title && <h2 className="px-4 py-3 text-base font-semibold break-words">{item.title}</h2>}</section>;
       case "contact": return <BioContact email={item.email} phone={item.phone} whatsapp={item.whatsapp} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "location": return <BioLocation label={item.label} address={item.address} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
+      case "pdfs": return <BioPdfs title={item.title} handle={handle} files={item.files} seeAll={item.seeAll} preview={preview} onOpen={open(item.id)} />;
       case "stream": return <BioStreamCard title={item.title} handle={handle} stream={item.stream} preview={preview} onOpen={open(item.id)} />;
       case "live": return <a href={item.url} target="_blank" rel="nofollow noopener noreferrer ugc" {...inert} onClick={open(item.id)} data-bio-live
         className="flex min-h-12 items-center gap-3 rounded-xl border border-destructive/40 bg-card px-4 py-3 text-card-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -176,6 +179,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       </div>
       <footer className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 px-5 pb-6 text-[13px] text-muted-foreground @3xl:px-8" data-bio-footer="">
         <span>{t("madeWith")}</span>
+        {!preview && <LegalLinks />}
         {view.reports && (preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />)}
       </footer>
     </div>

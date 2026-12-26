@@ -22,11 +22,12 @@ import { DraftsPanel } from "@/components/social/drafts-panel";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { ScheduleDialog } from "@/components/social/schedule-dialog";
 import { ScheduleManager } from "@/components/social/schedule-manager";
-import { PlannerCard, EntryMarks, EntryPicture, EntryStatus } from "@/components/social/planner/planner-card";
+import { EntryMarks, EntryPicture, EntryStatus } from "@/components/social/planner/planner-card";
 import { DeclineDialog } from "@/components/social/planner/decline-dialog";
 import { PlannerPhone } from "@/components/social/planner/planner-phone";
 import { useApprovals } from "@/components/social/planner/use-approvals";
 import { plannerEntries, type PlannerEntry } from "@/lib/social/planner-entries";
+import { WaitingSheet } from "@/components/social/planner/waiting-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SettingsLink } from "@/components/settings/settings-link";
@@ -185,6 +186,10 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const { approvals, approve, decline } = useApprovals(tenantId, reloadKey);
   const entries = plannerEntries(visible, shownArticles, shownCopies, approvals);
   const [declining, setDeclining] = useState<PlannerEntry | null>(null), [deciding, setDeciding] = useState(false), [waitingOpen, setWaitingOpen] = useState(false), [pickedDay, setPickedDay] = useState<Date | null>(null);
+  // A notice opens the waiting sheet on its own request, also when this page is already on screen.
+  const noticed = params.get("approval"), wanted = params.get("waiting") === "1" ? `1|${noticed ?? ""}` : "";
+  const [seen, setSeen] = useState("");
+  if (wanted !== seen) { setSeen(wanted); if (wanted) setWaitingOpen(true); }
   const openEntry = (entry: PlannerEntry) => {
     setWaitingOpen(false);
     if (entry.kind === "post") setDetail(entry.items[0]);
@@ -399,17 +404,9 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
 
   const newSchedule = () => { setManageNew(true); setManageOpen(true); };
   const moveText = action?.kind === "move" || action?.kind === "place" ? formatWhen(action.iso, zone, locale) : "";
-  const coveredDrafts = new Set(entries.flatMap((entry) => entry.approval && entry.kind === "post" ? entry.items.map((item) => item.draftId) : []));
   const overlays = <>
-    <Sheet open={waitingOpen && approvals.length > 0} onOpenChange={setWaitingOpen}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined} data-testid="waiting-sheet">
-      <SheetHeader><SheetTitle>{t("waiting")}</SheetTitle></SheetHeader>
-      <ul className="m-0 list-none space-y-3 p-4 pt-0">
-        {entries.filter((entry) => entry.approval).map((entry) => <li key={entry.id}><PlannerCard tenantId={tenantId} entry={entry} zone={zone} busy={deciding} onOpen={() => openEntry(entry)} onApprove={() => void approveEntry(entry)} onDecline={() => setDeclining(entry)} /></li>)}
-        {data.drafts.flatMap((draft) => { const approval = approvals.find((one) => one.draftId === draft.id); if (!approval || coveredDrafts.has(draft.id)) return [];
-          const entry: PlannerEntry = { kind: "post", id: draft.id, at: draft.updatedAt, text: draft.summary, status: "draft", platforms: data.connections.filter((connection) => draft.connectionIds.includes(connection.id)).map((connection) => connection.platform), mediaFileId: null, approval, items: [] };
-          return [<li key={draft.id}><PlannerCard tenantId={tenantId} entry={entry} zone={zone} busy={deciding} onOpen={() => router.push(`/workspaces/${tenantId}/social/compose?draft=${draft.id}`)} onApprove={() => void approveEntry(entry)} onDecline={() => setDeclining(entry)} /></li>]; })}
-      </ul>
-    </SheetContent></Sheet>
+    <WaitingSheet tenantId={tenantId} open={waitingOpen && (approvals.length > 0 || !!noticed)} onOpenChange={setWaitingOpen} first={noticed} connections={data.connections} zone={zone} reloadKey={reloadKey} busy={deciding}
+      onApprove={(entry) => void approveEntry(entry)} onDecline={setDeclining} />
     <DeclineDialog open={declining !== null} onOpenChange={(open) => { if (!open) setDeclining(null); }} onDecline={declineEntry} />
     <ScheduleManager key={manageNew ? "new" : "list"} tenantId={tenantId} open={manageOpen} onOpenChange={(open) => { setManageOpen(open); if (!open) setManageNew(false); }} schedules={data.schedules} onChanged={data.reload} startNew={manageNew} closeOnSave={manageNew} />
     <PostDialog key={detail?.id} tenantId={tenantId} item={detail} onClose={() => setDetail(null)} connections={data.connections} zone={zone}

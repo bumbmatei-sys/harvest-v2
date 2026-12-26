@@ -49,7 +49,7 @@ export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor
   const filtered = query.state !== "all" || query.view !== undefined || campaign !== undefined;
   const badge = (state: FollowUpCaseState) => { const look = stateBadge(state); return <Badge className={cn("shrink-0", look.className)}>{t(`badges.${look.label}`)}</Badge>; };
   // A flex column, so the gap also follows the header, which sits in a `contents` wrapper.
-  return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="">
+  return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={<PhoneRoundButton label={t("more")} onClick={() => setMenu(true)} data-follow-up-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <div className="flex items-center justify-between gap-3 max-lg:hidden">
       <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
@@ -66,7 +66,8 @@ export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor
       <Link href={`${base}/${row.id}`} data-case={row.id} className="flex min-h-16 items-center gap-3 px-4 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
         <InitialsCircle name={row.name ?? "?"}>{row.name ? undefined : <User aria-hidden="true" className="size-4" />}</InitialsCircle>
         <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{row.name ?? t("request")}</span>
-          <span className="block truncate text-xs text-muted-foreground lg:hidden">{[row.who, row.when, row.planned].filter(Boolean).join(", ")}</span>
+          {/* Who and when are never cut: a long badge beside them makes the line wrap. */}
+          <span className="block text-xs break-words text-muted-foreground lg:hidden">{[row.who, row.when, row.planned].filter(Boolean).join(", ")}</span>
           <span className="block truncate text-xs text-muted-foreground max-lg:hidden">{row.planned || row.asked}</span></span>
         <span className="w-40 shrink-0 truncate text-sm text-muted-foreground max-lg:hidden">{row.who || t("nobodyYet")}</span>
         <span className="w-32 shrink-0 truncate text-sm text-muted-foreground max-lg:hidden">{row.when}</span>

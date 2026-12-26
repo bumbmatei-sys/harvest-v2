@@ -29,7 +29,7 @@ export type SurfaceStats = ReturnType<typeof contentStats>;
  * (outline, statistics), a handle for the few commands the page needs. Replacing the engine means replacing this component, the folder `editor/`, and the content sanitiser
  * (`engine` and `schema_version` are stored with every page for that day). `theme` is passed for engines that need it; Tiptap follows the shell's colour tokens and ignores it.
  */
-export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, insertMedia = {}, basic = false, pasteHtml, onPasteFiles, placeholder, noMedia = false, shortBar = false, linkHref }: {
+export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, below, insertMedia = {}, basic = false, pasteHtml, onPasteFiles, placeholder, noMedia = false, shortBar = false, linkHref }: {
   content: DocContent; readOnly: boolean; theme?: "light" | "dark"; showToolbar: boolean; focusBlock?: boolean; bodyClassName: string; header?: React.ReactNode; handleRef: RefObject<SurfaceHandle | null>;
   /** Called after every edit with a reader for the current content (read it only when saving). */
   onChange: (read: () => DocContent) => void;
@@ -38,6 +38,8 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   extraExtensions?: AnyExtension[]; slashExclude?: readonly string[]; mentions?: boolean; label?: string;
   /** Actions added at the end of the toolbar, and content shown above it (the blog's title and cover). */
   toolbarExtras?: readonly ToolbarExtra[]; above?: React.ReactNode;
+  /** Content shown under the text (the blog's album row). */
+  below?: React.ReactNode;
   /** Phones: what the insert drawer's attachment and media items do in this editor (kinds left out are shown as Coming soon). */
   insertMedia?: Partial<Record<InsertMediaKind, () => void>>;
   /** The empty page's hint, when the Docs one does not fit. */
@@ -122,6 +124,7 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
           {editor && !readOnly && <BlockHandles editor={editor} />}
           <EditorContent editor={editor} />
         </div>
+        {below}
       </div>
     </div>
   </>;

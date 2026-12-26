@@ -203,7 +203,11 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await page.goto(`${root}/campaigns`);
     // The same filters as the phone, and rows or cards.
     const projects = page.locator("[data-campaigns-list]");
-    await expect(projects.getByRole("navigation", { name: "Show projects" }).getByRole("link", { name: "Planning" })).toBeVisible();
+    // Projects still in planning are under Drafts now, not behind their own chip.
+    await expect(projects.getByRole("navigation", { name: "Show projects" }).getByRole("link", { name: "Planning" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Drafts", exact: true }).click();
+    await expect(page.locator('[data-planning-project="Autumn Welcome"]')).toBeVisible();
+    await page.goBack();
     await expect(projects.locator('[data-campaign-row="Autumn Welcome"]')).toBeVisible();
     await projects.getByRole("radio", { name: "Cards" }).click();
     await expect(projects.locator('[data-campaign-card="Autumn Welcome"]')).toBeVisible();

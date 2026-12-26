@@ -59,6 +59,8 @@ DECLARE g public.ministry_intake_grace%ROWTYPE;
 BEGIN
   SELECT * INTO g FROM public.ministry_intake_grace WHERE tenant_id = p_tenant FOR UPDATE;
   IF NOT FOUND OR g.ended_at IS NOT NULL THEN RETURN; END IF;
+  -- Paid since the period started: nothing to warn about or to end.
+  IF EXISTS (SELECT FROM public.ministry_plans p WHERE p.tenant_id = p_tenant AND (p.plan <> 'free' OR p.staff_override = 'all_features')) THEN RETURN; END IF;
   IF clock_timestamp() >= g.ends_at THEN
     UPDATE public.ministry_intake_grace SET ended_at = g.ends_at WHERE tenant_id = p_tenant;
     PERFORM public.ministry_intake_notify(p_tenant, 'ended', g.ends_at);
@@ -67,22 +69,23 @@ BEGIN
     PERFORM public.ministry_intake_notify(p_tenant, 'ending', g.ends_at);
   END IF;
 END $$;--> statement-breakpoint
-CREATE FUNCTION public.ministry_intake_contacts() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE target uuid := coalesce(NEW.tenant_id, OLD.tenant_id); wanted text := nullif(current_setting('app.plan_intake', true), '');
+-- What one change to a ministry's people does to its period. Counted once for the whole statement, however many people it adds or removes.
+CREATE FUNCTION public.ministry_intake_recount(target uuid, added boolean) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE wanted text := nullif(current_setting('app.plan_intake', true), '');
   previous_tenant text := coalesce(current_setting('app.tenant_id', true), ''); previous_definer text := coalesce(current_setting('app.plan_definer', true), '');
   g public.ministry_intake_grace%ROWTYPE; cap integer; people integer;
 BEGIN
   PERFORM set_config('app.plan_definer', 'on', true);
   SELECT * INTO g FROM public.ministry_intake_grace WHERE tenant_id = target;
-  IF g.tenant_id IS NOT NULL OR (TG_OP = 'INSERT' AND wanted IS NOT NULL) THEN
+  IF g.tenant_id IS NOT NULL OR (added AND wanted IS NOT NULL) THEN
     PERFORM set_config('app.tenant_id', target::text, true);
     -- One at a time per ministry, so two answers on the last place make one period and one notice.
     PERFORM pg_advisory_xact_lock(hashtext('ministry_intake'), hashtext(target::text));
     SELECT * INTO g FROM public.ministry_intake_grace WHERE tenant_id = target FOR UPDATE;
     cap := coalesce(g.free_limit, wanted::integer);
     SELECT count(*)::integer INTO people FROM public.contacts c WHERE c.tenant_id = target AND c.erased_at IS NULL;
-    IF TG_OP = 'INSERT' AND wanted IS NOT NULL AND people > wanted::integer
+    IF added AND wanted IS NOT NULL AND people > wanted::integer
       AND NOT EXISTS (SELECT FROM public.ministry_plans p WHERE p.tenant_id = target AND (p.plan <> 'free' OR p.staff_override = 'all_features')) THEN
       PERFORM public.ministry_intake_settle(target);
       SELECT * INTO g FROM public.ministry_intake_grace WHERE tenant_id = target;
@@ -100,11 +103,23 @@ BEGIN
     PERFORM set_config('app.tenant_id', previous_tenant, true);
   END IF;
   PERFORM set_config('app.plan_definer', previous_definer, true);
+END $$;--> statement-breakpoint
+CREATE FUNCTION public.ministry_intake_contacts() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE target uuid;
+BEGIN
+  IF TG_LEVEL = 'ROW' THEN PERFORM public.ministry_intake_recount(NEW.tenant_id, false);
+  ELSE
+    FOR target IN SELECT DISTINCT tenant_id FROM changed ORDER BY 1 LOOP PERFORM public.ministry_intake_recount(target, TG_OP = 'INSERT'); END LOOP;
+  END IF;
   RETURN NULL;
 END $$;--> statement-breakpoint
-CREATE TRIGGER ministry_intake_people AFTER INSERT OR DELETE OR UPDATE OF erased_at ON public.contacts FOR EACH ROW EXECUTE FUNCTION public.ministry_intake_contacts();--> statement-breakpoint
+CREATE TRIGGER ministry_intake_people_added AFTER INSERT ON public.contacts REFERENCING NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.ministry_intake_contacts();--> statement-breakpoint
+CREATE TRIGGER ministry_intake_people_removed AFTER DELETE ON public.contacts REFERENCING OLD TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.ministry_intake_contacts();--> statement-breakpoint
+CREATE TRIGGER ministry_intake_people_erased AFTER UPDATE OF erased_at ON public.contacts FOR EACH ROW WHEN (OLD.erased_at IS DISTINCT FROM NEW.erased_at) EXECUTE FUNCTION public.ministry_intake_contacts();--> statement-breakpoint
 -- Whether the public way in behind an address is closed for now. Asked by the server before it shows or takes a form, only while its plan switch is on.
-CREATE FUNCTION public.ministry_intake_closed(p_surface text, p_key text) RETURNS boolean
+-- A form opened while it was open can still be sent for two hours after it closed: p_opened is when, as the server's signed mark says.
+CREATE FUNCTION public.ministry_intake_closed(p_surface text, p_key text, p_opened timestamptz DEFAULT NULL) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE target uuid; closed boolean := false; previous_tenant text := coalesce(current_setting('app.tenant_id', true), ''); previous_definer text := coalesce(current_setting('app.plan_definer', true), '');
 BEGIN
@@ -124,6 +139,7 @@ BEGIN
   PERFORM public.ministry_intake_settle(target);
   SELECT EXISTS (SELECT FROM public.ministry_intake_grace g WHERE g.tenant_id = target AND g.ended_at IS NOT NULL
       AND NOT coalesce(g.below_since <= clock_timestamp() - interval '30 days', false)
+      AND NOT coalesce(p_opened < g.ended_at AND clock_timestamp() < g.ended_at + interval '2 hours', false)
       AND (SELECT count(*) FROM public.contacts c WHERE c.tenant_id = target AND c.erased_at IS NULL) >= g.free_limit)
     AND NOT EXISTS (SELECT FROM public.ministry_plans p WHERE p.tenant_id = target AND (p.plan <> 'free' OR p.staff_override = 'all_features'))
     INTO closed;
@@ -138,6 +154,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 DECLARE target uuid; answer boolean; actor text := nullif(current_setting('app.user_id', true), '');
   previous_tenant text := coalesce(current_setting('app.tenant_id', true), ''); previous_definer text := coalesce(current_setting('app.plan_definer', true), '');
 BEGIN
+  PERFORM public.community_definer_reset();
   PERFORM set_config('app.plan_lookup', 'on', true);
   SELECT c.tenant_id INTO target FROM public.communities c WHERE c.slug = p_slug;
   PERFORM set_config('app.plan_lookup', '', true);
@@ -162,8 +179,8 @@ BEGIN
   PERFORM public.ministry_intake_settle(target);
   PERFORM set_config('app.plan_definer', previous_definer, true);
 END $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION public.ministry_intake_notify(uuid,text,timestamptz), public.ministry_intake_settle(uuid), public.ministry_intake_contacts(), public.ministry_intake_closed(text,text), public.ministry_community_full(text,integer), public.ministry_intake_tick() FROM PUBLIC, harvest_app;
-GRANT EXECUTE ON FUNCTION public.ministry_intake_closed(text,text), public.ministry_community_full(text,integer), public.ministry_intake_tick() TO harvest_app;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.ministry_intake_notify(uuid,text,timestamptz), public.ministry_intake_settle(uuid), public.ministry_intake_contacts(), public.ministry_intake_recount(uuid,boolean), public.ministry_intake_closed(text,text,timestamptz), public.ministry_community_full(text,integer), public.ministry_intake_tick() FROM PUBLIC, harvest_app;
+GRANT EXECUTE ON FUNCTION public.ministry_intake_closed(text,text,timestamptz), public.ministry_community_full(text,integer), public.ministry_intake_tick() TO harvest_app;--> statement-breakpoint
 SELECT public.account_guard_table('public.ministry_intake_notices', 'recipient_user_id');--> statement-breakpoint
 DO $$ DECLARE definition text; patched text;
 BEGIN
@@ -172,4 +189,18 @@ BEGIN
   DELETE FROM public.personal_pins WHERE user_id = actor;$s$);
   IF definition = patched THEN RAISE EXCEPTION 'missing intake notice deletion anchor'; END IF;
   EXECUTE patched;
+END $$;--> statement-breakpoint
+-- The two flags that open rows to a definer are cleared at the other owner definers' entry, as theirs are (app.plan_intake is the server's and stays).
+DO $$
+DECLARE signature text; definition text;
+  anchor constant text := quote_literal('app.retention_jobs') || ',';
+  addition constant text := quote_literal('app.plan_definer') || ',' || quote_literal('app.plan_lookup') || ',';
+BEGIN
+  FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    definition := pg_get_functiondef(signature::regprocedure);
+    IF length(definition) - length(replace(definition,anchor,'')) <> length(anchor) THEN
+      RAISE EXCEPTION 'expected one owner scope anchor in %',signature;
+    END IF;
+    EXECUTE replace(definition,anchor,anchor || addition);
+  END LOOP;
 END $$;

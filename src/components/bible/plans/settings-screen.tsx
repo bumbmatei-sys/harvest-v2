@@ -82,7 +82,7 @@ export function SettingsScreen({ plan }: { plan: PlanSettings }) {
       <div className={card}>
         <div className="relative flex min-h-11 items-center justify-between gap-3">
           <Label htmlFor="plan-reminder" className="text-[15px]">{t("reminder")}</Label>
-          <Switch id="plan-reminder" className="after:absolute after:inset-0 after:content-['']" checked={on} disabled={busy} onCheckedChange={(next) => void remind(next, time)} />
+          <Switch id="plan-reminder" className="after:absolute after:inset-0 after:content-['']" checked={on} onCheckedChange={(next) => void remind(next, time)} />
         </div>
         {on && <div className="flex min-h-11 items-center justify-between gap-3 border-t pt-2">
           <Label htmlFor="plan-reminder-time" className="text-sm">{t("reminderTime")}</Label>

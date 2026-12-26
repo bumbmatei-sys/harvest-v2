@@ -148,8 +148,12 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(organizations).toBeChecked();
     await page.keyboard.up("ArrowDown");
 
-    // Only the X is drawn round: "Cancel" shares its slot name and must not grow a circle. (A phone's sheet draws its own.)
+    // Only the X is drawn round: "Cancel" shares its slot name and must not grow a circle. (A phone's sheet draws its own; the file window has no "Cancel",
+    // so this is read on a window that has both.)
     if (width === 1440) {
+      const person = (await (await page.request.post(`/api${root}/contacts`, { headers: { origin }, data: { name: "Ana Pop" } })).json()).id as string;
+      await page.goto(`${root}/crm/people/${person}`);
+      await page.getByRole("button", { name: "Log activity" }).click();
       expect(await dialog().getByRole("button", { name: "Cancel" }).evaluate((node) => getComputedStyle(node, "::before").width)).not.toBe("34px");
       expect(await dialog().getByRole("button", { name: "Close" }).evaluate((node) => getComputedStyle(node, "::before").width)).toBe("34px");
     }

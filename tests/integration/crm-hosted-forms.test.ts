@@ -8,8 +8,9 @@ import { buildForm, type FormDefinition } from "../../src/lib/crm-forms";
 import { mayContact } from "../../src/server/consent-gate";
 import { createConnectLink, transitionConnectLink } from "../../src/server/connect-links";
 import { createContact, eraseContact, getContact, listContacts } from "../../src/server/contacts";
-import { exportCrmFormAnswers, getCrmFormAnswer, listCrmFormAnswers, listCrmFormResponses, purgeCrmFormResponses, transitionCrmForm } from "../../src/server/crm-form-publication";
+import { exportAllCrmFormAnswerRows, exportCrmFormAnswers, getCrmFormAnswer, listCrmFormAnswers, listCrmFormResponses, purgeCrmFormResponses, transitionCrmForm } from "../../src/server/crm-form-publication";
 import { createCrmForm, getCrmForm, saveCrmForm } from "../../src/server/crm-forms";
+import { exportFormAnswers } from "../../src/server/ministry-exports";
 import { exportCount, exportRecords } from "../../src/server/crm-export";
 import { resolveListView } from "../../src/server/crm-list-view";
 import { sourceOptions } from "../../src/server/crm-sources";
@@ -18,6 +19,7 @@ import { createPipeline } from "../../src/server/crm-deals";
 import { preview } from "../../src/lib/crm-form-answers";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { message } from "../../src/i18n/messages";
+import { openingMark } from "../../src/server/plan-intake";
 import { saveBioDraft } from "../../src/server/link-in-bio";
 import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { withTenant } from "../../src/server/tenancy";
@@ -336,6 +338,23 @@ it("shows the answers to whoever may manage forms, and writes them to a file tha
   expect(line).toContain("'=1+1");
   const { rows } = await fixture.admin.query("select actor_id from audit_logs where tenant_id=$1 and target_id=$2 and action='crm.form.responses_export'", [people.tenant, form.id]);
   expect(rows).toEqual([{ actor_id: people.admin }]);
+  // Settings' file holds every form's answers, one line per question answered, under the same rules.
+  const all = await exportFormAnswers(fixture.db, people.admin, people.tenant);
+  expect(all.body).toMatch(/\r\nAnswers screen,[^,]+,Synthetic Person,Choice,A\r\n/);
+  expect(all.body).toContain(",'=1+1\r\n");
+  expect((await exportFormAnswers(fixture.db, people.outsider, people.other)).body).not.toContain("Synthetic Person");
+  await expect(exportFormAnswers(fixture.db, people.outsider, people.tenant)).rejects.toMatchObject({ status: 403 });
+  // Archived forms are in the file too, and newer forms than the screen lists push none out.
+  await fixture.admin.query(`insert into forms (tenant_id, id, name, created_by, created_at) select $1, gen_random_uuid(), 'Newer ' || n, $2, now() + n * interval '1 second' from generate_series(1, 205) n`, [people.tenant, people.admin]);
+  await fixture.admin.query(`insert into form_versions (tenant_id, form_id, version, definition, created_by)
+    select f.tenant_id, f.id, 1, v.definition, $3 from forms f, form_versions v where f.tenant_id = $1 and f.name like 'Newer %' and v.tenant_id = $1 and v.form_id = $2 and v.status = 'draft'`, [people.tenant, form.id, people.admin]);
+  await fixture.admin.query("update forms set archived_at = now() where id = $1", [form.id]);
+  expect((await exportFormAnswers(fixture.db, people.admin, people.tenant)).body).toMatch(/\r\nAnswers screen,[^,]+,Synthetic Person,Choice,A\r\n/);
+  // Too much for one file: said, and nothing written.
+  await expect(exportAllCrmFormAnswerRows(fixture.db, people.admin, people.tenant, 1)).rejects.toThrow("so nothing was saved");
+  await fixture.admin.query("update forms set archived_at = null where id = $1", [form.id]);
+  await fixture.admin.query("delete from form_versions where form_id in (select id from forms where tenant_id = $1 and name like 'Newer %')", [people.tenant]);
+  await fixture.admin.query("delete from forms where tenant_id = $1 and name like 'Newer %'", [people.tenant]);
 
   for (const read of [
     () => listCrmFormAnswers(fixture.db, people.member, people.tenant, form.id),
@@ -373,6 +392,14 @@ it("says a form is closed before anyone types, and keeps nothing sent afterwards
     const sent = await post("closed-for-now", JSON.stringify(request));
     expect([sent.status, await sent.json()]).toEqual([404, { error: "closed" }]);
     expect(await responses()).toBe(before);
+    // A page shown while it was open carries a signed mark: it can still send for two hours. A made-up mark cannot.
+    const openedBefore = openingMark(Buffer.from("37".repeat(32), "hex"), "form", "closed-for-now", new Date(Date.now() - 25 * 3600_000))!;
+    const send = (mark: string) => POST(new Request(`${origin}/f/closed-for-now/submit`, { method: "POST", body: JSON.stringify(request),
+      headers: { origin, "content-type": "application/json", "x-forwarded-for": fresh(), "x-form-opened": mark } }), ctx("closed-for-now"));
+    await fixture.admin.query("update ministry_intake_grace set ended_at = now() - interval '1 hour'");
+    expect((await send(openedBefore.replace(/.$/, (last) => last === "0" ? "1" : "0"))).status).toBe(404);
+    expect((await send(openedBefore)).status).toBe(200);
+    expect(await responses()).toBe(before + 1);
   } finally { vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", ""); await fixture.admin.query("delete from ministry_intake_grace"); }
   expect((await get("closed-for-now")).status).toBe(200);
 });

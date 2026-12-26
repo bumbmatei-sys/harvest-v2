@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
-import { socialApprovalNotices, socialApprovals, socialApprovalSettings, socialDrafts, socialPosts, workspaceMembers } from "../../db/schema";
+import { socialApprovalNotices, socialApprovals, socialApprovalSettings, socialDrafts, socialPosts, users, workspaceMembers } from "../../db/schema";
 import { AccessError, type Permission } from "../permissions";
 import { withTenant } from "../tenancy";
 import { auditPublish, publishConflict, publishInvalid, recordId, unavailable, versionInput } from "./publish-access";
@@ -23,13 +23,21 @@ const audit = (tx: Transaction, tenant: string, actor: string, action: string, t
 export const approvalView = (a: Approval) => ({ id: a.id, draftId: a.draftId, postId: a.postId, status: a.status, requestedBy: a.requestedBy, requestedAt: a.requestedAt.toISOString(),
   decidedBy: a.decidedBy, decidedAt: a.decidedAt?.toISOString() ?? null, note: a.note, version: a.version });
 
+/** Whether a person's own yes is enough for their own post. The database guard holds the same rule. */
+const selfCounts = (mode: "never" | "owner_only" | "always", role: string) => mode === "always" || mode === "owner_only" && role === "owner";
 export async function loadSettings(tx: Transaction, tenant: string) {
   const [row] = await tx.select().from(socialApprovalSettings).where(eq(socialApprovalSettings.tenantId, tenant));
   return row ?? { tenantId: tenant, mode: "off" as const, selfApproval: "owner_only" as const, version: 0, updatedBy: null, updatedAt: new Date(0) };
 }
 export const settingsView = (s: Awaited<ReturnType<typeof loadSettings>>) => ({ mode: s.mode, selfApproval: s.selfApproval, version: s.version });
 export function readApprovalSettings(db: Database, user: string, workspace: string, deps: SocialDeps) {
-  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant) => ({ settings: settingsView(await loadSettings(tx, tenant)) }));
+  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant, role) => {
+    const settings = await loadSettings(tx, tenant);
+    // Who else can say yes to this person's post. Someone whose own yes counts is never asked to send it to themself.
+    const members = await tx.select({ id: users.id, name: users.name }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(and(eq(workspaceMembers.tenantId, tenant), inArray(workspaceMembers.roleId, ["owner", "admin"]))).orderBy(asc(users.name), asc(users.id));
+    return { settings: settingsView(settings), approvers: members.filter((member) => member.id !== user), selfCounts: selfCounts(settings.selfApproval, role), canChange: role === "owner" };
+  });
 }
 const settingsInput = z.object({ mode: z.enum(["off", "required"]), selfApproval: z.enum(["never", "owner_only", "always"]), version: z.number().int().min(0).max(2_147_483_646) }).strict();
 /** Owner only. `version` is 0 while the ministry has never saved a setting. */
@@ -95,15 +103,18 @@ export async function supersedeApprovals(tx: Transaction, tenant: string, draftI
   for (const row of rows) await audit(tx, tenant, actor, "superseded", row.id);
 }
 
-const requestInput = z.object({ draftId: z.uuid().optional(), postId: z.uuid().optional() }).strict().refine(v => (v.draftId === undefined) !== (v.postId === undefined));
+const requestInput = z.object({ draftId: z.uuid().optional(), postId: z.uuid().optional(), /** The requester's own yes, recorded with the request, where the ministry's rule lets it count. */ approve: z.literal(true).optional(),
+  /** The draft the person saw. Their own yes always names it, so it never lands on words saved after they looked. */ version: versionInput.optional() }).strict()
+  .refine(v => (v.draftId === undefined) !== (v.postId === undefined)).refine(v => !v.approve || v.draftId !== undefined && v.version !== undefined);
 export async function requestApproval(db: Database, user: string, workspace: string, raw: unknown, deps: SocialDeps) {
   const parsed = requestInput.safeParse(raw);
   if (!parsed.success) throw publishInvalid("APPROVAL_REQUEST_INVALID");
-  const { draftId = null, postId = null } = parsed.data;
-  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant) => {
+  const { draftId = null, postId = null, approve = false, version } = parsed.data;
+  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant, role) => {
     if (draftId) {
-      const [draft] = await tx.select({ status: socialDrafts.status }).from(socialDrafts).where(and(eq(socialDrafts.tenantId, tenant), eq(socialDrafts.id, draftId))).for("update");
+      const [draft] = await tx.select({ status: socialDrafts.status, version: socialDrafts.version }).from(socialDrafts).where(and(eq(socialDrafts.tenantId, tenant), eq(socialDrafts.id, draftId))).for("update");
       if (!draft) throw unavailable();
+      if (approve && draft.version !== version) throw publishConflict();
       if (draft.status === "cancelled") throw publishConflict("DRAFT_CANCELLED");
     } else {
       const [post] = await tx.select({ status: socialPosts.status, draftId: socialPosts.draftId }).from(socialPosts).where(and(eq(socialPosts.tenantId, tenant), eq(socialPosts.id, postId!))).for("update");
@@ -116,8 +127,15 @@ export async function requestApproval(db: Database, user: string, workspace: str
     await tx.update(socialApprovals).set({ status: "superseded", version: sql`${socialApprovals.version} + 1` }).where(and(eq(socialApprovals.tenantId, tenant), eq(socialApprovals.status, "pending"),
       draftId ? eq(socialApprovals.draftId, draftId) : eq(socialApprovals.postId, postId!)));
     const [row] = await tx.insert(socialApprovals).values({ tenantId: tenant, draftId, postId, fingerprint: fp, requestedBy: user }).returning();
-    await notify(tx, tenant, row, "requested", await approvers(tx, tenant, user));
     await audit(tx, tenant, user, "request", row.id);
+    if (approve) {
+      if (!selfCounts((await loadSettings(tx, tenant)).selfApproval, role)) throw publishConflict("SELF_APPROVAL_NOT_ALLOWED");
+      const [yes] = await tx.update(socialApprovals).set({ status: "approved", decidedBy: user, decidedAt: sql`now()`, version: sql`${socialApprovals.version} + 1` })
+        .where(and(eq(socialApprovals.tenantId, tenant), eq(socialApprovals.id, row.id))).returning();
+      await audit(tx, tenant, user, "approve", yes.id);
+      return { approval: approvalView(yes) };
+    }
+    await notify(tx, tenant, row, "requested", await approvers(tx, tenant, user));
     return { approval: approvalView(row) };
   });
 }
@@ -143,10 +161,7 @@ async function decideInner(db: Database, user: string, workspace: string, id: st
       return { approval: approvalView(row) };
     }
     if (input.decision === "approve") {
-      if (current.requestedBy === user) {
-        const mode = (await loadSettings(tx, tenant)).selfApproval;
-        if (mode === "never" || mode === "owner_only" && role !== "owner") throw publishConflict("SELF_APPROVAL_NOT_ALLOWED");
-      }
+      if (current.requestedBy === user && !selfCounts((await loadSettings(tx, tenant)).selfApproval, role)) throw publishConflict("SELF_APPROVAL_NOT_ALLOWED");
       const fp = await fingerprint(tx, current.draftId, current.postId);
       if (fp !== current.fingerprint) {
         await tx.update(socialApprovals).set({ status: "superseded", version: sql`${socialApprovals.version} + 1` }).where(and(eq(socialApprovals.tenantId, tenant), eq(socialApprovals.id, current.id)));
@@ -190,5 +205,37 @@ export function markApprovalNoticeRead(db: Database, user: string, workspace: st
       .where(and(eq(socialApprovalNotices.tenantId, tenant), eq(socialApprovalNotices.id, recordId(id)), eq(socialApprovalNotices.recipientUserId, user))).returning({ id: socialApprovalNotices.id });
     if (!row) throw unavailable();
     return { read: true };
+  });
+}
+
+const WAITING_PAGE = 20;
+type WaitingRow = { id: string; draft_id: string | null; post_id: string | null; version: number; at: Date | string | null; text: string | null; connections: string[] | null; file_id: string | null; draft_status: string | null };
+/**
+ * Every post waiting for a yes or no, whatever its date: soonest first, the ones without a time last. `first` puts one request (the one a notice is about)
+ * at the top of the first page; `firstGone` says it is not waiting any more. Same right as deciding. The text is read for the screen and stored nowhere.
+ */
+export async function listWaitingPosts(db: Database, user: string, workspace: string, query: { page?: string; first?: string }, deps: SocialDeps) {
+  const parsed = z.object({ page: z.coerce.number().int().min(0).max(500).default(0), first: z.uuid().optional() }).safeParse(query);
+  if (!parsed.success) throw publishInvalid("APPROVAL_FILTER_INVALID");
+  const { page, first = null } = parsed.data;
+  return withApprovals(db, user, workspace, deps, "social:approvals", async (tx, tenant) => {
+    const { rows } = await tx.execute<WaitingRow>(sql`
+      select a.id, a.draft_id, a.post_id, a.version, d.status as draft_status,
+        coalesce(p.scheduled_for, (select min(s.scheduled_for) from social_posts s where s.tenant_id = a.tenant_id and s.draft_id = a.draft_id and s.status = 'scheduled')) as at,
+        coalesce(d.document->>'content', p.content) as text,
+        case when a.draft_id is null then jsonb_build_array(p.connection_id) else d.document->'connectionIds' end as connections,
+        d.document->'media'->0->>'fileId' as file_id
+      from social_approvals a
+      left join social_drafts d on d.tenant_id = a.tenant_id and d.id = a.draft_id
+      left join social_posts p on p.tenant_id = a.tenant_id and p.id = a.post_id
+      where a.tenant_id = ${tenant} and a.status = 'pending'
+      order by (a.id = ${first}::uuid) desc nulls last, at asc nulls last, a.requested_at asc, a.id
+      limit ${WAITING_PAGE + 1} offset ${page * WAITING_PAGE}`);
+    const firstGone = first !== null && page === 0 && rows[0]?.id !== first;
+    return {
+      posts: rows.slice(0, WAITING_PAGE).map((row) => ({ approval: { id: row.id, draftId: row.draft_id, postId: row.post_id, status: "pending", version: row.version },
+        at: row.at === null ? null : new Date(row.at).toISOString(), text: row.text ?? "", connectionIds: row.connections ?? [], mediaFileId: row.file_id, editable: row.draft_status === "draft" })),
+      next: rows.length > WAITING_PAGE ? page + 1 : null, firstGone,
+    };
   });
 }

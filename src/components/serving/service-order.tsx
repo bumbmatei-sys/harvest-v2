@@ -2,7 +2,8 @@
 "use client";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ListMusic } from "lucide-react";
+import { FileText, ListMusic } from "lucide-react";
+import { FileViewer } from "@/components/files/file-viewer";
 import { useClockLocale } from "@/components/crm/ministry-time-zone";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
@@ -29,6 +30,12 @@ export function ServiceOrder({ ministryId, serviceId, onAnswered }: { ministryId
     setError(""); setChanging(false);
     void load();
   }
+  // Sheet music or slides open in Harvest's reader; access is checked by the server each time.
+  const [reading, setReading] = useState<VolunteerService["parts"][number]["file"]>(null);
+  const read = async (position: number) => {
+    const response = await fetch(`/api/account/serving/services/${serviceId}/files/${position}?ministry=${ministryId}`, { cache: "no-store" }).catch(() => null);
+    return response?.ok ? response.blob() : null;
+  };
   const shifts = data?.shifts ?? [];
   const declined = shifts.some((shift) => shift.declineRequested), coming = shifts.length > 0 && shifts.every((shift) => shift.confirmed);
   /** The same answer for each of the reader's shifts in this service. */
@@ -59,7 +66,9 @@ export function ServiceOrder({ ministryId, serviceId, onAnswered }: { ministryId
           <AppTile app={partLook[part.kind]} className="size-9" />
           <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium break-words">{part.title}</span>
             <span className="block text-xs text-muted-foreground">{[part.mine ? t("yourPart") : "", part.who, part.songKey ? t("inKey", { key: part.songKey }) : "", t("minutes", { count: part.minutes })].filter(Boolean).join(", ")}</span>
-            {part.note && <span className="mt-1 block text-sm break-words whitespace-pre-wrap">{part.note}</span>}</span>
+            {part.note && <span className="mt-1 block text-sm break-words whitespace-pre-wrap">{part.note}</span>}
+            {part.file && <Button type="button" variant="outline" size="sm" data-round="" className="mt-2 min-h-11 max-w-full rounded-full" aria-label={t("openFile", { name: part.file.name })} onClick={() => setReading(part.file)}>
+              <FileText aria-hidden="true" /><span className="truncate">{part.file.name}</span></Button>}</span>
         </li>)}</ol>}
         {data.teams.length > 0 && <div className="flex flex-col gap-2"><h3 className="text-sm font-semibold">{t("whoServes")}</h3>
           <ul className="overflow-hidden rounded-2xl border bg-card">{data.teams.map((team) => <li key={team.team} className="border-b px-3 py-2.5 last:border-b-0" data-serving-service-team={team.team}>
@@ -75,6 +84,7 @@ export function ServiceOrder({ ministryId, serviceId, onAnswered }: { ministryId
               <Button type="button" variant="secondary" data-round="" className="min-h-11 flex-1 rounded-full font-semibold" disabled={busy} onClick={() => void answer("decline")}>{t("cantMakeIt")}</Button></>}
         </div>}
       </div>}
+      {reading && <FileViewer open onOpenChange={(next) => { if (!next) setReading(null); }} file={reading} load={() => read(reading.position)} />}
     </PhoneSheetContent>
   </PhoneSheet>;
 }

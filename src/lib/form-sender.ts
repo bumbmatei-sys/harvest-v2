@@ -3,7 +3,7 @@
  * typed: before a next response, when it is about to run out, and once when the server turns it down. A send that lost its connection keeps the same
  * proof, so the server can see it is the same response and stores it once.
  */
-export type Sendable = { proof: string; ministryName: string | null; blocks: { id: string; type: string; label?: string; text?: string }[]; newsletter?: unknown };
+export type Sendable = { proof: string; /** When the form was shown open (Free plan), signed by the server. */ opened?: string; ministryName: string | null; blocks: { id: string; type: string; label?: string; text?: string }[]; newsletter?: unknown };
 /** The server turned the response down: the proof ran out or was used, or the form was published again (404) while it was being filled in. */
 const turnedDown = [400, 404, 409];
 

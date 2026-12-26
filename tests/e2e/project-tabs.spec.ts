@@ -142,7 +142,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         if (label === "Tasks") await expect(panel).toContainText("Plan the prayer walk");
         // On a phone the board picker has its own row, so the board's name is not cut.
         if (label === "Tasks" && size.width < 640) expect((await panel.locator("#campaign-board").boundingBox())!.width).toBeGreaterThan(size.width - 80);
-        if (label === "Team") { await expect(panel.locator('[data-team-group="Prayer & Intercession"] [data-team-member]')).toContainText("Leader"); }
+        if (label === "Team") { await expect(panel.locator('[data-team-group="Prayer & intercession"] [data-team-member]')).toContainText("Leader"); }
         if (label === "Budget") { await expect(panel).toContainText("Planned"); await expect(panel).toContainText("$5,000"); await expect(panel).toContainText("$1,250"); await expect(panel.getByRole("button", { name: "Add expense" })).toBeVisible(); await expect(panel.locator("[data-budget-lines]")).toContainText("Budget remaining"); await expect(panel.getByRole("link", { name: "Record gift" })).toHaveAttribute("href", `${root}/giving/ledger?tab=budget&campaign=${campaign.id}&record=gift`); await expect(panel.getByRole("link", { name: "Record expense" })).toHaveAttribute("href", `${root}/giving/ledger?tab=budget&campaign=${campaign.id}&record=expense`); }
         // On a phone the team is its own full screen, edge to edge, so only the shell's widths don't apply to it.
         if (label === "Team" && size.width < 1024) expect((await new AxeBuilder({ page }).include("#main-content").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
@@ -158,7 +158,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       await page.locator("[data-project-milestones] button").first().click();
       const sheet = page.locator("[data-project-sheet]");
       await expect(sheet).toContainText("Launch weekend");
-      await expect(sheet).toContainText("Prayer & Intercession");
+      await expect(sheet).toContainText("Prayer & intercession");
       await clean(page);
       await sheet.getByRole("button", { name: "View tasks" }).click();
       await expect(tabs.getByRole("tab", { name: "Tasks", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -204,7 +204,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         await tabs.getByRole("tab", { name: "Tasks", exact: true }).click();
         await expect(who.page.locator("[data-project-panel=tasks]")).toContainText("Recruit greeters");
         await tabs.getByRole("tab", { name: "Team", exact: true }).click();
-        await expect(who.page.locator('[data-project-panel=team] [data-team-group="Prayer & Intercession"]')).toBeVisible();
+        await expect(who.page.locator('[data-project-panel=team] [data-team-group="Prayer & intercession"]')).toBeVisible();
         await leaveTeam(who.page, size.width);
         await tabs.getByRole("tab", { name: "Overview", exact: true }).click();
         await expect(who.page.locator("[data-project-metrics] [data-metric=tasks]")).toContainText("2 of 4");
@@ -287,7 +287,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     for (const size of sizes) {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto(`${root}/campaigns/new`);
-      for (const type of ["Fundraiser", "Church Planting", "Course Launch"]) await expect(page.getByRole("radio", { name: new RegExp(type) })).toBeVisible();
+      for (const type of ["Fundraiser", "Church planting", "Course launch"]) await expect(page.getByRole("radio", { name: new RegExp(type) })).toBeVisible();
       await page.screenshot({ path: `${shots}/${size.name}-types.png`, fullPage: true });
     }
 

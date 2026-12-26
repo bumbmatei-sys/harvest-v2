@@ -1,3 +1,4 @@
+import { maskEmail } from "../lib/newsletter-preference";
 import { newsletterUnsubscribeLink, newsletterFileLink } from "../lib/site-address";
 import { randomBytes } from "node:crypto";
 import type { Pool } from "pg";
@@ -8,7 +9,7 @@ import { requireWorkerRole } from "./worker-role";
 import { newsletterOrigin } from "./newsletter-campaigns/access";
 import { FakeNewsletterProvider } from "./newsletter-campaigns/fake-provider";
 import { newsletterSuppressionKeys } from "./newsletter-campaigns/suppression-keys";
-import { newsletterWorkerEnabled } from "./newsletter-campaigns/worker";
+import { newsletterWorkerEnabled, type SendMoment } from "./newsletter-campaigns/worker";
 import { installWorkerOpened, releaseWorkerEmail } from "./crm-identifiers";
 
 type Job = { tenant: string; run: string; lease: string };
@@ -41,6 +42,7 @@ export async function runNewsletterAutomations(pool: Pool, env: NodeJS.ProcessEn
       await client.query("begin");
       await client.query("select set_config('app.nl_suppression_keys',$1,true) is not null", [suppressionKeys]);
       await installWorkerOpened(client, address);
+      await client.query("select set_config('app.newsletter_hint',$1,true) is not null", [maskEmail(address?.normalized ?? "")]);
       payload = (await client.query<{ payload: Authorized | null }>("select public.newsletter_automation_authorize($1,$2,$3,$4) as payload", [job.tenant, job.run, job.lease, nonce])).rows[0].payload;
       await client.query("commit");
     } catch (error) {
@@ -53,15 +55,17 @@ export async function runNewsletterAutomations(pool: Pool, env: NodeJS.ProcessEn
     try {
       const images = new Map(payload.images.map((fileId) => [fileId, newsletterFileLink(job.tenant, fileId)]));
       const context = { preheader: payload.preheader, firstName: payload.firstName, ministryName: payload.ministryName, unsubscribe: unsubscribe.href, images };
+      const { rows: [{ moment }] } = await pool.query<{ moment: SendMoment }>("select public.newsletter_send_moment($1,null) as moment", [job.tenant]);
+      const dated = { ...context, timeZone: moment.timeZone };
       // Click counting, as for campaigns: a first pass collects the content links (never the unsubscribe link) and the database stores them only while
       // the ministry counts clicks; each listed link is then rewritten to a signed redirect that carries only references. Off, the links stay as written.
       const collector = linkCollector();
-      renderNewsletter(payload.content, { ...context, track: collector.track });
+      renderNewsletter(payload.content, { ...dated, track: collector.track });
       const { rows: [{ stored }] } = await pool.query<{ stored: { automation: string; links: string[] } | null }>(
         "select public.newsletter_automation_click_links_store($1,$2,$3,$4::text[]) as stored", [job.tenant, job.run, payload.attempt, collector.seen]);
       const attempt = payload.attempt;
       const track = stored ? clickRewriter(stored.links, (link) => automationClickUrl(origin, key, { tenant: job.tenant, automation: stored.automation, attempt, link })) : undefined;
-      rendered = renderNewsletter(payload.content, { ...context, track, clicksCounted: Boolean(track) });
+      rendered = renderNewsletter(payload.content, { ...dated, track, clicksCounted: Boolean(track) });
     } catch { state = "failed"; } // nothing reached the provider: a plain failure
     if (rendered) {
       try {

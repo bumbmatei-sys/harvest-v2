@@ -293,6 +293,17 @@
   [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
   [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
 }
+/* Lists from 768px (drawn, missing screens "tnews": the pattern for every list on a tablet, and the rows of the newsletter list on a computer). The rows
+   sit in one card; below 1024px the search and the chips share a row. Phones keep their own rows and header. */
+@media (width >= 48rem) {
+  [data-phone-list-head] [data-tool-rows][data-tool-rows][data-tool-rows][data-tool-rows] { padding-inline: 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); box-shadow: var(--shadow-soft); }
+  [data-phone-list-head] [data-tool-rows] [data-slot="item"] { min-height: 72px; }
+}
+@media (48rem <= width < 64rem) {
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="lead"]):has([data-phone-slot="chips"]):not(:has([data-phone-slot="chips-end"])) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="lead"]):not(:has([data-phone-slot="chips-end"])) [data-phone-slot="chips"] { grid-column: 2; grid-row: 1; align-self: start; min-height: 45px; display: flex; align-items: center; margin: -6px 0 32px; padding-right: 0; position: sticky; top: calc(var(--phone-list-top, 0px) + 10px); z-index: 6; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="chips"]):not(:has([data-phone-slot="chips-end"])) [data-phone-slot="actions"] { grid-column: 3; }
+}
 /* With the earlier menus the reader's buttons stay separate on phones too. */
 :root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
 :root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
@@ -605,10 +616,20 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (max-width: 767px) {
   :root:has([data-builder-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
 }
-/* A list drawn with its own header up to a computer's width (missing screens, tablet pattern): no second header on a tablet. */
+/* A screen with its own header below a computer's width (missing screens, tablet pattern): never a second header. Two kinds, one rule: a "list" keeps the
+   bottom bar on a tablet, with its own bottom button lifted above it; an "editor" (or one with no kind) hides the bar, as on a phone. */
 @media (max-width: 1023px) {
-  :root:has([data-tablet-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
+  :root:has([data-tablet-screen]) [data-shell-header] { display: none; }
+  :root:has([data-tablet-screen]:not([data-tablet-screen="list"])) :is([data-phone-dock], [data-phone-dock-fade]) { display: none; }
 }
+@media (48rem <= width < 64rem) {
+  [data-tablet-screen="list"] .fixed.bottom-0 { bottom: calc(5.75rem + env(safe-area-inset-bottom)); padding-bottom: 12px; }
+  [data-tablet-screen="list"] { padding-bottom: 12rem; }
+  /* Such a screen keeps its column in the middle; its header band still reaches both edges. */
+  [data-tablet-screen] header.phone-header-curve { margin-inline: calc(50% - 50vw); }
+}
+/* The chosen tab of a switch stands clearly off its track in dark. */
+:is([data-theme="dark"], .dark) [data-slot="tabs-list"] :is([data-glass-selection], [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"]) { background: color-mix(in srgb, var(--foreground) 18%, var(--card)) !important; }
 /* The gliding glass selection (ui/glass-selection.tsx). While it is drawn (`data-glass-on`), it carries the chosen item's fill, so the item itself draws
    none, and the items lie above it. */
 [data-glass-on] > :not([data-glass-selection], .absolute) { position: relative; z-index: 1; }

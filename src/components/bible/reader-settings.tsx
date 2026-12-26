@@ -1,6 +1,7 @@
 /** Harvest-owned composition, no kit code of its own: the bottom sheet is composed like sheet6's create menu (approved 2026-12-01), the option groups are toggle5's outline ToggleGroup (approved 2026-12-03), and the theme swatches reuse theme-switcher2's tile from appearance-picker.tsx (approved 2026-12-01). Bible reader, founder approval 12 Dec 2026. Notes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
+import { useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { Settings, X } from "lucide-react";
 import { frame, SelectedCheck, tile } from "@/components/appearance-picker";
@@ -18,7 +19,7 @@ import { LINE_SPACINGS, READING_FONTS, READING_THEME_IDS, type ReadingSettings, 
 /** A reading theme's swatch: the page colour with three text lines, as the reference's swatches. */
 function Swatch({ theme }: { theme: ReadingThemeId }) {
   const vars = readingThemeVars(theme) as React.CSSProperties;
-  return <div aria-hidden="true" style={vars} className="flex aspect-[0.8] flex-col gap-1.5 rounded-lg border border-[var(--reading-border)] bg-[var(--reading-bg)] p-2.5">
+  return <div aria-hidden="true" style={vars} className="flex aspect-[0.8] w-full flex-col gap-1.5 rounded-lg border border-[var(--reading-border)] bg-[var(--reading-bg)] p-2.5">
     <span className="h-1 w-full rounded-full bg-[var(--reading-fg)]" /><span className="h-1 w-3/4 rounded-full bg-[var(--reading-muted)]" /><span className="h-1 w-1/2 rounded-full bg-[var(--reading-muted)]" />
   </div>;
 }
@@ -32,6 +33,7 @@ export function ReaderSettingsSheet({ open, onOpenChange, settings, onChange }: 
 }) {
   const t = useTranslations("Bible");
   const group = "grid w-full grid-cols-3", item = "min-h-11";
+  const swatches = useCallback((node: HTMLDivElement | null) => { node?.querySelector('[data-state="checked"]')?.closest("label")?.scrollIntoView({ block: "nearest", inline: "center" }); }, []);
   return <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent side="bottom" showCloseButton={false} aria-describedby={undefined} data-reader-settings="" className="max-h-[88dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] lg:mx-auto lg:max-w-xl lg:rounded-t-2xl">
       <SheetHeader className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-3 pb-2">
@@ -64,10 +66,11 @@ export function ReaderSettingsSheet({ open, onOpenChange, settings, onChange }: 
           <Label htmlFor="reader-continuous" className="text-sm font-normal">{t("continuousScroll")}</Label>
           <Switch id="reader-continuous" className="after:absolute after:inset-0 after:content-['']" checked={settings.continuousScroll} onCheckedChange={(value) => onChange({ continuousScroll: value })} />
         </div>
-        <RadioGroup aria-label={t("readingTheme")} value={settings.theme} onValueChange={(value) => onChange({ theme: value as ReadingThemeId })} className="grid grid-cols-4 gap-2">
-          {READING_THEME_IDS.map((theme) => <label key={theme} className={tile} data-reading-swatch={theme}>
+        {/* One row of page colours, scrolled sideways on a phone with the chosen one in view (data-form-plain: not the form's stacked radio rows). */}
+        <RadioGroup ref={swatches} data-form-plain="" aria-label={t("readingTheme")} value={settings.theme} onValueChange={(value) => onChange({ theme: value as ReadingThemeId })} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-1">
+          {READING_THEME_IDS.map((theme) => <label key={theme} className={`${tile} flex w-14 shrink-0 items-center`} data-reading-swatch={theme}>
             <RadioGroupItem value={theme} className="sr-only" aria-label={t(`themes.${theme}`)} />
-            <div className={frame}><Swatch theme={theme} /><SelectedCheck /></div>
+            <div className={`${frame} flex w-full`}><Swatch theme={theme} /><SelectedCheck /></div>
             <span className="block min-h-6 w-full pt-1 text-center text-xs text-muted-foreground group-has-[[data-state=checked]]/tile:font-medium group-has-[[data-state=checked]]/tile:text-foreground">{t(`themes.${theme}`)}</span>
           </label>)}
         </RadioGroup>

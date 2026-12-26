@@ -494,6 +494,13 @@ it("lets the key that stands for an address go: on accept, with the account, and
   await f.workerPool.query("select public.retention_run_rule('serving_invitations')");
   expect(await key(over.id)).toBeNull();
   expect(await key(waiting.id)).toEqual(expect.any(String));
+  // serving_forget checks nobody; what bounds it is the key. A digest that was not made for a row touches none, and a row's own digest only that row's.
+  const keyed = async () => (await f.admin.query("select id, repeat_key from volunteer_invitations where repeat_key is not null order by id")).rows;
+  const beforeGuess = await keyed();
+  await f.db.execute(sql`select public.serving_forget(array[${"f".repeat(64)}, ${""}])`);
+  expect(await keyed()).toEqual(beforeGuess);
+  await f.db.execute(sql`select public.serving_forget(array[${(await key(waiting.id))!}])`);
+  expect(await keyed()).toEqual(beforeGuess.filter((row) => row.id !== waiting.id));
 });
 
 it("tells the person and the leader which invited shift was already full", async () => {

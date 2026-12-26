@@ -13,6 +13,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CatalogCover } from "./catalog-cover";
+import { LookInside } from "./landing/look-inside";
 import { LandingRatingSummary } from "./landing/landing-rating-summary";
 import { LandingReviewCard, Stars } from "./landing/landing-review-card";
 
@@ -23,7 +24,7 @@ const pageSize = 6;
 export type PhoneProductData = {
   kind: CatalogKind; slug: string; title: string; intro: string; host: string; creatorHref: string | null; /** The chosen author, shown instead of the ministry. */ author?: { name: string; line: string | null; photoSrc: string | null } | null; coverSrc: string | null;
   /** Null for someone who already has it. */ price: string | null; included: string[]; stats: string[];
-  faq: PublicLanding["faq"]; reviews: LandingReview[]; rating: PublicLanding["rating"];
+  faq: PublicLanding["faq"]; reviews: LandingReview[]; rating: PublicLanding["rating"]; /** "Look inside" pictures, if the owner added them. */ samplePages?: number;
 };
 
 /**
@@ -72,6 +73,7 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
         {data.intro && <p className="leading-relaxed text-pretty">{data.intro}</p>}
         {files}
         {body}
+        {(data.samplePages ?? 0) > 0 && <LookInside slug={data.slug} pages={data.samplePages!} />}
         {data.stats.length > 0 && <p className="text-sm text-muted-foreground">{data.stats.join(" · ")}</p>}
         {data.included.length > 0 && <section aria-labelledby="catalog-phone-inside" className="space-y-3">
           <h2 id="catalog-phone-inside" className="text-base font-medium">{t("inside")}</h2>

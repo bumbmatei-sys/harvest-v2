@@ -127,6 +127,19 @@ export async function moreFromCreator(db: Database, rawSlug: string, query: unkn
   return { ...data, items: withoutAmounts(await withCatalogCovers(db, await withCommunityPictures(db, data.items))) };
 }
 
+/** The address of the item's ministry's public page, or null where that page shows nothing (the ministry is then named, not linked). */
+export async function ministryPageHref(db: Database, rawSlug: string): Promise<string | null> {
+  const slug = slugShape.safeParse(rawSlug);
+  if (!freeCatalogEnabled() || !slug.success) return null;
+  const { rows: [row] } = await db.execute<{ id: string | null }>(sql`select public.catalog_ministry(${slug.data}) as id`);
+  if (!row?.id) return null;
+  try { await publicCreatorPage(db, row.id, { limit: "1" }); } catch (error) {
+    if (error instanceof AccessError && error.status === 404) return null;
+    throw error;
+  }
+  return `/creators/${row.id}`;
+}
+
 /** The id Discover lists a course or product under, or null while it does not list it: what Save on the item's own page needs. */
 export async function discoverListingId(db: Database, rawSlug: string): Promise<string | null> {
   const slug = slugShape.safeParse(rawSlug);

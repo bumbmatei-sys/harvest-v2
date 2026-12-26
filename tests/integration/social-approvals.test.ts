@@ -9,7 +9,7 @@ import { socialPlatforms } from "../../src/lib/social/platforms";
 import { schedulePost } from "../../src/server/social/service";
 import { changeDraft, saveDraft } from "../../src/server/social/drafts";
 import { runSocialPublisher } from "../../src/server/social/publisher";
-import { changeApprovalSettings, decideApproval, listApprovalNotices, listApprovals, markApprovalNoticeRead, readApprovalSettings, requestApproval } from "../../src/server/social/approvals";
+import { changeApprovalSettings, decideApproval, listApprovalNotices, listApprovals, listWaitingPosts, markApprovalNoticeRead, readApprovalSettings, requestApproval } from "../../src/server/social/approvals";
 import { readPublishingStatus } from "../../src/server/social/publishing-status";
 import { withTenant } from "../../src/server/tenancy";
 import { users } from "../../src/db/schema";
@@ -265,4 +265,53 @@ it("keeps one ministry's approvals invisible to another", async () => {
   expect((await listApprovals(f.db, p.outsider, other, {}, deps)).approvals).toEqual([]);
   await expect(requestApproval(f.db, p.outsider, other, { draftId: draft.id }, deps)).rejects.toMatchObject({ status: 404 });
   expect((await status({}, p.outsider).catch(() => ({ items: [] }))).items).toEqual([]);
+});
+
+it("records a person's own yes with their request only where the rule lets it count", async () => {
+  await setMode("required", "owner_only");
+  const mine = (await saveDraft(f.db, p.owner, p.tenant, doc(), deps)).draft;
+  const out = await requestApproval(f.db, p.owner, p.tenant, { draftId: mine.id, approve: true, version: mine.version }, deps);
+  expect(out.approval).toMatchObject({ status: "approved", requestedBy: p.owner, decidedBy: p.owner });
+  expect((await q("select count(*)::int n from social_approval_notices")).rows[0].n).toBe(0);
+  // An admin's own yes does not count here: nothing is kept.
+  const theirs = (await saveDraft(f.db, p.admin, p.tenant, doc(), deps)).draft;
+  await expect(requestApproval(f.db, p.admin, p.tenant, { draftId: theirs.id, approve: true, version: theirs.version }, deps)).rejects.toMatchObject({ status: 409, details: { code: "SELF_APPROVAL_NOT_ALLOWED" } });
+  expect((await q("select count(*)::int n from social_approvals where draft_id=$1", [theirs.id])).rows[0].n).toBe(0);
+  expect((await readApprovalSettings(f.db, p.owner, p.tenant, deps)).selfCounts).toBe(true);
+  const forAdmin = await readApprovalSettings(f.db, p.admin, p.tenant, deps);
+  expect(forAdmin.selfCounts).toBe(false);
+  expect(forAdmin.approvers.map((person) => person.id)).not.toContain(p.admin);
+});
+
+it("lists every waiting post whatever its date, soonest first and paged, with the noticed one on top", async () => {
+  await setMode("required");
+  const made: string[] = [];
+  for (let day = 1; day <= 22; day++) {
+    const { draft } = await saveDraft(f.db, p.owner, p.tenant, doc(["facebook"], `Post ${day}`), deps);
+    await changeDraft(f.db, p.owner, p.tenant, draft.id, { action: "schedule", version: draft.version, target: { kind: "time", scheduledFor: new Date(Date.now() + day * 10 * 86_400_000).toISOString(), timezone: "UTC" } }, deps);
+    made.push((await request(draft.id)).approval.id);
+  }
+  const loose = (await saveDraft(f.db, p.owner, p.tenant, doc(["facebook"], "No time"), deps)).draft;
+  const untimed = (await request(loose.id)).approval.id;
+  const one = await listWaitingPosts(f.db, p.admin, p.tenant, {}, deps), two = await listWaitingPosts(f.db, p.admin, p.tenant, { page: "1" }, deps);
+  expect(one.next).toBe(1); expect(two.next).toBeNull();
+  expect([...one.posts, ...two.posts].map((post) => post.approval.id)).toEqual([...made, untimed]);
+  expect(one.posts[0]).toMatchObject({ text: "Post 1", editable: false, connectionIds: [account("facebook")] });
+  expect(two.posts.at(-1)).toMatchObject({ at: null, editable: true });
+  const noticed = await listWaitingPosts(f.db, p.admin, p.tenant, { first: made[21] }, deps);
+  expect(noticed.posts[0].approval.id).toBe(made[21]); expect(noticed.firstGone).toBe(false);
+  await decide(made[21], 1, { decision: "approve" });
+  expect((await listWaitingPosts(f.db, p.admin, p.tenant, { first: made[21] }, deps)).firstGone).toBe(true);
+  for (const user of [p.member, p.viewer, p.outsider]) await expect(listWaitingPosts(f.db, user, p.tenant, {}, deps)).rejects.toMatchObject({ status: 404 });
+});
+
+it("gives a person's own yes only to the version they saw", async () => {
+  await setMode("required", "owner_only");
+  const seen = (await saveDraft(f.db, p.owner, p.tenant, doc(["facebook"], "OWNER TEXT"), deps)).draft;
+  const theirs = await changeDraft(f.db, p.admin, p.tenant, seen.id, { action: "save", version: seen.version, document: doc(["facebook"], "OTHER TEXT") }, deps);
+  await expect(requestApproval(f.db, p.owner, p.tenant, { draftId: seen.id, approve: true, version: seen.version }, deps)).rejects.toMatchObject({ status: 409, details: { code: "STALE_VERSION" } });
+  expect((await q("select count(*)::int n from social_approvals where draft_id=$1", [seen.id])).rows[0].n).toBe(0);
+  await expect(changeDraft(f.db, p.admin, p.tenant, seen.id, { action: "schedule", version: theirs.draft.version, target: when() }, deps)).resolves.toBeDefined();
+  expect((await run()).claimed).toBe(0); // the other words wait for a yes nobody has given
+  await expect(requestApproval(f.db, p.owner, p.tenant, { draftId: seen.id, approve: true }, deps)).rejects.toMatchObject({ status: 422 });
 });

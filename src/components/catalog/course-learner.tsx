@@ -17,6 +17,7 @@ import { CourseContent } from "@/components/catalog/learner/course-content";
 import { StudyProgress } from "@/components/catalog/learner/study-progress";
 import { CourseModules, type ModuleGroup } from "@/components/catalog/learner/course-modules";
 
+import { LeaveCourse } from "@/components/catalog/leave-course";
 import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { CourseResources } from "@/components/catalog/course-resources";
 import { EmptyState } from "@/components/empty-state";
@@ -115,8 +116,8 @@ function LessonOverview({ slug, lesson, ready }: { slug: string; lesson: Learner
  * right the learner's progress and the Lessons, Resources and About tabs, which phones open from the title row (progress in a bottom drawer, the tabs in a
  * side sheet). Only published lessons arrive.
  */
-export function CourseLearner({ slug, title, lessons, currentId, view = "overview", structure = {}, completed = [], notes = [], coverSrc = null, host = null, summary = "", link = "", lessonChosen = false }: {
-  slug: string; title: string; lessons: LearnerLesson[]; currentId: string; /** The open lesson view (`?view=`); an Outline the lesson does not have opens Overview. */ view?: string; structure?: LearnerStructure; completed?: string[]; notes?: { lessonId: string; body: string }[];
+export function CourseLearner({ slug, userId, title, lessons, currentId, view = "overview", structure = {}, completed = [], notes = [], coverSrc = null, host = null, summary = "", link = "", lessonChosen = false }: {
+  slug: string; /** The signed-in learner, for "Leave course". */ userId: string; title: string; lessons: LearnerLesson[]; currentId: string; /** The open lesson view (`?view=`); an Outline the lesson does not have opens Overview. */ view?: string; structure?: LearnerStructure; completed?: string[]; notes?: { lessonId: string; body: string }[];
   /** The published cover route, only when the course has a cover. */ coverSrc?: string | null;
   /** The ministry that runs the course, when known. */ host?: string | null; summary?: string; /** The course page's address, for Share. */ link?: string;
   /** Phones (FA-6): the address named a lesson, so the lesson screen opens; otherwise the course screen. Desktop always shows the lesson. */ lessonChosen?: boolean;
@@ -135,7 +136,7 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
     const continueId = lesson ? (lessons.find((item) => !done.has(item.id)) ?? lessons[0]).id : null;
     const courseModules = { groups: moduleGroups(grouped(lessons, structure, names), lesson?.id ?? "", done), completedCount: doneCount, totalCount: lessons.length };
     const courseTab: PhoneCourseTab = view === "about" || view === "resources" ? view : "lessons";
-    return <PhoneCourse slug={slug} title={title} summary={summary} host={host} link={link} coverSrc={coverSrc} modules={courseModules} notes={notes}
+    return <PhoneCourse slug={slug} menu={<LeaveCourse phone slug={slug} userId={userId} />} title={title} summary={summary} host={host} link={link} coverSrc={coverSrc} modules={courseModules} notes={notes}
       lessonTitles={new Map(lessons.map((item) => [item.id, item.title]))} tab={courseTab} continueId={continueId} />;
   }
   if (!lesson) return <EmptyState illustration="emptyCourses" icon={BookOpen} title={t("noLessons")} />;
@@ -180,7 +181,8 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
             <h1 className="text-xl font-bold tracking-tight break-words lg:text-2xl">{title}</h1>
           </div>
         </div>
-        <div className="flex shrink-0 gap-2 lg:hidden">
+        <div className="flex shrink-0 gap-2">
+          <div className="flex gap-2 lg:hidden">
           <Button variant="outline" size="sm" className="size-11" aria-label={t("yourProgress")} onClick={() => setProgressOpen(true)}>
             <BarChart3 aria-hidden="true" />
           </Button>
@@ -199,6 +201,8 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
               <div className="p-4"><SidePanel slug={slug} summary={summary}><CourseModules data={modules} href={href} /></SidePanel></div>
             </SheetContent>
           </Sheet>
+          </div>
+          <LeaveCourse slug={slug} userId={userId} />
         </div>
       </div>
 

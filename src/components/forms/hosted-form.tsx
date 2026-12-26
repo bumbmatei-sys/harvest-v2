@@ -21,7 +21,7 @@ type Manifest = {
   title: string; description: string; cover: FormDefinition["cover"]; logoUrl: string; endTitle: string; endBody: string; ministryName: string | null;
   nameField: string | null; ownEnd: { title: boolean; body: boolean };
   ministry: { handle: string; kind: string | null; city: string | null; logo: boolean } | null;
-  blocks: Pick<FormDefinition["blocks"][number], "id" | "type" | "label" | "required" | "options" | "text">[]; settings: Omit<FormDefinition["settings"], "ownerId" | "labels" | "landing">;
+  opened?: string; blocks: Pick<FormDefinition["blocks"][number], "id" | "type" | "label" | "required" | "options" | "text">[]; settings: Omit<FormDefinition["settings"], "ownerId" | "labels" | "landing">;
   newsletter?: { wordingVersion: string; consentText: string; fixedNotice: string }; proof: string;
 };
 const address = (slug: string) => `/api/f/${encodeURIComponent(slug)}`;
@@ -120,10 +120,11 @@ function Loading() {
 export function HostedForm({ slug }: { slug: string }) {
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy" | "paused">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
   const [sent, setSent] = useState<FormAnswers | null>(null);
+  const opened = useRef<string | undefined>(undefined);
   const load = useCallback(async () => {
-    const response = await fetch(address(slug), { headers: { Accept: "application/json" } });
+    const response = await fetch(address(slug), { headers: { Accept: "application/json", ...(opened.current ? { "x-form-opened": opened.current } : {}) } });
     if (response.status === 429) return "busy" as const;
-    if (response.ok) return await response.json() as Manifest;
+    if (response.ok) { const data = await response.json() as Manifest; opened.current = data.opened; return data; }
     return (await response.json().catch(() => null) as { error?: string } | null)?.error === "closed" ? "paused" as const : "unavailable" as const;
   }, [slug]);
   useEffect(() => {

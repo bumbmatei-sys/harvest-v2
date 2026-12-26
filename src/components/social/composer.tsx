@@ -30,6 +30,7 @@ import { SettingsLink } from "@/components/settings/settings-link";
 import { ReviewDialog } from "@/components/social/review-dialog";
 import { PhoneScheduleSheet } from "@/components/social/phone/phone-schedule-sheet";
 import { ScheduleManager } from "@/components/social/schedule-manager";
+import { SendForApprovalPanel, useApprovalRule } from "@/components/social/approval-panel";
 import { SocialHeader } from "@/components/social/social-nav";
 import { useReason } from "@/components/social/use-reason";
 import { useAutoDmReason } from "@/components/social/auto-dm/use-auto-dm";
@@ -123,6 +124,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const describe = useCallback((cause: unknown) => {
     if (cause instanceof SocialApiError) {
       if (cause.unavailable) return t("unavailable");
+      if (cause.code === "APPROVAL_REQUIRED") return reason(cause.code);
       if (cause.conflict && cause.code !== "REVIEW_REQUIRED") return t("changed");
       const destinations = cause.details.destinations as { errors: string[] }[] | undefined;
       return reason(destinations?.[0]?.errors[0] ?? cause.code ?? "UNKNOWN");
@@ -222,11 +224,49 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     }
   }
   const reset = () => { setWhenTarget(null); setState(emptyComposer(state.type)); setDraft(null); draftRef.current = null; setSavedText(""); setSaveFailed(false); setTried(false); setOpened((value) => value + 1); setPreviews([]); data.reload(); if (initialDraftId) router.replace(`/workspaces/${tenantId}/social/compose`); };
+  // A ministry that requires approval: scheduling and publishing ask for it first, unless this draft already has its yes and is unchanged.
+  const { rule: approvalRule } = useApprovalRule(tenantId);
+  const [asking, setAsking] = useState<{ target: Target | null } | null>(null);
+  async function needsApproval() {
+    if (approvalRule?.settings.mode !== "required") return false;
+    const held = draftRef.current;
+    if (!held || unsaved) return true;
+    return !(await api.approvedDrafts()).approvals.some((approval) => approval.draftId === held.id);
+  }
+  /**
+   * Where approval is needed: someone whose own yes counts gives it with the step they are taking (recorded as their request and their yes), and goes on.
+   * Anyone else is shown who to send it to, and this returns true.
+   */
+  async function heldForApproval(target: Target | null) {
+    if (!await needsApproval()) return false;
+    if (approvalRule?.selfCounts) return false;
+    await persist(); setAsking({ target });
+    return true;
+  }
+  /** The yes names the version on screen: words someone else saved meanwhile are refused, not approved. */
+  async function sayYesMyself(draft: { id: string; version: number }) {
+    if (approvalRule?.settings.mode === "required" && approvalRule.selfCounts) await api.requestApproval(draft.id, { approve: true, version: draft.version });
+  }
+  /** Saves, schedules when a time was chosen (the post then waits), and asks the approvers. */
+  async function sendForApproval(): Promise<string | null> {
+    if (!asking) return null;
+    try {
+      const saved = await persist();
+      // Scheduled before asking: a post that is waiting for its yes is held by the server until it has one.
+      const scheduled = asking.target ? await api.change(saved.id, { action: "schedule", version: saved.version, target: asking.target }) : null;
+      if (scheduled) void createAutoDmRules(scheduled.draft.destinations);
+      await api.requestApproval(saved.id);
+      setAsking(null); reset(); notify.success(t("sentForApproval"));
+      return null;
+    } catch (cause) { return describe(cause); }
+  }
   async function doSchedule(target: Target) {
-    await run("schedule", async () => { const saved = await persist(); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
+    if (await heldForApproval(target)) { setScheduleOpen(false); return; }
+    await run("schedule", async () => { const saved = await persist(); await sayYesMyself(saved); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
       notify.success(t("scheduledToast")); if (back) router.push(backHref(tenantId, back, postFor(done.draft.destinations))); });
   }
   const startPublish = () => void run("publish", async () => {
+    if (await heldForApproval(null)) return;
     const saved = await persist(); const reviewed = await api.change(saved.id, { action: "review", version: saved.version });
     draftRef.current = { id: reviewed.draft.id, version: reviewed.draft.version }; setDraft(draftRef.current);
     setReview({ ...reviewed.review!, version: reviewed.draft.version });
@@ -234,6 +274,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   async function confirmPublish() {
     if (!review || !draft) return;
     try {
+      await sayYesMyself({ id: draft.id, version: review.version });
       const done = await api.change(draft.id, { action: "publishNow", version: review.version, reviewToken: review.token, timezone: browserTimeZone() });
       void createAutoDmRules(done.draft.destinations);
       setResult({ id: done.draft.id, version: done.draft.version, deliveries: done.draft.destinations }); setReview(null); setWhenTarget(null); setState(emptyComposer(state.type)); setDraft(null); draftRef.current = null; setSavedText(""); setOpened((value) => value + 1); setPreviews([]); data.reload();
@@ -294,6 +335,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const overlays = <>
     <ConfirmDialog tone="neutral" open={askLeave && leavingTo !== null} onOpenChange={(open) => { if (!open) { setAskLeave(false); setLeavingTo(null); } }}
       title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={guard.leave} />
+    {asking && <SendForApprovalPanel approvers={approvalRule?.approvers ?? []} onClose={() => setAsking(null)} onSend={sendForApproval} />}
     <ReviewDialog open={review !== null} onOpenChange={(next) => { if (!next) setReview(null); }} destinations={review?.destinations ?? []} expiresAt={review?.expiresAt} onConfirm={confirmPublish} />
     <ScheduleManager key={manageNew ? "new" : "list"} tenantId={tenantId} open={manageOpen} onOpenChange={(open) => { setManageOpen(open); if (!open) setManageNew(false); }} schedules={data.schedules} onChanged={data.reload} startNew={manageNew} closeOnSave={manageNew} onCreated={setSchedule} />
     <Sheet open={draftsOpen} onOpenChange={setDraftsOpen}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>

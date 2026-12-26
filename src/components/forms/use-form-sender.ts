@@ -10,7 +10,7 @@ export function useFormSender<M extends Sendable & { newsletter?: { wordingVersi
     // One sender for the page's life at this address; it holds the proof from then on.
     if (sender.current?.of !== slug) sender.current = { of: slug, ...createFormSender<M>({ first: manifest, load, onRenewed, post: (current, given) => {
       const wording = current.newsletter?.wordingVersion;
-      return fetch(`${endpoint}/submit`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proof: current.proof, answers: given, ...(wording ? { wording } : {}) }) });
+      return fetch(`${endpoint}/submit`, { method: "POST", headers: { "Content-Type": "application/json", ...(current.opened ? { "x-form-opened": current.opened } : {}) }, body: JSON.stringify({ proof: current.proof, answers: given, ...(wording ? { wording } : {}) }) });
     } }) };
     return sender.current.send(answers);
   };

@@ -16,7 +16,7 @@ export function intakeNotices(db: Database, user: string, workspace: string, roo
       .where(and(eq(ministryIntakeNotices.tenantId, tenantId), eq(ministryIntakeNotices.recipientUserId, user)))
       .orderBy(desc(ministryIntakeNotices.createdAt)).limit(20);
     return rows.map((row) => ({ source: "plan" as const, id: row.id, kind: `intake_${row.kind}`, subject: row.endsAt.toISOString().slice(0, 10), actorName: null,
-      createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: `${root}/settings?section=plan` }));
+      createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: `${root}?settings=plan` }));
   });
 }
 

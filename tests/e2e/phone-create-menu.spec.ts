@@ -109,9 +109,9 @@ test("phone create menu: every kind from any tab, search, create intent and role
     await expect(addPerson).toBeHidden();
   }
 
-  // Article has no dialog: the blog list brings its New article button into focus (no draft is made from an address).
+  // Article has no dialog: the blog list brings its New button into focus (no draft is made from an address).
   await page.goto(`${root}/blog?create=article`);
-  await expect(page.getByRole("button", { name: "New article" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "New", exact: true })).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`${root}/blog$`));
 
   // A viewer creates nothing, so the + button is absent even on the Home dashboard and no Campaign or Product kind is offered.

@@ -217,9 +217,9 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // Back with no history inside Harvest goes to the screen's fixed parent.
   const fresh = await context.newPage();
   await fresh.goto("/account/preferences/appearance");
-  await fresh.getByTestId("account-phone-header").getByRole("button", { name: "Back" }).click();
-  // That address opens Settings over the profile.
-  await expect(fresh).toHaveURL(/\/account\/profile\?settings=/);
+  // That old address opens Settings on its Appearance screen, over the profile.
+  await expect(fresh).toHaveURL(/\/account\/profile\?settings=appearance$/);
+  await expect(fresh.locator("[data-settings-screen=appearance]")).toBeVisible();
   await fresh.close();
 
   // Desktop 1440: the profile sits in the personal frame (the rail, no brand header) with its title, email, Your data and Back to your account; purchases keep the cards.

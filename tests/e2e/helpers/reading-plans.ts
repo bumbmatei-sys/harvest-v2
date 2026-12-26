@@ -7,7 +7,7 @@ import { expect, type Page } from "./test";
 /** Signs in on the sign-in page itself, so the return path it was opened with is the one used. */
 export async function signInHere(page: Page, email: string) {
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   let code = "";
   await expect.poll(async () => {
     const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);

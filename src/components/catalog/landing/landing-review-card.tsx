@@ -25,7 +25,7 @@ export function Stars({ value, className }: { value: number; className?: string 
           className={cn(
             "size-4",
             i < Math.round(value)
-              ? "fill-warning text-warning"
+              ? "fill-[var(--hv-tile-orange)] text-[var(--hv-tile-orange)]"
               : "fill-muted text-muted-foreground/30",
           )}
         />
@@ -63,7 +63,7 @@ export function LandingReviewCard({ review, className, compact }: { review: Land
               <div className="flex items-center gap-2">
                 <Badge variant="outline" role="img" aria-label={l("starsLabel", { value: review.rating })}>
                   <div className="flex items-center gap-1" aria-hidden="true">
-                    <StarIcon className="fill-warning stroke-warning size-4" />
+                    <StarIcon className="size-4 fill-[var(--hv-tile-orange)] stroke-[var(--hv-tile-orange)]" />
                     <div className="text-muted-foreground text-sm">{review.rating}</div>
                   </div>
                 </Badge>

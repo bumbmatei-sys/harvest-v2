@@ -8,6 +8,7 @@ afterAll(async () => { await fixture?.close(); });
 // These columns are covered by the subject's export, the Connect subject-rights
 // capability. The catalog also catches SQL-only tables.
 const exported = {
+    blog_album_photos: "added_by",
     blog_posts: "created_by",
     // The project links the account made (0295).
     campaign_links: "created_by",
@@ -18,6 +19,7 @@ const exported = {
     personal_notes: "user_id",
     personal_bible_saved: "user_id",
     personal_pins: "user_id",
+    legal_acceptances: "user_id",
     personal_reading_plans: "user_id",
     personal_saved_plans: "user_id",
     // The unfinished ministry questions of the account (deleted with it) and the "Tell me when it opens" it asked for (detached).
@@ -210,6 +212,8 @@ const reviewedNotExported = {
     giving_methods: "created_by",
     // Operational bell state for ministry staff, erased with the recipient membership.
     giving_reminders: "recipient_user_id",
+    // The owner's Free plan notices (0419), deleted with the account.
+    ministry_intake_notices: "recipient_user_id",
     giving_reports: "resolved_by",
     giving_standing: "changed_by",
     privacy_notice_versions: "created_by",
@@ -514,6 +518,8 @@ const tablesWithoutClassifiedUserColumns = [
   "newsletter_templates",
   "retention_rule_runs",
   "retention_rule_status",
+  // The Free plan's one period per ministry (0419): dates and counts, no person.
+  "ministry_intake_grace",
   "roles",
   "social_analytics_accounts",
   "social_analytics_posts",

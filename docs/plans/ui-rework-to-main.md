@@ -97,13 +97,22 @@ Tried on 23 December: a production build with `HARVEST_ENV=production` and no sw
 
 ## Cloudflare
 
-Package 2 at `7e2d4270`, `scripts/cf-check-startup.mjs`:
+`scripts/cf-check-startup.mjs`:
 
-| | Measured | Budget |
-| --- | --- | --- |
-| Upload (gzip) | 7,261 KiB | 8,300 KiB |
-| Server module | 24.5 MiB | 27.7 MiB |
-| Start-up | 151 ms | 400 ms |
+| | Package 2 (`7e2d4270`) | 25 December (`6435e84f`) | Budget |
+| --- | --- | --- | --- |
+| Upload | not noted | 32.6 MiB | 50 MiB (Cloudflare's limit: 64 MiB) |
+| Upload, compressed | 7.1 MiB | 7.6 MiB | none, for information |
+| Server module | 24.5 MiB | 26.8 MiB | 30 MiB |
+| Start-up | 151 ms | 252 ms (another machine) | 400 ms (Cloudflare's limit: 1 s) |
+
+## Making the repository private
+
+GitHub gives a public repository machines with 4 CPUs and 16 GB; a private one gets 2 CPUs and 8 GB
+([runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)), and its minutes count against the plan.
+
+- Memory is prepared: every build in Actions, both Worker deploys included, runs with a 4 GB limit and without a second type check (`scripts/next-build.mjs`). It peaked at 6.9 GB here (`docs/performance/2026-12-25-build-memory.md`). The type check runs on its own with a 6 GB limit: in the `typecheck` job, and before the build in both deploys, so a type error still stops a deploy.
+- [ ] Not tried on such a machine. Run the whole CI once after the change, before anything depends on it. With half the CPUs the jobs take longer: check their time limits, above all the browser and database jobs.
 
 ## Repeat on the final commit
 

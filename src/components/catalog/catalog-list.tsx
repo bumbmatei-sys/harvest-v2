@@ -11,7 +11,7 @@ import { ChevronRight, ExternalLink, Pencil, Plus, Search } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { ToolRows } from "@/components/phone-nav/tool-rows";
 import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
-import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
+import { ToolViewChips, useOneRowChips } from "@/components/phone-nav/tool-view-chips";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,8 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   const [tab, setTab] = useRemembered<KindFilter>("tab", kind, ["all", "course", "download"]), [query, setQuery] = useRemembered<string>("search", "");
   const phoneSearch = t(kind === "course" ? "phoneSearchCourses" : "phoneSearchStore");
   const root = `/workspaces/${tenantId}/products`;
-  const newHref = kind === "all" ? `${root}/new` : `${root}/new/${kind}`;
+  // "New product" opens the builder at once; a course starts from Courses, the create menu or the "What do you want to create" page.
+  const newHref = `${root}/new/${kind === "all" ? "download" : kind}`;
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -51,6 +52,8 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   const tool = useToolChips<CatalogKind>({ view, onView: setView, filter: kind === "all" && tab !== "all" ? tab : null, onFilter: (value) => setTab(value ?? "all"),
     filters: kind === "all" ? (["course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`) })) : [] });
   // With more pages unloaded, the loaded rows cannot say what was edited last: Recent asks the server.
+  // The computer's one row for Products: the kinds, then Recent after a thin line.
+  const kindChips = useOneRowChips((["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) })), view, setView, ["recent"]);
   const [latest, setLatest] = useState<{ tab: KindFilter; rows: CatalogRow[] } | null>(null);
   const recent = view === "recent";
   useEffect(() => {
@@ -116,11 +119,12 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {(canManage || kind === "all") && actions}
+    {!none && <div className="max-lg:hidden" data-catalog-chips="">{kind === "all" ? <ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={kindChips} /> : <ToolViewChips view={view} onView={setView} label={t("kindTabs")} />}</div>}
     {/* The search stays on phones with nothing listed yet, as in the other tools. */}
     {none && searchLead("relative hidden phone-list:block")}
     {none && start && <div className="hidden pb-4 phone-list:block">{start}</div>}
     {none
-      ? <EmptyState illustration="emptyCourses" title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t(kind === "course" ? "emptyCoursesDescription" : "emptyDescription") : undefined} action={create ?? undefined} solid />
+      ? <EmptyState illustration={kind === "course" ? "emptyCourses" : "emptyProducts"} title={t(kind === "course" ? "emptyCourses" : "emptyProducts")} description={canManage ? t(kind === "course" ? "emptyCoursesDescription" : "emptyDescription") : undefined} action={create ?? undefined} solid />
       : <><div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
         {/* Phone list (prototype, founder 3 Dec 2026): the search (with the page's round add button on its right), the type chips, the page's
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}
@@ -140,15 +144,13 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           </Link></li>)}</ul> : phoneList && <><EmptyState icon={Search} title={t("noMatches")} size="compact" />{loadMoreButton}</>}
       </div>
-      <ToolViewChips view={view} onView={setView} label={t("kindTabs")} />
+      <div className="lg:hidden"><ToolViewChips view={view} onView={setView} label={t("kindTabs")} /></div>
       <div className="phone-list:hidden"><DataTable label={t(kind === "course" ? "coursesLabel" : "productsLabel")} columns={columns} rows={tableRows}
         toolbar={{
           search: <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 ps-9 lg:min-h-9" /></div>,
           actions: create,
         }}
-        tabs={kind === "all" ? { label: t("kindTabs"), value: tab, onValueChange: (value) => setTab(value as KindFilter),
-          items: [{ value: "all", label: t("tabs.all") }, { value: "course", label: t("tabs.course") }, { value: "download", label: t("tabs.download") }] } : undefined}
         empty={!phoneList && <EmptyState icon={Search} title={t("noMatches")} size="compact" />}
         pagination={loadMoreButton ?? undefined} /></div></>}
   </div>;

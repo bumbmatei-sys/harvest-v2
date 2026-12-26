@@ -1,7 +1,7 @@
 /** Derived from Shadcn UI Kit item newsletter2 (premium), registry retrieved 2026-11-28, approved 2026-11-27 (Account and newsletter screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { MailIcon } from "lucide-react";
 
@@ -15,7 +15,7 @@ import type { FormAnswers, FormDefinition } from "@/lib/crm-forms";
 type Manifest = {
   title: string; description: string; cover: FormDefinition["cover"]; logoUrl: string; endTitle: string; endBody: string; ministryName: string | null;
   blocks: Pick<FormDefinition["blocks"][number], "id" | "type" | "label" | "required" | "options" | "text">[]; settings: Omit<FormDefinition["settings"], "ownerId" | "labels" | "landing">;
-  newsletter?: { wordingVersion: string; consentText: string; fixedNotice: string }; proof: string;
+  newsletter?: { wordingVersion: string; consentText: string; fixedNotice: string }; proof: string; opened?: string;
 };
 
 /**
@@ -25,11 +25,13 @@ type Manifest = {
 export function HostedSignup({ slug, embed = false, endpoint = `/api/f/${encodeURIComponent(slug)}` }: { slug: string; embed?: boolean; /** A public ministry page signs up under its own address. */ endpoint?: string }) {
   const t = useTranslations("NewsletterForms.hosted"), closed = useTranslations("HostedForm");
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy" | "paused">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
+  const opened = useRef<string | undefined>(undefined);
   const load = useCallback(async () => {
-    const response = await fetch(endpoint, { headers: { Accept: "application/json" } });
+    const response = await fetch(endpoint, { headers: { Accept: "application/json", ...(opened.current ? { "x-form-opened": opened.current } : {}) } });
     if (response.status === 429) return "busy" as const;
     if (!response.ok && (await response.json().catch(() => null) as { error?: string } | null)?.error === "closed") return "paused" as const;
     const data = response.ok ? await response.json() as Manifest : null;
+    opened.current = data?.opened ?? opened.current;
     return data?.newsletter ? data : null;
   }, [endpoint]);
   useEffect(() => {

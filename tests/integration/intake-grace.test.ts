@@ -90,3 +90,24 @@ it("never closes a paid ministry, and an owner's notices are their own", async (
   expect(await closed()).toBe(false);
   await f.admin.query("update ministry_plans set plan='free' where tenant_id=$1", [tenant]);
 });
+
+it("lets a form opened while it was open be sent for two hours after it closed, and no longer", async () => {
+  await add(101);
+  const at = async (opened: string) => (await f.pool.query(`select public.ministry_intake_closed('bio','grace-intake', ${opened}) as c`)).rows[0].c as boolean;
+  await f.admin.query("update ministry_intake_grace set ends_at = now() - interval '1 hour'");
+  expect(await at("null")).toBe(true);
+  expect(await at("now() - interval '90 minutes'")).toBe(false);
+  // Opened after it closed: closed.
+  expect(await at("now() - interval '30 minutes'")).toBe(true);
+  await f.admin.query("update ministry_intake_grace set ended_at = now() - interval '3 hours'");
+  expect(await at("now() - interval '4 hours'")).toBe(true);
+});
+
+it("tells a ministry that paid during the period nothing more", async () => {
+  await add(101);
+  await f.admin.query("update ministry_plans set plan='pro' where tenant_id=$1", [tenant]);
+  await f.admin.query("update ministry_intake_grace set ends_at = now() - interval '1 minute'");
+  expect(await closed()).toBe(false);
+  expect(await notices()).toEqual(["started"]);
+  await f.admin.query("update ministry_plans set plan='free' where tenant_id=$1", [tenant]);
+});

@@ -51,7 +51,7 @@ export function createImport(db: Database, userId: string, workspace: string, da
   return withTenant(db, userId, uuidInput.parse(workspace), "crm:import", async (tx, tenantId) => {
     const [created] = await tx.insert(crmImports).values({
       tenantId, entity: input.entity, clientKey: input.clientKey, fileName: input.fileName, headers: parsed.headers,
-      mapping: suggestMapping(input.entity, parsed.headers), rowCount: parsed.rows.length, createdBy: userId,
+      mapping: suggestMapping(input.entity, parsed.headers), onMatch: input.onMatch ?? "skip", rowCount: parsed.rows.length, createdBy: userId,
     }).onConflictDoNothing({ target: [crmImports.tenantId, crmImports.clientKey] }).returning();
     if (!created) {
       const [existing] = await tx.select().from(crmImports).where(and(eq(crmImports.tenantId, tenantId), eq(crmImports.clientKey, input.clientKey)));
@@ -86,6 +86,10 @@ export function listImports(db: Database, userId: string, workspace: string) {
 
 export const rowOutcomes = ["all", "create", "update", "skip", "problem"] as const;
 export type RowOutcome = typeof rowOutcomes[number];
+export type ImportAdds = "email" | "phone" | "social" | "notes" | "kinds" | "company" | "description";
+const addedBy = (fill: CrmImportApplied | null): ImportAdds[] => !fill ? [] : [...((fill.identifiers ?? []) as ImportAdds[]),
+  ...(fill.notes ? ["notes" as const] : []), ...(fill.kinds ? ["kinds" as const] : []), ...(fill.linked ? ["company" as const] : []), ...(fill.description ? ["description" as const] : [])];
+
 /** One import with a page of rows. Before a preview the first rows are samples for the mapping step. */
 export function getImport(db: Database, userId: string, workspace: string, importId: string, options: { outcome?: RowOutcome; page?: number } = {}) {
   const id = uuidInput.parse(importId), outcome = options.outcome ?? "all", page = Math.max(1, Math.min(1000, Math.floor(options.page ?? 1)));
@@ -100,12 +104,17 @@ export function getImport(db: Database, userId: string, workspace: string, impor
       .where(where).orderBy(asc(crmImportRows.rowNumber)).limit(IMPORT_PREVIEW_PAGE).offset((page - 1) * IMPORT_PREVIEW_PAGE);
     const [creator] = await tx.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, row.createdBy));
     const [{ remaining }] = await tx.select({ remaining: count() }).from(crmImportRows).where(and(eq(crmImportRows.tenantId, tenantId), eq(crmImportRows.importId, id), eq(crmImportRows.status, "ready")));
+    // What a changed row adds to the record: stored once it is written, worked out again for a preview. Read only.
+    const pending = row.status === "preview" ? rows.filter(({ row: item }) => item.action === "update") : [];
+    const planned = pending.length ? await decideAll(tx, tenantId, row.entity, row.mapping, row.onMatch, pending.map(({ row: item }) => item.raw), false) : [];
+    const fills = new Map(pending.map(({ row: item }, index) => [item.rowNumber, planned[index]?.fill ?? null]));
     return {
       ...summary(row), creatorName: creator ? creator.name || creator.email : null, outcome, page, total, remaining,
       rows: rows.map(({ row: item, contactName, companyName }) => ({
         rowNumber: item.rowNumber, raw: item.raw, status: item.status, action: item.action, error: item.error, warning: item.warning, created: item.created,
         recordId: row.entity === "person" ? item.contactId : item.companyId, recordName: row.entity === "person" ? contactName : companyName,
         companyName: row.entity === "person" ? companyName : null,
+        adds: addedBy(item.applied ?? fills.get(item.rowNumber) ?? null),
       })),
     };
   });
