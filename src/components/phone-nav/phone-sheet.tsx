@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Check, X } from "lucide-react";
+import { ArrowLeft, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
@@ -19,7 +19,9 @@ export const PhoneSheetClose = SheetClose;
 /** `onOpenAutoFocus` for a drawer that opens with nothing to type in: the drawer takes the focus, not its X. */
 export function focusSheet(event: Event) { event.preventDefault(); (event.target as HTMLElement).focus(); }
 
-export function PhoneSheetContent({ title, closeLabel, className, children, staysOpen = false, ...props }: Omit<React.ComponentProps<typeof SheetContent>, "title" | "side"> & { title: string; closeLabel: string; /** A question that must be answered: no close button, and Escape or a tap outside does nothing. */ staysOpen?: boolean }) {
+export function PhoneSheetContent({ title, closeLabel, back, className, children, staysOpen = false, ...props }: Omit<React.ComponentProps<typeof SheetContent>, "title" | "side"> & { title: string; closeLabel: string;
+  /** A view inside the sheet: the round back arrow at the left of the title. */ back?: { label: string; onBack: () => void };
+  /** A question that must be answered: no close button, and Escape or a tap outside does nothing. */ staysOpen?: boolean }) {
   return <SheetContent side="bottom" showCloseButton={false} showHandle={false} aria-describedby={undefined} data-slot="phone-sheet"
     overlayClassName="bg-[var(--hv-shade)] backdrop-blur-[3px]"
     {...(staysOpen ? { onEscapeKeyDown: (event: Event) => event.preventDefault(), onInteractOutside: (event: Event) => event.preventDefault() } : {})}
@@ -28,7 +30,8 @@ export function PhoneSheetContent({ title, closeLabel, className, children, stay
     <div data-sheet-grip="" className="sticky top-0 z-10 shrink-0 bg-[var(--hv-sheet)] pt-2.5">
       <div aria-hidden="true" className="mx-auto mb-[13px] h-1 w-[34px] rounded-[5px] bg-[var(--hv-handle)] lg:invisible" />
       <div className="-mt-[5px] mb-[9px] grid grid-cols-[44px_1fr_44px] items-center gap-2">
-        <span aria-hidden="true" />
+        {back ? <button type="button" aria-label={back.label} onClick={back.onBack} className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <span className="grid size-[34px] place-items-center rounded-full bg-[var(--hv-close)] hover:bg-[var(--hv-icon-hover)]"><ArrowLeft aria-hidden="true" className="size-5 stroke-[1.75] rtl:rotate-180" /></span></button> : <span aria-hidden="true" />}
         <SheetTitle className="truncate text-center text-[17px] font-[650] tracking-[-0.4px]">{title}</SheetTitle>
         {staysOpen ? <span aria-hidden="true" /> : <SheetClose data-sheet-dismiss="" aria-label={closeLabel} className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span className="grid size-[34px] place-items-center rounded-full bg-[var(--hv-close)] hover:bg-[var(--hv-icon-hover)]"><X aria-hidden="true" className="size-5 stroke-[1.75]" /></span>

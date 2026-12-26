@@ -8,6 +8,7 @@ import { renderEmail } from "@/lib/email/render";
 import { documentFileIds, type EmailDocument } from "@/lib/email/blocks";
 import { publicFilePath } from "@/lib/files";
 import { cn } from "@/lib/utils";
+import { useAppDark } from "@/hooks/use-app-dark";
 
 const sample = { unsubscribe: "https://newsletter.example.test/unsubscribe" };
 
@@ -33,7 +34,9 @@ export function EmailPreview({ tenantId, doc, preheader, ministryName, firstName
 /** A small, non-interactive rendering of a document for pickers, scaled to its frame's width (no static images). `width` is the width it is drawn at. */
 export function EmailThumbnail({ doc, ministryName, title, width = 640, className }: { doc: EmailDocument; ministryName: string; title: string; width?: number; className?: string }) {
   // `preview` points Harvest's own pictures at this app, so they show here.
-  const html = useMemo(() => renderEmail(doc, { ...sample, ministryName, firstName: "Ana", preview: true }).html, [doc, ministryName]);
+  const dark = useAppDark();
+  const html = useMemo(() => { const drawn = renderEmail(doc, { ...sample, ministryName, firstName: "Ana", preview: true });
+    return dark ? drawn.html.replace("</head>", `<style>${drawn.night}</style></head>`) : drawn.html; }, [doc, ministryName, dark]);
   const frame = useRef<HTMLDivElement>(null), [scale, setScale] = useState(0.4);
   useEffect(() => {
     const node = frame.current;
@@ -43,6 +46,6 @@ export function EmailThumbnail({ doc, ministryName, title, width = 640, classNam
     return () => observer.disconnect();
   }, [width]);
   return <div ref={frame} className={cn("relative h-44 w-full overflow-hidden rounded-lg border bg-card", className)} aria-hidden="true">
-    <iframe title={title} sandbox="" srcDoc={html} tabIndex={-1} loading="lazy" className="pointer-events-none absolute left-0 top-0 h-[1600px] origin-top-left border-0" style={{ width, transform: `scale(${scale})` }} />
+    <iframe title={title} sandbox="" srcDoc={html} tabIndex={-1} loading="lazy" className="pointer-events-none absolute left-0 top-0 h-[1600px] max-w-none origin-top-left border-0" style={{ width, transform: `scale(${scale})` }} />
   </div>;
 }

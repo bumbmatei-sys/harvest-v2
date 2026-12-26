@@ -23,7 +23,8 @@ export function RosterTable({ entries, next, share }: { entries: RosterEntry[]; 
   const rows: DataTableRow[] = entries.map((entry) => ({ id: entry.userId, label: entry.name || t("unnamed"), cells: {
     name: <span className="font-medium">{entry.name || t("unnamed")}</span>,
     state: <StatusBadge tone={tone(entry.state)} label={t(`rsvp.${entry.state}`)} />,
-    seat: t(entry.eligible ? "seatActive" : "seatLapsed"),
+    // Someone who is not coming holds no seat to speak of.
+    seat: entry.state === "not_going" ? "" : t(entry.eligible ? "seatActive" : "seatLapsed"),
   } }));
   // Nobody yet: no table and no box around the words.
   if (!entries.length && !next) return <EmptyState drawing={<GuestListDrawing />} title={t("rosterEmpty")} action={share} />;
@@ -31,10 +32,11 @@ export function RosterTable({ entries, next, share }: { entries: RosterEntry[]; 
     {/* A phone shows one row per person, as under Check-in; a computer the table. */}
     <ItemGroup aria-label={t("rosterTitle")} className="gap-0 rounded-xl border bg-card px-4 shadow-soft has-data-[size=sm]:gap-0 lg:hidden" data-roster-list="">
       {entries.map((entry) => <Item key={entry.userId} role="listitem" size="sm" className="rounded-none border-x-0 border-t-0 border-b-border px-0 last:border-b-0">
-        <ItemMedia><UserAvatar name={entry.name || t("unnamed")} /></ItemMedia>
+        {/* A guest with no name gets the person drawing, not the initials of "No name". */}
+        <ItemMedia><UserAvatar name={entry.name} /></ItemMedia>
         <ItemContent className="min-w-0">
           <ItemTitle className="block w-full truncate">{entry.name || t("unnamed")}</ItemTitle>
-          {!entry.eligible && <ItemDescription className="text-xs">{t("seatLapsed")}</ItemDescription>}
+          {!entry.eligible && entry.state !== "not_going" && <ItemDescription className="text-xs">{t("seatLapsed")}</ItemDescription>}
         </ItemContent>
         <ItemActions><StatusBadge tone={tone(entry.state)} label={t(`rsvp.${entry.state}`)} className="rounded-full" /></ItemActions>
       </Item>)}

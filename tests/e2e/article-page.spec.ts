@@ -109,9 +109,10 @@ test("the public article: cover, writer only after their yes, the linked fundrai
     const closing = view.locator("[data-blog-closing]");
     await expect(closing).toContainText("Kitchen for winter");
     await expect(closing.getByRole("link", { name: "Give" })).toHaveAttribute("href", `/give/kitchen-${tenant.slice(0, 8)}`);
-    // The closing card follows the text closely.
-    const gap = (await closing.boundingBox())!.y - (await view.locator("[data-rich-text]").boundingBox())!.y - (await view.locator("[data-rich-text]").boundingBox())!.height;
-    expect(gap).toBeLessThan(48);
+    // The heart follows the text closely, and the closing card follows the heart.
+    const text = (await view.locator("[data-rich-text]").last().boundingBox())!, heart = (await view.locator("[data-blog-heart]").boundingBox())!;
+    expect(heart.y - (text.y + text.height)).toBeLessThan(48);
+    expect((await closing.boundingBox())!.y - (heart.y + heart.height)).toBeLessThan(48);
     await audit(page, "full");
   } finally { await admin.end(); }
 });

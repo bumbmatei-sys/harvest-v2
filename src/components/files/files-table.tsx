@@ -64,7 +64,7 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
       source: <span className="whitespace-nowrap text-muted-foreground">{entry.source.name}</span>,
       size: size ? <span className="whitespace-nowrap tabular-nums text-muted-foreground">{t("sizeValue", { value: format.number(size.value, size.unit === "B" ? "integer" : "fileSize"), unit: size.unit })}</span> : <span aria-hidden="true">{t("noValue")}</span>,
       added: entry.addedAt ? <time dateTime={entry.addedAt} className="whitespace-nowrap text-muted-foreground">{format.dateTime(new Date(entry.addedAt), "date")}</time> : <span aria-hidden="true">{t("noValue")}</span>,
-      status: harvest ? <StatusBadge tone={scanTone(harvest.status)} label={h(`statusValues.${harvest.status}`)} /> : <span aria-hidden="true">{t("noValue")}</span>,
+      status: harvest ? <StatusBadge tone={scanTone(harvest.status)} label={h(`statusValues.${harvest.checking ? "checking" : harvest.status}`)} /> : <span aria-hidden="true">{t("noValue")}</span>,
       actions: harvest ? <>
         {harvest.status === "ready" && <Button variant="outline" size="sm" disabled={busyId === harvest.id} onClick={() => onHarvestAction(entry, "download")} aria-label={h("downloadValue", { name: harvest.name })}>{h("download")}</Button>}
         {harvest.publicUrl && <Button asChild variant="outline" size="sm"><a href={harvest.publicUrl} aria-label={h("publicLinkForValue", { name: harvest.name })}>{h("publicLink")}</a></Button>}
@@ -79,11 +79,11 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
   const open = (entry: FileEntry) => entry.kind === "folder" ? onOpenFolder(entry) : setOpened(entry);
   const sizeOf = (entry: FileEntry) => { const size = entry.size === null ? null : byteSize(entry.size); return size ? t("sizeValue", { value: format.number(size.value, size.unit === "B" ? "integer" : "fileSize"), unit: size.unit }) : null; };
   const meta = (entry: FileEntry) => [sizeOf(entry), entry.addedAt ? format.dateTime(new Date(entry.addedAt), "date") : null, marked ? entry.source.name : null].filter(Boolean).join(" · ");
-  const badge = (entry: FileEntry) => entry.harvest && entry.harvest.status !== "ready" ? <StatusBadge tone={scanTone(entry.harvest.status)} label={h(`statusValues.${entry.harvest.status}`)} /> : undefined;
+  const badge = (entry: FileEntry) => entry.harvest && entry.harvest.status !== "ready" ? <StatusBadge tone={scanTone(entry.harvest.status)} label={h(`statusValues.${entry.harvest.checking ? "checking" : entry.harvest.status}`)} /> : undefined;
   const nameOf = (entry: FileEntry) => marked ? t("entryIn", { kind: entry.kind, name: entry.name, source: entry.source.name }) : undefined;
   // The unified phone (founder's navigation reference): the shared flat rows; the list or grid choice sits behind the screen's •••.
   const toolRows: ToolRow[] = entries.map((entry) => {
-    const count = (entry as FileEntry & { count?: number }).count, isFolder = entry.kind === "folder", scan = entry.harvest && entry.harvest.status !== "ready" ? h(`statusValues.${entry.harvest.status}`) : null;
+    const count = (entry as FileEntry & { count?: number }).count, isFolder = entry.kind === "folder", scan = entry.harvest && entry.harvest.status !== "ready" ? h(`statusValues.${entry.harvest.checking ? "checking" : entry.harvest.status}`) : null;
     return { id: entry.key, title: entry.name, onOpen: () => open(entry), openLabel: nameOf(entry), titleOnly: marked, data: { "data-file-row": entry.kind },
       subtitle: isFolder ? [t("phoneFolder"), count !== undefined && t("items", { count }), marked && entry.source.name] : [scan, sizeOf(entry), entry.addedAt && format.dateTime(new Date(entry.addedAt), "date"), marked && entry.source.name],
       media: marked ? <EntryIcon glyph={glyphOf(entry)} source={entry.source} /> : undefined };

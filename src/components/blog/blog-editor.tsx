@@ -37,7 +37,7 @@ import { useRequest } from "@/hooks/use-request";
 import { Images } from "lucide-react";
 import { NamesQuestion } from "@/components/names-question";
 import { AlbumContext, AlbumRow, blogAlbumNode } from "@/components/blog/blog-album-node";
-import { AlbumFileInput, AlbumPanel, AlbumScreen } from "@/components/blog/album-panel";
+import { AlbumFileInput, AlbumPanel, AlbumScreen, UnsavedCaptions } from "@/components/blog/album-panel";
 import { useAlbum } from "@/components/blog/use-album";
 import { blogImageIds, blogLimits, blogPath, blogSlugProblem, derivedExcerpt, publishProblems, readingMinutes, type BlogStatus } from "@/lib/blog";
 import { contentStats, type DocContent } from "@/lib/docs";
@@ -47,8 +47,8 @@ import type { BlogOwnerPost, BlogOwnerSettings } from "@/server/blog";
 
 type Step = "write" | "settings";
 const steps: Step[] = ["write", "settings"];
-type Fields = { title: string; slug: string; excerpt: string; seoTitle: string; seoDescription: string; coverFileId: string | null; shareFileId: string | null; harvestPage: boolean; kind: "article" | "report"; showProject: boolean };
-const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: post.slug, excerpt: post.excerpt ?? "", seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "", coverFileId: post.coverFileId, shareFileId: post.shareFileId, harvestPage: post.harvestPage, kind: post.kind, showProject: post.showProject });
+type Fields = { title: string; slug: string; excerpt: string; seoTitle: string; seoDescription: string; coverFileId: string | null; shareFileId: string | null; harvestPage: boolean; kind: "article" | "report"; showProject: boolean; reactions: boolean };
+const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: post.slug, excerpt: post.excerpt ?? "", seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "", coverFileId: post.coverFileId, shareFileId: post.shareFileId, harvestPage: post.harvestPage, kind: post.kind, showProject: post.showProject, reactions: post.reactions });
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
 /** Slash items that make no sense in an article (pages, templates, @mentions, page outlines). */
@@ -102,7 +102,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     }
     const content = bodyDirty ? currentBody() : undefined;
     const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: post.version, title: fields.title, slug, excerpt: fields.excerpt || null, seoTitle: fields.seoTitle || null,
-      seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, showProject: wanted.showProject, ...(content ? { body: content } : {}) } });
+      seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, showProject: wanted.showProject, reactions: wanted.reactions, ...(content ? { body: content } : {}) } });
     if (!result.ok) { fail(result); return null; }
     const next = fieldsOf(result.data);
     setPost(result.data); setSaved(next); setFields(next); setBodyDirty(false); setBody(result.data.body);
@@ -153,9 +153,10 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   return <EditorShell headerInShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={step === "write" ? undefined : preview}>
     <DraftOrigin tenantId={tenantId} target="article" targetId={post.id} />
+    <UnsavedCaptions state={album} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {step === "write" && <AlbumContext.Provider value={{ tenantId, state: album, open: openAlbum }}><div className="flex min-w-0 flex-col gap-4 lg:flex-row">
-      <div className="flex min-w-0 flex-1 h-[calc(100dvh-8rem)] min-h-[30rem] flex-col max-lg:h-[calc(100dvh-12.5rem)] max-lg:min-h-[26rem] overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
+      <div className="flex min-w-0 flex-1 h-[calc(100dvh-8rem)] min-h-[30rem] flex-col max-lg:h-[calc(100dvh-13.5rem-env(safe-area-inset-bottom))] max-lg:min-h-[26rem] overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
       <DocEditorSurface key={surfaceKey} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"
         extraExtensions={extensions}
         below={!placed && <div className="mx-auto mt-4 w-full max-w-3xl"><button type="button" className="block w-full rounded-2xl text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={addAlbum} data-album-add><AlbumRow title={albumText("addAlbum")} hint={albumText("choose_many")} /></button></div>} slashExclude={slashExclude} mentions={false} insertMedia={{ picture: () => setDialog("picture") }} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }]}
@@ -179,12 +180,12 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
       </div>
       {(placed || photoCount > 0) && <aside aria-label={albumText("title")} className="w-80 shrink-0 self-start overflow-y-auto rounded-2xl bg-card p-4 shadow-soft max-lg:hidden lg:max-h-[calc(100dvh-8rem)] xl:w-96" data-album-side>
         <h2 className="mb-3 text-sm font-semibold">{albumText("heading", { count: photoCount })}</h2>
-        <AlbumPanel narrow tenantId={tenantId} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
+        <AlbumPanel narrow tenantId={tenantId} postId={initial.post.id} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
       </aside>}
     </div></AlbumContext.Provider>}
     {/* Chooses photos when the album is added on a computer. */}
     <AlbumFileInput state={album} inputRef={albumInput} />
-    <AlbumScreen open={albumOpen} onOpenChange={setAlbumOpen} tenantId={tenantId} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
+    <AlbumScreen open={albumOpen} onOpenChange={setAlbumOpen} tenantId={tenantId} postId={initial.post.id} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
     <NamesQuestion open={album.asking !== null} onOpenChange={(open) => { if (!open) void album.answer(false); }} confirm={names("publish")} notYet={names("back")}
       description={albumText("asks", { count: album.asking ?? 0 })} onConfirm={async () => { await album.answer(true); }} />
     {step !== "write" && <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>

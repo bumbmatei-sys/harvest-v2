@@ -46,8 +46,9 @@ export function ConflictDialog({ conflict, open, onLater, onResolve }: { conflic
                   <span id={`conflict-${option.id}-title`}>{option.title}</span>
                   <StatusBadge dot tone={option.checked ? "success" : "neutral"} label={state} />
                 </FieldTitle>
+                {/* The badge says the state; this line only adds when. */}
                 <FieldDescription id={`conflict-${option.id}-state`}>
-                  {option.at ? t("stateAt", { state, time: option.at }) : state}
+                  {option.at ? t("atTime", { time: option.at }) : <span className="sr-only">{state}</span>}
                 </FieldDescription>
               </FieldContent>
               <RadioGroupItem value={option.id} id={`conflict-${option.id}`} className="relative max-lg:after:absolute max-lg:after:-inset-3.5" aria-labelledby={`conflict-${option.id}-title`} aria-describedby={`conflict-${option.id}-state`} />

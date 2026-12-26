@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveClash } from "@/components/save-clash";
 import { useRef, useState } from "react";
 import { notify } from "@/lib/toast";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
@@ -90,6 +91,8 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
   const [view, setView] = useState(initial), [summary, setSummary] = useState(initial.open?.summary ?? ""), [pending, setPending] = useState<string | null>(null), [error, setError] = useState("");
   // Null until a box is ticked or unticked; the stored picks show meanwhile.
   const [picked, setPicked] = useState<string[] | null>(null);
+  // Another person's newer summary, when this screen holds typed words of its own.
+  const [theirs, setTheirs] = useState<string | null>(null);
   const busy = pending !== null, open = view.open;
   const chosen = picked ?? open?.evidence.map((file) => file.id) ?? [];
   const { destination, setDestination, leave } = useUnsavedChangesGuard(open?.status === "draft" && (summary.trim() !== open.summary || picked !== null));
@@ -98,8 +101,13 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
   async function added(id: string) {
     const result = await request<CampaignReportView>(`/api/workspaces/${tenantId}/campaigns/${campaignId}/report`, { method: "GET" });
     if (!result.ok) { setError(result.error); return; }
+    // Somebody else's newer words came with the files: untouched text takes them, typed text stays and asks. Never their version with my old text.
+    const before = view.open?.summary ?? "", now = result.data.open?.summary ?? "";
+    if (now !== before) { if (summary === before) setSummary(now); else if (summary !== now) setTheirs(now); }
     setView(result.data);
-    if (chosen.length >= reportFileLimit) notify.error(t("filesFull", { count: reportFileLimit })); else setPicked([...chosen, id]);
+    // Not ticked or unticked here: what is stored now, so a file somebody else picked meanwhile stays picked.
+    const ticked = picked ?? result.data.open?.evidence.map((file) => file.id) ?? [];
+    if (ticked.length >= reportFileLimit) notify.error(t("filesFull", { count: reportFileLimit })); else setPicked([...ticked, id]);
   }
 
   async function act(action: "start" | "revise" | "save" | "submit" | "reopen" | "finish") {
@@ -123,15 +131,16 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {open && <Card className="py-4"><CardContent className="space-y-4 px-4 lg:px-6" data-report-open={open.status}>
       <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold">{t("version", { version: open.version })}</h2><div className="flex items-center gap-1"><Badge variant="outline">{t(`statuses.${open.status}`)}</Badge>
-        {more(open.status === "draft" ? t("save") : t("sendBack"), () => void act(open.status === "draft" ? "save" : "reopen"))}</div></div>
+        {more(open.status === "draft" ? t("save") : t("sendBack"), () => { if (theirs === null) void act(open.status === "draft" ? "save" : "reopen"); })}</div></div>
       <Figures report={open} />
+      {open.status === "draft" && theirs !== null && <SaveClash theirs={[{ label: t("summary"), value: theirs }]} disabled={busy} onMine={() => setTheirs(null)} onTheirs={() => { setSummary(theirs); setTheirs(null); }} />}
       {open.status === "draft"
         ? <Field><FieldLabel htmlFor="report-summary">{t("summary")}</FieldLabel><Textarea id="report-summary" rows={6} maxLength={5000} readOnly={busy && pending !== "save"} value={summary} onChange={(event) => setSummary(event.target.value)} /></Field>
         : <p className="text-sm whitespace-pre-wrap break-words">{open.summary}</p>}
       {open.status === "draft"
         ? <EvidencePick tenantId={tenantId} campaignId={campaignId} files={view.files} chosen={chosen} disabled={busy} onChange={setPicked} onAdded={added} />
         : <Evidence tenantId={tenantId} files={open.evidence} />}
-      {(open.status === "draft" || view.finish) && <div data-density="comfortable"><Button type="button" className="h-12 w-full rounded-full sm:h-9 sm:w-auto" disabled={busy || (open.status === "draft" && !summary.trim())}
+      {(open.status === "draft" || view.finish) && <div data-density="comfortable"><Button type="button" className="h-12 w-full rounded-full sm:h-9 sm:w-auto" disabled={busy || theirs !== null || (open.status === "draft" && !summary.trim())}
         onClick={() => void act(open.status === "draft" ? "submit" : "finish")}>{t(open.status === "draft" ? "submit" : "finish")}</Button></div>}
     </CardContent></Card>}
     {!open && view.write && !view.finished.length && <Button type="button" className="min-h-11 rounded-full" disabled={busy} onClick={() => void act("start")}>{t("start")}</Button>}

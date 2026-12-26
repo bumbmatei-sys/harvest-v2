@@ -37,7 +37,7 @@ export const prayer = definePart(z.object({ ...base, type: z.literal("prayer"), 
     const items = block.items.filter((item) => item.title.trim());
     if (!items.length) return empty;
     const rule = `<tr><td style="padding:0 18px;font-size:0;line-height:0">${kit.table(`<tr><td class="em-rule" style="border-top:1px solid ${K.line};font-size:0;line-height:0;height:1px">&nbsp;</td></tr>`)}</td></tr>`;
-    return { html: kit.card(kit.table(items.map((item, index) => `${index ? rule : ""}<tr><td style="padding:15px 18px">${kit.p(item.title, kit.line(16.5, 24))}</td></tr>`).join(""))),
+    return { html: kit.card(kit.table(items.map((item, index) => `${index ? rule : ""}<tr><td style="padding:15px 18px">${kit.p(item.title, kit.line(16.5, 24), "em-ink", `items.${block.items.indexOf(item)}.title`)}</td></tr>`).join(""))),
       text: items.map((item) => `- ${kit.merge(item.title)}`).join("\n") };
   },
 });

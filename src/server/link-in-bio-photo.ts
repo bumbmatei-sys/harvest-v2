@@ -6,6 +6,7 @@ import { message } from "../i18n/messages";
 import { communityUploadInput } from "../lib/forum";
 import { communityUploadReleased } from "./community-files";
 import { inspectCommunityUpload } from "./files/community-upload-verification";
+import { holdForScan } from "./files/scan-gate";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { requireLinkInBioEnabled } from "./link-in-bio";
 import { AccessError } from "./permissions";
@@ -50,7 +51,8 @@ export async function confirmBioPhotoUpload(db: Database, user: string, tenantId
   let file = await operate<FileMeta>(db, user, tenantId, "inspect", id, {}, kind);
   const setStatus = (status: FileMeta["status"]) => operate<FileMeta>(db, user, tenantId, "status", id, { status }, kind);
   if (file.status === "pending") file = await setStatus(await inspectCommunityUpload(storage(), file));
-  if (file.status === "uploaded") {
+  if (file.status === "uploaded" && await holdForScan(db, user, file)) file = await operate<FileMeta>(db, user, tenantId, "inspect", id, {}, kind);
+  else if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     // A skipped scan releases an image outside production only; in production it stays unavailable and can be scanned again.
     if (verdict !== "skipped" || screensOpen(env)) file = await setStatus(communityUploadReleased(verdict, env) ? "ready" : "quarantined");

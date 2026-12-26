@@ -184,3 +184,18 @@ it("keeps the release notes from the application role", async () => {
   const denied = await f.db.execute(sql`select * from office_releases`).then(() => null, (error: { cause?: { code?: string } }) => error.cause?.code);
   expect(denied).toBe("42501");
 });
+
+it("deletes the account when the provider does not answer, and keeps the note so the disconnect is tried again", async () => {
+  const gone = "one-unreached";
+  await f.admin.query("insert into users(id,name,email) values($1,$1,$2)", [gone, `${gone}@example.test`]);
+  await f.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values($1,$2,'admin')", [people.tenant, gone]);
+  await fresh();
+  await connect("mail", gone);
+  const failing = vi.spyOn(provider, "disconnect").mockRejectedValueOnce(new OfficeProviderError("TEMPORARY"));
+  await expect(deleteMyAccount(f.db, gone, now(), { confirm: "DELETE" }, null, now(), { provider, credential })).resolves.toMatchObject({ reference: expect.any(String) });
+  expect([provider.accountCount(), await notes()]).toEqual([1, 1]);
+  await f.admin.query("update office_releases set next_try_at=now()");
+  expect(await releaseOfficeAccounts(f.db, deps)).toBe(1);
+  expect([provider.accountCount(), await notes()]).toEqual([0, 0]);
+  failing.mockRestore();
+});
