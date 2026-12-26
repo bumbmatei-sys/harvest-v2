@@ -17,7 +17,6 @@ import { pickedEvents } from "../lib/bio-events";
 import { publicReportsEnabled } from "./public-reports-mode";
 import { blogEnabled } from "./blog-mode";
 import { articleKinds, blogLimits } from "../lib/blog";
-import { givePageEnabled } from "./give-page-mode";
 import { churchDirectoryListingEnabled } from "./church-directory";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
@@ -503,9 +502,8 @@ export async function bioChoices(db: Database, user: string, workspace: string):
     const goneForms = archived.map((form) => form.id);
     const canCreateSignups = newsletterEnabled() && can(role, "newsletter:manage");
     const lists = canCreateSignups ? (await tx.execute<{ id: string; name: string }>(sql`select id::text as id, name from newsletter_lists where tenant_id = ${tenantId} and archived_at is null order by created_at, id limit 100`)).rows : [];
-    // As on the live page: a published fundraiser with its own public page brings the Give button.
-    const givePage = givePageEnabled() && (await tx.execute(sql`select 1 from fundraising_pages f join fundraising_campaigns c on c.tenant_id = f.tenant_id and c.id = f.fundraising_id
-      where f.tenant_id = ${tenantId} and c.status = 'published' limit 1`)).rows.length > 0;
+    // As on the live page: any switched-on way brings the Give button.
+    const givePage = giving.length > 0;
     const [own] = await tx.select({ draft: bioPages.draft }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
     const blocks = bioDefinitionSchema.safeParse(own?.draft).data?.blocks ?? [];
     const chosen = blocks.flatMap((block) => (block.type === "articles" ? block.slugs : []));

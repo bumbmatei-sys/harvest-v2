@@ -138,7 +138,9 @@ it("counts a project the same on Budget, the report, the overview and its money 
   expect((await getCampaignOverview(db, o, t, ids.a)).funding).toMatchObject({ currency: "USD", raisedCents: "25000" });
   expect((await campaignSummary(db, o, t, ids.a, now)).funding?.raised?.[0].value).toBe("25000");
   const money = await getMoneyTransactions(db, o, t, ids.a);
-  expect(money.transactions.filter((row) => row.kind !== "expense").reduce((total, row) => total + Number(row.amountCents), 0)).toBe(25000);
+  // The list holds every currency; each adds up to its own figure and never to another's.
+  const listed = (currency: string) => money.transactions.filter((row) => row.kind !== "expense" && row.currency === currency).reduce((total, row) => total + Number(row.amountCents), 0);
+  expect([listed("USD"), listed("EUR")]).toEqual([25000, 1000]);
   const report = await changeCampaignReport(db, o, t, ids.a, { action: "start" });
   expect(report.open?.raised).toEqual([{ currency: "EUR", raisedCents: "1000" }, { currency: "USD", raisedCents: "25000" }]);
   expect(report.open?.figures.budget).toMatchObject({ currency: "USD", spentCents: "2500" });

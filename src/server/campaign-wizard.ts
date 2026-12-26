@@ -9,6 +9,7 @@ import {
   campaignArchiveInput, campaignArchiveLock, campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft, toolsStep,
   versionInput, finishInput, wizardSteps, type DataStep, type DraftSnapshot, type Issue,
 } from "../lib/campaign-wizard";
+import { budgetCurrencyOf } from "../lib/campaign-budget";
 import { startersFor } from "../lib/campaign-starters";
 import { meterRoom } from "./plans";
 import { message, type MessageKey } from "../i18n/messages";
@@ -16,6 +17,7 @@ import { insertCampaign } from "./campaigns";
 import { createDraftForm } from "./crm-forms";
 import { insertWizardDraftLink } from "./connect-links";
 import { invitationsOf, revokeOutside } from "./campaign-wizard-invitations";
+import { currencyOrder } from "./giving-people";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -58,13 +60,18 @@ function openDraft(row: DraftRow) {
 }
 const stale = () => new AccessError(409, message("Campaigns.draftChanged"), { reason: "stale" });
 
+/** The currency this ministry's giving is mostly in, where the person making the project may see it and projects can be budgeted in it. */
+async function ownCurrency(tx: Transaction, tenantId: string) {
+  return budgetCurrencyOf((await currencyOrder(tx, tenantId))[0] ?? null) ?? defaultBudget.currency;
+}
+
 export async function createDraft(db: Database, userId: string, workspace: string, data: unknown, key: unknown) {
   const { type } = createDraftInput.parse(data ?? {}), clientKey = draftClientKey.parse(key);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId) => {
     const template = type ? campaignTemplates[type] : null;
     const [inserted] = await tx.insert(campaignDrafts).values({
       tenantId, createdBy: userId, clientKey, type, departments: template ? [...template.departments] : [], modules: template ? [...template.modules] : [],
-      budget: { ...defaultBudget }, outreach: { ...defaultOutreach }, currentStep: type ? 2 : 1,
+      budget: { ...defaultBudget, currency: await ownCurrency(tx, tenantId) }, outreach: { ...defaultOutreach }, currentStep: type ? 2 : 1,
     }).onConflictDoNothing({ target: [campaignDrafts.tenantId, campaignDrafts.createdBy, campaignDrafts.clientKey] }).returning(draftColumns);
     if (inserted) await audit(tx, tenantId, userId, "campaign.draft.create", inserted.id);
     // A retried create returns the draft the first call made.
