@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Building } from "lucide-react";
-import { communityPointsHref, contextExit, groupsByMode, modeAvailability, navEntries, navModes, resolveMode, resolveModeNavigation, resolveNavigation, resolveSidebarTop, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
+import { communityPointsHref, contextExit, groupsByMode, modeAvailability, navEntries, visibleTo, navModes, resolveMode, resolveModeNavigation, resolveNavigation, resolveSidebarTop, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
 import { audiences } from "../../src/lib/audience";
 import before from "./fixtures/navigation-before-modes.json";
 
@@ -355,5 +355,13 @@ describe("approved sidebar structure (20 Nov)", () => {
     const top = (pathname: string) => resolveSidebarTop({ tenantId, role: "member", pathname, features: ["communities", "discover"] })?.items.filter((item) => item.active).map((item) => item.id);
     expect(top(`${root}/discover/communities/grace/forum`)).toEqual(["discoverBrowse"]);
     expect(top(`${root}/communities/joined/grace/forum`)).toEqual(["communities"]);
+  });
+});
+
+describe("Bookings entry", () => {
+  const entry = navEntries.find((row) => row.id === "bookings")!;
+  it("shows to the team and never to a guest, whose page the server refuses", () => {
+    for (const role of ["owner", "admin", "member"]) expect(visibleTo(entry, role, "church", ["bookings"]), role).toBe(true);
+    for (const role of ["guest", "campaign_guest"]) expect(visibleTo(entry, role, "church", ["bookings"]), role).toBe(false);
   });
 });

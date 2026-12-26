@@ -2,7 +2,7 @@ import { Activity, Clock, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign
 import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
-import { hasFeatureGrant, type AccessArea } from "./access-areas";
+import { hasFeatureGrant, parseRoleToken, type AccessArea } from "./access-areas";
 import type { DestinationId } from "./unified-navigation";
 
 /** Message keys in `ComponentsAppShell` that the sidebar and breadcrumb may show. */
@@ -59,6 +59,8 @@ export type NavEntry = {
   offWhen?: NavFeature;
   /** Per-feature access: a plain link with no capability still hides from a collaborator without this area and from a guest. */
   area?: AccessArea;
+  /** Never shown to a guest or a campaign guest, whose server side refuses the page. */
+  noGuests?: boolean;
   /** Omitted: every audience, including an unspecified one. */
   audiences?: readonly Audience[];
   audienceLabels?: Partial<Record<Audience, NavLabelKey>>;
@@ -170,7 +172,7 @@ export const navEntries: readonly NavEntry[] = [
   // HC-18: referrals between linked churches (received by liaisons, sent by referral staff); only while synthetic referrals are on (never in production).
   { id: "referrals", area: "connect", group: "connect", mode: "operations", label: "referrals", icon: Waypoints, path: "/connect/referrals", match: under("/connect/referrals"), permission: "followup:work", feature: "churchReferrals" },
   // Book a meeting: every member keeps their own times; hidden unless the booking screens are open (never in production).
-  { id: "bookings", group: "workspace", mode: "operations", label: "bookings", icon: CalendarHeart, path: "/bookings", match: under("/bookings"), feature: "bookings", phoneRank: 1999 },
+  { id: "bookings", group: "workspace", mode: "operations", label: "bookings", icon: CalendarHeart, path: "/bookings", match: under("/bookings"), feature: "bookings", noGuests: true, phoneRank: 1999 },
   // C14: owners and admins; hidden unless the server reports Events enabled (never in production).
   { id: "events", group: "workspace", mode: "operations", label: "events", icon: CalendarCheck, path: "/events", match: under("/events"), permission: "communities:manage", feature: "events" },
   { id: "files", area: "office", group: "office", legacyGroup: "workspace", mode: "operations", label: "files", icon: Cloud, path: "/files", match: has("/files") },
@@ -265,7 +267,7 @@ export const navEntries: readonly NavEntry[] = [
 
 /** Whether a registry entry shows for this viewer (live, feature on, permitted, area and audience match): the menus' own rule, for pages that link to other entries. */
 export const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
-  entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.offWhen || !features.includes(entry.offWhen)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
+  entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.offWhen || !features.includes(entry.offWhen)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.noGuests || role === undefined || !["guest", "campaign_guest"].includes(parseRoleToken(role).role)) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
 const labelFor = (entry: NavEntry, audience: Audience | null | undefined) => (audience && entry.audienceLabels?.[audience]) || entry.label;
 /** `screen` (NavEntry): `phone` is the phone menu and the phone drawer (the sidebars' `keepTop` form); otherwise the desktop sidebar. */
 const onScreen = (entry: NavEntry, phone: boolean) => entry.screen === undefined || entry.screen === (phone ? "phone" : "desktop");
