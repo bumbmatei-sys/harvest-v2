@@ -173,8 +173,8 @@ test("public ministry page", async ({ page, browser }) => {
   // Signed out, the answer is kept through sign-in.
   await pub.goto(`/@${handle}/events/${slugs[0]}?answer=not-going`);
   await expect(pub.getByRole("link", { name: "Sign in to RSVP" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/@${handle}/events/${slugs[0]}?answer=not-going`)}`);
-  // A brand-new person, through the real sign-in: back on the event with the answer ready and nothing recorded (Skip), and back on the ministry's page (Continue).
-  const newcomer = async (open: (fresh: Page) => Promise<void>, profile: "Skip" | "Continue") => {
+  // A brand-new person, through the real sign-in: straight back on the event with the answer ready and nothing recorded, and straight back on the ministry's page.
+  const newcomer = async (open: (fresh: Page) => Promise<void>) => {
     const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     const fresh = await context.newPage(), email = `newcomer-${randomUUID()}@example.test`;
     await open(fresh);
@@ -187,25 +187,25 @@ test("public ministry page", async ({ page, browser }) => {
       return code.length;
     }).toBe(6);
     await fresh.getByLabel("Six-digit code").fill(code);
-    await expect(fresh.getByRole("heading", { name: "Tell us who you are" })).toBeVisible();
-    if (profile === "Continue") await fresh.getByRole("textbox").first().fill("Nora Newcomer");
-    await fresh.getByRole("button", { name: profile, exact: true }).click();
     return { context, fresh };
   };
   const answering = await newcomer(async (fresh) => {
     await fresh.goto(`/@${handle}/events/${slugs[0]}?answer=going`);
     await fresh.getByRole("link", { name: "Sign in to RSVP" }).click();
-  }, "Skip");
+  });
   const answers: string[] = [];
   answering.fresh.on("request", (sent) => { if (sent.method() === "POST" && sent.url().endsWith("/rsvp")) answers.push(sent.url()); });
   await answering.fresh.waitForURL(`**/@${handle}/events/${slugs[0]}?answer=going`);
   await expect(answering.fresh.getByText("Press Going to confirm.")).toBeVisible();
+  await answering.fresh.waitForLoadState("networkidle");
   expect(answers).toEqual([]);
+  await answering.fresh.getByRole("button", { name: "Going", exact: true }).click();
+  await expect(answering.fresh.getByText("You answered Going.")).toBeVisible();
   await answering.context.close();
   const following = await newcomer(async (fresh) => {
     await fresh.goto(`/@${handle}`);
     await fresh.getByRole("link", { name: "Follow", exact: true }).click();
-  }, "Continue");
+  });
   await following.fresh.waitForURL((url) => decodeURIComponent(url.pathname) === `/@${handle}`);
   await expect(following.fresh.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
   await following.context.close();

@@ -11,7 +11,7 @@ import { Camera, Check, ChevronLeft, ChevronRight, Church, Globe, UserRound } fr
 import { authClient } from "@/lib/auth-client";
 import { forgetOthersAfterSignIn } from "@/lib/offline-files";
 import { forgetBibleDataAfterSignIn } from "@/lib/bible/device-store";
-import { isSafeSignInReturn, signInDestination } from "@/lib/sign-in-destination";
+import { signInDestination } from "@/lib/sign-in-destination";
 import { browserTimeZone } from "@/lib/time-zone";
 import { personalHomePath, ministryHomePath } from "@/lib/ministry-landing";
 import { suggestHandle } from "@/lib/link-in-bio";
@@ -226,9 +226,6 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
         body: JSON.stringify(skip ? { action: "skip" } : { action: "save", name: name.trim(), cityRegion: city.trim() || null }) });
       if (!response.ok) { setError(t("profile.saveFailed")); return; }
       if (returnTo) { keepInTab(null); window.location.replace(returnTo); return; }
-      // A new person who came from a page (an event to answer, a ministry to follow) goes back to it, saved or skipped.
-      const asked = new URLSearchParams(window.location.search).get("next");
-      if (asked && isSafeSignInReturn(asked)) { keepInTab(null); window.location.replace(asked); return; }
       // A reload from here on must come back to these questions, so the address is the welcome's.
       if (work) { if (window.location.pathname !== "/welcome") window.history.replaceState(window.history.state, "", "/welcome"); go("type"); } else { keepInTab(null); window.location.replace(home); }
     } catch { setError(t("profile.saveFailed")); }
