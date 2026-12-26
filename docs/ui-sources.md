@@ -2302,3 +2302,7 @@ Built after the founder's drawings (docs/design/reference/booking: list, one, ki
 ## Video app marks (26 Dec 2026)
 
 Zoom and Google Meet on the meeting editor (`src/components/bookings/video-logo.tsx`): the two `path` strings and brand colours copied from Simple Icons, npm `simple-icons@16.38.1` (`npm pack` into a scratch directory; CC0-1.0), not installed. Each mark is its owner's trademark, used only to name the app. The multicolour Google Meet logo needs Google's own brand kit and is not used.
+
+## QR landing page editor in the builder's look (26 December 2026)
+
+No new kit item. `src/components/connect-admin/landing-editor.tsx` uses the shared builder pieces: `ScreenBar` (head, with the main buttons on a computer), `ScreenDock` and `builderMainButton` (the one main button on a phone), `builderFields` (soft filled fields) and `previewFrame` (the preview). Saving and publishing work as before.

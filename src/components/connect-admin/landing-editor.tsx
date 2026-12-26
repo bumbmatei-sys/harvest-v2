@@ -1,13 +1,14 @@
 "use client";
 import { discoverTypeOrder } from "@/lib/discover-taxonomy";
-import Link from "next/link";
 import { useId, useState } from "react";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
+import { builderFields, builderMainButton } from "@/components/builder/builder-phone";
+import { previewFrame } from "@/components/builder/preview-card";
+import { ScreenBar, ScreenDock } from "@/components/builder/screen-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -17,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { LandingContent } from "@/components/connect/landing-view";
 import { ResponseForm } from "@/components/connect/response-form";
 import { useRequest } from "@/hooks/use-request";
+import { cn } from "@/lib/utils";
 import { campaignLanding, starterResources } from "@/lib/connect-public";
 import { sameLandingDefinition, landingDefinition, type LandingCard, type LandingDefinition } from "@/lib/connect-landing";
 import type { IntakeManifest } from "@/lib/connect-intake";
@@ -28,7 +30,7 @@ import { newCommunity as makeCommunity } from "@/lib/new-community";
 export function LandingEditor({ initial, endpoint, backHref, manifest, communityPicker = false }: { initial: EditableLanding; endpoint: string; backHref: string; manifest: IntakeManifest | null;
   /** C20: offer the "Recommended community" choice (communities are switched on). */
   communityPicker?: boolean }) {
-  const t = useTranslations("LandingEditor"), links = useTranslations("ConnectLinks"), resources = useTranslations("Connect"), id = useId(), request = useRequest();
+  const t = useTranslations("LandingEditor"), resources = useTranslations("Connect"), id = useId(), request = useRequest();
   const [data, setData] = useState(initial), [heading, setHeading] = useState(initial.definition.heading), [welcome, setWelcome] = useState(initial.definition.message);
   const [cards, setCards] = useState(() => initial.definition.cards.map((card, index) => ({ id: `${id}-${index}`, card })));
   const [busy, setBusy] = useState<"save" | "publish" | null>(null), [error, setError] = useState(""), [notice, setNotice] = useState("");
@@ -67,25 +69,28 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
     const control = direction < 0 ? (target === 0 ? "down" : "up") : (target === next.length - 1 ? "up" : "down");
     requestAnimationFrame(() => document.getElementById(`${cardId}-${control}`)?.focus());
   }
-  return <div className="min-w-0 space-y-6">
-    <Button variant="link" asChild className="min-h-11 px-0 text-muted-foreground"><Link href={backHref}><ArrowLeft aria-hidden="true" />{links("title")}</Link></Button>
-    <div className="space-y-2"><h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1><p className="max-w-3xl text-muted-foreground">{t("description")}</p>
-      <p className="text-sm text-muted-foreground">{t(dirty ? "unsavedDraft" : !data.published ? "privateDraft" : data.published.revision === data.revision ? "publishedCurrent" : "unpublishedChanges")}</p>
-      {dirty && <Badge variant="secondary">{t("unsaved")}</Badge>}
-    </div>
+  const locked = Boolean(busy) || !data.permissions.edit || conflict;
+  const unpublishable = dirty || data.revision === 0 || data.published?.revision === data.revision;
+  const saveButton = (className: string) => <Button type="submit" form={`${id}-form`} disabled={locked || !dirty} className={className}>{t(busy === "save" ? "saving" : "save")}</Button>;
+  const publishButton = (className: string) => <Button type="button" className={className} disabled={locked || unpublishable} onClick={() => void persist(true)}>{t(busy === "publish" ? "publishing" : "publish")}</Button>;
+  return <div className="min-w-0 space-y-4 max-lg:pb-24" data-tablet-screen="editor">
+    <ScreenBar title={t("title")} note={dirty ? t("unsaved") : undefined} backHref={backHref}
+      action={<div className="flex shrink-0 items-center gap-2">{saveButton("min-h-11 rounded-full")}{data.permissions.publish && publishButton("min-h-11 rounded-full")}</div>} />
+    <p data-phone-keep="" className="text-center text-sm text-muted-foreground lg:text-start">{t(dirty ? "unsavedDraft" : !data.published ? "privateDraft" : data.published.revision === data.revision ? "publishedCurrent" : "unpublishedChanges")}</p>
+    {/* One main button on a phone: Save while there is something to save, then Publish. */}
+    <ScreenDock>{dirty || conflict || !data.permissions.publish || unpublishable ? saveButton(builderMainButton) : publishButton(builderMainButton)}</ScreenDock>
     {!data.permissions.edit && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {!data.permissions.publish && data.permissions.edit && <p data-phone-keep className="text-sm text-muted-foreground">{t("ownerOnly")}</p>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}{conflict && <Button variant="outline" className="mt-3 min-h-11 self-start" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
     <p role="status" aria-live="polite" className="text-sm">{notice}</p>
     <div className="grid min-w-0 gap-8 xl:grid-cols-2">
-      <form className="min-w-0" onSubmit={event => { event.preventDefault(); if (!busy && !conflict) void persist(false); }}>
-        <fieldset disabled={Boolean(busy) || !data.permissions.edit || conflict} className="min-w-0 space-y-6">
+      <form id={`${id}-form`} className={cn("min-w-0", builderFields)} onSubmit={event => { event.preventDefault(); if (!busy && !conflict) void persist(false); }}>
+        <fieldset disabled={locked} className="min-w-0 space-y-6">
           <FieldGroup>
             <Field><FieldLabel htmlFor={`${id}-heading`}>{t("heading")}</FieldLabel><Input id={`${id}-heading`} placeholder={t("headingPlaceholder")} value={heading} onChange={e => setHeading(e.target.value)} maxLength={120} className="min-h-11" aria-describedby={`${id}-heading-help`} /><FieldDescription id={`${id}-heading-help`}>{t("headingHelp")}</FieldDescription></Field>
             <Field><FieldLabel htmlFor={`${id}-message`}>{t("message")}</FieldLabel><Textarea id={`${id}-message`} placeholder={t("messagePlaceholder")} value={welcome} onChange={e => setWelcome(e.target.value)} maxLength={600} rows={5} aria-describedby={`${id}-message-help`} /><FieldDescription id={`${id}-message-help`}>{t("messageHelp")}</FieldDescription></Field>
           </FieldGroup>
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">{t("cards")}</h2><p className="text-sm text-muted-foreground">{t("cardCount", { count: cards.length })}</p></div>
-          <p className="text-sm text-muted-foreground">{t("cardsHelp")}</p>
           <ol className="space-y-4">{cards.map(({ id: cardId, card }, index) => <li key={cardId}><Card className="min-w-0">
             <CardHeader><CardTitle><h3>{t("cardLegend", { number: index + 1 })}</h3></CardTitle></CardHeader>
             <CardContent className="min-w-0 space-y-4">
@@ -118,14 +123,11 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
             <NameSheet open={newCommunity !== null} onOpenChange={(open) => !open && setNewCommunity(null)} title={t("newCommunity")} label={t("communityName")}
               initial={newCommunity ?? ""} submitLabel={t("createCommunity")} onSubmit={createCommunity} /></Field>}
           <p className="text-sm text-muted-foreground">{t("publicationHelp")}</p>
-          <div className="flex flex-wrap gap-3"><Button type="submit" disabled={!dirty} className="min-h-11">{t(busy === "save" ? "saving" : "save")}</Button>
-            {data.permissions.publish && <Button type="button" variant="outline" className="min-h-11" disabled={dirty || data.revision === 0 || data.published?.revision === data.revision} onClick={() => void persist(true)}>{t(busy === "publish" ? "publishing" : "publish")}</Button>}
-          </div>{dirty && <p className="text-sm text-muted-foreground">{t("saveFirst")}</p>}
         </fieldset>
       </form>
-      <section className="min-w-0 space-y-4" aria-label={t("preview")}>
-        <div className="space-y-2"><h2 className="text-lg font-semibold">{t("preview")}</h2><p className="text-sm text-muted-foreground">{t("previewHelp")}</p></div>
-        <div className="min-w-0 rounded-xl border bg-background p-4 sm:p-6">
+      <section className="min-w-0 space-y-4 xl:sticky xl:top-4 xl:self-start" aria-label={t("preview")}>
+        <h2 className="text-lg font-semibold">{t("preview")}</h2>
+        <div className={cn(previewFrame, "min-w-0 p-4 sm:p-6")}>
           <LandingContent landing={campaignLanding("en", data.title, definition, communityPicker && recommended?.live ? { slug: recommended.slug, name: recommended.name, tagline: recommended.tagline } : undefined)} responseHref={manifest ? "#response-form" : undefined} invitationAvailable={Boolean(manifest?.purposes.includes("account_communications"))} preview />
           {manifest && <ResponseForm manifest={manifest} endpoint="" preview />}
         </div>

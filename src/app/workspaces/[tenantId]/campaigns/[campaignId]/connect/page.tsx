@@ -35,7 +35,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ConnectLinksPage({ params }: { params: Promise<{ tenantId: string; campaignId: string }> }) {
   const landingT = await getTranslations("LandingEditor");
-  const intakeT = await getTranslations("Intake");
   const t = await getTranslations("ConnectLinks"), session = await pageSession(), { tenantId, campaignId } = await params;
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(campaignId).success) notFound();
   const data = await listConnectLinks(getDb(), session.user.id, tenantId, campaignId)
@@ -103,9 +102,9 @@ export default async function ConnectLinksPage({ params }: { params: Promise<{ t
         <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("description")}</p>
       </div>
-      <div className="flex flex-wrap gap-2">{permissions.publish && syntheticIntakeEnabled() && <Button asChild variant="outline" className="min-h-11"><Link href={`${root}/forms`}>{intakeT("settingsLink")}</Link></Button>}{data.permissions.manage && <CreateLinkDialog endpoint={api} formVersions={data.formVersions} canNewForm={permissions.publish} />}</div>
+      <div className="flex flex-wrap gap-2">{data.permissions.manage && <CreateLinkDialog endpoint={api} formVersions={data.formVersions} canNewForm={permissions.publish} />}</div>
     </div>
-    <Alert><Info aria-hidden="true" /><AlertDescription>{syntheticIntakeEnabled()?intakeT("adminNotice"):t("responsesNotice")}</AlertDescription></Alert>
+    {!syntheticIntakeEnabled() && <Alert><Info aria-hidden="true" /><AlertDescription>{t("responsesNotice")}</AlertDescription></Alert>}
     {!data.permissions.publish && <p className="text-sm text-muted-foreground">{t("viewerNote")}</p>}
     {active.length === 0 ? <Empty className="border border-solid bg-card py-16"><EmptyHeader><EmptyMedia variant="icon"><QrCode aria-hidden="true" /></EmptyMedia>
       <EmptyTitle><h2>{t("emptyTitle")}</h2></EmptyTitle><EmptyDescription>{t("emptyDescription")}</EmptyDescription></EmptyHeader></Empty>

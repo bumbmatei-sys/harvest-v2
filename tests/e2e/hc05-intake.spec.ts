@@ -17,7 +17,7 @@ for(const scheme of ["light","dark"] as const) {
   const campaign=await page.request.post(`/api/workspaces/${tenant}/campaigns`,{headers:{origin,"Idempotency-Key":randomUUID()},data:{name:"Synthetic request campaign",type:"conference"}});
   expect(campaign.status()).toBe(201);const campaignId=(await campaign.json()).id as string;
   const root=`/workspaces/${tenant}/campaigns/${campaignId}/connect`,api=`/api/workspaces/${tenant}/campaigns/${campaignId}/connect`;
-  await page.goto(root);await page.getByRole("link",{name:"Configure test form"}).click();
+  await page.goto(root);await expect(page.getByRole("link",{name:"Configure test form"})).toHaveCount(0);await page.goto(`${root}/forms`);
   await expect(page.getByRole("heading",{name:"Response form settings"})).toBeVisible();await expectFullWidthShell(page);
   await page.getByLabel("Internal form name",{exact:true}).fill("Synthetic field preset");
   await page.getByLabel("Synthetic notice text",{exact:true}).fill("Synthetic notice only. Select each purpose separately. Use the private receipt to withdraw or erase.");
