@@ -26,15 +26,19 @@ CREATE POLICY request_repeats_own ON public.request_repeats TO harvest_app
   WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '') AND tenant_id = coalesce(nullif(current_setting('app.tenant_id', true), '')::uuid, tenant_id));--> statement-breakpoint
 CREATE FUNCTION public.request_repeats_clear() RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  DELETE FROM public.request_repeats WHERE created_at < pg_catalog.now() - interval '1 day'
+  -- A limited batch, passing over rows another save is clearing: no save ever waits for the cleaning.
+  DELETE FROM public.request_repeats WHERE (tenant_id, user_id, key) IN (SELECT tenant_id, user_id, key FROM public.request_repeats
+    WHERE created_at < pg_catalog.now() - interval '1 day' ORDER BY created_at LIMIT 500 FOR UPDATE SKIP LOCKED)
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.request_repeats_clear() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.request_repeats_clear() TO harvest_app;--> statement-breakpoint
 SELECT public.account_guard_table('public.request_repeats', 'user_id');--> statement-breakpoint
 DO $$ DECLARE definition text; patched text;
 BEGIN
-  -- The clearing function runs as the owner, who must see the rows past row security.
-  EXECUTE format('CREATE POLICY request_repeats_clearing ON public.request_repeats TO %I USING (created_at < pg_catalog.now() - interval ''1 day'')', current_user);
+  -- The clearing function and account deletion run as the owner, who must see the rows past row security: the old ones, and the person's own of
+  -- any age (without the second half, deleting an account would silently leave the last day's keys).
+  EXECUTE format('CREATE POLICY request_repeats_clearing ON public.request_repeats TO %I USING (created_at < pg_catalog.now() - interval ''1 day''
+    OR user_id = nullif(current_setting(''app.user_id'', true), ''''))', current_user);
   definition := pg_catalog.pg_get_functiondef('public.account_delete(text)'::regprocedure);
   patched := pg_catalog.replace(definition, 'DELETE FROM public.personal_pins WHERE user_id = actor;', $s$DELETE FROM public.request_repeats WHERE user_id = actor;
   DELETE FROM public.personal_pins WHERE user_id = actor;$s$);

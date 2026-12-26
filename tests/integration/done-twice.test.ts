@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { createGivingRecurrence, listGivingRecurrences } from "../../src/server/giving-recurrences";
 import { withUser } from "../../src/server/tenancy";
+import { deleteMyAccount } from "../../src/server/account-deletion";
 import { testDatabase } from "../database";
 import { seedPeople } from "./social-layer-fixture";
 
@@ -53,4 +54,13 @@ it("lets a person with no ministry in scope keep their own key, and never read a
   expect(await seen(people.owner)).toMatchObject({ n: 0 });
   // Nobody writes a row in another person's name.
   await expect(withUser(fixture.db, people.owner, async (tx) => { await tx.execute(claim); })).rejects.toThrow();
+});
+
+it("empties a person's keys, those of the last day too, when the account is deleted", async () => {
+  const mine = async () => (await fixture.admin.query("select count(*)::int as n from request_repeats where user_id = $1", [people.admin])).rows[0].n as number;
+  await add(people.admin, gift, randomUUID());
+  expect(await mine()).toBeGreaterThan(0);
+  const now = new Date();
+  await deleteMyAccount(fixture.db, people.admin, now, { confirm: "DELETE" }, null, now);
+  expect(await mine()).toBe(0);
 });
