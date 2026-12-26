@@ -13,6 +13,7 @@ import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootClass, dockRowClass, dockSelectionClass, dockTabClass } from "./dock-look";
 import { useDockMotion } from "./dock-motion";
 import { AppIconArt, appIconId } from "./app-icon";
+import { TILE_MASK } from "./tile-shape";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
 import type { PhoneApp, PhoneTone } from "@/lib/phone-apps";
 
@@ -27,8 +28,8 @@ const toneBg: Record<PhoneTone, string> = {
 export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone"> & { id?: string }; className?: string }) {
   const Icon = app.icon;
   // An app has one icon wherever it is drawn; a row's own mark (no app id) stays the plain tile.
-  if (appIconId(app.id)) return <AppIconArt id={app.id!} tone={app.tone} className={cn("size-8", className)} />;
-  return <span aria-hidden="true" data-app-tile="" style={{ "--tile": `var(--hv-tile-${app.tone})` } as CSSProperties} className={cn("grid size-8 shrink-0 place-items-center text-[var(--hv-tile-fg)]", toneBg[app.tone], className)}><Icon className="size-[20px] stroke-[2.25] text-[var(--hv-tile-fg)]" /></span>;
+  if (appIconId(app.id)) return <AppIconArt id={app.id!} className={cn("size-8", className)} />;
+  return <span aria-hidden="true" data-app-tile="" style={{ "--tile": `var(--hv-tile-${app.tone})`, "--tile-shape": TILE_MASK } as CSSProperties} className={cn("grid size-8 shrink-0 place-items-center text-[var(--tile)]", toneBg[app.tone], className)}><Icon className="size-[20px] stroke-[2.25]" /></span>;
 }
 
 /** DRAWING ONLY: the Browser tile another branch adds, and Booking (today wrongly called More) under its own name. Removed before any merge. */
@@ -96,7 +97,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
           <ul data-app-grid="" aria-label={title} className="grid max-h-[58dvh] grid-cols-4 gap-x-0.5 gap-y-4 overflow-y-auto px-1 pt-2 pb-[13px]">
             {[...apps.filter((app) => !app.offGrid), ...(mode === "ministry" ? draftExtra : [])].map((app) => app.id === "more" ? { ...app, id: "booking", label: "booking", tone: "rose" as const } : app).map((app) => {
               const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
-              const slot = <span className={cn("relative grid size-[60px] place-items-center rounded-[17px]", selected && "outline-[2.5px] outline-offset-2 outline-[var(--hv-tab-active)]", on && "outline-[2.5px] outline-offset-2 outline-[var(--hv-blue)]")}>
+              const slot = <span className={cn("relative grid size-[60px] place-items-center rounded-[22px]", selected && "outline-[2.5px] outline-offset-2 outline-[var(--hv-tab-active)]", on && "outline-[2.5px] outline-offset-2 outline-[var(--hv-blue)]")}>
                 <AppTile app={app} className="size-[60px]" />
                 {on && <span aria-hidden="true" className="absolute -top-[6px] -right-[6px] grid size-5 place-items-center rounded-full border-2 border-[var(--hv-dock-open)] bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
               </span>;

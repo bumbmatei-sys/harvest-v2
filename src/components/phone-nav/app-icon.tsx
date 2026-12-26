@@ -1,62 +1,20 @@
 "use client";
 import { useId, type ReactNode } from "react";
-import type { PhoneTone } from "@/lib/phone-apps";
+import { TILE_PATH } from "./tile-shape";
 import { cn } from "@/lib/utils";
 
 /*
- * DRAWING FOR APPROVAL, not for merge: bigger phone-style app icons in two versions (founder, 26 Dec 2026). Our own drawings.
- * Version A: one white symbol on a soft vertical gradient. Version B: layered coloured objects on a light tile.
- * Both are in the page; `html[data-icon-draft="b"]` shows B (globals.css), so the pictures of both come from the same screens.
+ * DRAWING FOR APPROVAL, not for merge: bigger phone-style app icons (founder, 26 Dec 2026, version B): vivid layered objects on a tile that is
+ * near-black in dark mode and white in light mode. Our own drawings; every colour is a theme token (theme-registry.ts).
  */
 
-/** Continuous corners on a 60 by 60 tile. */
-const TILE = "M30 0C46.8 0 52.6 1.2 55.7 4.3 58.8 7.4 60 13.2 60 30s-1.2 22.6-4.3 25.7C52.6 58.8 46.8 60 30 60S7.4 58.8 4.3 55.7C1.2 52.6 0 46.8 0 30S1.2 7.4 4.3 4.3C7.4 1.2 13.2 0 30 0Z";
 const heart = (x: number, y: number, s: number) => `M${x} ${y + 9 * s}C${x - 4 * s} ${y + 6 * s} ${x - 11 * s} ${y + 2 * s} ${x - 11 * s} ${y - 3.5 * s}c0-${3.5 * s} ${2.7 * s}-${5.8 * s} ${5.8 * s}-${5.8 * s} ${2.3 * s} 0 ${4.2 * s} ${1.3 * s} ${5.2 * s} ${3.2 * s} ${s}-${1.9 * s} ${2.9 * s}-${3.2 * s} ${5.2 * s}-${3.2 * s} ${3.1 * s} 0 ${5.8 * s} ${2.3 * s} ${5.8 * s} ${5.8 * s} 0 ${5.5 * s}-${7 * s} ${9.5 * s}-${11 * s} ${12.5 * s}Z`;
 const round = (d: string, stroke: string, width: number) => <path d={d} fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />;
 const box = (x: number, y: number, w: number, h: number, r: number, fill: string) => <rect x={x} y={y} width={w} height={h} rx={r} fill={fill} />;
 const dot = (x: number, y: number, r: number, fill: string) => <circle cx={x} cy={y} r={r} fill={fill} />;
 const person = (x: number, y: number, s: number, fill: string) => <>{dot(x, y, 6.5 * s, fill)}<path d={`M${x - 11 * s} ${y + 19 * s}c0-${7 * s} ${4.5 * s}-${10.5 * s} ${11 * s}-${10.5 * s}s${11 * s} ${3.5 * s} ${11 * s} ${10.5 * s}c0 ${1.2 * s}-${s} ${2 * s}-${2 * s} ${2 * s}h-${18 * s}c-${s} 0-${2 * s}-${.8 * s}-${2 * s}-${2 * s}Z`} fill={fill} /></>;
 
-/** A's symbols: `w` is the white symbol, `k` the tile's colour for the cuts in it. */
-type Solid = (w: string, k: string) => ReactNode;
-const solid: Record<string, Solid> = {
-  people: (w) => <>{person(23, 21, 1.05, w)}<g opacity=".8">{person(43, 25, .82, w)}</g></>,
-  projects: (w, k) => <>{box(11, 13, 38, 34, 7, w)}{box(17, 19, 7, 22, 3, k)}{box(26.5, 19, 7, 14, 3, k)}{box(36, 19, 7, 18, 3, k)}</>,
-  tasks: (w, k) => <>{dot(30, 30, 20, w)}{round("M20.5 30.5l6.5 6.5 13-13.500", k, 5.5)}</>,
-  calendar: (w, k) => <>{box(11, 13, 38, 36, 8, w)}{box(17, 8, 5, 11, 2.500, w)}{box(38, 8, 5, 11, 2.500, w)}<path d="M11 23h38" stroke={k} strokeWidth="3" />{[20, 30, 40].map((x) => <g key={x}>{dot(x, 31.500, 3, k)}{dot(x, 40.500, 3, k)}</g>)}</>,
-  finance: (w, k) => <>{box(10, 16, 40, 30, 8, w)}{round("M15 16l24-6c3-.700 5 1 5 4v2", w, 4)}{box(34, 25, 18, 12, 6, k)}{dot(40.500, 31, 2.800, w)}</>,
-  giving: (w) => <path d={heart(30, 27, 1.75)} fill={w} />,
-  social: (w, k) => <><path d="M11 26c0-3 2-5 5-5h7l19-10c3-1.500 6 .500 6 4v28c0 3.500-3 5.500-6 4l-19-10h-7c-3 0-5-2-5-5Z" fill={w} />{box(18, 37, 8, 14, 4, w)}<path d="M24 22v15" stroke={k} strokeWidth="2.500" /></>,
-  newsletter: (w, k) => <>{box(9, 14, 42, 32, 7, w)}{round("M13 20l17 13 17-13", k, 4)}</>,
-  forms: (w, k) => <>{box(13, 11, 34, 40, 7, w)}{box(22, 7, 16, 10, 4, w)}{box(24, 10.500, 12, 3, 1.500, k)}{[25, 34, 43].map((y) => <g key={y}>{dot(21, y, 2.800, k)}{box(27, y - 2, 13, 4, 2, k)}</g>)}</>,
-  communities: (w) => <>{person(30, 17, 1, w)}<g opacity=".8">{person(14, 28, .72, w)}{person(46, 28, .72, w)}</g></>,
-  courses: (w) => <><path d="M30 12L54 23 30 34 6 23Z" fill={w} strokeLinejoin="round" stroke={w} strokeWidth="3" /><path d="M16 33.500v9c0 3 6.500 6 14 6s14-3 14-6v-9L30 40Z" fill={w} />{round("M51 24.500v13", w, 3.500)}{dot(51, 41, 3.500, w)}</>,
-  store: (w, k) => <><path d="M13 20h34l3 26c.300 3-2 5-5 5H15c-3 0-5.300-2-5-5Z" fill={w} />{round("M22 23v-6c0-4.500 3.500-8 8-8s8 3.500 8 8v6", w, 4)}{dot(22, 27, 2.600, k)}{dot(38, 27, 2.600, k)}</>,
-  events: (w, k) => <><path d="M9 20c0-3 2-5 5-5h32c3 0 5 2 5 5v5c-3 .500-5 2.500-5 5s2 4.500 5 5v5c0 3-2 5-5 5H14c-3 0-5-2-5-5v-5c3-.500 5-2.500 5-5s-2-4.500-5-5Z" fill={w} /><path d="M30 21.500l2.500 5.200 5.700.800-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.800Z" fill={k} /></>,
-  docs: (w, k) => <><path d="M15 14c0-3.500 2.500-6 6-6h13l12 12v26c0 3.500-2.500 6-6 6H21c-3.500 0-6-2.500-6-6Z" fill={w} /><path d="M34 8v8c0 2.500 1.500 4 4 4h8Z" fill={k} opacity=".45" />{[28, 35.500].map((y) => <g key={y}>{box(21, y, 19, 4, 2, k)}</g>)}{box(21, 43, 12, 4, 2, k)}</>,
-  files: (w, k) => <><path d="M9 17c0-3.500 2.500-6 6-6h9l6 6h15c3.500 0 6 2.500 6 6v20c0 3.500-2.500 6-6 6H15c-3.500 0-6-2.500-6-6Z" fill={w} /><path d="M9 24h42" stroke={k} strokeWidth="3" /></>,
-  website: (w, k) => <>{dot(30, 30, 21, w)}<g fill="none" stroke={k} strokeWidth="3"><ellipse cx="30" cy="30" rx="9.500" ry="21" /><path d="M10 23h40M10 37h40" /></g></>,
-  reports: (w) => <>{box(11, 30, 10, 20, 4, w)}{box(25, 10, 10, 40, 4, w)}{box(39, 21, 10, 29, 4, w)}</>,
-  browser: (w, k) => <>{dot(30, 30, 21, w)}<path d="M41 19L34.500 34.500 19 41l6.500-15.500Z" fill={k} />{dot(30, 30, 3, w)}</>,
-  booking: (w, k) => <>{dot(30, 30, 21, w)}{round("M30 18v12.500l8.500 6", k, 5)}</>,
-  inbox: (w, k) => <>{box(10, 11, 40, 38, 9, w)}<path d="M10 32h11c1.500 0 2 .800 2.500 2.300.800 2.500 3 4.200 6.500 4.200s5.700-1.700 6.500-4.200c.500-1.500 1-2.300 2.500-2.300h11" fill="none" stroke={k} strokeWidth="3.500" /></>,
-  bible: (w, k) => <><path d="M12 14c0-3.500 2.500-6 6-6h27c2 0 3 1 3 3v35c0 2-1 3-3 3v4c1.200 0 2 .800 2 2H18c-3.500 0-6-2.500-6-6Z" fill={w} />{box(18, 44, 26, 5, 2.500, k)}{round("M30 16v18M23 22.500h14", k, 4.500)}</>,
-  library: (w, k) => <>{box(10, 12, 10, 37, 3, w)}{box(23, 9, 10, 40, 3, w)}<path d="M36.500 15.500l8-2c2-.500 3.500.500 4 2.500l7 29c.500 2-.500 3.500-2.500 4l-5.500 1.400c-2 .500-3.500-.500-4-2.500l-7-29c-.500-1.700 0-3 0-3.400Z" fill={w} />{[19, 39].map((y) => <g key={y}>{box(10, y, 10, 3, 0, k)}{box(23, y, 10, 3, 0, k)}</g>)}</>,
-  notes: (w, k) => <>{box(12, 10, 36, 40, 8, w)}{[21, 29, 37].map((y) => <g key={y}>{box(19, y, y === 37 ? 12 : 22, 4, 2, k)}</g>)}</>,
-  saved: (w) => <path d="M17 13c0-3 2-5 5-5h16c3 0 5 2 5 5v35c0 2.800-2.500 4-4.700 2.400L30 44l-8.300 6.400C19.500 52 17 50.800 17 48Z" fill={w} />,
-  prayer: (w, k) => <><path d="M28.800 10c-1.800 0-3.200 1.200-3.800 3L17 34l-6 6.500 10.500 10 8-8.500c1-1 1.300-2.200 1.300-3.500V11.500c0-1-.900-1.500-2-1.500ZM31.200 10c1.800 0 3.200 1.200 3.800 3l8 21 6 6.500-10.500 10-8-8.500c-1-1-1.300-2.200-1.300-3.500Z" fill={w} /><path d="M30 13v26" stroke={k} strokeWidth="2" /></>,
-  churches: (w, k) => <>{round("M30 7v12M24.500 12h11", w, 4)}<path d="M30 17l14 11v22H16V28Z" fill={w} /><path d="M16 34L8 40v10h8ZM44 34l8 6v10h-8Z" fill={w} /><path d="M24.500 50v-9c0-3.500 2.500-6 5.500-6s5.500 2.500 5.500 6v9Z" fill={k} />{dot(30, 28, 3, k)}</>,
-  settings: (w, k) => <><g fill={w}>{[0, 45, 90, 135].map((a) => <rect key={a} x="25.500" y="7" width="9" height="46" rx="3.500" transform={`rotate(${a} 30 30)`} />)}{dot(30, 30, 16.500, w)}</g>{dot(30, 30, 7.500, k)}</>,
-  serving: (w) => <><path d={heart(30, 20, 1.1)} fill={w} />{round("M11 39h8c5 0 7 3 12 3h6c4 0 4 5.500 0 5.500h-10M37 46l8-5c4-2.500 7.500 2 4 5l-9 6.500c-2 1.500-4 2-7 2H19l-8 .500", w, 4.500)}</>,
-  readingPlans: (w, k) => <><path d="M30 17c-5-4-12-5-19-3v32c7-2 14-1 19 3 5-4 12-5 19-3V14c-7-2-14-1-19 3Z" fill={w} /><path d="M30 19v28" stroke={k} strokeWidth="2.500" />{round("M35.500 29l3.500 3.500 6-7", k, 4)}</>,
-  discover: (w, k) => <>{dot(30, 30, 21, w)}<path d="M30 16l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill={k} /></>,
-  connect: (w) => <><path d="M9 17c0-4 3-7 7-7h17c4 0 7 3 7 7v9c0 4-3 7-7 7H23l-9 7v-8c-3-.500-5-3-5-6Z" fill={w} /><path d="M44 24c4 .500 7 3 7 7v7c0 3-2 5.500-5 6v7l-9-6H27c-2 0-4-1-5-2.500h13c5.500 0 9-4 9-9.500Z" fill={w} opacity=".8" /></>,
-  activity: (w) => round("M9 33h9l6-18 11 32 6-14h10", w, 5.500),
-  reminder: (w) => <><path d="M30 8c-9 0-14 7-14 16v9l-5 8c-1 2 0 3.500 2.500 3.500h33c2.500 0 3.500-1.500 2.500-3.500l-5-8v-9c0-9-5-16-14-16Z" fill={w} />{box(23, 47.500, 14, 6, 3, w)}</>,
-  more: (w) => <>{[18, 34].flatMap((x) => [18, 34].map((y) => <g key={`${x}-${y}`}>{box(x - 6, y - 6, 14, 14, 4.500, w)}</g>))}</>,
-};
-
-/** B's drawings on the light tile: `m` the app's colour, `d` a deeper one, `l` a pale one. */
+/** The drawings: `m` the app's colour, `d` and `l` its two companions (all vivid). */
 type Layered = (m: string, d: string, l: string) => ReactNode;
 const W = "#fff";
 const sheet = (x: number, y: number, w: number, h: number, edge: string) => <rect x={x} y={y} width={w} height={h} rx="4" fill={W} stroke={edge} strokeWidth="1.500" />;
@@ -64,7 +22,7 @@ const layered: Record<string, Layered> = {
   people: (m, d, l) => <>{person(40, 20, .95, l)}{person(24, 21, 1.15, m)}</>,
   projects: (m, d, l) => <>{box(8, 11, 44, 38, 7, l)}{box(12, 16, 11, 27, 3.500, d)}{box(25, 16, 11, 18, 3.500, m)}{box(38, 16, 10, 23, 3.500, W)}</>,
   tasks: (m, d, l) => <>{box(10, 10, 34, 40, 6, l)}{[19, 29, 39].map((y) => <g key={y}>{box(22, y - 2, 16, 4, 2, W)}{dot(16.500, y, 3, W)}</g>)}{dot(42, 41, 12, m)}{round("M36.500 41l4 4 7-8", W, 4)}</>,
-  calendar: (m) => <><path d="M0 19V30C0 13.200 1.200 7.400 4.300 4.300 7.400 1.200 13.200 0 30 0s22.600 1.200 25.700 4.300C58.800 7.400 60 13.200 60 30V19Z" fill={m} />{box(14, 7, 5, 6, 2.500, W)}{box(41, 7, 5, 6, 2.500, W)}<text x="30" y="48" textAnchor="middle" fontSize="28" fontWeight="600" fill="#1c1d22" suppressHydrationWarning>{new Date().getDate()}</text></>,
+  calendar: () => <><text x="30" y="17" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--hv-icon-red)" suppressHydrationWarning>{new Date().toLocaleDateString("en", { weekday: "short" }).toUpperCase()}</text><text x="30" y="49" textAnchor="middle" fontSize="34" fontWeight="500" fill="var(--hv-icon-ink)" suppressHydrationWarning>{new Date().getDate()}</text></>,
   finance: (m, d, l) => <>{sheet(17, 9, 27, 24, m)}{box(22, 14, 16, 3.500, 1.700, l)}{box(8, 20, 44, 31, 8, m)}{box(34, 29, 19, 13, 6.500, d)}{dot(41, 35.500, 3, W)}</>,
   giving: (m, d, l) => <><path d={heart(36, 21, 1.15)} fill={l} /><path d={heart(26, 30, 1.6)} fill={m} />{round("M15 25c.500-3 2.500-4.800 5-5", W, 2.500)}</>,
   social: (m, d, l) => <><path d="M10 25c0-3 2-4 4-4h8l18-10c2.500-1 5 0 5 3v28c0 3-2.500 4-5 3L22 35h-8c-2 0-4-1-4-4Z" fill={m} />{box(16, 34, 9, 16, 4, d)}{box(40, 9, 8, 38, 4, l)}{round("M51 22c2 1.500 2 10 0 12", d, 3)}</>,
@@ -98,18 +56,6 @@ const layered: Record<string, Layered> = {
 };
 
 /** Kinds of thing (the + menu) whose symbol would be lost under their app's. */
-const badge = (k: string, x = 42, y = 41) => <>{dot(x, y, 10.500, k)}{dot(x, y, 8, "#fff")}{round(`M${x} ${y - 4}v8M${x - 4} ${y}h8`, k, 3)}</>;
-Object.assign(solid, {
-  gift: (w, k) => <>{box(10, 20, 40, 11, 4, w)}{box(13, 33, 34, 18, 5, w)}{box(27, 20, 6, 31, 0, k)}<path d="M30 20c-3-9-13-12-14-5-.700 4 3 5 7 5ZM30 20c3-9 13-12 14-5 .700 4-3 5-7 5Z" fill={w} /></>,
-  personAdd: (w, k) => <>{person(25, 19, 1.35, w)}{badge(k)}</>,
-  expense: (w, k) => <><path d="M15 12c0-3 2-5 5-5h20c3 0 5 2 5 5v40l-5-4-5 4-5-4-5 4-5-4-5 4Z" fill={w} />{[18, 26, 34].map((y) => <g key={y}>{box(21, y, y === 34 ? 11 : 18, 4, 2, k)}</g>)}</>,
-  followUp: (w) => <>{round("M46 36c-2.500 8-10.500 13-19 11-9-2-14.500-11-12.500-20s11-14.500 20-12.500c4 1 7 3 9.500 6", w, 6.500)}<path d="M50 12v17H33Z" fill={w} stroke={w} strokeWidth="2" strokeLinejoin="round" /></>,
-  invite: (w, k) => <>{box(8, 14, 40, 30, 7, w)}{round("M12 20l16 12 16-12", k, 4)}{badge(k, 43, 42)}</>,
-  qr: (w, k) => <>{[[11, 11], [33, 11], [11, 33]].map(([x, y]) => <g key={`${x}-${y}`}>{box(x, y, 16, 16, 4, w)}{box(x + 5, y + 5, 6, 6, 1.500, k)}</g>)}{box(33, 33, 7, 7, 2, w)}{box(42, 33, 7, 7, 2, w)}{box(33, 42, 7, 7, 2, w)}{box(42, 42, 7, 7, 2, w)}</>,
-  upload: (w) => <><path d="M30 8l15 16h-9v15c0 1.500-1 2.500-2.500 2.500h-7c-1.500 0-2.500-1-2.500-2.500V24h-9Z" fill={w} />{round("M12 39v7c0 3 2 5 5 5h26c3 0 5-2 5-5v-7", w, 5)}</>,
-  organization: (w, k) => <>{box(13, 9, 24, 42, 4, w)}{box(39, 24, 11, 27, 3, w)}{[16, 25, 34].map((y) => <g key={y}>{box(18, y, 5, 5, 1.500, k)}{box(27, y, 5, 5, 1.500, k)}</g>)}{box(21, 42, 8, 9, 1.500, k)}</>,
-  pipeline: (w) => <>{box(8, 12, 44, 10, 5, w)}{box(14, 25, 32, 10, 5, w)}{box(21, 38, 18, 10, 5, w)}</>,
-} satisfies Record<string, Solid>);
 const plus = (m: string, x = 42, y = 42) => <>{dot(x, y, 11, m)}{round(`M${x} ${y - 5}v10M${x - 5} ${y}h10`, W, 3.500)}</>;
 Object.assign(layered, {
   gift: (m, d, l) => <>{box(13, 31, 34, 21, 5, m)}{box(10, 20, 40, 11, 4, d)}{box(27, 20, 6, 32, 0, W)}<path d="M30 20c-3-9-13-12-14-5-.700 4 3 5 7 5ZM30 20c3-9 13-12 14-5 .700 4-3 5-7 5Z" fill={l} stroke={d} strokeWidth="2" /></>,
@@ -127,18 +73,33 @@ const alias: Record<string, string> = {
   learning: "courses", task: "tasks", note: "docs", document: "docs", personalNote: "notes", message: "inbox", newMessage: "inbox", personalReminder: "reminder",
   person: "personAdd", campaign: "projects", event: "calendar", fundraiser: "giving", form: "forms",
 };
-export const appIconId = (id: string | undefined) => { const key = id && (alias[id] ?? id); return key && solid[key] ? key : null; };
+export const appIconId = (id: string | undefined) => { const key = id && (alias[id] ?? id); return key && layered[key] ? key : null; };
+
+/** Each icon's colour and two companions (theme tokens `--hv-icon-*`); chosen so that no two neighbours in the grid share one. */
+type Hue = "blue" | "green" | "orange" | "red" | "pink" | "purple" | "indigo" | "teal" | "yellow" | "gray";
+const companions: Record<Hue, [Hue, Hue]> = {
+  blue: ["indigo", "teal"], green: ["teal", "yellow"], orange: ["red", "yellow"], red: ["pink", "orange"], pink: ["red", "orange"],
+  purple: ["indigo", "pink"], indigo: ["blue", "teal"], teal: ["blue", "green"], yellow: ["orange", "blue"], gray: ["gray", "gray"],
+};
+const hues: Record<string, Hue> = {
+  people: "blue", projects: "yellow", tasks: "purple", calendar: "red", finance: "green", giving: "pink", social: "orange", newsletter: "blue", forms: "red",
+  communities: "green", courses: "indigo", readingPlans: "orange", store: "purple", events: "red", docs: "orange", files: "blue", website: "green", reports: "purple",
+  booking: "red", browser: "teal", inbox: "teal", bible: "yellow", library: "indigo", notes: "yellow", saved: "purple", prayer: "pink", churches: "teal", settings: "gray",
+  serving: "red", discover: "blue", connect: "teal", activity: "orange", reminder: "purple", more: "gray",
+  personAdd: "blue", gift: "green", expense: "green", followUp: "purple", invite: "blue", qr: "red", upload: "blue", organization: "blue", pipeline: "blue",
+};
 
 /** One app's icon: the same drawing wherever the app is shown, at any size. */
-export function AppIconArt({ id, tone, className }: { id: string; tone: PhoneTone; className?: string }) {
+export function AppIconArt({ id, className }: { id: string; className?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, ""), key = appIconId(id)!;
-  const t = `var(--hv-tile-${tone})`, mix = (part: number, other: string) => `color-mix(in srgb, ${t} ${part}%, ${other})`;
+  const hue = hues[key] ?? "gray", [second, third] = companions[hue];
+  const color = (name: Hue) => `var(--hv-icon-${name})`;
   return <svg aria-hidden="true" data-app-icon={key} viewBox="0 0 60 60" className={cn("shrink-0", className)}>
-    <defs>
-      <linearGradient id={`${uid}a`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: mix(94, "black") }} /><stop offset="1" style={{ stopColor: mix(72, "black") }} /></linearGradient>
-      <linearGradient id={`${uid}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#eceef3" /></linearGradient>
-    </defs>
-    <g data-icon-version="a"><path d={TILE} fill={`url(#${uid}a)`} />{solid[key]("#fff", mix(84, "black"))}</g>
-    <g data-icon-version="b"><path d={TILE} fill={`url(#${uid}b)`} stroke="rgba(0,0,0,.08)" strokeWidth="1" />{layered[key](mix(88, "black"), mix(64, "black"), mix(34, "white"))}</g>
+    <defs><clipPath id={`${uid}c`}><path d={TILE_PATH} /></clipPath>
+      <linearGradient id={`${uid}t`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: "var(--hv-icon-tile-top)" }} /><stop offset="1" style={{ stopColor: "var(--hv-icon-tile-bottom)" }} /></linearGradient></defs>
+    <path d={TILE_PATH} fill={`url(#${uid}t)`} />
+    {/* The rim is drawn inside the shape: half of a 2px line. */}
+    <path d={TILE_PATH} fill="none" stroke="var(--hv-icon-rim)" strokeWidth="2" clipPath={`url(#${uid}c)`} />
+    <g transform="translate(30 30) scale(.93) translate(-30 -30)">{layered[key](color(hue), color(second), color(third))}</g>
   </svg>;
 }

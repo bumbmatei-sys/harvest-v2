@@ -173,7 +173,7 @@ export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; scr
     rows("cancelled", putBack),
     rows("ownership", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, leading: <AppTile app={{ icon: ArrowLeftRight, tone: "orange" }} />, label: t("transferOwnership"), chevron: true, onSelect: () => onOpen("members/ownership") }], t("ownershipGroup")),
     rows("before", [{ id: "export-data", kind: "open", icon: Download, leading: <AppTile app={{ icon: Download, tone: "blue" }} />, label: t("exportData"), chevron: true, onSelect: () => onOpen("data") }], t("beforeDeleting")),
-    rows("danger-zone", [{ id: "close-ministry", kind: "open", icon: Trash2, leading: <AppTile app={{ icon: Trash2, tone: "rose" }} className="bg-danger-fill [&_svg]:text-danger-fill-foreground" />, label: t("closeMinistry"), detail: t("closeMinistryDetail"), destructive: true, chevron: true, onSelect: () => onOpen("data/close") }], t("dangerZone")),
+    rows("danger-zone", [{ id: "close-ministry", kind: "open", icon: Trash2, leading: <AppTile app={{ icon: Trash2, tone: "rose" }} />, label: t("closeMinistry"), detail: t("closeMinistryDetail"), destructive: true, chevron: true, onSelect: () => onOpen("data/close") }], t("dangerZone")),
   ]} /></div>;
   return <div className="max-w-xl"><SettingsList groups={[
     // The export routes answer with a CSV file (Content-Disposition), so a download link click saves it and leaves this page where it is.
