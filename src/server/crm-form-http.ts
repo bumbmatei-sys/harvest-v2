@@ -6,6 +6,7 @@ import { crmFormManifest, resolveCrmForm, submitCrmForm, type CrmFormCharge } fr
 import { crmFormVisitorKey } from "./crm-form-visitor";
 import { errorResponse, verifyOrigin } from "./http";
 import { readBoundedJson } from "./request-json";
+import { intakeClosed, openedAt, openedHeader, openingMark } from "./plan-intake";
 import { newsletterFormCountsClicks } from "./newsletter-clicks";
 import { signupTexts } from "../lib/newsletter-signup";
 import { workerSettings } from "./worker-settings";
@@ -47,8 +48,12 @@ async function handleCrmForm(request: Request, context: CrmFormContext, submit: 
     if ("limited" in form) {
       return Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "60" } });
     }
+    // Free plan (0419): said before anyone types, and to an answer sent afterwards, which is not kept.
+    // A page shown while it was open carries a signed mark and may still send for two hours.
+    const mark = request.headers.get(openedHeader), opened = openedAt(key, "form", slug, mark);
+    if (await intakeClosed(db, "form", slug, opened)) return Response.json({ error: "closed" }, { status: 404 });
     if (!submit) {
-      const manifest = { ...crmFormManifest(form, slug, key), ministry: await crmFormMinistry(db, slug) };
+      const manifest = { ...crmFormManifest(form, slug, key), ministry: await crmFormMinistry(db, slug), opened: opened ? mark! : openingMark(key, "form", slug) };
       if (!manifest.newsletter) return Response.json(manifest);
       // A newsletter sign-up page shows the wording that applies now: newsletter-consent-v2, which adds the clicks line to the consent statement,
       // while the ministry counts link clicks, and the form's frozen wording otherwise. The submission must name the wording it showed.

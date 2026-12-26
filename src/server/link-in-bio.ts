@@ -1,3 +1,4 @@
+import { intakeClosed, markPublicIntake } from "./plan-intake";
 import { latestBlogPosts, publicBioArticles } from "./blog";
 import { publicEventArt } from "./public-event-cover";
 import { publicMinistryEvents } from "./public-events";
@@ -553,6 +554,7 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
   if (!parsed.success) return null;
   const { definition } = { definition: parsed.data };
   const messages = bioMessagesKey(env) !== null;
+  const paused = messages && definition.blocks.some((block) => block.type === "message" && !block.hidden) && await intakeClosed(db, "bio", handle, null, env);
   const giving = definition.blocks.some((block) => block.type === "giving" && !block.hidden) ? await bioGivingMethods(db, handle, env) : [];
   // Listed events that are not over, read now; a chosen one that ended or was taken off the page leaves by itself.
   const wantsEvents = definition.blocks.some((block) => block.type === "events" && !block.hidden);
@@ -590,7 +592,7 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
       case "event": return [{ type: "event", id: block.id, title: block.title, when: block.when, url: block.url }];
       case "community": { const card = row.result!.communities[block.communityId]; return card ? [{ type: "community", id: block.id, name: card.name, tagline: card.tagline, slug: card.slug, ...communityFacts.get(card.slug) }] : []; }
       case "newsletter": return row.result!.signups.includes(block.slug) ? [{ type: "newsletter", id: block.id, slug: block.slug }] : [];
-      case "message": return messages ? [{ type: "message", id: block.id, title: block.title }] : [];
+      case "message": return messages ? [{ type: "message", id: block.id, title: block.title, ...(paused ? { paused } : {}) }] : [];
       case "giving": { const methods = shownGiving(giving, block.off); return methods.length ? [{ type: "giving", id: block.id, title: block.title, look: block.look, methods }] : []; }
       case "catalog": case "files": {
         if (block.type === "catalog" && block.mode) {
@@ -722,6 +724,7 @@ export async function submitBioMessage(db: Database, handle: string, raw: unknow
   const requestHash = createHmac("sha256", key).update(JSON.stringify(["bio-message", proof.receipt, input.name, input.email.toLowerCase(), input.message])).digest("hex");
   // A new person's address is stored only as the envelope sealed here; matching runs on fingerprints.
   return db.transaction(async tx => {
+    await markPublicIntake(tx);
     await installSealedIdentifiers(tx, { email: input.email });
     const { rows: [row] } = await tx.execute<{ result: MessageOutcome }>(sql`
       select public.bio_submit_message(${handle}, ${proof.receipt}::uuid, ${proof.expiresAt}::timestamptz, ${input.name}, ${input.email}, ${input.message}, ${requestHash}, ${visitor}) as result`);
