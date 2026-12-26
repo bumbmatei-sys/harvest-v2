@@ -57,17 +57,25 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
+async function database(statement: string, id: string) {
+  const admin = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8")).trim() });
+  await admin.connect();
+  await admin.query(statement, [id]).finally(() => admin.end());
+}
+
 test("with a community, profile visibility and who can message open the community's own screens", async ({ page }) => {
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const slug = `privacy-${Date.now().toString(36)}`;
   const community = await (await page.request.post(`/api/workspaces/${tenant}/communities`, { headers, data: { name: "Neighbours", slug } })).json() as { id: string };
-  const admin = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8")).trim() });
-  await admin.connect();
-  await admin.query("update communities set status = 'published', visibility = 'listed', allow_open = true where id = $1", [community.id]).finally(() => admin.end());
+  await database("update communities set status = 'published', visibility = 'listed', allow_open = true where id = $1", community.id);
   expect((await page.request.post(`/api/communities/${slug}/join`, { headers, data: { rulesVersion: 0, adult: true } })).ok()).toBe(true);
   await open(page, tenant, "privacy");
-  await expect(content(page).getByRole("link", { name: "Who can message you" })).toHaveAttribute("href", new RegExp(`^/communities/${slug}/members/`));
+  // Without member messages there is nothing to choose; with them the row opens the member page's Settings, where the switch is.
+  await expect(content(page).locator('[data-settings-row="soon-whoMessages"]')).toContainText("Coming soon");
+  await database("update communities set dm_policy = 'members', chat_enabled = true where id = $1", community.id);
+  await page.reload();
+  await expect(content(page).getByRole("link", { name: "Who can message you" })).toHaveAttribute("href", new RegExp(`^/communities/${slug}/members/[^?]+\\?tab=settings$`));
   await content(page).getByRole("button", { name: "Personal profile visibility" }).click();
   await expect(page).toHaveURL(/settings=profile(%2F|\/)communities/);
   await expect(content(page).getByRole("group", { name: "Who can see your profile" })).toBeVisible();

@@ -37,10 +37,10 @@ const rows = (id: string, list: SettingsListRow[], label?: string): SettingsList
  * A choice made per community, on the person's own member page there (email frequency, who can message them). One community: the row opens that page;
  * several: it asks which one; none: there is nothing to choose yet, so it says "Coming soon".
  */
-function useMemberPageRow(shell: SettingsShell, soonId: string, id: string, icon: typeof Mail, label: string) {
+function useMemberPageRow(shell: SettingsShell, soonId: string, id: string, icon: typeof Mail, label: string, offers: (community: { memberMessages?: boolean }) => boolean = () => true) {
   const soon = useSoonRows(), app = useTranslations("ComponentsAppShell"), phone = useMediaQuery(phoneSettingsQuery);
-  const { communities = [], userId } = shell.settings, [choosing, setChoosing] = useState(false);
-  const choices: SettingsListRow[] = userId ? communities.map((community) => ({ id: `${id}-${community.slug}`, kind: "link", icon: UsersRound, label: community.name, href: `/communities/${encodeURIComponent(community.slug)}/members/${encodeURIComponent(userId)}` })) : [];
+  const { communities: joined = [], userId } = shell.settings, communities = joined.filter(offers), [choosing, setChoosing] = useState(false);
+  const choices: SettingsListRow[] = userId ? communities.map((community) => ({ id: `${id}-${community.slug}`, kind: "link", icon: UsersRound, label: community.name, href: `/communities/${encodeURIComponent(community.slug)}/members/${encodeURIComponent(userId)}?tab=settings` })) : [];
   const list_: SettingsListRow[] = choices.length === 0 ? soon(icon, [soonId])
     : choices.length === 1 ? [{ ...choices[0], id, icon, label, detail: communities[0].name }]
       : [{ id, kind: "open", icon, label, onSelect: () => setChoosing(true) }];
@@ -70,7 +70,7 @@ export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
 export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog.panels"), list = useTranslations("SettingsDialog.screens"), soon = useSoonRows();
   const soonLabel = useTranslations("SettingsDialog.soonRows");
-  const whoMessages = useMemberPageRow(shell, "whoMessages", "who-messages", MessageCircle, soonLabel("whoMessages"));
+  const whoMessages = useMemberPageRow(shell, "whoMessages", "who-messages", MessageCircle, soonLabel("whoMessages"), (community) => community.memberMessages === true);
   // Each row opens the screen behind it; one with nothing behind it for this person keeps its place and says "Coming soon".
   const apps = connectedAccountsHref(shell.tenantId, shell.role, shell.features);
   const permissions: SettingsListRow[] = [
