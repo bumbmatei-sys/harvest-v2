@@ -11,7 +11,7 @@
 // - communityMembers: distinct people with an active membership in any community of the ministry.
 // - courses / digitalProducts: catalog items of that kind not archived.
 // - activeEvents: events published. activeForms: CRM hosted forms with a live publication. qrCodes: response links published.
-// - activeFundraisers: fundraising campaigns open (published). storageBytes: the sum of owned file sizes, including reservations.
+// - activeFundraisers: fundraising campaigns open (published). storageBytes: the sizes of every kind of stored file, counted as the storage limit counts them, without blocked uploads and ones never finished.
 // - socialAccounts: social connections active. newsletterSends: deliveries selected this calendar month (UTC), excluding skipped ones.
 // - automations: newsletter automations active.
 //
