@@ -443,8 +443,9 @@ test("typing on the canvas never turns a merge tag into a name, on any part, eve
       await page.keyboard.press("End");
       await page.keyboard.type("z");
     }
+    // Every field of this part took what was typed, wherever in it the cursor stood.
+    await expect.poll(async () => JSON.stringify((await stored()).content.blocks.find((one) => one.id === block.id)).match(/z/g)?.length ?? 0, { timeout: 30_000, message: `${block.id}: ${fields.join(" ")}` }).toBe(fields.length);
   }
-  await expect.poll(async () => JSON.stringify((await stored()).content).match(/z"/g)?.length ?? 0, { timeout: 30_000 }).toBeGreaterThan(20);
   await saved(page);
   const after = (await stored()).content;
   const text = JSON.stringify(after);

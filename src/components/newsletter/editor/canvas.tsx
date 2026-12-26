@@ -153,6 +153,8 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
       if (!target) return;
       const { block: now, onPatch: patch, names: tags } = latest.current, field = target.dataset.edit!;
       const value = readText(target), held = clip(value, maxLength(now.type, field));
+      // What was drawn no longer says what the text says: Undo must be able to draw it again.
+      shown.current = { ...shown.current, html: "" };
       // Past its limit the email could not be saved: what does not fit is not taken.
       if (held !== value) { writeText(target, held, tags); caretToEnd(target); }
       patch(now.id, fieldPatch(now, field, held), `${now.id}-${field}`);
