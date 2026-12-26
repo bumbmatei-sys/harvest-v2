@@ -1309,6 +1309,7 @@
     "eventNotPutBack": "This event can’t be put back.",
     "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved.",
     "blogTeamFull": "There is no room for more photos from this trip.",
+    "blogPhotoBeingChecked": "A photo is still being checked. Try again in a moment.",
     "blogAlbumFull": "The album is full.",
     "helpLimit": "That is the most for today. Try again tomorrow."
   },

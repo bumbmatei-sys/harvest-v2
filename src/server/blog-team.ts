@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { auditLogs, blogAlbumPhotos, blogPosts, blogTeamPhotos, files, users } from "../db/schema";
 import { message } from "../i18n/messages";
 import { albumLimits, type Album } from "../lib/blog-album";
+import { fileScanOn, holdForScan } from "./files/scan-gate";
 import { teamLimits, type TeamAlbum, type TeamChoice, type TeamTrip } from "../lib/blog-team";
 import { hasHiddenData } from "../lib/public-picture";
 import { readAlbum, saveAlbum, type ReadStored } from "./blog-album";
@@ -132,6 +133,12 @@ export async function chooseTeamPhotos(db: Database, user: string, workspace: st
     if (!fileId) fileId = await copyToFiles(db, user, tenantId, row!.id, store);
     added.push({ fileId, caption: album.photos.find((photo) => photo.fileId === fileId)?.caption ?? "" });
   }
+  // A copy the check has not released cannot stand in an album. It is kept, so choosing again a moment later puts it in.
+  if (fileScanOn() && added.length) {
+    const held = await withTenant(db, user, tenantId, "blog:manage", (tx) => tx.select({ id: files.id }).from(files)
+      .where(and(eq(files.tenantId, tenantId), inArray(files.id, added.map((photo) => photo.fileId)), ne(files.status, "ready"))));
+    if (held.length) throw new AccessError(409, message("Errors.blogPhotoBeingChecked"), { reason: "scanning" });
+  }
   const team = new Set(rows.map((row) => row.fileId).filter(Boolean)), keep = new Set(added.map((photo) => photo.fileId));
   // What is already there keeps its place; newly chosen photos follow in the order chosen.
   const kept = album.photos.filter((photo) => !team.has(photo.fileId) || keep.has(photo.fileId)).map(({ fileId, caption }) => ({ fileId, caption }));
@@ -151,10 +158,12 @@ async function copyToFiles(db: Database, user: string, tenantId: string, photo: 
   await store(fileKey(tenantId, id), upload, row.bytes);
   await withTenant(db, user, tenantId, "blog:manage", async (tx) => {
     await checkCapacity(tx, tenantId, "storageBytes", upload.size);
-    await tx.insert(files).values({ ...upload, id, tenantId, key: fileKey(tenantId, id), ownerId: user, status: "ready" });
+    await tx.insert(files).values({ ...upload, id, tenantId, key: fileKey(tenantId, id), ownerId: user, status: fileScanOn() ? "uploaded" : "ready" });
     // Taken back while the copy was being made: nothing is kept (the insert above is rolled back with this).
     const taken = await tx.update(blogTeamPhotos).set({ fileId: id }).where(and(eq(blogTeamPhotos.tenantId, tenantId), eq(blogTeamPhotos.id, photo))).returning({ id: blogTeamPhotos.id });
     if (!taken.length) throw unavailable();
   });
+  // The copy is a new upload like any other: with the virus check on, only the check releases it (U01-13).
+  await holdForScan(db, user, { ...upload, key: fileKey(tenantId, id) });
   return id;
 }

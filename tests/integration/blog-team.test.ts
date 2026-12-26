@@ -4,6 +4,7 @@ import { testDatabase } from "../database";
 import { changeBlogPostState, createBlogPost, publicBlogImage, saveBlogPost } from "../../src/server/blog";
 import { readAlbum, saveAlbum, type ReadStored } from "../../src/server/blog-album";
 import { addTeamPhoto, chooseTeamPhotos, readTeamPhoto, removeTeamPhoto, removeTeamPhotoAsStaff, teamAlbum, teamChoices, teamPhotoForStaff, teamTrips } from "../../src/server/blog-team";
+import { appQuery, applyAnswer, signAnswer, verifiedAnswer } from "../../src/server/files/scan-gate";
 import { createCampaign } from "../../src/server/campaigns";
 import { changeCampaignTeam } from "../../src/server/campaign-team";
 import { withTenant, withUser } from "../../src/server/tenancy";
@@ -158,4 +159,24 @@ it("leaves published reports with the account, and is part of Download my data",
   expect((await withUser(f.db, p.member, (tx) => tx.execute<{ v: { outcome: string } }>(sql`select public.account_delete('DELETE') as v`))).rows[0].v.outcome).toBe("deleted");
   expect((await f.admin.query("select count(*)::int as n from blog_team_photos where user_id=$1", [p.member])).rows[0].n).toBe(0);
   await report.gone();
+});
+
+it("sends a chosen photo's copy through the virus check, and puts it in the report only once it passed", async () => {
+  vi.stubEnv("HARVEST_FILE_SCAN", "test");
+  vi.stubEnv("BETTER_AUTH_SECRET", "s".repeat(40));
+  try {
+    await f.admin.query("delete from blog_team_photos where campaign_id = $1", [trip]);
+    const campaign = trip;
+    await addTeamPhoto(f.db, p.outsider, p.tenant, campaign, png);
+    const draft = await createBlogPost(f.db, p.owner, p.tenant, undefined, campaign);
+    await saveBlogPost(f.db, p.owner, p.tenant, draft.id, { version: draft.version, title: "Checked week", slug: "checked-week", body: { type: "doc", content: [] } });
+    const [choice] = await teamChoices(f.db, p.owner, p.tenant, draft.id);
+    const choose = async () => chooseTeamPhotos(f.db, p.owner, p.tenant, draft.id, { chosen: [choice!.id], rev: (await readAlbum(f.db, p.owner, p.tenant, draft.id)).rev }, store, read);
+    expect(await status(choose())).toBe(409);
+    const { rows: [held] } = await f.admin.query("select s.object_key, s.checksum, f.status from file_scans s join files f on f.key = s.object_key order by s.created_at desc limit 1");
+    expect(held.status).toBe("uploaded");
+    const body = JSON.stringify({ key: held.object_key, checksum: held.checksum, verdict: "clean", receipt: crypto.randomUUID(), at: Date.now() });
+    expect(await applyAnswer(appQuery(f.db), verifiedAnswer(body, signAnswer(body))!)).toBe("clean");
+    expect((await choose()).photos).toHaveLength(1);
+  } finally { vi.unstubAllEnvs(); }
 });
