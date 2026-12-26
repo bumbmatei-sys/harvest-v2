@@ -1,12 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { buildEnv, HOSTED_BUILD_HEAP_MB } from "../../scripts/next-build.mjs";
+import { buildEnv, GITHUB_BUILD_HEAP_MB, HOSTED_BUILD_HEAP_MB } from "../../scripts/next-build.mjs";
 
 describe("the build's memory limit", () => {
   it("applies on preview builds and in GitHub Actions, with the type check left to its own job", () => {
-    for (const host of [{ VERCEL: "1" }, { GITHUB_ACTIONS: "true" }]) {
-      expect(buildEnv(host)).toEqual({ ...host, HARVEST_SKIP_BUILD_TYPE_CHECK: "1", NODE_OPTIONS: `--max-old-space-size=${HOSTED_BUILD_HEAP_MB}` });
+    // A preview machine has 8 GB; a public GitHub runner 16 GB.
+    for (const [host, limit] of [[{ VERCEL: "1" }, HOSTED_BUILD_HEAP_MB], [{ GITHUB_ACTIONS: "true" }, GITHUB_BUILD_HEAP_MB]] as const) {
+      expect(buildEnv(host)).toEqual({ ...host, HARVEST_SKIP_BUILD_TYPE_CHECK: "1", NODE_OPTIONS: `--max-old-space-size=${limit}` });
     }
+    expect([HOSTED_BUILD_HEAP_MB, GITHUB_BUILD_HEAP_MB]).toEqual([4096, 6144]);
   });
   it("wins over a limit that is already set", () => {
     const { NODE_OPTIONS } = buildEnv({ VERCEL: "1", NODE_OPTIONS: "--max-old-space-size=8192" });
