@@ -20831,6 +20831,10 @@
     "mail": "Email",
     "calendar": "Calendar",
     "files": "Files",
-    "done": "Done"
+    "done": "Done",
+    "switcherDetail": "Closing, {days, plural, one {# day} other {# days}} left",
+    "loadFailed": "We could not load what can be put back.",
+    "tryAgain": "Try again",
+    "putBackLeft": "{count, plural, one {# event you can put back} other {# events you can put back}}"
   }
 }

@@ -9,6 +9,7 @@ import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { authClient } from "@/lib/auth-client";
 import { AccountSheet, ProfileAvatar } from "./phone-header";
+import { ClosingMinistriesProvider } from "@/components/ministry-closing/closing-ministries";
 import { useMyMinistries } from "./use-my-ministries";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SettingsList, type SettingsListGroup } from "@/components/settings/settings-list";
@@ -26,7 +27,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, note
   // The header may hold the sheet open itself (its picture or title opens it); else the button here does.
   const open = held ?? own, setOpen = (next: boolean) => { setOwn(next); onOpenChange?.(next); };
   // Which ministries to list and whether to offer starting one: asked once, when the sheet first opens. Owners are not offered a second ministry (17 Dec 2026).
-  const { ministries: places, failed, retry } = useMyMinistries(open && signedIn);
+  const { ministries: places, closing, failed, retry } = useMyMinistries(open && signedIn);
   useEffect(() => {
     if (!open || !signedIn || !initial || email) return;
     let live = true;
@@ -74,7 +75,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, note
   ];
   if (initial) return <>
     {button && <PhoneRoundButton plain label={t("account")} data-free-account="" aria-haspopup="dialog" onClick={() => setOpen(true)}>{name ? <ProfileAvatar name={name} size="header" online /> : icon}</PhoneRoundButton>}
-    <AccountSheet open={open} onClose={() => setOpen(false)} name={name || t("personalAccount")} email={email} places={{ ministries: places, failed, onRetry: retry }} home={home} busy={busy} error={error ? t("signOutFailed") : undefined} onSignOut={() => void signOut()} />
+    <ClosingMinistriesProvider value={closing}><AccountSheet open={open} onClose={() => setOpen(false)} name={name || t("personalAccount")} email={email} places={{ ministries: places, failed, onRetry: retry }} home={home} busy={busy} error={error ? t("signOutFailed") : undefined} onSignOut={() => void signOut()} /></ClosingMinistriesProvider>
   </>;
   return <Sheet open={open} onOpenChange={setOpen}>
     <PhoneRoundButton plain label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{icon}</PhoneRoundButton>

@@ -15,6 +15,7 @@ import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/co
 import { settingsModules, type ModuleRow } from "@/components/settings/settings-modules";
 import { useSoonRows } from "@/components/settings/soon-rows";
 import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
+import { usePutBackRow } from "@/components/ministry-closing/put-back-row";
 import { CloseMinistryScreen } from "@/components/ministry-closing/close-ministry-screen";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import type { SettingsShell } from "@/components/settings/settings-host";
@@ -143,14 +144,16 @@ export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; 
 export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; screen?: string | null; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog.panels"), root = useTranslations("SettingsDialog"), soon = useSoonRows();
   const tenant = shell.tenantId;
+  const putBack = usePutBackRow(screen === "danger" && shell.role === "owner" ? tenant : null);
   if (!tenant) return null;
   const fileRow = (kind: string, icon: typeof Download, label: string): SettingsListRow => ({ id: `export-${kind}`, kind: "open", icon, label, value: t("csv"), onSelect: () => void fetchFile(`/api/workspaces/${tenant}/exports/${kind}`) });
   // The approved drawing's Danger zone: hand the ministry on, take the data out first, or close it. All three are the owner's.
   if (screen === "close" && shell.role === "owner") return <CloseMinistryScreen tenantId={tenant} name={shell.ministryName ?? ""} timeZone={shell.timeZone ?? "UTC"} onCancel={() => onOpen("data/danger")} />;
   if (screen === "danger" && shell.role === "owner") return <div className="max-w-xl" data-settings-screen="data/danger"><SettingsList groups={[
+    rows("cancelled", putBack),
     rows("ownership", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, leading: <AppTile app={{ icon: ArrowLeftRight, tone: "orange" }} />, label: t("transferOwnership"), chevron: true, onSelect: () => onOpen("members/ownership") }], t("ownershipGroup")),
     rows("before", [{ id: "export-data", kind: "open", icon: Download, leading: <AppTile app={{ icon: Download, tone: "blue" }} />, label: t("exportData"), chevron: true, onSelect: () => onOpen("data") }], t("beforeDeleting")),
-    rows("danger-zone", [{ id: "close-ministry", kind: "open", icon: Trash2, leading: <AppTile app={{ icon: Trash2, tone: "rose" }} className="bg-destructive" />, label: t("closeMinistry"), detail: t("closeMinistryDetail"), destructive: true, chevron: true, onSelect: () => onOpen("data/close") }], t("dangerZone")),
+    rows("danger-zone", [{ id: "close-ministry", kind: "open", icon: Trash2, leading: <AppTile app={{ icon: Trash2, tone: "rose" }} className="bg-danger-fill [&_svg]:text-danger-fill-foreground" />, label: t("closeMinistry"), detail: t("closeMinistryDetail"), destructive: true, chevron: true, onSelect: () => onOpen("data/close") }], t("dangerZone")),
   ]} /></div>;
   return <div className="max-w-xl"><SettingsList groups={[
     // The export routes answer with a CSV file (Content-Disposition), so a download link click saves it and leaves this page where it is.

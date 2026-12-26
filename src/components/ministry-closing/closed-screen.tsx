@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { personalHomePath } from "@/lib/ministry-landing";
-import { bigButton, CLOSING_DAYS, ClosingSheet, daysLeft, fetchFresh, useDay } from "./shared";
+import { CLOSING_DAYS, closingDaysLeft } from "@/lib/closing-days";
+import { bigButton, ClosingSheet, fetchFresh, useDay } from "./shared";
 
 export type ClosedMinistry = { tenantId: string; name: string; role: string; timeZone: string; closedAt: string; erasedAfter: string };
 
@@ -17,7 +18,7 @@ export type ClosedMinistry = { tenantId: string; name: string; role: string; tim
 export function ClosedScreen({ ministry, hasOtherMinistry }: { ministry: ClosedMinistry; hasOtherMinistry: boolean }) {
   const t = useTranslations("MinistryClosing"), day = useDay(ministry.timeZone);
   const [sheet, setSheet] = useState<{ fresh: boolean } | null>(null), [asking, setAsking] = useState(false);
-  const owner = ministry.role === "owner", left = daysLeft(ministry.erasedAfter, ministry.timeZone);
+  const owner = ministry.role === "owner", left = closingDaysLeft(ministry.erasedAfter, ministry.timeZone);
   async function keep() { setAsking(true); const fresh = await fetchFresh(ministry.tenantId); setAsking(false); setSheet({ fresh }); }
   return <main className="flex min-h-dvh flex-col items-center px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]" data-closed-ministry={owner ? "owner" : "member"}>
     <p className="flex items-center gap-2 font-semibold md:self-start"><HarvestLogo className="size-7" />{t("brand")}</p>

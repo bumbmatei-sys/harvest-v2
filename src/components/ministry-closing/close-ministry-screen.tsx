@@ -8,11 +8,14 @@ import { SettingsList, type SettingsListRow } from "@/components/settings/settin
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { PhoneTone } from "@/lib/phone-apps";
-import { CLOSING_DAYS, ClosingSheet, fetchFresh, useDay } from "./shared";
+import { CLOSING_DAYS } from "@/lib/closing-days";
+import { ClosingSheet, fetchFresh, useDay } from "./shared";
 
 type Line = [id: string, icon: LucideIcon, tone: PhoneTone, label: string, detail: string];
 const rows = (lines: Line[]): SettingsListRow[] => lines.map(([id, icon, tone, label, detail]) => ({ id, kind: "value", icon, leading: <AppTile app={{ icon, tone }} />, label, detail }));
-const dots = { today: "bg-[var(--hv-tile-rose)]", undo: "bg-[var(--hv-tile-orange)]", erased: "bg-[var(--hv-tile-slate)]" };
+// The day everything stops is the deep red of the closing button, in both themes.
+const todayDot = "bg-danger-fill text-danger-fill-foreground";
+const dots = { today: todayDot, undo: "bg-[var(--hv-tile-orange)]", erased: "bg-[var(--hv-tile-slate)]" };
 
 /** One step of the timeline: a coloured dot, what and when, and its cards. */
 function Step({ id, icon: Icon, title, when, children }: { id: keyof typeof dots; icon: LucideIcon; title: string; when: string; children: React.ReactNode }) {
@@ -31,24 +34,30 @@ export function CloseMinistryScreen({ tenantId, name, timeZone, onCancel }: { te
   const erased = day(now.getTime() + CLOSING_DAYS * 86_400_000);
   async function next() { setAsking(true); const fresh = await fetchFresh(tenantId); setAsking(false); setSheet({ fresh }); }
   return <div data-settings-screen="data/close" className="flex flex-col gap-1">
-    <div className="grid gap-x-6 md:grid-cols-2 md:items-start">
-      <Step id="today" icon={CircleSlash} title={t("stops")} when={day(now)}>
-        <SettingsList groups={[{ id: "today", rows: rows([
-          ["public", Globe, "blue", t("publicPages"), t("publicPagesDetail")], ["sends", Mail, "orange", t("sends"), t("sendsDetail")],
-          ["events", CalendarDays, "teal", t("events"), t("eventsDetail")], ["accounts", Link2, "violet", t("accounts"), t("accountsDetail")],
-        ]) }]} />
-      </Step>
-      <div>
-        <Step id="undo" icon={Clock3} title={t("undo")} when={t("undoDays", { days: CLOSING_DAYS })}>
-          <SettingsList groups={[{ id: "stays", rows: rows([["courses", BookOpen, "teal", t("courses"), t("coursesDetail")]]) }, { id: "lost", label: t("lost"), rows: rows([
+    {/* One column on a phone, in the order of the days; two on a computer, with what does not come back under the left one. */}
+    <div className="flex flex-col md:grid md:grid-cols-2 md:items-start md:gap-x-6">
+      <div className="contents md:flex md:flex-col">
+        <div className="order-1"><Step id="today" icon={CircleSlash} title={t("stops")} when={day(now)}>
+          <SettingsList groups={[{ id: "today", rows: rows([
+            ["public", Globe, "blue", t("publicPages"), t("publicPagesDetail")], ["sends", Mail, "orange", t("sends"), t("sendsDetail")],
+            ["events", CalendarDays, "teal", t("events"), t("eventsDetail")], ["accounts", Link2, "violet", t("accounts"), t("accountsDetail")],
+          ]) }]} />
+        </Step></div>
+        <div className="order-3 ps-8">
+          <SettingsList groups={[{ id: "lost", label: t("lost"), rows: rows([
             ["lost-accounts", Link2, "violet", t("lostAccounts"), t("lostAccountsDetail")], ["lost-social", Link2, "violet", t("lostSocial"), t("lostSocialDetail")],
             ["lost-sends", Mail, "orange", t("lostSends"), t("lostSendsDetail")], ["lost-articles", FileText, "slate", t("lostArticles"), t("lostArticlesDetail")],
             ["lost-events", CalendarDays, "teal", t("lostEvents"), t("lostEventsDetail")],
           ]) }]} />
-        </Step>
-        <Step id="erased" icon={Trash2} title={t("erased")} when={erased}>
+        </div>
+      </div>
+      <div className="contents md:flex md:flex-col">
+        <div className="order-2"><Step id="undo" icon={Clock3} title={t("undo")} when={t("undoDays", { days: CLOSING_DAYS })}>
+          <SettingsList groups={[{ id: "stays", rows: rows([["courses", BookOpen, "teal", t("courses"), t("coursesDetail")]]) }]} />
+        </Step></div>
+        <div className="order-4"><Step id="erased" icon={Trash2} title={t("erased")} when={erased}>
           <SettingsList groups={[{ id: "kept", rows: rows([["gifts", FileText, "slate", t("gifts"), t("giftsDetail")], ["refused", Ban, "slate", t("refused"), t("refusedDetail")]]) }]} />
-        </Step>
+        </Step></div>
       </div>
     </div>
     <p className="px-4 text-center text-xs text-muted-foreground">{t("note")}</p>

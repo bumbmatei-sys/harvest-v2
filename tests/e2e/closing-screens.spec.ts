@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { Client } from "pg";
 import { expect as check, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
+import { openAccountMenu } from "./helpers/account-menu";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { kitScale } from "./helpers/kit-shots";
@@ -34,7 +35,7 @@ for (const scheme of ["light", "dark"] as const) for (const viewport of widths) 
     const admin = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8")).trim() });
     await admin.connect();
     try {
-      const name = "Grace Church";
+      const name = "Grace  Church", shown = "Grace Church";
       const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name, audience: "church" } })).json()).tenantId as string;
       expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers, data: { email: member.email, role: "member" } })).status()).toBe(200);
       const starts = new Date(Date.now() + 5 * 86_400_000).toISOString(), ends = new Date(Date.now() + 5 * 86_400_000 + 3_600_000).toISOString();
@@ -55,7 +56,7 @@ for (const scheme of ["light", "dark"] as const) for (const viewport of widths) 
       const sheet = page.locator("[data-closing-sheet=close]");
       const close = sheet.getByRole("button", { name: "Close this ministry", exact: true });
       await expect(close).toBeDisabled();
-      await sheet.getByRole("textbox").fill(name);
+      await sheet.getByRole("textbox").fill(shown);
       await shot(page, `confirm-${scheme}`);
       await close.click();
 
@@ -70,6 +71,9 @@ for (const scheme of ["light", "dark"] as const) for (const viewport of widths) 
       await expect(told.getByRole("link", { name: "Your courses and downloads" })).toBeVisible();
       await expect(told.getByRole("button", { name: "Keep this ministry" })).toHaveCount(0);
       await shot(member.page, `member-${scheme}`);
+
+      // The switcher lists a closing ministry for its owner only.
+      expect(await (await member.page.request.get("/api/workspaces?closing=1")).json()).toEqual([]);
 
       // The only owner who deletes their account now is told what that means.
       await page.goto("/account/delete");
@@ -94,6 +98,19 @@ for (const scheme of ["light", "dark"] as const) for (const viewport of widths) 
       const kept = welcome.locator(`[data-kept-event="${event.id}"]`);
       await expect(kept).toContainText("Youth night");
       await shot(page, `kept-${scheme}`);
+      // Done too early is not the end of it: the Danger zone keeps a way back while an event can still be put back.
+      await welcome.getByRole("button", { name: "Done", exact: true }).last().click();
+      await page.goto(`/workspaces/${tenant}/crm/people?settings=data/danger`);
+      const again = page.locator('[data-settings-row="cancelled-events"]');
+      await expect(again).toContainText("1 event you can put back");
+      await shot(page, `again-row-${scheme}`);
+      // A list that does not load says so and offers another try.
+      let fail = true;
+      await page.route(`**/api/workspaces/${tenant}/closing`, (route) => fail ? route.fulfill({ status: 500, body: "{}" }) : route.continue());
+      await again.click();
+      await expect(welcome.getByRole("alert")).toContainText("could not load");
+      fail = false;
+      await welcome.getByRole("button", { name: "Try again" }).click();
       await kept.getByRole("button", { name: "Put back Youth night" }).click();
       await expect(kept.getByRole("status")).toHaveText("Back");
       await welcome.getByRole("button", { name: "Done", exact: true }).last().click();
@@ -102,3 +119,33 @@ for (const scheme of ["light", "dark"] as const) for (const viewport of widths) 
     } finally { await admin.end(); await owner.context.close(); await member.context.close(); }
   });
 }
+
+test("an owner with another open ministry finds the closing one from its notice and from the switcher", async ({ page }) => {
+  const owner = await signIn(page);
+  const closing = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const second = await (await page.context().browser()!.newContext({ baseURL: origin })).newPage();
+  await signIn(second);
+  const elsewhere = (await (await second.request.post("/api/workspaces", { headers, data: { name: "Hope Chapel", audience: "church" } })).json()).tenantId as string;
+  expect((await second.request.put(`/api/workspaces/${elsewhere}/members`, { headers, data: { email: owner, role: "member" } })).status()).toBe(200);
+  expect((await page.request.post(`/api/workspaces/${closing}/closing`, { headers, data: { name: "Grace Church" } })).status()).toBe(200);
+  const guest = page;
+  await guest.goto("/account/notifications");
+  await guest.getByRole("link", { name: /Grace Church/ }).first().click();
+  await expect(guest.locator("[data-closed-ministry=owner]")).toBeVisible();
+
+  // Without the notice too: the ministry switcher lists it under the open ones, in a ministry and in the personal app.
+  await guest.goto(`/workspaces/${elsewhere}/home`);
+  await expect(guest.locator("[data-hydrated=true]")).toBeVisible();
+  await guest.getByRole("button", { name: "Account menu" }).first().click();
+  await expect(guest.locator("[data-closing-row]")).toContainText("Closing, 30 days left");
+  await expect(guest.locator("[data-closing-row]")).toContainText("Grace Church");
+  await shot(guest, "switcher-desktop");
+  await guest.setViewportSize({ width: 390, height: 844 });
+  await guest.goto("/account/communities");
+  const menu = await openAccountMenu(guest);
+  await expect(menu.locator("[data-closing-row]")).toContainText("Closing, 30 days left");
+  await shot(guest, "switcher-phone");
+  await menu.locator("[data-closing-row]").click();
+  await expect(guest).toHaveURL(new RegExp(`/workspaces/${closing}/home$`));
+  await expect(guest.locator("[data-closed-ministry=owner]")).toBeVisible();
+});

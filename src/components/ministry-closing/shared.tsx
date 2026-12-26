@@ -8,9 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { signOut as signOutDevice } from "@/lib/sign-out";
-import { zonedDate } from "@/lib/time-zone";
 
-export const CLOSING_DAYS = 30;
+const collapsed = (value: string) => value.trim().replace(/\s+/g, " ");
 /** The full-width round buttons of the approved drawings. */
 export const bigButton = "min-h-[52px] w-full rounded-full text-[15px] font-semibold";
 
@@ -20,12 +19,6 @@ export function useDay(timeZone: string) {
   const format = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone });
   return (value: string | number | Date) => format.format(new Date(value));
 }
-/** Whole calendar days from now to the erase day in the ministry's time zone, never below zero. */
-export function daysLeft(erasedAfter: string, timeZone: string, now = new Date()) {
-  const day = (date: Date) => { const { year, month, day } = zonedDate(date, timeZone); return Date.UTC(year, month - 1, day); };
-  return Math.min(CLOSING_DAYS, Math.max(0, Math.round((day(new Date(erasedAfter)) - day(now)) / 86_400_000)));
-}
-
 /** A fresh sign-in starts by ending this one; the sign-in page then comes back to `next`. */
 export async function signInAgain(next: string) {
   if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return;
@@ -42,13 +35,15 @@ export function ClosingSheet({ mode, open, onOpenChange, fresh, tenantId, name, 
   const t = useTranslations("MinistryClosing");
   const [typed, setTyped] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false);
   const signIn = !fresh || stale, title = t(mode === "close" ? "title" : "keep");
+  // A name stored with two blanks reads as one on screen: compare with blanks collapsed and send the stored name.
+  const matches = collapsed(typed) === collapsed(name);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || (mode === "close" && typed.trim() !== name.trim())) return;
+    if (busy || (mode === "close" && !matches)) return;
     setBusy(true); setError("");
     try {
       const response = await fetch(`/api/workspaces/${tenantId}/closing`, mode === "close"
-        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: typed }) }
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }
         : { method: "DELETE" });
       if (response.ok) { onDone(); return; }
       const body = await response.json().catch(() => ({})) as { details?: { code?: string } };
@@ -68,7 +63,7 @@ export function ClosingSheet({ mode, open, onOpenChange, fresh, tenantId, name, 
             {mode === "close" && <Field><FieldLabel htmlFor="closing-name" className="block">{t.rich("typeName", { name, b: (chunks) => <b className="font-semibold">{chunks}</b> })}</FieldLabel>
               <Input id="closing-name" className="min-h-[52px] rounded-2xl px-4 text-base" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" spellCheck={false} disabled={busy} /></Field>}
             {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
-            {mode === "close" ? <Button type="submit" variant="destructive" className={bigButton} disabled={busy || typed.trim() !== name.trim()}>{busy ? t("closing") : t("confirm")}</Button>
+            {mode === "close" ? <Button type="submit" variant="destructive" className={bigButton} disabled={busy || !matches}>{busy ? t("closing") : t("confirm")}</Button>
               : <Button type="submit" data-accent-action="" className={bigButton} disabled={busy}>{busy ? t("keeping") : t("keep")}</Button>}
           </>}
         {cancel}
