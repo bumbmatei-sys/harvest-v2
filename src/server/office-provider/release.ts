@@ -10,10 +10,9 @@ type Release = { id: string; provider: string; platform: OfficePlatform; profile
 /**
  * Disconnect at the provider what Harvest no longer uses (the release notes written by the database when the last use of an account goes). A note
  * stays until the provider confirms, so a failed call is tried again later. An account a live connection uses is never disconnected.
- * `revoked`: accounts the caller has just disconnected itself, settled without asking again.
  * Returns how many notes are settled.
  */
-export async function releaseOfficeAccounts(db: Database, deps: { provider: Pick<OfficeDeps["provider"], "id" | "disconnect"> & Partial<Pick<OfficeDeps["provider"], "handoffAccount">>; credential: OfficeDeps["credential"]; now: OfficeDeps["now"] }, limit = 10, revoked: ReadonlySet<string> = new Set()): Promise<number> {
+export async function releaseOfficeAccounts(db: Database, deps: { provider: Pick<OfficeDeps["provider"], "id" | "disconnect"> & Partial<Pick<OfficeDeps["provider"], "handoffAccount">>; credential: OfficeDeps["credential"]; now: OfficeDeps["now"] }, limit = 10): Promise<number> {
   const claimed = await db.execute<{ v: Release[] }>(sql`select public.office_release_claim(${limit}) as v`);
   let settled = 0;
   for (const note of claimed.rows[0].v) {
@@ -29,7 +28,7 @@ export async function releaseOfficeAccounts(db: Database, deps: { provider: Pick
         ref = result.state === "connected" ? result.accountRef : null;
       }
       await db.transaction(async (tx) => {
-        if (ref && !revoked.has(ref)) {
+        if (ref) {
           const used = await tx.execute<{ v: boolean }>(sql`select public.office_account_in_use(${note.provider}, ${ref}) as v`);
           if (!used.rows[0].v) {
             try { await deps.provider.disconnect(deps.credential, { ref, platform: note.platform, kind: note.kind, profileRef: note.profileRef }); }

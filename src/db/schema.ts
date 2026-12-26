@@ -990,7 +990,8 @@ export const crmImportRows = pgTable("crm_import_rows", {
 export const files = pgTable("files", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
-  ownerId: text("owner_id").notNull(),
+  // Who uploaded it. Empty once that person is no longer in the ministry: the file stays with the ministry.
+  ownerId: text("owner_id"),
   key: text("key").notNull(), name: text("name").notNull(), mime: text("mime").notNull(),
   size: bigint("size", { mode: "number" }).notNull(), checksum: text("checksum").notNull(),
   // 0379: a public PDF's pages, read on the server at upload.
@@ -1007,7 +1008,8 @@ export const files = pgTable("files", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("files_key_idx").on(t.key), unique("files_tenant_id_id_unique").on(t.tenantId, t.id), index("files_tenant_created_idx").on(t.tenantId, t.createdAt),
-  foreignKey({ columns: [t.tenantId, t.ownerId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }),
+  // The database empties owner_id only (ON DELETE SET NULL (owner_id), written by hand in the migration: Drizzle cannot name the column).
+  foreignKey({ columns: [t.tenantId, t.ownerId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("set null"),
   check("files_page_count", sql`${t.pageCount} between 1 and 100000`),
   check("files_size", sql`${t.size} BETWEEN 1 AND (case when ${t.socialUpload} then ${sql.raw(String(socialUploadLimits.fileBytes))} else 10485760 end)`),
   check("files_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`),
