@@ -1,4 +1,5 @@
 import { message } from "../i18n/messages";
+import { onlyForItsPage } from "../lib/page-person";
 import { randomUUID } from "node:crypto";
 import { getCurrentAuthEndpointContext } from "@better-auth/core/context";
 import { findInvalidTrustedProxies, getIPFromHeader } from "@better-auth/core/utils/ip";
@@ -8,6 +9,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { emailOTP } from "better-auth/plugins";
 import { legalPagesEnabled } from "../lib/legal-mode";
+import { likeSending, linkMaySignUp, maySignUp } from "./signup-gate";
 import { agreeToLegal } from "./legal";
 import { z } from "zod";
 import { sql, eq } from "drizzle-orm";
@@ -17,11 +19,14 @@ import { resolveLocale } from "../i18n/locale";
 import { withUser } from "./tenancy";
 import { sendEmailChangeCode, sendEmailChangedNotice, sendSignInCode } from "./email";
 import { authOtpHooks } from "@/server/auth-otp-hooks";
-import { authOtpHash, authOtpKey, otpPolicy } from "./auth-otp-hash";
+import { authOtpHash, authOtpKey, otpPolicy, signInLimits, type SignInLimits } from "./auth-otp-hash";
+import { chargeRateLimit } from "./request-rate-limit";
 
-export { otpPolicy };
+export { otpPolicy, signInLimits };
+const mailKey = "sign-in-mail:", dayMs = 86_400_000;
 export function makeAuth(db: Database, config: {
   secret: string; baseURL: string; ipAddressHeaders?: string[]; trustedProxies?: string[];
+  /** Left out, read from the settings (`signInLimits`). */ limits?: SignInLimits;
   cookiePrefix?: string; trustedOrigins?: string[]; cookieDomain?: string; mail?: Parameters<typeof sendSignInCode>[3];
   /** Staging only: real sign-in codes for allowlisted addresses (worker-settings.ts). */
   stagingRealSignInMail?: Parameters<typeof sendSignInCode>[4];
@@ -30,8 +35,18 @@ export function makeAuth(db: Database, config: {
   if (!ipAddress.ipAddressHeaders.length || findInvalidTrustedProxies(ipAddress.trustedProxies).length) {
     throw new Error(message("Errors.invalidTrustedClientIPConfiguration"));
   }
-  const otpKey = authOtpKey(config.secret);
+  const otpKey = authOtpKey(config.secret), limits = config.limits ?? signInLimits();
   const otpBehavior = authOtpHooks(db);
+  /** One row for each code mail that really went out, kept a day: the daily total is counted from these, not from requests. */
+  const countMail = async () => {
+    if (limits.mailsPerDay === null) return;
+    const now = Date.now();
+    await db.execute(sql`delete from rate_limits where key like ${`${mailKey}%`} and last_request <= ${now - dayMs}`);
+    await db.execute(sql`insert into rate_limits (id, key, count, last_request) values (${randomUUID()}, ${mailKey + randomUUID()}, 1, ${now})`);
+    const { rows: [day] } = await db.execute<{ total: number }>(sql`select count(*)::int as total from rate_limits where key like ${`${mailKey}%`}`);
+    // Said once, as the day reaches half of its total: the same kind of line the background jobs raise.
+    if (day.total === Math.ceil(limits.mailsPerDay / 2)) console.error(JSON.stringify({ event: "sign_in_mail_alert", reason: "half_of_daily_total" }));
+  };
   const auth = betterAuth({
     appName: "Harvest", secret: config.secret, baseURL: config.baseURL, trustedOrigins: config.trustedOrigins,
     database: drizzleAdapter(db, { provider: "pg", schema: authSchema, transaction: true }),
@@ -39,8 +54,18 @@ export function makeAuth(db: Database, config: {
     advanced: { ipAddress, ...(config.cookieDomain && { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } }), ...(config.cookiePrefix && { cookiePrefix: config.cookiePrefix }) },
     // A server-validated rolling seven-day inactivity window, refreshed at most daily.
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24, cookieCache: { enabled: false } },
-    rateLimit: { enabled: true, storage: "database", window: 60, max: 30,
-      customRules: { "/email-otp/send-verification-otp": { window: 60, max: 3 }, "/sign-in/email-otp": { window: 60, max: 10 } } },
+    // The library's own store starts a new window only after a quiet one, so steady use from a shared address would add up for hours. This one counts
+    // from the first request of a window.
+    rateLimit: { enabled: true, window: 60, max: limits.requestsPerMinute,
+      customStorage: { get: async () => null, set: async () => undefined, consume: async (key: string, rule: { window: number; max: number }) => {
+        const now = Date.now(), charge = await chargeRateLimit(db, "", key, rule.max, rule.window * 1000, now, false);
+        // Now and then, rows of this limiter whose window is long over are removed (its keys are an address and a path).
+        if (Math.random() < 0.02) await db.execute(sql`delete from rate_limits where key like '%|/%' and last_request <= ${now - 3_600_000}`);
+        return { allowed: !charge.limited, retryAfter: charge.limited ? charge.retryAfter : null };
+      } },
+      // Reading the session is what every open page does; counting it would use up a shared address's room for nothing.
+      customRules: { "/email-otp/send-verification-otp": { window: 60, max: limits.sendPerMinute }, "/sign-in/email-otp": { window: 60, max: limits.checkPerMinute },
+        "/get-session": false } },
     hooks: { before: createAuthMiddleware(async (ctx) => {
       if (ctx.path === "/sign-in/email-otp") {
         const email = z.email().safeParse(ctx.body?.email);
@@ -55,6 +80,15 @@ export function makeAuth(db: Database, config: {
       if (!parsed.success) throw new APIError("BAD_REQUEST", { message: message("Errors.enterAValidEmailAddress") });
       const email = parsed.data.toLowerCase();
       const reservation = randomUUID();
+      // The day's total, for everyone: at the limit no code is sent until the oldest counted mail is a day old. Signed-in people are not touched.
+      if (limits.mailsPerDay !== null) {
+        const since = Date.now() - dayMs;
+        const { rows: [day] } = await db.execute<{ total: number; oldest: string | number | null }>(sql`
+          with sent as (select last_request as at from rate_limits where key like ${`${mailKey}%`} and last_request > ${since})
+          select (select count(*)::int from sent) as total,
+            (select at from sent order by at offset greatest((select count(*) from sent) - ${limits.mailsPerDay}, 0) limit 1) as oldest`);
+        if (day.total >= limits.mailsPerDay) throw new APIError("TOO_MANY_REQUESTS", { message: message("Errors.somethingWentWrongPleaseTryAgain"), code: "MAIL_TOTAL", retryAt: new Date(Number(day.oldest ?? Date.now()) + dayMs).toISOString() });
+      }
       // The row conflict serializes cooldown and rolling issuance checks across instances.
       const result = await db.execute(sql`
         insert into otp_cooldowns (email, sent_at, issued_at, reservation_id)
@@ -68,7 +102,16 @@ export function makeAuth(db: Database, config: {
           and (select count(*) from unnest(otp_cooldowns.issued_at) t
             where t > now() - interval '24 hours') < ${otpPolicy.codesPerDay}
         returning sent_at`);
-      if (!result.rowCount) throw new APIError("TOO_MANY_REQUESTS", { message: message("Errors.pleaseWaitBeforeRequestingAnotherCode60Seconds") });
+      if (!result.rowCount) {
+        // When the next code may be asked for: after the cooldown, or when the hour's or day's oldest counted code is old enough.
+        const { rows: [next] } = await db.execute<{ wait: number }>(sql`
+          select greatest(1, ceil(extract(epoch from greatest(
+            c.sent_at + make_interval(secs => ${otpPolicy.cooldownSeconds}),
+            (select t from unnest(c.issued_at) t where t > now() - interval '1 hour' order by t desc offset ${otpPolicy.codesPerHour - 1} limit 1) + interval '1 hour',
+            (select t from unnest(c.issued_at) t where t > now() - interval '24 hours' order by t desc offset ${otpPolicy.codesPerDay - 1} limit 1) + interval '24 hours'
+          ) - now())))::int as wait from otp_cooldowns c where c.email = ${email}`);
+        throw new APIError("TOO_MANY_REQUESTS", { message: message("Errors.pleaseWaitBeforeRequestingAnotherCode60Seconds"), code: "EMAIL_LIMIT", retryAfter: next?.wait ?? otpPolicy.cooldownSeconds });
+      }
       otpBehavior.reserve(email, new Date(result.rows[0].sent_at as Date), reservation);
       ctx.context.runInBackgroundOrAwait = async (promise) => {
         try { await promise; }
@@ -101,17 +144,23 @@ export function makeAuth(db: Database, config: {
       async sendVerificationOTP({ email, otp, type }) {
         if (type !== "sign-in") throw new APIError("BAD_REQUEST", { message: message("Errors.onlySignInCodesAreSupported") });
         await otpBehavior.deliver({ email, type }, async () => {
+          // Sign-up by invitation: an address without an account or invitation gets no mail, and the same answer as any other.
+          if (!(await maySignUp(db, email.toLowerCase())) && !(await linkMaySignUp(db, getCurrentAuthEndpointContext().headers))) return likeSending();
           const [user] = await db.select({ locale: users.locale }).from(users).where(eq(users.email, email)).limit(1);
           const context = getCurrentAuthEndpointContext();
           const locale = resolveLocale(user?.locale, context.getCookie?.("locale"), context.headers?.get("accept-language"));
           if (config.stagingRealSignInMail) await sendSignInCode(email, otp, locale, config.mail, config.stagingRealSignInMail);
           else if (config.mail) await sendSignInCode(email, otp, locale, config.mail);
           else await sendSignInCode(email, otp, locale);
+          await countMail();
         });
       },
     })],
     // A new account agreed to the texts the sign-in page links to ("By continuing…"), while those pages are on.
-    databaseHooks: { user: { create: { after: async (user) => {
+    databaseHooks: { user: { create: { before: async (user) => {
+      // The account itself is refused too, whatever route or guessed code led here.
+      if (!(await maySignUp(db, user.email.toLowerCase())) && !(await linkMaySignUp(db, getCurrentAuthEndpointContext().headers))) throw new APIError("FORBIDDEN", { message: message("Errors.harvestIsByInvitationForNow") });
+    }, after: async (user) => {
       if (legalPagesEnabled()) await agreeToLegal(db, user.id);
     } } }, session: { create: { after: async (session) => {
       await withUser(db, session.userId, (tx) => tx.insert(auditLogs).values({ actorId: session.userId, action: "auth.sign_in", targetId: session.id, metadata: otpBehavior.auditMetadata() }));
@@ -119,8 +168,12 @@ export function makeAuth(db: Database, config: {
     // Avoid logging provider responses, email addresses, codes, URLs, or database errors.
     logger: { disabled: false, log: (level) => { if (level === "error" || level === "warn") console.error(`auth_${level}`); } },
   });
+  // Every API route reads the session here, so one rule covers them all (lib/page-person).
+  const getSession = (async (input: Parameters<typeof auth.api.getSession>[0]) =>
+    onlyForItsPage(await auth.api.getSession(input) as { user: { id: string } } | null, new Headers(input?.headers))) as typeof auth.api.getSession;
   return {
     ...auth,
+    api: { ...auth.api, getSession },
     // What the Settings email change needs from this auth instance: the keyed hash for its confirmation code and the configured mail route.
     emailChange: {
       hash: (email: string, code: string) => authOtpHash(otpKey, email, code),
@@ -135,7 +188,17 @@ export function makeAuth(db: Database, config: {
         return value && getIPFromHeader(value, ipAddress);
       });
       if (!clientIP) return Response.json({ error: message("Errors.trustedClientIPUnavailable") }, { status: 503 });
-      return otpBehavior.run(() => auth.handler(request));
+      const refused = (wait: number) => Response.json({ code: "NETWORK_LIMIT", retryAfter: wait }, { status: 429, headers: { "X-Retry-After": String(wait), "Retry-After": String(wait) } });
+      // Asking for codes also has an hour's limit for an address; the limiter itself keeps only one window a path.
+      if (limits.sendPerHour !== null && request.method === "POST" && new URL(request.url).pathname.endsWith("/email-otp/send-verification-otp")) {
+        const address = ipAddress.ipAddressHeaders.map((header) => request.headers.get(header)).map((value) => value && getIPFromHeader(value, ipAddress)).find(Boolean)!;
+        const hour = await chargeRateLimit(db, "sign-in-hour:", address, limits.sendPerHour, 3_600_000, Date.now(), true);
+        if (hour.limited) return refused(hour.retryAfter);
+      }
+      const response = await otpBehavior.run(() => auth.handler(request));
+      // The limiter for an address says how long only in its own header: the screens read it from the answer.
+      const wait = response.status === 429 ? response.headers.get("X-Retry-After") : null;
+      return wait ? refused(Number(wait)) : response;
     },
   };
 }

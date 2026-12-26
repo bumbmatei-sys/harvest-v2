@@ -10,6 +10,7 @@ import { AccessError } from "../permissions";
 import { readBoundedJson } from "../request-json";
 import { withUser } from "../tenancy";
 import { assertFreshSignIn, staffRole } from "./staff";
+import { roleAllows } from "../../lib/staff-roles";
 
 // Founder decision (1 Dec): Harvest admins verify church directory listings after checking them. Only an active platform staff
 // admin may read the queue or verify; the database functions re-check the role and write a staff audit row. Staff see public
@@ -84,7 +85,7 @@ export async function churchStaffResponse(request: Request, write: boolean, run:
     const session = await getAuth().api.getSession({ headers: request.headers });
     if (!session) throw new AccessError(401, message("Errors.signInToContinue"));
     const db = getDb();
-    if ((await staffRole(db, session.user.id)) !== "admin") throw notFound();
+    if (!roleAllows(await staffRole(db, session.user.id), "publish")) throw notFound();
     assertFreshSignIn(session.session.createdAt, now());
     return Response.json(await run(db, session.user.id), { headers });
   } catch (error) {

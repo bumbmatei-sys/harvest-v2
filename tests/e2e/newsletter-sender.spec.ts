@@ -277,3 +277,51 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
   await shoot(page, "after");
   await axeClean(page);
 });
+
+test("a mailing address someone else saved meanwhile is not replaced without saying so", async ({ page }) => {
+  test.setTimeout(300000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/newsletter`;
+  const first = await (await page.request.put(`${api}/mailing-address`, { headers: { origin }, data: { address: "1 First Street, Springfield" } })).json() as { version: number };
+  await page.goto(`/workspaces/${tenant}/newsletter/sender`);
+  const box = page.locator("#sender-mailing").getByRole("textbox");
+  await page.waitForLoadState("networkidle");
+  await box.fill("2 My Street, Springfield");
+  const theirs = await page.request.put(`${api}/mailing-address`, { headers: { origin }, data: { address: "3 Their Street, Springfield", version: first.version } });
+  expect(theirs.ok(), await theirs.text()).toBeTruthy();
+  // Something else on the page reads the newer data; the typed address stays.
+  await page.getByRole("button", { name: "Add address" }).click();
+  await page.getByRole("dialog").getByRole("textbox").first().fill("hi@church.example.org");
+  await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Actions for hi@church.example.org" })).toBeVisible();
+  await expect(box).toHaveValue("2 My Street, Springfield");
+  const save = page.locator("#sender-mailing").getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(page.locator("#sender-mailing")).toContainText("Someone else saved this address: 3 Their Street, Springfield.");
+  const stored = async () => ((await (await page.request.get(`${api}/sender-setup`)).json()) as { mailingAddress: { address: string } }).mailingAddress.address;
+  expect(await stored()).toBe("3 Their Street, Springfield");
+  await save.click();
+  await expect.poll(stored).toBe("2 My Street, Springfield");
+});
+
+test("a typed mailing address that is not saved is not left behind without a question", async ({ page }) => {
+  test.setTimeout(300000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/newsletter/sender`);
+  await page.waitForLoadState("networkidle");
+  const box = page.locator("#sender-mailing").getByRole("textbox");
+  await box.fill("2 My Street, Springfield");
+  const away = page.locator(`[data-sidebar="sidebar"] a[href^="/workspaces/${tenant}"]:not([href*="/newsletter/sender"])`).filter({ visible: true }).first();
+  const question = page.getByRole("alertdialog", { name: "Leave this page?" });
+  await away.click();
+  await question.getByRole("button", { name: "Stay" }).click();
+  await expect(box).toHaveValue("2 My Street, Springfield");
+  await page.locator("#sender-mailing").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  // Saved: leaving asks nothing.
+  await away.click();
+  await expect(page).not.toHaveURL(/\/newsletter\/sender$/);
+});

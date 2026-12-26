@@ -3,6 +3,9 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Eye } from "lucide-react";
+import { eventCard } from "@/components/events/visitor-event";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useRequest } from "@/hooks/use-request";
@@ -16,7 +19,7 @@ export type LeaderboardVisibility = { hidden: boolean; hiddenBy: "self" | "host"
  * while a host has hidden the member the switch is off and disabled with one line, which is also what a 409 `leaderboard_host_hidden` shows.
  * The page refreshes after a change so the leaderboard drops or restores the row.
  */
-export function LeaderboardVisibilitySwitch({ target, visibility }: { target: PointsTarget; visibility: LeaderboardVisibility }) {
+export function LeaderboardVisibilitySwitch({ target, visibility, drawn = false }: { target: PointsTarget; visibility: LeaderboardVisibility; /** The phone card under the list, with its own tile and words. */ drawn?: boolean }) {
   const t = useTranslations("CommunityPoints.visibility"), request = useRequest(), router = useRouter(), id = useId();
   const [shown, setShown] = useState(!visibility.hidden), [host, setHost] = useState(visibility.hiddenBy === "host");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -34,11 +37,12 @@ export function LeaderboardVisibilitySwitch({ target, visibility }: { target: Po
     }
     router.refresh();
   }
-  return <div data-testid="leaderboard-visibility" className="rounded-lg border">
-    <div className="flex items-center gap-3 px-3 py-1.5">
+  return <div data-testid="leaderboard-visibility" className={drawn ? eventCard : "rounded-lg border"}>
+    <div className={cn("flex items-center gap-3 px-3", drawn ? "py-2.5" : "py-1.5")}>
+      {drawn && <AppTile app={{ icon: Eye, tone: "blue" }} className="size-10" />}
       <Label htmlFor={id} className={cn("flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-0.5", !host && "cursor-pointer")}>
-        <span className={cn("text-sm font-medium", host && "text-muted-foreground")}>{t("label")}</span>
-        {host && <span className="text-muted-foreground text-xs font-normal">{t("hostHidden")}</span>}
+        <span className={cn("text-sm font-medium", host && "text-muted-foreground")}>{t(drawn ? "listLabel" : "label")}</span>
+        {(host || drawn) && <span className="text-muted-foreground text-xs font-normal">{t(host ? "hostHidden" : "membersOnly")}</span>}
       </Label>
       <Switch id={id} checked={!host && shown} disabled={host || busy} onCheckedChange={change} />
     </div>

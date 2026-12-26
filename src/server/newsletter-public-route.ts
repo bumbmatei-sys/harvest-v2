@@ -1,5 +1,6 @@
 import { getDb } from "../db/client";
 import { newsletterSuppressionHealth } from "./newsletter-campaigns/suppression-keys";
+import { intakeClosed } from "./plan-intake";
 import { newsletterPublicEnabled } from "./newsletter";
 import { confirmNewsletterSignup, newsletterSignupNotice, startNewsletterSignup, unsubscribeEverythingFromLink, unsubscribeNewsletter, viewNewsletterPreference } from "./newsletter-public";
 import { bioLink, newsletterSignupLink } from "../lib/site-address";
@@ -52,6 +53,9 @@ export async function newsletterPublicPost(request: Request, kind: "signup" | "c
         await unsubscribeNewsletter(getDb(), "list", new URL(request.url).searchParams.get("token"));
     } else if (contentType === "application/json" && body) {
       const value: unknown = JSON.parse(body);
+      // A closed way in says so: nothing is kept, so it must not answer "accepted".
+      const form = kind === "signup" && value && typeof value === "object" && "formId" in value ? String(value.formId) : null;
+      if (form && await intakeClosed(getDb(), "signup", form)) return Response.json({ error: "closed" }, { status: 409, headers });
       // The confirm page asks what a link would stop. Holding the link is the permission; nothing changes and nothing is used up.
       if (kind === "unsubscribe" && value && typeof value === "object" && "view" in value && "token" in value) {
         const view = await viewNewsletterPreference(getDb(), value.token);

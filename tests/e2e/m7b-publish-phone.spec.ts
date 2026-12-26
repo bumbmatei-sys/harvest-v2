@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { showAds } from "./helpers/ads";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
@@ -163,7 +164,7 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   await page.setViewportSize({ width: 390, height: 844 });
   await board.getByRole("button", { name: "Templates" }).click();
   await expect(page).toHaveURL(/tab=templates/);
-  await board.getByRole("button", { name: "Rules", exact: true }).click();
+  await board.getByRole("button", { name: "Messages", exact: true }).click();
 
   // ---- Rule: full screen with its own back and menu, four summary rows, test mode in the drawer, full-screen review ---
   await prayer.getByTestId("rule-card-open").click();
@@ -211,7 +212,7 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   await expect(page.getByRole("link", { name: "Edit" }).first()).toBeVisible();
   await desktop(page, "auto-dm-list");
   await page.getByRole("link", { name: "Prayer night guide" }).click();
-  await expect(page.getByRole("link", { name: "All rules" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "All automatic messages" })).toBeVisible();
   await expect(page.getByTestId("open-test-mode")).toBeHidden();
   await desktop(page, "auto-dm-rule");
   expect(errors).toEqual([]);
@@ -240,6 +241,7 @@ test("phone Ads follow the prototype: account, Create and More, level chips, Spe
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await signIn(page);
+  await showAds(page);
   const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
   releaseAfter(tenant);
   await link(page, tenant, "facebook");

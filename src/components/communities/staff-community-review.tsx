@@ -13,6 +13,7 @@ import { StaffHideDialog } from "@/components/platform/staff-hide-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { roleAllows, type StaffRole } from "@/lib/staff-roles";
 
 type Status = "open" | "reviewed" | "dismissed";
 type Load = "loading" | "ready" | "error" | "reauth";
@@ -22,7 +23,7 @@ const statuses: Status[] = ["open", "reviewed", "dismissed"];
  * Harvest staff: reports of communities, posts and replies, on the same DataTable, tabs and row menu as the Ways to give review. Reviewers and admins resolve
  * reports; admins only hide and restore (not rendered for a reviewer; the server and the database refuse it too).
  */
-export function StaffCommunityReview({ role, initialOpen }: { role: "reviewer" | "admin"; initialOpen: number }) {
+export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; initialOpen: number }) {
   const t = useTranslations("CommunityTakedown.staff"), tr = useTranslations("CommunityTakedown.report"), format = useFormatter();
   const [status, setStatus] = useState<Status>("open"), [reports, setReports] = useState<StaffCommunityReport[]>([]), [openCount, setOpenCount] = useState(initialOpen), [load, setLoad] = useState<Load>("loading"), [banner, setBanner] = useState("");
   const [hiding, setHiding] = useState<StaffCommunityReport | null>(null), [restoring, setRestoring] = useState<StaffCommunityReport | null>(null);
@@ -60,12 +61,12 @@ export function StaffCommunityReview({ role, initialOpen }: { role: "reviewer" |
     reason: tr(`reasons.${r.reason as "other"}`), note: r.note ? <span className="break-words">{r.note}</span> : t("none"),
     reported: format.dateTime(new Date(r.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }),
     visibility: <StatusBadge tone={r.hidden ? "danger" : "success"} label={t(r.hidden ? "hidden" : "shown")} dot />,
-    actions: r.status !== "open" && role !== "admin" ? null : <DropdownMenu><DropdownMenuTrigger asChild>
+    actions: r.status !== "open" && !roleAllows(role, "publish") ? null : <DropdownMenu><DropdownMenuTrigger asChild>
       <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-9" aria-label={t("actionsNamed", { name: name(r) })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {r.status === "open" && <><DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void act(`/api/platform/communities/reports/${r.id}/resolve`, { status: "reviewed" }, t("resolved"))}><Check aria-hidden="true" />{t("markReviewed")}</DropdownMenuItem>
           <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void act(`/api/platform/communities/reports/${r.id}/resolve`, { status: "dismissed" }, t("resolved"))}><X aria-hidden="true" />{t("dismiss")}</DropdownMenuItem></>}
-        {role === "admin" && <>{r.status === "open" && <DropdownMenuSeparator />}{r.hidden
+        {roleAllows(role, "publish") && <>{r.status === "open" && <DropdownMenuSeparator />}{r.hidden
           ? <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => setRestoring(r)}><Eye aria-hidden="true" />{t("restore")}</DropdownMenuItem>
           : <DropdownMenuItem variant="destructive" className="min-h-11 lg:min-h-0" onSelect={() => setHiding(r)}><EyeOff aria-hidden="true" />{t(`hide.${r.targetType}`)}</DropdownMenuItem>}{r.appeal?.status === "open" && r.hidden && <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void act(`/api/platform/communities/appeals/${r.appeal!.id}/decline`, {}, t("appealDeclined"))}><X aria-hidden="true" />{t("declineAppeal")}</DropdownMenuItem>}</>}
       </DropdownMenuContent></DropdownMenu>,

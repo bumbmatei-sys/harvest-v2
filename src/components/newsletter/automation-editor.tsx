@@ -1,10 +1,12 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Clock, Flag, Loader2, Mail, Pause, Play, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,6 +71,9 @@ export function AutomationEditor({ tenantId, ministryName, brand, suggestions, t
     if (result.ok) { version.current = result.data.version; saved.current = body; setSavedJson(body); setSave("saved"); return true; }
     setSave(result.status === 409 ? "conflict" : "error"); return result.status === 0 ? "retry" : false;
   };
+  // Leaving saves first; only a change that cannot be saved asks, so nothing is thrown away without a question.
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(!locked && (dirty || save === "saving"));
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const canAutosave = valid && !locked && save !== "conflict";
   const { schedule, flush, cancel } = useAutosave(() => persist(draft), AUTOSAVE_MS, canAutosave);
 
@@ -77,6 +82,14 @@ export function AutomationEditor({ tenantId, ministryName, brand, suggestions, t
     schedule();
     return cancel;
   }, [draft, canAutosave, schedule, cancel]);
+
+  useEffect(() => {
+    if (!destination) return;
+    let live = true;
+    void flush().then((ok) => { if (!live) return; if (ok) leave(); else setConfirmLeave(true); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destination]);
 
   async function transition(next: "active" | "paused") {
     setError("");
@@ -165,6 +178,9 @@ export function AutomationEditor({ tenantId, ministryName, brand, suggestions, t
       </> : <div className="flex min-w-0 flex-col gap-8"><AutomationClicks tenantId={tenantId} automationId={automation.id} steps={draft.steps} /><Activity tenantId={tenantId} automationId={automation.id} a={a} /></div>}
     </EditorShell>
     <div role="status" aria-live="polite" className="sr-only">{announcement}</div>
+    <AlertDialog open={confirmLeave && destination !== null} onOpenChange={(open) => { if (!open) { setConfirmLeave(false); setDestination(null); } }}>
+      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{e("leave.title")}</AlertDialogTitle><AlertDialogDescription>{e("leave.body")}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{e("leave.stay")}</AlertDialogCancel><AlertDialogAction className="min-h-11" onClick={leave}>{e("leave.leave")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
 

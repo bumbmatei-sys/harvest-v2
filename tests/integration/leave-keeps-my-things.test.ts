@@ -25,6 +25,18 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await f?.close(); });
 
+it("does not write a lesson note over one saved from another device", async () => {
+  await enrolInCatalogItem(f.db, owner, slug);
+  const lesson = (await f.admin.query("select id from catalog_lessons where tenant_id=$1 limit 1", [tenant])).rows[0].id as string;
+  const save = (body: string, was: string) => saveLessonNote(f.db, owner, slug, lesson, { body, was });
+  const stored = async () => (await listMyNotes(f.db, owner)).find((note) => note.lessonId === lesson)?.body;
+  await save("From the phone", "");
+  await expect(save("From the computer", "")).rejects.toMatchObject({ status: 409, details: { reason: "changed", theirs: JSON.stringify({ body: "From the phone" }) } });
+  expect(await stored()).toBe("From the phone");
+  await save("From the computer", "From the phone");
+  expect(await stored()).toBe("From the computer");
+});
+
 it.each([["leaves", leaver], ["is removed", removed]] as const)("a member who %s keeps their notes, lesson notes and saved verses", async (how, person) => {
   await writeNote(f.db, person, { action: "note", id: randomUUID(), title: "My own note", body: "kept", source: { kind: "event", id: randomUUID() } });
   await enrolInCatalogItem(f.db, person, slug);

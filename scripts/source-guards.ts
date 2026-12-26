@@ -80,7 +80,7 @@ export function inspectSource(source: string, file = "component.tsx"): Violation
  */
 export const SENDER_PROVIDER_PACKAGES = ["resend", "nodemailer", "@sendgrid/mail", "postmark", "twilio", "zernio"];
 /** Known sender entry points (module basenames). */
-export const SENDER_ENTRY_MODULES = ["email", "community-email-sender", "connect-invitation-email", "staging-email-transport"];
+export const SENDER_ENTRY_MODULES = ["email", "community-email-sender", "connect-invitation-email", "team-invitation-email", "booking-email", "staging-email-transport"];
 export const CONSENT_GATE_EXEMPTIONS: Record<string, string> = {
   "src/server/email.ts": "Sign-in code only: authentication, not a consent purpose.",
   "src/server/auth.ts": "Sends the sign-in code only: authentication, not a consent purpose.",
@@ -89,6 +89,9 @@ export const CONSENT_GATE_EXEMPTIONS: Record<string, string> = {
   "scripts/ses-staging-test.ts": "Explicit operator request for one allowed staging test recipient.",
   "src/server/community-email.ts": "Member-preference community notification worker (fixed templates); preference and eligibility are re-checked at claim in SQL.",
   "scripts/send-community-email.ts": "Operator script for the same worker, local test mailbox only.",
+  "src/server/booking-email.ts": "Service mails about a meeting the person booked themselves; booking gives and needs no consent, and real delivery is off.",
+  "src/server/team-invitation-email.ts": "The invitation to join a ministry's own team, sent to the address an admin typed; not outreach, and real delivery is off.",
+  "src/server/access.ts": "Hands the team invitation to its adapter; real delivery is a constant off switch.",
   "src/server/connect-invitation-email.ts": "Provider adapter for the fixed Connect invitation; connect_invitation_eligible re-checks account_communications at dispatch.",
 };
 const specifiers = (source: string) => [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)["']([^"']+)["']/gm)].map((match) => match[1]);

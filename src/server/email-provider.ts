@@ -18,6 +18,7 @@ export interface SendEmailBinding {
     to: string;
     subject: string;
     text: string;
+    html?: string;
     replyTo?: string | { name: string; email: string };
   }): Promise<{ messageId: string }>;
 }

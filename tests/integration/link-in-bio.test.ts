@@ -1004,6 +1004,7 @@ describe("the livestream on the page", () => {
 describe("PDFs on the page", () => {
   it("shows and opens only the PDFs a page editor added, public, ready and on no product, and only where uploads are checked", async () => {
     vi.stubEnv("HARVEST_PUBLIC_FILE_SCAN", "enabled");
+    vi.stubEnv("HARVEST_FILE_SCAN", "test");
     vi.stubEnv("FILE_GRANT_SECRET", "g".repeat(40));
     const make = async (name: string, visibility: "public" | "private", age: number, over: { mime?: string; status?: string; pages?: number } = {}) => {
       const id = randomUUID();
@@ -1061,7 +1062,11 @@ describe("PDFs on the page", () => {
     expect(await publicBioPdfs(db(), "grace-church")).toEqual([]);
     expect(await publicBioPdfFile(db(), "grace-church", newest)).toBeNull();
     expect((await bioChoices(db(), people.owner, people.tenant)).pdfsOn).toBe(false);
+    // It needs both switches: its own and the virus check.
     vi.stubEnv("HARVEST_PUBLIC_FILE_SCAN", "enabled");
+    vi.stubEnv("HARVEST_FILE_SCAN", "");
+    expect(await publicBioPdfs(db(), "grace-church")).toEqual([]);
+    vi.stubEnv("HARVEST_FILE_SCAN", "test");
     version = (await getBioPage(db(), people.owner, people.tenant)).version;
     await transitionBioPage(db(), people.owner, people.tenant, { action: "unpublish", version });
     expect(await publicBioPdfFile(db(), "grace-church", newest)).toBeNull();

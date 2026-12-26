@@ -11,7 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { useCrmRequest } from "@/components/crm/request";
-import { httpsUrl } from "@/lib/email/blocks";
+import { artIds, httpsUrl, type ArtId } from "@/lib/email/blocks";
 import { newsletterImageAccept, newsletterImageMaxMb, newsletterImageMaxPixels } from "@/lib/email/image-limits";
 import { confirmNewsletterImage, uploadNewsletterImage, type ImagePhase, type ImageProblem } from "@/lib/email/image-upload";
 import { parseVideoLink } from "@/lib/email/video";
@@ -25,13 +25,17 @@ type Status = { kind: "idle" } | { kind: "busy"; phase: ImagePhase; progress: nu
  * pick a ministry image, or use a secure link; alt text is required unless the image is marked decorative. Uploaded images are used
  * only once the server's safety check has passed. Modelled on the event cover picker; no kit code.
  */
-export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageUrl", alt, decorative, onChange, videoUrl, suggestions = false, requireAlt = true }: {
+export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageUrl", alt, decorative, onChange, videoUrl, suggestions = false, requireAlt = true, row = false, art, onArt }: {
   tenantId: string; id: string; label: string; fileId?: string; url: string; urlKey?: string; alt: string; decorative?: boolean;
   onChange: (patch: Record<string, unknown>, key?: string) => void; videoUrl?: string; suggestions?: boolean; requireAlt?: boolean;
+  /** One row in a block's options: the picture, its name and "Change", which opens the choices. */
+  row?: boolean;
+  /** The ready picture that shows while none of one's own is chosen, and how to choose another. */
+  art?: ArtId; onArt?: (art: ArtId) => void;
 }) {
   const t = useTranslations("NewsletterCampaigns.images"), f = useTranslations("NewsletterCampaigns.fields"), request = useCrmRequest();
   const [status, setStatus] = useState<Status>({ kind: "idle" }), [dragging, setDragging] = useState(false), [libraryOpen, setLibraryOpen] = useState(false);
-  const [library, setLibrary] = useState<Library | null>(null), [suggesting, setSuggesting] = useState<"idle" | "busy" | "failed">("idle");
+  const [changing, setChanging] = useState(false), [library, setLibrary] = useState<Library | null>(null), [suggesting, setSuggesting] = useState<"idle" | "busy" | "failed">("idle");
   const input = useRef<HTMLInputElement>(null), abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
   const busy = status.kind === "busy";
@@ -71,9 +75,39 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
     if (result.ok && result.data.status === "ready") { setSuggesting("idle"); choose(result.data.id); } else setSuggesting("failed");
   }
   const invalidLink = url !== "" && !httpsUrl(url);
-  const pick = () => input.current?.click();
+  const pick = () => { setChanging(false); input.current?.click(); };
+  const fileInput = <input ref={input} id={`${id}-file`} type="file" accept={newsletterImageAccept} className="sr-only" disabled={busy} data-testid="image-input" aria-label={t("upload")}
+    onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ""; void start(picked); }} />;
+  const suggestButton = youtube && <Button type="button" variant="outline" className="min-h-11" disabled={suggesting === "busy"} onClick={() => { void suggest(); }}>
+        {suggesting === "busy" ? <Spinner size="sm" decorative /> : null}{suggesting === "busy" ? f("suggesting") : f("suggest")}</Button>;
+  const actions = <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={pick}><UploadIcon aria-hidden="true" />{chosen ? t("replace") : t("upload")}</Button>
+      <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => { setChanging(false); void openLibrary(); }}>{t("library")}</Button>
+      {chosen && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => { setChanging(false); onChange({ fileId: undefined, [urlKey]: "" }); }}>{t("remove")}</Button>}
+      {!row && suggestButton}
+    </div>;
+  const shown = src ?? (!chosen && art ? `/email/${art}.jpg` : null);
 
   return <div className="space-y-3" data-image-picker={id}>
+    {row ? <>
+      <p className="text-sm font-medium" id={`${id}-label`}>{label}</p>
+      <div className="flex min-h-[74px] items-center gap-3 rounded-2xl bg-card p-2.5 pe-3.5 shadow-soft" role="group" aria-labelledby={`${id}-label`} data-picture-row="">
+        {fileInput}
+        {shown ? <img src={shown} alt="" className="h-[54px] w-[74px] shrink-0 rounded-xl object-cover" data-testid="image-preview" />
+          : <span className="grid h-[54px] w-[74px] shrink-0 place-items-center rounded-xl bg-muted" aria-hidden="true"><ImageIcon className="size-5 opacity-60" /></span>}
+        <span className="min-w-0 flex-1 truncate text-[15px]">{chosen ? alt.trim() || f("ownPicture") : art ? f(`options.${art}`) : f("noPicture")}</span>
+        <Button type="button" variant="secondary" className="min-h-11 rounded-full px-4" disabled={busy} aria-label={f("changeNamed", { name: label })} onClick={() => setChanging(true)}>{f("change")}</Button>
+      </div>
+      {suggestButton}
+      <Dialog open={changing} onOpenChange={setChanging}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" aria-describedby={undefined} data-picture-dialog="">
+        <DialogHeader><DialogTitle>{f("changePicture")}</DialogTitle></DialogHeader>
+        {onArt && <ul className="grid grid-cols-3 gap-2" data-ready-pictures="">{artIds.map((one) => <li key={one}>
+          <button type="button" aria-label={f(`options.${one}`)} aria-pressed={!chosen && art === one} onClick={() => { setChanging(false); setStatus({ kind: "idle" }); onArt(one); }}
+            className="block min-h-11 w-full overflow-hidden rounded-xl outline-none aria-pressed:ring-2 aria-pressed:ring-primary focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <img src={`/email/${one}.jpg`} alt="" className="aspect-[4/3] w-full object-cover" /></button></li>)}</ul>}
+        {actions}
+      </DialogContent></Dialog>
+    </> : <>
     <p className="text-sm font-medium" id={`${id}-label`}>{label}</p>
     <div data-testid="image-zone" data-dragging={dragging || undefined} role="group" aria-labelledby={`${id}-label`}
       onDragEnter={(event) => { event.preventDefault(); if (!busy) setDragging(true); }} onDragOver={(event) => event.preventDefault()}
@@ -81,8 +115,7 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
       onDrop={(event) => { event.preventDefault(); setDragging(false); void start(event.dataTransfer.files?.[0]); }}
       className={cn("relative flex min-h-36 w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-input p-4 transition-colors data-[dragging=true]:bg-accent/50",
         "has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50")}>
-      <input ref={input} id={`${id}-file`} type="file" accept={newsletterImageAccept} className="sr-only" disabled={busy} data-testid="image-input" aria-label={t("upload")}
-        onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ""; void start(picked); }} />
+      {fileInput}
       {src ? <img src={src} alt="" className="max-h-48 w-auto max-w-full rounded-md object-contain" data-testid="image-preview" />
         : <div className="flex flex-col items-center gap-1 text-center">
           <span className="mb-2 flex size-11 items-center justify-center rounded-full border bg-background" aria-hidden="true"><ImageIcon className="size-4 opacity-60" /></span>
@@ -90,18 +123,13 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
           <p className="text-xs text-muted-foreground">{t("limits", { mb: newsletterImageMaxMb, px: newsletterImageMaxPixels })}</p>
         </div>}
     </div>
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={pick}><UploadIcon aria-hidden="true" />{chosen ? t("replace") : t("upload")}</Button>
-      <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void openLibrary()}>{t("library")}</Button>
-      {chosen && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => onChange({ fileId: undefined, [urlKey]: "" })}>{t("remove")}</Button>}
-      {youtube && <Button type="button" variant="outline" className="min-h-11" disabled={suggesting === "busy"} onClick={() => void suggest()}>
-        {suggesting === "busy" ? <Spinner size="sm" decorative /> : null}{suggesting === "busy" ? f("suggesting") : f("suggest")}</Button>}
-    </div>
-    {suggesting === "failed" && <p role="alert" className="text-sm text-destructive">{f("suggestFailed")}</p>}
+      {actions}
     {!fileId && <div className="space-y-2"><Label htmlFor={`${id}-link`}>{t("link")}</Label>
       <Input id={`${id}-link`} className="min-h-11" inputMode="url" maxLength={2000} aria-invalid={invalidLink || undefined} value={url} onChange={(ev) => onChange({ [urlKey]: ev.target.value }, `${id}-url`)} />
       {invalidLink && <p className="text-sm text-destructive">{f("invalidLink")}</p>}</div>}
 
+    </>}
+    {suggesting === "failed" && <p role="alert" className="text-sm text-destructive">{f("suggestFailed")}</p>}
     {status.kind === "busy" && <div className="space-y-2" role="status" data-testid="image-progress">
       {status.phase === "uploading" ? <Progress value={status.progress} aria-label={t("progress")} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">

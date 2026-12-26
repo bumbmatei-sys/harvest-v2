@@ -263,7 +263,7 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
       await owner.setViewportSize({ width, height });
       await owner.goto(`/communities/${slug}/moderation`);
       // A phone gets one soft list with "Open" and "Done" above; from a tablet up it is the table.
-      if (width === 390) await expect(owner.locator("[data-phone-reports]").getByRole("button", { name: "Open, 1" })).toBeVisible();
+      if (width === 390) await expect(owner.locator("[data-phone-reports] ul").first().getByRole("listitem")).toHaveCount(1);
       await expect(review).toBeVisible();
       await audit(owner);
       await owner.screenshot({ path: `audit-shots/community-dm-reports-${width}-${scheme}.png` });

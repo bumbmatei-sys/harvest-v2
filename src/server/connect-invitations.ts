@@ -1,3 +1,4 @@
+import { markPublicIntake } from "./plan-intake";
 import { retryConnectTransaction } from "./connect-retry";
 import { randomBytes, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -83,6 +84,7 @@ async function consumeInvitationOnce(db:Database,flow:string,user:{id:string;ema
   const [current]=await tx.select({email:users.email,verified:users.emailVerified}).from(users).where(eq(users.id,user.id)).for("share");
   if(!current?.verified)throw unavailable();
   await tx.execute(sql`select set_config('app.connect_intake_mode','synthetic',true)`);
+  await markPublicIntake(tx);
   if(action==="confirm"){
    const completed=await tx.execute<{completed:boolean}>(sql`select public.connect_claim_completed(${receiptHash(flow)}) as completed`);
    if(completed.rows[0]?.completed)return {next:"/account/welcome"};

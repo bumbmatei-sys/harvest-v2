@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("pageTitle", { page: t("tasks") }) };
 }
 
-/** Tasks: assigned to me and open by default; every filter is URL state. */
+/** Tasks: everyone's open tasks by default; every filter is URL state. */
 export default async function TasksPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const t = await getTranslations("Tasks");
   const format = await getFormatter();
@@ -56,7 +56,8 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
     : undefined;
   const heading = list?.name ?? t("tasks");
   const writable = can(workspace.role, "tasks:write"), base = `/workspaces/${tenantId}/crm/tasks`;
-  const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
+  const mine = query.assignee === "me" || query.assignee === session.user.id;
+  const filtered = (query.assignee !== "any" && !mine) || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the chips, then the count line.
   return <PhoneListHead className="space-y-4">
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-3 max-lg:flex-nowrap">
@@ -83,10 +84,10 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
       <RecordPagination base={base} params={taskQueryParams({ ...query, page: 1 }).toString()} page={result.page} total={result.total} label={t("taskPages")} />
     </div> : <EmptyState solid className="lg:min-h-[280px]" headingLevel={2}
       {...(result.empty ? { illustration: "emptyTasks" as const } : { icon: ListChecks })}
-      title={result.empty ? t("noTasksYet") : filtered ? t("noMatchingTasks") : t("nothingAssignedToYou")}
-      description={result.empty ? t(writable ? "noTasksYetHelp" : "noTasksYetViewer") : filtered ? t("noMatchingTasksHelp") : t("nothingAssignedToYouHelp")}
+      title={result.empty ? t("noTasksYet") : filtered ? t("noMatchingTasks") : mine ? t("nothingAssignedToYou") : t("noOpenTasks")}
+      description={result.empty ? t(writable ? "noTasksYetHelp" : "noTasksYetViewer") : filtered ? t("noMatchingTasksHelp") : mine ? t("nothingAssignedToYouHelp") : t("noOpenTasksHelp")}
       action={result.empty ? (writable ? <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} listId={list && !list.archivedAt ? list.id : undefined} variant="outline" /> : undefined)
-        : <Button variant="outline" className="max-lg:min-h-11" asChild><Link href={filtered ? base : `${base}?assignee=any`}>{filtered ? t("resetFilters") : t("showEveryonesTasks")}</Link></Button>} />}
+        : <Button variant="outline" className="max-lg:min-h-11" asChild><Link href={filtered || mine ? base : `${base}?status=all`}>{filtered ? t("resetFilters") : mine ? t("showEveryonesTasks") : t("showCompletedToo")}</Link></Button>} />}
     </div>
   </PhoneListHead>;
 }

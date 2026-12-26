@@ -49,6 +49,7 @@ test("a new account completes onboarding; another skips and can finish later", a
   // The profile page shows the saved values and keeps saving without changing onboarding status.
   await page.goto("/account/profile");
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Maria Example");
+  await expect(page.locator("#account-locale")).toHaveAccessibleDescription("Harvest itself is in English for now.");
   await expect(page.getByLabel("City (optional)", { exact: true })).toHaveValue("Berlin");
   await page.getByLabel("City (optional)", { exact: true }).fill("Hamburg");
   // The profile saves by itself (no Save button): the status line says so.

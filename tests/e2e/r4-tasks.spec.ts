@@ -61,7 +61,7 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
     await expect(main.locator(`[data-task-quick-card="${id}"] b`)).toHaveText(count);
   }
   const chips = main.getByRole("navigation", { name: "Show tasks" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Today", "Overdue", "Upcoming", "Completed"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Mine", "Today", "Overdue", "Upcoming", "Completed"]);
   await expect(main.getByRole("button", { name: "Filters", exact: true })).toHaveCount(0);
   await expect(main.locator('[data-phone-slot="count"]')).toHaveClass(/sr-only/);
   await audit(page, "tasks");

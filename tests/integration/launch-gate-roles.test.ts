@@ -174,6 +174,8 @@ it("enforces the configured origin at ingress for every inventoried browser muta
     "/api/auth/[...all]", "/api/communities/email-feedback", "/api/communities/unsubscribe", "/api/integrations/ads/webhook/[provider]",
     "/api/integrations/social/webhook/[provider]", "/api/integrations/webhook/[provider]", "/api/newsletter/callback",
     "/api/newsletter/unsubscribe", "/api/payments/stripe/connect-webhook", "/api/qa/sign-in",
+    // The virus scanner's answer (U01-13): no browser and no session, a signature over the exact body.
+    "/api/files/scan-answer",
   ]);
   const log = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   try {

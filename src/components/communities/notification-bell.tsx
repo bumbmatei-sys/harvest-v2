@@ -14,7 +14,7 @@ import { notificationHref, summaryKey, unreadDisplay, type NotificationPrefs, ty
 import { cn } from "@/lib/utils";
 
 /** C15a: the bell in the community header: a 44px button with the unread count, a popover list and the settings sheet. */
-export function NotificationBell({ slug, unread, prefs }: { slug: string; unread: number; prefs: NotificationPrefs }) {
+export function NotificationBell({ slug, unread, prefs, words = false }: { slug: string; unread: number; prefs: NotificationPrefs; /** A worded button, where another bell is already on screen. */ words?: boolean }) {
   const t = useTranslations("CommunityNotifications"), format = useFormatter(), request = useRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [settings, setSettings] = useState(false), [items, setItems] = useState<NotificationView[] | null>(null);
   const [count, setCount] = useState(unread), [error, setError] = useState("");
@@ -47,10 +47,12 @@ export function NotificationBell({ slug, unread, prefs }: { slug: string; unread
   return <>
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) void load(); }}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative size-11" aria-label={count > 0 ? t("bellUnread", { count: shown.value }) : t("bell")}>
+        {words ? <Button variant="outline" className="min-h-11" data-community-updates="">{t("updates")}
+          {count > 0 && <span className="min-w-[18px] rounded-full bg-primary px-1 text-center text-xs leading-[18px] font-medium text-primary-foreground"><span aria-hidden="true">{shown.capped ? t("many") : shown.value}</span><span className="sr-only">{t("bellUnread", { count: shown.value })}</span></span>}
+        </Button> : <Button variant="ghost" size="icon" className="relative size-11" aria-label={count > 0 ? t("bellUnread", { count: shown.value }) : t("bell")}>
           <Bell className="size-5" aria-hidden="true" />
           {count > 0 && <span className="absolute top-0.5 right-0.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-xs leading-[18px] font-medium text-primary-foreground" aria-hidden="true">{shown.capped ? t("many") : shown.value}</span>}
-        </Button>
+        </Button>}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-0">
         <div className="flex min-h-12 items-center justify-between gap-2 border-b px-3">

@@ -7,12 +7,31 @@ const pictures = ["image/jpeg", "image/png", "image/webp"];
 export const publicPictureEdge = 4000;
 const endings: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
-export async function withoutHiddenData(file: File): Promise<File> {
+/**
+ * A JPEG a browser has just written, without its APP13 and comment blocks: an iPhone may add an empty APP13 of its own, and the server refuses any. Only
+ * those whole blocks go; the picture's data is not touched. Anything that is not a JPEG comes back as it was.
+ */
+export async function withoutJpegNotes(picture: Blob): Promise<Blob> {
+  if (picture.type !== "image/jpeg") return picture;
+  const bytes = new Uint8Array(await picture.arrayBuffer());
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return picture;
+  const kept: Uint8Array<ArrayBuffer>[] = [bytes.subarray(0, 2)];
+  let at = 2;
+  while (at + 4 <= bytes.length && bytes[at] === 0xff && bytes[at + 1] !== 0xda) {
+    const next = at + 2 + ((bytes[at + 2] << 8) | bytes[at + 3]);
+    if (bytes[at + 1] !== 0xed && bytes[at + 1] !== 0xfe) kept.push(bytes.subarray(at, next));
+    at = next;
+  }
+  kept.push(bytes.subarray(at));
+  return new Blob(kept, { type: picture.type });
+}
+
+export async function withoutHiddenData(file: File, edge: number = publicPictureEdge): Promise<File> {
   if (!pictures.includes(file.type)) return file;
   // "from-image" turns the picture the way the camera meant before that note is dropped.
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
-    const scale = Math.min(1, publicPictureEdge / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
     const canvas = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
     const context = canvas.getContext("2d");
     if (!context) throw new Error();
@@ -24,6 +43,7 @@ export async function withoutHiddenData(file: File): Promise<File> {
       if (!out || out.size <= file.size || file.type === "image/png") break;
     }
     if (!out) throw new Error();
+    out = await withoutJpegNotes(out);
     // A browser that cannot write this type answers with another one (PNG): the name follows what was written.
     const ending = endings[out.type];
     if (!ending) throw new Error();

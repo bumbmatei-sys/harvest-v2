@@ -11,6 +11,7 @@ import { socialUploadLimits } from "../../lib/social/upload-limits";
 import { auditPublish, publishConflict, publishInvalid, recordId, unavailable, withPublish } from "../social/publish-access";
 import { defaultSocialDeps } from "../social/registry";
 import { InvalidStoredFile, type MultipartStorage, type StorageAdapter } from "../storage/adapter";
+import { fileScanOn, holdForScan } from "./scan-gate";
 import { noOpScanner, type FileScanner, type ScanInput } from "./scanner";
 
 const partSize = 32 * 1024 * 1024;
@@ -168,14 +169,15 @@ export async function confirmSocialUpload(db: Database, user: string, workspace:
     if (kind !== "document" && (!metadata.width || !metadata.height || (kind === "video" && !metadata.durationMs))) {
       throw new InvalidStoredFile("MEDIA_METADATA_UNAVAILABLE");
     }
-    const verdict = await (upload.scanner ?? noOpScanner).scan(input);
+    // With the virus check on, a file that passed inspection stays `uploaded` for it.
+    const verdict = fileScanOn() ? "skipped" : await (upload.scanner ?? noOpScanner).scan(input);
     if (verdict === "clean") status = "ready";
     if (verdict === "infected") status = "quarantined";
   } catch (error) {
     if (!(error instanceof InvalidStoredFile || error instanceof z.ZodError)) throw publishConflict("MEDIA_UPLOAD_NOT_AVAILABLE");
     status = "quarantined";
   }
-  return withPublish(db, user, workspace, deps, async (tx, tenantId) => {
+  const done = await withPublish(db, user, workspace, deps, async (tx, tenantId) => {
     const key = and(eq(files.tenantId, tenantId), eq(files.id, id), eq(files.ownerId, user), eq(files.socialUpload, true), isNull(files.socialRetiredAt));
     const [current] = await tx.select().from(files).where(key).for("update");
     if (!current) throw unavailable();
@@ -183,5 +185,11 @@ export async function confirmSocialUpload(db: Database, user: string, workspace:
     const [updated] = await tx.update(files).set({ status, socialConfirmUntil: null, mediaMetadata: metadata, updatedAt: sql`now()` }).where(key).returning();
     await auditPublish(tx, tenantId, user, "social.media_confirm", id);
     return { file: present(updated) };
+  });
+  if (done.file.status !== "uploaded" || !(await holdForScan(db, user, input))) return done;
+  return withPublish(db, user, workspace, deps, async (tx, tenantId) => {
+    const [row] = await tx.select().from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, id), eq(files.ownerId, user), eq(files.socialUpload, true)));
+    if (!row) throw unavailable();
+    return { file: present(row) };
   });
 }

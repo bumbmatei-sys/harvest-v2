@@ -27,13 +27,18 @@ afterAll(async () => { await fixture?.close(); });
 
 describe("task bucket counts", () => {
   it("count what the list shows for each chip, for my tasks", async () => {
-    const counts = await taskBucketCounts(fixture.db, "owner", tenant, query());
+    const counts = await taskBucketCounts(fixture.db, "owner", tenant, query({ assignee: "me" }));
     expect(counts.overdue).toBe(2);
     expect(counts.upcoming).toBe(1);
     expect(counts.done).toBe(1);
     for (const [key, next] of [["today", { status: "open", due: "today" }], ["overdue", { status: "open", due: "overdue" }], ["upcoming", { status: "open", due: "upcoming" }], ["done", { status: "done" }]] as const) {
-      expect(counts[key], key).toBe((await listTasks(fixture.db, "owner", tenant, query(next))).total);
+      expect(counts[key], key).toBe((await listTasks(fixture.db, "owner", tenant, query({ assignee: "me", ...next }))).total);
     }
+  });
+  it("count everyone's tasks by default, as the list opens", async () => {
+    const counts = await taskBucketCounts(fixture.db, "owner", tenant, query());
+    expect(counts.upcoming).toBe(2);
+    expect((await listTasks(fixture.db, "owner", tenant, query({ status: "open", due: "upcoming" }))).total).toBe(2);
   });
   it("follow the assignee filter and ignore the search", async () => {
     const everyone = await taskBucketCounts(fixture.db, "owner", tenant, query({ assignee: "any" }));

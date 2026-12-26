@@ -33,9 +33,11 @@ export const video = definePart(z.object({ ...base, type: z.literal("video"), th
     const thumb = kit.source(block.fileId, block.thumbnailUrl), link = kit.link(block.videoUrl), label = kit.merge(block.alt).trim() || sharedMessage("NewsletterEmail.watchVideo");
     const play = `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" valign="middle" width="64" height="64" style="width:64px;height:64px;border-radius:32px;background:${K.playBackdrop};color:${K.white};font-family:Arial,sans-serif;font-size:28px;line-height:64px;text-align:center">&#x25B6;</td></tr></table>`;
     const inner = link ? `<a href="${kit.esc(link)}" target="_blank" aria-label="${kit.esc(label)}" style="display:block;text-decoration:none">${play}</a>` : play;
-    const picture = thumb ? kit.overPicture(thumb, 320, 22, label, `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="320" align="center" valign="middle" style="height:320px">${inner}</td></tr></table>`, "em-video") : "";
-    const watch = link ? `<p style="margin:10px 6px 0;font-family:${kit.font};font-size:15px"><a href="${kit.esc(link)}" class="em-brand" style="color:${kit.bgColorText};font-weight:600">${kit.esc(sharedMessage("NewsletterEmail.watchVideo"))}</a></p>` : "";
-    return { html: kit.fullRow(`<div style="margin:0 0 14px">${picture}${kit.p(block.caption, kit.line(14, 20, 400, kit.bgMuted, "margin:10px 6px 0"), "em-muted")}${watch}</div>`),
+    const picture = thumb ? kit.overPicture(thumb, 320, 0, label, `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="em-pic-tall" height="320" align="center" valign="middle" style="height:320px">${inner}</td></tr></table>`, "em-pic-tall") : "";
+    const watch = link ? `<p style="margin:8px 0 0;font-family:${kit.font};font-size:15px"><a href="${kit.esc(link)}" class="em-brand" style="color:${kit.linkText};font-weight:600">${kit.esc(sharedMessage("NewsletterEmail.watchVideo"))}</a></p>` : "";
+    const title = block.caption.trim() ? `<h3 class="em-ink"${kit.edit("caption")} style="${kit.line(21, 27, 700, kit.ink, "letter-spacing:-0.025em")}">${kit.esc(block.caption)}</h3>` : "";
+    if (!picture && !title && !watch) return empty;
+    return { html: kit.card(`${picture}${title || watch ? `<div class="em-in" style="padding:22px 34px 26px">${title}${watch}</div>` : ""}`),
       text: [kit.merge(block.caption), link ? `${sharedMessage("NewsletterEmail.watchVideo")}: ${link}` : ""].filter(Boolean).join("\n") };
   },
 });
@@ -54,7 +56,7 @@ export const imageText = definePart(z.object({ ...base, type: z.literal("imageTe
       return { html: kit.card(kit.table(`<tr><td valign="middle" style="padding:13px 14px 13px 16px">${words}</td><td width="92" valign="middle" style="width:92px;padding:13px 16px 13px 0"><img src="${kit.esc(picture)}" alt="${kit.alt(block)}" width="92" height="76" style="display:block;width:92px;height:76px;object-fit:cover;border-radius:14px;border:0"></td></tr>`)),
         text: [kit.merge(block.heading), kit.merge(block.text)].filter(Boolean).join("\n") };
     }
-    return block.heading.trim() || block.text.trim() || own ? kit.rows([{ front: own ? "picture" : "none", imageUrl: block.imageUrl, fileId: block.fileId, alt: block.alt, decorative: block.decorative, title: block.heading, detail: block.text }], false) : empty;
+    return block.heading.trim() || block.text.trim() || own ? kit.rows([{ front: own ? "picture" : "none", imageUrl: block.imageUrl, fileId: block.fileId, alt: block.alt, decorative: block.decorative, title: block.heading, detail: block.text }], false, { title: "heading", detail: "text" }) : empty;
   },
 });
 
@@ -77,8 +79,8 @@ export const event = definePart(z.object({ ...base, type: z.literal("event"), ti
   summary: (block) => block.title,
   links: (block) => [{ label: block.buttonLabel, url: block.buttonUrl }],
   render(block, kit) {
-    const detail = [block.time, block.location].filter((value) => value.trim()).join(", "), btn = kit.button(block.buttonLabel, block.buttonUrl, "center", true);
-    const list = block.title.trim() || block.date.trim() || detail ? kit.rows([{ front: "date", day: block.date, title: block.title, detail }], false) : empty;
+    const detail = [block.time, block.location].filter((value) => value.trim()).join(", "), btn = kit.button(block.buttonLabel, block.buttonUrl, "buttonLabel", "center", true);
+    const list = block.title.trim() || block.date.trim() || detail ? kit.rows([{ front: "date", day: block.date, title: block.title, detail }], false, { title: "title" }) : empty;
     if (!list.html && !btn.html) return empty;
     return { html: list.html + (btn.html ? kit.fullRow(`<div style="padding:0 0 14px">${btn.html}</div>`) : ""), text: [list.text, btn.text].filter(Boolean).join("\n") };
   },
@@ -105,5 +107,5 @@ export const footer = definePart(z.object({ ...base, type: z.literal("footer"), 
   create: (id, c) => ({ id, type: "footer", note: c("note") }),
   fields: [["note", "area"]],
   summary: (block) => block.note,
-  render: (block, kit) => ({ html: block.note.trim() ? kit.fullRow(`<div class="em-letter" style="padding:24px 14px 0">${kit.p(block.note, kit.line(17, 26, 400, kit.bgInk))}</div>`) : "", text: kit.merge(block.note) }),
+  render: (block, kit) => ({ html: block.note.trim() ? kit.fullRow(`<div class="em-letter" style="padding:24px 14px 0">${kit.p(block.note, kit.line(17, 26, 400, kit.bgInk), "em-ink", "note")}</div>`) : "", text: kit.merge(block.note) }),
 });

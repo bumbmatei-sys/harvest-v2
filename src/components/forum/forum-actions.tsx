@@ -1,5 +1,7 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/post-item.tsx. Harvest changes: the kit card's client parts (the "..." menu, the like and comment actions with the like count, the comment input) wired to the existing forum routes in place of local state; the menu holds copy link, edit, pin, delete, remove and report; save, share, hide and unfollow are dropped; replies stay plain text with the forum's length limit. Notes: docs/ui-sources.md. */
 "use client";
+import { useFailure } from "@/hooks/use-failure";
+import { MemberInitials } from "@/components/communities/member-initials";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -21,7 +23,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "@/components/crm/request";
 import { PostComposer, type ComposerCategory, type ComposerInitial, type ComposerPerson } from "@/components/forum/post-composer";
 import { ReportDialog } from "@/components/communities/report-dialog";
-import { memberInitials } from "@/lib/community-members";
 import { forumLimits } from "@/lib/forum";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -44,13 +45,14 @@ function useAction() {
 export function PostEngagement({ slug, postId, title, likes, liked, likesOff, likeDisabled, replies, repliesHref, replyTarget, className }: { slug: string; postId: string; title: string;
   likes: number; liked: boolean; likesOff: boolean; likeDisabled: boolean; replies: number; repliesHref?: string; replyTarget?: string; /** Replaces the row's divider and spacing. */ className?: string }) {
   const t = useTranslations("CommunityForum"), request = useCrmRequest();
-  const [state, setState] = useState({ likes, liked }), [busy, setBusy] = useState(false);
+  const [state, setState] = useState({ likes, liked }), [busy, setBusy] = useState(false), failure = useFailure();
 
   const toggleLike = async () => {
     setBusy(true);
     const result = await request<{ liked: boolean }>(`/api/communities/${slug}/likes`, { method: "POST", body: { targetType: "post", targetId: postId } });
     setBusy(false);
     if (result.ok) setState((s) => ({ liked: result.data.liked, likes: s.likes + (result.data.liked ? 1 : -1) }));
+    else failure("like", () => void toggleLike());
   };
 
   const canLike = !likesOff && !likeDisabled;
@@ -176,7 +178,7 @@ export function ReplyForm({ slug, postId, me }: { slug: string; postId: string; 
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex items-center gap-2">
       <Avatar className="size-7">
-        <AvatarFallback aria-hidden="true">{memberInitials(me)}</AvatarFallback>
+        <AvatarFallback aria-hidden="true"><MemberInitials name={me} /></AvatarFallback>
       </Avatar>
       <Label htmlFor="reply-body" className="sr-only">{t("reply")}</Label>
       <Textarea

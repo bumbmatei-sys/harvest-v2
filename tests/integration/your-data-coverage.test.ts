@@ -14,6 +14,7 @@ const exported = {
     booking_members: "user_id",
     bookings: "user_id",
     blog_album_photos: "added_by",
+    blog_hearts: "user_id", blog_team_photos: "user_id",
     blog_posts: "created_by",
     // The project links the account made (0295).
     campaign_links: "created_by",
@@ -25,6 +26,10 @@ const exported = {
     personal_bible_saved: "user_id",
     personal_pins: "user_id",
     legal_acceptances: "user_id",
+    // Help: the reports, their messages and "me too" go into the download; a staff answer's author is detached.
+    help_reports: "user_id",
+    help_issue_votes: "user_id",
+    help_messages: "author_id",
     personal_reading_plans: "user_id",
     personal_saved_plans: "user_id",
     // The unfinished ministry questions of the account (deleted with it) and the "Tell me when it opens" it asked for (detached).
@@ -98,6 +103,8 @@ const exported = {
 };
 
 const reviewedNotExported = {
+  // Help's in-app notices say only that there is an answer or a new state; they leave with their report.
+    help_notices: "user_id",
   // Authentication, access controls and internal accountability records.
     account_deletions: "user_id",
     // Which member is met (0430): the row is the visitor's booking; the member sees their meetings in the app.
@@ -175,6 +182,10 @@ const reviewedNotExported = {
     doc_templates: "created_by updated_by",
     docs: "owner_id",
     files: "owner_id",
+    // Addresses that may sign up while sign-up is by invitation (0398): a staff list with the name of who added each, no account key.
+    signup_allowlist: "added_by",
+    // The virus check of a ministry's upload (0400): a check record; it keeps the account id and file name, as the file's own row does.
+    file_scans: "uploader_id",
   // Shared ministry records and operational actor references. Exporting the source row could disclose another person’s data.
     campaign_boards: "created_by",
     // Who pressed delete on a ministry: the owner's act, kept until the ministry is erased.
@@ -219,6 +230,8 @@ const reviewedNotExported = {
     giving_methods: "created_by",
     // Operational bell state for ministry staff, erased with the recipient membership.
     giving_reminders: "recipient_user_id",
+    // The owner's Free plan notices (0404), deleted with the account.
+    ministry_intake_notices: "recipient_user_id",
     giving_reports: "resolved_by",
     giving_standing: "changed_by",
     privacy_notice_versions: "created_by",
@@ -357,6 +370,10 @@ ORDER BY 1
 const tablesWithoutClassifiedUserColumns = [
   // Book a meeting (0430): what is to be sent for a booking and when; the addresses are read from the accounts at sending.
   "booking_mails",
+  // Help: pictures belong to a report and leave with it; known issues and news are Harvest's own words.
+  "help_pictures",
+  "help_issues",
+  "help_news",
     "ministry_first_steps",
   // One month of the staff totals report (0374): counts already suppressed; no person or ministry.
   "platform_first_week_months",
@@ -525,6 +542,8 @@ const tablesWithoutClassifiedUserColumns = [
   "newsletter_templates",
   "retention_rule_runs",
   "retention_rule_status",
+  // The Free plan's one period per ministry (0404): dates and counts, no person.
+  "ministry_intake_grace",
   "roles",
   "social_analytics_accounts",
   "social_analytics_posts",

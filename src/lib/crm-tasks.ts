@@ -167,13 +167,13 @@ export type NoteInput = z.input<typeof noteInput>;
 export type NotePatch = z.input<typeof notePatch>;
 
 // ---------------------------------------------------------------------------
-// Task list state (URL-backed). "me" is the default assignee filter.
+// Task list state (URL-backed). The list opens on everyone's tasks the person may read ("any"); "me" is the Mine chip.
 export const taskSorts = ["due", "created", "updated", "priority", "title"] as const;
 const one = (value: unknown) => (Array.isArray(value) ? value[0] : value);
 /** `project`: all, none (no project) or a project id. `status`: open = not done, todo = stored open, in_progress, done, all. `due` by_today = overdue + today. */
 const projectFilter = z.union([z.enum(["all", "none"]), z.uuid()]).default("all");
 export const taskQuery = z.object({
-  assignee: z.string().max(200).default("me"),
+  assignee: z.string().max(200).default("any"),
   status: z.enum(["open", "todo", "in_progress", "done", "all"]).default("open"),
   due: z.enum(["", "overdue", "today", "by_today", "upcoming", "none"]).default(""),
   related: z.enum(["", "person", "company", "deal", "none"]).default(""),

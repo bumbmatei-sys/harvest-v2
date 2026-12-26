@@ -18,7 +18,7 @@ export const harvestSource: Source = { id: "harvest", kind: "harvest", name: sou
 export const driveSource = (connection: { id: string; platform: "google" | "microsoft" }): Source => ({ id: connection.id, kind: connection.platform, name: sourceNames[connection.platform] });
 
 /** A Harvest upload as the Files page lists it (scan status and visibility are the existing server rules). */
-export type HarvestFile = { id: string; name: string; mime: string; size: number; status: string; visibility: string; createdAt: string | Date; canConfirm: boolean; publicUrl: string | null };
+export type HarvestFile = { id: string; name: string; mime: string; size: number; status: string; visibility: string; createdAt: string | Date; canConfirm: boolean; publicUrl: string | null; checking?: boolean };
 export type HarvestGroup = "images" | "documents" | "text";
 /** Harvest keeps uploads flat. The folder cards group them by type (derived from the file type, not stored folders). */
 export const harvestGroups: readonly HarvestGroup[] = ["images", "documents", "text"];

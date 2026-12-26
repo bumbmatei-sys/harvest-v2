@@ -4,6 +4,8 @@ import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { listWorkspaces } from "@/server/workspaces";
+import { closingForSwitcher } from "@/server/ministry-closing";
+import { ClosingMinistriesProvider } from "@/components/ministry-closing/closing-ministries";
 import { shellSettings } from "@/server/shell-settings";
 import { phoneMenuEnabled } from "@/server/phone-menu";
 import { unifiedNavEnabled } from "@/server/unified-nav";
@@ -17,9 +19,9 @@ import { SettingsLink } from "@/components/settings/settings-link";
  */
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ settings?: string }> }) {
   const session = await pageSession(), db = getDb(), { settings: asked } = await searchParams;
-  const [workspaces, settings, t] = await Promise.all([listWorkspaces(db, session.user.id), shellSettings(db, session.user.id), getTranslations("SettingsDialog")]);
+  const [workspaces, settings, t, closing] = await Promise.all([listWorkspaces(db, session.user.id), shellSettings(db, session.user.id), getTranslations("SettingsDialog"), closingForSwitcher(db, session.user.id).catch(() => [])]);
   if (workspaces.length > 0) redirect(`/workspaces/${workspaces[0].tenantId}/home?settings=${encodeURIComponent(asked ?? "account")}`);
-  return <AppShell defaultOpen={(await cookies()).get("sidebar_state")?.value !== "false"} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={settings} phoneMenu={phoneMenuEnabled()} unifiedNav={unifiedNavEnabled()}>
+  return <ClosingMinistriesProvider value={closing}><AppShell defaultOpen={(await cookies()).get("sidebar_state")?.value !== "false"} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={settings} phoneMenu={phoneMenuEnabled()} unifiedNav={unifiedNavEnabled()}>
     <div className="max-w-xl space-y-6"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><Button asChild variant="outline" className="min-h-11"><SettingsLink section="account" href="/profile?settings=account">{t("openSettings")}</SettingsLink></Button></div>
-  </AppShell>;
+  </AppShell></ClosingMinistriesProvider>;
 }

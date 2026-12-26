@@ -145,7 +145,6 @@
     "files": "Files",
     "appearance": "Appearance",
     "workspaces": "Ministries",
-    "couldNotSignOutTryAgain": "Could not sign out. Try again.",
     "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
     "skipToContent": "Skip to content",
     "workspaceSidebar": "Ministry sidebar",
@@ -607,7 +606,8 @@
       "pending": "Pending",
       "uploaded": "Uploaded",
       "quarantined": "Quarantined",
-      "ready": "Ready"
+      "ready": "Ready",
+      "checking": "Being checked"
     }
   },
   "ComponentsFilesUploadControl": {
@@ -616,6 +616,7 @@
     "uploadConnectionFailedPleaseTryAgain": "Upload connection failed. Please try again.",
     "fileQuarantinedItIsUnavailableForDownloadOr": "File quarantined. It is unavailable for download or sharing.",
     "fileUploadedAndReady": "File uploaded and ready.",
+    "fileUploadedAndBeingChecked": "File uploaded. It is being checked.",
     "chooseAJPEGPNGWebPPDFOrText": "Choose a JPEG, PNG, WebP, PDF or text file between 1 byte and 10 MiB.",
     "preparingUpload": "Preparing upload…",
     "uploading": "Uploading…",
@@ -1011,7 +1012,8 @@
       "newsletter": "{count, number} newsletter emails a month",
       "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations",
       "websiteSoon": "Website builder: Coming soon",
-      "domainSoon": "Custom domain: Coming soon"
+      "domainSoon": "Custom domain: Coming soon",
+      "adsSoon": "Managed ads: Coming soon"
     },
     "interval": {
       "label": "Billing",
@@ -1068,6 +1070,10 @@
     "theFilenameExtensionMustMatchTheFileType": "The filename extension must match the file type.",
     "invalidTrustedClientIPConfiguration": "Invalid trusted client IP configuration",
     "onlySignInCodesAreSupported": "Only sign-in codes are supported.",
+    "harvestIsByInvitationForNow": "Harvest is by invitation for now.",
+    "newMinistriesAreByInvitationForNow": "New ministries are by invitation for now.",
+    "ministryStorageIsFull": "This ministry's storage is full.",
+    "todaysUploadLimitIsReached": "Today's upload limit is reached. Try again tomorrow.",
     "enterAValidEmailAddress": "Enter a valid email address.",
     "pleaseWaitBeforeRequestingAnotherCode60Seconds": "Please wait before requesting another code (60 seconds between codes, 5 per hour, 20 per day).",
     "trustedClientIPUnavailable": "Trusted client IP unavailable.",
@@ -1269,7 +1275,6 @@
     "dataExportLimited": "You can download your data 3 times an hour. Try again later.",
     "deleteAccountConfirm": "Type DELETE to confirm.",
     "deleteAccountSoleOwner": "You are the only owner of a ministry. Offer ownership to a ministry admin and wait for them to accept before deleting your account.",
-    "deleteAccountDisconnectFailed": "Could not disconnect your mail and calendar. Try again.",
     "blogHandleTaken": "Another ministry already uses this blog address.",
     "blogHandleInvalid": "Use 3 to 30 lower-case letters, numbers or single hyphens.",
     "blogHandleLocked": "The blog address is fixed once an article is published.",
@@ -1298,9 +1303,16 @@
     "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
     "blogNamesQuestion": "Say whether this names or shows someone who did not agree",
     "ministryClosing": "This ministry is closing.",
+    "closeMinistryName": "Type the ministry’s name exactly as shown.",
     "communityArchived": "This community is archived.",
     "inviteAgainLater": "This invitation cannot be sent again yet.",
-    "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved."
+    "communityFull": "This community is full right now",
+    "eventNotPutBack": "This event can’t be put back.",
+    "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved.",
+    "blogTeamFull": "There is no room for more photos from this trip.",
+    "blogPhotoBeingChecked": "A photo is still being checked. Try again in a moment.",
+    "blogAlbumFull": "The album is full.",
+    "helpLimit": "That is the most for today. Try again tomorrow."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -1337,7 +1349,8 @@
     "help": "Your language preference follows your account. English is currently available. Browser language is used when no preference is saved.",
     "saving": "Saving…",
     "saveFailed": "Could not save your profile. Please try again.",
-    "connectionFailed": "Could not connect. Please try again."
+    "connectionFailed": "Could not connect. Please try again.",
+    "englishOnly": "Harvest itself is in English for now."
   },
   "AccountProfile": {
     "onboardingTitle": "Set up your account",
@@ -1393,12 +1406,8 @@
   },
   "Email": {
     "signInSubject": "Your Harvest sign-in code",
-    "signInBody": "Your Harvest sign-in code is {otp}. It expires in 10 minutes. If you did not request it, ignore this email.",
     "changeEmailSubject": "Confirm your new Harvest email address",
-    "changeEmailBody": "Your Harvest confirmation code is {code}. It expires in 10 minutes. If you did not request it, ignore this email and nothing changes.",
-    "changedSubject": "Your Harvest sign-in email was changed",
-    "changedBody": "The sign-in email for your Harvest account was changed. If you did this, there is nothing to do. If you did not, write to {support} now.",
-    "changedBodyNoAddress": "The sign-in email for your Harvest account was changed. If you did this, there is nothing to do. If you did not, contact Harvest support now."
+    "changedSubject": "Your Harvest sign-in email was changed"
   },
   "Pwa": {
     "savedTitle": "Saved files",
@@ -2194,6 +2203,7 @@
     "phoneFilters": "Filters",
     "phoneChip": {
       "all": "All",
+      "mine": "Mine",
       "today": "Today",
       "overdue": "Overdue",
       "upcoming": "Upcoming",
@@ -2263,7 +2273,10 @@
     "taskOverdue": "<task></task> is overdue",
     "notifyDue": "Task due",
     "notifyOverdue": "Task overdue",
-    "loadingTasks": "Loading tasks"
+    "loadingTasks": "Loading tasks",
+    "noOpenTasks": "No open tasks",
+    "noOpenTasksHelp": "Every task is done. New ones appear here.",
+    "showCompletedToo": "Show completed too"
   },
   "CrmReports": {
     "phone": {
@@ -4554,6 +4567,7 @@
     "title": "Points",
     "sections": "Points sections",
     "tabs": {
+      "overview": "Overview",
       "leaderboard": "Leaderboard",
       "challenges": "Challenges"
     },
@@ -4572,7 +4586,6 @@
     "points": "{count, plural, one {# point} other {# points}}",
     "toNext": "{count, plural, one {# point} other {# points}} to level {level}",
     "topLevel": "Top level reached",
-    "yourLevel": "Your level",
     "off": "Points are off",
     "offMember": "Points are not turned on in this community",
     "turnOn": "Turn on points",
@@ -4707,8 +4720,6 @@
       "top": "Top level"
     },
     "earnTitle": "Points per action",
-    "earnPending": "—",
-    "levelsTitle": "Levels",
     "levelFrom": "{count, plural, one {From # point} other {From # points}}",
     "levelProgress": "{points} of {target}",
     "levelState": "{level}, {state}",
@@ -4717,7 +4728,21 @@
     "howItWorks": "How points work",
     "visibility": {
       "label": "Show me on the leaderboard",
-      "hostHidden": "Hidden by a host"
+      "hostHidden": "Hidden by a host",
+      "listLabel": "Show me in this list",
+      "membersOnly": "Only members see it"
+    },
+    "overview": {
+      "toNext": "{count, number} more to level {level}",
+      "challenge": "Your challenge",
+      "ends": "Ends {day}",
+      "progress": {
+        "post": "{progress} of {target, plural, one {# post} other {# posts}}",
+        "reply": "{progress} of {target, plural, one {# reply} other {# replies}}",
+        "lesson": "{progress} of {target, plural, one {# lesson} other {# lessons}}",
+        "event": "{progress} of {target, plural, one {# event} other {# events}}"
+      },
+      "earnTitle": "How you earn"
     }
   },
   "FreeShell": {
@@ -5091,7 +5116,7 @@
     "title": "Moderation",
     "tabs": {
       "reports": "Reports",
-      "held": "Held",
+      "held": "To approve",
       "members": "Members",
       "appeals": "Appeals",
       "history": "History"
@@ -5151,16 +5176,16 @@
       "contributor": "Contributor",
       "member": "Member"
     },
-    "banned": "Banned",
+    "banned": "Removed",
     "mutedUntil": "Muted until {date}",
     "active": "Active",
     "actionsFor": "Actions for {name}",
     "mute": "{days, plural, one {Mute for # day} other {Mute for # days}}",
     "unmute": "Unmute",
-    "ban": "Ban",
-    "unban": "Unban",
-    "banTitle": "Ban {name}?",
-    "banConsequence": "They lose access to this community and can't rejoin until unbanned.",
+    "ban": "Remove from community",
+    "unban": "Allow back",
+    "banTitle": "Remove {name} from the community?",
+    "banConsequence": "They lose access to this community and can't rejoin until you allow them back.",
     "cancel": "Cancel",
     "host": "Host",
     "action": "Action",
@@ -5176,8 +5201,8 @@
       "held_reject": "Rejected held item",
       "mute": "{days, plural, one {Muted for # day} other {Muted for # days}}",
       "unmute": "Unmuted",
-      "ban": "Banned",
-      "unban": "Unbanned",
+      "ban": "Removed from community",
+      "unban": "Allowed back",
       "warn": "Warned",
       "appeal_approve": "Approved appeal",
       "appeal_decline": "Declined appeal"
@@ -5192,7 +5217,7 @@
     "appealMessage": "Message",
     "appealTitle": "Review appeal",
     "appealReply": "Reply",
-    "approveAppeal": "Approve and unban",
+    "approveAppeal": "Approve and allow back",
     "declineAppeal": "Decline",
     "appealStatus": {
       "open": "Open",
@@ -5219,7 +5244,18 @@
     "reportedWhen": "{reason}, reported {when}",
     "openCount": "Open, {count}",
     "done": "Done",
-    "emptyDone": "Nothing decided yet"
+    "emptyDone": "Nothing decided yet",
+    "where": "{place}, {when}",
+    "reportBadge": "{reason}, {count, plural, one {# report} other {# reports}}",
+    "decided": "Decided",
+    "sendWarning": "Send a warning",
+    "sendWarningDetail": "{name} reads your words",
+    "muteTitle": "Mute",
+    "muteDetail": "{name} can read, not write",
+    "removeDetail": "{name} can write an appeal",
+    "joined": "Joined {date}.",
+    "warnedBefore": "{count, plural, =0 {No warnings before.} one {One warning before.} other {# warnings before.}}",
+    "hostsOnly": "Only moderators see this."
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
@@ -5289,7 +5325,8 @@
     },
     "inApp": "In the app",
     "activeSummary": "{active} of {count} are on",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "updates": "Community updates"
   },
   "WelcomeCard": {
     "title": "Welcome",
@@ -6001,11 +6038,11 @@
       "nextSlot": "Next free slot",
       "scheduleMore": "More ways to schedule",
       "blockedAutoDm": "Auto-DM needs a keyword, a reply and the confirmation.",
-      "autoDmCreated": "Auto-DM rule created. It is off.",
-      "autoDmFailed": "The post is in, but the Auto-DM rule could not be created: {reason}",
+      "autoDmCreated": "Automatic message created. It is off.",
+      "autoDmFailed": "The post is in, but the automatic message could not be created: {reason}",
       "back": {
-        "rule": "Writing for your Auto-DM rule.",
-        "ruleLink": "Back to the rule",
+        "rule": "Writing for your automatic message.",
+        "ruleLink": "Back to the message",
         "ad": "Writing a post to boost.",
         "adLink": "Back to the ad"
       },
@@ -6343,7 +6380,7 @@
       "markerLegend": "* Needs an eligible account"
     },
     "reasons": {
-      "UNKNOWN": "This does not meet the platform's rules.",
+      "UNKNOWN": "This is not allowed on the platform.",
       "CHARACTER_LIMIT_EXCEEDED": "Over the character limit.",
       "CHARACTER_COUNT_ESTIMATE": "The character count is an estimate.",
       "CONTENT_REQUIRED": "Add text or media.",
@@ -6425,7 +6462,7 @@
       "madeWithAi": "Made with AI",
       "link": "Link",
       "everyDays": "Every (days)",
-      "stopRule": "Stop rule",
+      "stopRule": "Stop",
       "stopAfterCopies": "After a number of copies",
       "stopOnDate": "On a date",
       "copies": "Copies",
@@ -6440,12 +6477,12 @@
       "privacyOnlyMe": "Only me",
       "tiktokConfirm": "I have checked the preview and I consent to publish",
       "autoDm": "Auto-DM people who comment a keyword",
-      "autoDmOff": "Rule starts off",
+      "autoDmOff": "The message starts off",
       "autoDmKeyword": "Keyword",
       "autoDmReply": "Reply",
       "autoDmFlagged": "Likely promotional wording: {words}.",
       "autoDmAttest": "This reply only answers the comment. It has no offers, sales or fundraising asks.",
-      "autoDmNote": "A rule is created when the post is scheduled. Turn it on in Auto-DM once the post is live.",
+      "autoDmNote": "An automatic message is created when the post is scheduled. Turn it on in Auto-DM once the post is live.",
       "autoDmOpen": "Open Auto-DM",
       "unused": "Not used for these accounts, but kept: {names}."
     },
@@ -6569,32 +6606,32 @@
   "SocialAutoDm": {
     "title": "Auto-DM",
     "subtitle": "Automatic direct messages for Instagram and Facebook.",
-    "newRule": "New rule",
-    "back": "All rules",
+    "newRule": "New automatic message",
+    "back": "All automatic messages",
     "retry": "Retry",
     "loadFailed": "Auto-DM could not be loaded.",
     "unavailableTitle": "Auto-DM is not available",
     "unavailable": "This area is not available to you.",
     "noAccountsTitle": "No Instagram or Facebook account",
-    "noAccounts": "Connect an Instagram or Facebook account to create rules.",
+    "noAccounts": "Connect an Instagram or Facebook account to create automatic messages.",
     "goToAccounts": "Social accounts",
-    "emptyTitle": "No rules yet",
-    "empty": "Create a rule to answer comments, messages and story replies automatically.",
-    "notFoundTitle": "Rule not found",
-    "notFound": "This rule is not available.",
+    "emptyTitle": "No automatic messages yet",
+    "empty": "Create one to answer comments, messages and story replies automatically.",
+    "notFoundTitle": "Automatic message not found",
+    "notFound": "This automatic message is not available.",
     "hardOff": {
       "badge": "Sending off",
       "title": "Sending is switched off",
-      "body": "Rules are saved, reviewed and tested here. Test mode uses a disposable recipient, and nothing is sent to anyone."
+      "body": "Automatic messages are saved, reviewed and tested here. Test mode uses a disposable recipient, and nothing is sent to anyone."
     },
     "tabs": {
       "label": "Auto-DM sections",
-      "rules": "Rules",
+      "rules": "Messages",
       "templates": "Templates",
       "hours": "Hours"
     },
     "tiles": {
-      "active": "Rules on",
+      "active": "Messages on",
       "triggered": "Triggered",
       "sent": "Replies sent",
       "skipped": "Skipped",
@@ -6663,7 +6700,7 @@
       "entry": "Entry {key}"
     },
     "steps": {
-      "label": "Rule steps",
+      "label": "Steps",
       "trigger": "Trigger",
       "match": "Match",
       "response": "Response",
@@ -6673,10 +6710,10 @@
       "needs": "{count, plural, one {# to fix} other {# to fix}}"
     },
     "trigger": {
-      "name": "Rule name",
+      "name": "Message name",
       "namePlaceholder": "Prayer night guide",
       "account": "Account",
-      "accountLocked": "A rule stays on its account.",
+      "accountLocked": "An automatic message stays on its account.",
       "when": "When",
       "unavailable": "Unavailable",
       "reasons": {
@@ -6699,7 +6736,7 @@
         "published": "Live"
       },
       "referenceLabel": "Provider post reference",
-      "liveNote": "The rule can be turned on once the post is live.",
+      "liveNote": "It can be turned on once the post is live.",
       "entryKey": "Entry key",
       "accountOption": "{name} ({platform})",
       "newPost": "New post",
@@ -6739,7 +6776,7 @@
       "removeQuickReply": "Remove quick reply {number}",
       "addQuickReply": "Add quick reply",
       "quickReplyEmpty": "Give every quick reply a title.",
-      "mediaUnavailable": "Media can be attached to message rules, not to private replies to comments.",
+      "mediaUnavailable": "Media can be attached to messages, not to private replies to comments.",
       "media": "Media",
       "mediaAttached": "Attached file",
       "mediaRemove": "Remove media",
@@ -6764,8 +6801,8 @@
     },
     "limits": {
       "cooldown": "Wait between replies to a person",
-      "recipientDaily": "Per person in 24 hours",
-      "ruleDaily": "Per rule in 24 hours",
+      "recipientDaily": "Messages per person in 24 hours",
+      "ruleDaily": "Messages in 24 hours",
       "hoursTitle": "Working hours",
       "hoursMode": {
         "ignore": "Reply any time",
@@ -6791,15 +6828,15 @@
     },
     "editor": {
       "fixFirst": "Complete the highlighted steps first.",
-      "savedOff": "Saved. The rule is off until you review it again.",
+      "savedOff": "Saved. It is off until you review it again.",
       "saved": "Saved.",
-      "created": "Rule created. It is off.",
+      "created": "Automatic message created. It is off.",
       "ready": "Everything is filled in.",
       "missing": "{step}: {count, plural, one {# to fix} other {# to fix}}",
-      "afterSaveNew": "A new rule is saved off. Turn it on after saving, with the review.",
-      "afterSaveExisting": "Saving a change turns the rule off until it is reviewed again.",
-      "save": "Save rule",
-      "create": "Create rule",
+      "afterSaveNew": "A new automatic message is saved off. Turn it on after saving, with the review.",
+      "afterSaveExisting": "Saving a change turns it off until it is reviewed again.",
+      "save": "Save",
+      "create": "Create",
       "saving": "Saving",
       "review": "Review and turn on",
       "turnOff": "Turn off",
@@ -6812,7 +6849,7 @@
       "trigger": "Trigger",
       "keywords": "Keywords",
       "limits": "Limits",
-      "limitsValue": "Wait {cooldown}, {person} per person and {rule} per rule in 24 hours",
+      "limitsValue": "Wait {cooldown}, {person} per person and {rule} messages in all in 24 hours",
       "hours": "Hours",
       "handoff": "Hand-off",
       "handoffOn": "To a person",
@@ -6852,7 +6889,7 @@
       "check": "Check match",
       "send": "Send a test",
       "notReady": "Complete the steps to test.",
-      "handoffNoSend": "Hand-off rules have no test delivery.",
+      "handoffNoSend": "A hand-off has no test delivery.",
       "result": {
         "matched": "Matches",
         "excluded": "Does not match",
@@ -6882,7 +6919,7 @@
         "other": "Other"
       },
       "emptyTitle": "No activity yet",
-      "empty": "Nobody has triggered this rule.",
+      "empty": "Nobody has triggered it yet.",
       "log": "Activity log",
       "when": "When",
       "step": "Step",
@@ -6912,7 +6949,7 @@
       "title": "Template review",
       "lead": "Every message text with its service-only confirmation. Likely promotional wording is flagged for you. The flag is not a legal review.",
       "emptyTitle": "No templates yet",
-      "empty": "Templates appear here once you create a rule.",
+      "empty": "Templates appear here once you create an automatic message.",
       "kinds": {
         "dm": "Direct message",
         "publicReply": "Public reply",
@@ -6949,7 +6986,7 @@
     "rule": {
       "subtitle": "Version {version}",
       "newSubtitle": "Trigger, match, reply and limits.",
-      "tabs": "Rule sections",
+      "tabs": "Message sections",
       "settings": "Settings",
       "activity": "Activity"
     },
@@ -6960,16 +6997,16 @@
       "INVALID": "Check the details and try again.",
       "NETWORK": "Connection problem. Try again.",
       "AUTO_DM_TRIGGER_UNAVAILABLE": "This trigger is not available for the account.",
-      "AUTO_DM_ACCOUNT_UNAVAILABLE": "The account needs attention before the rule can be turned on.",
-      "AUTO_DM_POST_NOT_LIVE": "The post is not live yet. Turn the rule on once it is published.",
+      "AUTO_DM_ACCOUNT_UNAVAILABLE": "The account needs attention before it can be turned on.",
+      "AUTO_DM_POST_NOT_LIVE": "The post is not live yet. Turn it on once it is published.",
       "AUTO_DM_MEDIA_UNAVAILABLE": "The media file cannot be used.",
-      "AUTO_DM_RULE_LIMIT": "The limit of 250 rules is reached.",
-      "AUTO_DM_ALREADY_ENABLED": "The rule is already on.",
+      "AUTO_DM_RULE_LIMIT": "The limit of 250 automatic messages is reached.",
+      "AUTO_DM_ALREADY_ENABLED": "It is already on.",
       "AUTO_DM_REVIEW_REQUIRED": "The review expired. Start it again."
     },
-    "searchRules": "Search rules",
-    "phoneCount": "{count, plural, one {# rule} other {# rules}}",
-    "noMatches": "No rules match",
+    "searchRules": "Search automatic messages",
+    "phoneCount": "{count, plural, one {# automatic message} other {# automatic messages}}",
+    "noMatches": "No automatic messages match",
     "phone": {
       "back": "Back",
       "more": "More",
@@ -7854,7 +7891,7 @@
       "modules/newsletter": "Newsletter",
       "modules/giving": "Giving",
       "ministry/social": "Social links",
-      "data/danger": "Danger zone",
+      "data/danger": "Data and danger zone",
       "help/soon": "Coming soon",
       "modules/projects": "Projects",
       "modules/finance": "Finance",
@@ -7871,7 +7908,14 @@
       "ministry/church": "Church profile",
       "ministry/automatic": "Automatic steps",
       "privacy/blocked": "Blocked people",
-      "security/devices": "Signed-in devices"
+      "security/devices": "Signed-in devices",
+      "data/close": "Close this ministry",
+      "help/report": "Report a problem",
+      "help/idea": "Suggest an improvement",
+      "help/sent": "Harvest",
+      "help/reports": "Your reports",
+      "help/news": "What's new",
+      "help/issues": "Known issues"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -8050,11 +8094,18 @@
         "help": "support questions faq contact",
         "ministry/social": "social media links instagram facebook youtube tiktok threads website",
         "data/danger": "danger zone transfer ownership export delete",
+        "data/close": "close delete ministry closing",
         "help/soon": "coming soon",
         "ministry/church": "church profile pastor services denomination public",
         "ministry/automatic": "automatic steps automation follow-up task report draft stop",
         "privacy/blocked": "blocked people unblock messages",
-        "security/devices": "signed in devices sessions browser phone computer sign out"
+        "security/devices": "signed in devices sessions browser phone computer sign out",
+        "help/report": "report problem bug broken",
+        "help/idea": "suggest improvement idea",
+        "help/sent": "sent thank you",
+        "help/reports": "your reports problems ideas answers",
+        "help/news": "what's new changes",
+        "help/issues": "known issues"
       },
       "results": "Matching settings"
     },
@@ -8117,7 +8168,9 @@
       "exportProjects": "Export projects",
       "exportEvents": "Export events",
       "exportAnswers": "Export form answers",
-      "exportMeetings": "Export meetings"
+      "exportMeetings": "Export meetings",
+      "closeMinistry": "Close this ministry",
+      "closeMinistryDetail": "Only you, the owner"
     },
     "rootRows": {
       "ministry": "Ministry details",
@@ -8376,7 +8429,8 @@
       "confirmTitle": "Sign out everywhere else?",
       "confirm": "Sign out",
       "cancel": "Cancel"
-    }
+    },
+    "yourReport": "Your report"
   },
   "MembersSettings": {
     "listLabel": "Members",
@@ -10417,14 +10471,14 @@
       "footer": "Closing words",
       "image": "Picture",
       "cover": "Cover image",
-      "signoff": "Sign-off",
-      "title": "Section title",
+      "signoff": "Signature",
+      "title": "Heading",
       "events": "Events",
       "facts": "Details",
-      "verse": "Verse",
+      "verse": "Bible verse",
       "articles": "Articles",
       "photos": "Photos",
-      "prayer": "Prayer list",
+      "prayer": "List",
       "button": "Button"
     },
     "editor": {
@@ -10480,6 +10534,43 @@
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
+      "tapOpens": "Tap opens",
+      "nowhere": "Nothing",
+      "map": "Map",
+      "removeThisRow": "Remove row",
+      "ourPage": "Our page",
+      "giving": "Giving",
+      "anEvent": "An event",
+      "webAddress": "Web address",
+      "buttonDefault": "Learn more",
+      "needsLink": "Add where the button goes. Without it the email is sent with no button.",
+      "fromEventsSub": "Date, time and place fill in by themselves",
+      "changeNamed": "Change: {name}",
+      "noEvents": "No coming events.",
+      "fromEvents": "Add from my events",
+      "dragRow": "Move row {number}",
+      "editRow": "Edit row {number}",
+      "allRows": "All rows",
+      "rows": "Rows",
+      "blockTitle": "Title",
+      "buttonText": "Button text",
+      "goesTo": "Goes to",
+      "button": "Button",
+      "optional": "Optional",
+      "linkAddress": "Link {number} address",
+      "picture": "Picture",
+      "change": "Change",
+      "changePicture": "Change picture",
+      "noPicture": "No picture",
+      "ownPicture": "Your picture",
+      "done": "Done",
+      "layouts": {
+        "left": "Left",
+        "centered": "Centered",
+        "wide": "Wide",
+        "over": "On picture",
+        "none": "No picture"
+      },
       "title": "Title",
       "showLogo": "Show logo",
       "imageUrl": "Image link",
@@ -10516,7 +10607,7 @@
       "suggesting": "Fetching thumbnail",
       "suggestFailed": "No thumbnail could be fetched. Upload one instead.",
       "thumbnailNeeded": "Upload a thumbnail for this video.",
-      "kicker": "Small line",
+      "kicker": "Small line above",
       "role": "Role",
       "name": "Name",
       "raised": "Raised so far",
@@ -10530,7 +10621,7 @@
       "style": "Layout",
       "row": "Item {number}",
       "removeRow": "Remove item {number}",
-      "addRow": "Add item",
+      "addRow": "Add row",
       "side": "Image side",
       "align": "Alignment",
       "size": "Size",
@@ -10585,8 +10676,19 @@
         "thumb-growth": "Young wheat, small",
         "thumb-hills": "Hills, small",
         "thumb-seedling": "Seedling, small",
-        "thumb-fields": "Wheat, small"
-      }
+        "thumb-fields": "Wheat, small",
+        "clock": "Clock",
+        "car": "Car",
+        "calendar": "Calendar",
+        "red": "Red",
+        "grey": "Grey"
+      },
+      "moveUp": "Move {label} up",
+      "moveDown": "Move {label} down",
+      "copyPart": "Copy {label}",
+      "editPart": "Edit {label}",
+      "edit": "Edit",
+      "addBelow": "Add a block below"
     },
     "defaults": {
       "title": "'{{ministryName}}'",
@@ -10609,31 +10711,44 @@
       "subject": "Subject"
     },
     "design": {
-      "title": "Brand kit",
       "logo": "Logo link",
       "primary": "Main color",
-      "accent": "Accent color",
       "canvas": "Background",
-      "font": "Font",
+      "font": "Letters",
       "buttonStyle": "Button style",
-      "buttonRadius": "Button corners",
+      "buttonRadius": "Corners",
       "address": "Mailing address",
       "solid": "Solid",
       "outline": "Outline",
-      "square": "Square",
-      "soft": "Soft",
-      "pill": "Pill",
-      "save": "Save brand kit",
       "saved": "Brand kit saved.",
       "saveFailed": "Could not save the brand kit.",
-      "applied": "Applied to this email.",
-      "fonts": {
-        "helvetica": "Helvetica",
-        "georgia": "Georgia",
-        "trebuchet": "Trebuchet",
-        "verdana": "Verdana",
-        "palatino": "Palatino",
-        "tahoma": "Tahoma"
+      "color": "Color",
+      "ownColor": "Another color",
+      "details": "Ministry details",
+      "everyNew": "Use this for every new newsletter",
+      "done": "Done",
+      "colors": {
+        "blue": "Blue",
+        "green": "Green",
+        "teal": "Teal",
+        "violet": "Violet",
+        "red": "Red",
+        "clay": "Clay"
+      },
+      "letters": {
+        "modern": "Modern",
+        "classic": "Classic",
+        "friendly": "Friendly"
+      },
+      "corners": {
+        "round": "Round",
+        "soft": "Soft",
+        "square": "Square"
+      },
+      "backgrounds": {
+        "grey": "Grey",
+        "white": "White",
+        "tinted": "Tinted"
       }
     },
     "send": {
@@ -10905,6 +11020,8 @@
       "search": "Search newsletters"
     },
     "one": {
+      "rowTitle": "Row",
+      "allRows": "All rows",
       "title": "Newsletter",
       "noAudience": "Choose who gets it",
       "people": "{count, plural, one {# person} other {# people}}",
@@ -10931,9 +11048,12 @@
       "leaveBody": "Your last change is still being saved.",
       "leave": "Leave",
       "stay": "Stay",
-      "startWithTemplate": "Start with a template"
+      "startWithTemplate": "Start with a template",
+      "partDone": "Done",
+      "addBlock": "Add a block"
     },
     "canvas": {
+      "blockTools": "Block tools",
       "addPicture": "Add a picture",
       "parts": "{count, plural, one {# part} other {# parts}} of the email",
       "toolbar": "{label} tools",
@@ -10952,17 +11072,37 @@
       "of": "of"
     },
     "add": {
-      "text": "Text",
-      "picture": "Picture",
-      "button": "Button",
-      "event": "Event",
-      "article": "Article",
-      "more": "More",
       "newEvent": "New event",
       "newArticle": "New article",
       "readMore": "Read more",
       "loadFailed": "Couldn't be loaded.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "search": "Search blocks",
+      "nothing": "No block has that name.",
+      "emptyList": "Empty list",
+      "groups": {
+        "start": "Start",
+        "words": "Words",
+        "lists": "Lists",
+        "more": "More"
+      },
+      "hero": "Picture card",
+      "big": "Big picture",
+      "verse": "Bible verse",
+      "video": "Video",
+      "text": "Text",
+      "title": "Heading",
+      "quote": "Quote",
+      "signoff": "Signature",
+      "events": "Events",
+      "facts": "Details",
+      "articles": "Articles",
+      "prayer": "List",
+      "photos": "Photos",
+      "giving": "Giving goal",
+      "button": "Button",
+      "social": "Social links",
+      "picture": "Picture"
     }
   },
   "NewsletterAudience": {
@@ -11144,6 +11284,13 @@
       "ownerOnly": "Only the owner can change this.",
       "on": "Counting link clicks",
       "off": "Not counting link clicks"
+    },
+    "mailingChanged": "Someone else saved this address: {address}. Save again to replace it with yours.",
+    "leave": {
+      "title": "Leave this page?",
+      "body": "The mailing address you typed has not been saved.",
+      "stay": "Stay",
+      "leave": "Leave"
     }
   },
   "NewsletterAnalytics": {
@@ -12460,7 +12607,13 @@
       "undo": "Undo",
       "redo": "Redo",
       "stepList": "Steps",
-      "details": "Details"
+      "details": "Details",
+      "leave": {
+        "title": "Leave this automation?",
+        "body": "Your latest changes have not been saved yet.",
+        "stay": "Stay",
+        "leave": "Leave"
+      }
     },
     "activity": {
       "title": "People in this automation",
@@ -14167,7 +14320,8 @@
       "title": "Discover review",
       "role": "Signed in as {role}",
       "roles": {
-        "reviewer": "reviewer",
+        "helper": "helper",
+        "owner": "owner",
         "admin": "admin"
       },
       "tabsLabel": "Review queue",
@@ -14314,6 +14468,7 @@
       "action": "Leave course",
       "question": "Leave this course?",
       "kept": "Your progress is kept.",
+      "keptClosed": "Your progress is kept, but you can't join this course again.",
       "cancel": "Cancel",
       "failed": "Something went wrong. Please try again."
     },
@@ -14341,7 +14496,6 @@
     "backToCourse": "Back to course",
     "playVideo": "Play video",
     "videoTitle": "Video: {title}",
-    "videoNotice": "The video loads from its host when you press play.",
     "place": "{label} {current} of {total}",
     "yourProgress": "Your progress",
     "percentComplete": "{percent}% complete",
@@ -14751,7 +14905,9 @@
       "member": "Member"
     },
     "writeReport": "Write a mission report",
-    "writeReportHint": "A draft linked to this project"
+    "writeReportHint": "A draft linked to this project",
+    "tripAlbum": "Trip album",
+    "tripAlbumHint": "Add your photos from the trip"
   },
   "CampaignDashboard": {
     "title": "Project setup",
@@ -14955,7 +15111,8 @@
       "title": "Ways to give reports",
       "skip": "Skip to content",
       "roles": {
-        "reviewer": "Reviewer",
+        "helper": "Helper",
+        "owner": "Owner",
         "admin": "Admin"
       },
       "tableLabel": "Ways to give reports",
@@ -16239,7 +16396,14 @@
         "all": "All",
         "articles": "Articles",
         "reports": "Mission reports"
-      }
+      },
+      "heart": "Give a heart, {count, plural, one {# heart} other {# hearts}}",
+      "unheart": "Take your heart back, {count, plural, one {# heart} other {# hearts}}",
+      "signInTitle": "Sign in to react",
+      "signInBody": "Your heart is counted once. Tap it again to take it back.",
+      "signIn": "Sign in",
+      "notNow": "Not now",
+      "heartFailed": "That did not work. Try again."
     },
     "planner": {
       "article": "Article",
@@ -16332,7 +16496,9 @@
       "asks": "This report has names and {count, plural, one {# photo} other {# photos}}.",
       "back": "Back to the article",
       "more": "+{count}",
-      "showProject": "Show the project"
+      "showProject": "Show the project",
+      "captionNotSaved": "A caption was not saved.",
+      "tryAgain": "Try again"
     },
     "new": "New",
     "writeArticle": "Write an article",
@@ -16361,7 +16527,34 @@
       },
       "willUpdate": "Changes will be sent",
       "leftAsIs": "Left as it is",
-      "comingSoon": "Coming soon"
+      "comingSoon": "Coming soon",
+      "reactions": "Reactions",
+      "reactionsHint": "Readers can give a heart"
+    },
+    "team": {
+      "title": "Trip album",
+      "yours": "Your photos",
+      "hint": "The team lead chooses what appears in the report.",
+      "location": "Location data is removed from photos.",
+      "add": "Add photos",
+      "uploading": "Adding {position} of {count}",
+      "remove": "Remove photo",
+      "photo": "Photo {position}",
+      "refused": "{name} could not be added.",
+      "back": "Back to serving",
+      "choose": "Choose photos",
+      "fromTeam": "{count} from the team",
+      "open": "Photos from the team ({count})",
+      "show": "{count, plural, =0 {Show no team photos} one {Show # photo} other {Show # photos}}",
+      "by": "Photo {position} from {name}",
+      "count": "{count, plural, =0 {No photos yet} one {# photo} other {# photos}}",
+      "line": "{name} · {photos}",
+      "moreFor": "More for photo {position} from {name}",
+      "removeAny": "Remove",
+      "removeQuestion": "Remove this photo?",
+      "removeConsequence": "It also leaves the published report.",
+      "cancel": "Cancel",
+      "ended": "This trip has ended. You can still see and remove your photos."
     }
   },
   "MyNotes": {
@@ -16578,7 +16771,8 @@
       "title": "Community reports",
       "skip": "Skip to content",
       "roles": {
-        "reviewer": "Reviewer",
+        "helper": "Helper",
+        "owner": "Owner",
         "admin": "Admin"
       },
       "tableLabel": "Community reports",
@@ -16688,9 +16882,10 @@
     "reauth": "For your security, sign in again before deleting your account.",
     "signInAgain": "Sign in again",
     "removedConnections": "Your connected mail and calendar accounts (disconnected)",
-    "disconnectFailed": "Could not disconnect your mail and calendar. Try again.",
     "fileTitle": "Your data file",
-    "fileFormat": "JSON"
+    "fileFormat": "JSON",
+    "closingSole": "Your ministry is closing. After this, nobody can keep it.",
+    "removedTripPhotos": "Photos you added to trip albums, also from published reports"
   },
   "CatalogLanding": {
     "signIn": "Sign in",
@@ -16903,7 +17098,8 @@
       "social": "Social post",
       "referral": "Church referral",
       "roster": "Serving",
-      "booking": "Meeting"
+      "booking": "Meeting",
+      "plan": "Free plan"
     },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
@@ -16938,7 +17134,14 @@
       "task_made": "Made automatically",
       "booking_team": "Booked a meeting with you",
       "booking_moved": "Moved the meeting",
-      "booking_cancelled": "Meeting cancelled"
+      "booking_cancelled": "Meeting cancelled",
+      "intake_started": "Full at 100 people. Public forms stay open until {date}",
+      "intake_ending": "Public forms close on {date}",
+      "intake_ended": "Public forms closed on {date}",
+      "file_blocked": "Blocked by the virus check",
+      "file_unchecked": "Blocked: not checked in time",
+      "event_restored": "Back on",
+      "event_ministry_closing": "This ministry is closing"
     },
     "kindSettings": {
       "alwaysOn": "Always on",
@@ -16996,7 +17199,9 @@
       "task_assigned": "Assigned by {actor}",
       "task_due": "Task due",
       "task_overdue": "Task overdue",
-      "task_made": "Made automatically"
+      "task_made": "Made automatically",
+      "file_blocked": "Blocked by the virus check",
+      "file_unchecked": "Blocked: not checked in time"
     },
     "someone": "Someone",
     "unread": "Unread",
@@ -17467,7 +17672,6 @@
     "keepCurrent": "Keep the current one",
     "stateCheckedIn": "Checked in",
     "stateNotCheckedIn": "Not checked in",
-    "stateAt": "{state} · {time}",
     "later": "Later",
     "keep": "Keep",
     "offlineTitle": "You are offline",
@@ -17501,7 +17705,8 @@
     "markGoing": "Mark as going",
     "markGoingName": "Mark {name} as going",
     "markGoingFailed": "That did not save. Try again.",
-    "close": "Close"
+    "close": "Close",
+    "atTime": "At {time}"
   },
   "SignOutConfirm": {
     "title": "{count, plural, one {# check-in hasn't been sent yet. Sign out anyway?} other {# check-ins haven't been sent yet. Sign out anyway?}}",
@@ -17686,20 +17891,10 @@
     },
     "import": {
       "title": "Import bank statement",
-      "steps": {
-        "label": "Import steps",
-        "upload": "Upload",
-        "map": "Map columns",
-        "review": "Review"
-      },
       "file": "Statement file (CSV)",
       "upload": "Upload",
       "uploading": "Uploading…",
       "chooseFile": "Choose a CSV file.",
-      "mapTitle": "Map columns",
-      "column": "Column",
-      "samples": "Samples",
-      "field": "Field",
       "fieldFor": "Field for {column}",
       "dontImport": "Don't import",
       "fields": {
@@ -17722,34 +17917,15 @@
         "comma": "1.234,50"
       },
       "mapProblem": "Map each of Date, Amount, Currency, Reference and Payer name to one column.",
-      "importRows": "Import rows",
       "importing": "Importing…",
-      "back": "Back",
-      "result": "{staged, plural, one {# payment to review} other {# payments to review}} · {duplicates, plural, one {# already recorded} other {# already recorded}} · {dropped, plural, one {# outgoing left out} other {# outgoing left out}}",
-      "reviewTitle": "Review payments",
       "reviewLabel": "Payments to review",
-      "columns": {
-        "date": "Date",
-        "payer": "Payer",
-        "amount": "Amount",
-        "match": "Match",
-        "actions": "Actions"
-      },
       "matches": {
         "recurring": "Recurring gift · {name}",
         "person": "Person · {name}",
         "new_gift": "New gift"
       },
-      "confidence": {
-        "high": "Strong match",
-        "medium": "Likely match",
-        "low": "No match"
-      },
       "confirm": "Confirm",
       "discard": "Discard",
-      "confirmSelected": "Confirm selected",
-      "discardSelected": "Discard selected",
-      "selected": "{count, plural, one {# selected} other {# selected}}",
       "confirmedCount": "{count, plural, one {# gift recorded} other {# gifts recorded}}",
       "discardedCount": "{count, plural, one {# payment discarded} other {# payments discarded}}",
       "nothing": "Nothing to review",
@@ -17763,7 +17939,37 @@
       "choosePersonFirst": "Choose a person.",
       "schedule": "Recurring gift",
       "noSchedule": "No recurring gift",
-      "scheduleLine": "{amount} · {frequency} · since {since}"
+      "scheduleLine": "{amount} · {frequency} · since {since}",
+      "screen": {
+        "title": "Bank statement",
+        "nothingSaved": "Nothing is saved yet",
+        "statement": "New statement",
+        "chooseCsv": "Choose a CSV file",
+        "fileHelp": "Comma, semicolon or tab separated, UTF-8.",
+        "choose": "Choose a statement",
+        "lines": "{count, plural, one {# line} other {# lines}}",
+        "columns": "Columns and dates",
+        "columnsSummary": "{matched} matched, {date}",
+        "done": "Done",
+        "close": "Close",
+        "new": "New",
+        "recorded": "Recorded",
+        "goingOut": "Going out",
+        "bankLine": "{date}, bank transfer",
+        "matched": "Matched",
+        "who": "Who is this?",
+        "record": "{count, plural, one {Record # gift} other {Record # gifts}}, {sum}",
+        "nothingMatched": "Nothing matched yet",
+        "check": "{count, plural, one {Check # line} other {Check # lines}}",
+        "discardAll": "Discard all",
+        "discardTitle": "{count, plural, one {Discard # payment?} other {Discard # payments?}}",
+        "discardDescription": "Nothing was recorded for these. You can upload the statement again.",
+        "keep": "Keep them",
+        "choosePerson": "Choose a person",
+        "bankTransfer": "Bank transfer",
+        "start": "Add your bank statement",
+        "withoutName": "Without a name"
+      }
     },
     "settings": {
       "title": "Receipts",
@@ -17840,7 +18046,7 @@
       "open": "Prayer",
       "title": "How can we pray for you?",
       "request": "Your request",
-      "notice": "Read by the leaders of this community, who always see who sent it. Deleted after 90 days.",
+      "notice": "Read by the leaders of this community, who always see who sent it. Deleted 30 days after it is closed, at most 90 days after you send it; 180 days on the prayer wall.",
       "wall": "Share on the prayer wall",
       "wallHint": "Members can pray with you",
       "showName": "Show my name",
@@ -18201,7 +18407,9 @@
       "docs": "Docs template covers",
       "forms": "Forms template covers",
       "newsletter": "Newsletter template covers",
-      "ads": "Ads objectives"
+      "ads": "Ads objectives",
+      "closing": "Closing a ministry",
+      "help": "Help"
     }
   },
   "NewsletterPhone": {
@@ -18803,7 +19011,7 @@
       "insideChat": "Everyday conversation",
       "insideChatDesc": "Channels and prayer requests",
       "insideForum": "Stories and discussions",
-      "insideEvents": "Gather together",
+      "insideEvents": "Events",
       "insideLearning": "Learning and resources",
       "host": "Host",
       "moderator": "Moderator"
@@ -18811,8 +19019,7 @@
     "saveFailed": "Could not save. Try again.",
     "profileLine": "{role} · {name}",
     "events": {
-      "title": "Gather together",
-      "subtitle": "Make room for connection.",
+      "title": "Events",
       "filter": "Events",
       "upcoming": "Upcoming",
       "goingChip": "Going · {count}",
@@ -18872,7 +19079,6 @@
       "empty": "No products yet",
       "title": "Products",
       "manage": "Manage",
-      "subtitle": "Learn and grow with {name}.",
       "search": "Search products",
       "types": "Product type",
       "kinds": {
@@ -20078,14 +20284,16 @@
       "reading-plans": "Reading plans",
       "churches": "Church listings",
       "directory": "Directory reports",
-      "totals": "First week totals"
+      "totals": "First week totals",
+      "help": "Problems and ideas"
     }
   },
   "ReadingPlanStaff": {
     "title": "Reading plan review",
     "skip": "Skip to the reading plans",
     "roles": {
-      "reviewer": "Reviewer",
+      "helper": "Helper",
+      "owner": "Owner",
       "admin": "Admin"
     },
     "tableLabel": "Reading plans",
@@ -20613,7 +20821,8 @@
     "kindChurch": "Church",
     "kindMinistry": "Ministry",
     "kindMissionary": "Missionary",
-    "kindIn": "{kind} in {city}"
+    "kindIn": "{kind} in {city}",
+    "pausedTitle": "This form is closed for now"
   },
   "Waiting": {
     "title": "Waiting",
@@ -21041,6 +21250,229 @@
     "savedOffline": "Saved offline",
     "moreFiles": "Free, {count, plural, one {# file} other {# files}}"
   },
+  "Failures": {
+    "reply": "Your reply was not sent.",
+    "signOut": "You are still signed in. Signing out did not work.",
+    "pins": "Your pinned apps were not saved.",
+    "reading": "Your reading settings were not saved.",
+    "like": "Your like was not saved.",
+    "allRead": "The notifications were not marked as read.",
+    "tryAgain": "Try again"
+  },
+  "MinistryClosing": {
+    "title": "Close this ministry",
+    "stops": "Stops today",
+    "publicPages": "Your public pages",
+    "publicPagesDetail": "Website, courses, communities",
+    "sends": "Everything that sends",
+    "sendsDetail": "Newsletters, posts, reminders",
+    "events": "Events",
+    "eventsDetail": "Cancelled. People are told in the app",
+    "accounts": "Connected accounts",
+    "accountsDetail": "Disconnected. Your plan ends",
+    "undo": "You can change your mind",
+    "undoDays": "{days} days",
+    "courses": "People keep their courses",
+    "coursesDetail": "And the downloads they already have",
+    "lost": "Does not come back if you keep it",
+    "lostAccounts": "Email, calendar and files",
+    "lostAccountsDetail": "With their links to mail, contacts and calendar",
+    "lostSocial": "Social and blog accounts",
+    "lostSocialDetail": "Link them again",
+    "lostSends": "Scheduled sends",
+    "lostSendsDetail": "Newsletters, posts, replies and automatic messages stay cancelled",
+    "lostArticles": "Scheduled articles",
+    "lostArticlesDetail": "Become drafts",
+    "lostEvents": "Cancelled events",
+    "lostEventsDetail": "You put them back one by one",
+    "erased": "Erased for good",
+    "gifts": "Gifts and receipts",
+    "giftsDetail": "Kept 10 years",
+    "refused": "People who said no to emails",
+    "refusedDetail": "Kept as a code, without names",
+    "note": "Posts already on other sites stay there. Other owners and admins are told.",
+    "continue": "Continue",
+    "cancel": "Cancel",
+    "close": "Close",
+    "againText": "First, sign in again, so nobody else can close it from your device.",
+    "signInAgain": "Sign in again",
+    "confirmText": "It closes today. Until {date} you can still change your mind.",
+    "typeName": "Type <b>{name}</b> to confirm",
+    "confirm": "Close this ministry",
+    "closing": "Closing…",
+    "failed": "Something went wrong. Please try again.",
+    "wrongName": "The name does not match.",
+    "brand": "Harvest",
+    "closedTitle": "{name} is closed",
+    "nothingErased": "Nothing is erased yet.",
+    "daysLeft": "<n>{days}</n> {days, plural, one {day} other {days}} left to change your mind",
+    "daysLeftLabel": "Days left to change your mind",
+    "closedOn": "Closed {date}",
+    "erasedOn": "Erased {date}",
+    "keep": "Keep this ministry",
+    "switch": "Switch ministry",
+    "home": "Go to my home",
+    "keepText": "It opens again today. Just sign in once more.",
+    "keepTextFresh": "It opens again today.",
+    "signInAndKeep": "Sign in and keep it",
+    "keeping": "Opening…",
+    "memberTitle": "{name} is closing",
+    "memberText": "On {date} it closes for good. Your account, Bible, notes and prayers stay yours.",
+    "courseLink": "Your courses and downloads",
+    "welcomeBack": "Welcome back",
+    "welcomeText": "Your pages are open again. Cancelled messages stay cancelled.",
+    "cancelledEvents": "Cancelled events",
+    "connectedAccounts": "Connected accounts",
+    "putBack": "Put back",
+    "putBackName": "Put back {name}",
+    "back": "Back",
+    "linkAgain": "Link again",
+    "linkAgainName": "Link {name} again",
+    "mail": "Email",
+    "calendar": "Calendar",
+    "files": "Files",
+    "done": "Done",
+    "switcherDetail": "Closing, {days, plural, one {# day} other {# days}} left",
+    "loadFailed": "We could not load what can be put back.",
+    "tryAgain": "Try again",
+    "putBackLeft": "{count, plural, one {# event you can put back} other {# events you can put back}}"
+  },
+  "Help": {
+    "tellUs": "Tell us",
+    "report": "Report a problem",
+    "idea": "Suggest an improvement",
+    "yourReports": "Your reports",
+    "yourReport": "Your report",
+    "updates": "{count, plural, one {# update} other {# updates}}",
+    "whatsNew": "What's new",
+    "knownIssues": "Known issues",
+    "problemQuestion": "What went wrong?",
+    "ideaQuestion": "What would make Harvest better for you?",
+    "notOthers": "Please don't write about other people.",
+    "weightQuestion": "How much does it get in the way?",
+    "weights": {
+      "little": "A little",
+      "going": "I can go on",
+      "stuck": "I'm stuck"
+    },
+    "topicQuestion": "What is it about?",
+    "topics": {
+      "people": "People",
+      "services": "Services",
+      "events": "Events",
+      "giving": "Giving",
+      "newsletter": "Newsletter",
+      "community": "Community",
+      "other": "Something else"
+    },
+    "pictures": "Pictures",
+    "picture": "Picture {position}",
+    "addPicture": "Add a picture",
+    "removePicture": "Remove picture {position}",
+    "pictureRefused": "This picture could not be used. Try a JPG, PNG or WebP picture.",
+    "pictureLost": "Your report arrived, but a picture did not.",
+    "details": {
+      "title": "Details we add",
+      "summary": "Screen, app version, device",
+      "leftOut": "Left out",
+      "screen": "Screen",
+      "version": "App version",
+      "device": "Device",
+      "time": "Time",
+      "leaveOut": "Leave these out",
+      "addAgain": "Add them again"
+    },
+    "send": "Send",
+    "cancel": "Cancel",
+    "thanks": "Thank you, we have it",
+    "thanksBody": "You can follow it in Your reports. We tell you in the app when something changes.",
+    "done": "Done",
+    "noReports": "No reports yet",
+    "groups": {
+      "open": "Open",
+      "done": "Done"
+    },
+    "newAnswer": "New",
+    "states": {
+      "received": "Received",
+      "working": "Working on it",
+      "fixed": "Fixed",
+      "added": "Added"
+    },
+    "sentAt": "Sent {when}",
+    "conversation": "Conversation",
+    "writeMessage": "Write a message",
+    "fromHarvest": "Harvest:",
+    "removed": "Removed by Harvest",
+    "noNews": "Nothing new yet",
+    "alsoBetter": "Also better",
+    "allWell": "Everything works",
+    "noIssues": "No known issues right now.",
+    "since": "Since {day}",
+    "meToo": "This happens to me too",
+    "fixedLately": "Fixed lately",
+    "when": "{day}, {time}"
+  },
+  "StaffHelp": {
+    "title": "Problems and ideas",
+    "skip": "Skip to content",
+    "role": "Harvest staff",
+    "show": "Show",
+    "open": "Open, {count}",
+    "fixed": "Fixed",
+    "all": "All",
+    "none": "Nothing here.",
+    "idea": "Idea",
+    "ministries": "{count, plural, one {# ministry} other {# ministries}}",
+    "state": "State",
+    "wrote": "What they wrote",
+    "theyWrote": "They wrote",
+    "weWrote": "Harvest wrote",
+    "removePicture": "Remove picture {position}",
+    "removeMessage": "Remove this message",
+    "answer": "Answer them",
+    "send": "Send answer",
+    "showKnown": "Show in Known issues",
+    "add": "Add to {list}",
+    "nothing": "Nothing yet.",
+    "shownNow": "Shown",
+    "draft": "Draft",
+    "edit": "Edit",
+    "editNamed": "Edit {title}",
+    "ownWords": "In Harvest's own words: never a person's name or their report.",
+    "titleField": "Title",
+    "textField": "Text",
+    "drawing": "Drawing",
+    "noDrawing": "No drawing",
+    "drawings": {
+      "helpSent": "Message",
+      "helpOffline": "Book offline",
+      "helpServing": "Who serves",
+      "helpAllWell": "Check list"
+    },
+    "showIt": "Show it to everyone",
+    "save": "Save",
+    "saving": "Saving…",
+    "signInAgain": "Sign in again to open the staff list.",
+    "by": "from {name}",
+    "ministriesScreen": "{count, plural, one {# ministry} other {# ministries}}, {screen}",
+    "detailsLine": "{screen}, app {version}, {device}, {browser}",
+    "menu": {
+      "label": "Harvest staff pages",
+      "open": "Open the menu",
+      "listings": "Listings",
+      "churches": "Churches",
+      "reports": "Reports"
+    },
+    "back": "Back to the list",
+    "more": "More for this message",
+    "morePicture": "More for picture {position}",
+    "remove": "Remove",
+    "addShort": "Add",
+    "shownMeToo": "{count, plural, =0 {Shown} one {Shown, # person has this too} other {Shown, # people have this too}}",
+    "draftMeToo": "{count, plural, =0 {Draft} one {Draft, # person has this too} other {Draft, # people have this too}}",
+    "reportText": "The report and the conversation"
+  },
   "SignInSteps": {
     "brand": "Harvest",
     "welcome": "Welcome to Harvest",
@@ -21050,6 +21482,7 @@
     "pleaseWait": "Please wait…",
     "back": "Go back",
     "codeTitle": "Check your email",
+    "byInvitation": "Harvest is by invitation for now. If <b>{email}</b> is invited, a code is on its way.",
     "sentTo": "We sent a code to <b>{email}</b>",
     "codeLabel": "Six-digit code",
     "resendIn": "New code in {n} s",
@@ -21058,7 +21491,13 @@
     "tryAgain": "Try again",
     "verse": "Let your light so shine before men, that they may see your good works.",
     "verseReference": "Matthew 5:16",
-    "invalidCode": "That code is wrong or too old. Try again or ask for a new one."
+    "invalidCode": "That code is wrong or too old. Try again or ask for a new one.",
+    "limitNetwork": "Too many tries from this network. Try again in {wait}.",
+    "limitEmail": "Too many codes for this email. Try again in {wait}.",
+    "limitMail": "Too many sign-in codes right now. Try again at {time}.",
+    "seconds": "{n, plural, one {# second} other {# seconds}}",
+    "minutes": "{n, plural, one {# minute} other {# minutes}}",
+    "hours": "{n, plural, one {# hour} other {# hours}}"
   },
   "Legal": {
     "linksLabel": "Terms and policies",
@@ -21086,5 +21525,124 @@
     "position": "{position} of {count}",
     "previous": "Previous photo",
     "next": "Next photo"
+  },
+  "SystemEmail": {
+    "brand": "Harvest",
+    "footer": "Harvest, {site}",
+    "worksFor": "Works for {minutes, plural, one {# minute} other {# minutes}}",
+    "signIn": {
+      "title": "Your sign-in code",
+      "lead": "Type it in Harvest to continue.",
+      "never": "We never ask for this code by phone or message.",
+      "ignore": "Didn’t ask for this? You can ignore this email. Nobody can sign in without the code."
+    },
+    "newEmail": {
+      "title": "Confirm your new email",
+      "lead": "Type this code in Harvest to use this address from now on.",
+      "ignore": "Didn’t ask for this? Ignore this email and nothing changes."
+    },
+    "changed": {
+      "title": "Your email was changed",
+      "lead": "From now on you sign in to Harvest with your new address.",
+      "notYou": "Wasn’t you? Write to us right away:",
+      "notYouNoAddress": "Wasn’t you? Contact Harvest support right away."
+    },
+    "invite": {
+      "subject": "Join {ministry} on Harvest",
+      "title": "Join {ministry}",
+      "lead": "{inviter} invites you to the team.",
+      "someone": "Someone",
+      "joinAs": "You join as {role}",
+      "accept": "Accept invitation",
+      "works": "The invitation works for {days, plural, one {# day} other {# days}}. Don’t know them? You can ignore this email.",
+      "roles": {
+        "admin": "Admin",
+        "member": "Member",
+        "viewer": "Viewer",
+        "collaborator": "Collaborator",
+        "guest": "Guest"
+      }
+    }
+  },
+  "BookingEmail": {
+    "footer": "{ministry}. Sent with Harvest.",
+    "footerAt": "{ministry}, {address}. Sent with Harvest.",
+    "when": "{day}, {from} to {until}",
+    "withMember": "{meeting} with {member}",
+    "calendar": "Add to your calendar",
+    "directions": "Get directions",
+    "join": "Join the call",
+    "move": "Move or cancel",
+    "open": "Open in Harvest",
+    "booked": {
+      "subject": "You’re booked with {ministry}",
+      "title": "You’re booked, {name}",
+      "lead": "{member} is looking forward to meeting you.",
+      "note": "You get a reminder the day before and one hour before."
+    },
+    "soon": {
+      "subject": "See you tomorrow at {time}",
+      "title": "See you tomorrow",
+      "lead": "Your meeting with {member} is on {day} at {time}."
+    },
+    "video": {
+      "subject": "Your meeting starts soon",
+      "title": "Your meeting starts soon",
+      "lead": "In one hour, with {member}.",
+      "note": "The button opens {site}."
+    },
+    "admin": {
+      "subject": "{name} booked a time",
+      "title": "{name} booked a time",
+      "lead": "{meeting}, {minutes, plural, one {# minute} other {# minutes}}.",
+      "about": "What it is about",
+      "note": "You can turn these emails off in Bookings.",
+      "new": "New in People",
+      "known": "In People"
+    },
+    "because": "You get this email because you booked a meeting with {ministry}.",
+    "byPhone": "{member} calls you",
+    "videoPlace": "Video call",
+    "at": "At {place}",
+    "moved": {
+      "subject": "Your meeting was moved",
+      "title": "Your meeting was moved",
+      "lead": "It is now on {day} at {time}, with {member}."
+    },
+    "cancelled": {
+      "subject": "Your meeting is cancelled",
+      "title": "Your meeting is cancelled",
+      "lead": "The meeting with {member} on {day} at {time} will not take place."
+    },
+    "code": {
+      "subject": "Your code to book with {ministry}",
+      "title": "Confirm your booking",
+      "lead": "Type this code to book a meeting with {ministry}.",
+      "ignore": "Didn’t ask for this? You can ignore this email. Nothing is booked without the code."
+    }
+  },
+  "SignInAgain": {
+    "title": "Sign in again to save",
+    "stays": "What you wrote stays on this page.",
+    "sendCode": "Send code",
+    "sentTo": "Enter the code sent to {email}.",
+    "code": "Code",
+    "notKnown": "Copy what you wrote, then reload the page to sign in.",
+    "couldNotSend": "Could not send the code. Try again.",
+    "wrongCode": "That code did not work. Try again.",
+    "waitMinute": "Wait a minute before asking for a new code.",
+    "otherAccount": "Sign in with the same account as before.",
+    "line": "Not saved. Sign in to continue.",
+    "signIn": "Sign in",
+    "notNow": "Not now",
+    "reloadWarning": "Reloading shows the other version. Copy what you typed first."
+  },
+  "SaveClash": {
+    "name": "{name}:",
+    "line": "Someone else saved this first.",
+    "device": "Changed on another device.",
+    "mine": "Keep mine",
+    "theirs": "Use theirs",
+    "empty": "empty"
   }
 }

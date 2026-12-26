@@ -18,6 +18,7 @@ import { freeCatalogEnabled } from "./free-catalog-mode";
 import { discardSample, dropObjects } from "./catalog-sample";
 import { refreshDiscoverListing } from "./discover/refresh";
 import { AccessError } from "./permissions";
+import { mergeSave } from "./changed-meanwhile";
 import { withTenant, withUser } from "./tenancy";
 import { FILE_MIME_TYPES } from "../lib/files";
 import { appLink } from "../lib/site-address";
@@ -42,7 +43,7 @@ const outline = z.array(z.string().max(200).refine(plain)).max(60).nullable().op
 // A link a lesson cannot keep refuses the save; it is never dropped behind the author's back.
 const lessonBody = (input: unknown) => { try { return refusedLessonLink(input) === null ? sanitizeDocContent(input, undefined, safeLessonHref) as unknown as RichDoc : null; } catch { return null; } };
 const lesson = z.object({ attachmentFileIds: attachmentIds.optional(), id: uuid.optional(), title, published: z.boolean(), body: z.unknown(), videoUrl: z.string().max(2048).nullable().optional(),
-  scripture, outline, durationMinutes: z.number().int().min(1).max(1440).nullable().optional() }).strict()
+  scripture, outline, durationMinutes: z.number().int().min(1).max(1440).nullable().optional(), videoLesson: z.boolean().optional() }).strict()
   .transform(({ videoUrl, ...input }, ctx) => {
     // A lesson's text follows the Docs rules (its editor is the Docs one); the earlier rich text is a part of them.
     const body = lessonBody(input.body);
@@ -194,7 +195,7 @@ export function getCatalogDraft(db: Database, user: string, tenant: string, id: 
     if (!author) return catalogView(item);
     const rows = await tx.select({ id: catalogLessons.id, title: catalogLessons.title, body: catalogLessons.body, published: catalogLessons.published,
       sectionId: catalogLessons.sectionId, videoProvider: catalogLessons.videoProvider, videoId: catalogLessons.videoId,
-      scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes })
+      scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes, videoLesson: catalogLessons.videoLesson })
       .from(catalogLessons).where(and(eq(catalogLessons.tenantId, scope), eq(catalogLessons.itemId, id))).orderBy(asc(catalogLessons.position));
     const attachments = await tx.select({ lessonId: catalogLessonAttachments.lessonId, fileId: catalogLessonAttachments.fileId })
       .from(catalogLessonAttachments).where(and(eq(catalogLessonAttachments.tenantId, scope), eq(catalogLessonAttachments.itemId, id)))
@@ -240,21 +241,22 @@ async function writeDraft(tx: Transaction, item: Item, input: Draft) {
       ({ ...owner, id: row.key, levelId: row.level, title: row.title, position })))
       .onConflictDoUpdate(upsert(catalogSections, { title: sql`excluded.title`, position: sql`excluded.position`, levelId: sql`excluded.level_id` }));
     // Omitted lesson metadata keeps its stored values (like attachmentFileIds); null clears them.
-    const omitted = lessons.filter((row) => row.id && (row.scripture === undefined || row.outline === undefined || row.durationMinutes === undefined)).map((row) => row.id as string);
-    const stored = new Map(omitted.length ? (await tx.select({ id: catalogLessons.id, scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes })
+    const omitted = lessons.filter((row) => row.id && (row.scripture === undefined || row.outline === undefined || row.durationMinutes === undefined || row.videoLesson === undefined)).map((row) => row.id as string);
+    const stored = new Map(omitted.length ? (await tx.select({ id: catalogLessons.id, scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes, videoLesson: catalogLessons.videoLesson })
       .from(catalogLessons).where(and(scope, inArray(catalogLessons.id, omitted)))).map((row) => [row.id, row] as const) : []);
     for (const row of lessons) {
       const kept = row.id ? stored.get(row.id) : undefined;
       if (row.scripture === undefined) row.scripture = kept?.scripture ?? null;
       if (row.outline === undefined) row.outline = kept?.outline ?? null;
       if (row.durationMinutes === undefined) row.durationMinutes = kept?.durationMinutes ?? null;
+      if (row.videoLesson === undefined) row.videoLesson = kept?.videoLesson ?? false;
     }
     const lessonRows = lessons.map(({ section: sectionId, video, id, attachmentFileIds, ...row }, position) =>
       ({ record: { ...row, ...owner, id: id ?? randomUUID(), position, sectionId, videoProvider: video?.provider ?? null, videoId: video?.id ?? null }, attachmentFileIds }));
     if (lessonRows.length) await tx.insert(catalogLessons).values(lessonRows.map(({ record }) => record))
       .onConflictDoUpdate(upsert(catalogLessons, { title: sql`excluded.title`, body: sql`excluded.body`, published: sql`excluded.published`, position: sql`excluded.position`,
         sectionId: sql`excluded.section_id`, videoProvider: sql`excluded.video_provider`, videoId: sql`excluded.video_id`,
-        scripture: sql`excluded.scripture`, outline: sql`excluded.outline`, durationMinutes: sql`excluded.duration_minutes` }));
+        scripture: sql`excluded.scripture`, outline: sql`excluded.outline`, durationMinutes: sql`excluded.duration_minutes`, videoLesson: sql`excluded.video_lesson` }));
     const configured = lessonRows.filter(row => row.attachmentFileIds !== undefined);
     const requested = [...new Set(configured.flatMap(row => row.attachmentFileIds ?? []))];
     await requireCatalogAssets(tx, item.tenantId, requested);
@@ -534,8 +536,16 @@ export async function setLessonComplete(db: Database, user: string, slug: string
 }
 /** Saves the learner's private note on one lesson; an empty note deletes it. Plain text, at most 4000 characters. */
 export async function saveLessonNote(db: Database, user: string, slug: string, lesson: string, raw: unknown) {
-  const { body } = z.object({ body: noteBody }).strict().parse(raw);
-  return learner(db, user, slug, lesson, "note", body) as Promise<{ saved: true }>;
+  const { body, was } = z.object({ body: noteBody, was: noteBody.optional() }).strict().parse(raw);
+  if (was === undefined) return learner(db, user, slug, lesson, "note", body) as Promise<{ saved: true }>;
+  // Read and write under one lock: the same learner on two devices.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`lesson-note:${user}:${lesson}`}, 0))`);
+    const inner = tx as unknown as Database;
+    const stored = (await listMyNotes(inner, user)).find((note) => note.lessonId === lesson)?.body ?? "";
+    const merged = mergeSave<{ body: string }>({ body: was.trim() }, { body: body.trim() }, { body: stored.trim() });
+    return learner(inner, user, slug, lesson, "note", merged.body === body.trim() ? body : stored) as Promise<{ saved: true }>;
+  });
 }
 export type MyNote = { lessonId: string; body: string; updatedAt: string; course: { slug: string; title: string } | null; lesson: string | null };
 /** The signed-in person's notes across courses, newest first. */

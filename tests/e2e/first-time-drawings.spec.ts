@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { showAds } from "./helpers/ads";
 import { settleForAxe } from "./helpers/settle";
 
 // The first time a tool is empty it shows its drawing with buttons of one size (founder, 23 Dec 2026): People, Files and Events, phone and desktop.
@@ -87,6 +88,7 @@ test("an empty Projects and calendar offer the next step on a phone, and Volunte
 test("ads, newsletter statistics and waiting show the second set of drawings, phone and computer, light and dark", async ({ page }) => {
   test.setTimeout(600_000);
   await signIn(page);
+  await showAds(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
