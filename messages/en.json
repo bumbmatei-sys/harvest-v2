@@ -744,7 +744,46 @@
     "noValue": "–",
     "location": "File location",
     "views": "Show",
-    "phoneCount": "{count, plural, one {# file} other {# files}}"
+    "phoneCount": "{count, plural, one {# file} other {# files}}",
+    "delete": {
+      "actions": "Actions for {name}",
+      "title": "Delete {name}?",
+      "unused": "It leaves Files now and can't be restored.",
+      "used": "It is used in {places}. It will be gone there too, and can't be restored.",
+      "heldTitle": "{name} can't be deleted",
+      "held": "{count, plural, one {# person has} other {# people have}} it through {places}. Add the new file there and remove this one first.",
+      "confirm": "Delete",
+      "deleting": "Deleting…",
+      "cancel": "Keep it",
+      "close": "Close",
+      "done": "File deleted",
+      "named": {
+        "lesson": "the lesson “{name}”",
+        "course": "the course “{name}”",
+        "product": "the product “{name}”",
+        "article": "the article “{name}”",
+        "public_page": "your public page",
+        "link_page": "your link page",
+        "newsletter": "the newsletter “{name}”",
+        "project": "the project “{name}”",
+        "service": "the service “{name}”",
+        "doc": "the doc “{name}”",
+        "post": "a social post"
+      },
+      "unnamed": {
+        "lesson": "a lesson",
+        "course": "a course",
+        "product": "a product",
+        "article": "an article",
+        "public_page": "your public page",
+        "link_page": "your link page",
+        "newsletter": "a newsletter template",
+        "project": "a project",
+        "service": "a service",
+        "doc": "a doc",
+        "post": "a social post"
+      }
+    }
   },
   "ComponentsThemeControls": {
     "theme": "Theme",
@@ -1310,7 +1349,8 @@
     "blogTeamFull": "There is no room for more photos from this trip.",
     "blogPhotoBeingChecked": "A photo is still being checked. Try again in a moment.",
     "blogAlbumFull": "The album is full.",
-    "helpLimit": "That is the most for today. Try again tomorrow."
+    "helpLimit": "That is the most for today. Try again tomorrow.",
+    "peopleHaveThisFile": "People already have this file."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"

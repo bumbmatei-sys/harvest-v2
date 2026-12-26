@@ -5,7 +5,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Database } from "../../db/client";
+import type { Database, Transaction } from "../../db/client";
+import { audit } from "../audit";
 import { files } from "../../db/schema";
 import { fileKey, publicFilePath, uploadInput, MAX_FILE_SIZE } from "../../lib/files";
 import { parseRoleToken } from "../../lib/access-areas";
@@ -41,11 +42,48 @@ export function listFiles(db: Database, userId: string, workspaceHint: string, {
     if ((role === "collaborator" || role === "guest" || role === "campaign_guest")
       && !can(access, "office:files") && !(catalog && can(access, "catalog:manage"))) throw new AccessError(404, message("Errors.fileNotFound"));
     const scope = name !== undefined ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready"), ilike(files.name, likePattern(name)))
-      : catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : and(eq(files.tenantId, tenantId), ne(files.status, "sample"));
+      : catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : and(eq(files.tenantId, tenantId), ne(files.status, "sample"), ne(files.status, "deleted"));
     // With the virus check on, a file not released is its uploader's and the owners' to see.
     const seen = fileScanOn() && role !== "owner" && role !== "admin" ? and(scope, or(eq(files.status, "ready"), eq(files.ownerId, userId))) : scope;
     const rows = await tx.select().from(files).where(seen).orderBy(desc(files.createdAt)).limit(name !== undefined ? limit : 100);
-    return rows.map((file) => ({ ...present(file), canConfirm: file.ownerId === userId }));
+    return rows.map((file) => ({ ...present(file), canConfirm: file.ownerId === userId, canDelete: canDelete(file, userId, access) }));
+  });
+}
+/** The uploader (while their role may still add files), and people with the right to manage Files. */
+const canDelete = (file: StoredFile, userId: string, access: string) => can(access, "office:files") || (file.ownerId === userId && ["owner", "admin", "member"].includes(parseRoleToken(access).role));
+
+export type FileUseKind = "lesson" | "course" | "product" | "article" | "public_page" | "link_page" | "newsletter" | "project" | "service" | "doc" | "post";
+export type FileUses = { uses: { kind: FileUseKind; name: string }[]; holders: number };
+
+async function deletable(tx: Transaction, tenantId: string, userId: string, access: string, fileId: string) {
+  const [file] = await tx.select().from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, fileId))).for("update");
+  if (!file || file.status === "deleted" || file.status === "sample") throw new AccessError(404, message("Errors.fileNotFound"));
+  if (!canDelete(file, userId, access)) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+  return file;
+}
+async function usesOf(tx: Transaction, fileId: string): Promise<FileUses> {
+  const { rows } = await tx.execute<{ kind: FileUseKind; name: string; holders: number }>(sql`select kind, name, holders from public.file_uses(${fileId}::uuid)`);
+  const seen = new Map(rows.map((row) => [`${row.kind}:${row.name}`, { kind: row.kind, name: row.name }]));
+  return { uses: [...seen.values()], holders: Math.max(0, ...rows.map((row) => Number(row.holders))) };
+}
+/** What the confirm window says before a delete: where the file is used, and how many people have a product or course that uses it. */
+export function fileUses(db: Database, userId: string, workspaceHint: string, fileId: string) {
+  z.uuid().parse(fileId);
+  return withTenant(db, userId, z.uuid().parse(workspaceHint), "workspace:read", async (tx, tenantId, _role, access) => {
+    await deletable(tx, tenantId, userId, access, fileId);
+    return usesOf(tx, fileId);
+  });
+}
+/** Takes the file out of Files: no more access or counting at once; the stored object is erased by the clean-up job 30 days later. */
+export function deleteFile(db: Database, userId: string, workspaceHint: string, fileId: string) {
+  z.uuid().parse(fileId);
+  return withTenant(db, userId, z.uuid().parse(workspaceHint), "workspace:read", async (tx, tenantId, _role, access) => {
+    const file = await deletable(tx, tenantId, userId, access, fileId);
+    const { uses, holders } = await usesOf(tx, fileId);
+    if (holders > 0) throw new AccessError(409, message("Errors.peopleHaveThisFile"), { reason: "held", holders });
+    await tx.update(files).set({ status: "deleted", visibility: "private", deletedAt: new Date(), updatedAt: new Date() }).where(and(eq(files.tenantId, tenantId), eq(files.id, fileId)));
+    await audit(tx, tenantId, userId, "file.delete", fileId, { name: file.name, places: String(uses.length) });
+    return { deleted: true };
   });
 }
 export function createUpload(db: Database, storage: StorageAdapter, userId: string, workspaceHint: string, raw: unknown) {

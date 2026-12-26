@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Eye } from "lucide-react";
+import { FileMenu } from "@/components/files/file-menu";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { StatusBadge } from "@/components/status-badge";
@@ -35,9 +36,9 @@ export function useFilesPhoneView() {
  * hard-off on the server and have no control here. While `marked` is true each row names its source in the accessible name of the entry. On a phone (below
  * 1024px) the rows are the list-block13 phone rows or a two-column grid (the product-list3 switch above them), and a file opens full screen (FileDetail).
  */
-export function FilesTable({ entries, marked, label, note, phoneNote = true, busyId, onOpenFolder, onHarvestAction, onPreview, state = "ready", empty, error, pagination, bordered = false }: {
+export function FilesTable({ entries, marked, label, note, phoneNote = true, busyId, onOpenFolder, onHarvestAction, onDelete, onPreview, state = "ready", empty, error, pagination, bordered = false }: {
   entries: readonly FileEntry[]; marked: boolean; label: string; note?: string; /** Phones show the note only when it is a constraint (not a helper line); otherwise screen readers keep it. */ phoneNote?: boolean; busyId: string | null;
-  onOpenFolder: (entry: FileEntry) => void; onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void; onPreview: (entry: FileEntry) => void;
+  onOpenFolder: (entry: FileEntry) => void; onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void; onDelete: (entry: FileEntry) => void; onPreview: (entry: FileEntry) => void;
   state?: "ready" | "loading" | "error"; empty: React.ReactNode; error?: React.ReactNode; pagination?: React.ReactNode; bordered?: boolean;
 }) {
   const t = useTranslations("FilesScreen"), unified = useUnifiedPhone();
@@ -70,6 +71,7 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
         {harvest.publicUrl && <Button asChild variant="outline" size="sm"><a href={harvest.publicUrl} aria-label={h("publicLinkForValue", { name: harvest.name })}>{h("publicLink")}</a></Button>}
         {harvest.status === "uploaded" && harvest.canConfirm && <Button variant="outline" size="sm" disabled={busyId === harvest.id} onClick={() => onHarvestAction(entry, "confirm")}>{h("retryVerification")}</Button>}
         {harvest.status === "quarantined" && <span className="text-xs text-muted-foreground">{h("unavailable")}</span>}
+        {harvest.canDelete && <FileMenu name={harvest.name} onDelete={() => onDelete(entry)} />}
       </> : isFolder ? null
         : <Button variant="outline" size="sm" onClick={() => onPreview(entry)} aria-label={t("previewValue", { name: entry.name })}><Eye aria-hidden="true" />{t("preview")}</Button>,
     } };
@@ -97,7 +99,7 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
             {badge(entry)}
           </button></li>)}</ul>;
   const detail = <FileDetail entry={opened} onClose={() => setOpened(null)} busy={busyId !== null && busyId === opened?.harvest?.id} tone={scanTone}
-      onHarvestAction={onHarvestAction} onPreview={onPreview} />;
+      onHarvestAction={onHarvestAction} onPreview={onPreview} onDelete={(entry) => { setOpened(null); onDelete(entry); }} />;
   // Desktop grid: the phone's tiles, four or six to a row; the switch sits on the view chips row.
   if (!phone) return <>{grid}{pagination}{detail}</>;
   return <div className={unified ? "space-y-3" : "space-y-3 p-3"} data-files-phone={view}>

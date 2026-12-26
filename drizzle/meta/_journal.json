@@ -2584,6 +2584,13 @@
       "when": 1798266520506,
       "tag": "0400_file_scans",
       "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798266521506,
+      "tag": "0432_files_delete",
+      "breakpoints": true
     }
   ]
 }

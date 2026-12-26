@@ -8,7 +8,7 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 | Role matrix | 871 |
 | Not covered by ministry roles | 120 |
 | Explicit API methods | 987 |
-| Role matrix | 871 |
+| Role matrix | 873 |
 | Not covered by ministry roles | 116 |
 | Explicit API methods | 1001 |
 | Role matrix | 869 |
@@ -626,6 +626,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/events/[eventId]/series` | GET, POST, PUT, PATCH | GET, POST, PUT, PATCH |
 | `/api/workspaces/[tenantId]/exports/[kind]` | GET | GET |
 | `/api/workspaces/[tenantId]/files` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/files/[fileId]` | GET, DELETE | GET, DELETE |
 | `/api/workspaces/[tenantId]/files/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/files/[fileId]/download` | GET | GET |
 | `/api/workspaces/[tenantId]/files/[fileId]/picture` | GET | GET |
