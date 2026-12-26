@@ -17824,7 +17824,7 @@
       "open": "Prayer",
       "title": "How can we pray for you?",
       "request": "Your request",
-      "notice": "Read by the leaders of this community, who always see who sent it. Deleted after 90 days.",
+      "notice": "Read by the leaders of this community, who always see who sent it. Deleted 30 days after it is closed, at most 90 days after you send it; 180 days on the prayer wall.",
       "wall": "Share on the prayer wall",
       "wallHint": "Members can pray with you",
       "showName": "Show my name",
