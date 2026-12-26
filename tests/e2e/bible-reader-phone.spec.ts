@@ -31,7 +31,8 @@ async function check(page: Page, name: string, width: number, mode: string, { sc
 const shot = (page: Page, name: string) => page.screenshot({ path: `${shots}/${name}.png` });
 async function phone(browser: Browser, width: number, storageState?: BrowserContextOptions["storageState"]) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce", storageState });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Only Chromium has these permissions by name.
+  if (browser.browserType().name() === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   return context.newPage();
 }
 /**
@@ -46,7 +47,9 @@ async function immersive(page: Page, width: number, mode: string) {
   await shot(page, `immersive-top-${width}-${mode}`);
   const above = (await chapter.boundingBox())!.y, tabTop = (await tabs.boundingBox())!.y;
   await page.mouse.move(width / 2, 400);
-  await page.mouse.wheel(0, 700);
+  // Mobile WebKit has no mouse wheel: there the page is scrolled from inside, which raises the same scroll events.
+  const scroll = (by: number) => page.context().browser()?.browserType().name() === "webkit" ? page.evaluate((dy) => window.scrollBy(0, dy), by) : page.mouse.wheel(0, by);
+  await scroll(700);
   await expect(html).toHaveAttribute("data-chrome-hidden", "");
   await expect(page.locator("[data-reader-top]")).toHaveAttribute("inert", "");
   await expect(toolbar).not.toBeInViewport();
@@ -58,7 +61,7 @@ async function immersive(page: Page, width: number, mode: string) {
   expect(box.y + box.height).toBeGreaterThan(tabTop);
   await check(page, "reader immersive", width, mode);
   await shot(page, `immersive-down-${width}-${mode}`);
-  await page.mouse.wheel(0, -200);
+  await scroll(-200);
   await expect(html).not.toHaveAttribute("data-chrome-hidden");
   await expect(tabs).toBeInViewport();
   await expect.poll(async () => Math.round((await chapter.boundingBox())!.y)).toBe(Math.round(above));
@@ -147,13 +150,16 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await shot(page, "verse-reflection-390-light");
   await actions.getByRole("button", { name: "Save", exact: true }).click();
   await expect(actions.locator("[data-reflection-text]")).toHaveText("He was there from the start.");
-  await actions.getByRole("button", { name: "Copy" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("The same was in the beginning with God. John 1:2 (KJV)");
-  // The translation's full name stands on its own line under the verse.
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\(KJV\)\n\S.{3,}/);
-  await page.evaluate(() => { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); });
-  await actions.getByRole("button", { name: "Share link" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/bible\?v=KJV&ref=JHN\.1&verse=2$/);
+  // Reading the clipboard back needs a permission only Chromium can grant; elsewhere the two buttons are not checked.
+  if (browser.browserType().name() === "chromium") {
+    await actions.getByRole("button", { name: "Copy" }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("The same was in the beginning with God. John 1:2 (KJV)");
+    // The translation's full name stands on its own line under the verse.
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\(KJV\)\n\S.{3,}/);
+    await page.evaluate(() => { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); });
+    await actions.getByRole("button", { name: "Share link" }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/bible\?v=KJV&ref=JHN\.1&verse=2$/);
+  }
   await actions.getByRole("button", { name: "Close" }).click();
   await expect(actions).toHaveCount(0);
   // The verse shows its highlight, bookmark and reflection in the text.
