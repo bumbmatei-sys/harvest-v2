@@ -6,6 +6,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
 import { Download, Ellipsis, Plus } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
+import { useOnce } from "@/hooks/use-once";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { cn } from "@/lib/utils";
 import type { BudgetCategory, CampaignBudgetView } from "@/lib/campaign-budget";
@@ -100,9 +101,11 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     setSaving(true);
     try { return await save; } finally { setSaving(false); }
   }
+  const once = useOnce(), errors = useTranslations("Errors");
   async function recordGift(value: { amountCents: string; name: string; kind: string; date: string; key: string }): Promise<FormResult> {
     const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` },
       body: { amountCents: value.amountCents, giftDate: value.date, supporterName: value.name || undefined, methodLabel: t(`methods.${value.kind}`), currency: view.currency, campaignId: projectId, confirmed: true } });
+    if (once.answered(result)) return errors("maybeSavedSafe");
     if (!result.ok) return result.error;
     done(t("recorded.gift", { amount: money(value.amountCents) })); return null;
   }
@@ -110,6 +113,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     const body = { amountCents: value.amountCents, spentOn: value.date, category: value.kind, description: value.name };
     const result = edit ? await request(`${api}/${projectId}/budget/expenses/${edit.id}`, { method: "PATCH", body: { ...body, version: edit.version } })
       : await request(`${api}/${projectId}/budget/expenses`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` }, body });
+    if (!edit && once.answered(result)) return errors("maybeSavedSafe");
     if (!result.ok) return result.error;
     done(t(edit ? "recorded.expenseUpdated" : "recorded.expense", { amount: money(value.amountCents) })); return null;
   }
@@ -216,7 +220,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
       </Tabs>
     </main>
 
-    {sheet && <MoneySheet busy={saving} open onCloseAutoFocus={returnFocus} onOpenChange={(open) => { if (!open) setSheet(null); }} title={sheetTitle} backLabel={sheet.kind === "detail" ? t("detail.back") : undefined}>
+    {sheet && <MoneySheet busy={saving} open onCloseAutoFocus={returnFocus} onOpenChange={(open) => { if (!open) { setSheet(null); once.closed(() => void load(projectId)); } }} title={sheetTitle} backLabel={sheet.kind === "detail" ? t("detail.back") : undefined}>
       {sheet.kind === "gift" && <MoneyForm mode="gift" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} onSubmit={(value) => track(recordGift(value))} />}
       {sheet.kind === "expense" && <MoneyForm mode="expense" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} expense={sheet.edit}
         onSubmit={(value) => track(recordExpense(value, sheet.edit))} />}

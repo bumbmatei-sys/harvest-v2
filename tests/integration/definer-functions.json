@@ -504,6 +504,7 @@
   "reading_plan_save": "reading-plans.test.ts via saveReadingPlanForLater",
   "reading_plan_transition": "cw-pledges.test.ts via transition",
   "reading_plans_published": "reading-plans.test.ts via listPublishedReadingPlans",
+  "request_repeats_clear": "done-twice.test.ts via once",
   "resolve_connect_landing": "connect-landing.test.ts",
   "resolve_connect_landing_community": "c20-recommendations.test.ts",
   "resolve_connect_link": "hc03-connect-links.test.ts",
