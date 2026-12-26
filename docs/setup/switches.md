@@ -40,7 +40,7 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_UNIFIED_NAV` | unset | on | on | off unless `enabled` | the newer phone menu; `disabled` restores the old one | founder approval of the phone rework |
 | `HARVEST_PHONE_MENU` | on | on | on | **on** | Harvest Mobile phone menu; `disabled` is the emergency off switch | approved 4 Dec |
 | `HARVEST_SHELL_MODES` | on | on | on | **on** | shell modes; `disabled` turns them off | – |
-| `HARVEST_PLAN_ENFORCEMENT` | unset | off | may be set (*founder to confirm*) | off (`enforced` turns it on) | refusing actions over plan limits (`enforced`) | founder approval |
+| `HARVEST_PLAN_ENFORCEMENT` | unset | off | may be set (*founder to confirm*) | off | refusing actions over plan limits (`enforced`) | founder approval |
 | `HARVEST_ASSISTANT` | unset | off | off | off | the AI assistant (`enabled`) | AI activation |
 | `HARVEST_ASSISTANT_PANEL` | unset | a browser cookie can show it | off | off unless `enabled` | the assistant panel only; no model calls | AI activation |
 | `HARVEST_AI_LIVE_MODELS`, `HARVEST_AI_TOOL_EXECUTION` | unset | off | off | off | real model calls; the assistant acting (both also need `HARVEST_ASSISTANT`) | AI activation and budget |

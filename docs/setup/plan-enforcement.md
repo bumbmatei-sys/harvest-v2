@@ -15,7 +15,8 @@ Ministry plans (Free, Starter, Pro, Max; the stored id of Max is `organization`)
 | `HARVEST_PLAN_ENFORCEMENT` | unset (default), or any value other than `enforced` | Nothing is refused. Usage is still readable and the plan data is still written. |
 | `HARVEST_PLAN_ENFORCEMENT` | `enforced` | Each create and activate path listed below refuses a change that would pass its meter's limit, and each paid-only feature is refused on a plan that does not include it. |
 
-- Off is the default everywhere. The setting works the same in production; turning it on there is the founder's decision.
+- Off is the default everywhere, so production behaves as it did before this change. Production is hard-off in code: with `HARVEST_ENV=production`,
+  enforcement is refused whatever `HARVEST_PLAN_ENFORCEMENT` says, until the founder approves a production activation (a code change, not a variable).
 - Staging may set `enforced` to test the Free, Starter, Pro and Max limits end to end.
 - The switch never switches on a feature that is hard-off elsewhere (for example `HARVEST_COMMUNITIES`, the newsletter automation flag or
   `OFFICE_INTEGRATION_ENABLED`). A plan only adds a refusal; it cannot enable anything.

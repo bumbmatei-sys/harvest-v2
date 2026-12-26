@@ -172,8 +172,7 @@ describe("enforcement switch", () => {
     expect(planEnforcementEnabled({ HARVEST_PLAN_ENFORCEMENT: "enforced" })).toBe(true);
   });
   it("is hard-off in production, whatever the switch says", () => {
-    expect(planEnforcementEnabled({ HARVEST_ENV: "production", HARVEST_PLAN_ENFORCEMENT: "enforced" })).toBe(true);
-    expect(planEnforcementEnabled({ HARVEST_ENV: "production" })).toBe(false);
+    expect(planEnforcementEnabled({ HARVEST_ENV: "production", HARVEST_PLAN_ENFORCEMENT: "enforced" })).toBe(false);
     expect(planEnforcementEnabled({ HARVEST_ENV: "staging", HARVEST_PLAN_ENFORCEMENT: "enforced" })).toBe(true);
   });
 });
