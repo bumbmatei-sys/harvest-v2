@@ -61,7 +61,7 @@ export type BuilderRow = { id: string; label: string; summary: string; hidden: b
 /** `group` is the heading the tile sits under, already translated. `add` adds the thing and returns its row id. */
 export type BuilderAddOption = { key: string; group: string; name: string; icon: LucideIcon; tone: PhoneTone; /** Why it cannot be added now. */ disabled?: string; add: () => string;
   /** When set, tapping opens a drawer with this instead: pick one that exists or make one. `done` closes it and shows the new row. */ choose?: (done: (id: string) => void) => ReactNode };
-export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode; /** Opened from somewhere else on the screen (the header), so it has no row in the list. */ unlisted?: boolean };
+export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode; /** Holds work that closing would lose: the drawer asks. */ dirty?: boolean; /** Opened from somewhere else on the screen (the header), so it has no row in the list. */ unlisted?: boolean };
 /** One thing that stops publishing, and where tapping it goes: a row's drawer, a section's drawer, the Add drawer, or (none) back to the page. */
 export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean; /** Anywhere else: called once the drawer is closed. */ go?: () => void };
 
@@ -276,7 +276,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(panel)} onOpenChange={(open) => { if (!open) setSection(null); }}>
-      {panel && <PhoneSheetContent fit title={panel.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-panel={panel.id} onCloseAutoFocus={refocus}>
+      {panel && <PhoneSheetContent fit title={panel.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-panel={panel.id} onCloseAutoFocus={refocus} dirty={panel.dirty || undefined}>
         <div className={cn("flex flex-col gap-4", builderFields)}>{panel.body}</div></PhoneSheetContent>}
     </PhoneSheet>
 

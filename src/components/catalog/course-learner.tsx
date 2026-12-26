@@ -23,7 +23,7 @@ import { CourseResources } from "@/components/catalog/course-resources";
 import { EmptyState } from "@/components/empty-state";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
-import { LessonComplete, LessonNote } from "@/components/catalog/lesson-progress";
+import { LessonComplete, LessonNote, type LessonDrafts } from "@/components/catalog/lesson-progress";
 import { percentComplete } from "@/lib/course-progress";
 import { labelOr, type CourseLabels } from "@/lib/course-structure";
 import { validVideo, type LessonVideo } from "@/lib/lesson-video";
@@ -125,6 +125,7 @@ export function CourseLearner({ slug, userId, title, lessons, currentId, view = 
   const viewport = useLearnerViewport(), phone = viewport === "phone", ready = viewport !== null;
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(completed));
   const [progressOpen, setProgressOpen] = useState(false);
+  const [drafts] = useState<LessonDrafts>(() => new Map());
   const doneCount = lessons.filter((lesson) => done.has(lesson.id)).length;
   const mark = (id: string, on: boolean) => setDone((current) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; });
   const t = useTranslations("CatalogPublic"), s = useTranslations("Catalog.structure");
@@ -148,7 +149,7 @@ export function CourseLearner({ slug, userId, title, lessons, currentId, view = 
   const views = lessonViews(lesson), open: LessonView = (views as string[]).includes(view) ? view as LessonView : "overview";
   const viewHref = (id: LessonView) => `${href(lesson.id)}${id === "overview" ? "" : `&view=${id}`}`;
   const viewIcons = { overview: BookOpen, outline: ListOrdered, notes: NotebookPen } as const;
-  if (phone) return <PhoneLesson slug={slug} courseTitle={title} lesson={lesson} video={video} place={place}
+  if (phone) return <PhoneLesson drafts={drafts} slug={slug} courseTitle={title} lesson={lesson} video={video} place={place}
     position={t("position", { current: index + 1, total: lessons.length })} views={views} open={open} previousId={previous?.id ?? null} nextId={next?.id ?? null}
     completed={done.has(lesson.id)} onComplete={(on) => mark(lesson.id, on)} note={notes.find((note) => note.lessonId === lesson.id)?.body ?? ""} modules={modules} />;
 
@@ -161,7 +162,7 @@ export function CourseLearner({ slug, userId, title, lessons, currentId, view = 
       {open === "outline" && <ol className="list-decimal space-y-2 ps-6 leading-relaxed marker:text-muted-foreground" aria-label={t("outline")} data-lesson-outline="">
         {(lesson.outline ?? []).map((point, at) => <li key={at} className="break-words ps-1">{point}</li>)}
       </ol>}
-      {open === "notes" && <LessonNote key={`note-${lesson.id}`} slug={slug} lesson={lesson.id} initial={notes.find((note) => note.lessonId === lesson.id)?.body ?? ""} />}
+      {open === "notes" && <LessonNote drafts={drafts} key={`note-${lesson.id}`} slug={slug} lesson={lesson.id} initial={notes.find((note) => note.lessonId === lesson.id)?.body ?? ""} />}
     </div>
     <LessonComplete key={`complete-${lesson.id}`} slug={slug} lesson={lesson.id} completed={done.has(lesson.id)} onChange={(on) => mark(lesson.id, on)} />
     <div className="flex flex-wrap items-center justify-between gap-3">

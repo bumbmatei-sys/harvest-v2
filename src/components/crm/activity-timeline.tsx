@@ -1,5 +1,7 @@
 /** Derived from Shadcn UI Kit item todo-app6 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 5). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -194,6 +196,7 @@ export function NoteComposer({ tenantId, target, targetId }: { tenantId: string;
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const [body, setBody] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const leave = useTranslations("ComponentsStickySaveBar"), guard = useUnsavedChangesGuard(body.trim() !== "");
   async function submit() {
     if (!body.trim()) return;
     setBusy(true); setError("");
@@ -203,6 +206,8 @@ export function NoteComposer({ tenantId, target, targetId }: { tenantId: string;
     setBody(""); router.refresh();
   }
   return <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <ConfirmDialog tone="neutral" open={guard.destination !== null} onOpenChange={(open) => { if (!open) guard.setDestination(null); }}
+      title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={guard.leave} />
     <Label htmlFor={`note-${targetId}`} className="sr-only">{tl("newNote")}</Label>
     <InputGroup className="h-auto">
       <InputGroupTextarea id={`note-${targetId}`} value={body} maxLength={10_000} disabled={busy} placeholder={tl("notePlaceholder")} onChange={(event) => setBody(event.target.value)} className="max-h-40 min-h-20" aria-describedby={`note-${targetId}-hint`}
