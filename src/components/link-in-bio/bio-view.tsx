@@ -164,7 +164,9 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
     {view.showCover && <PageCover cover={cover} seed={handle} name={view.name} shareUrl={preview ? undefined : shareUrl} />}
     <div className="mx-auto w-full max-w-5xl">
       {/* One column on a phone, a round sheet over the cover; on a wide screen the ministry stands beside what it shares. */}
-      <div className={cn("relative px-4 pb-10 @3xl:grid @3xl:grid-cols-[20rem_minmax(0,1fr)] @3xl:items-start @3xl:gap-8 @3xl:px-8", view.showCover && "-mt-6 rounded-t-[22px] bg-background @3xl:mt-0 @3xl:bg-transparent")}>
+      <div className={cn("relative px-4 pb-10 @3xl:grid @3xl:grid-cols-[20rem_minmax(0,1fr)] @3xl:items-start @3xl:gap-8 @3xl:px-8", view.showCover ? "-mt-6 rounded-t-[22px] bg-background @3xl:mt-0 @3xl:bg-transparent"
+        // Without a cover the card keeps the same space above it as at its sides.
+        : "@3xl:pt-8")}>
         <div className={cn("@3xl:rounded-3xl @3xl:bg-card @3xl:p-6 @3xl:shadow-soft", view.showCover && "@3xl:relative @3xl:z-10 @3xl:-mt-20")}>
           <PageHeader view={view} photo={photo} preview={preview} Title={Title}>{buttons || undefined}</PageHeader>
           {beside.length > 0 && <div className="mt-5 divide-y border-t [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0 [&_[data-slot=card]>ul]:px-0 [&_h2]:sr-only [&_section]:space-y-0 [&_section]:rounded-none [&_section]:p-0 [&_section]:shadow-none" data-bio-beside="">

@@ -3468,6 +3468,8 @@ export const catalogLessons = pgTable("catalog_lessons", {
   videoProvider: text("video_provider", { enum: ["youtube", "vk"] }), videoId: text("video_id"),
   // 0212: optional Scripture (a reference and passage, plain text) and outline (ordered short points) shown on the learner's Overview and Outline tabs.
   scripture: text("scripture"), outline: text("outline").array(),
+  // 0427: the author added it as a video lesson, so the builder calls it one before a link is pasted. Learners see a video only where there is a link.
+  videoLesson: boolean("video_lesson").notNull().default(false),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.itemId, t.id] }), unique().on(t.tenantId, t.itemId, t.position),
   check("catalog_lesson_scripture", sql`${t.scripture} is null or length(trim(${t.scripture})) between 1 and 2000`),

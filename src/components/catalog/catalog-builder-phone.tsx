@@ -13,6 +13,7 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -54,7 +55,7 @@ export function readingMinutes(body: unknown) {
 }
 
 export type CatalogBuilderProps = {
-  kind: CatalogKind; tenantId: string; /** Null until it is first saved. */ item: CatalogItem | null; /** A new one: saves it, for what needs a saved one. */ onCreate?: (lesson?: "video" | "text") => void; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; /** "Saving…", "Not saved yet" or "Saved". */ savedNote: string; busy: boolean;
+  /** Someone who may only read: the lessons and files are not sent to them, so none are listed. */ readerOnly?: boolean; kind: CatalogKind; tenantId: string; /** Null until it is first saved. */ item: CatalogItem | null; /** A new one: saves it, for what needs a saved one. */ onCreate?: (lesson?: "video" | "text") => void; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; /** "Saving…", "Not saved yet" or "Saved". */ savedNote: string; busy: boolean;
   backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: BuilderProblem[];
   set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
   onCover: (coverFileId: string | null, version: number) => void;
@@ -64,7 +65,7 @@ export type CatalogBuilderProps = {
   /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; discover: ReactNode; preview: ReactNode; library?: ReactNode;
   /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
-  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; /** Lessons added as video lessons, link or not. */ videoLessons?: ReadonlySet<string>; onVideoLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
+  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
 };
 
 /** The cover as the image slot needs it: it saves by its own route, after any running autosave, with the newest version. */
@@ -97,7 +98,7 @@ export function useCatalogCover({ tenantId, item, settle, version, onCover, onCo
 }
 
 /** A course's lessons as rows, and what can be done to them, for both layouts. */
-export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "setStructure" | "onOpenLesson" | "onVideoLesson" | "videoLessons" | "askRemove" | "restoreLesson">) {
+export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "setStructure" | "onOpenLesson" | "askRemove" | "restoreLesson">) {
   const { form } = props, l = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure"), b = useTranslations("Catalog.builder");
   const lessonWord = form.labels.lesson.trim() || s("words.lesson"), lessonName = form.labels.lesson.trim() || s("defaults.lesson"), sectionName = form.labels.section.trim() || s("defaults.section");
   const where = (lesson: LessonForm) => {
@@ -106,7 +107,7 @@ export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "set
     return form.sections[at]?.title.trim() || s("numbered", { label: sectionName, number: at + 1 });
   };
   /** A lesson added as a video is one from the start, before its link is pasted. */
-  const isVideo = (lesson: LessonForm) => Boolean(lesson.videoUrl.trim()) || Boolean(props.videoLessons?.has(lesson.key));
+  const isVideo = (lesson: LessonForm) => Boolean(lesson.videoUrl.trim()) || lesson.videoLesson === true;
   const summary = (lesson: LessonForm) => {
     const minutes = readingMinutes(lesson.body);
     const length = lesson.durationMinutes ?? (isVideo(lesson) ? 0 : minutes);
@@ -119,9 +120,8 @@ export function useCatalogLessons(props: Pick<CatalogBuilderProps, "form" | "set
   }));
   const structureOf = () => ({ levels: form.levels, sections: form.sections, lessons: form.lessons });
   function addOne(video: boolean) {
-    const lesson = newLesson();
+    const lesson = { ...newLesson(), ...(video ? { videoLesson: true } : {}) };
     props.setStructure?.(addLesson(structureOf(), lesson));
-    if (video) props.onVideoLesson?.(lesson.key);
     // A new lesson opens at once.
     props.onOpenLesson?.(lesson.key);
     return lesson.key;
@@ -161,10 +161,10 @@ export function useCatalogSections(props: CatalogBuilderProps, narrow = false): 
         <Input id="product-address" className="min-h-11" dir="ltr" value={form.slug} maxLength={60} readOnly={!editable || published} onChange={(event) => props.onAddress(event.target.value.toLowerCase())} />
         <p className="text-xs break-all text-muted-foreground">{address}</p></Field>
     </> },
-    ...(course ? [{ id: "structure", title: b("structure"), meta: b("lessonCount", { count: form.lessons.length }), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
+    ...(course && !props.readerOnly ? [{ id: "structure", title: b("structure"), meta: b("lessonCount", { count: form.lessons.length }), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
     // Shown once, as the row under the title.
     { id: "author", title: b("author"), icon: UserRound, tone: "violet", body: props.author, unlisted: true },
-    { id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia", body: props.sales },
+    ...(props.sales ? [{ id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia" as PhoneTone, body: props.sales }] : []),
     { id: "access", title: course ? b("whoCanJoin") : t("steps.access"), meta: props.accessLabel, icon: Users, tone: "green", body: props.access },
     ...(published ? [{ id: "discover", title: b("discover"), icon: Globe, tone: "teal" as PhoneTone, body: props.discover }] : []),
     ...(props.nextCourse ? [{ id: "next", title: b("nextCourse"), icon: ArrowRight, tone: "teal" as PhoneTone, body: props.nextCourse }] : []),
@@ -229,11 +229,11 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         {!item ? <button type="button" onClick={() => props.onCreate?.()} data-course-add-cover="" className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl bg-muted text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <ImagePlus aria-hidden="true" className="size-5" />{b("addCover")}</button> : <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} {...covers.slot}>
           {/* No picture yet: the shared calm landscape; the drawn house is never used. */}
-          <CalmCover seed={form.slug || kind} className="absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2" />
+          <CalmCover seed={form.slug || kind} className={cn("absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2", props.readerOnly && "[&+button]:hidden")} />
         </ImageSlot>}
         <button type="button" onClick={() => open("details")} data-builder-profile="" className="flex min-h-11 w-full flex-col items-start gap-1 rounded-lg px-1 pt-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <span className="flex max-w-full items-center gap-2 text-[27px] leading-tight font-bold tracking-tight"><span className="break-words">{form.title || b("addTitle")}</span><Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></span>
-          <span className="line-clamp-3 text-base text-muted-foreground">{form.summary || b("addSummary")}</span>
+          <span className="flex max-w-full items-center gap-2 text-[27px] leading-tight font-bold tracking-tight"><span className="break-words">{form.title || b("addTitle")}</span>{!props.readerOnly && <Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}</span>
+          {(form.summary || !props.readerOnly) && <span className="line-clamp-3 text-base text-muted-foreground">{form.summary || b("addSummary")}</span>}
         </button>
         {item && <button type="button" onClick={() => open("author")} data-builder-author="" aria-busy={props.authorRow.loading || undefined} aria-label={props.authorRow.loading ? props.authorRow.name : undefined} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
@@ -264,6 +264,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         options: [{ key: "upload", group: b("files"), name: b("upload"), icon: Upload, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => { pick(null); return ""; } },
           { key: "link", group: b("files"), name: b("fromFiles"), icon: FolderOpen, tone: "gold", add: () => { setLibrary(true); return ""; } }] }}
       sections={sections}
+      readOnly={props.readerOnly}
       publish={{ label: published ? (dirty ? b("saveChanges") : b("published")) : course ? b("publishCourse") : t("publish"), title: b("publishTitle"), disabled: !editable || busy || (published && !dirty), open: publishing,
         onOpenChange: (open) => { if (published) { if (open) props.onSave(); } else setPublishing(open); }, problems,
         body: <><p className="text-sm break-all text-muted-foreground">{address}</p>

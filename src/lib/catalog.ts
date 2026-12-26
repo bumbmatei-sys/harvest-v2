@@ -24,7 +24,7 @@ export const stateTone = defineStatusTones({ draft: "neutral", published: "succe
 
 /** Editorial metadata, as the list and the item read return it. */
 export type CatalogRow = { id: string; kind: CatalogKind; slug: string; title: string; summary: string; state: CatalogState; visibility: CatalogVisibility; publicationVisibility?: CatalogPublicationVisibility; coverFileId?: string | null; priceLabel?: string; paid?: boolean; price?: LandingPrice | null; version: number; updatedAt: string };
-export type CatalogLesson = { id: string; title: string; body: RichDoc; published: boolean; sectionId?: string; video?: LessonVideo | null; attachmentFileIds?: string[];
+export type CatalogLesson = { id: string; title: string; body: RichDoc; published: boolean; sectionId?: string; video?: LessonVideo | null; attachmentFileIds?: string[]; videoLesson?: boolean;
   /** 0212: optional Scripture (plain text) and outline points. */ scripture?: string | null; outline?: string[] | null; /** How long it takes, shown to learners when set. */ durationMinutes?: number | null };
 /** The item read: owners and admins also get lessons, structure, labels, file ids and the communities that show it; members and viewers get the metadata only. */
 export type CatalogItem = CatalogRow & { lessons?: CatalogLesson[]; levels?: { id: string; title: string }[]; sections?: { id: string; levelId: string | null; title: string }[];
@@ -47,6 +47,7 @@ const key = () => `lesson-${Date.now().toString(36)}-${counter++}`;
 
 /** A lesson in the editor. `key` is stable across reorders; `id` exists once the server has stored the lesson. `section` is its section's key. */
 export type LessonForm = { key: string; id?: string; title: string; published: boolean; body: RichDoc; section: string; videoUrl: string; attachmentFileIds: string[];
+  /** Added as a video lesson: it is one before its link is pasted. */ videoLesson?: boolean;
   /** Scripture as typed; the outline one point per line. */ scripture: string; outline: string; /** Absent: the stored length stays; null clears it. */ durationMinutes?: number | null };
 /** The course's own labels in the form: empty is the default label. */
 export type LabelsForm = Record<keyof CourseLabels, string>;
@@ -64,7 +65,7 @@ export function formFromItem(item: Pick<CatalogItem, "title" | "slug" | "summary
     sections.push({ key: loose, title: "", level: item.levels?.length ? item.levels[item.levels.length - 1].id : null });
   const structure = ordered({ levels: (item.levels ?? []).map((row) => ({ key: row.id, id: row.id, title: row.title })), sections,
     lessons: (item.lessons ?? []).map((lesson) => ({ key: lesson.id, id: lesson.id, title: lesson.title, published: lesson.published, body: lesson.body,
-      section: lesson.sectionId && known.has(lesson.sectionId) ? lesson.sectionId : loose, videoUrl: lesson.video ? videoLink(lesson.video) : "",
+      section: lesson.sectionId && known.has(lesson.sectionId) ? lesson.sectionId : loose, videoUrl: lesson.video ? videoLink(lesson.video) : "", ...(lesson.videoLesson ? { videoLesson: true } : {}),
       attachmentFileIds: lesson.attachmentFileIds ?? [], scripture: lesson.scripture ?? "", outline: (lesson.outline ?? []).join("\n"), ...(lesson.durationMinutes ? { durationMinutes: lesson.durationMinutes } : {}) })) });
   const labels = item.labels;
   return { title: item.title, slug: item.slug, summary: item.summary, visibility: item.visibility, ...structure,
@@ -85,7 +86,7 @@ export function draftPayload(kind: CatalogKind, form: CatalogForm) {
   if (kind !== "course") return { kind, ...base, fileIds: form.fileIds };
   const id = (row: { id?: string }) => (row.id ? { id: row.id } : {});
   const lessons = (section: string) => form.lessons.filter((lesson) => lesson.section === section).map((lesson) => ({ ...id(lesson), title: lesson.title.trim(),
-    published: lesson.published, body: lesson.body, videoUrl: lesson.videoUrl.trim() || null, attachmentFileIds: lesson.attachmentFileIds,
+    published: lesson.published, body: lesson.body, videoUrl: lesson.videoUrl.trim() || null, ...(lesson.videoLesson ? { videoLesson: true } : {}), attachmentFileIds: lesson.attachmentFileIds,
     scripture: lesson.scripture.trim() || null, outline: outlinePoints(lesson.outline), ...(lesson.durationMinutes === undefined ? {} : { durationMinutes: lesson.durationMinutes }) }));
   const sections = (level: string | null) => form.sections.filter((row) => !form.levels.length || row.level === level)
     .map((row) => ({ ...id(row), title: row.title.trim(), lessons: lessons(row.key) }));

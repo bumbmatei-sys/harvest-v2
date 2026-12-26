@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { removeCourseOfflineFiles } from "@/lib/offline-files";
 
-export function LeaveCourse({ slug, userId, phone = false }: { slug: string; userId: string; phone?: boolean }) {
+export function LeaveCourse({ slug, userId, phone = false, closed = false }: { slug: string; userId: string; phone?: boolean; /** It has a price now, so it cannot be joined again. */ closed?: boolean }) {
   const t = useTranslations("CatalogPublic.leave"), router = useRouter();
   const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   const leave = async () => {
@@ -37,7 +37,7 @@ export function LeaveCourse({ slug, userId, phone = false }: { slug: string; use
       <AlertDialogContent data-leave-course="">
         <AlertDialogHeader>
           <AlertDialogTitle>{t("question")}</AlertDialogTitle>
-          <AlertDialogDescription>{t("kept")}</AlertDialogDescription>
+          <AlertDialogDescription>{t(closed ? "keptClosed" : "kept")}</AlertDialogDescription>
         </AlertDialogHeader>
         {failed && <p role="alert" className="text-sm text-destructive">{t("failed")}</p>}
         <AlertDialogFooter>

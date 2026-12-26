@@ -2514,6 +2514,13 @@
       "when": 1798242279771,
       "tag": "0390_blog_album",
       "breakpoints": true
+    },
+    {
+      "idx": 391,
+      "version": "7",
+      "when": 1798266978447,
+      "tag": "0427_lesson_kind",
+      "breakpoints": true
     }
   ]
 }
