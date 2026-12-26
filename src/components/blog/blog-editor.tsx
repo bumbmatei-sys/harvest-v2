@@ -37,7 +37,7 @@ import { useRequest } from "@/hooks/use-request";
 import { Images } from "lucide-react";
 import { NamesQuestion } from "@/components/names-question";
 import { AlbumContext, AlbumRow, blogAlbumNode } from "@/components/blog/blog-album-node";
-import { AlbumFileInput, AlbumPanel, AlbumScreen } from "@/components/blog/album-panel";
+import { AlbumFileInput, AlbumPanel, AlbumScreen, UnsavedCaptions } from "@/components/blog/album-panel";
 import { useAlbum } from "@/components/blog/use-album";
 import { blogImageIds, blogLimits, blogPath, blogSlugProblem, derivedExcerpt, publishProblems, readingMinutes, type BlogStatus } from "@/lib/blog";
 import { contentStats, type DocContent } from "@/lib/docs";
@@ -153,6 +153,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   return <EditorShell headerInShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={step === "write" ? undefined : preview}>
     <DraftOrigin tenantId={tenantId} target="article" targetId={post.id} />
+    <UnsavedCaptions state={album} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {step === "write" && <AlbumContext.Provider value={{ tenantId, state: album, open: openAlbum }}><div className="flex min-w-0 flex-col gap-4 lg:flex-row">
       <div className="flex min-w-0 flex-1 h-[calc(100dvh-8rem)] min-h-[30rem] flex-col max-lg:h-[calc(100dvh-12.5rem)] max-lg:min-h-[26rem] overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>

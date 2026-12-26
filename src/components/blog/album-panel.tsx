@@ -6,6 +6,7 @@ import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, 
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronLeft, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -50,7 +51,7 @@ export function AlbumPanel({ tenantId, state, coverId, onCover, narrow = false }
     </DndContext>
     {narrow && photos.length > 1 && <p className="text-xs text-muted-foreground">{t("dragHint")}</p>}
     {selected && <>
-      <Caption key={selected.fileId} value={selected.caption} label={t("caption", { position: photos.indexOf(selected) + 1 })} placeholder={t("captionPlaceholder")}
+      <Caption key={selected.fileId} value={selected.caption} held={state.unsaved[selected.fileId]} label={t("caption", { position: photos.indexOf(selected) + 1 })} placeholder={t("captionPlaceholder")}
         onSave={(caption) => state.caption(selected.fileId, caption)} />
       <Label className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-card px-4 font-medium shadow-soft">{t("useAsCover")}
         <Switch checked={selected.fileId === coverId} onCheckedChange={(on) => onCover(on ? selected.fileId : null)} /></Label>
@@ -76,15 +77,15 @@ function Tile({ tenantId, photo, position, selected, cover, onSelect }: { tenant
       className={cn("block size-full overflow-hidden rounded-xl bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", selected && "ring-3 ring-ring")}>
       {url && <img src={url} alt={photo.caption || photo.name} draggable={false} className="size-full object-cover" />}
     </button>
-    <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t("move", { position })} className="absolute start-0 top-0 flex size-11 touch-none items-start justify-start p-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t("move", { position })} onClick={onSelect} className="absolute start-0 top-0 flex size-11 touch-none items-start justify-start p-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <span className="flex size-6 items-center justify-center rounded-lg bg-background/85 text-foreground"><GripVertical aria-hidden="true" className="size-4" /></span></button>
     {cover && <span className="pointer-events-none absolute bottom-1.5 start-1.5 rounded-lg bg-background/85 px-2 py-0.5 text-xs font-semibold text-foreground">{t("cover")}</span>}
   </li>;
 }
 
 /** The caption is saved shortly after typing stops, on leaving the field, and when the screen closes with it still open. */
-function Caption({ value, label, placeholder, onSave }: { value: string; label: string; placeholder: string; onSave: (caption: string) => Promise<boolean> }) {
-  const [text, setText] = useState(value);
+function Caption({ value, held, label, placeholder, onSave }: { value: string; /** Typed earlier and not saved: shown again, and sent at the next chance. */ held?: string; label: string; placeholder: string; onSave: (caption: string) => Promise<boolean> }) {
+  const [text, setText] = useState(held ?? value);
   const sent = useRef(value), latest = useRef({ text, onSave });
   useEffect(() => { latest.current = { text, onSave }; });
   const flush = useRef(() => {
@@ -97,6 +98,14 @@ function Caption({ value, label, placeholder, onSave }: { value: string; label: 
   useEffect(() => { const timer = setTimeout(flush.current, 800); return () => clearTimeout(timer); }, [text]);
   useEffect(() => { const last = flush.current; return () => last(); }, []);
   return <Textarea rows={2} value={text} maxLength={albumLimits.caption} aria-label={label} placeholder={placeholder} className="rounded-2xl" onChange={(event) => setText(event.target.value)} onBlur={() => flush.current()} />;
+}
+
+/** Said on the article itself, so it is seen after the album is closed. */
+export function UnsavedCaptions({ state }: { state: AlbumState }) {
+  const t = useTranslations("Blog.album");
+  if (!Object.keys(state.unsaved).length) return null;
+  return <Alert variant="destructive" role="alert" data-album-unsaved=""><AlertDescription className="flex flex-wrap items-center gap-3">{t("captionNotSaved")}
+    <Button type="button" variant="outline" className="min-h-11" onClick={state.retryCaptions}>{t("tryAgain")}</Button></AlertDescription></Alert>;
 }
 
 /** The album's own screen on a phone: back, the count, "+", the grid and "Done". */

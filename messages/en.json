@@ -16101,7 +16101,9 @@
       "asks": "This report has names and {count, plural, one {# photo} other {# photos}}.",
       "back": "Back to the article",
       "more": "+{count}",
-      "showProject": "Show the project"
+      "showProject": "Show the project",
+      "captionNotSaved": "A caption was not saved.",
+      "tryAgain": "Try again"
     },
     "new": "New",
     "writeArticle": "Write an article",
