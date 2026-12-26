@@ -292,6 +292,7 @@
   "discover_search": "community-c23-hardening.test.ts",
   "discover_viewer_currency": "catalog-resources.test.ts via searchDiscover",
   "docs_public_ministry": "docs-collab.test.ts via readPublicDoc",
+  "docs_visibility": "private-docs.test.ts via setShare",
   "erase_connect_response": "hc02-connect.test.ts",
   "erase_contact": "contact-erasure-references.test.ts",
   "event_cancel_message": "events-guests.test.ts",

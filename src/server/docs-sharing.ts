@@ -7,7 +7,7 @@ import { shareRoles } from "../lib/docs";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
-import { audit, bad, docsPublicLinksEnabled, id, loadDoc, needManage, requireDocsEnabled, userLabel } from "./docs-access";
+import { audit, bad, denied, docsPublicLinksEnabled, id, loadDoc, needManage, privateDocRole, requireDocsEnabled, userLabel } from "./docs-access";
 import { notify } from "./docs-notify";
 
 export type Person = { userId: string; name: string };
@@ -64,6 +64,8 @@ export async function setAccess(db: Database, user: string, workspace: string, d
   return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role) => {
     const { row, rights } = await loadDoc(tx, tenantId, id(docId), user, role, true);
     needManage(rights);
+    // Making someone else's doc private must not be done by a person who could then no longer see it.
+    if (input.visibility === "private" && row.ownerId !== user && await privateDocRole(tx, tenantId, user, role) !== role) throw denied();
     await tx.update(docs).set({ visibility: input.visibility, ...(input.ministryAccess ? { ministryAccess: input.ministryAccess } : {}), updatedAt: new Date() }).where(and(eq(docs.tenantId, tenantId), eq(docs.id, row.id)));
     await audit(tx, tenantId, user, "docs.access.set", row.id, { visibility: input.visibility, ministryAccess: input.ministryAccess ?? row.ministryAccess });
     return { ok: true };
