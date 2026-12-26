@@ -103,6 +103,12 @@ test("a team member adds trip photos and staff choose what appears", async ({ pa
   await screen.locator("[data-team-choose]").click();
   await expect(chooser.locator("[data-team-photo][aria-pressed=true]")).toHaveCount(2);
   await look(page, "choose");
+  // Every team photo can be unticked and that saved: the button says what it does.
+  await chooser.locator("[data-team-photo][aria-pressed=true]").first().click();
+  await chooser.locator("[data-team-photo][aria-pressed=true]").first().click();
+  await chooser.getByRole("button", { name: "Show no team photos" }).click();
+  await expect(chooser).toBeHidden();
+  await expect(screen.locator("[data-album-tile]")).toHaveCount(0, { timeout: 90_000 });
 
   // The project's "…" leads there too.
   await page.goto(`/workspaces/${tenant}/campaigns/${campaign}`);

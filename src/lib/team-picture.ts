@@ -1,4 +1,5 @@
 import { teamLimits } from "./blog-team";
+import { withoutJpegNotes } from "./public-picture";
 
 /**
  * A trip photo, re-made on the device before it is sent: about 2000 pixels on the longest side and about half a megabyte, as a JPEG (every browser can write
@@ -20,8 +21,8 @@ export async function encodeTeamPhoto(file: Blob): Promise<Blob | null> {
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", quality));
       if (!blob || blob.type !== "image/jpeg") return null;
-      smallest = blob;
-      if (blob.size <= teamLimits.target) break;
+      smallest = await withoutJpegNotes(blob);
+      if (smallest.size <= teamLimits.target) break;
     }
     return smallest && smallest.size <= teamLimits.bytes ? smallest : null;
   } finally { image.close(); }
