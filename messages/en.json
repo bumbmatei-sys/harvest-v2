@@ -10961,6 +10961,12 @@
       "of": "of"
     },
     "add": {
+      "sideBySide": "Side by side",
+      "beforeAfter": "Before and after",
+      "numbers": "In numbers",
+      "steps": "Steps",
+      "notice": "Notice",
+      "team": "Team",
       "examples": {
         "garden": "A garden on the roof",
         "gardenText": "Twelve boxes, one good view.",
