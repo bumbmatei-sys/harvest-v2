@@ -201,7 +201,7 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   // Hearts: signed out, a tap asks to sign in; signed in, one heart, taken back by tapping again.
   await visitor.goto(`/blog/${handle}/${post.slug}`);
   const heart = visitor.locator("[data-blog-heart] button").first();
-  await expect(heart).toHaveText("0");
+  await expect(heart).toHaveText("");
   await heart.click();
   await expect(visitor.locator("[data-blog-signin]")).toContainText("Your heart is counted once.");
   await look(visitor, "heart-signin-phone");
@@ -215,7 +215,7 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   await expect(mine).toHaveAttribute("aria-pressed", "true");
   await look(page, "heart-phone");
   await mine.click();
-  await expect(mine).toHaveText("0");
+  await expect(mine).toHaveText("");
   await mine.click();
   await expect(mine).toHaveText("1");
   await page.setViewportSize({ width: 1440, height: 900 });

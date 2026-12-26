@@ -22,7 +22,7 @@ export function ArticleHeart({ path, initial, signedIn, signInHref }: { /** The 
   return <div data-blog-heart="">
     <Button type="button" variant="secondary" aria-pressed={hearts.mine} aria-label={t(hearts.mine ? "unheart" : "heart", { count: hearts.count })} disabled={busy} onClick={() => void tap()}
       className={cn("h-12 rounded-full px-5 text-base font-semibold shadow-soft", hearts.mine ? "bg-primary/10 text-primary hover:bg-primary/15" : "bg-card text-foreground")}>
-      <Heart aria-hidden="true" className={cn("size-5", hearts.mine && "fill-current")} />{hearts.count}</Button>
+      <Heart aria-hidden="true" className={cn("size-5", hearts.mine && "fill-current")} />{hearts.count > 0 && hearts.count}</Button>
     {failed && <p role="alert" className="mt-2 text-sm text-destructive">{t("heartFailed")}</p>}
     <ResponsivePanel fit open={asking} onOpenChange={setAsking} title={t("signInTitle")} name="data-blog-signin">
       <p className="pb-4 text-center text-sm text-muted-foreground">{t("signInBody")}</p>
