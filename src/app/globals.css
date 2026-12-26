@@ -617,10 +617,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   :root:has([data-builder-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
 }
 /* A screen with its own header below a computer's width (missing screens, tablet pattern): never a second header. Two kinds, one rule: a "list" keeps the
-   bottom bar on a tablet, with its own bottom button lifted above it; an "editor" hides the bar, as on a phone. */
+   bottom bar on a tablet, with its own bottom button lifted above it; an "editor" (or one with no kind) hides the bar, as on a phone. */
 @media (max-width: 1023px) {
   :root:has([data-tablet-screen]) [data-shell-header] { display: none; }
-  :root:has([data-tablet-screen="editor"]) :is([data-phone-dock], [data-phone-dock-fade]) { display: none; }
+  :root:has([data-tablet-screen]:not([data-tablet-screen="list"])) :is([data-phone-dock], [data-phone-dock-fade]) { display: none; }
 }
 @media (48rem <= width < 64rem) {
   [data-tablet-screen="list"] .fixed.bottom-0 { bottom: calc(5.75rem + env(safe-area-inset-bottom)); padding-bottom: 12px; }
