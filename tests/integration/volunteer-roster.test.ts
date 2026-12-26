@@ -122,8 +122,13 @@ it("resolves decline requests, queues data-only reminders and hides archived rol
   for (let i = 0; i < 2; i++) await run(admin, { action: "reminder", slotId: shift.id, dueAt });
   const reminders = await volunteerNotifications(f.db, otherMember, tenant);
   expect(reminders.items?.filter(notice => notice.kind === "volunteer_reminder")).toHaveLength(1);
+  const bellReminders = async () => (await ministryFeed(f.db, otherMember, tenant)).items.filter((item) => item.kind === "volunteer_reminder" && item.subject === "Decline shift");
+  expect(await bellReminders()).toHaveLength(1);
   const decline = await run(otherMember, { action: "decline", slotId: shift.id });
+  // Declined, so the reminder stops showing, waiting for an answer or approved.
+  expect(await bellReminders()).toEqual([]);
   await run(owner, { action: "approve", requestId: decline.id });
+  expect(await bellReminders()).toEqual([]);
   expect((await roster(admin)).slots.find(row => row.id === shift.id)).toMatchObject({ filled: 0 });
   expect((await volunteerNotifications(f.db, otherMember, tenant)).items).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: "volunteer_changed", slotId: shift.id }),

@@ -1,3 +1,4 @@
+import { pickDay } from "./helpers/date-field";
 import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -46,12 +47,13 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
   await page.locator("[data-service-new]").locator("visible=true").click();
   const drawer = page.locator("[data-service-new-drawer]");
   // The start is already a Sunday at ten; only a missing name or time stops Create.
-  await expect(drawer.getByLabel("Starts")).toHaveValue(/T10:00$/);
+  await expect(drawer.getByLabel("Starts, time")).toHaveValue("10:00");
   await drawer.getByLabel("Name").fill("");
   await drawer.getByRole("button", { name: "Create", exact: true }).click();
   await expect(drawer.getByRole("alert")).toHaveText("Give it a name and a start time.");
   await drawer.getByLabel("Name").fill("Sunday service");
-  await drawer.getByLabel("Starts").fill("2027-01-10T09:00");
+  await pickDay(drawer.getByLabel("Starts", { exact: true }), "2027-01-10");
+  await drawer.getByLabel("Starts, time").fill("09:00");
   await drawer.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/services/[0-9a-f-]+$`));
   const url = page.url(), id = url.split("/").at(-1)!;
@@ -255,7 +257,8 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
   await page.goto(`/workspaces/${tenant}/services`);
   await expect(page.locator("[data-service-next]")).toContainText("Sunday service");
   await page.locator("[data-service-order]").click();
-  await drawer.getByLabel("Starts").fill("2027-01-17T09:00");
+  await pickDay(drawer.getByLabel("Starts", { exact: true }), "2027-01-17");
+  await drawer.getByLabel("Starts, time").fill("09:00");
   await drawer.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.locator("[data-service-part]")).toHaveCount(5);
   await page.goto(`/workspaces/${tenant}/services`);
