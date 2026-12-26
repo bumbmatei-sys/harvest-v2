@@ -8,6 +8,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { ArrowLeft, Clock, Globe, MapPin, Phone, Video, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -32,13 +33,14 @@ const json = async <T,>(url: string, init?: RequestInit): Promise<T | null> => {
 const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: string; ministry: string; kindId: string; onClose: () => void }) {
-  const t = useTranslations("Booking.visitor"), format = useFormatter(), zone = ownZone();
+  const t = useTranslations("Booking.visitor"), u = useTranslations("ComponentsUiSheet"), format = useFormatter(), zone = ownZone();
   const base = `/@${handle}/booking`, wide = useMediaQuery("(min-width: 1024px)");
   const [offer, setOffer] = useState<{ hosts: PublicHost[]; proof: string } | null>(null), [failed, setFailed] = useState(false);
   const [thisMonth] = useState(() => monthStart(zoneDay(Date.now(), zone)));
   const [step, setStep] = useState<Step>("day"), [turned, setMonth] = useState<string | null>(null), [slots, setSlots] = useState<string[] | null>(null);
   const [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [round, setRound] = useState(0), [taken, setTaken] = useState(false);
   const [name, setName] = useState(""), [email, setEmail] = useState(""), [phone, setPhone] = useState(""), [note, setNote] = useState(""), [trap, setTrap] = useState("");
+  const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState(""), [expired, setExpired] = useState(false), [booking, setBooking] = useState<VisitorBooking | null>(null);
   const [hold, setHold] = useState(""), [code, setCode] = useState(""), [invalid, setInvalid] = useState(false), [codeError, setCodeError] = useState(""), [resendAt, setResendAt] = useState(0);
   // One id for one attempt, so a second tap makes no second booking; anything changed makes a new one.
@@ -112,11 +114,14 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
   const clock = (iso: string) => format.dateTime(new Date(iso), { hour: "numeric", minute: "2-digit", timeZone: zone });
   const span = (from: string, minutes: number) => hourSpan(clock(from), clock(new Date(Date.parse(from) + minutes * 60_000).toISOString()));
   const none = slots !== null && slots.length === 0 && !taken && month === thisMonth && host?.nextFree === null;
-  const ready = name.trim() && validEmail(email) && (kind?.place !== "phone" || phone.trim().length > 0);
+  const ready = name.trim() && validEmail(email) && (kind?.place !== "phone" || phone.replace(/\D/g, "").length >= 6);
   const title = step === "who" ? t("details") : kind?.name ?? t("book");
+  // A click beside the window, Escape, Close or Back never throws typed details away without asking.
+  const typed = step !== "done" && [name, email, phone, note].some((value) => value.trim() !== "");
+  const close = () => { if (typed) setLeaving(true); else onClose(); };
   const field = "h-[52px] rounded-2xl border-0 bg-card! px-4 text-base shadow-soft! md:text-base";
   const main = "h-[52px] w-full rounded-full text-base font-semibold";
-  const back = () => (step === "who" ? setStep("day") : onClose());
+  const back = () => (step === "who" ? setStep("day") : close());
   const columns = wide && step === "day" && !none && !!kind && !!host;
   const bare = step === "code" || step === "done";
   const Where = kind?.place === "phone" ? Phone : kind?.place === "video" ? Video : MapPin;
@@ -132,7 +137,7 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
       </ul>
       {taken && <p role="alert" className="rounded-2xl bg-muted p-3 text-sm">{t(expired ? "expired" : "taken")}</p>}
     </div>, footer: <Button type="button" className={main} disabled={!start} onClick={() => setStep("who")} data-booking-next="">{t("next")}</Button> } : undefined} />;
-  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+  return <><Dialog open onOpenChange={(open) => { if (!open) close(); }}>
     <DialogContent showCloseButton={false} aria-describedby={undefined} data-booking-flow={step} data-accent-action=""
       className={cn("flex max-h-dvh flex-col gap-0 overflow-y-auto p-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-h-[92dvh]",
         columns ? "sm:max-w-[63rem] sm:rounded-3xl" : "sm:max-w-lg", step === "done" && "bg-background", !bare && "max-sm:bg-[var(--hv-header)]")}>
@@ -142,10 +147,10 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
         <div className="hidden items-center gap-2 p-3 pb-0 sm:flex">
           {step === "who" ? <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("back")} onClick={back}><ArrowLeft aria-hidden="true" /></Button> : <span className="size-11" />}
           <p aria-hidden="true" className="min-w-0 flex-1 truncate text-center text-lg font-semibold">{title}</p>
-          <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("close")} onClick={onClose}><X aria-hidden="true" /></Button>
+          <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("close")} onClick={close}><X aria-hidden="true" /></Button>
         </div>
       </>}
-      {columns && <Button type="button" variant="ghost" size="icon" className="absolute end-4 top-4 z-10 size-11 rounded-full bg-muted" aria-label={t("close")} onClick={onClose}><X aria-hidden="true" /></Button>}
+      {columns && <Button type="button" variant="ghost" size="icon" className="absolute end-4 top-4 z-10 size-11 rounded-full bg-muted" aria-label={t("close")} onClick={close}><X aria-hidden="true" /></Button>}
       <div className={cn("flex flex-1 flex-col gap-4", !columns && step !== "code" && "p-4", !bare && !columns && "rounded-t-[26px] bg-background", step === "done" && "justify-center px-6")}>
       {failed ? <p role="alert" className="py-10 text-center text-muted-foreground">{t("notAvailable")}</p>
         : !offer || !host || !kind ? <div className="space-y-3" aria-busy="true"><Skeleton className="h-72" /><Skeleton className="h-24" /></div>
@@ -178,5 +183,7 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
                 : booking && <BookingDone booking={booking} zone={zone} />}
       </div>
     </DialogContent>
-  </Dialog>;
+  </Dialog>
+    <ConfirmDialog open={leaving} onOpenChange={setLeaving} title={u("discardTitle")} description={u("discardBody")} cancelLabel={u("keepEditing")} confirmLabel={u("discard")} onConfirm={onClose} />
+  </>;
 }

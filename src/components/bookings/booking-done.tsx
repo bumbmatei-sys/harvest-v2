@@ -21,7 +21,7 @@ export function BookingDone({ booking, zone }: { booking: VisitorBooking; zone: 
     {booking.emailed && <p className="text-muted-foreground" data-booking-emailed="">{t("sent", { email: booking.email })}</p>}
     <div className="w-full"><VisitorWhen booking={booking} zone={zone} link /></div>
     <Button asChild data-accent-action="" className="h-[52px] w-full rounded-full text-base font-semibold"><a href={booking.calendarFile} download>{t("addCalendar")}</a></Button>
-    <Button asChild variant="secondary" className="-mt-2 h-[52px] w-full rounded-full text-base font-semibold"><Link href={booking.manage} prefetch={false}>{t("moveCancel")}</Link></Button>
+    <Button asChild variant="secondary" className="-mt-2 h-[52px] w-full rounded-full text-base font-semibold bg-foreground/[0.07] hover:bg-foreground/10"><Link href={booking.manage} prefetch={false}>{t("moveCancel")}</Link></Button>
     <Button type="button" variant="ghost" className="min-h-11 rounded-full" onClick={() => void copy()} data-booking-copy=""><Copy aria-hidden="true" />{copied ? t("linkCopied") : t("copyLink")}</Button>
   </div>;
 }

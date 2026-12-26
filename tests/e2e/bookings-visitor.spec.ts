@@ -77,10 +77,31 @@ test("a visitor books, moves and cancels a meeting", async ({ page: owner, brows
   await expect(block).toContainText("Talk and pray");
   await expect(block).toContainText("Meet with Daniel Park");
   await check(visitor, "block");
+  // A phone meeting needs a number with digits in it.
+  const phone = visitor.locator("[data-booking-flow]");
+  await expect(async () => { await block.locator("[data-bio-kind]").nth(1).click(); await expect(phone).toBeVisible({ timeout: 3_000 }); }).toPass({ timeout: 90_000 });
+  await phone.locator("[data-slot-times] button").first().click({ timeout: 90_000 });
+  await phone.locator("[data-booking-next]").click();
+  await phone.getByLabel("Your name").fill("Jonas Olsen");
+  await phone.getByLabel("Email").fill(`jonas-${stamp}@example.org`);
+  await phone.getByLabel("Phone number").fill("call me");
+  await expect(phone.locator("[data-booking-submit]")).toBeDisabled();
+  await phone.getByLabel("Phone number").fill("(555) 010-0142");
+  await expect(phone.locator("[data-booking-submit]")).toBeEnabled();
+  await visitor.keyboard.press("Escape");
+  await visitor.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(phone).toHaveCount(0);
   await expect(async () => { await block.locator("[data-bio-kind]").first().click(); await expect(visitor.locator("[data-booking-flow]")).toBeVisible({ timeout: 3_000 }); }).toPass({ timeout: 90_000 });
   const flow = visitor.locator("[data-booking-flow]");
   await expect(flow.locator("[data-slot-times] button").first()).toBeVisible({ timeout: 90_000 });
   await check(visitor, "day");
+  // Narrow phones: all seven days are inside the calendar's card.
+  for (const width of [360, 375]) {
+    await visitor.setViewportSize({ width, height: 800 });
+    await expect.poll(() => flow.locator("[data-slot-card]").evaluate((card) => Math.max(...[...card.querySelectorAll("td")].map((cell) => cell.getBoundingClientRect().right)) <= card.getBoundingClientRect().right + 0.5), { message: `calendar at ${width}` }).toBe(true);
+  }
+  await visitor.screenshot({ path: `${shots}/day-375.png` });
+  await visitor.setViewportSize({ width: 390, height: 844 });
   const times = flow.locator("[data-slot-times] button");
   await times.first().click();
   await flow.locator("[data-booking-next]").click();
@@ -88,6 +109,11 @@ test("a visitor books, moves and cancels a meeting", async ({ page: owner, brows
   await flow.getByLabel("Your name").fill("Maya Reed");
   await flow.getByLabel("Email").fill(email);
   await check(visitor, "who");
+  // Typed details are not thrown away without asking.
+  await visitor.keyboard.press("Escape");
+  await expect(visitor.getByRole("alertdialog")).toContainText("Discard your changes?");
+  await visitor.getByRole("alertdialog").getByRole("button", { name: "Keep editing" }).click();
+  await expect(flow.getByLabel("Email")).toHaveValue(email);
   await flow.getByLabel(/What would you like/).fill("We moved here in autumn and would love to get to know the church.");
   await flow.locator("[data-booking-submit]").click();
   await expect(visitor.locator("[data-sign-in-step=code]")).toBeVisible({ timeout: 90_000 });

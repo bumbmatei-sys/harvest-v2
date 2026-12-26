@@ -58,7 +58,7 @@ export function BookingManage({ token, view, moved = false }: { token: string; v
       <Button type="button" className="h-[52px] w-full rounded-full text-base font-semibold" disabled={!start || busy} onClick={() => void move()} data-booking-move-save="">{t("saveTime")}</Button>
     </div> : <div className="space-y-2">
       <Button type="button" className="h-[52px] w-full rounded-full text-base font-semibold" onClick={() => { setNote(null); setMoving(true); }} data-booking-another="">{t("another")}</Button>
-      <Button type="button" variant="secondary" className="h-[52px] w-full rounded-full text-base font-semibold text-destructive" onClick={() => setAsking(true)} data-booking-cancel="">{t("cancelMeeting")}</Button>
+      <Button type="button" variant="secondary" className="h-[52px] w-full rounded-full text-base font-semibold text-destructive bg-foreground/[0.07] hover:bg-foreground/10" onClick={() => setAsking(true)} data-booking-cancel="">{t("cancelMeeting")}</Button>
     </div>)}
     <ConfirmDialog tone="destructive" open={asking} onOpenChange={setAsking} title={t("cancelQuestion")} description={view.ministry} cancelLabel={t("keep")} confirmLabel={t("cancelMeeting")} onConfirm={cancel} />
     </div>
