@@ -23,6 +23,8 @@ export function TeamChooser({ tenantId, postId, state }: { tenantId: string; pos
   const [busy, setBusy] = useState(false), [asks, setAsks] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState<string | null>(null);
   useEffect(() => { let live = true; void request<TeamChoice[]>(api, { method: "GET" }).then((r) => { if (live && r.ok) setChoices(r.data); }); return () => { live = false; }; }, [api, request]);
   if (!choices.length) return null;
+  // With none ticked, saving still means something when the report shows some now: they are taken out.
+  const nothing = !picked.length && !choices.some((choice) => choice.chosen);
   /** Ticks what the album holds now. */
   async function show() {
     setError("");
@@ -52,7 +54,7 @@ export function TeamChooser({ tenantId, postId, state }: { tenantId: string; pos
   return <>
     <Button type="button" variant="secondary" className="h-12 w-full rounded-full" onClick={() => void show()} data-team-choose=""><Users aria-hidden="true" />{t("open", { count: choices.length })}</Button>
     <ResponsivePanel open={open} onOpenChange={setOpen} title={t("choose")} name="data-team-panel" wide
-      footer={<Button type="button" className="h-12 w-full rounded-full" disabled={busy} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{t("show", { count: picked.length })}</Button>} plainFooter>
+      footer={<Button type="button" variant={nothing ? "secondary" : "default"} className="h-12 w-full rounded-full" disabled={busy || nothing} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{nothing ? t("choose") : t("show", { count: picked.length })}</Button>} plainFooter>
       <p className="mb-2 text-center text-sm text-muted-foreground">{t("fromTeam", { count: choices.length })}</p>
       {error && <Alert variant="destructive" role="alert" className="mb-2"><AlertDescription>{error}</AlertDescription></Alert>}
       <ul className="m-0 grid list-none grid-cols-3 gap-2 p-1 lg:grid-cols-7">{choices.map((choice, index) => { const on = picked.includes(choice.id); return <li key={choice.id} className="relative aspect-square min-w-0">
@@ -67,7 +69,7 @@ export function TeamChooser({ tenantId, postId, state }: { tenantId: string; pos
           <DropdownMenuContent align="start"><DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => setRemoving(choice.id)}><Trash2 aria-hidden="true" />{t("removeAny")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
       </li>; })}</ul>
     </ResponsivePanel>
-    <ConfirmDialog open={removing !== null} onOpenChange={(next) => { if (!next) setRemoving(null); }} title={t("removeQuestion")} description={t("removeConsequence")} cancelLabel={t("cancel")} confirmLabel={t("removeAny")} onConfirm={remove} />
+    <ConfirmDialog centered open={removing !== null} onOpenChange={(next) => { if (!next) setRemoving(null); }} title={t("removeQuestion")} description={t("removeConsequence")} cancelLabel={t("cancel")} confirmLabel={t("removeAny")} onConfirm={remove} />
     <NamesQuestion open={asks} onOpenChange={(next) => { if (!next) setAsks(false); }} confirm={names("publish")} notYet={names("back")} description={t("show", { count: picked.length })} onConfirm={async () => { await save(true); }} />
   </>;
 }

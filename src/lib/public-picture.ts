@@ -26,12 +26,12 @@ export async function withoutJpegNotes(picture: Blob): Promise<Blob> {
   return new Blob(kept, { type: picture.type });
 }
 
-export async function withoutHiddenData(file: File): Promise<File> {
+export async function withoutHiddenData(file: File, edge: number = publicPictureEdge): Promise<File> {
   if (!pictures.includes(file.type)) return file;
   // "from-image" turns the picture the way the camera meant before that note is dropped.
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
-    const scale = Math.min(1, publicPictureEdge / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
     const canvas = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
     const context = canvas.getContext("2d");
     if (!context) throw new Error();

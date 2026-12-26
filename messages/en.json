@@ -16403,7 +16403,7 @@
       "moreFor": "More for photo {position} from {name}",
       "removeAny": "Remove",
       "removeQuestion": "Remove this photo?",
-      "removeConsequence": "It leaves the report too.",
+      "removeConsequence": "It also leaves the published report.",
       "cancel": "Cancel",
       "ended": "This trip has ended. You can still see and remove your photos."
     }

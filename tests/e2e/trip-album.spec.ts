@@ -55,6 +55,8 @@ test("a team member adds trip photos and staff choose what appears", async ({ pa
 
   // From serving: the trip's album.
   await page.goto("/account/serving", { timeout: 180_000 });
+  await expect(page.locator("[data-trip-albums]")).toBeVisible({ timeout: 180_000 });
+  await look(page, "serving");
   await page.locator("[data-trip-albums]").getByRole("link").click();
   const album = page.locator("[data-trip-album]");
   await expect(album).toBeVisible({ timeout: 180_000 });
@@ -63,6 +65,10 @@ test("a team member adds trip photos and staff choose what appears", async ({ pa
   await expect.poll(() => album.locator("[data-trip-photo] img").evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
   await album.getByRole("button", { name: "Photo 4", exact: true }).click();
   await page.locator("[data-trip-photo-panel]").getByRole("button", { name: "Remove photo" }).click();
+  // One question, which says what else the photo leaves.
+  await expect(page.getByRole("alertdialog")).toContainText("It also leaves the published report.");
+  await look(page, "own-remove-question");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await expect(album.locator("[data-trip-photo]")).toHaveCount(3);
   await look(page, "trip-album");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -79,10 +85,11 @@ test("a team member adds trip photos and staff choose what appears", async ({ pa
   // An owner or admin may remove any photo, after one question.
   await chooser.getByRole("button", { name: "More for photo 2 from Ruth" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("It leaves the report too.");
+  await expect(page.getByRole("alertdialog")).toContainText("It also leaves the published report.");
   await look(page, "remove-question");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await expect(chooser.locator("[data-team-photo]")).toHaveCount(2);
+  await expect(chooser.getByRole("button", { name: "Choose photos" })).toBeDisabled();
   await chooser.locator("[data-team-photo]").nth(0).click();
   await chooser.locator("[data-team-photo]").nth(1).click();
   await expect.poll(() => chooser.locator("img").evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
@@ -96,6 +103,12 @@ test("a team member adds trip photos and staff choose what appears", async ({ pa
   await screen.locator("[data-team-choose]").click();
   await expect(chooser.locator("[data-team-photo][aria-pressed=true]")).toHaveCount(2);
   await look(page, "choose");
+  // Every team photo can be unticked and that saved: the button says what it does.
+  await chooser.locator("[data-team-photo][aria-pressed=true]").first().click();
+  await chooser.locator("[data-team-photo][aria-pressed=true]").first().click();
+  await chooser.getByRole("button", { name: "Show no team photos" }).click();
+  await expect(chooser).toBeHidden();
+  await expect(screen.locator("[data-album-tile]")).toHaveCount(0, { timeout: 90_000 });
 
   // The project's "…" leads there too.
   await page.goto(`/workspaces/${tenant}/campaigns/${campaign}`);
