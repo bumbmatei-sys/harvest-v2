@@ -1,5 +1,8 @@
 "use client";
 
+import { useReaderZone } from "@/components/reader-zone";
+import { zonedIsoDate } from "@/lib/time-zone";
+
 import { useLocale, useTranslations } from "next-intl";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -15,13 +18,13 @@ export type MinisterCardData = Pick<MinisterProfileInput, "displayName" | "roles
 
 /** What another viewer sees of a minister profile: these fields and no others. Used by the owner's preview and the directory. */
 export function MinisterCard({ minister }: { minister: MinisterCardData }) {
-  const t = useTranslations("MinisterProfile"), locale = useLocale();
+  const t = useTranslations("MinisterProfile"), locale = useLocale(), zone = useReaderZone();
   const place = [minister.region, minister.country && regionName(minister.country, locale)].filter(Boolean).join(", ");
   const until = minister.availableUntil && new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${minister.availableUntil}T00:00:00Z`));
   const facts = [
     // A date that has passed claims nothing about today.
     [t("availability"), minister.availability === "not_accepting" ? t("availabilities.not_accepting")
-      : minister.availability && until && minister.availableUntil! >= new Date().toISOString().slice(0, 10) ? t("until", { state: t(`availabilities.${minister.availability}`), date: until }) : ""],
+      : minister.availability && until && minister.availableUntil! >= zonedIsoDate(new Date(), zone) ? t("until", { state: t(`availabilities.${minister.availability}`), date: until }) : ""],
     [t("serves"), [minister.travel && t("travel"), minister.online && t("online")].filter(Boolean).join(", ")],
     [t("denomination"), minister.denomination === "Other" ? minister.denominationOther || minister.denomination : minister.denomination ?? ""],
     [t("languages"), minister.languages.map((code) => languageName(code, locale)).join(", ")],

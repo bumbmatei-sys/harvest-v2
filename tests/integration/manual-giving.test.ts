@@ -285,3 +285,20 @@ it("gives a donor's year row the same gifts and totals as their yearly statement
     expect(Number(row[2])).toBe(gifts);
   }
 });
+
+it("makes a recurring gift due on the ministry's day, in Auckland before UTC's midnight and in Honolulu after it", async () => {
+  const { db } = fixture, { owner, tenant } = people;
+  const donor = await createContact(db, owner, tenant, { name: "Synthetic Zone Donor" });
+  const schedule = await createGivingRecurrence(db, owner, tenant, { ...monthly, contactId: donor.id, startsOn: "2026-03-10", endsOn: "2026-03-10" });
+  const dues = async (at: string) => (await listGivingRecurrences(db, owner, tenant, new Date(at))).occurrences.filter((due) => due.recurrenceId === schedule.id);
+  const zone = (value: string) => fixture.admin.query("update workspaces set time_zone = $2 where tenant_id = $1", [tenant, value]);
+  try {
+    // 9 March, 12:00 UTC: already 10 March in Auckland.
+    await zone("Pacific/Auckland");
+    expect(await dues("2026-03-09T12:00:00Z")).toMatchObject([{ dueOn: "2026-03-10", status: "due" }]);
+    // 10 March, 05:00 UTC: still 9 March in Honolulu.
+    await zone("Pacific/Honolulu");
+    expect(await dues("2026-03-10T05:00:00Z")).toEqual([]);
+    expect(await dues("2026-03-10T11:00:00Z")).toMatchObject([{ dueOn: "2026-03-10" }]);
+  } finally { await zone("UTC"); }
+});

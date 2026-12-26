@@ -1,3 +1,5 @@
+import { pageZone } from "@/server/page-zone";
+import { zonedIsoDate } from "@/lib/time-zone";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AccountPhoneHeader } from "@/components/account/account-phone-header";
@@ -27,7 +29,7 @@ export default async function MinisterProfilePage() {
       <AccountPhoneHeader title={t("title")} backHref="/account/profile" backLabel={screens("back")} />
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
       <ReceivedInvitations />
-      <MinisterProfileForm initial={profile} name={session.user.name} photo={session.user.image ?? null} today={new Date().toISOString().slice(0, 10)} />
+      <MinisterProfileForm initial={profile} name={session.user.name} photo={session.user.image ?? null} today={zonedIsoDate(new Date(), await pageZone())} />
       {address && <PublicWebPage initial={address} publicProfile={profile!.visibility === "public"} linkBase={bioLink("")} />}
     </div>
   </DiscoverFrame>;

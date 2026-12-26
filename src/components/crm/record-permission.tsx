@@ -1,5 +1,7 @@
 /** Harvest-owned: "Record permission" (missing screens `consent`). Writes one yes to the consent ledger with the kinds and notice wording the server has today. No kit code; the phone drawer and shared fields. */
 "use client";
+import { useMinistryTimeZone, useMinistryToday } from "@/components/crm/ministry-time-zone";
+import { zonedStartOfDay } from "@/lib/time-zone";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
@@ -38,14 +40,16 @@ export function RecordPermission({ tenantId, contactId, personName, purpose, cha
 function PermissionForm({ tenantId, contactId, personName, purpose, channel, refused, onDone }: { tenantId: string; contactId: string; personName: string; purpose: ConsentPurpose; channel: ConsentChannel; refused: Refusal[]; onDone: () => void }) {
   const t = useTranslations("Privacy.consent"), request = useRequest(), router = useRouter(), format = useFormatter();
   const [opened] = useState(() => Date.now());
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const today = useMinistryToday(), zone = useMinistryTimeZone();
+  // A day other than today is recorded at its noon on the ministry's clock.
+  const noon = (day: string) => zonedStartOfDay(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)), zone).getTime() + 12 * 3_600_000;
   const [kind, setKind] = useState<ConsentPurpose>(purpose), [by, setBy] = useState<ConsentChannel>(channel), [how, setHow] = useState<typeof ways[number]>("inPerson");
   const [date, setDate] = useState(today), [note, setNote] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   // Some kinds only count on one channel (the newsletter is by email).
   const allowed: readonly ConsentChannel[] = purposeGrantChannels[kind] ?? channels;
   const sent = allowed.includes(by) ? by : allowed[0]!;
   // Not saved while a standing "no" would make it change nothing.
-  const when = date === today ? opened : Date.parse(`${date}T12:00:00Z`);
+  const when = date === today ? opened : noon(date);
   const no = blockingRefusal(refused, kind, sent, when);
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -55,7 +59,7 @@ function PermissionForm({ tenantId, contactId, personName, purpose, channel, ref
     const result = await request(`/api/workspaces/${tenantId}/contacts/${contactId}/consents`, { method: "POST", body: {
       channel: sent, status: "granted", purpose: kind, noticeVersion: "notice-v1", source: way, evidence: note.trim() || way,
       // Today is "now"; an earlier day is kept at its middle.
-      ...(date === today ? {} : { occurredAt: `${date}T12:00:00Z` }),
+      ...(date === today ? {} : { occurredAt: new Date(noon(date)).toISOString() }),
     } });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }

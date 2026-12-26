@@ -125,7 +125,7 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
       </div>,
       type: <span className="flex flex-wrap gap-1"><Badge variant="outline">{t(`types.${entry.type}`)}</Badge>{entry.voidedAt && <StatusBadge tone="neutral" label={t("voided")} />}</span>,
       campaign: <span className="text-muted-foreground">{campaignName(entry) ?? t("none")}</span>,
-      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}</span>,
+      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(entry.date)), { timeZone: "UTC", dateStyle: "medium" })}</span>,
       amount: <div className="text-right font-medium">{amount(entry)}</div>,
       actions: <div className="flex justify-end">
         <DropdownMenu>
