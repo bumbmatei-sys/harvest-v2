@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { testDatabase } from "../database";
 import { storageMock } from "../storage-mock";
-import { seedBigMinistry } from "./big-ministry";
+import { betaCounts, bigCounts, seedBigMinistry } from "./big-ministry";
 import { seedDemoMinistry } from "../../scripts/demo-ministry-data";
 
 export async function startLocalApp(port: number, extraEnv: Record<string, string> = {}) {
@@ -42,8 +42,9 @@ export async function startLocalApp(port: number, extraEnv: Record<string, strin
   await database.admin.query("insert into users (id, name, email, email_verified) values ($1, 'Perf Sample 01', $2, true)", [ownerId, email]);
   const seeded = await seedDemoMinistry(database.db, ownerId, { admin: database.admin });
   const tenantId = seeded.tenantId;
-  // HARVEST_PERF_BIG=1 adds the big ministry's data (tests/perf/big-ministry.ts).
-  if (process.env.HARVEST_PERF_BIG === "1") await seedBigMinistry(database.admin, tenantId, ownerId);
+  // HARVEST_PERF_BIG=1 adds the big ministry's data, HARVEST_PERF_BIG=beta a beta-sized ministry's (tests/perf/big-ministry.ts).
+  const size = process.env.HARVEST_PERF_BIG;
+  if (size === "1" || size === "beta") await seedBigMinistry(database.admin, tenantId, ownerId, size === "beta" ? betaCounts : bigCounts);
 
   const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], { env, stdio: ["ignore", "pipe", "pipe"] });
   let serverLog = "";

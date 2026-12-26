@@ -34,6 +34,21 @@ try {
     if (response.status !== 200) throw new Error(`unread ${response.status}`);
     if (i) unread.push({ ms, queries, bytes });
   }
+  // One ministry page by itself: the community's Events tab, which lists the ministry's events.
+  const [community] = (await app.database.admin.query<{ slug: string }>("select slug from communities where tenant_id=$1 order by created_at, id limit 1", [app.tenantId])).rows;
+  const events: { ms: number; queries: number }[] = [];
+  for (let i = 0; i < 6; i++) {
+    await fetch(`http://127.0.0.1:${probe}/reset`);
+    const started = performance.now();
+    const response = await fetch(`${app.base}/communities/${community.slug}/events`, { headers: { cookie }, redirect: "manual" });
+    await response.text();
+    const ms = performance.now() - started;
+    await new Promise((r) => setTimeout(r, 50));
+    const queries = ((await (await fetch(`http://127.0.0.1:${probe}/`)).json()) as unknown[]).length;
+    if (response.status !== 200) throw new Error(`community events ${response.status}`);
+    if (i) events.push({ ms, queries });
+  }
+  lines.push(`Community events page: median ${percentile(events.map((e) => e.ms), 0.5)} ms, ${events[0].queries} database queries.`, "");
   lines.push(`Unread request: median ${percentile(unread.map((u) => u.ms), 0.5)} ms, ${unread[0].queries} database queries, ${unread[0].bytes} bytes.`, "",
     "| People at once | Requests | Per second | Median ms | p95 ms | p99 ms | Errors | Most database connections |", "|---|---|---|---|---|---|---|---|");
 
