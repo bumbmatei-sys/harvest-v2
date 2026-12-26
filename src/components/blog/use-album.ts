@@ -67,7 +67,8 @@ export function useAlbum(tenantId: string, postId: string) {
       setBusy(t("uploading", { position: index + 1, count: chosen.length }));
       const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, edge: albumLimits.edge, onStage: () => undefined, onProgress: () => undefined });
       if (outcome.ok) added.push({ fileId: outcome.id, caption: "", name: file.name });
-      else problem = t("refused", { name: file.name });
+      // What the server said (storage full, today's limit) is what happened; the file's own kind and size is said only when that is the reason.
+      else problem = "error" in outcome && outcome.error ? outcome.error : t("refused", { name: file.name });
     }
     if (added.length) await change((photos) => [...photos, ...added.filter((photo) => !photos.some((old) => old.fileId === photo.fileId))].slice(0, albumLimits.photos));
     setBusy("");

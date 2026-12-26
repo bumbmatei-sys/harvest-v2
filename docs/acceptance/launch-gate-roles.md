@@ -4,24 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 1001 |
-| Role matrix | 871 |
-| Not covered by ministry roles | 129 |
-| Explicit API methods | 996 |
-| Role matrix | 871 |
-| Not covered by ministry roles | 125 |
-| Explicit API methods | 1010 |
-| Role matrix | 869 |
-| Not covered by ministry roles | 141 |
-| Explicit API methods | 1004 |
-| Role matrix | 875 |
-| Not covered by ministry roles | 129 |
-| Explicit API methods | 995 |
-| Role matrix | 872 |
-| Explicit API methods | 996 |
-| Role matrix | 873 |
-| Not covered by ministry roles | 123 |
-| Not covered by ministry roles | 130 |
+| Explicit API methods | 1033 |
+| Role matrix | 879 |
+| Not covered by ministry roles | 154 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -942,6 +927,12 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/giving/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans/[planId]/decision` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/second-check` | GET, POST | Platform staff and platform-scoped authorization |
+| `/api/platform/team` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/team/invitations` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/team/invitations/[invitationId]` | DELETE | Platform staff and platform-scoped authorization |
+| `/api/platform/team/members/[userId]` | PATCH, DELETE | Platform staff and platform-scoped authorization |
+| `/api/platform/team/members/[userId]/reset` | POST | Platform staff and platform-scoped authorization |
 | `/api/public/blog/[handle]/[slug]/heart` | PUT, DELETE | Any signed-in reader's own heart on a published article; no ministry role applies. [Integration cases](../../tests/integration/blog-hearts.test.ts) |
 | `/api/public/churches` | GET | Public publication or intake contract |
 | `/api/public/churches/[tenantId]` | GET | Public publication or intake contract |

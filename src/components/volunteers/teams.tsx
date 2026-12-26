@@ -51,7 +51,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
   const add = (roleId: string, person: { userId: string } | { contactId: string }) => act({ action: "volunteer", roleId, ...person, startDate: today, endDate: null, note: null });
   const stop = (volunteer: RosterVolunteer) => act({ action: "volunteer", id: volunteer.id, roleId: volunteer.roleId, ...(volunteer.userId ? { userId: volunteer.userId } : { contactId: volunteer.contactId }),
     startDate: volunteer.startDate, endDate: stopDate(volunteer.startDate, today), note: volunteer.note });
-  const archive = (item: RosterRole) => act({ action: "role", id: item.id, name: item.name, description: item.description, department: item.department, archived: !item.archived });
+  const archive = (item: RosterRole) => act({ action: "role", id: item.id, name: item.name, description: item.description, department: item.department, archived: !item.archived, was: { name: item.name, description: item.description, department: item.department, archived: item.archived } });
 
   if (!roles.length) return <EmptyState icon={UsersRound} title={t("teams.empty")} size="compact" action={onCreate ? <Button data-round="" className="h-11 rounded-full px-6" onClick={onCreate}>{t("newRole")}</Button> : undefined} />;
 

@@ -323,7 +323,6 @@ BEGIN
   definition := pg_catalog.pg_get_functiondef('public.account_delete(text)'::regprocedure);
   patched := pg_catalog.replace(definition, 'DELETE FROM public.personal_pins WHERE user_id = actor;', $s$DELETE FROM public.help_issue_votes WHERE user_id = actor;
   DELETE FROM public.help_reports WHERE user_id = actor;
-  DELETE FROM public.help_notices WHERE user_id = actor;
   UPDATE public.help_messages SET author_id = NULL WHERE author_id = actor;
   DELETE FROM public.personal_pins WHERE user_id = actor;$s$);
   IF definition = patched THEN RAISE EXCEPTION 'missing help deletion anchor'; END IF;
