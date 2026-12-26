@@ -11,7 +11,7 @@ import { staffSession } from "./staff-session";
 import { linkHash } from "./team";
 
 // The second check of Harvest staff: a passkey or an authenticator code, with recovery codes. Verifying happens here; the database counts tries,
-// uses each proof once, keeps the challenge and marks the session (drizzle/0422). Every call runs for the verified session's own id.
+// uses each proof once, keeps the challenge and marks the session (drizzle/0405). Every call runs for the verified session's own id.
 export type StaffIdentity = { userId: string; sessionId: string; email: string };
 type Stored = { credentialId: string; publicKey: string; counter: number; transports: AuthenticatorTransport[] };
 type State = { passkeys: Stored[]; authenticator: string | null; recoveryLeft: number; passed: boolean; fresh: boolean; signedInFresh: boolean; lockedUntil: string | null };

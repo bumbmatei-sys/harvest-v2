@@ -11,7 +11,7 @@ REVOKE ALL ON FUNCTION public.help_staff_list_scope() FROM PUBLIC, harvest_app;-
 CREATE OR REPLACE FUNCTION public.help_staff_open_scope(p_publish boolean) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), '');
 BEGIN
-  -- A report, a picture and every change need the second check from the last 15 minutes (the Harvest team's one gate, 0422).
+  -- A report, a picture and every change need the second check from the last 15 minutes (the Harvest team's one gate, 0405).
   PERFORM public.platform_staff_require(CASE WHEN p_publish THEN 'publish' ELSE 'answer' END, true);
   PERFORM set_config('app.help_staff', 'on', true);
   RETURN actor;

@@ -9,7 +9,7 @@ import { withUser } from "../tenancy";
 import { staffSession } from "./staff-session";
 
 // The Harvest team: who is on it, invitations by copyable link (no email), roles, removal and resetting a second check. Every rule is the database's
-// (drizzle/0423): owners only with a fresh check, never oneself, always one owner. Callers run these inside the verified session (`staffSession`).
+// (drizzle/0406): owners only with a fresh check, never oneself, always one owner. Callers run these inside the verified session (`staffSession`).
 export type TeamMember = { userId: string; name: string; email: string; role: StaffRole; since: string; protected: boolean };
 export type TeamInvitation = { id: string; email: string; role: StaffRole; expiresAt: string };
 

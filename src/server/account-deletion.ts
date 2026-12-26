@@ -65,7 +65,7 @@ export async function deleteMyAccount(db: Database, userId: string, signedInAt: 
     if (outcome.outcome === "deleted" && account) await forgetServingKeys(tx, userId, account.email);
     return outcome;
   }).catch((error: unknown) => {
-    // The database keeps at least one Harvest team owner (drizzle/0423).
+    // The database keeps at least one Harvest team owner (drizzle/0406).
     if (isLastTeamOwner(error)) throw new AccessError(409, message("Errors.harvestTeamLastOwner"), { code: "LAST_TEAM_OWNER" });
     throw error;
   });

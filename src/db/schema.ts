@@ -4905,7 +4905,7 @@ export const platformStaffRoles = ["owner", "admin", "helper"] as const;
 export const platformStaff = pgTable("platform_staff", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), role: text("role").$type<typeof platformStaffRoles[number]>().notNull(), grantedBy: text("granted_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), revokedAt: timestamp("revoked_at", { withTimezone: true }),
-  /** 0423: set by a reset. Setting up again then needs the owner's one-time link as well as a new sign-in. */
+  /** 0406: set by a reset. Setting up again then needs the owner's one-time link as well as a new sign-in. */
   setupTokenHash: text("setup_token_hash"), setupExpiresAt: timestamp("setup_expires_at", { withTimezone: true }),
 }, (t) => [check("platform_staff_shape", sql`${t.role} in ('owner','admin','helper') and length(${t.grantedBy}) between 1 and 200`)]);
 /** 0374: one month of the first week totals, already suppressed. Written once by `platform_first_week_totals` and never changed; no application grant. */
@@ -4913,7 +4913,7 @@ export const platformFirstWeekMonths = pgTable("platform_first_week_months", {
   month: date("month").primaryKey(), totals: jsonb("totals").notNull(), countedAt: timestamp("counted_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** 0422: the second check of Harvest staff (docs/decisions/2026-12-25-harvest-team-area.md). Written only by definer functions; no application grant. */
+/** 0405: the second check of Harvest staff (docs/decisions/2026-12-25-harvest-team-area.md). Written only by definer functions; no application grant. */
 export const platformSecondChecks = pgTable("platform_second_checks", {
   sessionId: text("session_id").primaryKey().references(() => sessions.id, { onDelete: "cascade" }), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   method: text("method").notNull(), checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
@@ -4938,7 +4938,7 @@ export const platformCheckAttempts = pgTable("platform_check_attempts", {
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
 });
 
-/** 0423: an owner's invitation to the Harvest team. Only the hash of the link's token is kept; 7 days, one use, for one verified address. The row goes when used or taken back. */
+/** 0406: an owner's invitation to the Harvest team. Only the hash of the link's token is kept; 7 days, one use, for one verified address. The row goes when used or taken back. */
 export const platformInvitations = pgTable("platform_invitations", {
   id: uuid("id").primaryKey().defaultRandom(), email: text("email").notNull(), role: text("role").$type<typeof platformStaffRoles[number]>().notNull(), tokenHash: text("token_hash").notNull().unique(),
   invitedBy: text("invited_by").notNull().references(() => users.id, { onDelete: "cascade" }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
