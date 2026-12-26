@@ -1,5 +1,5 @@
 // The team's side: a member sees and changes their own, owners and admins everybody's (row security, 0430).
-import { and, asc, count, desc, eq, gt, lte, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, lte, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { daysOffInput, kindInput, memberInput, moveInput, slotsInput, type BookingKind, type BookingOverview, type BookingTab, type DaysOff, type MemberSettings,
   type PublicSlots, type TeamBooking, type TeamBookingDetail } from "../../lib/booking";
@@ -51,9 +51,10 @@ export async function bookingOverview(db: Database, userId: string, tenantId: st
   return team(db, userId, tenantId, (scope) => overview(scope, userId));
 }
 export async function saveMySettings(db: Database, userId: string, tenantId: string, raw: unknown): Promise<BookingOverview> {
-  const input = memberInput.parse(raw);
-  try { new Intl.DateTimeFormat("en-US", { timeZone: input.timeZone }); } catch { throw new AccessError(400, message("Errors.somethingWentWrongPleaseTryAgain")); }
+  // Membership is asked before anything sent is read, here and below.
   return team(db, userId, tenantId, async (scope) => {
+    const input = memberInput.parse(raw);
+    try { new Intl.DateTimeFormat("en-US", { timeZone: input.timeZone }); } catch { throw new AccessError(400, message("Errors.somethingWentWrongPleaseTryAgain")); }
     await scope.tx.insert(bookingMembers).values({ ...input, tenantId: scope.tenant, userId })
       .onConflictDoUpdate({ target: [bookingMembers.tenantId, bookingMembers.userId], set: input });
     await audit(scope.tx, scope.tenant, userId, "booking.settings", userId);
@@ -61,8 +62,8 @@ export async function saveMySettings(db: Database, userId: string, tenantId: str
   });
 }
 export async function addDaysOff(db: Database, userId: string, tenantId: string, raw: unknown): Promise<DaysOff> {
-  const input = daysOffInput.parse(raw);
   return team(db, userId, tenantId, async ({ tx, tenant }) => {
+    const input = daysOffInput.parse(raw);
     const [row] = await tx.insert(bookingDaysOff).values({ tenantId: tenant, userId, fromDay: input.from, toDay: input.to, label: input.label }).returning();
     return { id: row.id, from: row.fromDay, to: row.toDay, label: row.label };
   });
@@ -74,16 +75,16 @@ export async function removeDaysOff(db: Database, userId: string, tenantId: stri
   });
 }
 export async function createKind(db: Database, userId: string, tenantId: string, raw: unknown): Promise<BookingKind> {
-  const input = kindInput.parse(raw);
   return team(db, userId, tenantId, async (scope) => {
+    const input = kindInput.parse(raw);
     const [row] = await scope.tx.insert(bookingKinds).values({ ...input, tenantId: scope.tenant, hostUserId: userId }).returning({ id: bookingKinds.id });
     await audit(scope.tx, scope.tenant, userId, "booking.kind_create", row.id);
     return (await kindRows(scope, row.id))[0];
   });
 }
 export async function updateKind(db: Database, userId: string, tenantId: string, id: string, raw: unknown): Promise<BookingKind> {
-  const input = kindInput.parse(raw);
   return team(db, userId, tenantId, async (scope) => {
+    const input = kindInput.parse(raw);
     const rows = await scope.tx.update(bookingKinds).set(input).where(and(eq(bookingKinds.tenantId, scope.tenant), eq(bookingKinds.id, recordId(id)))).returning({ id: bookingKinds.id });
     if (!rows.length) throw missing();
     await audit(scope.tx, scope.tenant, userId, "booking.kind_update", id);
@@ -128,13 +129,13 @@ export async function getBooking(db: Database, userId: string, tenantId: string,
   return team(db, userId, tenantId, (scope) => detail(scope, userId, id));
 }
 export async function teamSlots(db: Database, userId: string, tenantId: string, id: string, query: unknown): Promise<PublicSlots> {
-  const input = slotsInput.omit({ kind: true }).parse(query);
   return team(db, userId, tenantId, async (scope) => {
+    const input = slotsInput.omit({ kind: true }).parse(query);
     const { row } = await one(scope, userId, id);
     if (!row.hostUserId) return { slots: [] };
     const settings = await mine(scope, row.hostUserId);
     const busy = (await scope.tx.select({ id: bookings.id, from: bookings.startsAt, to: bookings.busyUntil }).from(bookings)
-      .where(and(eq(bookings.tenantId, scope.tenant), eq(bookings.hostUserId, row.hostUserId), ne(bookings.status, "cancelled"), gt(bookings.endsAt, new Date()))))
+      .where(and(eq(bookings.tenantId, scope.tenant), eq(bookings.hostUserId, row.hostUserId), ne(bookings.status, "cancelled"), gt(bookings.endsAt, new Date()), or(eq(bookings.status, "booked"), gt(bookings.holdExpiresAt, new Date())))))
       .map((b) => ({ id: b.id, from: b.from.toISOString(), to: b.to!.toISOString(), kind: null, here: true }));
     const days = await scope.tx.select({ from: bookingDaysOff.fromDay, to: bookingDaysOff.toDay }).from(bookingDaysOff)
       .where(and(eq(bookingDaysOff.tenantId, scope.tenant), eq(bookingDaysOff.userId, row.hostUserId)));
@@ -158,6 +159,7 @@ async function changeBooking(db: Database, userId: string, tenantId: string, id:
   }
 }
 export async function moveBooking(db: Database, userId: string, tenantId: string, id: string, raw: unknown): Promise<TeamBookingDetail | { outcome: "taken" }> {
+  await team(db, userId, tenantId, async () => undefined);
   const { startsAt } = moveInput.parse(raw), start = new Date(startsAt);
   if (start <= new Date()) throw new AccessError(400, message("Errors.somethingWentWrongPleaseTryAgain"));
   return changeBooking(db, userId, tenantId, id, "booking.move", (row) => ({ startsAt: start, endsAt: new Date(start.getTime() + row.minutes * 60_000), linkVersion: row.linkVersion + 1 }));

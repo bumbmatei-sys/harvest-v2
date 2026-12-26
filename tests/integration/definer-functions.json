@@ -52,6 +52,16 @@
   "blog_public_writers": {
     "none": "Public by design: names of the owners and admins shown on a published blog."
   },
+  "booking_attempted": "booking.test.ts",
+  "booking_change": "booking.test.ts",
+  "booking_code_set": "booking.test.ts",
+  "booking_confirm": "booking.test.ts",
+  "booking_held": "booking.test.ts",
+  "booking_hold": "booking.test.ts",
+  "booking_mail_claim": "booking.test.ts",
+  "booking_mail_settle": "booking.test.ts",
+  "booking_public": "booking.test.ts",
+  "booking_read": "booking.test.ts",
   "campaign_budget_totals": "cw-budget.test.ts",
   "campaign_details_update": "project-team-edit.test.ts via updateCampaignDetails",
   "campaign_events_operate": "cw-campaign-events.test.ts",
