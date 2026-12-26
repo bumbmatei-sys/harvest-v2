@@ -34,7 +34,9 @@ import { blogImageNode } from "@/components/blog/blog-image-node";
 import { SearchPreview } from "@/components/blog/search-preview";
 import { useFileUrl } from "@/components/blog/use-file-url";
 import { useRequest } from "@/hooks/use-request";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
 import { Images } from "lucide-react";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { NamesQuestion } from "@/components/names-question";
 import { AlbumContext, AlbumRow, blogAlbumNode } from "@/components/blog/blog-album-node";
 import { AlbumFileInput, AlbumPanel, AlbumScreen } from "@/components/blog/album-panel";
@@ -57,7 +59,7 @@ const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "inf
 const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc", "linkRelated"];
 /** One article: Write (title and the Docs editor with pictures) and Settings and SEO (address, excerpt, pictures, search preview); publishing is the drawer. */
 export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; initial: { post: BlogOwnerPost; settings: BlogOwnerSettings }; origin: string }) {
-  const names = useTranslations("NamesQuestion"), t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
+  const again = useTranslations("SignInAgain"), names = useTranslations("NamesQuestion"), t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
   const settings = initial.settings, api = `/api/workspaces/${tenantId}/blog/posts/${initial.post.id}`, list = `/workspaces/${tenantId}/blog`;
   const [post, setPost] = useState(initial.post), [saved, setSaved] = useState(fieldsOf(initial.post)), [fields, setFields] = useState(fieldsOf(initial.post));
   const titleField = useAutoGrow(fields.title);
@@ -69,7 +71,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
   // Counts the changes to the text, so a save knows whether more was typed while it ran.
-  const bodyEdits = useRef(0);
+  const bodyEdits = useRef(0), saving = useRef(false);
   const extensions = useMemo(() => [blogImageNode(tenantId), blogAlbumNode], [tenantId]);
   const album = useAlbum(tenantId, initial.post.id), albumText = useTranslations("Blog.album");
   const [albumOpen, setAlbumOpen] = useState(false), albumInput = useRef<HTMLInputElement>(null);
@@ -99,6 +101,10 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   /** Saves pending changes; returns the saved article, or null after showing why not. `goesOut`: it is about to be published or scheduled, which fixes
    * its address, so an address still to be made from the title must be made first. */
   async function save(goesOut = false, patch?: Partial<Fields>): Promise<BlogOwnerPost | null> {
+    saving.current = true;
+    try { return await send(goesOut, patch); } finally { saving.current = false; }
+  }
+  async function send(goesOut: boolean, patch?: Partial<Fields>): Promise<BlogOwnerPost | null> {
     const wanted = { ...fields, ...patch };
     const unnamed = autoSlug && Boolean(fields.title.trim());
     if (!dirty && same(wanted, saved) && !(unnamed && goesOut)) return post;
@@ -125,6 +131,8 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     if (await save()) notify.success(t("saved"));
     setBusy(false);
   }
+  // A save that was refused while signed out ("Not now", then "Sign in") is sent now. A save still waiting for the window sends itself.
+  useSignedInAgain(() => { if (saving.current) return; setError(""); if (dirty) void saveOnly(); });
   function discard() { setFields(saved); setBody(post.body); setBodyDirty(false); readBody.current = null; setSurfaceKey((k) => k + 1); setError(""); setSlugIssue(null); }
 
   const status = <StatusBadge tone={tone[post.status]} label={t(`status.${post.status}`)} dot />;
@@ -165,7 +173,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   return <EditorShell headerInShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => goTo(id as Step)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={step === "write" ? undefined : preview}>
     <DraftOrigin tenantId={tenantId} target="article" targetId={post.id} />
-    {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
+    <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <span>{again("reloadWarning")}</span>}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
     {step === "write" && <AlbumContext.Provider value={{ tenantId, state: album, open: openAlbum }}><div className="flex min-w-0 flex-col gap-4 lg:flex-row">
       <div className="flex min-w-0 flex-1 h-[calc(100dvh-8rem)] min-h-[30rem] flex-col max-lg:h-[calc(100dvh-12.5rem)] max-lg:min-h-[26rem] overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
       <DocEditorSurface key={surfaceKey} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"

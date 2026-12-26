@@ -3,7 +3,8 @@ import { useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { requestError, sharedMessage, type ErrorFallback } from "@/i18n/errors";
 import { reserveKeepalive } from "@/lib/keepalive";
-import { heldForSignIn, rememberPerson } from "@/lib/session-held";
+import { pagePersonHeader } from "@/lib/page-person";
+import { afterRefusal, pagePerson, rememberPerson, savingByItself } from "@/lib/session-held";
 
 export type RequestResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; details?: Record<string, string | number> };
 
@@ -14,9 +15,9 @@ export type RequestResult<T> = { ok: true; data: T } | { ok: false; status: numb
 export async function request<T>(path: string, init: { method: string; body?: unknown; headers?: Record<string, string>; keepalive?: boolean; signal?: AbortSignal }, fallback: ErrorFallback = "Errors.somethingWentWrongPleaseTryAgain"): Promise<RequestResult<T>> {
   const body = init.body === undefined ? undefined : JSON.stringify(init.body);
   // keepalive is only a request: it is used while the body fits the page's keepalive budget (bytes, shared with the other requests in flight).
-  const release = init.keepalive && body !== undefined ? reserveKeepalive(body) : null;
+  const release = init.keepalive && body !== undefined ? reserveKeepalive(body) : null, person = pagePerson();
   try {
-    const response = await fetch(path, { method: init.method, headers: init.body === undefined && !init.headers ? undefined : { ...(init.body === undefined ? {} : { "Content-Type": "application/json" }), ...init.headers }, body, ...(release ? { keepalive: true } : {}), ...(init.signal ? { signal: init.signal } : {}) });
+    const response = await fetch(path, { method: init.method, headers: init.body === undefined && !init.headers && !person ? undefined : { ...(init.body === undefined ? {} : { "Content-Type": "application/json" }), ...(person ? { [pagePersonHeader]: person } : {}), ...init.headers }, body, ...(release ? { keepalive: true } : {}), ...(init.signal ? { signal: init.signal } : {}) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) return { ok: false, status: response.status, error: requestError(data.error, fallback), details: data.details };
     return { ok: true, data: data as T };
@@ -25,19 +26,20 @@ export async function request<T>(path: string, init: { method: string; body?: un
 }
 
 /**
- * request that deals with an ended session. A signed-in person keeps the page and what they wrote: they sign in again in another tab and the request is sent
- * once more (lib/session-held). Anyone else goes to sign-in.
+ * request that deals with an ended session. A signed-in person keeps the page and what they wrote: a pressed save waits while they sign in again and is
+ * then sent once more (lib/session-held). A visitor goes to sign-in.
  */
 export function useRequest() {
   const router = useRouter();
   useEffect(() => { rememberPerson(); }, []);
   return useCallback(async <T,>(path: string, init: { method: string; body?: unknown; headers?: Record<string, string>; keepalive?: boolean; signal?: AbortSignal }, fallback?: ErrorFallback) => {
+    const quiet = savingByItself();
     for (;;) {
       const result = await request<T>(path, init, fallback);
       if (result.ok || result.status !== 401) return result;
-      const held = await heldForSignIn();
-      if (held === "back" && !init.signal?.aborted) continue;
-      if (held === "leave") router.replace("/sign-in");
+      const next = await afterRefusal(init.method !== "GET", quiet);
+      if (next === "again" && !init.signal?.aborted) continue;
+      if (next === "leave") router.replace("/sign-in");
       return result;
     }
   }, [router]);

@@ -1,6 +1,8 @@
 "use client";
 import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
 import { sharedMessage } from "@/i18n/errors";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { ArticleBlockFields } from "@/components/link-in-bio/article-block-fields";
 import { EventBlockFields } from "@/components/link-in-bio/event-block-fields";
 import { PdfBlockFields } from "@/components/link-in-bio/pdf-block-fields";
@@ -153,7 +155,7 @@ function useGalleryUrls(endpoint: string, ids: string[]) {
 export function BioEditor({ viewer, origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts: initialFacts, settings: initialSettings, settingsLive: initialSettingsLive, audience }: { /** The person editing: what the device keeps for them is theirs. */ viewer: string; origin: string;
   tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean; facts: BioFacts | null; settings: BioSettingsIdentity; settingsLive: boolean; audience: Audience | null;
 }) {
-  const t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
+  const again = useTranslations("SignInAgain"), t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
   const endpoint = `/api/workspaces/${tenantId}/link-in-bio`;
   // What the page takes from Settings, read again when the Settings pop-up closes. Only these values change: the editor and what was typed stay.
   const [profile, setProfile] = useState({ facts: initialFacts, settings: initialSettings, settingsLive: initialSettingsLive });
@@ -190,6 +192,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const { definition } = fields, issues = fieldIssues(withLinkNames(definition)), checklist = publishIssues({ ...definition, name: definition.name.trim() || settings.name || "" }, { hasPhoto });
   const tabName = (x: BioDefinition["tabs"][number]) => x.label.trim() || (isLegacyTabId(x.id) ? t(`tabs.${x.id}`) : "");
   const tabOptions = definition.layout === "tabs" ? definition.tabs.map((x, i) => ({ id: x.id, name: tabName(x) || t("tabsEditor.untitled", { position: i + 1 }) })) : null;
+  // The screen's own error, or the line that asks to sign in; a reload says first what it costs.
+  const errorNotice = <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <span>{again("reloadWarning")}</span>}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>;
   // New blocks land on the first tab; Message me, giving and sign-up blocks on Partnership while it exists (as before the rework), else the second tab.
   const firstTab = definition.tabs[0]?.id ?? "home", secondTab = definition.tabs.find((x) => x.id === "partnership")?.id ?? definition.tabs[1]?.id ?? firstTab;
   const setDefinition = (patch: Partial<BioDefinition>) => { setNotice(""); setFields((previous) => ({ ...previous, definition: { ...previous.definition, ...patch } })); };
@@ -358,6 +362,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const draftSignups = [...madeForms.filter((form) => form.signup), ...(choices.draftSignups ?? [])].filter((form, at, all) => !liveForms.has(form.formId) && all.findIndex((other) => other.formId === form.formId) === at);
   const waitingForms = definition.blocks.flatMap((block) => (block.type === "form" && block.formId && draftForms.some((form) => form.formId === block.formId))
     || (block.type === "newsletter" && block.formId && draftSignups.some((form) => form.formId === block.formId)) ? [block as BioBlock & { formId?: string }] : []);
+  // What was refused while signed out is not left standing: the message goes, and on a computer the draft is saved (the phone builder saves itself).
+  useSignedInAgain(() => { if (busy) return; setError(""); if (!phone && dirty) void run("save"); });
   const goneForms = new Set(choices.goneForms ?? []);
   const gone = (block: BioBlock) => (block.type === "form" || block.type === "newsletter") && Boolean(block.formId) && goneForms.has(block.formId!);
   const catalog = choices.catalog ?? [], downloads = catalog.filter((x) => x.kind === "download"), forms = choices.forms ?? [];
@@ -625,7 +631,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
             {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}><EyeOff aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
           </DropdownMenuContent></DropdownMenu>}
         alerts={<>
-          {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
+          {errorNotice}
           {/* A changed block says so itself (its drawer); one that is gone, the name and the description have no row, so they are asked about here. */}
           {older.filter((item) => item.kind !== "block" || item.deleted).map((item) => <OlderTextNotice key={item.id} what={item.kind === "block" ? label(item.block) : item.value} onUse={() => takeOlder(item)} onDiscard={() => forgetOlder(item.id)} />)}
         </>}
@@ -636,6 +642,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
           onMove: (id, by) => setFields((previous) => { const list = previous.definition.blocks, index = list.findIndex((block) => block.id === id); return { ...previous, definition: { ...previous.definition, blocks: moveItem(list, index, index + by) } }; }),
           onToggle: (id) => setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: previous.definition.blocks.map((block) => block.id === id ? { ...block, hidden: !block.hidden } : block) } })),
           onRemove: removeBlock }}
+        drawerNotice={errorNotice}
         add={{ label: t("blocks.addBlock"), searchLabel: t("builder.searchBlocks"), options: addOptions, suggested: full ? [] : waiting, full: full ? t("links.maxBlocks", { max: bioLimits.blocks }) : undefined }}
         sections={[
           { id: "profile", title: t("builder.profileSection"), icon: UserRound, tone: "blue", body: <BioProfileStep pictures={false} definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched || Object.keys(issues).some((key) => key.startsWith("social:"))} issues={issues} settings={settings}
@@ -652,7 +659,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
           done: justPublished && published ? { title: t("builder.live"), body: liveBody } : undefined,
           problems, onConfirm: () => void run("publish"),
           body: <>
-            {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+            {errorNotice}
             {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
             {/* The address is written once: the site, then the name the person chooses. */}
             <div data-builder-address="">{handleField(`${new URL(origin).host}${bioPath("")}`)}</div>
@@ -683,7 +690,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
 
   return <EditorShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={preview}>
-    {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
+    {errorNotice}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
       {step === "profile" && <BioProfileStep definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues} settings={settings}

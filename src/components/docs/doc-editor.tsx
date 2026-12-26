@@ -31,6 +31,8 @@ import { NameDialog } from "@/components/docs/name-dialog";
 import { PageShareDialog } from "@/components/docs/page-share-dialog";
 import { InsertDialog, type InsertMode } from "@/components/docs/insert-dialog";
 import { ShareDialog } from "@/components/docs/share-dialog";
+import { SignInAgainLine } from "@/components/sign-in-again";
+import { pageHeaders, signInNeeded, watchSignInNeeded } from "@/lib/session-held";
 import { DocEditorSurface, type MentionItem, type SurfaceHandle, type SurfaceStats } from "@/components/docs/doc-editor-surface";
 import type { Heading } from "@/components/docs/editor/headings";
 import { PageStylesPanel, readingLabel } from "@/components/docs/page-styles-panel";
@@ -79,7 +81,7 @@ const railItems = [{ id: "comments", icon: MessageSquare, label: "comments" }, {
 
 /** The doc editor: pages tree, title and owner line, formatting toolbar, slash menu, autosave with version check, and the right rail (comments, page styles, relationships, templates, export) with page history and sharing. One page is open at a time; the page is chosen in the URL. */
 export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered = false }: { origin: string; tenantId: string; detail: DocDetail; page: PageData; userId: string; blogOffered?: boolean }) {
-  const t = useTranslations("Docs"), moment = useMoment(), router = useRouter(), request = useRequest();
+  const again = useTranslations("SignInAgain"), t = useTranslations("Docs"), moment = useMoment(), router = useRouter(), request = useRequest();
   const { doc, pages } = detail, pageOnly = detail.rights.pageOnly === true, pageRole = detail.pageRoles?.[page.id] ?? null;
   // A page share limits what the person may do to the one page: the doc-level rights are all closed, so the effective rights follow that page's role.
   const rights = pageOnly ? { read: true, manage: false, write: pageRole === "edit", comment: pageRole === "edit" || pageRole === "comment", pageOnly } : detail.rights;
@@ -161,7 +163,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
         const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
         const body = JSON.stringify({ version: version.current, ...(overtakes ? { overtakes } : {}), ...fields }), release = reserveKeepalive(body);
         try {
-          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body, ...(release ? { keepalive: true } : {}) });
+          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json", ...pageHeaders() }, body, ...(release ? { keepalive: true } : {}) });
           if (response.ok) {
             version.current = (await response.json()).version;
             savedEdits.current = sentEdits;
@@ -350,9 +352,10 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     return [...people, ...sub, ...tasks];
   }, [call, page.id, pages, t]);
   const rail = <>{railItems.map((r) => <Button key={r.id} type="button" variant="ghost" size="icon" className={cn("size-11 lg:size-9", panel === r.id && "bg-accent")} aria-pressed={panel === r.id} aria-label={t(r.label)} onClick={() => setPanel(panel === r.id ? null : r.id)}><r.icon aria-hidden="true" /></Button>)}</>;
-  const alerts = ((save === "conflict" || (save === "error" && error)) || locked) && <div className="shrink-0 space-y-2 border-b p-3">
-    {(save === "conflict" || (save === "error" && error)) && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{error || t("saveFailed")}
-      {save === "conflict" ? <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button> : <Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("retry")}</Button>}</AlertDescription></Alert>}
+  const needsSignIn = useSyncExternalStore(watchSignInNeeded, signInNeeded, () => false);
+  const alerts = (needsSignIn || (save === "conflict" || (save === "error" && error)) || locked) && <div className="shrink-0 space-y-2 border-b p-3"><SignInAgainLine>
+    {(save === "conflict" || (save === "error" && error)) && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{error || t("saveFailed")}{save === "conflict" && <span>{again("reloadWarning")}</span>}
+      {save === "conflict" ? <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button> : <Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("retry")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
     {locked && <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{t("protectedNotice")}
       {rights.write && <Button type="button" variant="outline" className="min-h-11" onClick={() => void setProtection(false)}>{t("unprotect")}</Button>}</AlertDescription></Alert>}
   </div>;

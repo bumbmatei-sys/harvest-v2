@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { Client } from "pg";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
@@ -69,24 +71,143 @@ test("A2: what is typed while a save runs is kept, and still asks to be saved", 
   expect(await stored(page, api)).toContain("Newer title");
 });
 
-test("A13: signed out while writing keeps the page, asks to sign in again, then saves", async ({ page }) => {
+const window_ = (page: Page) => page.getByRole("alertdialog").filter({ hasText: "Sign in again to save" });
+const line = (page: Page) => page.locator("[data-sign-in-line]:visible");
+/** The code, typed in the window. The person signed in a moment ago, so the one-a-minute rule for their address is cleared first. */
+async function signInThere(page: Page, email: string, wrongFirst = false) {
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  await admin.query("delete from otp_cooldowns where email=$1", [email]);
+  await admin.end();
+  const codes = async () => (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8")).trim().split("\n").map((entry) => JSON.parse(entry) as { to: string; text: string }).filter((mail) => mail.to === email);
+  const before = (await codes()).length;
+  await window_(page).getByRole("button", { name: "Send code" }).click();
+  await expect.poll(async () => (await codes()).length).toBeGreaterThan(before);
+  const code = (await codes()).at(-1)!.text.match(/\b\d{6}\b/)![0];
+  await expect(window_(page).locator('[data-slot="input-otp-slot"]')).toHaveCount(6);
+  await expect(window_(page)).toContainText(/New code in \d+ s/);
+  if (wrongFirst) {
+    await window_(page).getByLabel("Code").fill(code === "000000" ? "111111" : "000000");
+    await expect(window_(page)).toContainText("That code did not work.");
+    await expect(window_(page).getByLabel("Code")).toBeFocused();
+    if (process.env.LOST_SHOTS) await page.screenshot({ path: `${process.env.LOST_SHOTS}/code.png` });
+  }
+  await window_(page).getByLabel("Code").fill(code);
+}
+
+test("A13: signed out, a pressed Save asks for a code over the page, then saves", async ({ page }) => {
   test.setTimeout(600_000);
-  const { api } = await article(page);
+  const { api, email } = await article(page);
   const address = page.url();
   await title(page).fill("Written while signed out");
-  const cookies = await page.context().cookies();
   await page.context().clearCookies();
   await saveButton(page).click();
-  const asked = page.getByRole("alertdialog");
-  await expect(asked).toContainText("Sign in again to save");
-  await expect(asked.getByRole("link", { name: "Sign in" })).toHaveAttribute("target", "_blank");
-  expect(page.url()).toBe(address);
-  // Signing in happens elsewhere in the same browser; coming back saves what was waiting.
-  await page.context().addCookies(cookies);
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(asked).toBeHidden();
-  await expect.poll(() => stored(page, api)).toContain("Written while signed out");
+  await expect(window_(page)).toBeVisible();
+  // No button holds the focus: typing on cannot answer it.
+  await expect(window_(page)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(window_(page)).toBeVisible();
+  // "Not now" holds, the words stay, the line says so; saving again asks again.
+  await window_(page).getByRole("button", { name: "Not now" }).click();
+  await expect(line(page)).toContainText("Not saved. Sign in to continue.");
   await expect(title(page)).toHaveValue("Written while signed out");
+  await line(page).getByRole("button", { name: "Sign in" }).click();
+  await expect(window_(page)).toBeVisible();
+  await window_(page).getByRole("button", { name: "Not now" }).click();
+  // From the line: after the code, the refused save is sent without another press. A wrong code first leaves the cursor in the boxes.
+  await line(page).getByRole("button", { name: "Sign in" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInThere(page, email, true);
+  await expect(window_(page)).toBeHidden();
+  await expect(line(page)).toHaveCount(0);
+  await expect(page.getByText("Sign in to continue.")).toHaveCount(0);
+  expect(page.url()).toBe(address);
+  await expect.poll(async () => { const response = await page.request.get(api); return response.ok() ? JSON.stringify(await response.json()) : ""; }).toContain("Written while signed out");
+});
+
+test("A13: a save that runs by itself opens nothing, and a session question that fails never throws the page away", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { tenant, email } = await ministry(page);
+  const api = `/api/workspaces/${tenant}/docs`;
+  const doc = await (await page.request.post(api, { headers, data: { title: "Signed out" } })).json() as { id: string; pageId: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`, { timeout: 180_000 });
+  const editor = page.locator(".docs-prose");
+  await expect(editor).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator('[data-save-state="saved"]:visible')).toBeVisible();
+  await page.route("**/api/auth/get-session", (route) => route.fulfill({ status: 429, body: "{}" }));
+  await page.context().clearCookies();
+  await editor.click();
+  await page.keyboard.type("First words ");
+  await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.keyboard.type("typed on");
+  await expect(editor).toContainText("First words typed on");
+  await expect(page).toHaveURL(new RegExp(`/docs/${doc.id}`));
+  await page.unroute("**/api/auth/get-session");
+  await line(page).getByRole("button", { name: "Sign in" }).click();
+  await signInThere(page, email);
+  await expect(window_(page)).toBeHidden();
+  await expect.poll(async () => { const response = await page.request.get(`${api}/${doc.id}/pages/${doc.pageId}`); return response.ok() ? JSON.stringify(await response.json()) : ""; }).toContain("First words typed on");
+  // The cursor is back in the text.
+  await page.keyboard.type(" more");
+  await expect(editor).toContainText("First words typed on more");
+});
+
+test("A13: a page that could not ask who it belongs to still signs in only its own person", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.route("**/api/auth/get-session", (route) => route.fulfill({ status: 429, body: "{}" }));
+  const { email } = await article(page);
+  await title(page).fill("Private words");
+  await page.context().clearCookies();
+  await saveButton(page).click();
+  // The page knows from the server whose it is: the code goes to that address, and there is no box for another.
+  await expect(window_(page).getByRole("textbox")).toHaveCount(0);
+  await signInThere(page, email);
+  await expect(window_(page)).toBeHidden();
+});
+
+test("A13: another account in a second tab never saves this page's words", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  const { tenant } = await ministry(page);
+  // The second person: also an admin of the same ministry, so only whose page it is can refuse them.
+  const elsewhere = await browser.newContext({ baseURL: origin });
+  const second = await elsewhere.newPage(), other = await signIn(second);
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  await admin.query("insert into workspace_members (tenant_id, user_id, role_id) select $1, id, 'admin' from users where email = $2", [tenant, other]);
+  await admin.end();
+  const api = `/api/workspaces/${tenant}/docs`;
+  const doc = await (await page.request.post(api, { headers, data: { title: "Two accounts" } })).json() as { id: string; pageId: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`, { timeout: 180_000 });
+  const editor = page.locator(".docs-prose");
+  await expect(editor).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator('[data-save-state="saved"]:visible')).toBeVisible();
+  // The other account takes over the browser's session, as signing in in a second tab does; this page has not been told anything yet.
+  await page.context().clearCookies();
+  await page.context().addCookies(await elsewhere.cookies());
+  const sent = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().includes(`/docs/${doc.id}/pages/`));
+  await editor.click();
+  await page.keyboard.type("Words of the first person");
+  expect((await sent).status()).toBe(401);
+  await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+  await page.keyboard.type(", typed on");
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(3_000);
+  const stored = async () => JSON.stringify(await (await second.request.get(`${api}/${doc.id}/pages/${doc.pageId}`)).json());
+  expect(await stored()).not.toContain("Words of the first person");
+  await expect(editor).toContainText("Words of the first person, typed on");
+  // The page is drawn again by the server, which now sees the second person: it still belongs to the first.
+  const drawn = page.waitForResponse((response) => response.request().headers()["rsc"] === "1" && response.url().includes(`/docs/${doc.id}`));
+  await page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh());
+  await drawn;
+  await page.waitForTimeout(1_000);
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(", and after a refresh");
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(4_000);
+  expect(await stored()).not.toContain("Words of the first person");
+  await elsewhere.close();
 });
 
 test("A4: the page builder keeps a colleague's saved text", async ({ page }) => {

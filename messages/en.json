@@ -21073,9 +21073,18 @@
   },
   "SignInAgain": {
     "title": "Sign in again to save",
-    "stays": "What you wrote stays on this page. Sign in, then come back here.",
+    "stays": "What you wrote stays on this page.",
+    "sendCode": "Send code",
+    "sentTo": "Enter the code sent to {email}.",
+    "code": "Code",
+    "notKnown": "Copy what you wrote, then reload the page to sign in.",
+    "couldNotSend": "Could not send the code. Try again.",
+    "wrongCode": "That code did not work. Try again.",
+    "waitMinute": "Wait a minute before asking for a new code.",
     "otherAccount": "Sign in with the same account as before.",
+    "line": "Not saved. Sign in to continue.",
     "signIn": "Sign in",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "reloadWarning": "Reloading shows the other version. Copy what you typed first."
   }
 }
