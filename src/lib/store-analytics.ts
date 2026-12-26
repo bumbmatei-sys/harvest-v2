@@ -1,6 +1,6 @@
-/** The aggregate Store analytics read (#504, public.store_analytics): 30 UTC days ending today; a count of fewer than 5 is withheld (null). */
+/** The aggregate Store analytics read (#504, public.store_analytics): 30 days ending today, in the ministry's zone; a count of fewer than 5 is withheld (null). */
 export type StoreAnalyticsReport = {
-  from: string; through: string;
+  from: string; through: string; timeZone: string;
   days: { day: string; count: number | null }[];
   items: { id: string; title: string; kind: "course" | "product" | "community"; count: number | null }[];
 };

@@ -45,7 +45,7 @@ export function DonorGivingCard({ tenantId, contact, history, names }: {
   const states = React.useMemo(() => giftStateMap(history.entries), [history.entries]);
   const gifts = history.entries.filter((entry) => entry.kind === "gift").reverse();
   const rows = filter === "all" ? gifts : gifts.filter((gift) => states.get(gift.id) === filter);
-  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { timeZone: "UTC", dateStyle: "medium" });
   const years = givingYears(history.entries);
 
   return (
@@ -79,7 +79,7 @@ export function DonorGivingCard({ tenantId, contact, history, names }: {
           ))}
           <div className="rounded-lg border px-3 py-2">
             <dt className="text-muted-foreground text-xs">{t("donor.count")}</dt>
-            <dd className="text-sm font-medium tabular-nums" data-donor-count="">{format.number(history.count)}</dd>
+            <dd className="text-sm font-medium tabular-nums" data-donor-count="">{format.number(history.activeCount)}</dd>
           </div>
         </dl>
         {years.length > 0 && <div className="flex flex-wrap items-center gap-2 px-4" role="group" aria-label={t("donor.statements")}>

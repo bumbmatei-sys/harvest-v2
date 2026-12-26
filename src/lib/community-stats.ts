@@ -7,7 +7,7 @@ export const retentionDays = [7, 30, 90] as const;
 export type CommunityRetention = { cohort: number | null; retained: number | null; lost: number | null; percent: number | null };
 export type CommunityStatsUnavailable = typeof communityStatsUnavailable[number];
 export type CommunityStats = {
-  communityId: string; period: "last7" | "last30" | "last90" | "thisMonth" | "lastMonth"; timeZone: "UTC"; generatedAt: string; window: { start: string; end: string }; minimumGroup: 5;
+  communityId: string; period: "last7" | "last30" | "last90" | "thisMonth" | "lastMonth"; timeZone: string; generatedAt: string; window: { start: string; end: string }; minimumGroup: 5;
   /** Snapshots are as of now; `joined` is members whose membership started in the period. */
   members: { active: number | null; pending: number | null; joined: number | null };
   /** Started: applications created in the period. Approved and declined: decisions made in the period. */

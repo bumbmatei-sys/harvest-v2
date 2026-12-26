@@ -3,9 +3,11 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { formatCents } from "@/lib/fundraising";
 import { printableDay } from "@/lib/calendar-day";
 import { Download, Ellipsis, Plus } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
+import { useOnce } from "@/hooks/use-once";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { cn } from "@/lib/utils";
 import type { BudgetCategory, CampaignBudgetView } from "@/lib/campaign-budget";
@@ -100,16 +102,19 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     setSaving(true);
     try { return await save; } finally { setSaving(false); }
   }
+  const once = useOnce(), errors = useTranslations("SaveAnswer");
   async function recordGift(value: { amountCents: string; name: string; kind: string; date: string; key: string }): Promise<FormResult> {
     const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` },
       body: { amountCents: value.amountCents, giftDate: value.date, supporterName: value.name || undefined, methodLabel: t(`methods.${value.kind}`), currency: view.currency, campaignId: projectId, confirmed: true } });
-    if (!result.ok) return result.error;
+    if (once.answered(result)) return errors("maybeSavedSafe");
+    if (!result.ok) return result.status === 409 && once.unanswered() ? errors("alreadySavedWithOtherDetails") : result.error;
     done(t("recorded.gift", { amount: money(value.amountCents) })); return null;
   }
   async function recordExpense(value: { amountCents: string; name: string; kind: string; date: string; key: string }, edit?: MoneyTransaction): Promise<FormResult> {
     const body = { amountCents: value.amountCents, spentOn: value.date, category: value.kind, description: value.name };
     const result = edit ? await request(`${api}/${projectId}/budget/expenses/${edit.id}`, { method: "PATCH", body: { ...body, version: edit.version } })
       : await request(`${api}/${projectId}/budget/expenses`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` }, body });
+    if (!edit && once.answered(result)) return errors("maybeSavedSafe");
     if (!result.ok) return result.error;
     done(t(edit ? "recorded.expenseUpdated" : "recorded.expense", { amount: money(value.amountCents) })); return null;
   }
@@ -173,6 +178,10 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
             </div>)}
           </div>
           <div className="border-t border-[var(--money-soft)] p-[15px]">
+            {view.otherCurrencies?.map((other) => <p key={other.currency} className="mb-2 text-xs text-[var(--money-muted)]" data-money-other={other.currency}>
+              {[other.raisedCents !== "0" ? t("raisedIn", { currency: other.currency, amount: formatCents(other.raisedCents, other.currency, locale) }) : "",
+                other.spentCents !== "0" ? t("spentIn", { currency: other.currency, amount: formatCents(other.spentCents, other.currency, locale) }) : ""].filter(Boolean).join(t("symbols.dot"))}
+            </p>)}
             {raised !== null && <div className="flex items-center gap-2.5"><h2 className="flex-1 text-[15px] font-semibold">{t("netFunds")}</h2>
               <b className={BigInt(netFunds(raised, spent)) < 0n ? "text-[var(--money-red)]" : "text-[var(--money-green)]"}>{money(netFunds(raised, spent))}</b></div>}
             <Bar spent={spent} planned={planned} />
@@ -204,7 +213,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
                 className="flex min-h-11 w-full items-center gap-2.5 border-0 border-t border-[var(--money-soft)] bg-transparent px-3 py-3.5 text-start first:border-t-0">
                 <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-[13px] text-[19px]", gain ? "bg-[var(--money-green-bg)]" : "bg-[var(--money-red-bg)]", tone)}>{gain ? t("symbols.plus") : t("symbols.minus")}</span>
                 <span className="min-w-0 flex-1"><strong className="block truncate font-bold"><span className="sr-only">{t(`kinds.${row.kind}`)}{t("symbols.dot")}</span>{row.name || (row.kind === "expense" ? t(`categories.${row.detail}`) : t("anonymous"))}</strong>
-                  <small className="block text-xs text-[var(--money-muted)]">{row.kind === "expense" ? t(`categories.${row.detail}`) : row.detail || t("symbols.empty")}{t("symbols.dot")}{format.dateTime(printableDay(dayDate(row.date)), { month: "2-digit", day: "2-digit" })}</small></span>
+                  <small className="block text-xs text-[var(--money-muted)]">{row.kind === "expense" ? t(`categories.${row.detail}`) : row.detail || t("symbols.empty")}{t("symbols.dot")}{format.dateTime(printableDay(dayDate(row.date)), { timeZone: "UTC", month: "2-digit", day: "2-digit" })}</small></span>
                 <b className={cn("font-bold", tone)}>{gain ? t("symbols.moneyIn") : ""}{money(row.amountCents)}</b>
               </button>; }) : <div className="p-[15px]">{t("noTransactions")}</div>}
           </div>
@@ -216,7 +225,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
       </Tabs>
     </main>
 
-    {sheet && <MoneySheet busy={saving} open onCloseAutoFocus={returnFocus} onOpenChange={(open) => { if (!open) setSheet(null); }} title={sheetTitle} backLabel={sheet.kind === "detail" ? t("detail.back") : undefined}>
+    {sheet && <MoneySheet busy={saving} open onCloseAutoFocus={returnFocus} onOpenChange={(open) => { if (!open) { setSheet(null); once.closed(() => void load(projectId)); } }} title={sheetTitle} backLabel={sheet.kind === "detail" ? t("detail.back") : undefined}>
       {sheet.kind === "gift" && <MoneyForm mode="gift" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} onSubmit={(value) => track(recordGift(value))} />}
       {sheet.kind === "expense" && <MoneyForm mode="expense" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} expense={sheet.edit}
         onSubmit={(value) => track(recordExpense(value, sheet.edit))} />}

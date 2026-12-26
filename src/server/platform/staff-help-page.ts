@@ -1,17 +1,12 @@
 import "server-only";
 import { notFound } from "next/navigation";
-import { getDb } from "@/db/client";
 import { roleAllows } from "@/lib/staff-roles";
 import { helpEnabled } from "@/server/help";
-import { optionalSession } from "@/server/page-session";
-import { staffRole } from "@/server/platform/staff";
+import { staffPage } from "@/server/platform/staff-page";
 
-/** What the three staff Help pages share: Harvest staff only, everyone else gets the neutral 404. The routes check the role and a fresh sign-in again. */
-export async function staffHelpPage() {
+/** What the three staff Help pages share: the Harvest staff gate (neutral 404, then the second check). The routes and the database ask again. */
+export async function staffHelpPage(path: "/platform/help" | "/platform/help/issues" | "/platform/help/news") {
   if (!helpEnabled()) notFound();
-  const session = await optionalSession().catch(() => null);
-  if (!session) notFound();
-  const role = await staffRole(getDb(), session.user.id).catch(() => null);
-  if (!role) notFound();
+  const { role } = await staffPage(path);
   return { publish: roleAllows(role, "publish") };
 }

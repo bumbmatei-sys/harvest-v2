@@ -15,6 +15,7 @@ import { withTenant } from "../../src/server/tenancy";
 import { giveReservedSlugs, giveSlugProblem } from "../../src/lib/give-page";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 import { amountIn } from "../amount-pattern";
+import { passSecondCheck } from "../staff-check";
 
 // Public fundraising page (/give/<slug>, migration 0124): slug rules, the published-only definers and their allow-listed answers, small-group suppression,
 // raised net of reversals, row security and grants, the report route's limits and the production guard. Restricted (non-superuser) migration owner.
@@ -47,6 +48,7 @@ const contact = async (n: number) => (await createContact(db(), people.owner, pe
 beforeAll(async () => {
   fetchSpy = noNetwork();
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   vi.stubEnv("NODE_ENV", "test");
   vi.stubEnv("BETTER_AUTH_URL", origin);
   vi.stubEnv("BETTER_AUTH_SECRET", "t".repeat(40));

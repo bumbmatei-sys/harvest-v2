@@ -26,6 +26,9 @@ import { EmptyNewsletter } from "./art/empty-newsletter";
 import { EmptyCheckIn } from "./art/empty-check-in";
 import { EmptyProducts } from "./art/empty-products";
 import { EmptyWaiting } from "./art/empty-waiting";
+import { EmptyBookings } from "./art/empty-bookings";
+import { EmptyTimes } from "./art/empty-times";
+import { SuccessBooked } from "./art/success-booked";
 import { Success } from "./art/success";
 import { ErrorArt } from "./art/error";
 import { NoAccess } from "./art/no-access";
@@ -59,6 +62,7 @@ import { MinistryLock } from "./art/ministry-lock";
 import { MinistryOpen } from "./art/ministry-open";
 import { MinistryWaiting } from "./art/ministry-waiting";
 import { MinistryYours } from "./art/ministry-yours";
+import { TeamCheck } from "./art/team-check";
 
 /**
  * The illustration registry (founder exception, 11 Dec 2026: the one set of pictures drawn in code). Each name maps to one small SVG component in ./art,
@@ -96,9 +100,13 @@ export const illustrations = {
   helpOffline: HelpOffline,
   helpServing: HelpServing,
   helpAllWell: HelpAllWell,
+  emptyBookings: EmptyBookings,
+  emptyTimes: EmptyTimes,
+  successBooked: SuccessBooked,
   success: Success,
   error: ErrorArt,
   noAccess: NoAccess,
+  teamCheck: TeamCheck,
   offline: Offline,
   notFound: NotFound,
   coverBlank: CoverBlank,
@@ -133,8 +141,8 @@ export const isIllustrationName = (value: unknown): value is IllustrationName =>
 
 /** The pictures by where they are used, in the order the preview page shows them. Every name is in exactly one group. */
 export const illustrationGroups = {
-  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect", "emptyReading", "emptyLive", "emptyPoints", "emptyAds", "emptyReplies", "emptyNewsletter", "emptyCheckIn", "emptyProducts", "emptyWaiting"],
-  status: ["success", "error", "noAccess", "offline", "notFound"],
+  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect", "emptyReading", "emptyLive", "emptyPoints", "emptyAds", "emptyReplies", "emptyNewsletter", "emptyCheckIn", "emptyProducts", "emptyWaiting", "emptyBookings", "emptyTimes"],
+  status: ["success", "successBooked", "error", "noAccess", "teamCheck", "offline", "notFound"],
   docs: ["coverBlank", "coverMeetingNotes", "coverSermonNotes", "coverPlan"],
   forms: ["coverSignUp", "coverPrayerRequest", "coverVolunteer"],
   newsletter: ["coverAnnouncement", "coverWeeklyUpdate", "coverEventInvite"],

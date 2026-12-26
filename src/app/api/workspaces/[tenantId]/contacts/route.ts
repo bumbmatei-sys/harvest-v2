@@ -13,6 +13,6 @@ export async function POST(request: Request, context: Context) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request), { tenantId } = await context.params;
-    return Response.json(await createContact(getDb(), user, tenantId, await request.json()), { status: 201 });
+    return Response.json(await createContact(getDb(), user, tenantId, await request.json(), request.headers.get("Idempotency-Key")), { status: 201 });
   } catch (error) { return errorResponse(error); }
 }

@@ -1,5 +1,6 @@
 /** One event as a visitor sees it (founder's drawing, docs/design/reference/events): the public page and the editor's preview. Harvest composition of shared tiles; presentational. */
 "use client";
+import { MinistryHost } from "@/components/public-ministry/ministry-host";
 import { useEffect, useRef, type ReactNode } from "react";
 import { PreviewCard } from "@/components/builder/preview-card";
 import { CalmCover, type CalmCoverVariant } from "@/components/cards/calm-cover";
@@ -54,11 +55,7 @@ export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZon
   const t = useTranslations("PublicEvent");
   const when = useEventWhen(startsAt, endsAt, timeZone);
   const cover_ = <div className={cn("relative -mb-9", wide && "lg:col-start-1 lg:mb-0 lg:overflow-hidden lg:rounded-[18px]")}>{cover}<span className={cn("absolute end-3 bottom-9 rounded-full bg-card/90 px-3 py-1 text-xs font-semibold", wide && "lg:bottom-3")}>{t("free")}</span></div>;
-  const host = <div className="flex min-w-0 items-center gap-2">
-    {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's published logo */}
-    {ministry.logoUrl ? <img src={ministry.logoUrl} alt="" className="size-7 rounded-full object-cover" /> : <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{ministry.name.slice(0, 1)}</span>}
-    <span className="truncate text-sm font-semibold">{ministry.name}</span>
-  </div>;
+  const host = <MinistryHost name={ministry.name} logoUrl={ministry.logoUrl} />;
   const who = <div className={cn("relative grid min-w-0 gap-3 rounded-t-[25px] bg-background px-4 pt-5", wide && "lg:col-start-1 lg:rounded-none lg:px-0 lg:pt-0")}>
     <Heading className="text-2xl font-bold tracking-tight break-words">{title}</Heading>
     {host}

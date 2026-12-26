@@ -47,7 +47,7 @@ export function LedgerPhoneRows({ entries, title, caption, label, group, onOpen 
                 <AppTile app={{ icon: incoming ? Heart : ChartColumn, tone: incoming ? "rose" : "green" }} className={group ? undefined : recordTile} />
                 <ItemContent className="min-w-0 flex-1 gap-0.5">
                   <ItemTitle className={cn(recordTitle, entry.voidedAt && "line-through")}>{title(entry)}</ItemTitle>
-                  <ItemDescription className={recordDetail}>{joinParts([caption(entry), format.dateTime(printableDay(dayDate(entry.date)), { month: "short", day: "numeric" })])}</ItemDescription>
+                  <ItemDescription className={recordDetail}>{joinParts([caption(entry), format.dateTime(printableDay(dayDate(entry.date)), { timeZone: "UTC", month: "short", day: "numeric" })])}</ItemDescription>
                 </ItemContent>
                 <ItemActions className="shrink-0 flex-col items-end gap-1">
                   <span className={cn("text-xs tabular-nums", incoming && !entry.voidedAt && "text-success", entry.voidedAt && "text-muted-foreground line-through")}>

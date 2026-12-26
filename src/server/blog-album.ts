@@ -11,6 +11,7 @@ import { requireBlogEnabled } from "./blog";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
 import { withTenant } from "./tenancy";
+import { mayReadAll } from "./files/read-right";
 
 const uuid = z.uuid();
 const unavailable = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
@@ -53,13 +54,14 @@ export async function saveAlbum(db: Database, user: string, workspace: string, p
   requireBlogEnabled();
   const id = uuid.parse(postId), input = albumInput.parse(raw), ministry = uuid.parse(workspace), wanted = input.photos.map((photo) => photo.fileId);
   // Which photos are new, and where their bytes are.
-  const added = await withTenant(db, user, ministry, "blog:manage", async (tx, tenantId) => {
+  const added = await withTenant(db, user, ministry, "blog:manage", async (tx, tenantId, _role, access) => {
     const [post] = await tx.select({ status: blogPosts.status }).from(blogPosts).where(and(eq(blogPosts.tenantId, tenantId), eq(blogPosts.id, id)));
     if (!post) throw unavailable();
     const held = new Set((await tx.select({ fileId: blogAlbumPhotos.fileId }).from(blogAlbumPhotos).where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.postId, id)))).map((row) => row.fileId));
     const fresh = wanted.filter((fileId) => !held.has(fileId));
     if (!fresh.length) return [];
     if (post.status !== "draft" && !input.namesChecked) throw namesQuestion();
+    if (!await mayReadAll(tx, tenantId, access, user, fresh)) throw badPicture();
     const rows = await tx.select({ key: files.key, name: files.name, mime: files.mime, size: files.size, status: files.status, social: files.socialUpload }).from(files)
       .where(and(eq(files.tenantId, tenantId), inArray(files.id, fresh)));
     if (rows.length !== fresh.length || rows.some((file) => file.status !== "ready" || file.social || !pictureMimes.includes(file.mime) || file.size > albumLimits.bytes)) throw badPicture();

@@ -1,5 +1,5 @@
 "use client";
-import { pageHeaders } from "@/lib/session-held";
+import { heldFetch, pageHeaders } from "@/lib/session-held";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
@@ -30,7 +30,7 @@ export function useAccountProfile() {
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch("/api/account/profile", { cache: "no-store", signal: controller.signal });
+        const response = await fetch("/api/account/profile", { cache: "no-store", headers: pageHeaders(), signal: controller.signal });
         if (controller.signal.aborted) return;
         if (!response.ok) { setState({ status: "error" }); return; }
         const profile = await response.json() as AccountProfile;
@@ -52,8 +52,8 @@ export function useAccountProfile() {
     if (!body.name) body.name = base.current!.name;
     const order = ++made.current, pending = unanswered.current.slice(-20);
     unanswered.current.push(body);
-    const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json", ...pageHeaders() }, body: JSON.stringify({ ...body, was: base.current, ...(pending.length ? { pending } : {}) }), keepalive: true });
-    if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
+    const { response, leave } = await heldFetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending.length ? { pending } : {}) }), keepalive: true });
+    if (leave) { router.replace("/sign-in?personal=1"); return true; }
     if (order < answered.current) return true;
     if (!response.ok) {
       // Refused: this one is certainly not stored.
@@ -76,7 +76,7 @@ export function useAccountProfile() {
   const change = useCallback((patch: Partial<Editable>, immediate = false) => {
     if (!latest.current) return;
     show(patch);
-    if (!latest.current.name.trim()) return;
+    // An empty name is never sent (the stored one stays), and it holds nothing else back.
     auto.schedule(true);
     if (immediate) auto.flush();
   }, [auto, show]);
@@ -90,5 +90,8 @@ export function useAccountProfile() {
     auto.schedule(true);
     auto.flush();
   }, [auto, show, theirs]);
-  return { state, change, flush: auto.flush, saving: auto.state, clash: theirs ? { choose, ...theirs } : null, retry: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
+  // Never a tick while the name on the screen is not the one stored.
+  const nameMissing = state.status === "ready" && !state.profile.name.trim();
+  const saving = nameMissing && auto.state !== "error" ? "incomplete" as const : auto.state;
+  return { state, change, flush: auto.flush, saving, nameMissing, clash: theirs ? { choose, ...theirs } : null, retry: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
 }

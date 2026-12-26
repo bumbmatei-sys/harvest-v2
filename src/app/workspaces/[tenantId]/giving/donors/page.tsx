@@ -30,7 +30,7 @@ export default async function GiversPage({ params }: { params: Promise<{ tenantI
   if (!list) return <AccessState />;
   const { year } = list;
   const t = await getTranslations("GivingPeople.givers"), format = await getFormatter();
-  const day = (value: string) => format.dateTime(printableDay(value), { month: "long", day: "numeric" });
+  const day = (value: string) => format.dateTime(printableDay(value), { timeZone: "UTC", month: "long", day: "numeric" });
   // The query has one row for each currency; a person is shown once, with their amounts side by side and never added.
   const people = new Map<string, typeof list.givers>();
   for (const row of list.givers) {

@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables14 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 3 and Kit PR 7). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
 import { MemberInitials } from "@/components/communities/member-initials";
+import { MemberSearch } from "@/components/communities/member-search";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -35,13 +36,13 @@ import { EditHistory } from "./edit-history";
 
 import type { ChatHeld } from "@/lib/chat-view";
 
-type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held: HeldItem[]; chatHeld?: ChatHeld[]; members: ModerationMember[]; history: HistoryEntry[]; appeals: AppealItem[]; dmReports?: DmReport[] };
+type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held: HeldItem[]; chatHeld?: ChatHeld[]; members: ModerationMember[]; history: HistoryEntry[]; appeals: AppealItem[]; dmReports?: DmReport[]; /** There are more members than were read. */ moreMembers?: boolean; /** The server search in force. */ memberQuery?: string };
 
 /** C12a: the hosts' moderation page. Studio Admin style: tabs, tables, a review sheet and row menus. */
-export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members, history, appeals, dmReports = [] }: Props) {
+export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members, history, appeals, dmReports = [], moreMembers = false, memberQuery = "" }: Props) {
   const t = useTranslations("Moderation"), ks = useTranslations("CommunityScreens.moderation"), format = useFormatter(), moment = useMoment(), request = useCrmRequest(), router = useRouter();
   const [heldSource, setHeldSource] = useState("forum"), phone = useMediaQuery("(max-width: 767.98px)"), [acting, setActing] = useState<string | null>(null), [dmReviewing, setDmReviewing] = useState<string | null>(null);
-  const [tab, setTab] = useState("reports"), [reviewing, setReviewing] = useState<string | null>(null), [search, setSearch] = useState("");
+  const [tab, setTab] = useState(memberQuery ? "members" : "reports"), [reviewing, setReviewing] = useState<string | null>(null), [search, setSearch] = useState("");
   const [banning, setBanning] = useState<ModerationMember | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [warning, setWarning] = useState<ModerationMember | null>(null), [warnReason, setWarnReason] = useState("");
   const [appealId, setAppealId] = useState<string | null>(null), [appealReply, setAppealReply] = useState("");
@@ -57,7 +58,12 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   const current = queue.find((q) => q.reportId === reviewing) ?? null, currentAppeal = appeals.find((x) => x.id === appealId) ?? null, openAppeals = appeals.filter((x) => x.status === "open").length;
   const itemLabel = (i: { targetType: string; title: string; excerpt: string }) => (i.targetType === "comment" || i.targetType === "message") ? i.excerpt : i.title;
   const postHref = (postId: string | null) => postId ? `/communities/${slug}/posts/${postId}` : null;
-  const visibleMembers = members.filter((m) => m.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleMembers = members.filter((m) => moreMembers || memberQuery || m.name.toLowerCase().includes(search.trim().toLowerCase()));
+  // A community too big to read at once: one box, and it asks the server.
+  const everyone = (moreMembers || memberQuery) && <div className="space-y-2" data-member-everyone="">
+    <MemberSearch action={`/communities/${slug}/moderation`} query={memberQuery} />
+    {moreMembers && <p className="text-sm text-muted-foreground">{t("membersCut", { count: members.length })}</p>}
+  </div>;
 
   const emptyState = (key: string, icon: LucideIcon) => <EmptyState icon={icon} size="compact" title={t(key as "emptyReports")} />;
   const actionsHeader = { header: t("actions"), srOnlyHeader: true, align: "end", card: "actions" } as const;
@@ -224,16 +230,16 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
           { value: "forum", label: chat("forumSource"), count: held.length }, { value: "chat", label: chat("chatSource"), count: chatHeld.length },
         ] } : undefined} />}</TabsContent>
 
-      <TabsContent value="members" className="mt-4">
+      <TabsContent value="members" className="mt-4 space-y-3">{everyone}
         {phone ? <div className="space-y-3" data-phone-members="">
-          <InputGroup className="min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-            <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup>
+          {!everyone && <InputGroup className="min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+            <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup>}
           {visibleMembers.length === 0 ? emptyState("emptyMembers", Users) : <ul className={moderationCard} aria-label={t("tabs.members")}>
             {visibleMembers.map((m) => { const name = m.name.trim() || t("unnamed"); return <PhoneMemberRow key={m.userId} name={name} face={m.name} detail={[t(`roles.${m.role}` as "roles.member"), standing(m)].filter(Boolean).join(" · ")}
               label={t("actionsFor", { name })} onOpen={(m.status === "active" && mayActOn(m)) || mayUnban(m) ? () => setActing(m.userId) : undefined} />; })}
           </ul>}
         </div> : <DataTable label={t("tabs.members")} columns={memberColumns} rows={memberRows} empty={emptyState("emptyMembers", Users)}
-        toolbar={{ search: <InputGroup className="min-h-11 lg:min-h-9"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        toolbar={everyone ? undefined : { search: <InputGroup className="min-h-11 lg:min-h-9"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput id="moderation-search" type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup> }} />}</TabsContent>
 
       <TabsContent value="appeals" className="mt-4"><DataTable label={t("tabs.appeals")} columns={appealColumns} rows={appealRows} empty={emptyState("emptyAppeals", Scale)}
@@ -249,7 +255,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
       onRemove={() => setBanning(person)} />
 
     <Sheet open={current !== null} onOpenChange={(next) => { if (!next) setReviewing(null); }}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">{current && <>
+      <SheetContent data-discard-guard="" className="w-full overflow-y-auto sm:max-w-lg">{current && <>
         <SheetHeader><SheetTitle>{t("reviewTitle")}</SheetTitle></SheetHeader>
         <div className="space-y-4 px-4">
           <div className="space-y-1"><Badge variant="outline">{t(`targets.${current.targetType}`)}</Badge>
@@ -274,7 +280,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     <DmReportSheet slug={slug} report={dmReports.find((r) => r.id === dmReviewing) ?? null} onClose={() => setDmReviewing(null)} onDone={() => { setDmReviewing(null); router.refresh(); }} />
 
     <Sheet open={currentAppeal !== null} onOpenChange={(next) => { if (!next) setAppealId(null); }}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">{currentAppeal && <>
+      <SheetContent data-discard-guard="" className="w-full overflow-y-auto sm:max-w-lg">{currentAppeal && <>
         <SheetHeader><SheetTitle>{t("appealTitle")}</SheetTitle></SheetHeader>
         <div className="space-y-4 px-4">
           <div className="space-y-1"><div className="flex flex-wrap items-center gap-2"><p className="font-medium break-words">{currentAppeal.name?.trim() || t("unnamed")}</p>
@@ -296,7 +302,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     </Sheet>
 
     <Dialog open={warning !== null} onOpenChange={(next) => { if (!next) setWarning(null); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent data-discard-guard="" className="sm:max-w-md">
         <DialogHeader><DialogTitle>{t("warnTitle", { name: warning?.name.trim() || t("unnamed") })}</DialogTitle></DialogHeader>
         <div className="space-y-2"><Label htmlFor="warn-reason">{t("warnReason")}</Label>
           <Textarea id="warn-reason" rows={4} value={warnReason} maxLength={moderationLimits.warning} onChange={(e) => setWarnReason(e.target.value)} /></div>

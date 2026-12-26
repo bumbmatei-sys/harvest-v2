@@ -29,6 +29,7 @@ import { createConnectLink, transitionConnectLink } from "../../src/server/conne
 import { getLanding, resolvePublishedLanding, writeLanding } from "../../src/server/connect-landing";
 import { readCommunityPoints, writeCommunityPoints } from "../../src/server/community-points";
 import type { LandingDefinition } from "../../src/lib/connect-landing";
+import { passSecondCheck } from "../staff-check";
 
 // Harvest staff takedown for communities, posts and replies (0184): reports, rate limits, staff roles, the public 404, Discover, hidden posts,
 // restore, audit and ministry isolation. The migrations run as a non-bypass owner, so every owner policy is exercised as in production.
@@ -62,6 +63,7 @@ async function community(owner: string, tenant: string, name: string, slug: stri
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   vi.stubEnv("BETTER_AUTH_URL", origin);
   vi.stubEnv("BETTER_AUTH_SECRET", "t".repeat(40));
   await f.db.insert(users).values(people.map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
@@ -76,7 +78,7 @@ beforeAll(async () => {
   generalA = (await listCategories(f.db, "t-owner", a, clubA))[0].id;
   generalB = (await listCategories(f.db, "t-bowner", b, clubB))[0].id;
   await f.admin.query("select public.platform_staff_grant('t-staff', 'admin', 'ops@harvest')");
-  await f.admin.query("select public.platform_staff_grant('t-reviewer', 'reviewer', 'ops@harvest')");
+  await f.admin.query("select public.platform_staff_grant('t-reviewer', 'helper', 'ops@harvest')");
 }, 240_000);
 afterAll(async () => { vi.unstubAllEnvs(); await f?.close(); });
 
@@ -149,12 +151,14 @@ describe("Harvest staff", () => {
     expect(reports.find((r) => r.targetType === "post")).toMatchObject({ ministry: "Grace Church", community: "Grace prayer", slug: "grace-prayer", excerpt: "Buy now · Cheap pills", hidden: false, removed: false });
     expect(reports.find((r) => r.targetType === "comment")).toMatchObject({ excerpt: "Spam reply", note: "Rude" });
     const community = reports.find((r) => r.targetType === "community")!;
-    expect(await staffResolveCommunityReport(f.db, "t-reviewer", community.id, { status: "reviewed" })).toEqual({ resolved: true });
-    expect(await status(staffResolveCommunityReport(f.db, "t-reviewer", community.id, { status: "dismissed" }))).toBe(404);
+    // A Helper looks at reports and closes none.
+    expect(await status(staffResolveCommunityReport(f.db, "t-reviewer", community.id, { status: "reviewed" }))).toBe(404);
+    expect(await staffResolveCommunityReport(f.db, "t-staff", community.id, { status: "reviewed" })).toEqual({ resolved: true });
+    expect(await status(staffResolveCommunityReport(f.db, "t-staff", community.id, { status: "dismissed" }))).toBe(404);
     expect(await status(staffResolveCommunityReport(f.db, "t-owner", reports[0].id, { status: "dismissed" }))).toBe(404);
     expect(await staffCommunityOpenCount(f.db, "t-staff")).toBe(2);
     expect((await staffCommunityReports(f.db, "t-staff", "reviewed")).reports.map((r) => r.id)).toEqual([community.id]);
-    expect(await audit("community.report.reviewed")).toEqual([{ actor_id: "t-reviewer", target_type: "community_harvest_report", target_id: community.id, tenant_id: a }]);
+    expect(await audit("community.report.reviewed")).toEqual([{ actor_id: "t-staff", target_type: "community_harvest_report", target_id: community.id, tenant_id: a }]);
     expect((await audit("community.reports")).map((r) => r.actor_id)).toEqual(["t-reviewer", "t-staff"]);
   });
 

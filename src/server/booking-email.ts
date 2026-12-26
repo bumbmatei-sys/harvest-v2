@@ -14,7 +14,7 @@ import type { SystemMail } from "./system-email";
  */
 export const BOOKING_EMAIL_LIVE_DELIVERY: boolean = false;
 
-export type BookingPlace = { kind: "in_person"; name: string; address?: string | null; /** How to find it, in words. */ directions?: string | null; directionsUrl?: string | null }
+export type BookingPlace = { kind: "in_person"; /** The place's own name, when it has one; else it reads "In person". */ name?: string | null; address?: string | null; /** How to find it, in words. */ directions?: string | null; directionsUrl?: string | null }
   | { kind: "phone"; phone?: string | null }
   | { kind: "video"; /** The page on Harvest that names the site before going there; the meeting link itself is never in a mail. */ joinPageUrl: string; site?: string | null };
 export type BookingFacts = {
@@ -48,7 +48,7 @@ const absolute = (value: string) => value.startsWith("/") ? new URL(value, appOr
 
 function placeRow(facts: BookingFacts, locale: Locale) {
   const t = words(locale), place = facts.place;
-  if (place.kind === "in_person") return { title: place.name, detail: [place.address, place.directions].filter((words) => words?.trim()).join("\n") || undefined };
+  if (place.kind === "in_person") return { title: place.name?.trim() || t("inPerson"), detail: [place.address, place.directions].filter((words) => words?.trim()).join("\n") || undefined };
   if (place.kind === "video") return { title: t("videoPlace") };
   return { title: t("byPhone", { member: first(facts.member) }), detail: place.phone ?? undefined };
 }
@@ -88,7 +88,8 @@ const manageLink = (facts: BookingFacts, locale: Locale) => facts.reader === "me
 const because = (facts: BookingFacts, locale: Locale) => facts.reader === "member" ? undefined : words(locale)("because", { ministry: facts.ministry });
 const directions = (facts: BookingFacts, locale: Locale) => {
   const t = words(locale), place = facts.place;
-  if (place.kind === "video") return { label: t("join"), url: place.joinPageUrl };
+  // The join page is the visitor's own link, so the team member's reminder has no button.
+  if (place.kind === "video") return facts.reader === "member" ? undefined : { label: t("join"), url: place.joinPageUrl };
   return place.kind === "in_person" && place.directionsUrl ? { label: t("directions"), url: place.directionsUrl } : undefined;
 };
 
@@ -145,7 +146,7 @@ export function codeMail({ code, ministry, meeting }: BookingCodeFacts, locale: 
 /** To the team member who is met. Their own note stays out of the subject. */
 export function teamMail(facts: BookingTeamFacts, locale: Locale): SystemMail {
   const t = words(locale), at = moment(facts, facts.memberTimeZone, locale), place = facts.place;
-  const where = place.kind === "in_person" ? t("at", { place: place.name }) : place.kind === "video" ? t("videoPlace") : [facts.visitor, place.phone].filter(Boolean).join(" · ");
+  const where = place.kind === "in_person" ? (place.name?.trim() ? t("at", { place: place.name }) : t("inPerson")) : place.kind === "video" ? t("videoPlace") : [facts.visitor, place.phone].filter(Boolean).join(" · ");
   const minutes = Math.round((facts.endsAt.getTime() - facts.startsAt.getTime()) / 60_000);
   return compose(t("admin.subject", { name: facts.visitor }), "invite", facts, {
     title: t("admin.title", { name: facts.visitor }), lead: t("admin.lead", { meeting: facts.meeting, minutes }),

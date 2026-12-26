@@ -2,6 +2,7 @@
 "use client";
 import { useFailure } from "@/hooks/use-failure";
 import { MemberInitials } from "@/components/communities/member-initials";
+import { LeaveGuard } from "@/components/leave-guard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -172,9 +173,10 @@ export function ReplyForm({ slug, postId, me }: { slug: string; postId: string; 
   const handleAddComment = () => {
     const commentText = body.trim();
     if (!commentText || busy) return;
-    void run((r) => r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", body: { body: commentText } }), () => { setBody(""); router.refresh(); });
+    void run((r) => r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", body: { body: commentText } }), () => { setBody((current) => current.trim() === commentText ? "" : current); router.refresh(); });
   };
   return <form className="flex w-full flex-col gap-2" onSubmit={(e) => { e.preventDefault(); handleAddComment(); }}>
+    <LeaveGuard dirty={Boolean(body.trim())} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex items-center gap-2">
       <Avatar className="size-7">

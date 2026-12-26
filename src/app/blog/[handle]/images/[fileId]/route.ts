@@ -1,4 +1,5 @@
 import { getDb } from "@/db/client";
+import { gonePicture, pictureWasDeleted } from "@/server/files/gone";
 import { blogEnabled } from "@/server/blog-mode";
 import { publicBlogImage } from "@/server/blog";
 import { throttlePublicRead } from "@/server/public-read-limit";
@@ -15,7 +16,7 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
   const { handle, fileId } = await context.params;
   try {
     const file = await publicBlogImage(getDb(), handle, fileId);
-    if (!file) return notFound();
+    if (!file) return await pictureWasDeleted(getDb(), fileId) ? gonePicture() : notFound();
     const url = await getFileStorage(null).presignDownload(file.key, file.name, { inlineImage: file.mime as "image/jpeg" | "image/png" | "image/webp" });
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } });
   } catch { return notFound(); }

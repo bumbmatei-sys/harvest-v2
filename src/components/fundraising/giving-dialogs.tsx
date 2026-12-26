@@ -39,6 +39,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
+import { useOnce } from "@/hooks/use-once";
 import { RecordPicker } from "@/components/crm/record-picker";
 import { centsText, correctionReasons, fundraisingCurrencies, looksLikeAccountNumber, parseCents, type FundraisingRow, type PledgeRow } from "@/lib/fundraising";
 import { recurrenceActive, recurrenceFrequencies, type RecurrenceList, type RecurrenceSchedule, type StatementChoice } from "@/lib/manual-giving";
@@ -488,8 +489,8 @@ function CurrencyField({ value, onChange }: { value: string; onChange: (value: s
 export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChange, onSaved }: Common & { tenantId: string; onSaved: () => void }) {
   const today = useMinistryToday();
   const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
-  const [currency, setCurrency] = useState("USD"), [person, setPerson] = useState<Person>(null);
-  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("recurring.addTitle")} submitLabel={t("recurring.add")} busyLabel={f("saving")}
+  const [currency, setCurrency] = useState("USD"), [person, setPerson] = useState<Person>(null), once = useOnce(), errors = useTranslations("SaveAnswer");
+  return <FormDialog trigger={trigger} open={open} onOpenChange={(value) => { if (!value) once.closed(onSaved); onOpenChange?.(value); }} title={t("recurring.addTitle")} submitLabel={t("recurring.add")} busyLabel={f("saving")}
     onSubmit={async (form) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return f("invalidAmount");
@@ -497,8 +498,9 @@ export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChan
       if (!person && !supporterName) return t("personOrName");
       const startsOn = text(form, "startsOn");
       if (!startsOn) return f("dateRequired");
-      const result = await request(endpoint, { method: "POST", body: { contactId: person?.id ?? null, supporterName, amountCents, currency,
+      const result = await request(endpoint, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { contactId: person?.id ?? null, supporterName, amountCents, currency,
         frequency: form.get("frequency"), startsOn, endsOn: text(form, "endsOn") } });
+      if (once.answered(result)) return errors("maybeSavedSafe");
       if (!result.ok) return result.error;
       setPerson(null); onSaved(); return null;
     }}>
@@ -573,7 +575,7 @@ export function StatementMatchDialog({ tenantId, payment, initial, open, onOpenC
     return () => { live = false; };
   }, [person, payment.currency, request, tenantId, today]);
   const choose = (next: Person) => { setPerson(next); setSchedule(""); setSchedules(null); };
-  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { timeZone: "UTC", dateStyle: "medium" });
 
   return <FormDialog open={open} onOpenChange={onOpenChange} title={t("import.changeTitle")} submitLabel={t("import.confirm")} busyLabel={t("import.confirming")}
     description={t("import.changePayment", { payer: payment.label, amount: formatCents(payment.amountCents, payment.currency, locale), date: day(payment.giftDate) })}

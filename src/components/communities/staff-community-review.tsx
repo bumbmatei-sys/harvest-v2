@@ -1,9 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Check, Eye, EyeOff, Flag, MoreHorizontal, X } from "lucide-react";
+import { Check, Eye, EyeOff, MoreHorizontal, X } from "lucide-react";
 import { request } from "@/hooks/use-request";
-import { signOut as signOutDevice } from "@/lib/sign-out";
 import type { StaffCommunityReport } from "@/server/community-takedown";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -14,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { roleAllows, type StaffRole } from "@/lib/staff-roles";
+import { staffTable, useRenew } from "@/components/platform/staff-list";
 
 type Status = "open" | "reviewed" | "dismissed";
 type Load = "loading" | "ready" | "error" | "reauth";
@@ -27,13 +27,15 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
   const t = useTranslations("CommunityTakedown.staff"), tr = useTranslations("CommunityTakedown.report"), format = useFormatter();
   const [status, setStatus] = useState<Status>("open"), [reports, setReports] = useState<StaffCommunityReport[]>([]), [openCount, setOpenCount] = useState(initialOpen), [load, setLoad] = useState<Load>("loading"), [banner, setBanner] = useState("");
   const [hiding, setHiding] = useState<StaffCommunityReport | null>(null), [restoring, setRestoring] = useState<StaffCommunityReport | null>(null);
-  const refresh = useCallback(async (which: Status) => {
-    setLoad("loading");
+  const refresh = useCallback(async (which: Status, quiet = false) => {
+    if (!quiet) setLoad("loading");
     const result = await request<{ reports: StaffCommunityReport[]; openCount: number }>(`/api/platform/communities/reports?status=${which}`, { method: "GET" });
-    if (!result.ok) { setLoad(result.status === 401 ? "reauth" : "error"); return; }
+    // A quiet renewal never takes away what is on the screen.
+    if (!result.ok) { if (!quiet) setLoad(result.status === 401 ? "reauth" : "error"); return; }
     setReports(result.data.reports); setOpenCount(result.data.openCount); setLoad("ready");
   }, []);
   useEffect(() => { const timer = setTimeout(() => void refresh(status), 0); return () => clearTimeout(timer); }, [refresh, status]);
+  useRenew(() => void refresh(status, true));
   async function act(path: string, body: unknown, done: string) {
     const result = await request(path, { method: "POST", body });
     if (!result.ok) return result.status === 401 ? t("reauth") : result.error;
@@ -41,7 +43,7 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
   }
   const takedown = (r: StaffCommunityReport, hidden: boolean, reason?: string) =>
     act("/api/platform/communities/takedowns", { targetType: r.targetType, targetId: r.targetId, hidden, ...(reason ? { reason } : {}) }, t(hidden ? "hiddenDone" : "restoredDone"));
-  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fcommunities"); }
+  const signInAgain = () => window.location.replace("/platform/check?next=%2Fplatform%2Fcommunities");
   const name = (r: StaffCommunityReport) => r.community ?? t("unknown");
 
   const columns: DataTableColumn[] = [
@@ -61,7 +63,8 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
     reason: tr(`reasons.${r.reason as "other"}`), note: r.note ? <span className="break-words">{r.note}</span> : t("none"),
     reported: format.dateTime(new Date(r.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }),
     visibility: <StatusBadge tone={r.hidden ? "danger" : "success"} label={t(r.hidden ? "hidden" : "shown")} dot />,
-    actions: r.status !== "open" && !roleAllows(role, "publish") ? null : <DropdownMenu><DropdownMenuTrigger asChild>
+    // A Helper looks and changes nothing.
+    actions: !roleAllows(role, "publish") ? null : <DropdownMenu><DropdownMenuTrigger asChild>
       <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-9" aria-label={t("actionsNamed", { name: name(r) })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {r.status === "open" && <><DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void act(`/api/platform/communities/reports/${r.id}/resolve`, { status: "reviewed" }, t("resolved"))}><Check aria-hidden="true" />{t("markReviewed")}</DropdownMenuItem>
@@ -74,12 +77,11 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
 
   return <div className="min-w-0 space-y-4">
     {banner && <p role="status" className="rounded-md border bg-card px-3 py-2 text-sm">{banner}</p>}
-    {load === "reauth" ? <Alert role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" size="responsive" onClick={() => void signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>
-      : <DataTable label={t("tableLabel")} columns={columns} rows={rows} state={load === "loading" ? "loading" : load === "error" ? "error" : "ready"}
+    {load === "reauth" ? <Alert role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" size="responsive" onClick={() => signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>
+      : <DataTable className={staffTable} label={t("tableLabel")} columns={columns} rows={rows} state={load === "loading" ? "loading" : load === "error" ? "error" : "ready"}
         tabs={{ label: t("tabsLabel"), value: status, onValueChange: (value) => { setStatus(value as Status); setBanner(""); }, items: statuses.map((value) => ({ value, label: t(`tabs.${value}`), ...(value === "open" ? { count: openCount } : {}) })) }}
-        toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh(status)}>{t("refresh")}</Button> }}
         error={<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")}</AlertDescription></Alert>}
-        empty={<EmptyState icon={Flag} size="compact" title={t(`empty.${status}`)} />} />}
+        empty={<EmptyState illustration={status === "open" ? "helpAllWell" : "emptyList"} size="compact" title={t(`empty.${status}`)} />} />}
     {hiding && <StaffHideDialog id="community-hide-reason" title={t(`hideTitle.${hiding.targetType}`, { name: name(hiding) })} reasonLabel={t("hideReason")} cancelLabel={t("cancel")}
       hideLabel={t(`hide.${hiding.targetType}`)} onClose={() => setHiding(null)} onHide={async (reason) => { const problem = await takedown(hiding, true, reason); if (!problem) setHiding(null); return problem; }} />}
     <ConfirmDialog tone="neutral" open={restoring !== null} onOpenChange={(open) => { if (!open) setRestoring(null); }} title={t("restoreTitle")} description={restoring ? t(`restoreBody.${restoring.targetType}`, { name: name(restoring) }) : undefined}

@@ -6,6 +6,7 @@ import { crmNotifications, users, volunteerRoles, volunteerSlots, volunteerReque
 import { feedReadInput, newestFirst, type FeedItem } from "../lib/notification-feed";
 import { eventFeed, readEventNotices } from "./event-notices";
 import { listNotifications as listTaskNotices, markNotificationsRead as markTaskNotices } from "./crm-tasks";
+import { bookingNotices, readBookingNotices } from "./booking/notices";
 import { intakeNotices, readIntakeNotices } from "./plan-intake-notices";
 import { referralNotices } from "./church-referrals";
 import { listNotifications as listDocNotices, markNotificationsRead as markDocNotices } from "./docs-notify";
@@ -74,6 +75,7 @@ export async function ministryFeed(db: Database, user: string, workspace: string
       createdAt: item.createdAt, unread: !item.read, href: item.kind === "release_failed" ? `${root}/social/accounts` : item.kind === "requested" ? `${root}/social/planner?view=calendar&waiting=1&approval=${item.approvalId}` : `${root}/social/publish` }))),
     orNone(async () => (await referralNotices(db, user, tenant) as { id: string; referralId: string; kind: string; createdAt: string; readAt: string | null }[] | null ?? []).map((item): FeedItem => ({
       source: "referral", id: item.id, kind: item.kind, subject: null, actorName: null, createdAt: new Date(item.createdAt).toISOString(), unread: !item.readAt, href: `${root}/connect/referrals/${item.referralId}` }))),
+    orNone(() => bookingNotices(db, user, tenant, root)),
     orNone(() => intakeNotices(db, user, tenant, root)),
     // Changes to events the person is registered for in this ministry.
     (await eventFeed(db, user)).filter((item) => item.tenantId === tenant).map((item): FeedItem => ({ source: item.source, id: item.id, kind: item.kind, subject: item.subject, actorName: null, createdAt: item.createdAt, unread: item.unread, href: item.href })),
@@ -98,6 +100,8 @@ export async function readMinistryFeed(db: Database, user: string, workspace: st
   if (ownership.length) await markOwnershipNotifications(db, user, tenant, ownership);
   const docs = uuids(of("doc"));
   if (docs.length) await markDocNotices(db, user, tenant, { ids: docs.slice(0, 50) });
+  const booked = uuids(of("booking"));
+  if (booked.length) await readBookingNotices(db, user, tenant, booked);
   const plan = uuids(of("plan"));
   if (plan.length) await readIntakeNotices(db, user, tenant, plan);
   const eventIds = uuids([...of("event"), ...of("file")]);

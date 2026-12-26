@@ -10,6 +10,7 @@ import { withTenant, withUser } from "../../src/server/tenancy";
 import { publicGivingMethods } from "../../src/lib/ways-to-give";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { passSecondCheck } from "../staff-check";
 
 // CW-10 Ways to give: owner/admin management, row security, audit without account numbers, and the public reads (link in bio and the embeddable list).
 vi.mock("server-only", () => ({}));
@@ -29,10 +30,11 @@ const zelle = { kind: "zelle", label: "Zelle", handle: "give@example.org", enabl
 beforeAll(async () => {
   fetchSpy = noNetwork();
   fixture = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(fixture.admin);
   people = await seedPeople(fixture, "give");
   await fixture.db.insert(users).values(["give-staff", "give-reviewer"].map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
   await fixture.admin.query("select public.platform_staff_grant('give-staff', 'admin', 'ops@harvest')");
-  await fixture.admin.query("select public.platform_staff_grant('give-reviewer', 'reviewer', 'ops@harvest')");
+  await fixture.admin.query("select public.platform_staff_grant('give-reviewer', 'helper', 'ops@harvest')");
   vi.stubEnv("BETTER_AUTH_URL", origin);
   vi.stubEnv("BETTER_AUTH_SECRET", "t".repeat(40));
 }, 180_000);
@@ -199,8 +201,10 @@ describe("reports and Harvest staff takedown", () => {
     expect(reports.length).toBe(3);
     expect((await staffGivingReports(db(), "give-reviewer", "open")).openCount).toBe(3);
     expect(reports[0]).toMatchObject({ tenantId: people.tenant, ministry: "give ministry", page: "bio", ref: "give-church", status: "open", hidden: false });
-    expect(await staffResolveGivingReport(db(), "give-reviewer", reports[0].id, { status: "dismissed" })).toEqual({ resolved: true });
-    expect(await status(staffResolveGivingReport(db(), "give-reviewer", reports[0].id, { status: "reviewed" }))).toBe(404);
+    // A Helper looks at reports and closes none.
+    expect(await status(staffResolveGivingReport(db(), "give-reviewer", reports[0].id, { status: "dismissed" }))).toBe(404);
+    expect(await staffResolveGivingReport(db(), "give-staff", reports[0].id, { status: "dismissed" })).toEqual({ resolved: true });
+    expect(await status(staffResolveGivingReport(db(), "give-staff", reports[0].id, { status: "reviewed" }))).toBe(404);
     expect(await status(staffResolveGivingReport(db(), people.admin, reports[1].id, { status: "reviewed" }))).toBe(404);
     expect((await staffGivingReports(db(), "give-staff", "dismissed")).reports.map((r) => r.id)).toEqual([reports[0].id]);
     expect(await staffGivingOpenCount(db(), "give-staff")).toBe(2);
