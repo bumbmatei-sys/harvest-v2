@@ -16,10 +16,14 @@ CREATE TRIGGER files_stay_deleted BEFORE UPDATE OF status ON public.files FOR EA
 DO $$ DECLARE held text; BEGIN
   FOREACH held IN ARRAY ARRAY['files','catalog_items','catalog_files','catalog_lessons','catalog_lesson_attachments','catalog_landings','entitlements','blog_posts','blog_album_photos',
     'ministry_profiles','ministry_profile_fields','bio_pages','newsletter_campaigns','newsletter_campaign_revisions','newsletter_template_revisions','campaigns','campaign_links',
-    'services','service_parts','service_shared_parts','docs','doc_attachments','social_drafts'] LOOP
+    'services','service_parts','service_shared_parts','docs','doc_attachments','social_drafts','social_posts','social_auto_dm_rules','social_inbox_replies'] LOOP
     EXECUTE format('CREATE POLICY file_uses_read ON public.%I FOR SELECT TO %I USING (current_setting(''app.file_uses'', true) = ''on'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', held, current_user);
   END LOOP;
   EXECUTE format('CREATE POLICY file_uses_album ON public.blog_album_photos FOR DELETE TO %I USING (current_setting(''app.file_uses'', true) = ''on'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user);
+  EXECUTE format('CREATE POLICY file_uses_attachment ON public.catalog_lesson_attachments FOR DELETE TO %I USING (current_setting(''app.file_uses'', true) = ''on'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user);
+  EXECUTE format('CREATE POLICY file_uses_product_file ON public.catalog_files FOR DELETE TO %I USING (current_setting(''app.file_uses'', true) = ''on'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user);
+  EXECUTE format('CREATE POLICY file_uses_item ON public.catalog_items FOR UPDATE TO %I USING (current_setting(''app.file_uses'', true) = ''on'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user);
+  EXECUTE format('CREATE POLICY file_uses_landing ON public.catalog_landings FOR UPDATE TO %I USING (current_setting(''app.file_uses'', true) = ''on'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user);
   EXECUTE format('CREATE POLICY file_uses_profile ON public.ministry_profile_fields FOR DELETE TO %I USING (current_setting(''app.file_uses'', true) = ''on'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user);
 END $$;--> statement-breakpoint
 -- One row per place; holders is how many people have a product or course that uses the file (0 elsewhere). Members of the current ministry only.
@@ -58,9 +62,14 @@ BEGIN
   UNION ALL SELECT 'service', s.title, 0 FROM public.services s WHERE s.tenant_id = ministry
     AND (EXISTS (SELECT FROM public.service_parts p WHERE p.tenant_id = ministry AND p.service_id = s.id AND p.file_id = p_file)
       OR EXISTS (SELECT FROM public.service_shared_parts p WHERE p.tenant_id = ministry AND p.service_id = s.id AND p.file_id = p_file))
-  UNION ALL SELECT 'doc', d.title, 0 FROM public.docs d WHERE d.tenant_id = ministry
+  UNION ALL SELECT CASE WHEN d.visibility = 'private' AND d.owner_id IS DISTINCT FROM current_setting('app.user_id', true) THEN 'private_doc' ELSE 'doc' END,
+      CASE WHEN d.visibility = 'private' AND d.owner_id IS DISTINCT FROM current_setting('app.user_id', true) THEN '' ELSE d.title END, 0
+    FROM public.docs d WHERE d.tenant_id = ministry
     AND EXISTS (SELECT FROM public.doc_attachments a WHERE a.tenant_id = ministry AND a.doc_id = d.id AND a.file_id = p_file)
-  UNION ALL SELECT 'post', '', 0 WHERE EXISTS (SELECT FROM public.social_drafts s WHERE s.tenant_id = ministry AND strpos(s.document::text, needle) > 0);
+  UNION ALL SELECT 'post', '', 0 WHERE EXISTS (SELECT FROM public.social_drafts s WHERE s.tenant_id = ministry AND strpos(s.document::text, needle) > 0)
+    OR EXISTS (SELECT FROM public.social_posts s WHERE s.tenant_id = ministry AND s.published_at IS NULL AND strpos(coalesce(s.delivery::text, '') || s.media::text, needle) > 0)
+  UNION ALL SELECT 'auto_reply', '', 0 WHERE EXISTS (SELECT FROM public.social_auto_dm_rules r WHERE r.tenant_id = ministry AND strpos(r.rule::text, needle) > 0)
+  UNION ALL SELECT 'reply', '', 0 WHERE EXISTS (SELECT FROM public.social_inbox_replies r WHERE r.tenant_id = ministry AND r.file_id = p_file AND r.state IN ('queued', 'leased', 'dispatching', 'unknown'));
   PERFORM pg_catalog.set_config('app.file_uses', prior, true);
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.file_uses(uuid) FROM PUBLIC;--> statement-breakpoint
@@ -71,6 +80,17 @@ DECLARE prior text := coalesce(current_setting('app.file_uses', true), '');
 BEGIN
   PERFORM pg_catalog.set_config('app.file_uses', 'on', true);
   DELETE FROM public.blog_album_photos a WHERE a.tenant_id = NEW.tenant_id AND a.file_id = NEW.id;
+  -- Courses and products lose the file, so they can still be saved. The version moves on, so an open editor reloads instead of sending it back.
+  -- (A product or course people already have refuses the delete before this.)
+  UPDATE public.catalog_items i SET cover_file_id = CASE WHEN i.cover_file_id = NEW.id THEN NULL ELSE i.cover_file_id END, version = i.version + 1, updated_at = now()
+    WHERE i.tenant_id = NEW.tenant_id AND (i.cover_file_id = NEW.id
+      OR i.id IN (SELECT a.item_id FROM public.catalog_lesson_attachments a WHERE a.tenant_id = NEW.tenant_id AND a.file_id = NEW.id)
+      OR i.id IN (SELECT f.item_id FROM public.catalog_files f WHERE f.tenant_id = NEW.tenant_id AND f.file_id = NEW.id));
+  DELETE FROM public.catalog_lesson_attachments a WHERE a.tenant_id = NEW.tenant_id AND a.file_id = NEW.id;
+  DELETE FROM public.catalog_files f WHERE f.tenant_id = NEW.tenant_id AND f.file_id = NEW.id;
+  UPDATE public.catalog_landings l SET about_photo_id = CASE WHEN l.about_photo_id = NEW.id THEN NULL ELSE l.about_photo_id END,
+      sample_file_ids = array_remove(l.sample_file_ids, NEW.id)
+    WHERE l.tenant_id = NEW.tenant_id AND (l.about_photo_id = NEW.id OR NEW.id = ANY (l.sample_file_ids));
   DELETE FROM public.ministry_profile_fields p WHERE p.tenant_id = NEW.tenant_id AND p.field IN ('logo', 'cover') AND p.value #>> '{}' = NEW.id::text;
   PERFORM pg_catalog.set_config('app.file_uses', prior, true);
   RETURN NEW;

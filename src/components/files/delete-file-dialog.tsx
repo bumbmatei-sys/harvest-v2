@@ -7,7 +7,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescript
 import { useRequest } from "@/hooks/use-request";
 import type { HarvestFile } from "@/lib/files-screen";
 
-type Uses = { uses: { kind: "lesson" | "course" | "product" | "article" | "public_page" | "link_page" | "newsletter" | "project" | "service" | "doc" | "post"; name: string }[]; holders: number };
+type Uses = { uses: { kind: "lesson" | "course" | "product" | "article" | "public_page" | "link_page" | "newsletter" | "project" | "service" | "doc" | "private_doc" | "post" | "auto_reply" | "reply"; name: string }[]; holders: number };
 
 /** One question that names where the file is used. A file of a product or course people already have cannot be deleted: how many, and what to do. */
 export function DeleteFileDialog({ tenantId, file, onClose, onDeleted }: { tenantId: string; file: HarvestFile; onClose: () => void; onDeleted: () => void }) {
@@ -28,8 +28,15 @@ export function DeleteFileDialog({ tenantId, file, onClose, onDeleted }: { tenan
     </AlertDialogContent>
   </AlertDialog>;
   if (!found && !failed) return null;
+  // Where the file is used is not known: say so and offer no Delete.
+  if (failed) return <AlertDialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <AlertDialogContent>
+      <AlertDialogHeader><AlertDialogTitle>{t("title", { name: file.name })}</AlertDialogTitle><AlertDialogDescription role="alert">{failed}</AlertDialogDescription></AlertDialogHeader>
+      <AlertDialogFooter><AlertDialogAction size="responsive" className="rounded-full" onClick={onClose}>{t("close")}</AlertDialogAction></AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>;
   return <ConfirmDialog open onOpenChange={(open) => { if (!open) onClose(); }} title={t("title", { name: file.name })}
-    description={failed || (found!.uses.length ? t("used", { places: places(found!.uses) }) : t("unused"))} confirmLabel={t("confirm")} busyLabel={t("deleting")} cancelLabel={t("cancel")}
+    description={found!.uses.length ? t("used", { places: places(found!.uses) }) : t("unused")} confirmLabel={t("confirm")} busyLabel={t("deleting")} cancelLabel={t("cancel")}
     onConfirm={async () => {
       const result = await request(endpoint, { method: "DELETE" });
       if (!result.ok) return result.error;

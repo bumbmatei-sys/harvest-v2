@@ -52,7 +52,7 @@ export function listFiles(db: Database, userId: string, workspaceHint: string, {
 /** The uploader (while their role may still add files), and people with the right to manage Files. */
 const canDelete = (file: StoredFile, userId: string, access: string) => can(access, "office:files") || (file.ownerId === userId && ["owner", "admin", "member"].includes(parseRoleToken(access).role));
 
-export type FileUseKind = "lesson" | "course" | "product" | "article" | "public_page" | "link_page" | "newsletter" | "project" | "service" | "doc" | "post";
+export type FileUseKind = "lesson" | "course" | "product" | "article" | "public_page" | "link_page" | "newsletter" | "project" | "service" | "doc" | "private_doc" | "post" | "auto_reply" | "reply";
 export type FileUses = { uses: { kind: FileUseKind; name: string }[]; holders: number };
 
 async function deletable(tx: Transaction, tenantId: string, userId: string, access: string, fileId: string) {

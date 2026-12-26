@@ -758,6 +758,9 @@
       "close": "Close",
       "done": "File deleted",
       "named": {
+        "private_doc": "a private document",
+        "auto_reply": "an automatic reply",
+        "reply": "a reply that is still being sent",
         "lesson": "the lesson “{name}”",
         "course": "the course “{name}”",
         "product": "the product “{name}”",
@@ -771,6 +774,9 @@
         "post": "a social post"
       },
       "unnamed": {
+        "private_doc": "a private document",
+        "auto_reply": "an automatic reply",
+        "reply": "a reply that is still being sent",
         "lesson": "a lesson",
         "course": "a course",
         "product": "a product",

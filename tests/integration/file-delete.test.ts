@@ -6,6 +6,8 @@ import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createUpload, deleteFile, fileUses, listFiles, publicDownload } from "../../src/server/files/service";
 import { changeCampaignLink, listCampaignLinks } from "../../src/server/campaign-links";
+import { createCatalogItem, getCatalogDraft, setCatalogState, updateCatalogItem } from "../../src/server/free-catalog";
+import { draftPayload, formFromItem } from "../../src/lib/catalog";
 import { createCampaign } from "../../src/server/campaigns";
 import { createDoc } from "../../src/server/docs";
 import { attachFile, listAttachments } from "../../src/server/docs-io";
@@ -101,5 +103,42 @@ it("keeps a line that says the file is deleted on a page, a project and a servic
   expect((await servicePage(db, owner, tenant, copy)).files).toEqual([]);
   await changeCampaignLink(db, owner, tenant, campaign, { kind: "file", targetId: id, linked: false });
   await expect(changeCampaignLink(db, owner, tenant, campaign, { kind: "file", targetId: id, linked: true })).rejects.toMatchObject({ status: 404 });
+  vi.unstubAllEnvs();
+});
+
+it("takes a deleted file out of a lesson and a product, so both can still be saved", async () => {
+  const { db } = f, owner = "fd-owner";
+  const make = async (name: string, mime: string) => { const id = await upload(owner, `${name}.txt`); await f.admin.query("update files set status = 'ready', mime = $2 where id = $1", [id, mime]); return id; };
+  for (const state of ["draft", "published"] as const) {
+    const cover = await make(`cover-${state}.png`, "image/png"), sheet = await make(`sheet-${state}.pdf`, "application/pdf");
+    const course = await createCatalogItem(db, owner, tenant, { kind: "course", title: `Course ${state}`, slug: `course-${state}`, summary: "", visibility: "unlisted", coverFileId: cover,
+      lessons: [{ title: "One", published: true, body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Lesson" }] }] }, attachmentFileIds: [sheet] }] });
+    let draft = await getCatalogDraft(db, owner, tenant, course.id);
+    if (state === "published") {
+      await setCatalogState(db, owner, tenant, course.id, { version: draft.version, state: "published" });
+      draft = await getCatalogDraft(db, owner, tenant, course.id);
+    }
+    await deleteFile(db, owner, tenant, sheet);
+    await deleteFile(db, owner, tenant, cover);
+    const after = await getCatalogDraft(db, owner, tenant, course.id);
+    expect([after.coverFileId, (after as { lessons: { attachmentFileIds?: string[] }[] }).lessons[0].attachmentFileIds, after.version > draft.version]).toEqual([null, [], true]);
+    await updateCatalogItem(db, owner, tenant, course.id, { version: after.version, live: state === "published", draft: draftPayload("course", formFromItem(after)) });
+  }
+  const download = await make("book.pdf", "application/pdf");
+  const product = await createCatalogItem(db, owner, tenant, { kind: "download", title: "A book", slug: "a-book", summary: "", visibility: "unlisted", fileIds: [download] });
+  await deleteFile(db, owner, tenant, download);
+  const left = await getCatalogDraft(db, owner, tenant, product.id);
+  expect((left as { fileIds: string[] }).fileIds).toEqual([]);
+  await updateCatalogItem(db, owner, tenant, product.id, { version: left.version, draft: draftPayload("download", formFromItem(left)) });
+});
+
+it("names an automatic reply that sends the file, and never a private document's title to someone else", async () => {
+  vi.stubEnv("HARVEST_DOCS", "enabled");
+  const { db } = f, id = await upload("fd-member", "private.txt");
+  await ready(id);
+  const doc = await createDoc(db, "fd-owner", tenant, { title: "Secret plans" });
+  await attachFile(db, "fd-owner", tenant, doc.id, { fileId: id });
+  expect((await fileUses(db, "fd-member", tenant, id)).uses).toEqual([{ kind: "private_doc", name: "" }]);
+  expect((await fileUses(db, "fd-owner", tenant, id)).uses).toEqual([{ kind: "doc", name: "Secret plans" }]);
   vi.unstubAllEnvs();
 });
