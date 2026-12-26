@@ -5,7 +5,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
 // The phone top bar of the founder's navigation reference (19 Dec 2026): Home = ministry mark, name and a chevron, bell, avatar, then the search pill and the customize button;
-// every other screen = its title with a chevron, bell, avatar and, only when the app has several pages, the page picker. The chevron opens the switcher sheet; the avatar the account sheet.
+// every other screen = its title, bell and avatar, with a chevron only when the app has two or more pages (the page picker). Home's title opens the switcher; the avatar the account sheet.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const dir = `${process.env.UNIFIED_NAV_SHOTS ?? "test-results/unified-nav"}/r1`;
@@ -234,6 +234,46 @@ test("phone header measurements, unread dots and the page pickers on Money and S
   await openPicker();
   await expect(picker.getByRole("link", { name: "Your access", exact: true })).toHaveAttribute("aria-current", "page");
   expect((await picker.getByRole("link").first().boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+});
+
+test("a one-page app's title is plain text; Home and a many-page app keep theirs, and switching stays behind the picture", async ({ page }) => {
+  test.setTimeout(420_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`;
+  const row = page.locator("[data-phone-header-row]"), identity = row.locator("[data-phone-identity]"), switcher = page.locator("[data-phone-switcher]");
+  const titles: Record<string, { x: number; y: number; size: string }> = {};
+  for (const [name, path, title] of [["tasks", "crm/tasks", "Tasks"], ["projects", "campaigns", "Projects"], ["giving", "giving/fundraising", "Giving"], ["home", "home", "Grace Community Church"]] as const) {
+    await page.goto(`${root}/${path}`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    const words = row.locator("[data-phone-destination]");
+    await expect(words).not.toBeEmpty();
+    if (name !== "giving") await expect(words).toHaveText(title);
+    const box = (await words.boundingBox())!;
+    titles[name] = { x: box.x, y: box.y + box.height / 2, size: await words.evaluate((node) => getComputedStyle(node).fontSize) };
+    const onePage = name === "tasks" || name === "projects";
+    // One page: no button, no arrow, nothing for a screen reader to press, and pressing the words opens nothing.
+    await expect(row.locator("button[data-phone-identity]")).toHaveCount(onePage ? 0 : 1);
+    await expect(identity.locator("span.sr-only")).toHaveCount(onePage ? 0 : 1);
+    if (name !== "home") await expect(identity.locator("svg")).toHaveCount(onePage ? 0 : 1);
+    if (onePage) {
+      await words.click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      // Switching ministry and the personal app: behind the picture.
+      await row.locator("[data-phone-account]").click();
+      await page.locator("[data-phone-account-sheet]").getByRole("button", { name: /^Switch ministry/ }).click();
+      await expect(switcher.getByRole("link", { name: /Personal · Free/ })).toHaveAttribute("href", "/account/welcome");
+      await page.keyboard.press("Escape");
+      await expect(switcher).toHaveCount(0);
+    }
+    expect(await small(page, "[data-phone-header-row]")).toEqual([]);
+    await checks(page, `title-${name}`);
+  }
+  // Same place and size, button or not.
+  expect(titles.tasks).toEqual(titles.giving);
+  expect(titles.projects).toEqual(titles.giving);
 });
 
 test("desktop is unchanged at 1280: no phone header or dock, the sidebar as before", async ({ page }) => {

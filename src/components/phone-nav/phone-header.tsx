@@ -26,6 +26,7 @@ import { PhoneSearch } from "./search";
 import type { PhoneTab } from "@/lib/navigation";
 import type { PhoneApp } from "@/lib/phone-apps";
 import { initials as nameInitials } from "@/lib/initials";
+import { phoneTitleMenu } from "@/lib/phone-title";
 
 const initialsOf = (name: string) => nameInitials(name, 2, "?");
 const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-[image:var(--hv-logo-grad)] text-[var(--hv-logo-fg)]";
@@ -43,8 +44,8 @@ export function ProfileAvatar({ name, size, online = false }: { name: string; si
 
 /**
  * The phone top bar of the founder's navigation reference (19 Dec 2026), first row: Home shows the ministry mark, its name and a chevron; every other screen shows its
- * title with a chevron; both open the account switcher sheet. The bell with its dot and the profile avatar (the account sheet) sit at the right. The search and the page
- * picker is the title's page sheet (`PagesSheet`). Everything is the shared PhoneSheet, so every phone menu stays one pattern.
+ * title; the title has a chevron only when it opens something (`phoneTitleMenu`). The bell with its dot and the profile avatar (the account sheet) sit at the right. The search and the page
+ * picker is the title's page sheet (`PagesSheet`), for apps with two or more pages. Everything is the shared PhoneSheet, so every phone menu stays one pattern.
  */
 export type PhonePage = Pick<PillRowItem, "id" | "icon" | "active" | "label"> & { href: string };
 
@@ -55,15 +56,20 @@ export function PhoneHeaderRow({ home, title, pageTitle, pages = [], ministryNam
   const [sheet, setSheet] = useState<"switcher" | "account" | "pages" | null>(null);
   const picker = !home && pages.length > 1;
   const published = useSyncExternalStore(subscribeTitleAction, titleAction, () => null), own = home ? null : published;
+  const menu = phoneTitleMenu({ home, homeOpens: "switcher", published: Boolean(own), pages: pages.length });
   const close = () => setSheet(null);
   const more = useHeaderMore();
+  const identity = "relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2";
+  const body = <>
+    {home && <MinistryMark logoUrl={ministries.find((item) => item.tenantId === selected)?.logoUrl} />}
+    <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : own?.title ?? pageTitle ?? title}</span>
+    {menu && <><ArrowDownIcon className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{menu === "pages" ? t("phonePages") : t("phoneSwitchAccountHint")}</span></>}
+  </>;
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
-    <button type="button" data-phone-identity="" onClick={() => own ? own.run(pages) : setSheet(picker ? "pages" : "switcher")} aria-haspopup="dialog" data-testid={own ? "phone-folder-picker" : undefined}
-      className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      {home && <MinistryMark logoUrl={ministries.find((item) => item.tenantId === selected)?.logoUrl} />}
-      <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : own?.title ?? pageTitle ?? title}</span>
-      <ArrowDownIcon className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{picker ? t("phonePages") : t("phoneSwitchAccountHint")}</span>
-    </button>
+    {menu
+      ? <button type="button" data-phone-identity="" onClick={() => own ? own.run(pages) : setSheet(menu === "pages" ? "pages" : "switcher")} aria-haspopup="dialog" data-testid={own ? "phone-folder-picker" : undefined}
+        className={cn(identity, "rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>{body}</button>
+      : <div data-phone-identity="" className={identity}>{body}</div>}
     <PhoneHeaderActions className="ms-auto">
       {more && <PhoneMoreSheet title={more} className="size-11" />}
       <PhoneNotifications tenantId={tenantId} />
