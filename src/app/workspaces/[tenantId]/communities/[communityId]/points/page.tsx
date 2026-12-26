@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { listLimit } from "@/lib/community-lists";
 import { getTranslations } from "next-intl/server";
 import { Settings2, Trophy } from "lucide-react";
 import { z } from "zod";
@@ -57,7 +58,7 @@ export default async function CommunityPointsPage({ params, searchParams }: { pa
   const [days, members] = await Promise.all([
     readActivityDays(db, me, tenantId, communityId, { scope: "community" }).catch(denied),
     // Names under the member-side visibility rules, so a moderator without manage rights sees names too.
-    memberDirectory(db, me, community.slug).catch(denied),
+    memberDirectory(db, me, community.slug, { limit: listLimit }).catch(denied),
   ]);
   const names = new Map((members?.members ?? []).map((member) => [member.userId, member.name]));
   const entries = report.leaderboard.map((row) => ({ ...row, name: names.get(row.userId) ?? "", self: row.userId === me, href: `/communities/${community.slug}/members/${encodeURIComponent(row.userId)}` }));

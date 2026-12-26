@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item tables14 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 3 and Kit PR 7). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
+import { MemberSearch } from "@/components/communities/member-search";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -33,13 +34,13 @@ import { EditHistory } from "./edit-history";
 
 import type { ChatHeld } from "@/lib/chat-view";
 
-type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held: HeldItem[]; chatHeld?: ChatHeld[]; members: ModerationMember[]; history: HistoryEntry[]; appeals: AppealItem[]; dmReports?: DmReport[] };
+type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held: HeldItem[]; chatHeld?: ChatHeld[]; members: ModerationMember[]; history: HistoryEntry[]; appeals: AppealItem[]; dmReports?: DmReport[]; /** There are more members than were read. */ moreMembers?: boolean; /** The server search in force. */ memberQuery?: string };
 
 /** C12a: the hosts' moderation page. Studio Admin style: tabs, tables, a review sheet and row menus. */
-export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members, history, appeals, dmReports = [] }: Props) {
+export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members, history, appeals, dmReports = [], moreMembers = false, memberQuery = "" }: Props) {
   const t = useTranslations("Moderation"), ks = useTranslations("CommunityScreens.moderation"), format = useFormatter(), moment = useMoment(), request = useCrmRequest(), router = useRouter();
   const [heldSource, setHeldSource] = useState("forum"), [done, setDone] = useState(false), [dmReviewing, setDmReviewing] = useState<string | null>(null);
-  const [tab, setTab] = useState("reports"), [reviewing, setReviewing] = useState<string | null>(null), [search, setSearch] = useState("");
+  const [tab, setTab] = useState(memberQuery ? "members" : "reports"), [reviewing, setReviewing] = useState<string | null>(null), [search, setSearch] = useState("");
   const [banning, setBanning] = useState<ModerationMember | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [warning, setWarning] = useState<ModerationMember | null>(null), [warnReason, setWarnReason] = useState("");
   const [appealId, setAppealId] = useState<string | null>(null), [appealReply, setAppealReply] = useState("");
@@ -54,7 +55,12 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   const current = queue.find((q) => q.reportId === reviewing) ?? null, currentAppeal = appeals.find((x) => x.id === appealId) ?? null, openAppeals = appeals.filter((x) => x.status === "open").length;
   const itemLabel = (i: { targetType: string; title: string; excerpt: string }) => (i.targetType === "comment" || i.targetType === "message") ? i.excerpt : i.title;
   const postHref = (postId: string | null) => postId ? `/communities/${slug}/posts/${postId}` : null;
-  const visibleMembers = members.filter((m) => m.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleMembers = members.filter((m) => moreMembers || memberQuery || m.name.toLowerCase().includes(search.trim().toLowerCase()));
+  // A community too big to read at once: one box, and it asks the server.
+  const everyone = (moreMembers || memberQuery) && <div className="space-y-2" data-member-everyone="">
+    <MemberSearch action={`/communities/${slug}/moderation`} query={memberQuery} />
+    {moreMembers && <p className="text-sm text-muted-foreground">{t("membersCut", { count: members.length })}</p>}
+  </div>;
 
   const emptyState = (key: string, icon: LucideIcon) => <EmptyState icon={icon} size="compact" title={t(key as "emptyReports")} />;
   const actionsHeader = { header: t("actions"), srOnlyHeader: true, align: "end", card: "actions" } as const;
@@ -199,8 +205,8 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
           { value: "forum", label: chat("forumSource"), count: held.length }, { value: "chat", label: chat("chatSource"), count: chatHeld.length },
         ] } : undefined} /></TabsContent>
 
-      <TabsContent value="members" className="mt-4"><DataTable label={t("tabs.members")} columns={memberColumns} rows={memberRows} empty={emptyState("emptyMembers", Users)}
-        toolbar={{ search: <InputGroup className="min-h-11 lg:min-h-9"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+      <TabsContent value="members" className="mt-4 space-y-3">{everyone}<DataTable label={t("tabs.members")} columns={memberColumns} rows={memberRows} empty={emptyState("emptyMembers", Users)}
+        toolbar={everyone ? undefined : { search: <InputGroup className="min-h-11 lg:min-h-9"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput id="moderation-search" type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup> }} /></TabsContent>
 
       <TabsContent value="appeals" className="mt-4"><DataTable label={t("tabs.appeals")} columns={appealColumns} rows={appealRows} empty={emptyState("emptyAppeals", Scale)}

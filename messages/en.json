@@ -4495,7 +4495,11 @@
     "savePost": "Save",
     "unsavePost": "Remove from saved",
     "postSaved": "Saved",
-    "postUnsaved": "Removed from saved"
+    "postUnsaved": "Removed from saved",
+    "earlierComments": "Show earlier comments",
+    "moreMembers": "Show more members",
+    "searchEveryone": "Search all members",
+    "membersShown": "{count, plural, one {First # member} other {First # members}}"
   },
   "RichText": {
     "toolbar": "Formatting",
@@ -5208,7 +5212,8 @@
     "reportedWhen": "{reason}, reported {when}",
     "openCount": "Open, {count}",
     "done": "Done",
-    "emptyDone": "Nothing decided yet"
+    "emptyDone": "Nothing decided yet",
+    "membersCut": "{count, plural, one {Showing # member.} other {Showing # members.}} Search all members to find the others."
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
