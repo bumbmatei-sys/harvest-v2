@@ -50,6 +50,8 @@ const steps: Step[] = ["write", "settings"];
 type Fields = { title: string; slug: string; excerpt: string; seoTitle: string; seoDescription: string; coverFileId: string | null; shareFileId: string | null; harvestPage: boolean; kind: "article" | "report"; showProject: boolean };
 const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: post.slug, excerpt: post.excerpt ?? "", seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "", coverFileId: post.coverFileId, shareFileId: post.shareFileId, harvestPage: post.harvestPage, kind: post.kind, showProject: post.showProject });
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
+/** The saved values, except where the person has typed since the save was sent. */
+const keepTyped = (sent: Fields, now: Fields, saved: Fields): Fields => Object.fromEntries((Object.keys(saved) as (keyof Fields)[]).map((key) => [key, now[key] === sent[key] ? saved[key] : now[key]])) as Fields;
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
 /** Slash items that make no sense in an article (pages, templates, @mentions, page outlines). */
 const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc", "linkRelated"];
@@ -66,6 +68,8 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const [publishing, setPublishing] = useState(() => query.get("step") === "publish");
   const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
+  // Counts the changes to the text, so a save knows whether more was typed while it ran.
+  const bodyEdits = useRef(0);
   const extensions = useMemo(() => [blogImageNode(tenantId), blogAlbumNode], [tenantId]);
   const album = useAlbum(tenantId, initial.post.id), albumText = useTranslations("Blog.album");
   const [albumOpen, setAlbumOpen] = useState(false), albumInput = useRef<HTMLInputElement>(null);
@@ -79,11 +83,16 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const autoSlug = !post.slugLocked && /^draft-[a-f0-9]{8}$/.test(fields.slug);
   const slugProblem = slugIssue ?? (autoSlug ? null : blogSlugProblem(fields.slug));
   const currentBody = () => readBody.current?.() ?? body;
+  /** Leaving the write step takes the text off the screen: what was typed is held first, and comes back with it. */
+  function goTo(next: Step) {
+    if (next !== "write" && readBody.current) { setBody(readBody.current()); readBody.current = null; }
+    setStep(next);
+  }
   const [words, setWords] = useState(() => contentStats(initial.post.body).words + blogImageIds(initial.post.body).length);
   const missing = publishProblems({ title: fields.title, slug: autoSlug ? "ok" : fields.slug, body: words > 0 ? { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] } : null }, album.album?.photos.length ?? 0);
 
   function fail(result: { error: string; details?: Record<string, string | number> }) {
-    if (result.details?.reason === "slug_taken") { setSlugIssue("taken"); setStep("settings"); }
+    if (result.details?.reason === "slug_taken") { setSlugIssue("taken"); goTo("settings"); }
     else if (result.details?.reason === "stale") setStale(true);
     setError(result.error);
   }
@@ -100,12 +109,15 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
       if (suggestion.ok) slug = suggestion.data.slug;
       else if (goesOut) { setError(t("addressUnavailable")); return null; }
     }
-    const content = bodyDirty ? currentBody() : undefined;
+    const content = bodyDirty ? currentBody() : undefined, sentEdits = bodyEdits.current, sent = fields;
     const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: post.version, title: fields.title, slug, excerpt: fields.excerpt || null, seoTitle: fields.seoTitle || null,
       seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, showProject: wanted.showProject, ...(content ? { body: content } : {}) } });
     if (!result.ok) { fail(result); return null; }
     const next = fieldsOf(result.data);
-    setPost(result.data); setSaved(next); setFields(next); setBodyDirty(false); setBody(result.data.body);
+    setPost(result.data); setSaved(next);
+    // The answer never replaces what was typed after the request left: it stays on screen and still waits to be saved.
+    setFields((current) => keepTyped(sent, current, next));
+    if (bodyEdits.current === sentEdits) { setBodyDirty(false); setBody(result.data.body); }
     return result.data;
   }
   async function saveOnly() {
@@ -113,7 +125,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     if (await save()) notify.success(t("saved"));
     setBusy(false);
   }
-  function discard() { setFields(saved); setBody(post.body); setBodyDirty(false); setSurfaceKey((k) => k + 1); setError(""); setSlugIssue(null); }
+  function discard() { setFields(saved); setBody(post.body); setBodyDirty(false); readBody.current = null; setSurfaceKey((k) => k + 1); setError(""); setSlugIssue(null); }
 
   const status = <StatusBadge tone={tone[post.status]} label={t(`status.${post.status}`)} dot />;
   const title = fields.title.trim() || t("untitled");
@@ -125,7 +137,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const actions = <>
     <DropdownMenu modal={false}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more", { title: fields.title || t("untitled") })} className="lg:hidden" data-blog-phone-menu=""><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem className={phoneItem} onSelect={() => setStep("settings")}><Settings2 aria-hidden="true" />{t("steps.settings")}</DropdownMenuItem>
+        <DropdownMenuItem className={phoneItem} onSelect={() => goTo("settings")}><Settings2 aria-hidden="true" />{t("steps.settings")}</DropdownMenuItem>
         {kindItem}
         {post.status === "published" && post.harvestPage && <DropdownMenuItem asChild className={phoneItem}><Link href={publicHref} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openArticle")}</Link></DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
@@ -150,7 +162,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     <SearchPreview label={t("searchPreview")} untitled={t("untitled")} title={fields.title} seoTitle={fields.seoTitle} seoDescription={fields.seoDescription} excerpt={fields.excerpt} body={previewBody ?? body} url={url} />
   </div>;
 
-  return <EditorShell headerInShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
+  return <EditorShell headerInShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => goTo(id as Step)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={step === "write" ? undefined : preview}>
     <DraftOrigin tenantId={tenantId} target="article" targetId={post.id} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
@@ -174,7 +186,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
             <span className="min-w-0"><span className="block font-medium">{albumText("showProject")}</span><span className="block truncate text-xs font-normal text-muted-foreground">{album.album.project.name}</span></span>
             <Switch checked={fields.showProject} onCheckedChange={(on) => set({ showProject: on })} /></Label>}
         </div>}
-        onChange={(read) => { readBody.current = read; setBodyDirty(true); setPlaced((read().content ?? []).some((node) => node.type === "blogAlbum")); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template" && kind !== "relationship") setInsertMode(kind); }}
+        onChange={(read) => { readBody.current = read; bodyEdits.current++; setBodyDirty(true); setPlaced((read().content ?? []).some((node) => node.type === "blogAlbum")); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template" && kind !== "relationship") setInsertMode(kind); }}
         mentionSource={async () => []} onOutline={() => {}} onStats={(stats) => setWords(stats.words + (readBody.current ? blogImageIds(readBody.current()).length : 0))} />
       </div>
       {(placed || photoCount > 0) && <aside aria-label={albumText("title")} className="w-80 shrink-0 self-start overflow-y-auto rounded-2xl bg-card p-4 shadow-soft max-lg:hidden lg:max-h-[calc(100dvh-8rem)] xl:w-96" data-album-side>
@@ -187,7 +199,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     <AlbumScreen open={albumOpen} onOpenChange={setAlbumOpen} tenantId={tenantId} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />
     <NamesQuestion open={album.asking !== null} onOpenChange={(open) => { if (!open) void album.answer(false); }} confirm={names("publish")} notYet={names("back")}
       description={albumText("asks", { count: album.asking ?? 0 })} onConfirm={async () => { await album.answer(true); }} />
-    {step !== "write" && <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
+    {step !== "write" && <WizardLayout steps={stepList} current={step} onStepChange={(id) => goTo(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
       {step === "settings" && <>
         <FormSection title={<span className="text-base font-semibold">{t("address")}</span>}>
           <Field data-invalid={slugProblem ? true : undefined}><FieldLabel htmlFor="blog-slug">{t("address")}</FieldLabel>

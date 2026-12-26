@@ -1,5 +1,6 @@
 "use client";
 import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
+import { sharedMessage } from "@/i18n/errors";
 import { ArticleBlockFields } from "@/components/link-in-bio/article-block-fields";
 import { EventBlockFields } from "@/components/link-in-bio/event-block-fields";
 import { PdfBlockFields } from "@/components/link-in-bio/pdf-block-fields";
@@ -302,7 +303,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     setBusy(true); setError(""); setNotice(""); setStale(false);
     if (action === "unpublish") {
       const result = await request<BioOwnerView>(`${endpoint}/publication`, { method: "POST", body: { action, version: latest.current.version } });
-      if (result.ok) { setData(result.data); setNotice(t("unpublishedNotice")); } else fail(result);
+      if (result.ok) { take(result.data); setNotice(t("unpublishedNotice")); } else fail(result);
       setConfirmUnpublish(false); setBusy(false); return;
     }
     let view = await save();
@@ -318,11 +319,23 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     } else if (view) setNotice(t("savedNotice"));
     setBusy(false);
   }
+  /** The page as the server answers it to a change that is not a save. A colleague's newer draft is never taken for ours: with nothing typed here it is
+   * shown; with something typed, ours stays on the old version, so saving asks for a reload instead of writing over theirs. */
+  function take(view: BioOwnerView) {
+    const before = latest.current;
+    if (JSON.stringify(view.draft) === JSON.stringify(before.draft) && view.handle === before.handle) { latest.current = view; setData(view); return; }
+    if (same(typed.current, stored.current)) {
+      const next = { handle: view.handle, definition: followSettings(view.draft, settings) };
+      latest.current = view; stored.current = next; setData(view); setSaved(next); setFields(next); return;
+    }
+    const held = { ...view, version: before.version, draft: before.draft };
+    latest.current = held; setData(held); setStale(true); setError(sharedMessage("Errors.thisRecordChangedReloadAndTryAgain"));
+  }
   // Public or Unlisted applies at once, also to the published page; it is not part of the draft.
   async function setVisibility(visibility: BioOwnerView["visibility"]) {
     setBusy(true); setError(""); setNotice(""); setStale(false);
     const result = await request<BioOwnerView>(`${endpoint}/visibility`, { method: "PUT", body: { visibility } });
-    if (result.ok) setData(result.data); else fail(result);
+    if (result.ok) take(result.data); else fail(result);
     setBusy(false);
   }
   const photoChanged = ({ coverFileId, version }: CoverChange) => { setNotice(""); setData((previous) => ({ ...previous, photoFileId: coverFileId, version })); };

@@ -102,6 +102,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   const titleField = useCallback((node: HTMLTextAreaElement | null) => { titleInput.current = node; growTitle(node); }, [growTitle]);
 
   const surface = useRef<SurfaceHandle | null>(null);
+  // Reads the text as last typed. Going Back removes the editor before the last save runs, and this still reads it.
+  const lastRead = useRef<(() => DocContent) | null>(null);
   const [insertMode, setInsertMode] = useState<InsertMode | null>(null), [templatesTick, setTemplatesTick] = useState(0), [outline, setOutline] = useState<Heading[]>([]), [stats, setStats] = useState<SurfaceStats>({ words: 0, characters: 0, readingMinutes: 0 });
   // Writes sent and still waiting for their answer (see the page-exit save below). A write asks for keepalive, so leaving the page does not
   // cancel it; request() uses it only while the body fits the page's keepalive budget (lib/keepalive), else it is a normal request.
@@ -119,7 +121,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   const fieldsToSave = useCallback((fallbackContent?: DocContent) => pendingPageFields({
     edits: edits.current, savedEdits: savedEdits.current, title: titleRef.current, savedTitle: savedTitle.current,
     subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: pendingStyle.current, icon: pendingIcon.current,
-    getContent: () => surface.current?.getContent() ?? fallbackContent,
+    getContent: () => surface.current?.getContent() ?? lastRead.current?.() ?? fallbackContent,
   }), []);
 
   async function persist(): Promise<AutosaveResult> {
@@ -146,7 +148,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   }
   const { schedule, flush, serialize } = useAutosave(persist, AUTOSAVE_MS, editable && save !== "conflict");
   const markChanged = useCallback(() => { if (!conflict.current) { setSave("unsaved"); schedule(); } }, [schedule]);
-  const onChange = useCallback(() => { edits.current++; markChanged(); }, [markChanged]);
+  const onChange = useCallback((read: () => DocContent) => { lastRead.current = read; edits.current++; markChanged(); }, [markChanged]);
 
   // A hidden tab uses the normal versioned save. On page exit, keepalive lets the last write finish.
   useEffect(() => {

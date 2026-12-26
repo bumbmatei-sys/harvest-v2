@@ -21070,5 +21070,12 @@
     "position": "{position} of {count}",
     "previous": "Previous photo",
     "next": "Next photo"
+  },
+  "SignInAgain": {
+    "title": "Sign in again to save",
+    "stays": "What you wrote stays on this page. Sign in, then come back here.",
+    "otherAccount": "Sign in with the same account as before.",
+    "signIn": "Sign in",
+    "notNow": "Not now"
   }
 }
