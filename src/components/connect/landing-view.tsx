@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PersonalizedCards } from "./personalized-cards";
+import { MinistryHost } from "@/components/public-ministry/ministry-host";
 import { ArrowRight, BookOpen, MessageCircle, UserRound, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,12 +22,14 @@ export function LandingContent({ landing, responseHref, invitationAvailable=fals
   const definition = landing.source === "campaign-link" ? landing.definition : undefined;
   const title = landing.source === "campaign-link" ? landing.title : null;
   const community = landing.source === "campaign-link" ? landing.community : undefined;
+  const ministry = landing.source === "campaign-link" ? landing.ministry : undefined;
   const choices = ([{ key: "connection", Icon: MessageCircle }, { key: "account", Icon: UserRound }] as const)
     .map((choice) => ({ ...choice, works: Boolean(responseHref) && (choice.key === "connection" || invitationAvailable) }))
     .filter((choice) => choice.works || preview);
   return <div className="@container">
     <div className="mb-10 max-w-2xl space-y-5 sm:mb-14">
       {landing.source === "starter-preview" && <Badge variant="secondary">{t("preview")}</Badge>}
+      {ministry && <MinistryHost {...ministry} />}
       {title && <p className="break-words text-base font-medium text-muted-foreground">{title}</p>}
       <h1 className="whitespace-pre-wrap [overflow-wrap:anywhere] text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{definition?.heading || t("welcome")}</h1>
       <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-lg leading-relaxed text-muted-foreground">{definition?.message || t("welcomeBody")}</p>
