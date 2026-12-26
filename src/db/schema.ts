@@ -6763,7 +6763,7 @@ export const ministryClosings = pgTable("ministry_closings", {
   closedBy: text("closed_by").references(() => users.id, { onDelete: "set null" }),
 });
 
-/** The virus check of one uploaded object (0391). Reached only through the file_scan_* functions: the app and worker have no table grants. */
+/** The virus check of one uploaded object (0400). Reached only through the file_scan_* functions: the app and worker have no table grants. */
 export const fileScans = pgTable("file_scans", {
   id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   tableName: text("table_name").notNull(), fileId: uuid("file_id").notNull(), objectKey: text("object_key").notNull(), checksum: text("checksum").notNull(),

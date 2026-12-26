@@ -49,7 +49,7 @@ async function servingFeed(db: Database, userId: string, read: string[] | "all" 
     unread: !item.readAt, href: "/account/serving", tenantId: item.tenantId }));
 }
 
-/** An upload of theirs that the virus check blocked, or could not check in time (0391). Their own only; no mail. */
+/** An upload of theirs that the virus check blocked, or could not check in time (0400). Their own only; no mail. */
 async function fileFeed(db: Database, userId: string): Promise<(FeedItem & { tenantId: string })[]> {
   if (!fileScanOn()) return [];
   const { rows } = await withUser(db, userId, (tx) => tx.execute<{ id: string; tenant_id: string; table_name: string; name: string; state: string; decided_at: string; read_at: string | null }>(sql`select * from public.file_scan_notices()`));

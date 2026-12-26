@@ -11249,7 +11249,8 @@
       "ownerOnly": "Only the owner can change this.",
       "on": "Counting link clicks",
       "off": "Not counting link clicks"
-    }
+    },
+    "mailingChanged": "Someone else saved this address: {address}. Save again to replace it with yours."
   },
   "NewsletterAnalytics": {
     "pageTitle": "Analytics",
@@ -12565,7 +12566,13 @@
       "undo": "Undo",
       "redo": "Redo",
       "stepList": "Steps",
-      "details": "Details"
+      "details": "Details",
+      "leave": {
+        "title": "Leave this automation?",
+        "body": "Your latest changes have not been saved yet.",
+        "stay": "Stay",
+        "leave": "Leave"
+      }
     },
     "activity": {
       "title": "People in this automation",
