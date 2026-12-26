@@ -1,6 +1,8 @@
 import { createHmac, hkdfSync } from "node:crypto";
 
 export const otpPolicy = { digits: 6, expiresIn: 600, attempts: 5, cooldownSeconds: 60, codesPerHour: 5, codesPerDay: 20 } as const;
+/** How long the code that confirms a new sign-in address works. */
+export const emailChangeCodeMinutes = 10;
 
 export type SignInLimits = { sendPerMinute: number; sendPerHour: number | null; checkPerMinute: number; requestsPerMinute: number; mailsPerDay: number | null };
 
