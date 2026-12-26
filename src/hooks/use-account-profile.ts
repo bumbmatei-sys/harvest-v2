@@ -1,5 +1,5 @@
 "use client";
-import { heldFetch } from "@/lib/session-held";
+import { heldFetch, pageHeaders } from "@/lib/session-held";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
@@ -30,7 +30,7 @@ export function useAccountProfile() {
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch("/api/account/profile", { cache: "no-store", signal: controller.signal });
+        const response = await fetch("/api/account/profile", { cache: "no-store", headers: pageHeaders(), signal: controller.signal });
         if (controller.signal.aborted) return;
         if (!response.ok) { setState({ status: "error" }); return; }
         const profile = await response.json() as AccountProfile;

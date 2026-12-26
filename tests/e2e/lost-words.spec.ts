@@ -370,3 +370,34 @@ test("A13: a screen that sends its own requests keeps the words and offers Sign 
   await expect(window_(page)).toBeHidden();
   await expect.poll(async () => { const response = await page.request.get("/api/account/profile"); return response.ok() ? JSON.stringify(await response.json()) : ""; }).toContain("Written on a screen of its own");
 });
+
+test("A4: a profile or a new note written on one person's page never lands in another's account", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  await ministry(page);
+  const elsewhere = await browser.newContext({ baseURL: origin });
+  const second = await elsewhere.newPage();
+  await signIn(second);
+  const theirs = async (url: string) => JSON.stringify(await (await second.request.get(url)).json());
+  const takeOver = async () => { await page.context().clearCookies(); await page.context().addCookies(await elsewhere.cookies()); };
+  const mine = await page.context().cookies();
+  await page.goto("/account/profile", { timeout: 180_000 });
+  const name = page.locator("#account-name");
+  await expect(name).toBeEnabled({ timeout: 180_000 });
+  await takeOver();
+  await name.fill("Name typed by the first person");
+  await name.blur();
+  await expect(line(page)).toBeVisible();
+  expect(await theirs("/api/account/profile")).not.toContain("Name typed by the first person");
+  await page.context().clearCookies();
+  await page.context().addCookies(mine);
+  await page.goto("/account/notes/new", { timeout: 180_000 });
+  const note = page.locator("[data-note-editor] textarea").first();
+  await expect(note).toBeEditable({ timeout: 180_000 });
+  await takeOver();
+  await note.fill("Note typed by the first person");
+  await expect(line(page)).toBeVisible();
+  await page.waitForTimeout(3_000);
+  expect(await theirs("/api/account/notes")).not.toContain("Note typed by the first person");
+  await expect(note).toHaveValue("Note typed by the first person");
+  await elsewhere.close();
+});
