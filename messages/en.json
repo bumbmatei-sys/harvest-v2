@@ -21470,5 +21470,12 @@
     "position": "{position} of {count}",
     "previous": "Previous photo",
     "next": "Next photo"
+  },
+  "SaveClash": {
+    "line": "Someone else saved this first.",
+    "device": "Changed on another device.",
+    "mine": "Keep mine",
+    "theirs": "Use theirs",
+    "empty": "empty"
   }
 }
