@@ -1,0 +1,49 @@
+name: WebKit (by hand)
+# Safari's engine, which the development containers cannot install. Started by hand (Actions → WebKit → Run workflow), never on a pull request,
+# not a required check, no secrets, nothing deployed or sent. The branch trigger is for the branch that introduces it: a by-hand workflow can only
+# be started once it is on the default branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/u01-webkit]
+permissions:
+  contents: read
+concurrency:
+  group: webkit-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  NODE_OPTIONS: --max-old-space-size=6144
+jobs:
+  webkit:
+    name: ${{ matrix.project }} ${{ matrix.shard }}/2
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [iphone, safari]
+        shard: [1, 2]
+    env:
+      E2E_SERVER: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit || (sleep 30 && npx playwright install --with-deps webkit)
+      - run: npx playwright test -c playwright.webkit.config.ts --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2 --trace off --reporter=list,html
+        env:
+          FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: webkit-failures-${{ matrix.project }}-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
