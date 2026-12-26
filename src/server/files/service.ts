@@ -34,7 +34,7 @@ function requireWriter(role: string) {
  * read those rows, but the catalogue refuses them).
  */
 export function listFiles(db: Database, userId: string, workspaceHint: string, { catalog = false, name, limit = 5 }: { catalog?: boolean; name?: string; limit?: number } = {}) {
-  return withTenant(db, userId, z.uuid().parse(workspaceHint), "workspace:read", async (tx, tenantId, _role, access) => {
+  return withTenant(db, userId, z.uuid().parse(workspaceHint), "workspace:read", async (tx, tenantId, role, access) => {
     // Founder decision (11 Dec): file metadata needs Files access. A collaborator or guest without it receives the neutral 404; owners, admins,
     // members and viewers keep their original access. The catalog picker list is also open to catalog managers, who attach files to items.
     if (!hasFilesRight(access) && !(catalog && can(access, "catalog:manage"))) throw new AccessError(404, message("Errors.fileNotFound"));
