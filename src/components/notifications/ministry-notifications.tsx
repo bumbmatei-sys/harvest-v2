@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { AlarmClock, AtSign, Building2, CalendarDays, Clock, Ellipsis, FileText, Gift, ListChecks, Radio, Send, Share2, UserCheck, UserX } from "lucide-react";
 import { useTaskNotifications } from "@/hooks/use-task-notifications";
 import type { DockApp } from "@/components/phone-nav/app-dock";
@@ -29,7 +29,7 @@ function look(item: FeedItem): { icon: DockApp["icon"]; tone: DockApp["tone"] } 
  * button. `useMinistryBell` reads the list once per header for the dot.
  */
 export function useMinistryBell(tenantId: string, open: boolean, onOpenChange: (open: boolean) => void) {
-  const t = useTranslations("Notifications"), tasks = useTranslations("Tasks");
+  const t = useTranslations("Notifications"), tasks = useTranslations("Tasks"), format = useFormatter();
   const pathname = usePathname();
   const feed = useMinistryFeed(tenantId, pathname);
   const reminders = useTaskNotifications(tenantId, pathname);
@@ -38,7 +38,9 @@ export function useMinistryBell(tenantId: string, open: boolean, onOpenChange: (
   const rows: NotificationRow[] | null = feed.items && feed.items.map((item) => ({
     id: `${item.source}-${item.id}`, createdAt: item.createdAt, unread: item.unread, href: item.href, onOpen: () => feed.read(item), ...look(item), givingDue: item.source === "giving" ? item.subject ?? undefined : undefined,
     title: item.source === "giving" || item.source === "plan" ? t(`titles.${item.source}`) : item.subject ?? t(`titles.${item.source as "ownership" | "social" | "referral" | "roster"}`),
-    detail: t(`kinds.${item.automatic ? "task_made" : item.kind}`, { actor: actor(item), date: item.subject ?? "" }),
+    detail: t(`kinds.${item.automatic ? "task_made" : item.kind}`, { actor: actor(item),
+      // The Free plan's notices carry a plain day; it reads as "Dec 26".
+      date: item.source === "plan" && item.subject ? format.dateTime(new Date(item.subject), { month: "short", day: "numeric", timeZone: "UTC" }) : item.subject ?? "" }),
   }));
   const [settings, setSettings] = useState(false);
   const tools = <Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("settings")} onClick={() => setSettings(true)} data-notification-settings=""><Ellipsis aria-hidden="true" className="size-5" /></Button>;

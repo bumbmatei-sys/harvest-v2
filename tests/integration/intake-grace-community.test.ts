@@ -48,7 +48,7 @@ it("tells the owner in the app, not an admin, and marks the notice read", async 
   const plan = async (user: string) => (await ministryFeed(f.db, user, tenant)).items.filter((item) => item.source === "plan");
   expect(await plan(admin)).toEqual([]);
   const [notice] = await plan(owner);
-  expect(notice).toMatchObject({ kind: "intake_started", unread: true, href: `/workspaces/${tenant}?settings=plan` });
+  expect(notice).toMatchObject({ kind: "intake_started", unread: true, href: `/workspaces/${tenant}/home?settings=plan` });
   await readMinistryFeed(f.db, owner, tenant, { source: "plan", id: notice.id });
   expect((await plan(owner))[0].unread).toBe(false);
 });

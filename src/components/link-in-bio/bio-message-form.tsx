@@ -58,7 +58,8 @@ export function BioMessageForm({ handle, title, notice, inert = false, paused = 
   }
   const set = (key: keyof typeof fields) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setState("idle"); setFields((previous) => ({ ...previous, [key]: event.target.value })); };
 
-  if (closed) return <div role="status" className="rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-message-closed><p className="text-sm font-medium">{closedCopy("pausedTitle")}</p></div>;
+  if (closed) return <div role="status" className="rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-message-closed>
+    <h2 className="text-base font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{closedCopy("pausedTitle")}</p></div>;
   if (state === "sent") return <div role="status" className="space-y-3 rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-message-sent>
     <p className="text-sm font-medium">{t("messageSent")}</p>
     <Button type="button" variant="secondary" className="h-12 w-full rounded-full" onClick={() => setState("idle")}>{t("messageAnother")}</Button>
