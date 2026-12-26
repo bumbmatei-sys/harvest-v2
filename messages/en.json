@@ -16154,14 +16154,14 @@
       "choose": "Choose photos",
       "fromTeam": "{count} from the team",
       "open": "Photos from the team ({count})",
-      "show": "{count, plural, =0 {Show no team photos} one {Show # photo} other {Show # photos}}",
+      "show": "{count, plural, one {Show # photo} other {Show # photos}}",
       "by": "Photo {position} from {name}",
       "count": "{count, plural, =0 {No photos yet} one {# photo} other {# photos}}",
       "line": "{name} · {photos}",
       "moreFor": "More for photo {position} from {name}",
       "removeAny": "Remove",
       "removeQuestion": "Remove this photo?",
-      "removeConsequence": "It leaves the report too.",
+      "removeConsequence": "It also leaves the published report.",
       "cancel": "Cancel",
       "ended": "This trip has ended. You can still see and remove your photos."
     }

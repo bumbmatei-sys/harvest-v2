@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Trash2 } from "lucide-react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ResponsivePanel } from "@/components/responsive-panel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { encodeTeamPhoto } from "@/lib/team-picture";
 export function TripAlbum({ ministryId, campaignId, initial }: { ministryId: string; campaignId: string; initial: TeamAlbum }) {
   const t = useTranslations("Blog.team"), request = useRequest();
   const api = `/api/trips/${ministryId}/${campaignId}/photos`;
-  const [photos, setPhotos] = useState(initial.photos), [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(""), [error, setError] = useState("");
+  const [photos, setPhotos] = useState(initial.photos), [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(""), [error, setError] = useState(""), [removing, setRemoving] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   /** One photo, re-made on the device without its place or time, and small (about half a megabyte). */
   async function send(file: File): Promise<string> {
@@ -37,12 +38,14 @@ export function TripAlbum({ ministryId, campaignId, initial }: { ministryId: str
     }
     setBusy("");
   }
-  async function remove(id: string) {
-    setError("");
+  async function remove() {
+    const id = removing;
+    if (!id) return undefined;
     const result = await request(`${api}/${id}`, { method: "DELETE" });
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) return result.error;
     setPhotos((list) => list.filter((photo) => photo.id !== id));
     setOpen(null);
+    return undefined;
   }
   const position = photos.findIndex((photo) => photo.id === open) + 1;
   return <div className="flex flex-1 flex-col gap-3" data-trip-album="">
@@ -58,12 +61,13 @@ export function TripAlbum({ ministryId, campaignId, initial }: { ministryId: str
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-label={t("add")} data-trip-input=""
       onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; if (files.length) void add(files); }} />
-    {initial.canAdd && <div className="sticky bottom-20 mt-auto pt-4 lg:bottom-4"><Button type="button" className="h-12 w-full rounded-full" disabled={Boolean(busy)} onClick={() => input.current?.click()}>
+    {initial.canAdd && <div className="sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] mt-auto pt-4 lg:bottom-4"><Button type="button" className="h-12 w-full rounded-full" disabled={Boolean(busy)} onClick={() => input.current?.click()}>
       {busy ? <><Spinner decorative size="sm" />{busy}</> : <><Plus aria-hidden="true" />{t("add")}</>}</Button></div>}
     <p role="status" className="sr-only">{busy}</p>
     <ResponsivePanel fit open={open !== null} onOpenChange={(next) => { if (!next) setOpen(null); }} title={t("photo", { position })} name="data-trip-photo-panel">
       {open && <div className="space-y-3 px-1"><img src={`${api}/${open}`} alt={t("photo", { position })} className="max-h-[55dvh] w-full rounded-2xl object-contain" />
-        <Button type="button" variant="ghost" className="min-h-11 w-full text-destructive" onClick={() => void remove(open)}><Trash2 aria-hidden="true" />{t("remove")}</Button></div>}
+        <Button type="button" variant="ghost" className="min-h-11 w-full text-destructive" onClick={() => setRemoving(open)}><Trash2 aria-hidden="true" />{t("remove")}</Button></div>}
     </ResponsivePanel>
+    <ConfirmDialog centered open={removing !== null} onOpenChange={(next) => { if (!next) setRemoving(null); }} title={t("removeQuestion")} description={t("removeConsequence")} cancelLabel={t("cancel")} confirmLabel={t("removeAny")} onConfirm={remove} />
   </div>;
 }

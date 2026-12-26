@@ -52,7 +52,7 @@ export function TeamChooser({ tenantId, postId, state }: { tenantId: string; pos
   return <>
     <Button type="button" variant="secondary" className="h-12 w-full rounded-full" onClick={() => void show()} data-team-choose=""><Users aria-hidden="true" />{t("open", { count: choices.length })}</Button>
     <ResponsivePanel open={open} onOpenChange={setOpen} title={t("choose")} name="data-team-panel" wide
-      footer={<Button type="button" className="h-12 w-full rounded-full" disabled={busy} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{t("show", { count: picked.length })}</Button>} plainFooter>
+      footer={<Button type="button" variant={picked.length ? "default" : "secondary"} className="h-12 w-full rounded-full" disabled={busy || !picked.length} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{picked.length ? t("show", { count: picked.length }) : t("choose")}</Button>} plainFooter>
       <p className="mb-2 text-center text-sm text-muted-foreground">{t("fromTeam", { count: choices.length })}</p>
       {error && <Alert variant="destructive" role="alert" className="mb-2"><AlertDescription>{error}</AlertDescription></Alert>}
       <ul className="m-0 grid list-none grid-cols-3 gap-2 p-1 lg:grid-cols-7">{choices.map((choice, index) => { const on = picked.includes(choice.id); return <li key={choice.id} className="relative aspect-square min-w-0">
@@ -67,7 +67,7 @@ export function TeamChooser({ tenantId, postId, state }: { tenantId: string; pos
           <DropdownMenuContent align="start"><DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => setRemoving(choice.id)}><Trash2 aria-hidden="true" />{t("removeAny")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
       </li>; })}</ul>
     </ResponsivePanel>
-    <ConfirmDialog open={removing !== null} onOpenChange={(next) => { if (!next) setRemoving(null); }} title={t("removeQuestion")} description={t("removeConsequence")} cancelLabel={t("cancel")} confirmLabel={t("removeAny")} onConfirm={remove} />
+    <ConfirmDialog centered open={removing !== null} onOpenChange={(next) => { if (!next) setRemoving(null); }} title={t("removeQuestion")} description={t("removeConsequence")} cancelLabel={t("cancel")} confirmLabel={t("removeAny")} onConfirm={remove} />
     <NamesQuestion open={asks} onOpenChange={(next) => { if (!next) setAsks(false); }} confirm={names("publish")} notYet={names("back")} description={t("show", { count: picked.length })} onConfirm={async () => { await save(true); }} />
   </>;
 }
