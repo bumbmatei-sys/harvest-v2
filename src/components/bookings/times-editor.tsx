@@ -22,7 +22,7 @@ const settingsOf = (me: BookingOverview["me"]): MemberSettings => ({ offered: me
   videoProvider: me.videoProvider, videoLink: me.videoLink, waitingRoomSeen: me.waitingRoomSeen });
 const label = "px-1 text-sm font-medium text-muted-foreground";
 
-export function TimesEditor({ tenantId, overview, onChanged, heading }: { tenantId: string; overview: BookingOverview; onChanged: (next: BookingOverview) => void; /** A title on the zone's line, the zone then at the end (computer). */ heading?: ReactNode }) {
+export function TimesEditor({ tenantId, overview, onChanged, heading, zones }: { /** Made on the server: a browser's own list differs from it, and the two renders must match. */ zones: string[]; tenantId: string; overview: BookingOverview; onChanged: (next: BookingOverview) => void; /** A title on the zone's line, the zone then at the end (computer). */ heading?: ReactNode }) {
   const t = useTranslations("Booking.times"), request = useRequest(), format = useFormatter(), base = `/api/workspaces/${tenantId}/booking`;
   const [editing, setEditing] = useState<number | null>(null), [ranges, setRanges] = useState<{ from: string; to: string }[]>([]);
   const [adding, setAdding] = useState(false), [off, setOff] = useState({ from: "", to: "", label: "" }), [busy, setBusy] = useState(false), [shown, setShown] = useState<DaysOff | null>(null);
@@ -56,7 +56,6 @@ export function TimesEditor({ tenantId, overview, onChanged, heading }: { tenant
     onChanged({ ...overview, daysOff: overview.daysOff.filter((row) => row.id !== id) });
     setShown(null);
   };
-  const zones = Intl.supportedValuesOf("timeZone");
   const toggle = (icon: typeof Ban, tone: "blue" | "green", id: string, title: string, line: string | undefined, checked: boolean, change: (on: boolean) => void) =>
     <li className={rowLine}><div className={rowBody}><Tile icon={icon} tone={tone} /><label htmlFor={id} className="min-w-0 flex-1"><Lines title={title} line={line} /></label><Switch id={id} checked={checked} disabled={busy} onCheckedChange={change} /></div></li>;
   return <div className="space-y-5" data-booking-times="">
