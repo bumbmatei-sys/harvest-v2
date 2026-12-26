@@ -201,3 +201,16 @@ it("chooses a member's own questions before it takes the newest ones", async () 
   } finally { await ctx.f.admin.query("alter table followup_offers enable trigger user"); }
   expect((await listWaiting(db(), "d-member", ctx.tenantA)).filter((row) => row.kind === "question").map((row) => row.about)).toContain("Buried Fellowship");
 });
+
+it("asks nothing while the ministry is closing, and the question is back when it is kept", async () => {
+  const c = await claimed("offer-person-closing"), group = await community("Closing Fellowship");
+  const made = await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  await ctx.f.admin.query("insert into ministry_closings (tenant_id) values ($1)", [ctx.tenantA]);
+  try {
+    expect(await myMinistryQuestions(db(), "offer-person-closing")).toEqual([]);
+    expect(await status(answerMinistryQuestion(db(), "offer-person-closing", { id: made.id, yes: true }))).toBe(404);
+  } finally {
+    await ctx.f.admin.query("delete from ministry_closings where tenant_id = $1", [ctx.tenantA]);
+  }
+  expect(await myMinistryQuestions(db(), "offer-person-closing")).toHaveLength(1);
+});

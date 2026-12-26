@@ -6,10 +6,11 @@ import { auditLogs, givingReceiptNumbers, givingReceiptSettings, ministryLocatio
 import { uuidInput } from "../lib/contact-input";
 import { loadLiveContact } from "./contacts";
 import { giftForReceipt, givingSummary, personGivingEntries, requireGivingContactAccess, type GivingEntry } from "./giving-history";
+import { mergeSave } from "./changed-meanwhile";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
-const settingsInput = z.object({ footer: z.string().trim().max(1000) }).strict();
+const settingsInput = z.object({ footer: z.string().trim().max(1000), was: z.string().max(1000).optional() }).strict();
 export const statementYear = z.coerce.number().int().min(1900).max(9998);
 
 export function readReceiptFooter(db: Database, user: string, workspace: string) {
@@ -21,10 +22,12 @@ export function readReceiptFooter(db: Database, user: string, workspace: string)
 }
 
 export function saveReceiptFooter(db: Database, user: string, workspace: string, data: unknown) {
-  const { footer } = settingsInput.parse(data);
+  const input = settingsInput.parse(data);
   return withTenant(db, user, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
-    await tx.insert(givingReceiptSettings).values({ tenantId, footer })
-      .onConflictDoUpdate({ target: givingReceiptSettings.tenantId, set: { footer } });
+    await tx.insert(givingReceiptSettings).values({ tenantId }).onConflictDoNothing();
+    const [stored] = await tx.select({ footer: givingReceiptSettings.footer }).from(givingReceiptSettings).where(eq(givingReceiptSettings.tenantId, tenantId)).for("update");
+    const { footer } = mergeSave<{ footer: string }>(input.was === undefined ? undefined : { footer: input.was }, { footer: input.footer }, stored);
+    await tx.update(givingReceiptSettings).set({ footer }).where(eq(givingReceiptSettings.tenantId, tenantId));
     return { footer };
   });
 }

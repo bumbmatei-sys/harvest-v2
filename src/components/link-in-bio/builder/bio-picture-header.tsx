@@ -38,7 +38,7 @@ export function BioPictureHeader({ tenantId, endpoint, version, cover, photo, sh
         await new Promise((resolve) => setTimeout(resolve, 2000));
         done = await confirmEventCover(`${endpoint}/${kind}`, done.fileId);
       }
-      if (!done.ok) return problems(done.problem, { mb: coverMaxMb });
+      if (!done.ok) return done.message ?? problems(done.problem, { mb: coverMaxMb });
       if (done.state === "scanning") return problems("scan");
       return await set(kind, done.fileId);
     } finally { onBusyChange(false); }

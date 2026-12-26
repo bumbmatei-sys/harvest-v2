@@ -19,7 +19,7 @@ type Status =
   | { kind: "idle" }
   | { kind: "busy"; phase: CoverPhase; progress: number }
   | { kind: "scanning"; fileId: string }
-  | { kind: "error"; problem: CoverProblem; retry: "upload" | "confirm" | "none"; fileId?: string };
+  | { kind: "error"; problem: CoverProblem; retry: "upload" | "confirm" | "none"; fileId?: string; message?: string };
 
 /**
  * The cover image control of the event form: choose or drop an image, upload it with progress, wait for the server's check, then make it
@@ -45,7 +45,7 @@ export function EventCoverPicker({ endpoint, saved, coverFileId, version, url, o
   useEffect(() => () => abort.current?.abort(), []);
 
   async function choose(result: CoverUploadResult) {
-    if (!result.ok) { setStatus({ kind: "error", problem: result.problem, fileId: result.fileId, retry: result.problem === "interrupted" || result.problem === "failed" ? (result.fileId ? "confirm" : "upload") : "none" }); return; }
+    if (!result.ok) { setStatus({ kind: "error", problem: result.problem, fileId: result.fileId, message: result.message, retry: !result.message && (result.problem === "interrupted" || result.problem === "failed") ? (result.fileId ? "confirm" : "upload") : "none" }); return; }
     if (result.state === "scanning") { setStatus({ kind: "scanning", fileId: result.fileId }); return; }
     const set = await request<CoverChange>(`${endpoint}/cover`, { method: "PUT", body: { fileId: result.fileId, version } });
     if (!set.ok) { setStatus({ kind: "error", problem: statusProblem(set.status), retry: "none" }); return; }
@@ -129,7 +129,7 @@ export function EventCoverPicker({ endpoint, saved, coverFileId, version, url, o
       </div>}
 
       {status.kind === "error" && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive" role="alert" data-testid="cover-error">
-        <span className="flex items-center gap-1.5"><AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />{t(`problems.${status.problem}`, { mb: coverMaxMb })}</span>
+        <span className="flex items-center gap-1.5"><AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />{status.message ?? t(`problems.${status.problem}`, { mb: coverMaxMb })}</span>
         <span className="flex flex-wrap gap-2">
           {status.problem === "stale" && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}
           {status.retry !== "none" && <Button type="button" variant="outline" className="min-h-11"

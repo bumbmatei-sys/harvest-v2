@@ -39,7 +39,7 @@ const phoneSorts = [["due", "asc"], ["priority", "desc"], ["created", "desc"], [
 export function TaskMoreSheet({ query, members, currentUserId, title, listsHref, onEditList, round }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string; title: string; listsHref: string; /** Set while one list's tasks are shown. */ onEditList?: () => void; /** In the page header beside Back. */ round?: boolean }) {
   const t = useTranslations("Tasks");
   const { navigate } = useTaskNavigate(query);
-  const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
+  const filtered = query.assignee !== "any" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   const sorts = phoneSorts.map(([key, direction]) => {
     const sort = direction === "desc" ? `-${key}` : key;
     return { id: `sort-${key}`, label: t(`sorts.${key}.${direction}`), icon: ArrowDownUp, checked: query.sort === sort, onSelect: () => navigate({ sort }) };
@@ -51,7 +51,7 @@ export function TaskMoreSheet({ query, members, currentUserId, title, listsHref,
         <NativeSelectOption value="me">{t("assignedToMe")}</NativeSelectOption><NativeSelectOption value="any">{t("anyone")}</NativeSelectOption><NativeSelectOption value="none">{t("unassigned")}</NativeSelectOption>
         {members.filter((member) => member.id !== currentUserId).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}
       </NativeSelect>
-      {filtered && <PhoneSheetClose asChild><Button type="button" variant="outline" className="min-h-11" onClick={() => navigate({ assignee: "me", status: "open", due: "", related: "", q: "" })}>{t("resetFilters")}</Button></PhoneSheetClose>}
+      {filtered && <PhoneSheetClose asChild><Button type="button" variant="outline" className="min-h-11" onClick={() => navigate({ assignee: "any", status: "open", due: "", related: "", q: "" })}>{t("resetFilters")}</Button></PhoneSheetClose>}
     </div>
   </PhoneMoreSheet>;
 }
@@ -65,16 +65,16 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
   const organizations = useOrganizationsOn(), pipelines = usePipelinesOn();
   const [text, setText] = useState(query.q), [seen, setSeen] = useState(query.q);
   if (query.q !== seen) { setSeen(query.q); setText(query.q); }
-  const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
+  const filtered = query.assignee !== "any" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   const [sortKey, descending] = [query.sort.replace(/^-/, ""), query.sort.startsWith("-")];
   // Phone list (prototype, founder 3 Dec 2026): Today, Upcoming, All and Completed chips with a round filter button (assignee, reset), under the
   // search (the page's PhoneListHead, founder 5 Dec 2026); the status, due, link and sort selects stay on wider screens.
-  const chip = query.status === "done" ? "done" : query.due === "today" ? "today" : query.due === "overdue" ? "overdue" : query.due === "upcoming" ? "upcoming" : query.due === "" && query.status === "open" ? "all" : "";
+  const chip = query.status === "done" ? "done" : query.due === "today" ? "today" : query.due === "overdue" ? "overdue" : query.due === "upcoming" ? "upcoming" : query.due === "" && query.status === "open" ? (query.assignee === "any" ? "all" : query.assignee === "me" || query.assignee === currentUserId ? "mine" : "") : "";
   const assigneeSelect = <NativeSelect aria-label={t("filterAssignee")} value={query.assignee === currentUserId ? "me" : query.assignee} onChange={(event) => navigate({ assignee: event.target.value })} className={wideSelect}>
       <NativeSelectOption value="me">{t("assignedToMe")}</NativeSelectOption><NativeSelectOption value="any">{t("anyone")}</NativeSelectOption><NativeSelectOption value="none">{t("unassigned")}</NativeSelectOption>
       {members.filter((member) => member.id !== currentUserId).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}
     </NativeSelect>;
-  const reset = () => { setText(""); navigate({ assignee: "me", status: "open", due: "", related: "", q: "" }); };
+  const reset = () => { setText(""); navigate({ assignee: "any", status: "open", due: "", related: "", q: "" }); };
   const quickCards = counts ? ([["today", ListChecks, "violet", { status: "open", due: "today" }], ["overdue", Bell, "rose", { status: "open", due: "overdue" }], ["upcoming", Calendar, "orange", { status: "open", due: "upcoming" }], ["done", Check, "green", { status: "done", due: "" }]] as const)
         .map(([id, icon, tone, next]) => ({ id, label: t(`phoneChip.${id}`), count: counts[id], icon, tone, href: `${pathname}?${taskQueryParams({ ...query, page: 1, ...next }).toString()}` })) : [];
   return <div {...phoneListFlat} className="flex flex-wrap items-center gap-2" aria-busy={pending} data-density="compact">
@@ -84,7 +84,7 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
     {counts && <PhoneQuickCards className="hidden w-full [[data-unified-phone]_&]:grid" columns={2} large hero data-phone-quick="" attribute="data-task-quick-card"
       cards={quickCards} />}
     <ChipRow label={t("phoneChips")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={([
-      ["all", { status: "open", due: "" }], ["today", { status: "open", due: "today" }], ["overdue", { status: "open", due: "overdue" }], ["upcoming", { status: "open", due: "upcoming" }], ["done", { status: "done", due: "" }],
+      ["all", { assignee: "any", status: "open", due: "" }], ["mine", { assignee: "me", status: "open", due: "" }], ["today", { status: "open", due: "today" }], ["overdue", { status: "open", due: "overdue" }], ["upcoming", { status: "open", due: "upcoming" }], ["done", { status: "done", due: "" }],
     ] as const).map(([id, next]) => ({ id, label: t(`phoneChip.${id}`), active: chip === id, onSelect: () => navigate(next) }))} />
     {/* The assignee choice and reset live in a filter sheet behind a round button at the end of the chips (prototype). */}
     <Sheet>

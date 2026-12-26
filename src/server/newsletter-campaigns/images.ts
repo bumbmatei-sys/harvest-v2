@@ -10,6 +10,7 @@ import { youtubeThumbnailUrl, parseVideoLink } from "../../lib/email/video";
 import { fileKey, publicFilePath } from "../../lib/files";
 import { communityUploadReleased } from "../community-files";
 import { inspectCommunityUpload } from "../files/community-upload-verification";
+import { holdForScan } from "../files/scan-gate";
 import { noOpScanner, type FileScanner } from "../files/scanner";
 import { AccessError } from "../permissions";
 import type { StorageAdapter } from "../storage/adapter";
@@ -58,7 +59,8 @@ export async function confirmNewsletterImageUpload(db: Database, storage: Storag
   let file = await withNewsletter(db, actor, workspace, "newsletter:campaigns", async (tx, tenant) => (await own(tx, tenant))[0]);
   if (!file) throw unavailable();
   if (file.status === "pending") file = (await setStatus(await inspectCommunityUpload(storage, file), "pending")) ?? file;
-  if (file.status === "uploaded") {
+  if (file.status === "uploaded" && await holdForScan(db, actor, file)) file = (await withNewsletter(db, actor, workspace, "newsletter:campaigns", async (tx, tenant) => (await own(tx, tenant))[0])) ?? file;
+  else if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     if (verdict !== "skipped" || screensOpen(env)) file = (await setStatus(communityUploadReleased(verdict, env) ? "ready" : "quarantined", "uploaded")) ?? file;
   }

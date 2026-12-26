@@ -7,14 +7,17 @@ import { useTranslations } from "next-intl";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { phoneSettingsQuery } from "@/lib/settings-sections";
-import { Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
+import { connectedAccountsHref, phoneSettingsQuery } from "@/lib/settings-sections";
+import { ArrowLeftRight, Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
 import { settingsModules, type ModuleRow } from "@/components/settings/settings-modules";
 import { useSoonRows } from "@/components/settings/soon-rows";
 import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
+import { usePutBackRow } from "@/components/ministry-closing/put-back-row";
+import { CloseMinistryScreen } from "@/components/ministry-closing/close-ministry-screen";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { navEntries, visibleTo } from "@/lib/navigation";
 import { can } from "@/lib/permissions";
@@ -33,22 +36,31 @@ async function fetchFile(href: string) {
 }
 const rows = (id: string, list: SettingsListRow[], label?: string): SettingsListGroup => ({ id, label, rows: list });
 
+/**
+ * A choice made per community, on the person's own member page there (email frequency, who can message them). One community: the row opens that page;
+ * several: it asks which one; none: there is nothing to choose yet, so it says "Coming soon".
+ */
+function useMemberPageRow(shell: SettingsShell, soonId: string, id: string, icon: typeof Mail, label: string, offers: (community: { memberMessages?: boolean }) => boolean = () => true) {
+  const soon = useSoonRows(), app = useTranslations("ComponentsAppShell"), phone = useMediaQuery(phoneSettingsQuery);
+  const { communities: joined = [], userId } = shell.settings, communities = joined.filter(offers), [choosing, setChoosing] = useState(false);
+  const choices: SettingsListRow[] = userId ? communities.map((community) => ({ id: `${id}-${community.slug}`, kind: "link", icon: UsersRound, label: community.name, href: `/communities/${encodeURIComponent(community.slug)}/members/${encodeURIComponent(userId)}?tab=settings` })) : [];
+  const list_: SettingsListRow[] = choices.length === 0 ? soon(icon, [soonId])
+    : choices.length === 1 ? [{ ...choices[0], id, icon, label, detail: communities[0].name }]
+      : [{ id, kind: "open", icon, label, onSelect: () => setChoosing(true) }];
+  const list = <SettingsList groups={[rows("communities", choices)]} />, attributes = { [`data-${id}`]: "" };
+  const chooser = choices.length > 1 && (phone
+    ? <PhoneSheet open={choosing} onOpenChange={setChoosing}><PhoneSheetContent fit title={label} closeLabel={app("phoneBack")} className="overflow-y-auto" {...attributes}>{list}</PhoneSheetContent></PhoneSheet>
+    : <Dialog open={choosing} onOpenChange={setChoosing}><DialogContent className="max-h-[80dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined} {...attributes}><DialogHeader><DialogTitle>{label}</DialogTitle></DialogHeader>{list}</DialogContent></Dialog>);
+  return { rows: list_, chooser };
+}
+
 /** Notifications: the switches of the open ministry (task reminders and one per area), then the community notices page. */
 export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
   const t = useTranslations("SettingsDialog.panels"), soon = useSoonRows();
-  // Email frequency is chosen per community, on the person's own member page there; without a community there is nothing to choose yet. One row: with
-  // several communities it asks which one.
-  const { communities = [], userId } = shell.settings, [choosing, setChoosing] = useState(false), phone = useMediaQuery(phoneSettingsQuery), app = useTranslations("ComponentsAppShell");
-  const choices: SettingsListRow[] = userId ? communities.map((community) => ({ id: `email-frequency-${community.slug}`, kind: "link", icon: UsersRound, label: community.name, href: `/communities/${encodeURIComponent(community.slug)}/members/${encodeURIComponent(userId)}` })) : [];
-  const frequency: SettingsListRow[] = choices.length === 0 ? soon(Mail, ["emailFrequency"])
-    : choices.length === 1 ? [{ ...choices[0], id: "email-frequency", icon: Mail, label: t("emailFrequency"), detail: communities[0].name }]
-      : [{ id: "email-frequency", kind: "open", icon: Mail, label: t("emailFrequency"), onSelect: () => setChoosing(true) }];
-  const list = <SettingsList groups={[rows("communities", choices)]} />;
+  const frequency = useMemberPageRow(shell, "emailFrequency", "email-frequency", Mail, t("emailFrequency"));
   return <div className="flex max-w-xl flex-col gap-5">
-    <SettingsList groups={[rows("delivery", [...soon(Send, ["inApp", "emailNotices"]), ...frequency], t("delivery")), rows("activity", soon(MessageCircle, ["privateMessages", "communityActivity", "mentions", "eventReminders", "learningReminders", "invitationNotices"]), t("personalActivity"))]} />
-    {choices.length > 1 && (phone
-      ? <PhoneSheet open={choosing} onOpenChange={setChoosing}><PhoneSheetContent fit title={t("emailFrequency")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-email-frequency="">{list}</PhoneSheetContent></PhoneSheet>
-      : <Dialog open={choosing} onOpenChange={setChoosing}><DialogContent className="max-h-[80dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined} data-email-frequency=""><DialogHeader><DialogTitle>{t("emailFrequency")}</DialogTitle></DialogHeader>{list}</DialogContent></Dialog>)}
+    <SettingsList groups={[rows("delivery", [...soon(Send, ["inApp", "emailNotices"]), ...frequency.rows], t("delivery")), rows("activity", soon(MessageCircle, ["privateMessages", "communityActivity", "mentions", "eventReminders", "learningReminders", "invitationNotices"]), t("personalActivity"))]} />
+    {frequency.chooser}
     {shell.tenantId && <NotificationSwitches tenantId={shell.tenantId} role={shell.role} features={shell.features} label={shell.ministryName} note={t("ministryOnly")} plain extra={soon(BellRing, ["newContacts", "followUpReminders", "donations", "projectUpdates"])} />}
     <SettingsList groups={[
       rows("quiet", soon(Clock, ["quietHours"]), t("quietHours")),
@@ -60,14 +72,24 @@ export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
 /** Privacy and permissions, as in the Settings reference: Permissions (Response preferences, where responses are on) and Your information, whose Personal data row opens its screen. */
 export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog.panels"), list = useTranslations("SettingsDialog.screens"), soon = useSoonRows();
+  const soonLabel = useTranslations("SettingsDialog.soonRows");
+  const whoMessages = useMemberPageRow(shell, "whoMessages", "who-messages", MessageCircle, soonLabel("whoMessages"), (community) => community.memberMessages === true);
+  // Each row opens the screen behind it; one with nothing behind it for this person keeps its place and says "Coming soon".
+  const apps = connectedAccountsHref(shell.tenantId, shell.role, shell.features);
   const permissions: SettingsListRow[] = [
     ...(shell.settings.rights ? [{ id: "rights", kind: "link" as const, icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" }] : soon(ShieldCheck, ["responsePreferences"])),
-    ...soon(HeartHandshake, ["servingDirectory"]),
-    { id: "blocked", kind: "open", icon: Ban, label: list("privacy/blocked"), onSelect: () => onOpen("privacy/blocked") }, ...soon(Link2, ["connectedApps"]),
+    ...(shell.settings.ministers ? [{ id: "serving-directory", kind: "link" as const, icon: HeartHandshake, label: soonLabel("servingDirectory"), href: "/account/minister" }] : soon(HeartHandshake, ["servingDirectory"])),
+    { id: "blocked", kind: "open", icon: Ban, label: list("privacy/blocked"), onSelect: () => onOpen("privacy/blocked") },
+    ...(apps ? [{ id: "connected-apps", kind: "link" as const, icon: Link2, label: soonLabel("connectedApps"), href: apps }] : soon(Link2, ["connectedApps"])),
   ];
+  // Visibility is set per community, on the Community profiles screen.
+  const visibility: SettingsListRow[] = shell.settings.communities?.length
+    ? [{ id: "profile-visibility", kind: "open", icon: Globe, label: soonLabel("profileVisibility"), onSelect: () => onOpen("profile/communities") }]
+    : soon(Globe, ["profileVisibility"]);
   return <div className="max-w-xl">
+    {whoMessages.chooser}
     <SettingsList groups={[
-      rows("visibility", soon(Globe, ["profileVisibility", "whoMessages"]), t("visibility")),
+      rows("visibility", [...visibility, ...whoMessages.rows], t("visibility")),
       rows("permissions", permissions, t("permissions")),
       rows("information", [{ id: "personal-data", kind: "open", icon: Database, label: list("privacy/data"), onSelect: () => onOpen("privacy/data") }], t("information")),
     ]} />
@@ -136,17 +158,21 @@ export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; 
 
 /**
  * Data and security, as far as it works today: Export (people and organizations as CSV), Import (the CRM import screen) and, for the owner, Administration with
- * Transfer ownership (the Ownership screen). Activity and audit history, Recently deleted, retention and Delete ministry have no backing yet and are not shown.
+ * Transfer ownership (the Ownership screen). Activity and audit history, Recently deleted, retention have no backing yet and are not shown.
  */
 export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; screen?: string | null; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog.panels"), root = useTranslations("SettingsDialog"), soon = useSoonRows();
   const tenant = shell.tenantId;
+  const putBack = usePutBackRow(screen === "danger" && shell.role === "owner" ? tenant : null);
   if (!tenant) return null;
   const fileRow = (kind: string, icon: typeof Download, label: string): SettingsListRow => ({ id: `export-${kind}`, kind: "open", icon, label, value: t("csv"), onSelect: () => void fetchFile(`/api/workspaces/${tenant}/exports/${kind}`) });
-  // The reference's Danger zone, with what exists today: handing the ministry on, and taking the data out first. Deleting a ministry is not offered.
-  if (screen === "danger" && shell.role === "owner") return <div className="max-w-xl" data-settings-screen="data/danger"><p className="st-intro">{t("dangerIntro")}</p><SettingsList groups={[
-    rows("ownership", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, label: t("transferOwnership"), onSelect: () => onOpen("members/ownership") }], t("ownershipGroup")),
-    rows("before", [{ id: "export-data", kind: "open", icon: Download, label: t("exportData"), onSelect: () => onOpen("data") }], t("beforeDeleting")),
+  // The approved drawing's Danger zone: hand the ministry on, take the data out first, or close it. All three are the owner's.
+  if (screen === "close" && shell.role === "owner") return <CloseMinistryScreen tenantId={tenant} name={shell.ministryName ?? ""} timeZone={shell.timeZone ?? "UTC"} onCancel={() => onOpen("data/danger")} />;
+  if (screen === "danger" && shell.role === "owner") return <div className="max-w-xl" data-settings-screen="data/danger"><SettingsList groups={[
+    rows("cancelled", putBack),
+    rows("ownership", [{ id: "transfer-ownership", kind: "open", icon: KeyRound, leading: <AppTile app={{ icon: ArrowLeftRight, tone: "orange" }} />, label: t("transferOwnership"), chevron: true, onSelect: () => onOpen("members/ownership") }], t("ownershipGroup")),
+    rows("before", [{ id: "export-data", kind: "open", icon: Download, leading: <AppTile app={{ icon: Download, tone: "blue" }} />, label: t("exportData"), chevron: true, onSelect: () => onOpen("data") }], t("beforeDeleting")),
+    rows("danger-zone", [{ id: "close-ministry", kind: "open", icon: Trash2, leading: <AppTile app={{ icon: Trash2, tone: "rose" }} className="bg-danger-fill [&_svg]:text-danger-fill-foreground" />, label: t("closeMinistry"), detail: t("closeMinistryDetail"), destructive: true, chevron: true, onSelect: () => onOpen("data/close") }], t("dangerZone")),
   ]} /></div>;
   return <div className="max-w-xl"><SettingsList groups={[
     // The export routes answer with a CSV file (Content-Disposition), so a download link click saves it and leaves this page where it is.

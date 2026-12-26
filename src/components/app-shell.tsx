@@ -41,12 +41,12 @@ import { signOut as signOutDevice } from "@/lib/sign-out";
 import { clearCheckInsForOtherMinistry } from "@/lib/event-checkin/idb-store";
 import { NotificationsMenu } from "@/components/crm/tasks/notifications-menu";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { useFailure } from "@/hooks/use-failure";
 import { ThemeToggle, WorkspaceTheme, FollowSystemTheme } from "@/components/theme-controls";
 import type { BrandTheme } from "@/lib/theme";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AccountMenu } from "@/components/account-menu";
 import { SettingsProvider } from "@/components/settings/settings-host";
 import { PlanLimitListener } from "@/components/plan/plan-limit-listener";
@@ -391,7 +391,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // The Audience's sub-lists (Subscribed, Bounced, a list, a group) are the same list screen as Audience, not pages under it.
   const navPath = pathname.endsWith("/volunteers") && searchParams.get("tab") ? `${pathname}?tab=${searchParams.get("tab")}` : pathname.replace(/(\/newsletter\/audience)\/.+$/, "$1");
   const hydrated = useHydrated();
-  const [error, setError] = useState("");
+  const failure = useFailure();
   const [announcement, setAnnouncement] = useState("");
   const [busy, setBusy] = useState(false);
   const [navigationContainer, setNavigationContainer] = useState<HTMLElement | null>(null);
@@ -455,13 +455,14 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // One task list opened from Task lists (founder drawings) keeps the list layout below, under a header with back and the list's name.
   const headerPills = pills && !(pathname.endsWith("/crm/tasks") && /^[0-9a-f-]{36}$/i.test(searchParams.get("project") ?? ""));
   async function signOut() {
-    setBusy(true); setError("");
+    setBusy(true);
+    // A toast, not a line on the page: the account drawer it is asked from covers the page. The same words as the personal app.
     try {
       const result = await signOutDevice();
       if (result === null) return; // kept: check-ins are still waiting to send
-      if (result.error) setError(t("couldNotSignOutTryAgain"));
+      if (result.error) failure("signOut", () => void signOut());
       else { router.replace("/sign-in"); router.refresh(); }
-    } catch { setError(t("couldNotConnectPleaseTryAgain")); }
+    } catch { failure("signOut", () => void signOut()); }
     finally { setBusy(false); }
   }
   const shell = <AppFrame scroll="pane" defaultOpen={defaultOpen} data-hydrated={hydrated} className="h-dvh min-h-0 overflow-hidden bg-shell-canvas pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] has-data-[variant=inset]:bg-shell-canvas" style={{ "--sidebar-width": "272px", "--sidebar-width-icon": "96px" } as React.CSSProperties}>
@@ -550,7 +551,6 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             (16px, 24px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}
         <div data-shell-content data-density={comfortable ? "comfortable" : "compact"} className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
-          {error && <Alert variant="destructive" className="mb-6"><AlertDescription>{error}</AlertDescription></Alert>}
           <RouteSkeleton />
           {children}
         </div>

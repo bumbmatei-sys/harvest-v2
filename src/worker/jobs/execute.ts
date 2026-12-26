@@ -1,5 +1,6 @@
 import { runRetention } from "../../server/connect-retention";
 import { runChatPurge } from "../../server/community-chat-retention";
+import { fileScanOn, runFileScans } from "../../server/files/scan-gate";
 import { syntheticIntakeEnabled } from "../../server/connect-intake-mode";
 import { newsletterWorkerEnabled } from "../../server/newsletter-campaigns/worker";
 import { socialPublishGateOpen, socialRouteDeps } from "../../server/social-publish-gate";
@@ -20,6 +21,7 @@ export type ExecutionBindings = JobBindings & {
   HARVEST_NEWSLETTER_RETENTION_ENABLED?: string;
   HARVEST_DOCS_TRASH_PURGE_ENABLED?: string;
   HARVEST_COMMUNITIES?: string;
+  HARVEST_FILE_SCAN?: string;
 };
 
 const socialJobs = new Set<JobName>(["social_publish", "social_inbox", "social_analytics"]);
@@ -88,6 +90,10 @@ export function createWorkerJobPort(env: ExecutionBindings, options: {
       case "community_notification_purge":
         await lease.transaction(connection => connection.query("select public.community_purge_notifications($1)", [250]), true);
         return;
+      case "file_scan":
+        await lease.renew();
+        await runFileScans(query);
+        return lease.finish(true);
       case "social_publish":
       case "social_inbox":
       case "social_analytics": {
@@ -137,6 +143,7 @@ export function createWorkerJobPort(env: ExecutionBindings, options: {
       HARVEST_CONNECT_INTAKE: env.HARVEST_CONNECT_INTAKE, HARVEST_CONNECT_TEST_KEY: env.HARVEST_CONNECT_TEST_KEY })) {
       throw new Error("WORKER_SYNTHETIC_INTAKE_REQUIRED");
     }
+    if (job === "file_scan" && !fileScanOn({ HARVEST_FILE_SCAN: env.HARVEST_FILE_SCAN, HARVEST_ENV: env.HARVEST_ENV, NODE_ENV: mode.NODE_ENV })) throw new Error("WORKER_JOB_DISABLED");
     if (job === "chat_retention" && env.HARVEST_CHAT_PURGE_WORKER_ENABLED !== "1") throw new Error("WORKER_JOB_DISABLED");
     if (job === "docs_trash_purge" && env.HARVEST_DOCS_TRASH_PURGE_ENABLED !== "1") throw new Error("WORKER_JOB_DISABLED");
     if (job === "newsletter_retention" && !newsletterWorkerEnabled(mode, "HARVEST_NEWSLETTER_RETENTION_ENABLED")) {
