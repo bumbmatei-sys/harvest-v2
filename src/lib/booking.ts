@@ -34,7 +34,7 @@ export const weeklyHours = z.array(z.array(hoursRange).max(4)).length(7);
 export type WeeklyHours = z.infer<typeof weeklyHours>;
 
 /** A member's own settings. `offered` is the member's own yes: nothing shows "Meet with …" without it. */
-export const memberInput = z.strictObject({ offered: z.boolean(), timeZone: zone, hours: weeklyHours, hideBusy: z.boolean(),
+export const memberInput = z.strictObject({ offered: z.boolean(), /** Empty while not known; visitors cannot be offered times then. */ timeZone: z.string().max(64), hours: weeklyHours, hideBusy: z.boolean(),
   videoProvider: z.enum(videoProviders).nullable(), videoLink: z.url({ protocol: /^https$/ }).max(500).nullable(), waitingRoomSeen: z.boolean() });
 export type MemberSettings = z.infer<typeof memberInput>;
 
@@ -52,13 +52,16 @@ export type BookingKind = KindInput & { id: string; hostUserId: string; hostName
 export const bookingBlockLooks = ["list", "button"] as const;
 
 // ---- What visitors see. Never why a time is missing, never the video link. ----
-export type PublicKind = { id: string; name: string; minutes: number; place: BookingPlace; address: string; directions: string };
+/** No directions here: the person gets those only after booking (`VisitorBooking.directions`). */
+export type PublicKind = { id: string; name: string; minutes: number; place: BookingPlace; address: string };
 export type PublicHost = { name: string; initials: string; photo: string | null; timeZone: string; kinds: PublicKind[]; nextFree: string | null };
 export type PublicSlots = { slots: string[] };
 
 export const slotsInput = z.strictObject({ kind: id, from: day, days: z.coerce.number().int().min(1).max(62), timeZone: zone });
 export const holdInput = z.strictObject({ kind: id, startsAt: moment, timeZone: zone, name: words(80).min(1), email: z.email().max(254),
   /** Required for phone meetings, refused otherwise. */ phone: words(40).nullable(), note: words(1000).nullable(),
+  /** The `hold` of the time this page already holds, if it does: it is let go (same address: kept, moved to the new choice, the same code still works). */
+  previous: z.string().max(200).optional(),
   /** One per attempt: a double tap makes one booking. */ requestId: id, proof: z.string().max(300), website: z.literal("").optional() });
 export type HoldInput = z.infer<typeof holdInput>;
 /**

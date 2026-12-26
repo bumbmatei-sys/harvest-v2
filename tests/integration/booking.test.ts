@@ -13,7 +13,7 @@ import { bookingOverview, createKind, getBooking, listBookings, saveMySettings }
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 
 // Book a meeting, against the database: restricted migration owner, synthetic people only. The functions the app may call, through the services below:
-// booking_public (offer, slots), booking_attempted and booking_hold and booking_code_set (hold), booking_held and booking_confirm (confirm), booking_read and
+// booking_public (offer, slots), booking_attempted, booking_hold, booking_release and booking_code_set (hold), booking_held and booking_confirm (confirm), booking_read and
 // booking_change (the signed link), booking_mail_claim and booking_mail_settle (mails).
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, kind: string, day: string;
@@ -168,6 +168,50 @@ it("moves a person's meetings with a merge and empties them when the person is e
   expect((await f.admin.query("select distinct contact_id from bookings")).rows).toEqual([{ contact_id: kept }]);
   await eraseContact(f.db, owner, tenant, kept);
   expect((await f.admin.query("select name, email_sealed, note, status from bookings")).rows).toEqual([{ name: "", email_sealed: null, note: null, status: "cancelled" }]);
+});
+
+it("lets go of the page's own hold by its token, keeps the code when only the time changes, and costs the loser of a race no wait", async () => {
+  await f.admin.query("delete from bookings");
+  await f.admin.query("update booking_members set offered = true where user_id=$1", [other]);
+  await f.admin.query("insert into booking_members(tenant_id,user_id,offered,time_zone,hours,hide_busy) values($1,$2,true,'UTC',$3,true) on conflict do nothing", [tenant, owner, JSON.stringify(everyDay)]);
+  kind = (await createKind(f.db, owner, tenant, { name: "Quiet word", minutes: 30, place: "in_person", address: "", directions: "Ring at the side door", breakMinutes: 0, noticeHours: 0, maxPerDay: 4,
+    emailBooked: true, emailDayBefore: true, emailHourBefore: true, active: true })).id;
+  day = new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10);
+  // Directions are for someone who has booked.
+  expect(JSON.stringify(await bookingOffer(f.db, handle))).not.toContain("side door");
+  const free = await slots(), again = (startsAt: string, email: string, previous: string, requestId: string) =>
+    holdBooking(f.db, handle, { kind, startsAt, timeZone: "UTC", name: "Maya", email, phone: null, note: null, requestId, previous, proof: proof() }, "test-visitor", null, send);
+  // A mistyped address: the same page corrects it and gets its own time back.
+  const requestId = crypto.randomUUID(), first = await hold(free[0], "maya@exmaple.invalid", null, requestId);
+  if (first.outcome !== "held") throw new Error(first.outcome);
+  expect((await hold(free[0], "maya@example.invalid")).outcome).toBe("taken");
+  const fixed = await again(free[0], "maya@example.invalid", first.hold, requestId);
+  if (fixed.outcome !== "held") throw new Error(fixed.outcome);
+  // Address kept, time changed, within a minute: no new code and nothing goes wrong; the first code still confirms.
+  const code = codes.get("maya@example.invalid")!;
+  const moved = await again(free[2], "maya@example.invalid", fixed.hold, requestId);
+  expect(moved.outcome).toBe("held");
+  expect((await f.admin.query("select count(*)::int n from bookings")).rows[0].n).toBe(1);
+  expect(codes.get("maya@example.invalid")).toBe(code);
+  // Somebody else loses the race for that time and can choose again at once.
+  await f.admin.query("delete from otp_cooldowns");
+  const late = (at: string) => holdBooking(f.db, handle, { kind, startsAt: at, timeZone: "UTC", name: "Jo", email: "jo@example.invalid", phone: null, note: null, requestId: crypto.randomUUID(), proof: proof() }, "other-visitor", null, send);
+  expect((await late(free[2])).outcome).toBe("taken");
+  expect((await late(free[3])).outcome).toBe("held");
+  if (moved.outcome !== "held") throw new Error(moved.outcome);
+  const done = await confirmBooking(f.db, handle, { hold: moved.hold, code });
+  expect(done).toMatchObject({ outcome: "booked", booking: { directions: "Ring at the side door", startsAt: free[2] } });
+  // A length sent by hand is refused.
+  await expect(holdBooking(f.db, handle, { kind, startsAt: free[4], minutes: 15, timeZone: "UTC", name: "Jo", email: "jo@example.invalid", phone: null, note: null, requestId: crypto.randomUUID(), proof: proof() }, "other-visitor", null, send)).rejects.toThrow();
+});
+
+it("tells the member met that a deleted account's meeting is off", async () => {
+  await f.admin.query("delete from bookings where status = 'held'");
+  await f.admin.query("insert into users(id,name,email,email_verified) values('book-leaver','Leaver','leaver@example.invalid',true)");
+  await f.admin.query("update bookings set user_id='book-leaver'");
+  await f.db.transaction(async (tx) => { await tx.execute(sql`select set_config('app.user_id', 'book-leaver', true)`); await tx.execute(sql`select public.account_delete('DELETE')`); });
+  expect((await f.admin.query("select name, status, user_id from bookings")).rows).toEqual([{ name: "", status: "cancelled", user_id: null }]);
+  expect((await f.admin.query("select to_whom from booking_mails where kind='cancelled' and to_whom='member'")).rows).toHaveLength(1);
 });
 
 it("downloads what a person booked, and the clean-up erases notes and then bookings", async () => {

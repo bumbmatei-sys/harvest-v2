@@ -12,7 +12,8 @@ export const dayIn = (instant: number, zone: string) => toZonedInput(new Date(in
 const weekday = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
 
 /**
- * The free start times on the visitor's days [from, from + days), as instants. A start is free when the meeting and its break touch nothing taken, the
+ * The free start times on the visitor's days [from, from + days), as instants. A start is free when the whole meeting and its break fit into the free
+ * hours and touch nothing taken, the
  * notice is kept, the member's day is not off and the day's limit is not reached. `moving` is a booking that may move: it takes no place.
  */
 export function freeSlots(member: SlotMember, kind: SlotKind, from: string, days: number, zone: string, now = Date.now(), moving: string | null = null): string[] {
@@ -27,7 +28,7 @@ export function freeSlots(member: SlotMember, kind: SlotKind, from: string, days
     for (const range of member.hours[weekday(day)] ?? []) {
       const open = fromZonedInput(`${day}T${range.from}`, member.timeZone), close = fromZonedInput(`${day}T${range.to}`, member.timeZone);
       if (!open || !close) continue;
-      for (let start = Date.parse(open); start + length <= Date.parse(close); start += step * 60_000) {
+      for (let start = Date.parse(open); start + length + rest <= Date.parse(close); start += step * 60_000) {
         if (start < earliest || start <= now) continue;
         if (busy.some((b) => start < b.end && start + length + rest > b.start)) continue;
         const seen = dayIn(start, zone);
