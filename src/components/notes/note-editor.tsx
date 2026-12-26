@@ -16,6 +16,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useSignedInAgain } from "@/hooks/use-signed-in-again";
 import { SignInAgainLine } from "@/components/sign-in-again";
 import { heldFetch, pageHeaders } from "@/lib/session-held";
+import { requestError } from "@/i18n/errors";
 import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { noteDraftKey } from "@/lib/note-draft";
 import { noteSavedEvent, type SavedNote } from "@/lib/note-rows";
@@ -41,6 +42,8 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
   // Text handed over by another screen ("Open full editor") is read once, from this tab only.
   const [content, setContent] = useState<DocContent | null>(() => (note ? noteToDoc(note.body) : null));
   const [unsaved, setUnsaved] = useState(false), [noFiles, setNoFiles] = useState(false);
+  // Why a save was refused, when the server said: shown under "Not saved".
+  const [why, setWhy] = useState("");
   const surface = useRef<SurfaceHandle | null>(null);
   const data = useRef({ id: note?.id ?? null, version: note?.version ?? 0, title: note?.title ?? source?.title ?? "", body: note?.body ?? "", pinned: note?.pinned ?? false, folderId: note?.folderId ?? null });
   const dirty = useRef(false), timer = useRef<number | undefined>(undefined), longest = useRef<number | undefined>(undefined), running = useRef<Promise<boolean> | null>(null), removed = useRef(false), conflicted = useRef(false);
@@ -71,7 +74,10 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
       if (!list.ok) return "failed";
       row = ((await list.json()) as { notes: (Fields & { id: string; version: number })[] }).notes.find((item) => item.id === now.id);
       if (!row || !(matches(row, fields) || (unconfirmed.current && matches(row, unconfirmed.current)))) return "stale";
-    } else return "failed";
+    } else {
+      setWhy(response?.status === 429 ? requestError(((await response.json().catch(() => ({}))) as { error?: string }).error) : "");
+      return "failed";
+    }
     if (!row) return "failed";
     if (!data.current.id) { data.current.id = row.id; setSavedId(row.id); if (alive.current) window.history.replaceState(window.history.state, "", `/account/notes/${row.id}`); }
     data.current.version = row.version;
@@ -220,6 +226,7 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
       </DropdownMenu>
       <ConfirmDialog open={menuDelete} onOpenChange={setMenuDelete} returnFocusRef={menuButton} title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("delete")} cancelLabel={t("cancel")} onConfirm={remove} />
     </div>
+    {status === "failed" && why && <p role="alert" className="px-4 pt-2 text-center text-sm" data-note-why="">{why}</p>}
     {status === "stale" && <div role="alert" className="flex flex-col gap-2 px-4 pt-2" data-note-conflict="">
       <p className="text-sm">{t("conflict")}</p>
       <div className="flex flex-wrap gap-2">
