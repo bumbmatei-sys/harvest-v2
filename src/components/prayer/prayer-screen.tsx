@@ -24,6 +24,7 @@ import { phoneAppPresentation } from "@/lib/phone-apps";
 import { forgetOpenItem, stillAsked } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import type { Prayer } from "@/server/personal-prayers";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 type Filter = "all" | "active" | "answered";
 type Row = Omit<Prayer, "answeredAt" | "createdAt"> & { answeredAt: string | null; createdAt: string };
@@ -35,7 +36,7 @@ const today = () => { const now = new Date(), pad = (n: number) => String(n).pad
  */
 export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer to show at once (a link from Home, Saved or Activity). */ open?: string }) {
   const t = useTranslations("MyPrayers");
-  const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all"), [query, setQuery] = useState("");
+  const [rows, setRows] = useServerRows(initial), [filter, setFilter] = useState<Filter>("all"), [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(open ?? null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day, known only in the browser: until then no prayer counts as prayed.
   const [day, setDay] = useState<string | null>(null);

@@ -11,6 +11,7 @@ import type { FeedItem } from "@/lib/notification-feed";
 import { markCommunityNotices, markEventNotices, useEventRows, usePersonalRows } from "@/components/notifications/use-personal-notices";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 /**
  * The free app's Notifications (FA-4; prototype personal-account.js `notifications`): All and Unread chips, the unread count with Mark all read, and
@@ -20,9 +21,9 @@ import { Button } from "@/components/ui/button";
 export function NotificationsScreen({ initial, initialEvents = [], reminders = [], waiting = false }: {
   /** Something above this list still waits for an answer: it never says all is read while it does. */ waiting?: boolean; initial: readonly PersonalNotice[]; /** Changes to events the person is registered for. */ initialEvents?: readonly FeedItem[]; /** Reading plans whose reminder is due today; they clear when the day is read. */ reminders?: readonly { planId: string; title: string }[] }) {
   const t = useTranslations("AccountScreens.notifications"), shared = useTranslations("Notifications");
-  const [items, setItems] = useState(initial), [filter, setFilter] = useState<"all" | "unread">("all");
+  const [items, setItems] = useServerRows(initial), [filter, setFilter] = useState<"all" | "unread">("all");
   const [busy, setBusy] = useState(false), [error, setError] = useState(false);
-  const [events, setEvents] = useState(initialEvents), eventRowsOf = useEventRows();
+  const [events, setEvents] = useServerRows(initialEvents), eventRowsOf = useEventRows();
   const unread = items.filter((item) => !item.read).length + events.filter((item) => item.unread).length;
   const shown = filter === "unread" ? items.filter((item) => !item.read) : items;
   const shownEvents = filter === "unread" ? events.filter((item) => item.unread) : events;

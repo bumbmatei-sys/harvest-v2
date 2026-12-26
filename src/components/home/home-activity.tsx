@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useRequest } from "@/hooks/use-request";
 import type { ActivityKind, ActivityPage, ActivityRow } from "@/server/home-activity";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 /** Each kind sits in its own app's coloured tile. */
 const apps: Record<ActivityKind, string> = { member_joined: "communities", newsletter_sent: "newsletter", gift_recorded: "giving", doc_updated: "docs", article_updated: "website", task_completed: "tasks" };
@@ -26,8 +27,8 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
   const t = useTranslations("MinistryHome.activity");
   const format = useFormatter(), locale = useLocale();
   const request = useRequest();
-  const [rows, setRows] = useState(initial.rows);
-  const [next, setNext] = useState(initial.next);
+  const [rows, setRows] = useServerRows(initial.rows);
+  const [next, setNext] = useServerRows(initial.next);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
 
   async function more() {

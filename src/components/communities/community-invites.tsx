@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/status-badge";
 import { defineStatusTones } from "@/lib/status-tone";
 import { useCrmRequest } from "@/components/crm/request";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 const inviteTone = defineStatusTones({ pending: "pending", redeemed: "success", declined: "neutral", revoked: "neutral", expired: "warning" });
 export type CommunityInvite = { id: string; emailHint: string; expiresAt: string | Date; status: "pending" | "redeemed" | "declined" | "revoked" | "expired" };
@@ -19,7 +20,7 @@ export type CommunityInvite = { id: string; emailHint: string; expiresAt: string
 /** C08: personal invitation links. Harvest shows the link once; the owner copies and sends it. */
 export function CommunityInvites({ endpoint, initial, roster }: { endpoint: string; initial: CommunityInvite[]; /** The list the "Invite people" row heads. */ roster: (invite: React.ReactNode) => React.ReactNode }) {
   const t = useTranslations("CommunityInvites"), format = useFormatter(), request = useCrmRequest();
-  const [invites, setInvites] = useState(initial), [open, setOpen] = useState(false), [email, setEmail] = useState("");
+  const [invites, setInvites] = useServerRows(initial), [open, setOpen] = useState(false), [email, setEmail] = useState("");
   const [created, setCreated] = useState<{ url: string; expiresAt: string } | null>(null), [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function refresh() { const result = await request<CommunityInvite[]>(`${endpoint}/invites`, { method: "GET" }); if (result.ok) setInvites(result.data); }

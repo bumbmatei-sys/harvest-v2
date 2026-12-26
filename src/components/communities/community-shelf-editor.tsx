@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/empty-state";
 import { useRequest } from "@/hooks/use-request";
 import { move, type CatalogKind, type CatalogVisibility } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 export type ShelfOption = { id: string; kind: CatalogKind; slug: string; title: string; visibility: CatalogVisibility; linked: boolean; position: number | null; featured: boolean };
 type Shelf = { order: string[]; featured: string | null };
@@ -29,7 +30,7 @@ const shelfOf = (items: ShelfOption[], kind: CatalogKind): Shelf => {
  */
 export function CommunityShelfEditor({ tenantId, communityId, initial, writable }: { tenantId: string; communityId: string; initial: ShelfOption[]; writable: boolean }) {
   const t = useTranslations("CommunityShelf"), request = useRequest();
-  const [items, setItems] = useState(initial);
+  const [items, setItems] = useServerRows(initial);
   const [shelves, setShelves] = useState<Record<CatalogKind, Shelf>>(() => ({ course: shelfOf(initial, "course"), download: shelfOf(initial, "download") }));
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const endpoint = `/api/workspaces/${tenantId}/communities/${communityId}/catalog`;

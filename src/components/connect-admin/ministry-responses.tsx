@@ -21,6 +21,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useRequest } from "@/hooks/use-request";
 import { responseChips, responseTone, type ResponseChip } from "@/lib/connect-ministry-ui";
 import { phoneFormDialog } from "@/lib/phone-form";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 export type MinistryResponseRow = { id: string; campaignId: string; campaignName: string | null; linkId: string; linkLabel: string | null; formVersionId: string;
   formName: string | null; formVersion: number | null; status: "pending" | "associated"; submittedAt: string; expiresAt: string | null; activePurposes: string[] };
@@ -31,7 +32,7 @@ export type MinistryResponseRow = { id: string; campaignId: string; campaignName
  */
 export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { tenantId: string; chip: ResponseChip; initial: MinistryResponseRow[]; nextCursor: string | null }) {
   const t = useTranslations("ConnectMinistry"), format = useFormatter(), moment = useMoment(), request = useRequest();
-  const [rows, setRows] = useState(initial), [cursor, setCursor] = useState(nextCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
+  const [rows, setRows] = useServerRows(initial), [cursor, setCursor] = useServerRows(nextCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [query, setQuery] = useRemembered<string>("search", ""), [open, setOpen] = useState<MinistryResponseRow | null>(null);
   const base = `/workspaces/${tenantId}/connect/responses`;
   const shown = useMemo(() => {

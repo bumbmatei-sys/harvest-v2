@@ -20,6 +20,7 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import type { CampaignReportView, ReportFile, ReportView } from "@/lib/campaign-report";
 import { reportFileLimit } from "@/lib/campaign-report";
 import { formatCents } from "@/lib/fundraising";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 /** The figures of one report version. */
 function Figures({ report }: { report: ReportView }) {
@@ -89,7 +90,7 @@ function EvidencePick({ tenantId, campaignId, files, chosen, disabled, onChange,
  */
 export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: string; campaignId: string; initial: CampaignReportView }) {
   const t = useTranslations("ProjectReport"), format = useFormatter(), request = useRequest();
-  const [view, setView] = useState(initial), [summary, setSummary] = useState(initial.open?.summary ?? ""), [pending, setPending] = useState<string | null>(null), [error, setError] = useState("");
+  const [view, setView] = useServerRows(initial), [summary, setSummary] = useState(initial.open?.summary ?? ""), [pending, setPending] = useState<string | null>(null), [error, setError] = useState("");
   // Null until a box is ticked or unticked; the stored picks show meanwhile.
   const [picked, setPicked] = useState<string[] | null>(null);
   // Another person's newer summary, when this screen holds typed words of its own.

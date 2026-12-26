@@ -10,12 +10,13 @@ import { SheetPanel, ToolGroup, ToolRow, ToolRows, sheetPrimary, sheetSecondary 
 import { request } from "@/hooks/use-request";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import type { SavedPost } from "@/server/saved-posts";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 export type SavedPostPage = { items: SavedPost[]; next: number | null };
 
 /** The saved posts one screen holds: more pages on request, and removing one. */
 export function useSavedPosts(initial: SavedPostPage) {
-  const [page, setPage] = useState(initial), [busy, setBusy] = useState(false), [error, setError] = useState(false);
+  const [page, setPage] = useServerRows(initial), [busy, setBusy] = useState(false), [error, setError] = useState(false);
   async function loadMore() {
     if (page.next === null) return;
     setBusy(true); setError(false);

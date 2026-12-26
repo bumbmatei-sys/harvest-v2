@@ -24,6 +24,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { useRequest } from "@/hooks/use-request";
 import { editorCoverSrc, publicPath, stateTone, type CatalogKind, type CatalogRow } from "@/lib/catalog";
+import { useOnNewServerData } from "@/hooks/use-server-rows";
 
 type KindFilter = "all" | CatalogKind;
 const pageSize = 50;
@@ -56,6 +57,8 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   const kindChips = useOneRowChips((["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) })), view, setView, ["recent"]);
   const [latest, setLatest] = useState<{ tab: KindFilter; rows: CatalogRow[] } | null>(null);
   const recent = view === "recent";
+  // The page was read again (something was saved): take the new first page, and ask for Recent again.
+  useOnNewServerData(initial, () => { setRows(initial); setMore(initial.length === pageSize); setLatest(null); });
   useEffect(() => {
     if (!recent || !more) return;
     let stale = false;
@@ -64,7 +67,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     return () => { stale = true; };
     // `request` is a new function on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recent, more, tab, tenantId]);
+  }, [recent, more, tab, tenantId, initial]);
   const source = recent && latest?.tab === tab ? latest.rows.filter((row) => !query.trim() || `${row.title} ${row.slug}`.toLowerCase().includes(query.trim().toLowerCase())) : shown;
   const phoneRows = toolView(source, view, (row) => row.updatedAt);
   /** "Digital resource · $9" or "Free resource": the price is the configured one; nothing here offers a payment. */
