@@ -89,8 +89,8 @@ test("an owner lets visitors look inside a product, and takes it back", async ({
   expect((await pub.request.get(`/api/catalog/${slug}/sample/4`)).status()).toBe(404);
   await look(pub, "page");
 
+  // A no is saved at once too.
   await toggle.click();
-  await page.getByRole("button", { name: "Save sales page" }).click();
   await expect.poll(async () => (await (await page.request.get(`${api}/catalog/${product.id}/landing`)).json()).landing.sampleFileIds.length, { timeout: 60_000 }).toBe(0);
   await pub.reload();
   await expect(pub.locator("[data-look-inside]")).toHaveCount(0);

@@ -65,8 +65,8 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await expect(rows.filter({ hasText: "Tanzania outreach" })).toContainText("Prayed");
   await audit(page, "calendar-prayer");
 
-  // A second one without a time, for tomorrow: Week shows both; Day shows the open day only.
-  const tomorrow = await page.evaluate((day) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + 1); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }, today);
+  // A second one without a time, for another day of the same week (tomorrow; on a Saturday, yesterday): Week shows both; Day shows the open day only.
+  const tomorrow = await page.evaluate((day) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + (d.getDay() === 6 ? -1 : 1)); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }, today);
   await page.getByRole("button", { name: "New event" }).click();
   await form.getByLabel("Event name").fill("Prepare Sunday notes");
   await pickDay(form.getByLabel("Date"), tomorrow);
@@ -120,7 +120,8 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await page.locator("[data-calendar-detail]").getByRole("button", { name: "Remove from calendar" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove from calendar" }).click();
   await expect(page.getByText("A free day")).toBeVisible();
-  const api = await page.request.get(`/api/account/calendar?from=${today}&to=${tomorrow}`);
+  const [from, to] = [today, tomorrow].sort();
+  const api = await page.request.get(`/api/account/calendar?from=${from}&to=${to}`);
   expect(((await api.json()) as { reminders: { title: string }[] }).reminders.map((row) => row.title)).toEqual(["Call Paul Grant"]);
   // Another range and a malformed one: the route answers, and refuses a bad range.
   expect((await page.request.get("/api/account/calendar?from=2026-01-01&to=2026-12-31")).status()).toBe(400);

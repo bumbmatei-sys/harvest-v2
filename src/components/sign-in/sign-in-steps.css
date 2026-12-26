@@ -1,5 +1,5 @@
 /* docs/design/reference/sign-in: on a phone the landscape over the top and the sheet from below; from 1024px the landscape in the left half. */
-.si { --si-height: 100dvh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--background); color: var(--foreground); overflow-x: clip; }
+.si { --si-plate: var(--on-picture-plate); --si-ink: var(--on-picture-ink); --si-shade: var(--on-picture-dusk); --si-on-picture: var(--on-picture-text); --si-height: 100dvh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--background); color: var(--foreground); overflow-x: clip; }
 /* The landscape takes what the step leaves over, never more than as drawn and never less than a strip. */
 .si-art { --si-art: clamp(5.5rem, calc(var(--si-height) - 26rem), 22rem); container-type: size; position: relative; height: var(--si-art); flex: none; overflow: hidden; }
 .si-land { position: absolute; inset: 0; }

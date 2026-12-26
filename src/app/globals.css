@@ -385,6 +385,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 /* The phone dock without its pill row (a section with one page, founder 11 Dec 2026): the content keeps only the tab bar's height free. */
 /* Phones, writing: the keyboard row takes the bottom edge, so the Save and Discard bar waits until the keyboard is closed. */
 @media (max-width: 1023px) { body:has([data-docs-keyboard-bar]) [data-slot="sticky-save-bar"] { display: none; } }
+/* Words and the plate on a landscape (lib/theme-registry ON_PICTURE, the dusk landscape's foot): the same in light and dark, as the picture under them is. */
+:root { --on-picture-plate: #fffffff2; --on-picture-ink: #1b2126; --on-picture-text: #ffffff; --on-picture-dusk: #142534; }
 :root:has([data-phone-dock]:not([data-dock-row])) { --phone-dock-space: 6rem; }
 /* The unified dock's content space: the reference's main keeps 110px free at the bottom. */
 :root:has([data-phone-dock][data-unified-dock]) { --phone-dock-space: 110px; }

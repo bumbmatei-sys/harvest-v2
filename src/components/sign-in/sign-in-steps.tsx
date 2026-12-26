@@ -3,7 +3,7 @@
  * The email step and the code step of signing in, one component for /sign-in and the first-run onboarding (docs/design/reference/sign-in, 25 Dec 2026).
  * It draws and asks; the caller sends the code, checks it and decides where to go. Harvest-owned layout on the shared Button, Input, InputOTP and CalmCover.
  */
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { ChevronLeft, Mail } from "lucide-react";
@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { validEmail } from "@/lib/first-run";
-import { CALM_COVERS, ON_PICTURE, ON_PICTURE_PLATE } from "@/lib/theme-registry";
 import "./sign-in-steps.css";
 
 export type SignInStepsProps = {
@@ -47,7 +46,6 @@ function useVisibleHeight() {
   return ref;
 }
 
-const pictureColors = { "--si-plate": ON_PICTURE_PLATE.fill, "--si-ink": ON_PICTURE_PLATE.ink, /* The landscape's own deep blue, so its foot stays blue under the verse. */ "--si-shade": CALM_COVERS.dusk.land[3][1], "--si-on-picture": ON_PICTURE.text } as CSSProperties;
 
 export function SignInSteps(props: SignInStepsProps) {
   const { step, busy, ready = true, error = "", invalid = false } = props;
@@ -56,7 +54,7 @@ export function SignInSteps(props: SignInStepsProps) {
   const back = step === "code" ? props.onChangeEmail : props.onBack;
   // On a phone the round button sits on the landscape, on a computer above the title; only one of the two is shown.
   const backButton = (place: string) => back && <Button type="button" variant="ghost" size="icon" className={`si-back ${place}`} aria-label={t("back")} onClick={back}><ChevronLeft aria-hidden="true" /></Button>;
-  return <main id="main-content" tabIndex={-1} ref={root} className="si" style={pictureColors} data-sign-in-step={step}>
+  return <main id="main-content" tabIndex={-1} ref={root} className="si" data-sign-in-step={step}>
     <div className="si-art">
       <CalmCover seed="sign-in" variant="dusk" crop="middle" className="si-land" />
       {backButton("si-back-art")}

@@ -22,14 +22,11 @@ test("a touch that opens a menu sheet leaves it open and chooses nothing; a new 
   page.on("pageerror", (error) => errors.push(error.message));
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Touch Church", audience: "church" } })).json()).tenantId as string;
-  const api = `/api/workspaces/${tenant}/newsletter`;
-  const audience = ((await (await page.request.post(`${api}/audiences`, { headers: { origin }, data: { name: "Everyone" } })).json()) as { id: string }).id;
-  for (let n = 1; n <= 8; n++) expect((await page.request.post(`${api}/lists`, { headers: { origin }, data: { audienceId: audience, name: `Synthetic list ${n}` } })).ok()).toBe(true);
-  const list = `/workspaces/${tenant}/newsletter/audience`;
-  await page.goto(list);
-  const triggers = page.getByRole("button", { name: /^Actions for Synthetic list/ });
-  await expect(triggers).toHaveCount(8, { timeout: 120_000 });
-  const sheet = page.locator("[data-sheet-menu]"), rename = page.getByRole("dialog", { name: "Rename list" });
+  // Pipeline stages: several rows, each with its own menu. Each audience list keeps none on a phone since #1047.
+  await page.goto(`/workspaces/${tenant}/crm/settings/pipelines`);
+  const triggers = page.getByRole("list", { name: "Stages of Pipeline" }).getByRole("button", { name: /^Actions for / });
+  await expect(triggers.nth(5)).toBeVisible({ timeout: 120_000 });
+  const sheet = page.locator("[data-sheet-menu]"), rename = page.getByLabel("Stage name");
   const live = () => expect.poll(() => triggers.first().evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
   await live();
 
@@ -43,7 +40,7 @@ test("a touch that opens a menu sheet leaves it open and chooses nothing; a new 
     const box = (await trigger.boundingBox())!;
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
-  for (const [n, at] of [[0, "top"], [7, "bottom"], [6, "title"]] as const) {
+  for (const [n, at] of [[0, "top"], [5, "bottom"], [3, "title"]] as const) {
     for (const hold of holds) {
       const point = await middle(n, at);
       await touch(page, point.x, point.y, hold);
