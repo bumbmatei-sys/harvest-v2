@@ -7,7 +7,7 @@ import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
-import { audit, bad, denied, id, loadDoc, needManage, needWrite, requireDocsEnabled, stale } from "./docs-access";
+import { audit, bad, denied, id, loadDoc, needManage, needWrite, privateDocRole, requireDocsEnabled, stale } from "./docs-access";
 import { snapshotPage } from "./docs-history";
 export { docsEnabled, requireDocsEnabled } from "./docs-access";
 /** People who signed in with a code may have no name yet: the start of the email before the @ stands in (never a long id). */
@@ -173,13 +173,13 @@ export async function listDocs(db: Database, user: string, workspace: string, ra
       .from(docs).innerJoin(users, eq(users.id, docs.ownerId)).where(and(...where))
       .orderBy(query.sort === "title" ? sql`lower(${docs.title})` : sql`${docs.updatedAt} desc`, asc(docs.id)).limit(500);
     const mine = rows.length ? await tx.select({ docId: docShares.docId, role: docShares.role }).from(docShares).where(and(eq(docShares.userId, user), inArray(docShares.docId, rows.map((r) => r.doc.id)))) : [];
-    const shareOf = new Map(mine.map((m) => [m.docId, m.role]));
+    const shareOf = new Map(mine.map((m) => [m.docId, m.role])), privately = await privateDocRole(tx, tenantId, user, role);
     const folders = await tx.select({ id: docFolders.id, parentId: docFolders.parentId, name: docFolders.name, ownerId: docFolders.ownerId,
       docCount: sql<number>`(select count(*) from ${docs} d where d.folder_id=doc_folders.id and d.tenant_id=doc_folders.tenant_id and d.deleted_at is null and d.archived_at is null)`,
       docTotal: sql<number>`(select count(*) from ${docs} d where d.folder_id=doc_folders.id and d.tenant_id=doc_folders.tenant_id)` })
       .from(docFolders).where(and(eq(docFolders.tenantId, tenantId), isNull(docFolders.archivedAt))).orderBy(sql`lower(${docFolders.name})`).limit(docLimits.foldersPerMinistry);
     return { role, userId: user, pinned: await favoriteLinks(tx, tenantId, user, "top"), folders: folders.map((f) => ({ ...f, docCount: Number(f.docCount), docTotal: Number(f.docTotal) })),
-      docs: rows.map((r) => ({ id: r.doc.id, kind: r.doc.kind, visibility: r.doc.visibility, title: r.doc.title, ownerId: r.doc.ownerId, ownerName: r.ownerName, folderId: r.doc.folderId, updatedAt: r.doc.updatedAt.toISOString(), archivedAt: iso(r.doc.archivedAt), deletedAt: iso(r.doc.deletedAt), favorite: r.favorite, favoritePlacement: r.favoritePlacement, rights: docRights(role, r.doc.ownerId, user, { visibility: r.doc.visibility, ministryAccess: r.doc.ministryAccess, share: shareOf.get(r.doc.id) ?? null }) })) };
+      docs: rows.map((r) => ({ id: r.doc.id, kind: r.doc.kind, visibility: r.doc.visibility, title: r.doc.title, ownerId: r.doc.ownerId, ownerName: r.ownerName, folderId: r.doc.folderId, updatedAt: r.doc.updatedAt.toISOString(), archivedAt: iso(r.doc.archivedAt), deletedAt: iso(r.doc.deletedAt), favorite: r.favorite, favoritePlacement: r.favoritePlacement, rights: docRights(r.doc.visibility === "private" ? privately : role, r.doc.ownerId, user, { visibility: r.doc.visibility, ministryAccess: r.doc.ministryAccess, share: shareOf.get(r.doc.id) ?? null }) })) };
   });
 }
 
