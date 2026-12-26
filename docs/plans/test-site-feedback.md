@@ -28,7 +28,29 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 
 - [ ] **23. "Newsletter sign-up" as a form template, with a choice of list.** The founder found no such template in Forms and no way to choose which list people join. Found in the code: sign-up forms with a list setting already exist, but only under Newsletter (`/newsletter/forms`, `src/components/newsletter/signup-form-panels.tsx`, `src/components/crm/forms/form-settings.tsx`, `newsletter_signup_forms`). Wanted: a "Newsletter sign-up" template among the templates when making a new form, which creates that same existing kind of form (no second kind); the list is asked right there, one or more, with "New list" on the spot; it can be changed later in the form's settings; the form shows in the Forms list too. The same choice in the link in bio's newsletter section and in the + menu's Form. Keep the existing consent wording, the confirmation email and the plan limits. Test: someone signs up, confirms, and stands on exactly the chosen list.
 
-- [ ] **24. The screen "Where should submissions be saved?" goes away.** It is an old-look page with two back arrows that asks, before there is a form, whether answers go to People, Organizations or a pipeline (`src/components/crm/forms/form-new.tsx`). Proposed to the founder on 26 December: remove the step. A new form opens the editor at once and saves answers to People, the usual choice; People, Organizations or a pipeline can be changed in the form's settings, in plain words and the new look ("Answers go to"), as long as no answers exist. A form made from inside a pipeline or an organization keeps that place by itself, and a template sets its own. A pipeline shows by its name only, not "Pipeline: Pipeline".
+- [ ] **24. The screen "Where should submissions be saved?" goes away.** It is an old-look page with two back arrows that asks, before there is a form, whether answers go to People, Organizations or a pipeline (`src/components/crm/forms/form-new.tsx`). Approved by the founder ("Yes. That's the way to go"): remove the step. A new form opens the editor at once and saves answers to People, the usual choice; People, Organizations or a pipeline can be changed in the form's settings, in plain words and the new look ("Answers go to"), as long as no answers exist. A form made from inside a pipeline or an organization keeps that place by itself, and a template sets its own. A pipeline shows by its name only, not "Pipeline: Pipeline".
+
+- [ ] **25. Form editor on the phone.** Build, Settings and Preview stay at the top while scrolling and lie over the text. They get their own solid bar that content scrolls under, below the page header. The editor also has no back button: add the usual header with the back arrow and the form's name.
+- [ ] **26. A way back everywhere.** Go through every full-screen page, editor and creation flow in all three apps, phone and computer; each has exactly one back button or close button that goes up a level (point 4). Protect it with one test over the page list.
+
+## Bible
+
+- [ ] **27. Bible versions page.** The content touches the header; move it down with the same space as other pages. Check every other page with this header for the same mistake.
+
+## Church and minister pages
+
+- [ ] **28. The ministry drawer in the directory.** The name stands next to the logo, not below it.
+- [ ] **29. The church's public page** (`src/components/churches/church-page.tsx` and the public ministry page). Remove the Give button at the top (the one in the bottom bar stays) and the Harvest icon at the top left; give the page proper, even spacing; the Follow / Following button becomes smaller, in the app's normal round button shape and color; the line that runs through the section buttons goes. The founder sees layout problems, so look at the whole page at 360, 390 and 430 px, light and dark, and show pictures before it is merged.
+- [ ] **30. No map in the directory.** The map is built but not switched on for the test site: `CF07_STAGING_MAP_FILE` in `cloudflare/staging.json` is empty. Put the prepared map file in the test site's map storage and set the name; then check list and map on the phone. While no map is available, the location button must still make sense or stay hidden.
+
+## Personal app
+
+- [ ] **31. The directory.** "Churches" is called **Directory**. Its title drawer at the top left holds Churches and Ministers; both leave the three-dots menu.
+- [ ] **32. The title and the profile picture open the same drawer.** The account drawer opens only from the profile picture (with points 11 and 12).
+- [ ] **33. Discover has no title drawer.** Everything in it is already in the filters. Plain title.
+- [ ] **34. Settings is not a tile in the app menu of the bottom bar.** It lives under the profile picture, in both apps.
+- [ ] **35. The new app icons in the personal app too,** also for the marks in Bible, Saved (note, highlight, bookmark), with point 10.
+- [ ] **36. Prayer in the personal app. Founder's choice open.** Either prayer exists only inside a community, or every free user sees the requests and answers with a "Prayed" button, and a request is erased by itself after 30 days. Do not build before the answer is written here.
 
 ## Header, accounts and Home
 
