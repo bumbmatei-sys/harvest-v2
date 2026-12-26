@@ -1,3 +1,4 @@
+import { markBookingAddress } from "./booking/account";
 import { sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
@@ -39,7 +40,10 @@ async function connectResponses(db: Database, userId: string): Promise<SubjectRe
  * rolling hour). Files carry a signed link that expires after an hour; the storage key itself is never included.
  */
 export async function exportMyData(db: Database, storage: StorageAdapter | null, userId: string, now = new Date()) {
-  const result = await withUser(db, userId, async (tx) => (await tx.execute<{ v: Outcome }>(sql`select public.account_export() as v`)).rows[0].v);
+  const result = await withUser(db, userId, async (tx) => {
+    await markBookingAddress(tx, userId);
+    return (await tx.execute<{ v: Outcome }>(sql`select public.account_export() as v`)).rows[0].v;
+  });
   if (result.outcome === "limited") throw new AccessError(429, message("Errors.dataExportLimited"), { code: "EXPORT_LIMITED", retryAfter: result.retryAfter });
   if (result.outcome !== "ok") throw new AccessError(404, message("Errors.accountNotFound"));
   const expiresAt = new Date(now.getTime() + EXPORT_LINK_SECONDS * 1000).toISOString();

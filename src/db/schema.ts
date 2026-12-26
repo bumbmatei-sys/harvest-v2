@@ -1752,16 +1752,16 @@ export const contactFormSources = pgTable("contact_form_sources", {
 // a merge keeps the earliest.
 export const contactFirstSources = pgTable("contact_first_sources", {
   tenantId: uuid("tenant_id").notNull(), contactId: uuid("contact_id").notNull(),
-  kind: text("kind").$type<"manual" | "csv_import" | "connect" | "form" | "ad_lead">().notNull(),
+  kind: text("kind").$type<"manual" | "csv_import" | "connect" | "form" | "ad_lead" | "booking">().notNull(),
   firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
 }, t => [primaryKey({ columns: [t.tenantId, t.contactId] }),
   foreignKey({ name: "contact_first_sources_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade"),
-  check("contact_first_sources_kind", sql`${t.kind} in ('manual', 'csv_import', 'connect', 'form', 'ad_lead')`)]);
+  check("contact_first_sources_kind", sql`${t.kind} in ('manual', 'csv_import', 'connect', 'form', 'ad_lead', 'booking')`)]);
 
 // HC-06A: minimal provenance; trusted database writers own all mutations.
 export const contactSourceEvents = pgTable("contact_source_events", {
   id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull(), contactId: uuid("contact_id").notNull(),
-  kind: text("kind").$type<"manual" | "csv_import" | "connect" | "form" | "ad_lead">().notNull(),
+  kind: text("kind").$type<"manual" | "csv_import" | "connect" | "form" | "ad_lead" | "booking">().notNull(),
   outcome: text("outcome").$type<"created" | "updated">().notNull(),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
   importId: uuid("import_id"), rowNumber: integer("row_number"),
@@ -1778,7 +1778,7 @@ export const contactSourceEvents = pgTable("contact_source_events", {
   uniqueIndex("contact_sources_response_unique").on(t.tenantId, t.responseId).where(sql`${t.kind} = 'connect'`),
   uniqueIndex("contact_sources_import_unique").on(t.tenantId, t.importId, t.rowNumber).where(sql`${t.kind} = 'csv_import'`),
   index("contact_sources_history").on(t.tenantId, t.contactId, t.occurredAt, t.id),
-  check("contact_sources_contract", sql`(${t.kind} <> 'ad_lead' and (((${t.kind} = 'manual' and ${t.outcome} = 'created' and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null) or (${t.kind} = 'csv_import' and ${t.outcome} in ('created','updated') and ${t.importId} is not null and ${t.rowNumber} is not null and ${t.rowNumber} > 0 and ${t.responseId} is null and ${t.entryRoute} is null) or (${t.kind} = 'connect' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is not null and ${t.entryRoute} is not null and ${t.entryRoute} in ('qr','short'))) and ${t.crmFormResponseId} is null or (${t.kind} = 'form' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is not null))) or (${t.kind} = 'ad_lead' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is null)`),
+  check("contact_sources_contract", sql`(${t.kind} <> 'ad_lead' and (((${t.kind} = 'manual' and ${t.outcome} = 'created' and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null) or (${t.kind} = 'csv_import' and ${t.outcome} in ('created','updated') and ${t.importId} is not null and ${t.rowNumber} is not null and ${t.rowNumber} > 0 and ${t.responseId} is null and ${t.entryRoute} is null) or (${t.kind} = 'connect' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is not null and ${t.entryRoute} is not null and ${t.entryRoute} in ('qr','short'))) and ${t.crmFormResponseId} is null or (${t.kind} = 'form' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is not null))) or (${t.kind} = 'ad_lead' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is null) or (${t.kind} = 'booking' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is null)`),
   check("contact_sources_ad_detail", sql`(${t.kind} = 'ad_lead') = (${t.adNetwork} is not null) and (${t.kind} = 'ad_lead' or (${t.adFormId} is null and ${t.adCampaignRef} is null)) and (${t.adCampaignRef} is null or length(${t.adCampaignRef}) <= 200)`)]);
 
 // HC-06B restricted persistence; app access goes through scoped capability services.
@@ -6743,3 +6743,94 @@ export const legalAcceptances = pgTable("legal_acceptances", {
   acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.document, t.version] }),
   check("legal_acceptance_document", sql`${t.document} in ('terms','privacy','guidelines')`)]);
+
+// ---- Book a meeting (0430). Free meetings with one person of the team; the database refuses two bookings of one time. ----
+export const bookingMembers = pgTable("booking_members", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  offered: boolean("offered").notNull().default(false),
+  timeZone: text("time_zone").notNull(),
+  hours: jsonb("hours").$type<{ from: string; to: string }[][]>().notNull(),
+  hideBusy: boolean("hide_busy").notNull().default(true),
+  videoProvider: text("video_provider").$type<"zoom" | "google_meet" | "other">(),
+  videoLink: text("video_link"),
+  waitingRoomSeen: boolean("waiting_room_seen").notNull().default(false),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.userId] })]);
+export const bookingDaysOff = pgTable("booking_days_off", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  fromDay: date("from_day").notNull(),
+  toDay: date("to_day").notNull(),
+  label: text("label").notNull().default(""),
+}, (t) => [index("booking_days_off_member_idx").on(t.tenantId, t.userId)]);
+export const bookingKinds = pgTable("booking_kinds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  hostUserId: text("host_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  minutes: integer("minutes").notNull(),
+  place: text("place").$type<"in_person" | "phone" | "video">().notNull(),
+  address: text("address").notNull().default(""),
+  directions: text("directions").notNull().default(""),
+  breakMinutes: integer("break_minutes").notNull(),
+  noticeHours: integer("notice_hours").notNull(),
+  maxPerDay: integer("max_per_day").notNull(),
+  emailBooked: boolean("email_booked").notNull().default(true),
+  emailDayBefore: boolean("email_day_before").notNull().default(true),
+  emailHourBefore: boolean("email_hour_before").notNull().default(true),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("booking_kinds_host_idx").on(t.tenantId, t.hostUserId)]);
+export const bookings = pgTable("bookings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  kindId: uuid("kind_id").references(() => bookingKinds.id, { onDelete: "set null" }),
+  /** Null once the member left or deleted the account: an owner gives the booking to somebody else. */
+  hostUserId: text("host_user_id").references(() => users.id, { onDelete: "set null" }),
+  kindName: text("kind_name").notNull(),
+  minutes: integer("minutes").notNull(),
+  place: text("place").$type<"in_person" | "phone" | "video">().notNull(),
+  address: text("address").notNull().default(""),
+  directions: text("directions").notNull().default(""),
+  breakMinutes: integer("break_minutes").notNull(),
+  /** The signed-in person who booked; null for someone without an account. */
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  contactId: uuid("contact_id"),
+  /** A keyed fingerprint of the address, for the limit of open bookings. The address itself is the account's. */
+  addressHash: text("address_hash").notNull(),
+  name: text("name").notNull(),
+  /** The address the time was held for and the number to call, sealed by the server: a person without an account has them nowhere else. */
+  emailSealed: text("email_sealed"),
+  phoneSealed: text("phone_sealed"),
+  note: text("note"),
+  /** The six-digit code that confirms the address, hashed; it lives as long as the hold. */
+  codeHash: text("code_hash"),
+  codeTries: integer("code_tries").notNull().default(0),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  /** The end plus the break, set by the database: what no other booking of this person may touch. */
+  busyUntil: timestamp("busy_until", { withTimezone: true }),
+  visitorZone: text("visitor_zone").notNull(),
+  status: text("status").$type<"held" | "booked" | "cancelled">().notNull(),
+  holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true }),
+  /** Raised by every move: an older signed link stops. */
+  linkVersion: integer("link_version").notNull().default(1),
+  requestId: uuid("request_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("bookings_request_key").on(t.tenantId, t.requestId), index("bookings_starts_idx").on(t.tenantId, t.startsAt),
+  check("bookings_status", sql`${t.status} in ('held','booked','cancelled')`), check("bookings_times", sql`${t.endsAt} > ${t.startsAt}`)]);
+export const bookingMails = pgTable("booking_mails", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<"booked" | "day_before" | "hour_before" | "moved" | "cancelled" | "team">().notNull(),
+  toWhom: text("to_whom").$type<"visitor" | "member">().notNull(),
+  linkVersion: integer("link_version").notNull(),
+  sendAfter: timestamp("send_after", { withTimezone: true }).notNull(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  /** The member's own rows are also the notice in the app. */
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("booking_mails_once").on(t.bookingId, t.kind, t.toWhom, t.linkVersion), index("booking_mails_due_idx").on(t.sendAfter)]);
