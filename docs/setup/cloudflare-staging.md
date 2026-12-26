@@ -34,7 +34,7 @@ Test-only secrets for the screens staging shows (founder, 13 Dec: every section 
 | `HARVEST_NEWSLETTER_TOKEN_KEY` | 64 hex characters | Newsletter confirmation and preference links |
 
 A deploy does not apply database migrations: apply each new migration to `cf-staging` (restore branch first) before deploying code that
-reads it. On 14 Dec main had 0243 while `cf-staging` stopped at 0242, and the product page failed on the missing
+reads it. To catch up many at once, use `docs/setup/production-migrations.md`, "Staging from 0256". On 14 Dec main had 0243 while `cf-staging` stopped at 0242, and the product page failed on the missing
 `catalog_lessons.duration_minutes`.
 
 ## One-time GitHub setup (founder)
