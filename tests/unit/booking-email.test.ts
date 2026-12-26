@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bookedMail, soonMail, teamMail, videoMail, type BookingFacts } from "../../src/server/booking-email";
+import { bookedMail, cancelledMail, codeMail, movedMail, soonMail, teamMail, videoMail, type BookingFacts } from "../../src/server/booking-email";
 
 const facts: BookingFacts = {
   ministry: "Grace Church", ministryAddress: "12 Garden Street", member: "Daniel Park", visitor: "Maya Reed", meeting: "Talk and pray",
@@ -35,5 +35,26 @@ describe("booking emails", () => {
     expect(mail.text).toContain("We moved <here>.");
     expect(mail.html).toContain("We moved &lt;here&gt;.");
     expect(mail.text).toContain("New in People");
+  });
+  it("takes paths as links, and writes moved and cancelled for either reader", () => {
+    settings();
+    const paths = { ...facts, manageUrl: "/booking/t", calendarUrl: "/api/public/booking/t/calendar", place: { kind: "in_person" as const, name: "Grace Church", address: "12 Garden Street", directions: "Door by the car park" } };
+    const moved = movedMail(paths, "en");
+    expect(moved.text).toContain("Move or cancel: https://app.example.test/booking/t");
+    expect(moved.text).toContain("Door by the car park");
+    const cancelled = cancelledMail(paths, "en");
+    expect(cancelled.text).toContain("The meeting with Daniel on Tuesday at 10:00 AM will not take place.");
+    expect(cancelled.html).not.toContain("href=");
+    const member = soonMail({ ...paths, reader: "member" }, "en");
+    expect(member.text).toContain("Your meeting with Maya is on Tuesday at 8:00 AM.");
+    expect(member.text).not.toContain("/booking/t");
+  });
+  it("sends the code in the sign-in look, saying which meeting it is for", () => {
+    settings();
+    const mail = codeMail({ code: "482915", ministry: "Grace Church", meeting: { kind: "Talk and pray", startsAt: facts.startsAt, endsAt: facts.endsAt, timeZone: "Europe/Bucharest" } }, "en");
+    expect(mail.subject).toBe("Your code to book with Grace Church");
+    expect(mail.text).toContain("\n\n482915\nWorks for 10 minutes");
+    expect(mail.text).toContain("Talk and pray");
+    expect(mail.html).not.toContain("href=");
   });
 });

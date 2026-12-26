@@ -21144,6 +21144,22 @@
     "because": "You get this email because you booked a meeting with {ministry}.",
     "byPhone": "{member} calls you",
     "videoPlace": "Video call",
-    "at": "At {place}"
+    "at": "At {place}",
+    "moved": {
+      "subject": "Your meeting was moved",
+      "title": "Your meeting was moved",
+      "lead": "It is now on {day} at {time}, with {member}."
+    },
+    "cancelled": {
+      "subject": "Your meeting is cancelled",
+      "title": "Your meeting is cancelled",
+      "lead": "The meeting with {member} on {day} at {time} will not take place."
+    },
+    "code": {
+      "subject": "Your code to book with {ministry}",
+      "title": "Confirm your booking",
+      "lead": "Type this code to book a meeting with {ministry}.",
+      "ignore": "Didn’t ask for this? You can ignore this email. Nothing is booked without the code."
+    }
   }
 }
