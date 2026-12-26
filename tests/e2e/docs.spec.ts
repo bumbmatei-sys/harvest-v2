@@ -200,7 +200,8 @@ test("editor: title, autosave, formatting toolbar, slash menu, handles, pages tr
   await mkdir(evidence, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+  // Only Chromium has these permissions by name; WebKit fails the next new page over an unknown one.
+  if (context.browser()?.browserType().name() === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
   await page.setViewportSize({ width: 1280, height: 900 });
   const tenant = await workspace(page);
   const api = `/api/workspaces/${tenant}/docs`;

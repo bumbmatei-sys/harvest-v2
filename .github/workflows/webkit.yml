@@ -36,7 +36,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps webkit || (sleep 30 && npx playwright install --with-deps webkit)
-      - run: npx playwright test -c playwright.webkit.config.ts --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2 --trace off --reporter=list,html
+      - run: npx playwright test -c playwright.webkit.config.ts --project=${{ matrix.project }} ${{ matrix.project == 'iphone' && '--project=iphone-offline' || '' }} --shard=${{ matrix.shard }}/2 --trace off --reporter=list,html
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
       - uses: actions/upload-artifact@v4

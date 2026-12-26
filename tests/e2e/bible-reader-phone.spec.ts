@@ -31,7 +31,8 @@ async function check(page: Page, name: string, width: number, mode: string, { sc
 const shot = (page: Page, name: string) => page.screenshot({ path: `${shots}/${name}.png` });
 async function phone(browser: Browser, width: number, storageState?: BrowserContextOptions["storageState"]) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce", storageState });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Only Chromium has these permissions by name.
+  if (browser.browserType().name() === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   return context.newPage();
 }
 /**
