@@ -194,3 +194,27 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await expect(page.getByRole("navigation", { name: "Harvest staff pages" }).getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page", { timeout: 180_000 });
   await look(page, "staff-other");
 });
+
+// An iPhone's browser may not write WebP: it hands back a PNG instead. The picture still goes, as a JPEG.
+test("a browser that cannot write WebP still sends a picture with a report", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.addInitScript(() => {
+    const write = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, type, quality) { write.call(this, done, type === "image/webp" ? "image/png" : type, quality); };
+  });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Hope Chapel", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/people?settings=help/report`);
+  const form = page.locator('[data-help-form="problem"]');
+  await form.getByRole("textbox", { name: "What went wrong?" }).fill("The picture is from a phone.");
+  await form.locator("[data-help-file]").setInputFiles({ name: "screen.png", mimeType: "image/png", buffer: Buffer.from((await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 390, height: 640 }), c = canvas.getContext("2d")!;
+    c.fillStyle = "#dbe4ff"; c.fillRect(0, 0, 390, 640);
+    return canvas.toDataURL("image/png");
+  })).split(",")[1], "base64") });
+  await expect(form.locator("[data-help-picture]")).toHaveCount(1, { timeout: 120_000 });
+  const sent = page.waitForRequest((request) => request.url().endsWith("/pictures") && request.method() === "POST");
+  await form.getByRole("button", { name: "Send" }).click();
+  expect((await sent).headers()["content-type"]).toBe("image/jpeg");
+  await expect(page.locator("[data-help-sent]")).toBeVisible({ timeout: 120_000 });
+});

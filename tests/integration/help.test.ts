@@ -93,6 +93,13 @@ it("answers the app plainly: own reports only, a picture that is not a plain Web
   expect(await status(myReport(f.db, p.owner, id))).toBe(404);
   expect(await status(addPicture(f.db, admin, id, Buffer.from("not a picture")))).toBe(400);
   expect(await status(addPicture(f.db, p.owner, id, Buffer.from("not a picture")))).toBe(400);
+  // From a browser that cannot write WebP: a clean JPEG or PNG is taken; one with a note in it, or too large a one, is not.
+  const jpeg = (extra: number[] = [], edge = 16) => Buffer.from([0xff, 0xd8, ...extra, 0xff, 0xc0, 0, 11, 8, edge >> 8, edge & 255, edge >> 8, edge & 255, 1, 1, 0x11, 0, 0xff, 0xda, 0, 2, 0xff, 0xd9]);
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0, 0, 0, 0, 0]);
+  expect(await status(addPicture(f.db, admin, id, jpeg([0xff, 0xfe, 0, 4, 1, 2])))).toBe(400);
+  expect(await status(addPicture(f.db, admin, id, jpeg([], 4000)))).toBe(400);
+  expect(await status(addPicture(f.db, admin, id, jpeg()))).toBe(200);
+  expect(await status(addPicture(f.db, admin, id, png))).toBe(200);
   expect(await status(myPicture(f.db, p.owner, crypto.randomUUID()))).toBe(404);
   // No ids or addresses ride along in "Details we add".
   expect(await status(sendReport(f.db, admin, { ...input, clientKey: crypto.randomUUID(), details: { screen: "/workspaces/7b0c1f7e-1111-4222-8333-944455556666", version: "1", device: "Phone", browser: "Safari", time: new Date().toISOString() } }))).toBe(400);

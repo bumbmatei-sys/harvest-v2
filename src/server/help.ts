@@ -6,6 +6,8 @@ import { helpIssueVotes, helpMessages, helpNews, helpNotices, helpPictures, help
 import { message } from "../i18n/messages";
 import { helpLimits, messageInput, reportInput, type HelpKind, type HelpNews, type HelpReport, type HelpReportRow, type HelpState, type KnownIssue } from "../lib/help";
 import { parsePlainWebp } from "../lib/webp";
+import { hasHiddenData } from "../lib/public-picture";
+import { pictureKind } from "../lib/picture-kind";
 import { AccessError } from "./permissions";
 import { screensOpen } from "./staging-screens";
 import { withUser } from "./tenancy";
@@ -79,8 +81,14 @@ export async function replyToReport(db: Database, user: string, id: string, raw:
 }
 
 /** A picture the person chose: a plain WebP made on their device (no place, no camera notes), parsed here before it is stored. */
+/** A plain WebP, or a JPEG or PNG that carries no place, time or camera note; no larger than the device makes them. */
+function acceptable(bytes: Uint8Array) {
+  if (parsePlainWebp(bytes, { edge: helpLimits.pictureEdge, bytes: helpLimits.pictureBytes })) return true;
+  const kind = bytes.length <= helpLimits.pictureBytes ? pictureKind(bytes) : null;
+  return kind !== null && kind.mime !== "image/webp" && kind.width >= 1 && kind.height >= 1 && kind.width <= helpLimits.pictureEdge && kind.height <= helpLimits.pictureEdge && !hasHiddenData(bytes);
+}
 export async function addPicture(db: Database, user: string, id: string, bytes: Uint8Array) {
-  if (!parsePlainWebp(bytes, { edge: helpLimits.pictureEdge, bytes: helpLimits.pictureBytes })) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+  if (!acceptable(bytes)) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
   await person(db, user, async (tx) => {
     const report = await own(tx, id);
     await tx.execute(sql`insert into help_pictures(report_id, bytes) values (${report.id}, ${Buffer.from(bytes)})`);

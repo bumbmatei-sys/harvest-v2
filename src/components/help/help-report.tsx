@@ -62,7 +62,7 @@ export function HelpReportForm({ kind, version, onSent, onCancel }: { kind: Help
     }
     for (const picture of pictures) {
       // A dropped connection is the same as a refusal: the picture stays in the list for the next try.
-      const sent = await fetch(`/api/help/reports/${arrived.current.id}/pictures`, { method: "POST", headers: { "Content-Type": "image/webp" }, body: picture.blob }).then((response) => response.ok, () => false);
+      const sent = await fetch(`/api/help/reports/${arrived.current.id}/pictures`, { method: "POST", headers: { "Content-Type": picture.blob.type }, body: picture.blob }).then((response) => response.ok, () => false);
       if (!sent) return fail(t("pictureLost"));
       setPictures((list) => list.filter((one) => one !== picture));
     }
