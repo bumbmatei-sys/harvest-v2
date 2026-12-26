@@ -2640,6 +2640,13 @@
       "when": 1798279607619,
       "tag": "0409_member_leaves_staff_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 410,
+      "version": "7",
+      "when": 1798279768689,
+      "tag": "0410_booking",
+      "breakpoints": true
     }
   ]
 }
