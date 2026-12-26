@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
+import { createCommunity } from "../../src/server/communities";
+import { createCommunityPictureUpload } from "../../src/server/community-pictures";
 import { users } from "../../src/db/schema";
 import { createUpload } from "../../src/server/files/service";
 import { errorResponse } from "../../src/server/http";
@@ -60,4 +62,23 @@ it("stops a person at their daily count, in any ministry, until the day has pass
   await upload("sl-two", other);
   await age(last.file.id, 2, "ready");
   await upload("sl-one", tenant);
+});
+
+it("lets a full ministry change a picture for one no larger, and nothing else", async () => {
+  await limits(1_000_000, 100);
+  await f.admin.query("delete from files");
+  await f.admin.query("delete from reading_plan_cover_files");
+  vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
+  const community = (await createCommunity(f.db, "sl-one", tenant, { name: "Fixture circle", slug: "sl-circle" })).id;
+  const picture = (size: number) => createCommunityPictureUpload(f.db, "sl-one", { tenantId: tenant, communityId: community }, { kind: "cover", name: "c.png", mime: "image/png", size, checksum: "a".repeat(64) }, () => storage);
+  const first = await picture(100);
+  await limits(100, 100);
+  // Not yet shown anywhere, so there is nothing to replace.
+  expect((await refused(picture(100)))[0]).toBe(409);
+  await f.admin.query("update community_picture_files set status = 'ready' where id = $1", [first.file.id]);
+  await picture(100);
+  await picture(40);
+  expect((await refused(picture(101)))[0]).toBe(409);
+  expect((await refused(upload("sl-one", tenant, 1)))[0]).toBe(409);
+  vi.unstubAllEnvs();
 });

@@ -11,7 +11,8 @@ BEGIN
 END $$;--> statement-breakpoint
 -- Every stored object. A file never finished stops counting after a day; a blocked or replaced one 30 days after it was made or replaced.
 CREATE FUNCTION public.storage_objects() RETURNS TABLE (tenant_id uuid, uploader text, size bigint, created_at timestamptz, counts boolean)
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+-- No SET search_path here: with it Postgres cannot fold the function into the query and reads every ministry's files. It runs with the caller's rights and names every table with its schema.
+LANGUAGE sql STABLE AS $$
   SELECT o.tenant_id, o.uploader, o.size, o.created_at,
     CASE WHEN o.status = 'pending' THEN o.created_at > now() - interval '1 day'
       WHEN o.status = 'quarantined' THEN o.created_at > now() - interval '30 days'
@@ -36,6 +37,9 @@ DECLARE previous text := coalesce(current_setting('app.storage_count', true), ''
   cap record;
   used numeric;
   today bigint;
+  place text := CASE TG_TABLE_NAME WHEN 'community_picture_files' THEN 'community_id' WHEN 'campaign_files' THEN 'draft_id'
+    WHEN 'event_files' THEN 'event_id' WHEN 'bio_files' THEN 'page_id' WHEN 'fundraising_files' THEN 'fundraising_id' END;
+  replaces boolean := false;
 BEGIN
   SELECT * INTO cap FROM public.storage_limit_values();
   -- One upload at a time per ministry and per person, so two together cannot both fit the last place.
@@ -44,9 +48,15 @@ BEGIN
   PERFORM set_config('app.storage_count', 'on', true);
   SELECT coalesce(sum(o.size), 0) INTO used FROM public.storage_objects() o WHERE o.tenant_id = NEW.tenant_id AND o.counts;
   SELECT count(*) INTO today FROM public.storage_objects() o WHERE o.uploader = person AND o.created_at > now() - interval '1 day';
+  -- A full ministry can still change a picture: the new one is no larger than the one now in that place (a link page's gallery only adds).
+  IF place IS NOT NULL AND used + NEW.size > cap.ministry_bytes THEN
+    EXECUTE format('SELECT EXISTS (SELECT FROM public.%I o WHERE o.tenant_id = $1 AND o.%I::text = $2 AND o.status = ''ready'' AND o.retired_at IS NULL AND o.size >= $3%s)',
+        TG_TABLE_NAME, place, CASE WHEN TG_TABLE_NAME = 'bio_files' THEN ' AND o.kind = $4 AND o.kind <> ''gallery''' ELSE '' END)
+      INTO replaces USING NEW.tenant_id, pg_catalog.to_jsonb(NEW) ->> place, NEW.size, pg_catalog.to_jsonb(NEW) ->> 'kind';
+  END IF;
   PERFORM set_config('app.storage_count', previous, true);
   IF today >= cap.person_files_per_day THEN RAISE EXCEPTION 'STORAGE_PERSON_DAY_LIMIT' USING ERRCODE = 'P0508'; END IF;
-  IF used + NEW.size > cap.ministry_bytes THEN RAISE EXCEPTION 'STORAGE_MINISTRY_LIMIT' USING ERRCODE = 'P0507'; END IF;
+  IF used + NEW.size > cap.ministry_bytes AND NOT replaces THEN RAISE EXCEPTION 'STORAGE_MINISTRY_LIMIT' USING ERRCODE = 'P0507'; END IF;
   RETURN NEW;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.storage_guard() FROM PUBLIC;--> statement-breakpoint
