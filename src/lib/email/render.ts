@@ -5,7 +5,7 @@ import { defaultBrand, fontStacks, partOf, radiusPx, type EmailDocument } from "
 import { buttonFill, buttonOn, contrast, deep, inkOn, onColor, readable, seen, shade, tint } from "./colour";
 import { httpsUrl, type AvatarColor, type Row } from "./schema";
 import type { EmailKit, Part } from "./kit";
-import { rowIconFiles, rowTiles } from "./rows";
+import { rowIconFiles, rowTiles, type RowMarks } from "./rows";
 
 export { buttonFill, buttonOn, contrast, deep, inkOn, onColor, readable, seen, shade, tint };
 export { networkOf } from "./parts/social";
@@ -66,7 +66,8 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const line = (size: number, height: number, weight = 400, colour: string = ink, extra = "") => `overflow-wrap:anywhere;margin:0;font-family:${font};font-size:${size}px;line-height:${height}px;font-weight:${weight};color:${colour};${extra}`;
   const edit = (field: string) => context.editing ? ` data-edit="${escapeHtml(field)}"` : "";
   const p = (value: string, style: string, classes = "em-ink", field?: string) => value.trim() ? `<p class="${classes}"${field ? edit(field) : ""} style="${style}">${multiline(value)}</p>` : "";
-  const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
+  // The editor marks a merge tag's name with invisible characters; they are no one's initial.
+  const initials = (name: string) => name.replace(/[\u2061-\u2064]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
   const circle = (size: number, background: string, colour: string, words: string, classes = "") => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="${classes}" align="center" valign="middle" width="${size}" height="${size}" bgcolor="${background}" style="width:${size}px;height:${size}px;border-radius:${size / 2}px;background:${background};color:${colour};font-family:${font};font-size:${size > 40 ? 15 : 13}px;font-weight:700;text-align:center">${escapeHtml(words)}</td></tr></table>`;
 
   /** Outlook-safe button: a VML round rectangle for Outlook, a padded anchor everywhere else. */
@@ -161,7 +162,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
     font, ink, muted, bgInk, bgMuted, bgColorText, primary, fill, bar, colorText, soft, linkText, preview: Boolean(context.preview), editing: Boolean(context.editing), sentDay: writtenDay(context.sentOn ?? new Date(), context.timeZone),
     afterCard: () => ["hero", "events", "facts", "articles", "prayer", "giving", "event", "imageText"].includes(kit.before ?? ""),
     merge, edit, esc, multiline, line, p, fullRow, table, card, button, link, source, pictureOf, asset, alt, image,
-    logo: brand.logoUrl ? httpsUrl(brand.logoUrl) : null, initials, circle, person, rows: (items: readonly Row[], arrows: boolean) => rows(items, arrows, rowIconFiles), overPicture, rich,
+    logo: brand.logoUrl ? httpsUrl(brand.logoUrl) : null, initials, circle, person, rows: (items: readonly Row[], arrows: boolean, marks?: RowMarks) => rows(items, arrows, rowIconFiles, marks), overPicture, rich,
   };
 
   const coverUrl = doc.cover ? source(doc.cover.fileId, doc.cover.imageUrl) : null;

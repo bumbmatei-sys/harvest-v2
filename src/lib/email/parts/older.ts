@@ -56,7 +56,7 @@ export const imageText = definePart(z.object({ ...base, type: z.literal("imageTe
       return { html: kit.card(kit.table(`<tr><td valign="middle" style="padding:13px 14px 13px 16px">${words}</td><td width="92" valign="middle" style="width:92px;padding:13px 16px 13px 0"><img src="${kit.esc(picture)}" alt="${kit.alt(block)}" width="92" height="76" style="display:block;width:92px;height:76px;object-fit:cover;border-radius:14px;border:0"></td></tr>`)),
         text: [kit.merge(block.heading), kit.merge(block.text)].filter(Boolean).join("\n") };
     }
-    return block.heading.trim() || block.text.trim() || own ? kit.rows([{ front: own ? "picture" : "none", imageUrl: block.imageUrl, fileId: block.fileId, alt: block.alt, decorative: block.decorative, title: block.heading, detail: block.text }], false) : empty;
+    return block.heading.trim() || block.text.trim() || own ? kit.rows([{ front: own ? "picture" : "none", imageUrl: block.imageUrl, fileId: block.fileId, alt: block.alt, decorative: block.decorative, title: block.heading, detail: block.text }], false, { title: "heading", detail: "text" }) : empty;
   },
 });
 
@@ -80,7 +80,7 @@ export const event = definePart(z.object({ ...base, type: z.literal("event"), ti
   links: (block) => [{ label: block.buttonLabel, url: block.buttonUrl }],
   render(block, kit) {
     const detail = [block.time, block.location].filter((value) => value.trim()).join(", "), btn = kit.button(block.buttonLabel, block.buttonUrl, "buttonLabel", "center", true);
-    const list = block.title.trim() || block.date.trim() || detail ? kit.rows([{ front: "date", day: block.date, title: block.title, detail }], false) : empty;
+    const list = block.title.trim() || block.date.trim() || detail ? kit.rows([{ front: "date", day: block.date, title: block.title, detail }], false, { title: "title" }) : empty;
     if (!list.html && !btn.html) return empty;
     return { html: list.html + (btn.html ? kit.fullRow(`<div style="padding:0 0 14px">${btn.html}</div>`) : ""), text: [list.text, btn.text].filter(Boolean).join("\n") };
   },

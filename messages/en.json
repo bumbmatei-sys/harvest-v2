@@ -10416,8 +10416,10 @@
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
+      "tapOpens": "Tap opens",
+      "nowhere": "Nothing",
+      "map": "Map",
       "removeThisRow": "Remove row",
-      "chooseWhere": "Choose",
       "ourPage": "Our page",
       "giving": "Giving",
       "anEvent": "An event",

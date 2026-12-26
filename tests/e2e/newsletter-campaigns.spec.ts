@@ -117,10 +117,11 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await part(page, "hero").getByRole("textbox", { name: "Heading" }).fill("Hello from <b>Grace</b>");
   await options(page, "hero", "Picture card");
   await page.getByRole("switch", { name: "Button" }).click();
-  await page.getByLabel("Goes to").fill("http://insecure.test");
+  await page.getByLabel("Goes to").selectOption("web");
+  await page.getByLabel("Web address").fill("http://insecure.test");
   await expect(page.getByText("Use a secure https link.")).toBeVisible();
   await expect(page.locator('[data-save-status="invalid"]')).toBeAttached();
-  await page.getByLabel("Goes to").fill("https://example.com/events");
+  await page.getByLabel("Web address").fill("https://example.com/events");
   await page.keyboard.press("Escape");
   await part(page, "text").click({ position: { x: 4, y: 4 } });
   await canvas(page).getByRole("textbox", { name: "Email text" }).fill("A short welcome from {{firstName}}.");

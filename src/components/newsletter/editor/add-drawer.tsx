@@ -66,8 +66,8 @@ function BlockPreview({ kind }: { kind: Key }) {
       : found.type === "social" ? { ...found, links: found.links.map((link) => ({ ...link, url: `https://${link.label.toLowerCase()}.com` })) }
       : found.type === "hero" ? { ...found, buttonLabel: "", text: "", kicker: "" }
       : found.type === "giving" ? { ...found, buttonUrl: "https://example.org" } : found;
-    const drawn = renderEmail({ ...doc, blocks: [block] }, { unsubscribe: "https://preview.example.test/unsubscribe", preview: true, ministryName: "" });
-    return `<!doctype html><meta charset="utf-8"><style>${drawn.css}body{margin:0;background:${drawn.canvas};padding:12px}${previewCss}${dark ? `${drawn.night}body{background:${emailColors.darkCanvas}}` : ""}</style><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate">${drawn.parts[1]}</table>`;
+    const drawn = renderEmail({ ...doc, brand: kind === "button" ? { ...doc.brand, primary: emailColors.defaultPrimary } : doc.brand, blocks: [block] }, { unsubscribe: "https://preview.example.test/unsubscribe", preview: true, ministryName: "" });
+    return `<!doctype html><meta charset="utf-8"><style>${drawn.css}body{margin:0;background:${drawn.canvas};padding:12px;box-sizing:border-box;min-height:334px;display:flex;flex-direction:column;justify-content:safe center}${previewCss}${dark ? `${drawn.night}body{background:${emailColors.darkCanvas}}` : ""}</style><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate">${drawn.parts[1]}</table>`;
   }, [kind, dark]);
   return <Thumbnail html={html} />;
 }
@@ -104,8 +104,8 @@ export function AddParts({ view, onView: setView, origin, tenantId, copy, onAdd 
       const keys = group.keys.filter((key) => t(key).toLowerCase().includes(wanted));
       return keys.length ? <section key={group.id} aria-label={t(`groups.${group.id}`)}><h3 className="mb-2 px-1 text-[15px] font-semibold">{t(`groups.${group.id}`)}</h3>
         <ul className="grid grid-cols-2 gap-3">{keys.map((key) => <li key={key}>
-          <button type="button" onClick={() => choose(key)} data-add={key} className="flex w-full flex-col items-center gap-2 rounded-[18px] bg-[var(--hv-field)] p-2 pb-3 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <BlockPreview kind={key} />{t(key)}</button></li>)}</ul></section> : null;
+          <button type="button" onClick={() => choose(key)} data-add={key} className="flex w-full flex-col items-center gap-1.5 rounded-[18px] text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <span className="block w-full rounded-[18px] bg-[var(--hv-field)] p-2"><BlockPreview kind={key} /></span>{t(key)}</button></li>)}</ul></section> : null;
     })}
     {!groups.some((group) => group.keys.some((key) => t(key).toLowerCase().includes(wanted))) && <p className="py-6 text-center text-sm text-muted-foreground" role="status">{t("nothing")}</p>}
   </div>;

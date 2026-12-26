@@ -126,7 +126,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   useEffect(() => {
     function keys(event: KeyboardEvent) {
       const target = event.target instanceof Element ? event.target : null;
-      if (lockedRef.current || target?.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (lockedRef.current || target?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       event.preventDefault(); setHistory((h) => event.shiftKey ? redo(h) : undo(h));
     }
@@ -297,7 +297,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const openRow = useCallback((back: (() => void) | null) => setRowBack(back ? { back } : null), []);
   const doneButton = part && <button type="button" className="min-h-12 w-full shrink-0 rounded-full bg-[var(--hv-blue)] text-[15px] font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => { if (rowBack) rowBack.back(); else closePanel(); }} data-part-done="">{r("partDone")}</button>;
   const options = part && <div className={cn("flex flex-col gap-3 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
-    <BlockSettings key={part.id} bare block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} onRowOpen={openRow} />
+    <BlockSettings key={part.id} bare ministryName={ministryName} block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} onRowOpen={openRow} />
     {doneButton}
   </div>;
   const titles = { audience: r("audience"), mail: r("mail"), when: r("when"), add: r("addBlock"), send: r("send"), design: e("design"), rename: r("rename") } as const;
@@ -311,7 +311,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         {!locked && <><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button></>}
         <div role="group" aria-label={e("previewTitle")} data-density="comfortable" className="inline-grid shrink-0 grid-cols-2 gap-1 rounded-3xl bg-muted p-1">
-          {(["computer", "phone"] as const).map((id) => <Button key={id} type="button" size="icon" variant="ghost" className={cn("size-10 rounded-full", device === id ? "bg-card shadow-soft hover:bg-card" : "text-muted-foreground")} aria-pressed={device === id} aria-label={r(`device.${id}`)} onClick={() => setDevice(id)}>
+          {(["computer", "phone"] as const).map((id) => <Button key={id} type="button" size="icon" variant="ghost" className={cn("size-10 rounded-full", device === id ? "bg-card shadow-soft hover:bg-card dark:bg-foreground/20 dark:hover:bg-foreground/20" : "text-muted-foreground")} aria-pressed={device === id} aria-label={r(`device.${id}`)} onClick={() => setDevice(id)}>
             {id === "computer" ? <Monitor aria-hidden="true" /> : <Smartphone aria-hidden="true" />}</Button>)}</div>
         {menu}
         <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void sendTest()}><Send aria-hidden="true" /><span className="max-xl:sr-only">{e("sendTest")}</span></Button>

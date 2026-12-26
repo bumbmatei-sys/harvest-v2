@@ -116,7 +116,8 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await expect(block.getByTestId("image-preview")).toBeVisible();
   await expect(block.getByText("Describe the image, or mark it decorative.")).toBeVisible();
   await block.getByLabel("Image description").fill("Sunday gathering");
-  await partDrawer(page).getByLabel("Goes to").fill("https://example.com/visit");
+  await partDrawer(page).getByLabel("Goes to").selectOption("web");
+  await partDrawer(page).getByLabel("Web address").fill("https://example.com/visit");
   await page.keyboard.press("Escape");
   await asReader(page, async () => { await expect(preview(page).locator('a[href="https://example.com/visit"] img[alt="Sunday gathering"]')).toBeVisible(); });
   await options(page, "image", "Picture");

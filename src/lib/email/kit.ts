@@ -1,3 +1,4 @@
+import type { RowMarks } from "./rows";
 /** What a block's own file is given to draw itself with: the ministry's colours and the drawn pieces shared by several blocks. Made by `renderEmail`. */
 import type { ArtId, AvatarColor, Picture, Row } from "./schema";
 import type { RichBlock } from "../rich-text";
@@ -36,7 +37,8 @@ export type EmailKit = {
   initials(name: string): string; circle(size: number, background: string, colour: string, words: string, classes?: string): string;
   person(name: string, role: string, picture: string | null, onSoft: boolean, color?: AvatarColor, nameField?: string): string;
   /** One card of rows; `arrows` adds one where a row opens something. */
-  rows(items: readonly Row[], arrows: boolean): Part;
+  /** `marks` names the block's own fields that a single row's title and line come from, for the editor. */
+  rows(items: readonly Row[], arrows: boolean, marks?: RowMarks): Part;
   /** Words over a picture, readable with pictures off. */
   overPicture(url: string | null, height: number, radius: number, label: string, inner: string, classes: string): string;
   rich(block: RichBlock): Part;
