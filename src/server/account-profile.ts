@@ -25,8 +25,8 @@ export const accountProfileInput = z.object({
   timeZone: bounded(64).refine(isValidTimeZone).nullish(),
   /** What the screen started from: a field it did not change keeps what is stored now (another device may have saved since). */
   was: startInput.optional(),
-  /** Sent with a save made while leaving: what this screen's earlier save, still on its way, holds. It may or may not have been stored. */
-  pending: startInput.optional(),
+  /** What this screen's earlier saves hold that got no answer: still on their way, or their answer was lost. Each may or may not have been stored. */
+  pending: startInput.array().max(20).optional(),
 }).strict();
 
 export const statusOf = (completedAt: Date | null, skippedAt: Date | null): OnboardingStatus =>
@@ -55,7 +55,7 @@ async function write(tx: Transaction, userId: string, raw: unknown, complete: bo
   if (was) {
     const stored = editable(await read(tx, userId)), start: Record<string, unknown> = { ...was };
     // What the person's own earlier save stored is not somebody else's change.
-    for (const [key, value] of Object.entries(pending ?? {})) if (stored[key as keyof typeof stored] === value) start[key] = value;
+    for (const earlier of pending ?? []) for (const [key, value] of Object.entries(earlier)) if (stored[key as keyof typeof stored] === value) start[key] = value;
     input = mergeSave<typeof sent>(start as Partial<typeof sent>, sent, stored as typeof sent);
   }
   await tx.update(users).set({ name: input.name, locale: input.locale, updatedAt: now }).where(eq(users.id, userId));

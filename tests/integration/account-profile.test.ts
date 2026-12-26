@@ -106,10 +106,10 @@ it("takes the save made while leaving, whether or not the one still on its way l
   const first = { ...was, bio: "Hello wor" }, last = { ...was, bio: "Hello world, all of it" };
   // The first one landed.
   await updateAccountProfile(f.db, "p-c", { ...first, was });
-  await updateAccountProfile(f.db, "p-c", { ...last, was, pending: first });
+  await updateAccountProfile(f.db, "p-c", { ...last, was, pending: [first] });
   expect((await getAccountProfile(f.db, "p-c")).bio).toBe("Hello world, all of it");
   // It has not landed: the start still holds.
   await updateAccountProfile(f.db, "p-c", { ...last, bio: null, was: last });
-  await updateAccountProfile(f.db, "p-c", { ...last, was, pending: first });
+  await updateAccountProfile(f.db, "p-c", { ...last, was, pending: [first] });
   expect((await getAccountProfile(f.db, "p-c")).bio).toBe("Hello world, all of it");
 });

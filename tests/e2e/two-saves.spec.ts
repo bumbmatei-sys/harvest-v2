@@ -148,3 +148,32 @@ test("a shift form: a clash asks, shows theirs, and keeping mine keeps the place
   const stored = async () => ((await (await page.request.get(`${api}?from=${day}&to=${day}`)).json()) as { slots: { title: string; needed: number; startsAt: string }[] }).slots.map((row) => [row.title, row.needed, row.startsAt.slice(11, 16)]);
   await expect.poll(stored).toEqual([["My shift", 4, "10:00"]]);
 });
+
+for (const [name, path] of [["Settings", "/account/profile?settings=profile"], ["the profile page", "/account/profile"]] as const) {
+  test(`${name}: an answer that never arrives costs nothing, typing on and going to another page`, async ({ page }) => {
+    test.setTimeout(300_000);
+    await signIn(page, `two-${randomUUID()}@example.invalid`);
+    expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Synthetic Ana", cityRegion: null, locale: null } })).ok()).toBe(true);
+    await page.goto(path);
+    const city = name === "Settings" ? page.getByRole("dialog").getByLabel(/^City/) : page.locator("#account-city");
+    await expect(city).toBeEnabled();
+    let puts = 0, lose = true;
+    // The server stores the save; the connection drops before the answer.
+    await page.route("**/api/account/profile", async (route) => {
+      if (route.request().method() !== "PUT") return route.continue();
+      puts++;
+      if (!lose) return route.continue();
+      await route.fetch();
+      await route.abort();
+    });
+    const stored = async () => ((await (await page.request.get("/api/account/profile")).json()) as { cityRegion: string | null }).cityRegion;
+    await city.fill("First words");
+    await expect.poll(stored).toBe("First words");
+    lose = false;
+    await city.fill("First words and the rest");
+    await page.goto("/account/notifications");
+    // The second save leaves with the page (a request sent while unloading is not intercepted, so it is judged by what is stored).
+    await expect.poll(stored).toBe("First words and the rest");
+    expect(puts).toBeGreaterThan(0);
+  });
+}

@@ -17,8 +17,8 @@ export function SaveClash({ theirs, onMine, onTheirs, disabled, device }: { thei
     {theirs.length > 0 && <ul className="grid gap-1" data-save-clash-theirs="">{theirs.map((field) => <li key={field.label} className="text-foreground break-words whitespace-pre-line">
       <span className="text-muted-foreground">{field.label}:</span> {field.value || t("empty")}</li>)}</ul>}
     <div className="grid grid-cols-2 gap-2 sm:flex">
-      <Button type="button" className="h-11 rounded-full" disabled={disabled} onClick={onMine}>{t("mine")}</Button>
-      <Button type="button" variant="outline" className="h-11 rounded-full" disabled={disabled} onClick={onTheirs}>{t("theirs")}</Button>
+      <Button type="button" className="h-11 min-h-11 rounded-full" disabled={disabled} onClick={onMine}>{t("mine")}</Button>
+      <Button type="button" variant="outline" className="h-11 min-h-11 rounded-full" disabled={disabled} onClick={onTheirs}>{t("theirs")}</Button>
     </div>
   </AlertDescription></Alert>;
 }

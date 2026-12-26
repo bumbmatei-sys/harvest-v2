@@ -45,14 +45,16 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
     setBusy(true);
     const before = from && shiftBody(from, timeZone);
     const started = before && { roleId: before.roleId, title: before.title, startsAt: before.startsAt, endsAt: before.endsAt, needed: before.needed, open: before.open };
-    const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed, ...(started ? { was: { needed: started.needed } } : {}) } : { ...body, ...(started ? { was: started } : {}) }, undefined, (stored) => {
-      // A service's shift answers its places; another answers as the server compares it: start and end in one field, to the minute, in UTC.
-      const saved = stored as { needed: number } & ReturnType<typeof shiftShape>;
-      const [from, to] = (saved.when ?? "/").split("/");
-      setTheirs(ofService ? { ...ready, needed: String(saved.needed) }
-        : shiftDraft({ ...slot!, roleId: saved.roleId!, title: saved.title!, startsAt: `${from}:00.000Z`, endsAt: `${to}:00.000Z`, needed: saved.needed, open: saved.open! }, timeZone));
-    });
-    setBusy(false);
+    let ok = false;
+    try {
+      ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed, ...(started ? { was: { needed: started.needed } } : {}) } : { ...body, ...(started ? { was: started } : {}) }, undefined, (stored) => {
+        // A service's shift answers its places; another answers as the server compares it: start and end in one field, to the minute, in UTC.
+        const saved = stored as { needed: number } & ReturnType<typeof shiftShape>;
+        const [from, to] = (saved.when ?? "/").split("/");
+        setTheirs(ofService ? { ...ready, needed: String(saved.needed) }
+          : shiftDraft({ ...slot!, roleId: saved.roleId!, title: saved.title!, startsAt: `${from}:00.000Z`, endsAt: `${to}:00.000Z`, needed: saved.needed, open: saved.open! }, timeZone));
+      });
+    } finally { setBusy(false); }
     if (ok) close(false);
   }
   // Start and end are one field: a merge never makes a shift that ends before it starts.

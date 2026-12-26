@@ -23,8 +23,8 @@ export function useAccountProfile() {
   // What the server last confirmed: the start of the next save.
   const base = useRef<Editable | null>(null);
   const [theirs, setTheirs] = useState<{ values: Editable; both: (keyof Editable)[] } | null>(null);
-  // The save on its way, and the order of answers: one that comes after a newer save's success says nothing any more.
-  const flight = useRef<Editable | null>(null), made = useRef(0), answered = useRef(0);
+  // Saves with no answer yet (on their way, or the answer was lost), and the order of answers: one that comes after a newer save's success says nothing.
+  const unanswered = useRef<Editable[]>([]), made = useRef(0), answered = useRef(0);
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
@@ -46,21 +46,24 @@ export function useAccountProfile() {
     setState({ status: "ready", profile: next });
   }, []);
   // The body is read when it is sent, not when it was typed: an answer in between may have brought another device's values.
-  const auto = useSettingsAutosave<true>(async (_, leaving) => {
+  const auto = useSettingsAutosave<true>(async () => {
     const body = editable(latest.current!);
     if (!body.name) body.name = base.current!.name;
-    const order = ++made.current, pending = leaving ? flight.current : null;
-    flight.current = body;
-    const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending ? { pending } : {}) }), keepalive: true });
+    const order = ++made.current, pending = unanswered.current.slice(-20);
+    unanswered.current.push(body);
+    const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending.length ? { pending } : {}) }), keepalive: true });
     if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
     if (order < answered.current) return true;
     if (!response.ok) {
+      // Refused: this one is certainly not stored.
+      if (response.status < 500) unanswered.current = unanswered.current.filter((earlier) => earlier !== body);
       const answer = await response.json().catch(() => ({})) as { details?: Record<string, unknown> };
       const values = theirSave<Editable>({ status: response.status, details: answer.details });
       setTheirs(values && { values, both: threeWay<Editable>(base.current!, editable(latest.current!), values).clashes });
       return false;
     }
     answered.current = order;
+    unanswered.current = [];
     const saved = editable(await response.json() as AccountProfile), now = editable(latest.current!);
     base.current = saved;
     setTheirs(null);

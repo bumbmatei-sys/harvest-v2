@@ -35,16 +35,18 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
     typed.current = { name: next.name, locale: next.locale ?? "auto", city: next.cityRegion ?? "" };
     setName(next.name); setLocale(next.locale ?? "auto"); setCity(next.cityRegion ?? "");
   }
-  // The save on its way, and the order of answers: one that comes after a newer save's success says nothing any more.
-  const flight = useRef<Initial | null>(null), made = useRef(0), answered = useRef(0);
-  const auto = useSettingsAutosave<true>(async (_, leaving) => {
-    const body = sent(), order = ++made.current, pending = leaving ? flight.current : null;
-    flight.current = body;
+  // Saves with no answer yet (on their way, or the answer was lost), and the order of answers: one that comes after a newer save's success says nothing.
+  const unanswered = useRef<Initial[]>([]), made = useRef(0), answered = useRef(0);
+  const auto = useSettingsAutosave<true>(async () => {
+    const body = sent(), order = ++made.current, pending = unanswered.current.slice(-20);
+    unanswered.current.push(body);
     try {
-      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending ? { pending } : {}) }), keepalive: true });
+      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending.length ? { pending } : {}) }), keepalive: true });
       if (order < answered.current) return true;
       if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
       if (!response.ok) {
+        // Refused: this one is certainly not stored.
+        if (response.status < 500) unanswered.current = unanswered.current.filter((earlier) => earlier !== body);
         const answer = await response.json().catch(() => ({})) as { details?: Record<string, unknown> };
         const stored = theirSave<Initial>({ status: response.status, details: answer.details });
         const values = stored && { name: stored.name, locale: stored.locale, cityRegion: stored.cityRegion };
@@ -53,6 +55,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
         return false;
       }
       answered.current = order;
+      unanswered.current = [];
       const saved = await response.json() as Initial, now = sent();
       base.current = { name: saved.name, locale: saved.locale, cityRegion: saved.cityRegion };
       setTheirs(null);
