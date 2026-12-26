@@ -202,7 +202,7 @@ export async function landingPhoto(db: Database, slug: string) {
 /** The "Look inside" pictures of a public product, in page order (storage key, name and type); empty when there are none. */
 export async function landingSample(db: Database, slug: string) {
   ensureEnabled();
-  // Shown to the public, so it needs the virus check as well as the catalog's own switch (0418, founder, 25 Dec 2026).
+  // Shown to the public, so it needs the virus check as well as the catalog's own switch (0418, founder's orchestrator, 25 Dec 2026).
   if (!fileScanOn() || !slugSchema.safeParse(slug).success) return [];
   const result = await db.transaction((tx) => tx.execute<{ data: { key: string; name: string; mime: "image/jpeg" | "image/png" | "image/webp" }[] | null }>(
     sql`select public.catalog_landing_sample(${slug}) as data`));

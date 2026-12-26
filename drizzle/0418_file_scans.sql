@@ -79,7 +79,9 @@ END $$;--> statement-breakpoint
 CREATE FUNCTION public.file_scan_move(p_table text, p_id uuid, p_key text, p_checksum text, p_ready boolean) RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  EXECUTE format('UPDATE public.%I SET status = %L WHERE id = $1 AND key = $2 AND checksum = $3 AND status = ANY($4)', p_table, CASE WHEN p_ready THEN 'ready' ELSE 'quarantined' END)
+  -- A retired file is served nowhere and some guards refuse any change to it: the check still ends, and an infected object still goes.
+  EXECUTE format('UPDATE public.%I AS held SET status = %L WHERE id = $1 AND key = $2 AND checksum = $3 AND status = ANY($4)
+    AND (to_jsonb(held) ->> ''retired_at'') IS NULL AND (to_jsonb(held) ->> ''social_retired_at'') IS NULL', p_table, CASE WHEN p_ready THEN 'ready' ELSE 'quarantined' END)
     USING p_id, p_key, p_checksum, CASE WHEN p_ready THEN ARRAY['uploaded'] ELSE ARRAY['uploaded', 'ready', 'sample'] END;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.file_scan_move(text, uuid, text, text, boolean) FROM PUBLIC;--> statement-breakpoint
@@ -134,21 +136,25 @@ DECLARE previous text := coalesce(current_setting('app.file_scan', true), '');
 BEGIN
   PERFORM set_config('app.file_scan', 'on', true);
   FOR scan IN SELECT * FROM public.file_scans WHERE state = 'waiting' AND created_at <= now() - interval '7 days' ORDER BY created_at LIMIT least(greatest(p_limit, 0), 100) FOR UPDATE SKIP LOCKED LOOP
-    PERFORM public.file_scan_move(scan.table_name, scan.file_id, scan.object_key, scan.checksum, false);
-    UPDATE public.file_scans SET state = 'expired', decided_at = now() WHERE id = scan.id;
-    INSERT INTO public.audit_logs (tenant_id, action, target_id) VALUES (scan.tenant_id, 'file.scan.blocked', scan.file_id::text);
-    done := done + 1;
+    -- One row that cannot be moved waits for the next pass; it never stops the others.
+    BEGIN
+      PERFORM public.file_scan_move(scan.table_name, scan.file_id, scan.object_key, scan.checksum, false);
+      UPDATE public.file_scans SET state = 'expired', decided_at = now() WHERE id = scan.id;
+      INSERT INTO public.audit_logs (tenant_id, action, target_id) VALUES (scan.tenant_id, 'file.scan.blocked', scan.file_id::text);
+      done := done + 1;
+    EXCEPTION WHEN OTHERS THEN RAISE WARNING 'file scan % could not expire: %', scan.id, SQLSTATE;
+    END;
   END LOOP;
   PERFORM set_config('app.file_scan', previous, true);
   RETURN done;
 END $$;--> statement-breakpoint
--- Infected objects still in storage, and the note that one is gone. Only an infected object can be named.
+-- Blocked objects still in storage (infected, or never answered), and the note that one is gone. Only a blocked object can be named.
 CREATE FUNCTION public.file_scan_to_delete(p_key text, p_limit integer) RETURNS SETOF text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE previous text := coalesce(current_setting('app.file_scan', true), '');
 BEGIN
   PERFORM set_config('app.file_scan', 'on', true);
-  RETURN QUERY SELECT s.object_key FROM public.file_scans s WHERE s.state = 'infected' AND s.object_deleted_at IS NULL AND (p_key IS NULL OR s.object_key = p_key)
+  RETURN QUERY SELECT s.object_key FROM public.file_scans s WHERE s.state IN ('infected', 'expired') AND s.object_deleted_at IS NULL AND (p_key IS NULL OR s.object_key = p_key)
     ORDER BY s.decided_at LIMIT least(greatest(p_limit, 0), 100);
   PERFORM set_config('app.file_scan', previous, true);
 END $$;--> statement-breakpoint
@@ -157,7 +163,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE previous text := coalesce(current_setting('app.file_scan', true), '');
 BEGIN
   PERFORM set_config('app.file_scan', 'on', true);
-  UPDATE public.file_scans SET object_deleted_at = now() WHERE object_key = p_key AND state = 'infected' AND object_deleted_at IS NULL;
+  UPDATE public.file_scans SET object_deleted_at = now() WHERE object_key = p_key AND state IN ('infected', 'expired') AND object_deleted_at IS NULL;
   PERFORM set_config('app.file_scan', previous, true);
 END $$;--> statement-breakpoint
 -- The uploader's own blocked files in one ministry, for the bell; the mark as read is theirs alone.
@@ -205,5 +211,16 @@ BEGIN
       RAISE EXCEPTION 'file scans: unexpected body of %', fn;
     END IF;
     EXECUTE replace(def, anchor, anchor || quote_literal('app.file_scan') || ',');
+  END LOOP;
+END $$;
+--> statement-breakpoint
+-- The guards on project and giving-page covers let the uploader alone change a state. The check's own two moves, made with the owner's rights, pass too.
+DO $$ DECLARE fn text; def text; anchor constant text := 'NEW.status IS DISTINCT FROM OLD.status AND NOT (';
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['public.campaign_files_guard_update()', 'public.fundraising_files_guard_update()'] LOOP
+    def := pg_get_functiondef(fn::regprocedure);
+    IF length(def) - length(replace(def, anchor, '')) <> length(anchor) THEN RAISE EXCEPTION 'file scans: unexpected body of %', fn; END IF;
+    EXECUTE replace(def, anchor, 'NEW.status IS DISTINCT FROM OLD.status AND NOT (coalesce(current_setting(''app.file_scan'', true), '''') = ''on'' AND current_user <> ''harvest_app''
+      AND ((OLD.status = ''uploaded'' AND NEW.status = ''ready'') OR (OLD.status IN (''uploaded'', ''ready'') AND NEW.status = ''quarantined''))) AND NOT (');
   END LOOP;
 END $$;

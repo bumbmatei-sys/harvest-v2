@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+import { sql } from "drizzle-orm";
 vi.mock("../../src/server/storage", () => ({ openPrivateFile: async (key: string) => objects.has(key) ? new Response(objects.get(key)).body : null }));
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
@@ -130,6 +131,75 @@ it("is off unless the switch says test, and refused on staging and production", 
   expect(fileScanOn({ HARVEST_FILE_SCAN: "test", NODE_ENV: "test", HARVEST_ENV: "test" })).toBe(true);
   for (const env of [{}, { HARVEST_FILE_SCAN: "1" }, { HARVEST_FILE_SCAN: "test", NODE_ENV: "production" }, { HARVEST_FILE_SCAN: "test", HARVEST_ENV: "staging" },
     { HARVEST_FILE_SCAN: "test", HARVEST_ENV: "production" }]) expect(fileScanOn(env), JSON.stringify(env)).toBe(false);
+});
+
+// Each table has its own guards and the check's moves must pass all of them. Rows are made directly (no parents), then answered as the app and worker roles.
+const under = (path: string) => (tenantId: string, parent: string, id: string) => `workspaces/${tenantId}/${path.replace("*", parent)}/${id}`;
+const tables = [
+  ["files", undefined, undefined, under("files")], ["community_files", "community_id", "cover", under("communities/*/files")],
+  ["community_picture_files", "community_id", undefined, under("communities/*/picture")], ["campaign_files", "draft_id", "cover", under("campaign-drafts/*/files")],
+  ["event_files", "event_id", "cover", under("events/*/files")], ["bio_files", "page_id", "photo", under("bio/*/files")],
+  ["fundraising_files", "fundraising_id", "cover", under("fundraising/*/files")], ["reading_plan_cover_files", undefined, undefined, under("reading-plans/covers")],
+] as const;
+const asMember = (key: string) => f.db.transaction(async (tx) => {
+  await tx.execute(sql`select set_config('app.user_id','scan-member',true)`);
+  return tx.execute<{ held: boolean }>(sql`select public.file_scan_open(${key}) as held`);
+});
+async function stored(table: (typeof tables)[number], retired = false) {
+  const [name, parentColumn, kind, path] = table, id = randomUUID(), parent = randomUUID(), checksum = createHash("sha256").update(id).digest("hex"), key = path(tenant, parent, id);
+  const columns: Record<string, unknown> = { id, tenant_id: tenant, key, name: "a.png", mime: "image/png", size: 8, checksum, status: "uploaded",
+    [name === "files" ? "owner_id" : "uploader_id"]: "scan-member", ...(parentColumn ? { [parentColumn]: parent } : {}), ...(kind ? { kind } : {}), ...(retired ? { retired_at: new Date() } : {}) };
+  const client = await f.admin.connect();
+  try {
+    await client.query("set session_replication_role = replica");
+    await client.query(`insert into ${name} (${Object.keys(columns).join(", ")}) values (${Object.keys(columns).map((_, i) => `$${i + 1}`).join(", ")})`, Object.values(columns));
+    await client.query("set session_replication_role = origin");
+  } finally { client.release(); }
+  expect((await asMember(key)).rows[0].held, name).toBe(true);
+  const state = async () => (await f.admin.query(`select status from ${name} where id=$1`, [id])).rows[0].status as string;
+  return { key, checksum, state };
+}
+const overdue = (key: string) => f.admin.query("update file_scans set created_at = now() - interval '8 days' where object_key=$1", [key]);
+const silent = async () => null;
+
+it.each(tables.map((table) => [table[0], table] as const))("releases, blocks and gives up on a file in %s", async (name, table) => {
+  const one = await stored(table);
+  expect(await applyAnswer(appQuery(f.db), signed(one.key, one.checksum, "clean"), remove), name).toBe("clean");
+  expect(await one.state()).toBe("ready");
+  expect(await applyAnswer(appQuery(f.db), signed(one.key, one.checksum, "infected"), remove)).toBe("blocked");
+  expect(await one.state()).toBe("quarantined");
+  const bad = await stored(table);
+  expect(await applyAnswer(worker(), signed(bad.key, bad.checksum, "infected"), remove)).toBe("blocked");
+  expect(await bad.state()).toBe("quarantined");
+  const late = await stored(table);
+  await overdue(late.key);
+  await runFileScans(worker(), silent, remove);
+  expect(await late.state()).toBe("quarantined");
+  expect(await scan(late.key)).toMatchObject({ state: "expired", deleted: true });
+});
+
+it("ends the check of a retired file without changing it, and still removes a blocked object", async () => {
+  const gone = await stored(tables[3], true), social = await stored(tables[0]);
+  await f.admin.query("update files set social_upload = true, visibility = 'private', social_retired_at = now() where key=$1", [social.key]);
+  for (const file of [gone, social]) {
+    expect(await applyAnswer(appQuery(f.db), signed(file.key, file.checksum, "infected"), remove)).toBe("blocked");
+    await runFileScans(worker(), silent, remove);
+    expect(await file.state()).toBe("uploaded");
+    expect(removed).toContain(file.key);
+  }
+});
+
+it("lets no other hand release a project or giving-page cover, even with the flag set", async () => {
+  for (const table of [tables[3], tables[6]]) {
+    const file = await stored(table);
+    const client = await f.pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("select set_config('app.file_scan','on',true), set_config('app.tenant_id',$1,true), set_config('app.user_id','scan-owner',true)", [tenant]);
+      const moved = await client.query(`update ${table[0]} set status='ready' where key=$1`, [file.key]).then((r) => r.rowCount, () => 0);
+      expect(moved, table[0]).toBe(0);
+    } finally { await client.query("rollback"); client.release(); }
+  }
 });
 
 // Every place that can release an upload goes through the gate. A new one fails here until it does.

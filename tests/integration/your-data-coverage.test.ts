@@ -166,7 +166,7 @@ const reviewedNotExported = {
     doc_templates: "created_by updated_by",
     docs: "owner_id",
     files: "owner_id",
-    // The virus check of a ministry's upload (0418): a check record, detached when the account is deleted.
+    // The virus check of a ministry's upload (0418): a check record; it keeps the account id and file name, as the file's own row does.
     file_scans: "uploader_id",
   // Shared ministry records and operational actor references. Exporting the source row could disclose another person’s data.
     campaign_boards: "created_by",
