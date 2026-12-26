@@ -135,7 +135,7 @@ A page with a video loads it from YouTube, Vimeo or VK, which then see your IP a
 
 ### Cookies and your device
 
-We use what is needed to keep you signed in and remember your choices, and we store files on your device when you save them for offline use. We use no advertising or cross-site tracking.
+We use what is needed to keep you signed in and remember your choices, and we store files on your device when you save them for offline use. We use no advertising cookies and do not follow you to other sites. A video you play comes from YouTube, Vimeo or VK, which may set cookies of their own.
 
 
 ### How long we keep it
@@ -148,10 +148,9 @@ Your account lasts until you delete it. These are our limits for other informati
 - Closed follow-up cases and most activity records: 12 months. Records of gifts, payments and consent: 10 years.
 - Newsletter delivery and click records: 90 days, then only totals.
 - Declined community applications: 90 days. Deleted chat and direct messages: 30 days.
-- Prayer requests and prayers sent during a live stream, also on its prayer wall: 90 days. Your own prayer list: until you delete it or your account.
+- Prayer requests sent during a live stream: 30 days after they are closed, at most 90 days after you send them; on the prayer wall, 180 days. Your own prayer list: until you delete it or your account.
 - Messages to ministers and churches: 180 days after they are answered, or one year if nobody answers.
-- Reports about a minister’s profile: 180 days after they are dealt with. Direct messages kept as evidence of a report: up to 180 days after the decision.
-- [Gap: how long other reports are kept]
+- Reports, and direct messages kept as evidence of one: up to 180 days after the report is dealt with.
 - Backups: at most 30 days.
 - [Gap: the clean-up jobs behind all of these limits are not yet running on a schedule; confirm before this text is published]
 

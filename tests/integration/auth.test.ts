@@ -4,7 +4,7 @@ import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../../src/db/schema";
 import { testDatabase } from "../database";
-import { makeAuth } from "../../src/server/auth";
+import { makeAuth, otpPolicy, signInLimits } from "../../src/server/auth";
 import { GET as getAuthRoute, POST as postAuthRoute } from "../../src/app/api/auth/[...all]/route";
 const mocks = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("server-only", () => ({}));
@@ -236,7 +236,7 @@ describe("Better Auth email code against PostgreSQL; Resend is always mocked", (
     const proxyAuth = makeAuth(fixture.db, { secret, baseURL, ipAddressHeaders: ["x-ingress-client-ip"], trustedProxies: ["192.0.2.10/32", "192.0.2.11"] });
     for (let client = 1; client <= 2; client++) {
       const statuses: number[] = [];
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i <= signInLimits().sendPerMinute; i++) {
         const response = await proxyAuth.handler(new Request(`${baseURL}/api/auth/email-otp/send-verification-otp`, {
           method: "POST", headers: { "content-type": "application/json", origin: baseURL,
             "x-forwarded-for": "203.0.113.9", "x-ingress-client-ip": `203.0.113.${i + 10}, 198.51.100.${client}, 192.0.2.10, 192.0.2.11` },
@@ -244,16 +244,88 @@ describe("Better Auth email code against PostgreSQL; Resend is always mocked", (
         }));
         statuses.push(response.status);
       }
-      expect(statuses).toEqual([200, 200, 200, 429]);
+      expect(statuses).toEqual([...Array<number>(signInLimits().sendPerMinute).fill(200), 429]);
     }
     const { rows } = await fixture.admin.query("select key from rate_limits");
     expect(rows).toHaveLength(2);
     expect(rows.map((row) => row.key.split("|")[0]).sort()).toEqual(["198.51.100.1", "198.51.100.2"]);
   });
+  const roomy = { sendPerMinute: 100, sendPerHour: 100, checkPerMinute: 100, requestsPerMinute: 100, mailsPerDay: null };
+  it("lets thirty people behind one address get in within minutes, without counting session reads", async () => {
+    // A congregation on one network: each asks for a code, types it, and the app reads the session as they move about.
+    const church = makeAuth(fixture.db, { secret, baseURL, limits: roomy });
+    for (let person = 0; person < 30; person++) {
+      const own = `member${person}@example.test`;
+      expect((await church.handler(authRequest("/email-otp/send-verification-otp", { email: own, type: "sign-in" }))).status, own).toBe(200);
+      const code = (mocks.send.mock.calls.at(-1)![0] as { text: string }).text.match(/\b\d{6}\b/)![0];
+      const signedIn = await church.handler(authRequest("/sign-in/email-otp", { email: own, otp: code }));
+      expect(signedIn.status, own).toBe(200);
+      for (let read = 0; read < 3; read++) expect((await church.handler(authRequest("/get-session", undefined, { cookie: sessionCookie(signedIn) }))).status).toBe(200);
+    }
+    expect((await fixture.admin.query("select key from rate_limits where key like '%get-session%'")).rowCount).toBe(0);
+  }, 60_000);
+  it("counts a window from its first request, so steady use does not add up", async () => {
+    const steady = makeAuth(fixture.db, { secret, baseURL, limits: { ...roomy, sendPerMinute: 3, sendPerHour: null } });
+    const ask = async (n: number) => (await steady.handler(authRequest("/email-otp/send-verification-otp", { email: `steady${n}@example.test`, type: "sign-in" }))).status;
+    // 40 seconds apart: never a quiet minute between two, and still no more than the limit in any window.
+    for (let n = 0; n < 9; n++) {
+      expect(await ask(n), String(n)).toBe(200);
+      await fixture.admin.query("update rate_limits set last_request = last_request - 40000");
+    }
+  });
+  it("reads each limit from its setting and keeps the built-in one otherwise", () => {
+    expect(signInLimits({})).toEqual({ sendPerMinute: 3, sendPerHour: null, checkPerMinute: 10, requestsPerMinute: 30, mailsPerDay: null });
+    expect(signInLimits({ HARVEST_SIGNIN_SEND_PER_MINUTE: "7", HARVEST_SIGNIN_SEND_PER_HOUR: " 70 ", HARVEST_SIGNIN_CHECK_PER_MINUTE: "0", HARVEST_SIGNIN_REQUESTS_PER_MINUTE: "x", HARVEST_SIGNIN_MAILS_PER_DAY: "9" }))
+      .toEqual({ sendPerMinute: 7, sendPerHour: 70, checkPerMinute: 10, requestsPerMinute: 30, mailsPerDay: 9 });
+  });
+  it("says how long to wait, for one email, for one address's minute and for its hour", async () => {
+    const own = "waits@example.test", ask = (handler: (request: Request) => Promise<Response>, email: string) => handler(authRequest("/email-otp/send-verification-otp", { email, type: "sign-in" }));
+    expect((await ask(auth.handler, own)).status).toBe(200);
+    const again = await ask(auth.handler, own);
+    expect(again.status).toBe(429);
+    const body = await again.json() as { code: string; retryAfter: number };
+    expect(body.code).toBe("EMAIL_LIMIT");
+    expect(body.retryAfter).toBeGreaterThan(0);
+    expect(body.retryAfter).toBeLessThanOrEqual(otpPolicy.cooldownSeconds);
+    await fixture.admin.query("delete from rate_limits");
+    const hourly = makeAuth(fixture.db, { secret, baseURL, limits: { ...roomy, sendPerHour: 2 } });
+    for (const email of ["a@example.test", "b@example.test"]) expect((await ask(hourly.handler, email)).status).toBe(200);
+    const third = await ask(hourly.handler, "c@example.test");
+    expect(third.status).toBe(429);
+    const network = await third.json() as { code: string; retryAfter: number };
+    expect(network.code).toBe("NETWORK_LIMIT");
+    expect(network.retryAfter).toBeGreaterThan(otpPolicy.cooldownSeconds);
+  });
+  it("stops sending code mails at the day's total, says when to try again, and warns at half", async () => {
+    const small = makeAuth(fixture.db, { secret, baseURL, limits: { ...roomy, mailsPerDay: 4 } }), alert = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ask = (email: string) => small.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+    try {
+      for (const email of ["one@example.test", "two@example.test", "three@example.test", "four@example.test"]) await ask(email);
+      expect(alert.mock.calls.filter(([line]) => String(line).includes("sign_in_mail_alert"))).toHaveLength(1);
+      const failure = await ask("five@example.test").catch((error: { body: { code: string; retryAt: string } }) => error);
+      expect(failure).toMatchObject({ status: "TOO_MANY_REQUESTS", body: { code: "MAIL_TOTAL" } });
+      const freeAt = new Date((failure as { body: { retryAt: string } }).body.retryAt).getTime();
+      expect(freeAt - Date.now()).toBeGreaterThan(23 * 3_600_000);
+      expect(mocks.send).toHaveBeenCalledTimes(4);
+    } finally { alert.mockRestore(); }
+  });
+  it("counts toward the day's total only the mails that really went out", async () => {
+    const small = makeAuth(fixture.db, { secret, baseURL, limits: { ...roomy, mailsPerDay: 1 } });
+    const ask = (email: string) => small.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+    vi.stubEnv("HARVEST_SIGNUP_BY_INVITATION", "enabled");
+    try {
+      // Not invited: the same answer, no mail, and nothing taken from the day's room.
+      for (const email of ["stranger1@example.test", "stranger2@example.test"]) await ask(email);
+      expect(mocks.send).not.toHaveBeenCalled();
+    } finally { vi.stubEnv("HARVEST_SIGNUP_BY_INVITATION", ""); }
+    await ask("welcome@example.test");
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    await expect(ask("later@example.test")).rejects.toMatchObject({ body: { code: "MAIL_TOTAL" } });
+  }, 30_000);
   it("persists HTTP rate limits across auth instances", async () => {
     const statuses: number[] = [];
-    for (let i = 0; i < 4; i++) statuses.push((await request("/email-otp/send-verification-otp", { email: `rate${i}@example.test`, type: "sign-in" })).status);
-    expect(statuses).toEqual([200, 200, 200, 429]);
+    for (let i = 0; i <= signInLimits().sendPerMinute; i++) statuses.push((await request("/email-otp/send-verification-otp", { email: `rate${i}@example.test`, type: "sign-in" })).status);
+    expect(statuses).toEqual([...Array<number>(signInLimits().sendPerMinute).fill(200), 429]);
     const secondAuth = makeAuth(fixture.db, { secret: randomBytes(48).toString("base64url"), baseURL });
     const response = await secondAuth.handler(new Request(`${baseURL}/api/auth/email-otp/send-verification-otp`, { method: "POST", headers: { "content-type": "application/json", origin: baseURL, "x-forwarded-for": "127.0.0.1" }, body: JSON.stringify({ email: "rate-new@example.test", type: "sign-in" }) }));
     expect(response.status).toBe(429);
@@ -334,7 +406,7 @@ describe("Better Auth email code against PostgreSQL; Resend is always mocked", (
     try {
       const code = await sendCode();
       const wrong = code === "000000" ? "111111" : "000000";
-      for (let attempt = 0; attempt < 10; attempt++) {
+      for (let attempt = 0; attempt < signInLimits().checkPerMinute; attempt++) {
         const response = await request("/sign-in/email-otp", { email, otp: wrong });
         expect(response.status).toBeLessThan(429);
         expect(response.ok).toBe(false);

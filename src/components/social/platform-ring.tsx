@@ -7,24 +7,20 @@ import { useTranslations } from "next-intl";
 import type { CharacterCount } from "@/lib/social/characters";
 import { ringShare, ringTone, type RingTone } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
+import { ProgressRing } from "@/components/progress-ring";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import type { SocialPlatform } from "@/lib/social/platforms";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { cn } from "@/lib/utils";
 
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => Array.from(word)[0]?.toUpperCase()).join("");
-const radius = 19, circumference = 2 * Math.PI * radius;
 const toneStroke: Record<RingTone, string> = { ok: "stroke-primary", near: "stroke-warning", over: "stroke-destructive", unknown: "stroke-muted-foreground" };
 
 /** The ring alone (also used in rows that only display a platform). `count` is the shared per-platform counter result; nothing here counts. */
 export function RingMark({ platform, count, active = true, size = 40, className, name }: { platform: SocialPlatform; count?: CharacterCount; active?: boolean; size?: number; className?: string; /** An account's name: its initials stand in the ring, and the network's mark moves to a small badge that leaves them readable. */ name?: string }) {
   const tone = count ? ringTone(count) : "unknown", share = count && active ? ringShare(count) : 0;
   return <span className={cn("relative inline-flex shrink-0 items-center justify-center", className)} style={{ width: size, height: size }} data-tone={active ? tone : "idle"} aria-hidden="true">
-    <svg viewBox="0 0 44 44" className="absolute inset-0 size-full -rotate-90">
-      <circle cx="22" cy="22" r={radius} fill="none" strokeWidth="3" className="stroke-border" />
-      {active && share > 0 && <circle cx="22" cy="22" r={radius} fill="none" strokeWidth="3" strokeLinecap="round" className={cn("transition-[stroke-dashoffset] duration-200", toneStroke[tone])}
-        strokeDasharray={circumference} strokeDashoffset={circumference * (1 - share)} />}
-    </svg>
+    <ProgressRing size={44} share={active ? share : 0} toneClass={toneStroke[tone]} className="absolute inset-0" />
     <span className={cn("inline-flex size-[30px] items-center justify-center rounded-full text-xs font-semibold", name ? (active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground") : active ? "bg-selected text-foreground" : "bg-muted text-muted-foreground")}>
       {name ? initialsOf(name) : <PlatformLogo colored platform={platform} className="size-3.5" />}</span>
     {name && <span className={cn("absolute -right-1 -bottom-1 inline-flex size-[18px] items-center justify-center rounded-full bg-card shadow-sm ring-1 ring-border", !active && "opacity-70")}><PlatformLogo colored platform={platform} className="size-3" /></span>}

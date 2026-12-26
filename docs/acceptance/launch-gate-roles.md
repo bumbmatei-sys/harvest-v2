@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 1024 |
-| Role matrix | 879 |
-| Not covered by ministry roles | 145 |
+| Explicit API methods | 1044 |
+| Role matrix | 892 |
+| Not covered by ministry roles | 152 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -343,6 +343,12 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/reading-plans/[planId]/decision` | POST | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
 | `/api/public/blog/[handle]/[slug]/heart` | PUT, DELETE | — |
+| `/api/public/booking/[token]` | GET | — |
+| `/api/public/booking/[token]/calendar` | GET | — |
+| `/api/public/booking/[token]/cancel` | POST | — |
+| `/api/public/booking/[token]/join` | GET, POST | — |
+| `/api/public/booking/[token]/move` | POST | — |
+| `/api/public/booking/[token]/slots` | GET | — |
 | `/api/public/churches` | GET | — |
 | `/api/public/churches/[tenantId]` | GET | — |
 | `/api/public/churches/map` | POST | — |
@@ -393,6 +399,18 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/state` | POST | POST |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/team-photos` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/team-photos/[photoId]` | GET, DELETE | GET, DELETE |
+| `/api/workspaces/[tenantId]/booking` | GET | GET |
+| `/api/workspaces/[tenantId]/booking/bookings` | GET | GET |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]` | GET | GET |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]/cancel` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]/host` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]/move` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]/slots` | GET | GET |
+| `/api/workspaces/[tenantId]/booking/days-off` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/days-off/[id]` | DELETE | DELETE |
+| `/api/workspaces/[tenantId]/booking/kinds` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/kinds/[id]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/booking/me` | PUT | PUT |
 | `/api/workspaces/[tenantId]/campaigns` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/archive` | POST | POST |
@@ -896,15 +914,6 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/churches/[tenantId]/decision` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/[tenantId]/verification` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/churches/queue` | GET | Platform staff and platform-scoped authorization |
-| `/api/platform/help/messages/[messageId]` | DELETE | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
-| `/api/platform/help/pictures/[pictureId]` | GET, DELETE | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
-| `/api/platform/help/published` | GET, PUT | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
-| `/api/platform/help/reports` | GET | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
-| `/api/platform/help/reports/[reportId]` | GET, POST | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
-| `/api/platform/inquiries/[inquiryId]/resolution` | PUT | Platform staff and platform-scoped authorization |
-| `/api/platform/inquiries/reports` | GET | Platform staff and platform-scoped authorization |
-| `/api/platform/ministers/[ministerId]/suspension` | PUT | Platform staff and platform-scoped authorization |
-| `/api/platform/ministers/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/appeals/[id]/decline` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
@@ -917,9 +926,24 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/giving/ministries/[tenantId]/standing` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/giving/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/giving/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/help/messages/[messageId]` | DELETE | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/pictures/[pictureId]` | GET, DELETE | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/published` | GET, PUT | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/reports` | GET | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/help/reports/[reportId]` | GET, POST | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
+| `/api/platform/inquiries/[inquiryId]/resolution` | PUT | Platform staff and platform-scoped authorization |
+| `/api/platform/inquiries/reports` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/ministers/[ministerId]/suspension` | PUT | Platform staff and platform-scoped authorization |
+| `/api/platform/ministers/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans/[planId]/decision` | POST | Platform staff and platform-scoped authorization |
 | `/api/public/blog/[handle]/[slug]/heart` | PUT, DELETE | Any signed-in reader's own heart on a published article; no ministry role applies. [Integration cases](../../tests/integration/blog-hearts.test.ts) |
+| `/api/public/booking/[token]` | GET | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/calendar` | GET | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/cancel` | POST | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/join` | GET, POST | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/move` | POST | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/slots` | GET | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
 | `/api/public/churches` | GET | Public publication or intake contract |
 | `/api/public/churches/[tenantId]` | GET | Public publication or intake contract |
 | `/api/public/churches/map` | POST | Public publication or intake contract |

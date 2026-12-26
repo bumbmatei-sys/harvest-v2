@@ -150,13 +150,13 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
   const column = <div className="flex min-w-0 flex-col gap-3">
     <section aria-label={b("header")} className={card} data-builder-header="">
       {item ? <ImageSlot ratio={2.4} pill shape="cover" label={b("cover")} tenantId={props.tenantId} disabled={!editable} {...covers.slot} className="rounded-none">
-        <CalmCover seed={form.slug || kind} className="absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2" /></ImageSlot>
+        <CalmCover seed={form.slug || kind} className={cn("absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2", props.readerOnly && "[&+button]:hidden")} /></ImageSlot>
         : <button type="button" onClick={() => props.onCreate()} disabled={busy} data-course-add-cover="" className="flex h-36 w-full flex-col items-center justify-center gap-2 bg-muted text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
           <Camera aria-hidden="true" className="size-5" />{b("addCover")}</button>}
       <div className="grid gap-1 p-3">
         <input id="builder-title" aria-label={t("fields.title")} placeholder={b(course ? "courseTitlePlaceholder" : "productTitlePlaceholder")} value={form.title} maxLength={120} disabled={locked} onChange={(event) => props.onTitle(event.target.value)}
           className="min-h-11 w-full min-w-0 rounded-md bg-transparent px-1 text-2xl font-bold tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50" />
-        <textarea id="builder-summary" aria-label={t("fields.summaryOptional")} placeholder={b(course ? "summaryPlaceholder" : "productSummaryPlaceholder")} value={form.summary} maxLength={2000} rows={1} disabled={locked} onChange={(event) => set("summary", event.target.value)}
+        <textarea id="builder-summary" aria-label={t("fields.summaryOptional")} placeholder={props.readerOnly ? "" : b(course ? "summaryPlaceholder" : "productSummaryPlaceholder")} value={form.summary} maxLength={2000} rows={1} disabled={locked} onChange={(event) => set("summary", event.target.value)}
           className="field-sizing-content min-h-11 w-full min-w-0 resize-none rounded-md bg-transparent px-1 py-2 text-base text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
       </div>
     </section>
@@ -164,8 +164,8 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
       {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span></>}
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></button></div>}
-    <h2 className="px-1 pt-1 text-sm font-bold">{b(course ? "lessons" : "files")}</h2>
-    {course ? rows : fileList}
+    {!props.readerOnly && <><h2 className="px-1 pt-1 text-sm font-bold">{b(course ? "lessons" : "files")}</h2>
+    {course ? rows : fileList}</>}
     {settings(item ? ["access", "sales", "discover"] : ["access"])}
     {uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}
     {item && settings(["linked", "next"])}

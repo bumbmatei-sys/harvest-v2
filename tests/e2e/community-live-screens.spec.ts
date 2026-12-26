@@ -173,7 +173,7 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await openPrayer();
     await expect(prayer.getByRole("switch", { name: /Share on the prayer wall/ })).not.toBeChecked();
     await expect(prayer.getByRole("switch", { name: /Show my name/ })).not.toBeChecked();
-    await expect(prayer.locator("[data-live-prayer-notice]")).toContainText("Deleted after 90 days");
+    await expect(prayer.locator("[data-live-prayer-notice]")).toContainText("Deleted 30 days after it is closed, at most 90 days after you send it");
     await shoot(m, "prayer-drawer", openPrayer, "[data-live-prayer-sheet]");
     await m.reload();
     await openPrayer();

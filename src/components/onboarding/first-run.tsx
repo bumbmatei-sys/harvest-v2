@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { firstRunKey } from "@/lib/first-run-storage";
 import { PlanCards } from "./plan-step";
 import { SignInSteps } from "@/components/sign-in/sign-in-steps";
+import { useSignInLimit } from "@/components/sign-in/use-sign-in-limit";
 import { LegalSignUpLine } from "@/components/legal/legal-sign-up-line";
 import type { BillingInterval } from "@/lib/plan-catalog";
 import { resumeSteps, type Resume, type WishPlan } from "@/lib/onboarding-store";
@@ -83,7 +84,7 @@ const typeOfAudience = (audience: Resume["audience"]) => typeIds.find((id) => au
 const initials = (value: string) => value.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? "").join("");
 
 export function FirstRun({ start, userId, email: knownEmail = "", name: knownName = "", home = personalHomePath, returnTo, resume }: Props) {
-  const t = useTranslations("Onboarding"), request = useRequest();
+  const t = useTranslations("Onboarding"), request = useRequest(), limit = useSignInLimit();
   const [kept, setKept] = useState<Kept>({ step: start === "welcome" ? "welcome" : "profile", work: false, slide: 0, email: knownEmail, name: knownName, city: "", type: null, goal: null, org: "", handle: null });
   const { step, work, slide, email, name, city, type, goal, org } = kept;
   const keep = useCallback((change: Partial<Kept>) => setKept((current) => ({ ...current, ...change })), []);
@@ -185,7 +186,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     sending.current = true; setBusy(true); setError(""); setRetry(null);
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" });
-      if (result.error) { setError(t("email.sendFailed")); if (resend && serverFailed(result.error)) setRetry("send"); return; }
+      if (result.error) { setError(limit(result.error) ?? t("email.sendFailed")); if (resend && serverFailed(result.error)) setRetry("send"); return; }
       setCode(""); setInvalid(false); setResendAt(Date.now() + RESEND_SECONDS * 1000);
       if (!resend) go("verify");
     } catch { setError(t("email.connectionFailed")); if (resend) setRetry("send"); }
@@ -197,6 +198,8 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     try {
       const result = await authClient.signIn.emailOtp({ email: email.trim(), otp: digits });
       // A failure of the server says nothing about the code.
+      const refused = result.error && limit(result.error);
+      if (refused) { setError(refused); return; }
       if (result.error) { if (serverFailed(result.error)) { setError(t("email.connectionFailed")); setRetry("check"); } else setInvalid(true); return; }
       const signedInAs = result.data.user.id;
       await Promise.all([forgetOthersAfterSignIn(signedInAs), forgetBibleDataAfterSignIn(signedInAs)]);

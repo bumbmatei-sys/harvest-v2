@@ -158,11 +158,11 @@ test("reports, moderation queue, mute and ban, held first posts and banned words
       await expect(author.page.getByText("Casino night after?")).toHaveCount(0);
 
       await page.goto(`/communities/${slug}/moderation`);
-      await page.getByRole("tab", { name: /Held/ }).click();
-      const heldTable = page.getByRole("table", { name: "Held" });
+      await page.getByRole("tab", { name: /To approve/ }).click();
+      const heldTable = page.getByRole("table", { name: "To approve" });
       await expect(heldTable.getByRole("row")).toHaveCount(3);
-      await shoot(page, "held", async () => { await page.getByRole("tab", { name: /Held/ }).click(); });
-      await page.getByRole("tab", { name: /Held/ }).click();
+      await shoot(page, "held", async () => { await page.getByRole("tab", { name: /To approve/ }).click(); });
+      await page.getByRole("tab", { name: /To approve/ }).click();
       await page.getByRole("button", { name: "Approve Hi from Nathan" }).click();
       await page.getByRole("button", { name: "Reject Casino night after?" }).click();
       await expect(page.getByText("Nothing waiting for review").filter({ visible: true })).toBeVisible();
@@ -174,17 +174,17 @@ test("reports, moderation queue, mute and ban, held first posts and banned words
     await page.goto(`/communities/${slug}/moderation`);
     await page.getByRole("tab", { name: "Members" }).click();
     await members.getByRole("button", { name: "Actions for Rebecca" }).click();
-    await page.getByRole("menuitem", { name: "Ban" }).click();
-    await page.getByRole("alertdialog", { name: "Ban Rebecca?" }).getByRole("button", { name: "Ban", exact: true }).click();
-    await expect(members.getByRole("row").filter({ hasText: "Rebecca" }).getByText("Banned").filter({ visible: true })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Remove from community" }).click();
+    await page.getByRole("alertdialog", { name: "Remove Rebecca from the community?" }).getByRole("button", { name: "Remove from community", exact: true }).click();
+    await expect(members.getByRole("row").filter({ hasText: "Rebecca" }).getByText("Removed", { exact: true }).filter({ visible: true })).toBeVisible();
     await r.goto(`/communities/${slug}/forum`);
     await expect(r).toHaveURL(new RegExp(`/communities/${slug}$`));
     await members.getByRole("button", { name: "Actions for Rebecca" }).click();
-    await page.getByRole("menuitem", { name: "Unban" }).click();
+    await page.getByRole("menuitem", { name: "Allow back" }).click();
     await expect(members.getByRole("row").filter({ hasText: "Rebecca" })).toHaveCount(0);
     await page.getByRole("tab", { name: "History" }).click();
     const history = page.getByRole("table", { name: "History" });
-    for (const action of ["Removed reported item", "Muted for 1 day", "Unmuted", "Kept reported item", "Approved held item", "Rejected held item", "Banned", "Unbanned"])
+    for (const action of ["Removed reported item", "Muted for 1 day", "Unmuted", "Kept reported item", "Approved held item", "Rejected held item", "Removed from community", "Allowed back"])
       await expect(history.getByText(action, { exact: true })).toBeVisible();
     await shoot(page, "history", async () => { await page.getByRole("tab", { name: "History" }).click(); });
   } finally { await author.context.close(); await reporter.context.close(); }

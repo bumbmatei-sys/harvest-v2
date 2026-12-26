@@ -300,7 +300,7 @@ export type BioViewBlock =
   | { type: "event"; id: string; title: string; when: string; url: string }
   | { type: "community"; id: string; name: string; tagline: string | null; slug: string; /** The public page's picture, and whether a visitor can ask to join. */ picture?: string | null; join?: boolean }
   | { type: "newsletter"; id: string; slug: string }
-  | { type: "message"; id: string; title: string }
+  | { type: "message"; id: string; title: string; /** Closed for now (Free plan). */ paused?: boolean }
   | { type: "giving"; id: string; title: string; look?: "list" | "tiles"; methods: GivingPublicMethod[] }
   | { type: "catalog" | "files"; id: string; title: string; items: BioCatalogCard[]; seeAll?: boolean }
   | { type: "form"; id: string; title: string; slug: string }

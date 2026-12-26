@@ -21,6 +21,8 @@ import { EmptyState } from "@/components/empty-state";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { useCrmRequest } from "@/components/crm/request";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { defineStatusTones } from "@/lib/status-tone";
 
 type Identity = SenderSetupData["identities"][number];
@@ -53,6 +55,8 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
   const newest = data.mailingAddress;
   if (newest.version > mailingFrom.version && (mailing === mailingFrom.address || mailing.trim() === newest.address)) { setMailingFrom(newest); setMailing(newest.address); }
   const base = `/api/workspaces/${tenantId}/newsletter`;
+  // A typed address that is not saved yet is not thrown away by leaving without a question.
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(mailing.trim() !== mailingFrom.address);
   const [clicks, setClicks] = useState(clickSettings), [clicksState, setClicksState] = useState<"idle" | "saving" | "error">("idle");
   async function saveClicks(on: boolean) {
     setClicksState("saving");
@@ -249,5 +253,8 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
         {codeError && <p role="alert" className="text-sm text-destructive">{codeError}</p>}
         <DialogFooter><Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirming(null)}>{t("cancel")}</Button><Button type="submit" className="min-h-11" disabled={!code.trim()}>{t("confirm")}</Button></DialogFooter>
       </form></DialogContent></Dialog>
+    <AlertDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }}>
+      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t("leave.title")}</AlertDialogTitle><AlertDialogDescription>{t("leave.body")}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{t("leave.stay")}</AlertDialogCancel><AlertDialogAction className="min-h-11" onClick={leave}>{t("leave.leave")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }

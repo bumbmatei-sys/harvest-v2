@@ -4,7 +4,7 @@ import { z } from "zod";
  * The one notifications list (founder, 23 Dec 2026): every in-app notice of a context, from the tables that already hold them. `source` says which
  * table a row comes from, so marking it read goes back to that table's own rule.
  */
-export const feedSources = ["task", "giving", "roster", "ownership", "doc", "social", "referral", "community", "event", "file"] as const;
+export const feedSources = ["task", "giving", "roster", "ownership", "doc", "social", "referral", "community", "event", "file", "plan", "booking"] as const;
 export type FeedSource = typeof feedSources[number];
 export type FeedItem = {
   /** A task made by an automatic step: no person assigned it. */
