@@ -6,6 +6,7 @@ import * as React from "react"
 import { useBackLayer } from "@/hooks/use-back-layer"
 import { DiscardGuard, useDiscardGuard } from "@/components/ui/discard-guard"
 import { useSheetSwipe } from "@/components/ui/sheet-swipe"
+import { useReturnFocus } from "@/components/ui/return-focus"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -69,6 +70,7 @@ function DialogContent({
   onEscapeKeyDown,
   onInteractOutside,
   onClickCapture,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -81,12 +83,14 @@ function DialogContent({
   // Only what a sheet remembers of typing: a dialog is not swiped.
   const { ref: typedRef, changed } = useSheetSwipe(false, () => {})
   const { escape, mayLeave, click, question, closerRef, keepNode } = useDiscardGuard({ on: true, busy, dirty, changed })
+  const { opened, back } = useReturnFocus()
   const content = React.useCallback((element: HTMLDivElement | null) => {
+    opened(element)
     keepNode(element)
     typedRef(element)
     if (typeof ref === "function") ref(element)
     else if (ref) ref.current = element
-  }, [typedRef, ref, keepNode])
+  }, [typedRef, ref, keepNode, opened])
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -100,6 +104,7 @@ function DialogContent({
         {...props}
         ref={content}
         onEscapeKeyDown={(event) => escape(event, onEscapeKeyDown)}
+        onCloseAutoFocus={(event) => back(event, onCloseAutoFocus)}
         onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
         onClickCapture={(event) => { onClickCapture?.(event); click(event) }}
       >

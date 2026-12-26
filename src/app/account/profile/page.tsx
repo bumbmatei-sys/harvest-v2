@@ -20,8 +20,9 @@ import { listWorkspaces } from "@/server/workspaces";
 import { ministryLogo } from "@/server/ministry-profile";
 import { ministryHref } from "@/lib/ministry-switcher";
 import { MinistryMark } from "@/components/phone-nav/phone-header";
+import { pageTitle } from "@/lib/page-title";
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, referrer: "no-referrer", title: await pageTitle("profile") }; }
 
 /**
  * The personal profile. Desktop keeps the page as it was (brand header, title, email, the form, Your data). Phones (FA-4; prototype personal-account.js

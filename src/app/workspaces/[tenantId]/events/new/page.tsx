@@ -11,6 +11,9 @@ import { AccessState } from "@/components/access-state";
 import { EventBuilder } from "@/components/events/event-builder";
 import { duplicateFields, emptyFields } from "@/lib/event-form";
 import type { EventItem } from "@/lib/event-view";
+import { pageTitle } from "@/lib/page-title";
+
+export async function generateMetadata() { return { title: await pageTitle("newEvent") }; }
 
 // C14: a new event. The id is made here so that a retried save is the same event, not a second one.
 export default async function NewEventPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ title?: string; from?: string }> }) {

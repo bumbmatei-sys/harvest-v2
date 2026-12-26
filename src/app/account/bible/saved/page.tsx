@@ -13,9 +13,10 @@ import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
 import { SavedVerses } from "@/components/bible/saved-verses";
 import { BibleClientProvider } from "@/lib/bible/client";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("saved") }; }
 
 /** Bible > Bookmarks: the signed-in person's saved verses (bookmarks, highlights and reflections). Private to them. */
 export default async function SavedVersesPage() {

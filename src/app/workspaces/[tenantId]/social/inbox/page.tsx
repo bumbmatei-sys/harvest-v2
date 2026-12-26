@@ -8,6 +8,9 @@ import { uuidInput } from "@/lib/contact-input";
 import { harvestConversations } from "@/server/harvest-inbox";
 import { AccessState } from "@/components/access-state";
 import { Inbox } from "@/components/social/inbox/inbox";
+import { pageTitle } from "@/lib/page-title";
+
+export async function generateMetadata() { return { title: await pageTitle("inbox") }; }
 
 type Props = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ view?: string }> };
 

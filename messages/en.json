@@ -22123,5 +22123,39 @@
   "SaveAnswer": {
     "maybeSavedSafe": "No answer came back, so this may already be saved. Saving again here is safe: nothing is made twice.",
     "alreadySavedWithOtherDetails": "An earlier try was saved with other details. Check the list before saving again."
+  },
+  "PageTitles": {
+    "title": "{page} · Harvest",
+    "pages": {
+      "communities": "Communities",
+      "socialDashboard": "Social",
+      "planner": "Planner",
+      "compose": "New post",
+      "inbox": "Inbox",
+      "autoDm": "Auto-DM",
+      "accounts": "Accounts",
+      "analytics": "Analytics",
+      "events": "Events",
+      "newEvent": "New event",
+      "services": "Services",
+      "livestream": "Livestream",
+      "welcome": "Welcome",
+      "profile": "Profile",
+      "calendar": "Calendar",
+      "myEvents": "My events",
+      "notes": "Notes",
+      "prayer": "Prayer",
+      "learning": "Learning",
+      "myCommunities": "Communities",
+      "churches": "Churches",
+      "connect": "Connect",
+      "serving": "Serving",
+      "activity": "Activity",
+      "resources": "Resources",
+      "saved": "Saved verses",
+      "bible": "Bible",
+      "plans": "Reading plans",
+      "signIn": "Sign in"
+    }
   }
 }

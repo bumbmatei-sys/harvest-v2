@@ -32,7 +32,7 @@ export function RangePicker({ range, today, onChange, compact = false }: { range
               <CalendarDays aria-hidden="true" />{active ? t("last", { days: active }) : t("span", { from: label(range.from), to: label(range.to) })}
             </Button>}
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-4" data-testid="range-popover">
+      <PopoverContent align="end" aria-label={t("label")} className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-4" data-testid="range-popover">
         <div className="flex flex-col gap-1" role="group" aria-label={t("presets")}>
           {presets.map((days) => <Button key={days} type="button" variant={active === days ? "secondary" : "ghost"} size="responsive" className={cn("justify-start", active === days && "font-semibold")} aria-pressed={active === days} onClick={() => choose(days)}>{t("last", { days })}</Button>)}
         </div>

@@ -20,9 +20,10 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("notes") }; }
 
 /** The signed-in person's private lesson notes across every course, newest first. Only they can read them; owners never can. */
 export default async function MyNotes() {

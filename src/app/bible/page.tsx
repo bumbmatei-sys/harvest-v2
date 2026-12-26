@@ -12,9 +12,10 @@ import { BibleReader } from "@/components/bible/bible-reader";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { BibleClientProvider } from "@/lib/bible/client";
 import { appOriginIfConfigured } from "@/lib/site-address";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("bible") }; }
 
 /**
  * The free app's Bible reader (Bible > Read; founder, 12 Dec 2026). Reading is open to everyone; saving verses needs a signed-in person. The page's

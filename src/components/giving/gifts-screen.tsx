@@ -148,7 +148,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
     return <li key={entry.id} className={cn(line, "flex items-center")}>
       <button type="button" className={cn(rowClass, "flex-1 hover:bg-accent/40")} onClick={() => setOpen(entry)}>
         <InitialsCircle name={name}>{entry.kind !== "gift" ? <Undo2 aria-hidden="true" className="size-4" /> : entry.donorName === null ? <User aria-hidden="true" className="size-4" /> : undefined}</InitialsCircle>
-        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{name}</span><span className="block truncate text-sm text-muted-foreground">{destination(entry)}</span></span>
+        <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[15px] font-semibold [overflow-wrap:anywhere]">{name}</span><span className="block truncate text-sm text-muted-foreground">{destination(entry)}</span></span>
         <span className="hidden w-36 shrink-0 text-sm text-muted-foreground @xl:block">{inWords(when)}</span>
         <span className="hidden w-32 shrink-0 truncate text-sm text-muted-foreground @2xl:block">{entry.method}</span>
         <span className="w-24 shrink-0 text-end"><span className={cn("block text-[15px] font-semibold tabular-nums", voided && "text-muted-foreground")}>{shortCents(signedCents(entry), entry.currency, locale)}</span>

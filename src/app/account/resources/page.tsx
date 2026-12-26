@@ -15,9 +15,10 @@ import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("resources") }; }
 
 /** Library > Resources (Harvest Mobile FA-7): the files of the signed-in person's own courses and downloads, across ministries. */
 export default async function MyResources({ searchParams }: { searchParams: Promise<{ show?: string }> }) {

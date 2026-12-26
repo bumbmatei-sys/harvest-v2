@@ -116,7 +116,7 @@ export function ReportsView({ tenantId, initial, links = { giving: null, project
       <div className="min-w-0">
         <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}
           <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="-ms-1 size-11 text-muted-foreground" aria-label={t("about")}><Info aria-hidden="true" /></Button></PopoverTrigger>
-            <PopoverContent align="start" className="w-80 text-sm font-normal tracking-normal text-muted-foreground" data-testid="report-about">{t("footer.small")} {t("footer.cases")}{contacts && ` ${t("footer.sources")}`}</PopoverContent></Popover>
+            <PopoverContent align="start" aria-label={t("about")} className="w-80 text-sm font-normal tracking-normal text-muted-foreground" data-testid="report-about">{t("footer.small")} {t("footer.cases")}{contacts && ` ${t("footer.sources")}`}</PopoverContent></Popover>
           {report.scope !== "ministry" && <Badge variant="secondary" className="rounded-md" data-testid="report-scope">{t("scopeOwn")}</Badge>}</h1>
       </div>
       <div className="flex flex-wrap items-center gap-3 max-lg:hidden">

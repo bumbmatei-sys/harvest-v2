@@ -62,8 +62,9 @@ import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
+import { pageTitle } from "@/lib/page-title";
 export const dynamic="force-dynamic";
-export const metadata={robots:{index:false,follow:false},referrer:"no-referrer"};
+export async function generateMetadata() { return {robots:{index:false,follow:false},referrer:"no-referrer", title: await pageTitle("welcome") }; }
 
 /**
  * The personal account's Home. Desktop keeps the welcome page with its buttons. Phones (the free app's Home tab, Harvest Mobile M10, FA-8) show the

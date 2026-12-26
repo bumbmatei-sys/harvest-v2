@@ -6,6 +6,9 @@ import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { AnalyticsDashboard } from "@/components/social/analytics/analytics-dashboard";
+import { pageTitle } from "@/lib/page-title";
+
+export async function generateMetadata() { return { title: await pageTitle("analytics") }; }
 
 type Props = { params: Promise<{ tenantId: string }> };
 

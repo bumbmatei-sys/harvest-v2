@@ -13,9 +13,10 @@ import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { ConnectChats } from "@/components/connect-chats/connect-chats";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("connect") }; }
 
 /** The signed-in person's chats across the communities they belong to: private messages and chat channels, each opening the community's own screen. */
 export default async function Connect() {

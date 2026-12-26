@@ -17,9 +17,10 @@ import { cn } from "@/lib/utils";
 import { DirectorySwitch } from "@/components/directory-switch";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { ChurchesScreen } from "@/components/churches/churches-screen";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("churches") }; }
 
 /** Verified churches from the Harvest directory, with the ones this person follows. The directory stays closed in production until the open-listing rules are decided. */
 export default async function Churches() {

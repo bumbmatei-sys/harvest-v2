@@ -6,6 +6,7 @@ import * as React from "react"
 import { useBackLayer } from "@/hooks/use-back-layer"
 import { DiscardGuard, useDiscardGuard } from "@/components/ui/discard-guard"
 import { useSheetSwipe } from "@/components/ui/sheet-swipe"
+import { useReturnFocus } from "@/components/ui/return-focus"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
@@ -83,6 +84,7 @@ function SheetContent({
   onEscapeKeyDown,
   onInteractOutside,
   onClickCapture,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -112,7 +114,9 @@ function SheetContent({
       else swipe.current?.back()
     }
   })
+  const { opened, back } = useReturnFocus()
   const content = React.useCallback((element: HTMLDivElement | null) => {
+    opened(element)
     keepNode(element)
     swipeRef(element)
     sized.current?.disconnect()
@@ -128,7 +132,7 @@ function SheetContent({
     }
     if (typeof ref === "function") ref(element)
     else if (ref) ref.current = element
-  }, [swipeRef, ref, keepHeight, keepNode])
+  }, [swipeRef, ref, keepHeight, keepNode, opened])
   return (
     <SheetPortal>
       <SheetOverlay className={overlayClassName} />
@@ -149,6 +153,7 @@ function SheetContent({
         {...props}
         ref={content}
         onEscapeKeyDown={(event) => escape(event, onEscapeKeyDown)}
+        onCloseAutoFocus={(event) => back(event, onCloseAutoFocus)}
         onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
         onClickCapture={(event) => { onClickCapture?.(event); click(event) }}
       >

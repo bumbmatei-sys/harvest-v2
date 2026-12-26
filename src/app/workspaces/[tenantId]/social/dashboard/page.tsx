@@ -10,6 +10,9 @@ import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { AnalyticsDashboard } from "@/components/social/analytics/analytics-dashboard";
 import { SocialDashboardScreen } from "@/components/social/phone/phone-social-dashboard";
+import { pageTitle } from "@/lib/page-title";
+
+export async function generateMetadata() { return { title: await pageTitle("socialDashboard") }; }
 
 type Props = { params: Promise<{ tenantId: string }> };
 

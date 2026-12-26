@@ -299,7 +299,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, canSee
       <CardHeader className="max-sm:flex max-sm:flex-col lg:px-0">
         <CardTitle><h1 className="flex items-center gap-1.5 text-page-title font-semibold tracking-tight">{t("title")}
           <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("about")}><Info aria-hidden="true" /></Button></PopoverTrigger>
-            <PopoverContent align="start" className="w-72 text-sm font-normal tracking-normal text-muted-foreground" data-testid="fundraising-about">{t("recordOnly")}</PopoverContent></Popover></h1></CardTitle>
+            <PopoverContent align="start" aria-label={t("about")} className="w-72 text-sm font-normal tracking-normal text-muted-foreground" data-testid="fundraising-about">{t("recordOnly")}</PopoverContent></Popover></h1></CardTitle>
         {(create || canSeePledges) && <CardAction className="flex items-center gap-2">
           {canSeePledges && <Button asChild variant="outline" data-round="" className="rounded-full px-5 max-lg:min-h-11" data-fundraising-pledges=""><Link href={`/workspaces/${tenantId}/giving/pledges`} prefetch={false}><Handshake />{t("pledges")}</Link></Button>}
           {create}

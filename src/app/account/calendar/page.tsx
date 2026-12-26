@@ -17,9 +17,10 @@ import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-scree
 import { cn } from "@/lib/utils";
 import { eventsEnabled } from "@/server/events-mode";
 import { PersonalCalendar } from "@/components/calendar/personal-calendar";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("calendar") }; }
 
 /** The signed-in person's own calendar: the events they are going to and their private reminders (only they can read or write the reminders; row-level security by user). */
 export default async function MyCalendar({ searchParams }: { searchParams: Promise<{ open?: string; day?: string; new?: string }> }) {

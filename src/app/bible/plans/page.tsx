@@ -14,9 +14,10 @@ import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { toolMainClass } from "@/components/personal/tool-screen-classes";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { pageTitle } from "@/lib/page-title";
 
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export async function generateMetadata() { return { robots: { index: false, follow: false }, title: await pageTitle("plans") }; }
 
 const card = (plan: PublishedReadingPlan): FoundPlan => ({ id: plan.id, title: plan.title, ministry: plan.ministry, days: plan.days, cover: plan.cover, topics: plan.topics, books: plan.books, publishedAt: plan.publishedAt });
 const running = (plan: MyReadingPlan): RunningPlan => ({ id: plan.planId, title: plan.title, cover: plan.cover, days: plan.days?.length ?? 0,
