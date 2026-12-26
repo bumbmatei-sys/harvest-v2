@@ -21,7 +21,8 @@ type FormField = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const fieldFrom = (target: EventTarget | null): HTMLElement | null => {
   if (!(target instanceof Element)) return null;
   const field = target.closest<HTMLElement>("input,textarea,select,[contenteditable=true]");
-  if (!field || !field.closest(guarded)) return null;
+  // A one-time code is not something the person wrote: closing over it loses nothing.
+  if (!field || !field.closest(guarded) || field.matches('[autocomplete="one-time-code"]')) return null;
   return field instanceof HTMLInputElement && ["search", "hidden", "submit", "button", "reset"].includes(field.type) ? null : field;
 };
 const valueOf = (field: HTMLElement) => {
