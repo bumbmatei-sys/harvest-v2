@@ -127,8 +127,8 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
             <UserAvatar name={landing.host} colored className="size-11 [&_[data-slot=avatar-fallback]]:text-[19px] [&_[data-slot=avatar-fallback]]:font-bold" />
             <div><p className="text-sm font-semibold">{ministryHref ? <Link href={ministryHref} prefetch={false} className={ministryLink}>{landing.host}</Link> : landing.host}</p><p className="text-xs text-muted-foreground">{t("course")}</p></div>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-balance break-words lg:text-4xl">{landing.title}</h1>
-          <p className="text-muted-foreground lg:hidden" data-course-by="">{ministryHref
+          <h1 data-phone-keep="" className="text-2xl font-semibold tracking-tight text-balance break-words lg:text-4xl">{landing.title}</h1>
+          <p data-phone-keep="" className="text-muted-foreground lg:hidden" data-course-by="">{ministryHref
             ? <Link href={ministryHref} prefetch={false} className={`-my-2.5 inline-flex min-h-11 items-center ${ministryLink}`}>{t("byMinistry", { name: landing.host })}</Link> : t("byMinistry", { name: landing.host })}</p>
           {rating !== null && <div className="hidden items-center gap-2 text-sm text-muted-foreground lg:flex"><Stars value={rating} />{l("meta.ratingLine", { average: rating.toFixed(1), count: landing.rating.count })}</div>}
           {facts.length > 0 && <ul className="flex gap-3 lg:hidden" data-course-facts="">

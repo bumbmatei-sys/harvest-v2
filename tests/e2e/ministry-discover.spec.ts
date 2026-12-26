@@ -146,6 +146,8 @@ test("ministry Discover for every member, Your listings for owners, items under 
       await expect(back).toHaveCount(1);
       expect((await member.locator("[data-course-page] > div").first().boundingBox())!.y).toBeLessThanOrEqual(0.5);
       expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+      // The course says its name and whose it is (a clipped title still counts as visible, so its width is checked).
+      for (const line of [member.getByRole("heading", { level: 1, name: "Learning to Rest" }), member.locator("[data-course-by]")]) expect((await line.boundingBox())!.width).toBeGreaterThan(100);
       await member.screenshot({ path: `docs/screenshots/ministry-discover/member-course-start-phone.png` });
       // A short screen, scrolled to the end, whatever scrolls (the ministry app scrolls its own box, not the window).
       await member.setViewportSize({ width, height: 500 });
