@@ -2605,6 +2605,27 @@
       "when": 1798275936799,
       "tag": "0403_lesson_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 405,
+      "version": "7",
+      "when": 1798279091529,
+      "tag": "0405_harvest_team",
+      "breakpoints": true
+    },
+    {
+      "idx": 406,
+      "version": "7",
+      "when": 1798279091612,
+      "tag": "0406_harvest_team_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1798279110546,
+      "tag": "0407_harvest_team_help",
+      "breakpoints": true
     }
   ]
 }
