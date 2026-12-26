@@ -237,7 +237,7 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await page.goto(`${root}/crm/imports/${imported}`);
     await expect(main.getByRole("heading", { name: "Import people" })).toHaveCount(1);
     await expect(page.locator("[data-shell-header]")).toBeHidden();
-    await expect(page.locator("[data-screen-dock] button")).toHaveText("Import 2 people");
+    await expect(page.locator("[data-screen-dock] button").filter({ visible: true })).toHaveText("Import 2 people");
     await checkScreen(page, "import");
 
     // Docs: the row menu in the bottom drawer, rename and move full screen, the page tools in the drawer frame.
