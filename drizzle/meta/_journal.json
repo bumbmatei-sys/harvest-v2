@@ -2535,6 +2535,13 @@
       "when": 1798265228023,
       "tag": "0393_blog_team_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 394,
+      "version": "7",
+      "when": 1798265263707,
+      "tag": "0394_ministry_closing_server",
+      "breakpoints": true
     }
   ]
 }
