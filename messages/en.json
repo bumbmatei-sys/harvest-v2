@@ -12996,7 +12996,8 @@
       "productTitlePlaceholder": "Product title",
       "productSummaryPlaceholder": "Say in a line what it is.",
       "removeFile": "Remove",
-      "stayHidden": "{count, plural, one {# lesson stays hidden} other {# lessons stay hidden}}"
+      "stayHidden": "{count, plural, one {# lesson stays hidden} other {# lessons stay hidden}}",
+      "shownName": "Shown name"
     },
     "lessonScreen": {
       "header": "{label} {number}",
