@@ -165,14 +165,14 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await page.screenshot({ path: `${dir}/receipt-1440-print.png`, fullPage: true });
   await page.emulateMedia({ media: "screen" });
 
-  // The person's Giving tab: totals per currency (net of the correction and the refund), count, first and last gift, statements per year.
+  // The person's Giving tab: totals per currency (net of the correction and the refund), real gifts only, first and last gift, statements per year.
   await page.goto(`/workspaces/${tenant}/crm/people/${ana}`);
   await hydrated(page);
   await page.getByRole("tab", { name: "Giving" }).click();
   const card = page.locator("[data-donor-giving]");
   await expect(card.locator('[data-donor-total="USD"]')).toContainText("$90.00");
   await expect(card.locator('[data-donor-total="EUR"]')).toContainText("€0.00");
-  await expect(card.locator("[data-donor-count]")).toHaveText("4");
+  await expect(card.locator("[data-donor-count]")).toHaveText("2");
   await expect(card.locator('[data-donor-gift="refunded"]')).toHaveCount(1);
   await expect(card.locator('[data-donor-gift="corrected"]')).toHaveCount(1);
   await expect(card.getByRole("link", { name: `Statement ${thisYear - 1}` })).toBeVisible();

@@ -10,6 +10,8 @@ export type ReportFigures = {
   team: number | null;
   followUp: { opened: number | null; connected: number | null } | null;
   budget: { currency: string; plannedCents: string; spentCents: string } | null;
+  /** Expenses in other currencies; absent on reports finished before. */
+  otherSpent?: { currency: string; spentCents: string }[];
   /** WF-08: separate counts, never added together. Each is `null` when under five or not this reader's to see; absent on reports finished before. */
   scans?: number | null; responses?: number | null; registrations?: number | null; attendance?: number | null; invited?: number | null; joined?: number | null;
 };

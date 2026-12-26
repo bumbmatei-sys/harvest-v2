@@ -108,7 +108,7 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
     if (blocks.communities) {
       const rows = await tx.select({ id: communities.id, name: communities.name, pictureFileId: communities.pictureFileId }).from(communities)
         // Archived communities are left out; drafts stay, since staff may still be setting them up.
-        .where(and(eq(communities.tenantId, tenant), ne(communities.status, "archived"))).orderBy(asc(communities.createdAt), asc(communities.id)).limit(communityLimit);
+        .where(and(eq(communities.tenantId, tenant), ne(communities.status, "archived"), isNull(communities.archivedAt))).orderBy(asc(communities.createdAt), asc(communities.id)).limit(communityLimit);
       home.communities = rows.map((row) => ({ id: row.id, name: row.name, picture: communityPictureSrc(tenant, row.id, row.pictureFileId) }));
     }
     if (blocks.contacts) {
@@ -127,13 +127,12 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
         from public.giving_ledger_entries l where l.tenant_id=${tenant}::uuid
         group by 1 order by 3 desc, 1 limit 1`);
       if (rows[0]) {
-        // Net given each week in the shown currency; a reversal counts in the week of the gift it corrects (as on the dashboard). The ledger is
-        // read once (givingLedgerOnce): joined to itself directly, the row check ran for every pair of rows (0.25 s for 30 gifts, growing with the square).
+        // Net given each week in the shown currency, on the day each entry counts (giving-day.ts). The ledger is read once (givingLedgerOnce):
+        // joined to itself directly, the row check ran for every pair of rows (0.25 s for 30 gifts, growing with the square).
         const trend = trendOf(weeks, firstWeek, await weekly(sql`
           with ${givingLedgerOnce(tenant)}
-          select date_trunc('week', coalesce(original.gift_date, l.gift_date))::date::text as week, sum(l.amount_cents)::text as n
-          from ledger l left join ledger original on l.kind='reversal' and original.id=l.correction_of
-          where l.currency=${rows[0].currency} and coalesce(original.gift_date, l.gift_date) >= ${weeks[0]}::date group by 1`));
+          select date_trunc('week', counted_on)::date::text as week, sum(amount_cents)::text as n
+          from ledger where currency=${rows[0].currency} and counted_on >= ${weeks[0]}::date group by 1`));
         home.giving = { currency: rows[0].currency, totalCents: rows[0].total, gifts: rows[0].gifts, trend };
       } else home.giving = null;
     }

@@ -110,13 +110,12 @@ export function workspaceHome(db: Database, actor: string, workspace: string, no
     }
     if (wants("giving") && fundraisingEnabled() && may("giving:record")) {
       const thisMonth = monthStart(today), previousMonth = monthStart(today, -1);
-      // A reversal offsets the original gift in the month it was attributed to.
+      // Each entry in the month it counts in (giving-day.ts).
       // The ledger is read once (givingLedgerOnce), so the row check runs once per entry rather than once per pair of entries.
       const { rows } = await tx.execute<{ currency: string; date: string; value: string }>(sql`
         with ${givingLedgerOnce(tenant)}
-        select l.currency, date_trunc('month',coalesce(original.gift_date,l.gift_date))::date::text as date, sum(l.amount_cents)::text as value
-        from ledger l left join ledger original on l.kind='reversal' and original.id=l.correction_of
-        where coalesce(original.gift_date,l.gift_date) between ${previousMonth}::date and ${today}::date
+        select currency, date_trunc('month',counted_on)::date::text as date, sum(amount_cents)::text as value
+        from ledger where counted_on between ${previousMonth}::date and ${today}::date
         group by 1,2 order by 1,2`);
       const currencies = new Map<string, Map<string, string>>();
       for (const row of rows) {
@@ -179,9 +178,9 @@ export function campaignSummary(db: Database, actor: string, workspace: string, 
     const budget = await budgetSummaryOf(tx, tenant, campaignId);
     if (budget) result.budget = { currency: budget.currency, planned: point(budget.plannedCents), spent: point(budget.spentCents) };
     if (fundraisingEnabled() && mayRead(tenant, access, "fundraising:read")) {
-      const { fundraising } = await campaignFundraisingOf(tx, tenant, campaignId, access);
+      const { fundraising, projectRaisedCents } = await campaignFundraisingOf(tx, tenant, campaignId, access);
       if (fundraising) result.funding = { currency: fundraising.currency, goal: point(fundraising.goalCents),
-        ...(fundraising.totals ? { raised: point(fundraising.totals.raisedCents) } : {}) };
+        ...(projectRaisedCents !== null ? { raised: point(projectRaisedCents) } : {}) };
     }
     if (syntheticIntakeEnabled() && mayRead(tenant, access, "connect:publish")) {
       const { rows: [row] } = await tx.execute<{ result: CampaignSummary["connect"] | null }>(sql`

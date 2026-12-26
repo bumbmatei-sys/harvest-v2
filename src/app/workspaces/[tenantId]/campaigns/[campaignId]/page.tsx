@@ -118,8 +118,10 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   ];
   const shows = projectSections(campaign.tools, used);
   const upcomingEvents = campaignEvents ? campaignEvents.events.filter((event) => eventPhase(event, serverNow()) === "upcoming").length : null;
-  const raised = fundraising?.fundraising?.totals ? fundraising.fundraising : null;
-  const raisedCents = raised?.totals?.raisedCents ?? null;
+  // "Funds raised" is the figure of Budget and report: the fundraiser and the gifts given straight to the project (in the fundraiser's currency, else the budget's).
+  const fundraiser = fundraising?.fundraising?.totals ? fundraising.fundraising : null;
+  const raised = fundraiser ?? (budgetView?.raisedCents && budgetView.currency && budgetView.raisedCents !== "0" ? { currency: budgetView.currency, goalCents: "0" } : null);
+  const raisedCents = fundraiser ? fundraising!.projectRaisedCents : raised ? budgetView!.raisedCents : null;
   const milestones = (boardsView?.milestones ?? []).filter((milestone) => !milestone.reached).sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")).slice(0, 5);
   const teamPeople = team?.people ?? [];
   const boardsT = await getTranslations("CampaignBoards");
@@ -158,7 +160,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
       ] : ([
         { id: "tasks", value: boardsView ? format.number(tasksDone, "integer") : "—", of: boardsView ? project("of", { total: format.number(allTasks.length, "integer") }) : undefined, percent: boardsView ? (allTasks.length ? (tasksDone / allTasks.length) * 100 : 0) : null },
         { id: "team", value: team ? format.number(teamPeople.length, "integer") : "—" },
-        { id: "raised", value: raised && raisedCents !== null ? money(raisedCents, raised.currency) : "—", of: raised && raisedCents !== null ? project("of", { total: money(raised.goalCents, raised.currency) }) : undefined,
+        { id: "raised", value: raised && raisedCents !== null ? money(raisedCents, raised.currency) : "—", of: fundraiser && raisedCents !== null ? project("of", { total: money(fundraiser.goalCents, fundraiser.currency) }) : undefined,
           percent: raised && raisedCents !== null && BigInt(raised.goalCents) > 0n ? Math.min(100, Number((BigInt(raisedCents) * 100n) / BigInt(raised.goalCents))) : null },
         { id: "events", value: upcomingEvents === null ? "—" : format.number(upcomingEvents, "integer") },
       ] as OverviewTile[]).filter((tile) => tile.id === "raised" ? shows.fundraising : shows[tile.id])}
@@ -189,7 +191,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     ...(boardsView && shows.tasks ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
     ...(team && shows.team ? { team: <ProjectTeam tenantId={tenantId} campaignId={campaignId} projectName={campaign.name} manage={!archived && team.manage} canInvite={canInvite} groups={groups} candidates={team.candidates} tasks={teamTasks} invitations={invitations} invitesFailed={invitesFailed} servingUrl={servingUrl} volunteersHref={workspace && can(workspace.role, "volunteers:manage") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} ministersHref={ministerDirectoryEnabled() && workspace && can(workspace.role, "contacts:read") ? `/workspaces/${tenantId}/ministers` : null} /> } : {}),
     ...(reportView ? { report: <CampaignReport tenantId={tenantId} campaignId={campaignId} initial={reportView} /> } : {}),
-    ...(budgetView && shows.budget ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={archived ? { ...budgetView, manage: false } : budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
+    ...(budgetView && shows.budget ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={archived ? { ...budgetView, manage: false } : budgetView} raisedCents={budgetView.raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
   };
   const tabs = projectTabIds.filter((id) => panels[id]).map((id) => ({ id, label: project(`tabs.${id}`) }));
   const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;

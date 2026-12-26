@@ -11,6 +11,7 @@ import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber, centsText } from "../lib/fundraising";
 import { ledgerAggregates, type LedgerAggregates } from "../lib/ministry-ledger";
 import { audit, changedFields } from "./audit";
+import { countedDay } from "./giving-day";
 import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -150,7 +151,7 @@ export function changeMinistryExpense(db: Database, userId: string, workspace: s
   });
 }
 
-/** Preserve the canonical signed gift and reversal entries and their original ledger dates. */
+/** Preserve the canonical signed gift and reversal entries, each on the day it counts (giving-day.ts). */
 export function filteredLedger(tenantId: string, filters: Filters) {
   const predicates = [
     filters.from && sql`entry_date >= ${filters.from}::date`,
@@ -162,7 +163,7 @@ export function filteredLedger(tenantId: string, filters: Filters) {
   ].filter(Boolean);
   return sql`
     select * from (
-      select g.id, 'income' as entry_type, g.kind, g.gift_date as entry_date, 'gift' as category,
+      select g.id, 'income' as entry_type, g.kind, ${countedDay} as entry_date, 'gift' as category,
         coalesce(g.campaign_id, f.campaign_id) as "campaignId", g.fundraising_id as "fundraisingId", g.correction_of as "correctionOf",
         g.currency, g.amount_cents, g.fund_name as note, null::int as version, null::timestamptz as "voidedAt", g.confirmed_at as recorded_at, g.method_label as method
       from public.giving_ledger_entries g
@@ -195,6 +196,22 @@ export async function campaignIncomeByCurrency(tx: Transaction, tenantId: string
     group by currency order by currency
   `);
   return result.rows.map((row) => ({ currency: row.currency, raisedCents: row.cents }));
+}
+
+/**
+ * A project's money in currencies other than `own` (its budget's): gifts and expenses that are not voided, per currency. Currencies are never added up
+ * or converted, so a screen that totals one currency writes these on their own lines. Expenses are only read by owners and admins (RLS).
+ */
+export async function campaignOtherMoney(tx: Transaction, tenantId: string, campaignId: string, own: string | null) {
+  const result = await tx.execute<{ currency: string; raised: string; spent: string }>(sql`
+    select currency,
+      coalesce(sum(amount_cents) filter (where entry_type = 'income'), 0)::text as raised,
+      coalesce(sum(amount_cents) filter (where entry_type = 'expense' and "voidedAt" is null), 0)::text as spent
+    from (${filteredLedger(tenantId, { campaignId })}) entries
+    where currency <> ${own ?? ""}
+    group by currency order by currency
+  `);
+  return result.rows.filter((row) => row.raised !== "0" || row.spent !== "0").map((row) => ({ currency: row.currency, raisedCents: row.raised, spentCents: row.spent }));
 }
 
 const rowColumns = sql`id, entry_type as type, kind, entry_date::text as date, category, "campaignId", "fundraisingId",

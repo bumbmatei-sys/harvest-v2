@@ -4,6 +4,8 @@
  * label and group what it returns.
  */
 
+import type { YearRefund } from "./giving-year";
+
 /** One ledger row of a person's giving history (src/server/giving-history.ts GivingEntry). */
 export type GivingEntry = {
   id: string;
@@ -60,7 +62,7 @@ export type ReceiptMinistry = {
 export type GiftReceipt = { ministry: ReceiptMinistry; message: string; footer: string; number: string; donorName: string | null; /** The donor's People record, when the gift names one. */ donorId?: string | null; gift: GivingEntry };
 export type GivingStatement = {
   ministry: ReceiptMinistry; message: string; footer: string; year: number; donorName: string;
-  statements: { number: string; currency: string; amountCents: string; entries: GivingEntry[] }[];
+  statements: { number: string; currency: string; amountCents: string; giftCount: number; entries: GivingEntry[]; refunds: YearRefund[]; refundedLater: YearRefund[] }[];
 };
 
 /** The ministry's postal address as display lines (empty parts left out). */

@@ -1,6 +1,6 @@
 import type { Database } from "../db/client";
 import type { GivingNames } from "../lib/manual-giving";
-import { listCampaigns } from "./campaigns";
+import { listCampaignNames } from "./campaigns";
 import { listFundraising } from "./fundraising";
 import { loadLiveContact } from "./contacts";
 import { withTenant } from "./tenancy";
@@ -12,11 +12,12 @@ import { AccessError, can } from "./permissions";
  */
 export async function givingNames(db: Database, user: string, tenantId: string, role: string): Promise<GivingNames & { campaignList: { id: string; name: string }[] }> {
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
-  const campaignList = can(role, "campaigns:read") ? (await listCampaigns(db, user, tenantId).catch(denied))?.campaigns.map(({ id, name }) => ({ id, name })) ?? [] : [];
+  const projects = can(role, "campaigns:read") ? await listCampaignNames(db, user, tenantId).catch(denied) ?? [] : [];
+  const campaignList = projects.filter((row) => !row.archivedAt).map(({ id, name }) => ({ id, name }));
   const fundraising = can(role, "fundraising:read") ? await listFundraising(db, user, tenantId).catch(denied) ?? [] : [];
   return {
     campaignList,
-    campaigns: Object.fromEntries(campaignList.map(({ id, name }) => [id, name])),
+    campaigns: Object.fromEntries(projects.map(({ id, name }) => [id, name])),
     fundraising: Object.fromEntries(fundraising.map((row) => [row.id, row.title])),
   };
 }

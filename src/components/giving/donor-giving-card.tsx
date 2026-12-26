@@ -79,7 +79,7 @@ export function DonorGivingCard({ tenantId, contact, history, names }: {
           ))}
           <div className="rounded-lg border px-3 py-2">
             <dt className="text-muted-foreground text-xs">{t("donor.count")}</dt>
-            <dd className="text-sm font-medium tabular-nums" data-donor-count="">{format.number(history.count)}</dd>
+            <dd className="text-sm font-medium tabular-nums" data-donor-count="">{format.number(history.activeCount)}</dd>
           </div>
         </dl>
         {years.length > 0 && <div className="flex flex-wrap items-center gap-2 px-4" role="group" aria-label={t("donor.statements")}>

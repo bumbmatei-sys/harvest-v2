@@ -3,6 +3,7 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { zonedIsoDate } from "../lib/time-zone";
+import { countedDay } from "./giving-day";
 import { giftAttribution, giftContact, supporterName } from "./giving-history";
 import { ministryTimeZone } from "./ministry-time-zone";
 import { can } from "./permissions";
@@ -56,10 +57,7 @@ export function listGivers(db: Database, userId: string, workspace: string) {
     const { rows } = await tx.execute<Giver>(sql`
       with gifts as (
         select ${giftContact} as contact_id, case when ${giftContact} is null then ${supporterName} end as typed, g.currency, g.amount_cents, g.gift_date,
-          (g.kind = 'gift' and not ${dead}) as counts,
-          -- A reversal counts in the year of the gift it takes back, so nobody shows a minus here; a replacement gift keeps its own date.
-          case when g.kind = 'reversal' then coalesce((select o.gift_date from public.giving_ledger_entries o
-            where o.tenant_id = g.tenant_id and o.id = g.correction_of), g.gift_date) else g.gift_date end as counted_on
+          (g.kind = 'gift' and not ${dead}) as counts, ${countedDay} as counted_on
         from public.giving_ledger_entries g ${giftAttribution}
         where g.tenant_id = ${tenantId}
       ), givers as (
@@ -95,8 +93,8 @@ export function giftTotals(db: Database, userId: string, workspace: string) {
     const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId)), month = `${today.slice(0, 7)}-01`, year = `${today.slice(0, 4)}-01-01`;
     const order = await currencyOrder(tx, tenantId), at = (item: Money) => { const found = order.indexOf(item.currency); return found < 0 ? order.length : found; };
     const own = (rows: Money[]) => rows.sort((x, y) => at(x) - at(y) || x.currency.localeCompare(y.currency));
-    const since = async (from: string, to: string) => own((await tx.execute<Money>(sql`select currency, sum(amount_cents)::text as cents from public.giving_ledger_entries
-      where tenant_id = ${tenantId} and gift_date >= ${from}::date and gift_date <= ${to}::date group by currency order by currency`)).rows);
+    const since = async (from: string, to: string) => own((await tx.execute<Money>(sql`select g.currency, sum(g.amount_cents)::text as cents from public.giving_ledger_entries g
+      where g.tenant_id = ${tenantId} and ${countedDay} >= ${from}::date and ${countedDay} <= ${to}::date group by g.currency order by g.currency`)).rows);
     const monthly = own((await tx.execute<Money>(sql`select currency, sum(amount_cents)::text as cents from public.giving_recurrences
       where tenant_id = ${tenantId} and frequency = 'monthly' and starts_on <= ${today}::date and (ends_on is null or ends_on >= ${today}::date) group by currency order by currency`)).rows);
     // The currency an empty total is written in.

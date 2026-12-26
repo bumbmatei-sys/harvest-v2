@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { formatCents } from "@/lib/fundraising";
 import { printableDay } from "@/lib/calendar-day";
 import { Download, Ellipsis, Plus } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
@@ -173,6 +174,10 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
             </div>)}
           </div>
           <div className="border-t border-[var(--money-soft)] p-[15px]">
+            {view.otherCurrencies?.map((other) => <p key={other.currency} className="mb-2 text-xs text-[var(--money-muted)]" data-money-other={other.currency}>
+              {[other.raisedCents !== "0" ? t("raisedIn", { currency: other.currency, amount: formatCents(other.raisedCents, other.currency, locale) }) : "",
+                other.spentCents !== "0" ? t("spentIn", { currency: other.currency, amount: formatCents(other.spentCents, other.currency, locale) }) : ""].filter(Boolean).join(t("symbols.dot"))}
+            </p>)}
             {raised !== null && <div className="flex items-center gap-2.5"><h2 className="flex-1 text-[15px] font-semibold">{t("netFunds")}</h2>
               <b className={BigInt(netFunds(raised, spent)) < 0n ? "text-[var(--money-red)]" : "text-[var(--money-green)]"}>{money(netFunds(raised, spent))}</b></div>}
             <Bar spent={spent} planned={planned} />
