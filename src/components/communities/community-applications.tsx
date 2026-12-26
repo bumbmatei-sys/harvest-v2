@@ -47,7 +47,7 @@ export function CommunityApplications({ endpoint, initial }: { endpoint: string;
           <TableCell className="text-right"><Button variant="outline" className="min-h-11" onClick={() => open(row)} aria-label={t("viewNamed", { name: row.name.trim() || t("unnamed") })}>{t("view")}</Button></TableCell>
         </TableRow>)}</TableBody></Table></div>}
     <Sheet open={current !== null} onOpenChange={(next) => { if (!next) setOpenId(null); }}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent data-discard-guard="" className="w-full overflow-y-auto sm:max-w-lg">
         {current && <>
           <SheetHeader><SheetTitle>{current.name.trim() || t("unnamed")}</SheetTitle></SheetHeader>
           <div className="space-y-5 p-4">

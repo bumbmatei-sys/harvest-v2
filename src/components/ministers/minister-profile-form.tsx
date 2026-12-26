@@ -1,5 +1,6 @@
 "use client";
 
+import { LeaveGuard } from "@/components/leave-guard";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -47,6 +48,8 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
   const [confirmed, setConfirmed] = useState(initial?.adult ?? false), [done, setDone] = useState(false);
   const set = (patch: Partial<MinisterProfileInput>) => { setError(""); setDone(false); setDraft((current) => ({ ...current, ...patch })); };
   const current = (): MinisterProfileInput => ({ ...draft, skills: [...new Set(skills.split(",").map((skill) => skill.trim()).filter(Boolean))], region: draft.region?.trim() || null, denominationOther: draft.denomination === "Other" ? draft.denominationOther?.trim() || null : null });
+  // What is stored, to know whether something typed here is not.
+  const [stored, setStored] = useState(() => JSON.stringify(current()));
   // The server and the browser name and order places differently: the long lists are drawn in the browser only.
   const sorted = <T extends string>(codes: readonly T[], label: (code: T) => string) => (hydrated ? codes : []).map((code) => [code, label(code)] as const).sort((a, b) => a[1].localeCompare(b[1], locale));
   const language = (code: string) => hydrated ? languageName(code, locale) : code;
@@ -68,11 +71,13 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
     const [problem] = listingProblems(body, today);
     if (problem) { setError(t(`problems.${problem}`)); return; }
     if (!parsed.success) { setError(t("problems.invalid")); return; }
-    if (await send("PUT", parsed.data)) { setExists(true); setConfirmed(parsed.data.adult); setDone(true); router.refresh(); }
+    const typed = JSON.stringify(body);
+    if (await send("PUT", parsed.data)) { setStored(typed); setExists(true); setConfirmed(parsed.data.adult); setDone(true); router.refresh(); }
   }
   async function remove() {
     if (!await send("DELETE")) return t("saveFailed");
-    setDraft(blankMinisterProfile(name)); setSkills(""); setExists(false); setConfirmed(false); setDone(false); router.refresh();
+    const blank = blankMinisterProfile(name);
+    setDraft(blank); setSkills(""); setStored(JSON.stringify({ ...blank, skills: [], region: null, denominationOther: null })); setExists(false); setConfirmed(false); setDone(false); router.refresh();
   }
 
   const card = <MinisterCard minister={{ ...current(), displayName: draft.displayName || name, photo: draft.showPhoto ? photo : null }} />;
@@ -84,6 +89,7 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
     <Textarea id={`minister-${id}`} rows={4} maxLength={ministerLimits[id]} value={draft[id]} onChange={(event) => set({ [id]: event.target.value })} /></Field>;
 
   return <form onSubmit={save} noValidate className="space-y-4" data-minister-form="">
+    <LeaveGuard dirty={JSON.stringify(current()) !== stored} />
     {initial?.suspended && <Alert variant="destructive"><AlertDescription>{t("suspended")}</AlertDescription></Alert>}
     <fieldset disabled={!hydrated || busy} className="space-y-4">
       {section(t("visibility"), <>

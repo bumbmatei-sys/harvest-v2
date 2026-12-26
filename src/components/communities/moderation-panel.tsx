@@ -210,7 +210,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     </Tabs>
 
     <Sheet open={current !== null} onOpenChange={(next) => { if (!next) setReviewing(null); }}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">{current && <>
+      <SheetContent data-discard-guard="" className="w-full overflow-y-auto sm:max-w-lg">{current && <>
         <SheetHeader><SheetTitle>{t("reviewTitle")}</SheetTitle></SheetHeader>
         <div className="space-y-4 px-4">
           <div className="space-y-1"><Badge variant="outline">{t(`targets.${current.targetType}`)}</Badge>
@@ -235,7 +235,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     <DmReportSheet slug={slug} report={dmReports.find((r) => r.id === dmReviewing) ?? null} onClose={() => setDmReviewing(null)} onDone={() => { setDmReviewing(null); router.refresh(); }} />
 
     <Sheet open={currentAppeal !== null} onOpenChange={(next) => { if (!next) setAppealId(null); }}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">{currentAppeal && <>
+      <SheetContent data-discard-guard="" className="w-full overflow-y-auto sm:max-w-lg">{currentAppeal && <>
         <SheetHeader><SheetTitle>{t("appealTitle")}</SheetTitle></SheetHeader>
         <div className="space-y-4 px-4">
           <div className="space-y-1"><div className="flex flex-wrap items-center gap-2"><p className="font-medium break-words">{currentAppeal.name?.trim() || t("unnamed")}</p>
@@ -257,7 +257,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     </Sheet>
 
     <Dialog open={warning !== null} onOpenChange={(next) => { if (!next) setWarning(null); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent data-discard-guard="" className="sm:max-w-md">
         <DialogHeader><DialogTitle>{t("warnTitle", { name: warning?.name.trim() || t("unnamed") })}</DialogTitle></DialogHeader>
         <div className="space-y-2"><Label htmlFor="warn-reason">{t("warnReason")}</Label>
           <Textarea id="warn-reason" rows={4} value={warnReason} maxLength={moderationLimits.warning} onChange={(e) => setWarnReason(e.target.value)} /></div>

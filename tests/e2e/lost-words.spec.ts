@@ -135,3 +135,62 @@ test("A3: going Back right after typing in a document keeps the words", async ({
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/docs$`));
   await expect.poll(async () => JSON.stringify(await (await page.request.get(`${api}/${doc.id}/pages/${doc.pageId}`)).json())).toContain("The last words before Back");
 });
+
+// Part B, shared: windows ask like bottom sheets, a form without a window asks on leaving, and a save never wipes newer typing.
+const question = (page: Page) => page.getByRole("alertdialog").filter({ hasText: "Discard your changes?" });
+
+test("B: a dialog with something typed asks before it closes", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { tenant } = await ministry(page);
+  await page.goto(`/workspaces/${tenant}/blog`, { timeout: 180_000 });
+  const settings = page.getByRole("button", { name: "Blog settings" });
+  const dialog = page.getByRole("dialog");
+  // Nothing typed: it simply closes.
+  await settings.click({ timeout: 180_000 });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await settings.click();
+  await dialog.getByLabel("Intro").fill("News from our church family");
+  await page.keyboard.press("Escape");
+  await question(page).getByRole("button", { name: "Keep editing" }).click();
+  await expect(dialog.getByLabel("Intro")).toHaveValue("News from our church family");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await question(page).getByRole("button", { name: "Discard" }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("B: leaving a half written note asks first", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { tenant } = await ministry(page);
+  const made = await page.request.post(`/api/workspaces/${tenant}/companies`, { headers, data: { name: "Hope Church", domain: "" } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const id = ((await made.json()) as { id: string }).id;
+  await page.goto(`/workspaces/${tenant}/crm/companies/${id}`, { timeout: 180_000 });
+  const note = page.getByRole("textbox", { name: /new note/i });
+  await note.fill("Spoke with their pastor", { timeout: 180_000 });
+  await page.locator(`a[href="/workspaces/${tenant}/crm/companies"]`).first().click();
+  await question(page).getByRole("button", { name: "Keep editing" }).click();
+  await expect(note).toHaveValue("Spoke with their pastor");
+  await expect(page).toHaveURL(new RegExp(`/crm/companies/${id}$`));
+});
+
+test("B: what is typed while the receipt footer saves is kept", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { tenant } = await ministry(page);
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route("**/giving/receipt-settings", async (route) => {
+    if (route.request().method() === "PUT") await held;
+    await route.continue();
+  });
+  await page.goto(`/workspaces/${tenant}/giving/receipt-settings`, { timeout: 180_000 });
+  const footer = page.locator("#receipt-footer");
+  await footer.fill("Thank you", { timeout: 180_000 });
+  await page.locator("[data-receipt-footer-form]").getByRole("button", { name: /save/i }).click();
+  await footer.fill("Thank you for standing with us");
+  const answered = page.waitForResponse((response) => response.request().method() === "PUT" && response.url().includes("receipt-settings"));
+  release();
+  await answered;
+  await expect(page.locator("[data-receipt-footer-form]").getByRole("button", { name: /save/i })).toBeEnabled();
+  await expect(footer).toHaveValue("Thank you for standing with us");
+});

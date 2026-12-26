@@ -22,7 +22,7 @@ export function ReceiptFooterForm({ tenantId, footer: initial }: { tenantId: str
     const result = await request<{ footer: string }>(`/api/workspaces/${tenantId}/giving/receipt-settings`, { method: "PUT", body: { footer } });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
-    setFooter(result.data.footer);
+    setFooter((current) => current === footer ? result.data.footer : current);
     notify.success(t("settings.saved"));
   }
   return <form onSubmit={(event) => void save(event)} className="space-y-4" data-receipt-footer-form="">
