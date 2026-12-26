@@ -64,7 +64,32 @@ test("the public article: cover, writer only after their yes, the linked fundrai
     await expect(view.locator("[data-blog-cover] [data-calm-cover]")).toBeVisible({ timeout: 180_000 });
     await expect(view.getByText("Every Sunday in December")).toHaveCount(1);
     await expect(view.locator("[data-blog-byline]")).toHaveText("1 min read");
+    // Whose article it is stands above the title; without a published page it links nowhere.
+    await expect(view.locator("div[data-ministry-host]")).toHaveText("GGrace Community Church");
     await expect(page.getByRole("banner")).toHaveCount(0);
+    const link = await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json();
+    const bioHandle = `candle-${Date.now().toString(36)}`;
+    const kept = await (await send(page, "put", `/api/workspaces/${tenant}/link-in-bio`, { version: link.version, handle: bioHandle, definition: { ...link.draft, name: "Grace Community Church",
+      blocks: [{ type: "articles", id: "block001", hidden: false, tab: "home", title: "Articles", mode: "latest", slugs: [], seeAll: true }] } })).json() as { version: number };
+    // A page needs a picture before it can be published.
+    await page.goto(`/workspaces/${tenant}/link-in-bio`);
+    await page.locator('[data-image-slot="circle"] input[type="file"]').setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from((await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 600, height: 600 }), c = canvas.getContext("2d")!;
+      c.fillStyle = "#1d455a"; c.fillRect(0, 0, 600, 600);
+      return canvas.toDataURL("image/png");
+    })).split(",")[1], "base64") });
+    await page.getByRole("button", { name: "Use picture" }).click();
+    await expect(page.locator('[data-image-slot="circle"]')).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
+    expect(kept.version).toBeGreaterThan(0);
+    const now = await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json() as { version: number };
+    const published = await send(page, "post", `/api/workspaces/${tenant}/link-in-bio/publication`, { action: "publish", version: now.version });
+    expect(published.status(), await published.text()).toBe(200);
+    await page.goto(address);
+    const host = view.locator("a[data-ministry-host]");
+    await expect(host).toContainText("Grace Community Church");
+    await expect(host).toHaveAttribute("href", `/@${bioHandle}`);
+    await expect(host.locator("img")).toHaveAttribute("src", `/@${bioHandle}/photo`);
+    expect((await host.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     const back = page.getByRole("link", { name: /^Back to/ });
     const box = (await back.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);

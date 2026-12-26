@@ -136,6 +136,11 @@ export function HostedForm({ slug }: { slug: string }) {
   }, [load]);
 
   const send = useFormSender<Manifest>(slug, load, setManifest);
+  // The page arrives without the form, so the browser tab takes its name once it is here.
+  const tab = useTranslations("HostedForm");
+  useEffect(() => {
+    if (manifest) document.title = manifest.ministryName ? tab("tabTitle", { form: manifest.title, ministry: manifest.ministryName }) : manifest.title;
+  }, [manifest, tab]);
 
   if (state === "loading") return <Loading />;
   if (state !== "ready" || !manifest) return <Closed busy={state === "busy"} />;
