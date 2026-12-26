@@ -21224,7 +21224,8 @@
     "moreKind": "{free, select, yes {Free {kind, select, course {course} community {community} other {resource}}} other {{kind, select, course {Course} community {Community} other {Resource}}}}",
     "seePage": "See their page",
     "savedOffline": "Saved offline",
-    "moreFiles": "Free, {count, plural, one {# file} other {# files}}"
+    "moreFiles": "Free, {count, plural, one {# file} other {# files}}",
+    "morePages": "Free, {count, plural, one {# page} other {# pages}}"
   },
   "Failures": {
     "reply": "Your reply was not sent.",

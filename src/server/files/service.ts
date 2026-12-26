@@ -88,9 +88,10 @@ export async function confirmUpload(db: Database, storage: StorageAdapter, userI
       ));
     });
   }
-  // A public PDF's page line ("PDF · 24 pages") is read here on the server, before the row is locked. A count past the column's limit is unknown.
+  // A PDF's page line ("PDF · 24 pages", on a public PDF and on a product's files) is read here on the server, before the row is locked. A count past
+  // the column's limit is unknown.
   let pageCount: number | null = null;
-  if (pending.visibility === "public" && pending.mime === "application/pdf") {
+  if (pending.mime === "application/pdf") {
     const body = await (await import("../storage")).openPrivateFile(pending.key).catch(() => null);
     const pages = body ? pdfPageCount(new Uint8Array(await new Response(body).arrayBuffer())) : 0;
     pageCount = pages >= 1 && pages <= 100_000 ? pages : null;

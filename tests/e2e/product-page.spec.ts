@@ -186,7 +186,7 @@ for (const mode of ["light", "dark"] as const) {
     await expect(visitor.locator("[data-product-more-from] [data-product-ministry] a")).toHaveAttribute("href", `/creators/${tenant}`);
     await expect(visitor.locator("[data-product-more-from] a")).toHaveCount(5);
     await expect(visitor.locator("[data-product-card] a").filter({ hasText: "Grace Church" })).toHaveAttribute("href", `/creators/${tenant}`);
-    await expect(visitor.locator("[data-product-more-from]").getByText("Free, 1 file")).toHaveCount(4);
+    await expect(visitor.locator("[data-product-more-from]").getByText("Free, 24 pages")).toHaveCount(4);
     await look(reader, alone, "before");
     await reader.getByRole("button", { name: "Get it for free", exact: true }).filter({ visible: true }).click();
     await expect(reader.getByRole("dialog").locator("canvas[data-pdf-page]")).toHaveCount(24);
