@@ -1,5 +1,10 @@
 "use client";
-import { useState } from "react";
+import { heldFetch } from "@/lib/session-held";
+import { SignInAgainLine } from "@/components/sign-in-again";
+import { useRef, useState } from "react";
+import { SaveClash } from "@/components/save-clash";
+import { theirSave } from "@/lib/their-save";
+import { settle, threeWay } from "@/lib/three-way";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { useRouter } from "next/navigation";
@@ -24,29 +29,66 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   const [name, setName] = useState(initial.name), [locale, setLocale] = useState(initial.locale ?? "auto"), [city, setCity] = useState(initial.cityRegion ?? "");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   // The profile saves by itself (founder decision: no Save buttons in Settings); onboarding keeps its Save and continue.
-  const auto = useSettingsAutosave<ReturnType<typeof values>>(async (body) => {
+  // What the server last confirmed, and what the fields hold now: a save names the first, so another device's newer values are not written over.
+  const base = useRef<Initial>(initial), typed = useRef({ name: initial.name, locale: initial.locale ?? "auto", city: initial.cityRegion ?? "" });
+  const [theirs, setTheirs] = useState<Initial | null>(null), [both, setBoth] = useState<(keyof Initial)[]>([]);
+  const sent = (): Initial => ({ name: typed.current.name.trim() || base.current.name, locale: typed.current.locale === "auto" ? null : typed.current.locale, cityRegion: typed.current.city.trim() || null });
+  function show(next: Initial) {
+    typed.current = { name: next.name, locale: next.locale ?? "auto", city: next.cityRegion ?? "" };
+    setName(next.name); setLocale(next.locale ?? "auto"); setCity(next.cityRegion ?? "");
+  }
+  // The save on its way, and the order of answers: one that comes after a newer save's success says nothing any more.
+  const flight = useRef<Initial | null>(null), made = useRef(0), answered = useRef(0);
+  const auto = useSettingsAutosave<true>(async (_, leaving) => {
+    const body = sent(), order = ++made.current, pending = leaving ? flight.current : null;
+    flight.current = body;
     try {
-      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
-      if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
-      if (response.ok) router.refresh();
-      return response.ok;
+      const { response, leave } = await heldFetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending ? { pending } : {}) }), keepalive: true });
+      if (order < answered.current) return true;
+      if (leave) { router.replace("/sign-in?personal=1"); return true; }
+      if (!response.ok) {
+        const answer = await response.json().catch(() => ({})) as { details?: Record<string, unknown> };
+        const stored = theirSave<Initial>({ status: response.status, details: answer.details });
+        const values = stored && { name: stored.name, locale: stored.locale, cityRegion: stored.cityRegion };
+        setTheirs(values);
+        setBoth(values ? threeWay<Initial>(base.current, sent(), values).clashes : []);
+        return false;
+      }
+      answered.current = order;
+      const saved = await response.json() as Initial, now = sent();
+      base.current = { name: saved.name, locale: saved.locale, cityRegion: saved.cityRegion };
+      setTheirs(null);
+      // Another device's value arrives in a field that was not typed in since it was sent.
+      if (now.name === body.name && now.locale === body.locale && now.cityRegion === body.cityRegion) show(base.current);
+      router.refresh();
+      return true;
     } catch { return false; }
   });
   function change(next: { name?: string; locale?: string; city?: string }, immediate = false) {
+    typed.current = { ...typed.current, ...next };
+    // An empty name is never sent (the stored one stays), and it holds nothing else back.
     if (mode !== "profile") return;
-    const merged = { name: (next.name ?? name).trim(), locale: (next.locale ?? locale) === "auto" ? null : (next.locale ?? locale), cityRegion: (next.city ?? city).trim() || null };
-    if (!merged.name) return;
-    auto.schedule(merged);
+    auto.schedule(true);
     if (immediate) auto.flush();
   }
+  function choose(keep: "mine" | "theirs") {
+    if (!theirs) return;
+    const value = settle<Initial>(base.current, sent(), theirs, keep);
+    base.current = theirs;
+    setTheirs(null);
+    show(value);
+    auto.schedule(true);
+    auto.flush();
+  }
+  const nameMissing = mode === "profile" && !name.trim();
   const welcome = `/account/welcome${from ? `?from=${encodeURIComponent(from)}` : ""}`;
   const values = () => ({ name: name.trim(), locale: locale === "auto" ? null : locale, cityRegion: city.trim() || null });
 
   async function send(url: string, method: string, body: unknown, next?: string) {
     setBusy(true); setError("");
     try {
-      const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (response.status === 401) { router.replace("/sign-in?personal=1"); return; }
+      const { response, leave } = await heldFetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (leave) { router.replace("/sign-in?personal=1"); return; }
       if (!response.ok) { setError(t("saveFailed")); return; }
       if (next) { router.replace(next); return; }
       router.refresh();
@@ -57,9 +99,13 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
     event.preventDefault();
     if (mode === "onboarding") void send("/api/account/onboarding", "POST", { action: "save", ...values() }, welcome);
   }
+  const labels = { name: t("name"), locale: t("language"), cityRegion: t("city") };
+  const theirText = (key: keyof Initial) => key === "locale" ? (theirs!.locale ? languages(`languages.${theirs!.locale as PreferredLanguage}`) : t("automatic")) : theirs![key] ?? "";
   return <form onSubmit={submit} className="space-y-5">
+    {theirs && <SaveClash device theirs={both.map((key) => ({ label: labels[key], value: theirText(key) }))} onMine={() => choose("mine")} onTheirs={() => choose("theirs")} />}
     <Field><FieldLabel htmlFor="account-name">{t("name")}</FieldLabel>
-      <Input id="account-name" className="min-h-11" value={name} onChange={(e) => { setName(e.target.value); change({ name: e.target.value }); }} onBlur={auto.flush} maxLength={100} autoComplete="name" required disabled={!hydrated || busy} /></Field>
+      <Input id="account-name" className="min-h-11" value={name} onChange={(e) => { setName(e.target.value); change({ name: e.target.value }); }} onBlur={auto.flush} maxLength={100} autoComplete="name" required disabled={!hydrated || busy} aria-invalid={nameMissing} aria-describedby={nameMissing ? "account-name-missing" : undefined} />
+      {nameMissing && <p id="account-name-missing" role="alert" className="text-sm text-destructive">{t("nameMissing")}</p>}</Field>
     <Field><FieldLabel htmlFor="account-locale">{t("language")}</FieldLabel>
       <Select value={locale} onValueChange={(value) => { setLocale(value); change({ locale: value }, true); }} disabled={!hydrated || busy}>
         <SelectTrigger className="min-h-11" id="account-locale"><SelectValue /></SelectTrigger>
@@ -76,8 +122,8 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
         </label>)}
       </RadioGroup>
     </FormSection>}
-    {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-    {mode === "profile" ? <SavedStatus state={auto.state} className="st-saved flex items-center gap-1.5 whitespace-nowrap" /> : <div className="flex flex-wrap gap-3">
+    {mode === "profile" ? error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert> : <SignInAgainLine>{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>}
+    {mode === "profile" ? !theirs && <SavedStatus state={nameMissing && auto.state !== "error" ? "incomplete" : auto.state} silent={nameMissing && auto.state !== "error"} className="st-saved flex items-center gap-1.5 whitespace-nowrap" /> : <div className="flex flex-wrap gap-3">
       <Button className="min-h-11" disabled={!hydrated || busy || !name.trim()}>{t(busy ? "saving" : "saveContinue")}</Button>
       <Button type="button" variant="outline" className="min-h-11" disabled={!hydrated || busy} onClick={() => void send("/api/account/onboarding", "POST", { action: "skip" }, welcome)}>{t("skip")}</Button>
     </div>}

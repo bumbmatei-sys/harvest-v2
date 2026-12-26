@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Trash2Icon } from "lucide-react";
 
 import { useHydrated } from "@/hooks/use-hydrated";
-import { signOut as signOutDevice } from "@/lib/sign-out";
+import { forgetThisDevice, signOut as signOutDevice } from "@/lib/sign-out";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialogFooter,
@@ -37,7 +37,8 @@ export function DeleteAccountForm({ fresh, blockers }: { fresh: boolean; blocker
     try {
       const response = await fetch("/api/account/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: typed }) });
       const body = await response.json().catch(() => ({})) as { details?: { code?: string } };
-      if (response.ok) { setDone(true); return; }
+      // The account is gone: so is everything this device kept for it (saved books, drafts, queued check-ins).
+      if (response.ok) { await forgetThisDevice().catch(() => undefined); setDone(true); return; }
       if (response.status === 401) { setStale(true); return; }
       setError(t(body.details?.code === "SOLE_OWNER" ? "soleOwnerShort" : body.details?.code === "OFFICE_DISCONNECT_FAILED" ? "disconnectFailed" : "deleteFailed"));
     } catch { setError(t("deleteFailed")); }

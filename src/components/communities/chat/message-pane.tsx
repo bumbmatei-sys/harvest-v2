@@ -1,6 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chat-content.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 
+import { LeaveGuard } from "@/components/leave-guard";
 import { useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Pin } from "lucide-react";
@@ -11,6 +12,8 @@ import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { MessageScrollerItem } from "@/components/ui/message-scroller";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { usePolling, retryAfterDelay } from "@/hooks/use-polling";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
+import { heldPoll, heldRead, signInNeeded } from "@/lib/session-held";
 import { channelEligible, chatTokens } from "@/lib/chat";
 import { canActOn } from "@/lib/moderation";
 import type { ChatChannelSetting } from "@/lib/chat-view";
@@ -78,7 +81,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
     mode: "active",
     poll: async signal => {
       const since = cursor.current;
-      const response = await fetch(`${endpoint}/messages${since === null ? "" : `?since=${since}`}`, {
+      const response = await heldPoll(`${endpoint}/messages${since === null ? "" : `?since=${since}`}`, {
         cache: "no-store", signal, headers: tag.current ? { "If-None-Match": tag.current } : undefined,
       });
       if (!response.ok) return response;
@@ -123,6 +126,8 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
     onStop: setDenied,
   });
 
+  useSignedInAgain(() => { setError(""); refresh(); });
+
   const visible = useMemo(() => messages.filter(item => !item.parentId && (item.id === initialRoot || history?.before == null || BigInt(item.seq) >= BigInt(history.before))), [messages, history, initialRoot]);
   const allowedMentions = useMemo(() => members.filter(member => member.userId !== me &&
     (channel.accessMode === "all" || channel.accessMode === "invite" && messages.some(item => item.authorId === member.userId) ||
@@ -142,6 +147,8 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
       retryUntil.current = retryDeadline(delay);
       setError(t("slowDown", { seconds: Math.ceil(delay / 1000) }));
     } else {
+      // The line at the field already says it.
+      if (response.status === 401 && signInNeeded()) return setError("");
       setError(t(response.status === 401 ? "signIn" : response.status === 403 ? "forbidden" : "actionFailed"));
     }
   };
@@ -151,7 +158,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
     setPaging(true);
     setError("");
     try {
-      const response = await fetch(`${endpoint}/messages?before=${history.before}`, { cache: "no-store" });
+      const response = await heldRead(`${endpoint}/messages?before=${history.before}`, { cache: "no-store" });
       if (!response.ok) return reportError(response);
       const page: ChatPage = await response.json();
       setMessages(current => mergeChatMessages(current, page.events));
@@ -171,7 +178,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
     setError("");
     try {
       const id = root.parentId ?? root.id;
-      const response = await fetch(`${endpoint}/selection?thread=${id}${before ? `&before=${before}` : ""}`, { cache: "no-store" });
+      const response = await heldRead(`${endpoint}/selection?thread=${id}${before ? `&before=${before}` : ""}`, { cache: "no-store" });
       if (request !== threadRequest.current) return;
       if (!response.ok) return reportError(response);
       const result: ChatPage = await response.json();
@@ -269,7 +276,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
   function composer(inThread: boolean) {
     const editingHere = edit && (inThread ? threadMessages.some(item => item.id === edit.message.id) : !edit.message.parentId);
     const current = editingHere ? edit.draft : inThread ? threadDraft : draft;
-    return <ChatComposer members={allowedMentions} draft={current} busy={busy} blocked={!post || !online}
+    return <ChatComposer members={allowedMentions} draft={current} busy={busy} blocked={!post || !online} signInLine={inThread || !thread}
       mode={editingHere ? "edit" : inThread ? "reply" : "send"} onCancel={editingHere ? () => setEdit(undefined) : undefined}
       onSend={() => void send(inThread)} onChange={next => {
         if (editingHere) setEdit({ ...edit, draft: next });
@@ -302,8 +309,9 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
     </MessageList>
     {!thread && inlineError}
     {post ? composer(false) : <p className="shrink-0 px-4 py-3 text-sm text-muted-foreground" data-cp-composer=""><span className="block max-lg:px-4 max-lg:py-3" data-cp-pill="">{t(access.archived ? "archivedPosting" : access.muted ? "mutedPosting" : "hostsOnly")}</span></p>}
+    <LeaveGuard dirty={Boolean(edit && edit.draft.text !== (edit.message.body ?? ""))} />
     <Sheet open={!!thread} onOpenChange={open => { if (!open) { threadRequest.current++; setThread(undefined); if (edit?.message.parentId) setEdit(undefined); } }}>
-      <SheetContent side="right" className="flex h-dvh w-full min-w-0 flex-col gap-0 sm:max-w-lg"
+      <SheetContent data-discard-guard="" side="right" className="flex h-dvh w-full min-w-0 flex-col gap-0 sm:max-w-lg"
         onCloseAutoFocus={event => {
           if (threadOpener.current?.isConnected) { event.preventDefault(); threadOpener.current.focus(); }
         }}>

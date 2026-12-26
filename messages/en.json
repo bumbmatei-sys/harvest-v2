@@ -1356,7 +1356,8 @@
     "saving": "Saving…",
     "saveFailed": "Could not save. Check your details and try again.",
     "connectionFailed": "Could not connect. Please try again.",
-    "finishSetup": "Finish setup"
+    "finishSetup": "Finish setup",
+    "nameMissing": "Add your name. It is not saved empty."
   },
   "ConsentLabels": {
     "email": "Email",
@@ -7429,7 +7430,8 @@
       "otherProfiles": "Other profiles",
       "separate": "Your personal details stay separate from ministry contact records.",
       "city": "City",
-      "country": "Country"
+      "country": "Country",
+      "nameMissing": "Add your name. It is not saved empty."
     },
     "help": {
       "resources": "Free resources",
@@ -14412,6 +14414,7 @@
     "signOutFailed": "Could not sign out. Check your connection and try again."
   },
   "MinistryInvitation": {
+    "switchFailed": "Could not sign out. Try again.",
     "metaTitle": "Ministry invitation",
     "loading": "Opening your invitation",
     "back": "Back",
@@ -21070,5 +21073,29 @@
     "position": "{position} of {count}",
     "previous": "Previous photo",
     "next": "Next photo"
+  },
+  "SignInAgain": {
+    "title": "Sign in again to save",
+    "stays": "What you wrote stays on this page.",
+    "sendCode": "Send code",
+    "sentTo": "Enter the code sent to {email}.",
+    "code": "Code",
+    "notKnown": "Copy what you wrote, then reload the page to sign in.",
+    "couldNotSend": "Could not send the code. Try again.",
+    "wrongCode": "That code did not work. Try again.",
+    "waitMinute": "Wait a minute before asking for a new code.",
+    "otherAccount": "Sign in with the same account as before.",
+    "line": "Not saved. Sign in to continue.",
+    "signIn": "Sign in",
+    "notNow": "Not now",
+    "reloadWarning": "Reloading shows the other version. Copy what you typed first."
+  },
+  "SaveClash": {
+    "field": "{label}:",
+    "line": "Someone else saved this first.",
+    "device": "Changed on another device.",
+    "mine": "Keep mine",
+    "theirs": "Use theirs",
+    "empty": "empty"
   }
 }

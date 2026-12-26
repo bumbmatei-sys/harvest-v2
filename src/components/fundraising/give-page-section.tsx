@@ -100,7 +100,8 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
     const result = await request<GivePageSettings>(endpoint, { method: "PUT", body: { slug: slug.trim().toLowerCase(), description, showAmount, ...(version ? { version } : {}) } });
     setSubmitting(false);
     if (!result.ok) { setError(result.error); return; }
-    setSlug(result.data.slug); setDescription(result.data.description ?? ""); setVersion(result.data.version);
+    // What was typed while the save ran stays.
+    setSlug((current) => current === slug ? result.data.slug : current); setDescription((current) => current === description ? result.data.description ?? "" : current); setVersion(result.data.version);
     notify.success(t("saved")); router.refresh();
   }
 

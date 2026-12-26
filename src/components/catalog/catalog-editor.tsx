@@ -1,4 +1,5 @@
 "use client";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import Link from "next/link";
 import { NextCourseCard, NextCourseList, useNextCourse } from "@/components/catalog/next-course-card";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -340,8 +341,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const alerts = <>
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {state === "archived" && <Alert><AlertDescription>{t("archived")}</AlertDescription></Alert>}
-    {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
-      {conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
+    <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
+      {conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
     {/* On the phone builder the header already says it, so nothing pushes the page down. */}
     {notice && !builder && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
   </>;

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { quietly, signedInAgain } from "@/lib/session-held";
 
 /** `incomplete`: something on the screen is unfinished and has not been stored (the screens report it, this hook never does). */
 export type SettingsAutosaveState = "idle" | "saving" | "saved" | "error" | "incomplete";
@@ -21,6 +22,8 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean, signa
   const flight = useRef<AbortController | null>(null);
   // A value sent as the page closed and refused: a page the browser brings back says so instead of reading as saved.
   const refused = useRef(false);
+  // The last value that did not go through, to send again once the person is signed in.
+  const unsent = useRef<{ value: T } | null>(null);
   const run = useCallback((): Promise<void> => {
     if (running.current || !latest.current) return current.current;
     running.current = true;
@@ -31,10 +34,12 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean, signa
         const { value } = latest.current;
         latest.current = null;
         const stop = flight.current = new AbortController();
-        try { ok = await saveRef.current(value, false, stop.signal); } catch { ok = false; }
+        try { ok = await quietly(() => saveRef.current(value, false, stop.signal)); } catch { ok = false; }
         // Given up for the newer value that left with the page: that one says how it went.
         if (stop.signal.aborted) ok = true;
-        if (!ok) break;
+        // A newer value waiting replaces a refused one: it is sent next, and only its answer counts.
+        unsent.current = ok || latest.current ? null : { value };
+        if (!ok && !latest.current) break;
       }
       running.current = false;
       if (mounted.current) setState(ok && !refused.current ? "saved" : "error");
@@ -66,6 +71,13 @@ export function useSettingsAutosave<T>(save: (value: T, leaving?: boolean, signa
     window.addEventListener("pageshow", back);
     return () => { window.removeEventListener("pagehide", leave); window.removeEventListener("pageshow", back); mounted.current = false; flush(); };
   }, [flush, leave]);
+  useEffect(() => {
+    const back = () => { if (unsent.current && !latest.current) latest.current = unsent.current; unsent.current = null; flush(); };
+    window.addEventListener(signedInAgain, back);
+    // What could not be sent without a connection goes once it is back.
+    window.addEventListener("online", back);
+    return () => { window.removeEventListener(signedInAgain, back); window.removeEventListener("online", back); };
+  }, [flush]);
   /** Saves anything waiting and resolves once nothing is in flight, for an action that must run after it. */
   const settle = useCallback(async () => { flush(); await current.current; }, [flush]);
   return { state, schedule, flush, settle };
