@@ -35,8 +35,8 @@ async function claimFollowUp(guest: Page, email: string, shortCode: string) {
   await guest.getByRole("checkbox", { name: "I would like pastoral follow-up" }).check();
   await guest.getByRole("checkbox", { name: "Send me an invitation to a personal Harvest account" }).check();
   await guest.getByLabel("Email", { exact: true }).fill(email);
-  await guest.getByRole("button", { name: "Save test request" }).click();
-  await expect(guest.getByRole("heading", { name: "Test request saved" })).toBeVisible();
+  await guest.getByRole("button", { name: "Send my choices" }).click();
+  await expect(guest.getByRole("heading", { name: "Your choices are saved" })).toBeVisible();
 
   // This operator script is restricted to the disposable DB and the local fake mailbox.
   const mailbox = process.env.HARVEST_E2E_MAILBOX!;

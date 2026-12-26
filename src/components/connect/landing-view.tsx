@@ -10,8 +10,7 @@ import { cn } from "@/lib/utils";
 import type { LandingView } from "@/lib/connect-public";
 
 // The guest landing for the HC-04 preview and HC-03 published campaign links. Only fields of the
-// public projection are rendered. Guests only see choices that work (docs/plans/connect-qr-links.md, founder 13 Dec);
-// staff see the others in Preview, marked as off until launch.
+// public projection are rendered. Only choices that work are shown, to guests and in every preview.
 export function LandingContent({ landing, responseHref, invitationAvailable=false, preview=false, joinCode }: { landing: LandingView; responseHref?: string;invitationAvailable?:boolean; preview?:boolean;
   /** The code the guest arrived with (QR or short). Carried to the community page only so a join can add one to a count; it identifies the QR page, not the person. */
   joinCode?: string }) {
@@ -25,7 +24,7 @@ export function LandingContent({ landing, responseHref, invitationAvailable=fals
   const ministry = landing.source === "campaign-link" ? landing.ministry : undefined;
   const choices = ([{ key: "connection", Icon: MessageCircle }, { key: "account", Icon: UserRound }] as const)
     .map((choice) => ({ ...choice, works: Boolean(responseHref) && (choice.key === "connection" || invitationAvailable) }))
-    .filter((choice) => choice.works || preview);
+    .filter((choice) => choice.works);
   return <div className="@container">
     <div className="mb-10 max-w-2xl space-y-5 sm:mb-14">
       {landing.source === "starter-preview" && <Badge variant="secondary">{t("preview")}</Badge>}
@@ -45,7 +44,7 @@ export function LandingContent({ landing, responseHref, invitationAvailable=fals
       {choices.map(({ key, Icon, works }) => <Card key={key}>
         <CardHeader><Icon className="mb-3 size-6" aria-hidden="true" /><CardTitle><h2 className="text-xl leading-snug">{t(`${key}Title`)}</h2></CardTitle><CardDescription className="text-base leading-relaxed">{key === "account" && invitationAvailable ? invitation("landingBody") : key === "connection" && responseHref ? intake("connectionBody") : t(`${key}Body`)}</CardDescription></CardHeader>
         <CardFooter className="mt-auto">{works && responseHref && !preview ? <Button asChild variant="outline" className="min-h-11 w-full whitespace-normal"><Link prefetch={false} href={responseHref}>{key === "account" ? invitation("landingAction") : intake("openForm")}</Link></Button>
-          : <Button disabled variant="outline" className="min-h-11 w-full">{works ? (key === "account" ? invitation("landingAction") : intake("openForm")) : t("offUntilLaunch")}</Button>}</CardFooter>
+          : <Button disabled variant="outline" className="min-h-11 w-full">{key === "account" ? invitation("landingAction") : intake("openForm")}</Button>}</CardFooter>
       </Card>)}
     </div>
     {community && <section className="mt-8" aria-labelledby="landing-community">
