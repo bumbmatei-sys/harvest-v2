@@ -60,7 +60,7 @@ function PartRow({ part, time, onOpen }: { part: Part; time: string; onOpen: () 
 }
 
 /** One service's order: every part's time is worked out from the start and the minutes above it, so moving or changing one moves all after it. */
-export function ServiceEditor({ tenantId, service, roles, team, files = [], event: initialLink }: { /** The linked event, read with the page so its line does not arrive later. */ event: ServiceEventLink; tenantId: string; service: ServiceRecord; roles: { id: string; name: string; archived: boolean }[]; team: ServiceTeam; /** Names of the files on parts. */ files?: { id: string; name: string }[] }) {
+export function ServiceEditor({ tenantId, service, roles, team, files = [], event: initialLink }: { /** The linked event, read with the page so its line does not arrive later. */ event: ServiceEventLink; tenantId: string; service: ServiceRecord; roles: { id: string; name: string; archived: boolean }[]; team: ServiceTeam; /** Names of the files on parts. */ files?: { id: string; name: string; deleted?: boolean }[] }) {
   const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), time = useServiceTime(), request = useRequest(), router = useRouter();
   const counter = useRef(0);
   const initial = (): Draft => ({ title: service.title, startsAt: service.startsAt, arriveMinutes: service.arriveMinutes, parts: service.parts.map((part, index) => ({ ...part, key: `p${index}` })) });
@@ -70,7 +70,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
   // Sharing: the version the team sees, and what the last share said about who heard.
   const [sharedVersion, setSharedVersion] = useState(service.sharedAt ? service.sharedVersion : null), [current, setCurrent] = useState(service.version), [sharing, setSharing] = useState(false), [told, setTold] = useState("");
   const [editing, setEditing] = useState<{ part: Part; was: Part; fresh: boolean } | null>(null), [details, setDetails] = useState<Omit<Draft, "parts" | "startsAt"> & { starts: string }>({ title: "", arriveMinutes: null, starts: "" }), [panel, setPanel] = useState<"menu" | "details" | "order" | "event" | null>(null);
-  const [fileNames, setFileNames] = useState<Record<string, string>>(() => Object.fromEntries(files.map((file) => [file.id, file.name])));
+  const [fileNames, setFileNames] = useState<Record<string, string>>(() => Object.fromEntries(files.map((file) => [file.id, file.deleted ? t("fileDeleted") : file.name])));
   // The linked event and the ones to choose from (none where events are off).
   const [link, setLink] = useState(initialLink);
   const [orderName, setOrderName] = useState(""), [confirming, setConfirming] = useState(false);

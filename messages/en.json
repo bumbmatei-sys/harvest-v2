@@ -9750,6 +9750,7 @@
     "exitFullScreen": "Exit full screen"
   },
   "Docs": {
+    "fileDeleted": "File deleted",
     "driveImport": {
       "button": "Import from drive",
       "title": "Import from your drive",
@@ -20387,6 +20388,7 @@
     "discussionIn": "Discussion in {community}"
   },
   "LinkedRecords": {
+    "fileDeleted": "File deleted",
     "title": "Linked",
     "add": "Add",
     "choose": "What to link",
@@ -20427,6 +20429,7 @@
     "newProject": "New project"
   },
   "ServingInvites": {
+    "fileDeleted": "File deleted",
     "fullTitle": "You’re on the team",
     "fullWere": "Already full",
     "stillOpen": "Still has places",
@@ -20640,6 +20643,7 @@
     "welcome_students": "Welcome the learners"
   },
   "ProjectReport": {
+    "fileDeleted": "File deleted",
     "filesFull": "A report takes up to {count} files",
     "version": "Report {version}",
     "statuses": {
@@ -20688,6 +20692,7 @@
     "pledged": "Pledged"
   },
   "Services": {
+    "fileDeleted": "File deleted",
     "title": "Services",
     "new": "New service",
     "next": "Next",

@@ -5,6 +5,11 @@ vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createUpload, deleteFile, fileUses, listFiles, publicDownload } from "../../src/server/files/service";
+import { changeCampaignLink, listCampaignLinks } from "../../src/server/campaign-links";
+import { createCampaign } from "../../src/server/campaigns";
+import { createDoc } from "../../src/server/docs";
+import { attachFile, listAttachments } from "../../src/server/docs-io";
+import { createService, getService as servicePage } from "../../src/server/services";
 import type { StorageAdapter } from "../../src/server/storage/adapter";
 import { createWorkspace } from "../../src/server/workspaces";
 
@@ -75,4 +80,26 @@ it("names where a file is used, and refuses while people have a course that uses
   expect((await fileUses(f.db, "fd-member", tenant, id)).holders).toBe(1);
   await expect(deleteFile(f.db, "fd-owner", tenant, id)).rejects.toMatchObject({ status: 409 });
   expect((await status(id)).status).toBe("ready");
+});
+
+it("keeps a line that says the file is deleted on a page, a project and a service part", async () => {
+  vi.stubEnv("HARVEST_DOCS", "enabled");
+  const { db } = f, owner = "fd-owner", id = await upload(owner, "plan.txt");
+  await ready(id);
+  const doc = await createDoc(db, owner, tenant, { title: "Plan" });
+  await attachFile(db, owner, tenant, doc.id, { fileId: id });
+  const campaign = (await createCampaign(db, owner, tenant, { name: "Outreach", type: "conference" }, randomUUID())).id;
+  await changeCampaignLink(db, owner, tenant, campaign, { kind: "file", targetId: id, linked: true });
+  const service = (await createService(db, owner, tenant, { title: "Sunday", startsAt: "2027-01-03T09:00:00Z" })).id;
+  await f.admin.query("insert into service_parts (tenant_id, id, service_id, position, kind, title, minutes, file_id) values ($1, gen_random_uuid(), $2, 0, 'song', 'Opening', 5, $3)", [tenant, service, id]);
+  await deleteFile(db, owner, tenant, id);
+  expect(await listAttachments(db, owner, tenant, doc.id)).toMatchObject([{ fileId: id, name: "", deleted: true }]);
+  expect((await listCampaignLinks(db, owner, tenant, campaign)).links).toMatchObject([{ targetId: id, label: "", deleted: true }]);
+  expect((await servicePage(db, owner, tenant, service)).files).toEqual([{ id, name: "", deleted: true }]);
+  // A copy of the service does not carry the deleted file, and the line can be taken off the project but not put back.
+  const copy = (await createService(db, owner, tenant, { title: "Next", startsAt: "2027-01-10T09:00:00Z", from: { serviceId: service } })).id;
+  expect((await servicePage(db, owner, tenant, copy)).files).toEqual([]);
+  await changeCampaignLink(db, owner, tenant, campaign, { kind: "file", targetId: id, linked: false });
+  await expect(changeCampaignLink(db, owner, tenant, campaign, { kind: "file", targetId: id, linked: true })).rejects.toMatchObject({ status: 404 });
+  vi.unstubAllEnvs();
 });

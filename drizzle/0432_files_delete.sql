@@ -116,4 +116,19 @@ BEGIN
     END IF;
     EXECUTE replace(def, anchor, anchor || quote_literal('app.file_uses') || ',' || quote_literal('app.file_gone') || ',');
   END LOOP;
+END $$;--> statement-breakpoint
+-- A shared part whose file was deleted keeps its line for the team, without the name; opening it stays refused (service_file reads ready files only).
+DO $$
+DECLARE definition text; patched text;
+BEGIN
+  definition := pg_catalog.pg_get_functiondef('public.service_for_volunteer_open(uuid,uuid)'::regprocedure);
+  patched := pg_catalog.replace(definition, $a$jsonb_build_object('name', f.name, 'mime', f.mime, 'position', p.position)$a$,
+    $b$jsonb_build_object('name', CASE WHEN f.status = 'deleted' THEN '' ELSE f.name END, 'mime', f.mime, 'position', p.position)
+      || CASE WHEN f.status = 'deleted' THEN jsonb_build_object('deleted', true) ELSE '{}'::jsonb END$b$);
+  patched := pg_catalog.replace(patched, $a$f.id = p.file_id AND f.status = 'ready' AND NOT f.social_upload)) ORDER BY p.position)$a$,
+    $b$f.id = p.file_id AND f.status IN ('ready', 'deleted') AND NOT f.social_upload)) ORDER BY p.position)$b$);
+  IF pg_catalog.strpos(patched, $c$f.status IN ('ready', 'deleted')$c$) = 0 OR pg_catalog.strpos(patched, $c$jsonb_build_object('deleted', true)$c$) = 0 THEN
+    RAISE EXCEPTION 'files delete: unexpected service_for_volunteer';
+  END IF;
+  EXECUTE patched;
 END $$;

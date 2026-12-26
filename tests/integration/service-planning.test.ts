@@ -1,3 +1,4 @@
+import { deleteFile } from "../../src/server/files/service";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { newsletterFormSignups, users, volunteerAssignments } from "../../src/db/schema";
@@ -308,6 +309,10 @@ it("opens a part's file to the service's team only after sharing, and links an e
   for (const user of [people.viewer, people.outsider]) await expect(open(user)).rejects.toMatchObject({ status: 404 });
   await expect(open(people.member, 1)).rejects.toMatchObject({ status: 404 });
   expect(opened).toHaveLength(1);
+  // Deleted in Files: the team keeps the line, without the name, and can no longer open it.
+  await deleteFile(f.db, people.owner, people.tenant, fileId);
+  expect((await serviceForVolunteer(f.db, people.member, people.tenant, id)).parts[0].file).toEqual({ name: "", mime: "application/pdf", position: 0, deleted: true });
+  await expect(open(people.member)).rejects.toMatchObject({ status: 404 });
   // Linking and unlinking an event leaves the order's version alone; an event that is not the ministry's is refused.
   await expect(linkServiceEvent(f.db, people.owner, people.tenant, id, { eventId: randomUUID() })).rejects.toMatchObject({ status: 404 });
   await linkServiceEvent(f.db, people.owner, people.tenant, id, { eventId: null });
