@@ -32,7 +32,7 @@ test("opening a draft and tapping its parts leaves the sent email as it was", as
   const { url, stored } = await draft(page);
   const before = sent((await stored()).content);
   await page.goto(url);
-  for (const type of ["header", "hero", "text", "columns", "quote", "event", "footer"]) await part(page, type).click({ position: { x: 4, y: 4 } });
+  for (const type of ["header", "hero", "text", "signoff", "title", "events", "verse", "articles", "giving", "social", "footer"]) await part(page, type).first().click({ position: { x: 4, y: 4 } });
   await page.waitForTimeout(2500);
   await saved(page);
   expect(sent((await stored()).content)).toBe(before);
@@ -86,12 +86,12 @@ test("typing during a slow save is kept, and a deleted part comes back with Undo
   await saved(page);
   await expect(heading).toHaveValue("First words, then more");
 
-  await part(page, "quote").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Delete Quote or scripture" }).click();
-  await expect(part(page, "quote")).toHaveCount(0);
+  await part(page, "verse").click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: "Delete Verse" }).click();
+  await expect(part(page, "verse")).toHaveCount(0);
   await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
-  await expect(part(page, "quote")).toHaveCount(1);
-  await expect.poll(async () => (await stored()).content.blocks.some((block) => block.type === "quote"), { timeout: 30_000 }).toBe(true);
+  await expect(part(page, "verse")).toHaveCount(1);
+  await expect.poll(async () => (await stored()).content.blocks.some((block) => block.type === "verse"), { timeout: 30_000 }).toBe(true);
 });
 
 test("on a phone: tall buttons, tools above the part, a merge tag that goes as one, and a long press moves a part", async ({ browser }) => {
@@ -147,7 +147,7 @@ test("on a phone: tall buttons, tools above the part, a merge tag that goes as o
   await page.keyboard.press("Escape");
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const order = () => page.locator("[data-email-canvas] li[data-block]").evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.blockType));
-  const before = await order(), from = part(page, "quote"), to = part(page, "event");
+  const before = await order(), from = part(page, "events"), to = part(page, "verse");
   await from.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const a = (await from.boundingBox())!, b = (await to.boundingBox())!;
   const finger = await context.newCDPSession(page), x = a.x + 6, start = a.y + 8, end = b.y + b.height - 8;
@@ -176,7 +176,7 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
   expect(event.status(), await event.text()).toBeLessThan(300);
 
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
-  await page.getByRole("button", { name: "New campaign" }).click();
+  await page.getByRole("button", { name: "New newsletter" }).click();
   const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: /^Use / });
   if (await blank.count()) await blank.click();
   await expect(page.locator("[data-email-canvas]")).toBeVisible();
@@ -208,7 +208,7 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
   await page.getByRole("button", { name: /^Event$/ }).click();
   await page.locator("[data-event-choice]").filter({ hasText: "Harvest supper" }).click();
   const expected = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Bucharest" }).format(starts);
-  await expect.poll(async () => (await stored()).content.blocks.filter((block) => block.type === "event").map((block) => "time" in block ? block.time : ""), { timeout: 30_000 }).toContain(expected);
+  await expect.poll(async () => (await stored()).content.blocks.flatMap((block) => block.type === "events" ? block.items.map((item) => item.detail) : []), { timeout: 30_000 }).toContain(expected);
   // Added above the sign-off.
   const blocks = (await stored()).content.blocks;
   expect(blocks[blocks.length - 1].type).toBe("footer");
@@ -276,8 +276,8 @@ test("on a phone, Back closes the drawer on top and never leaves the editor", as
   await back("reader");
   await more(/^Templates/); await back("templates");
   await page.locator("[data-add-cover]").click(); await back("cover");
-  await part(page, "quote").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Quote or scripture: all options" }).click(); await back("part");
+  await part(page, "verse").click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: "Verse: all options" }).click(); await back("part");
   await page.locator("[data-next]").click(); await back("send");
   for (const [row, name] of [["send-when", "when"], ["send-audience", "audience"], ["send-reader", "reader"]] as const) {
     await page.locator("[data-next]").click();
@@ -312,7 +312,7 @@ test("a renamed blank newsletter still has no subject", async ({ page }) => {
   test.setTimeout(300_000);
   const { tenant } = await draft(page);
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
-  await page.getByRole("button", { name: "New campaign" }).click();
+  await page.getByRole("button", { name: "New newsletter" }).click();
   const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: "Use Blank" });
   if (await blank.count()) await blank.click();
   await expect(page.locator("[data-email-canvas]")).toBeVisible();
@@ -383,7 +383,7 @@ test("pictures: the editor, a chosen text, Add, Next and a new empty newsletter"
   }
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("button", { name: "New campaign" }).click();
+  await page.getByRole("button", { name: "New newsletter" }).click();
   const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: "Use Blank" });
   if (await blank.count()) await blank.click();
   await expect(page.locator("[data-email-canvas]")).toBeVisible();

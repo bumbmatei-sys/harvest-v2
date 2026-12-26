@@ -336,7 +336,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   };
   const open = panel ? panels[panel] : null;
 
-  return <div className="flex min-w-0 flex-col gap-3 pb-32 lg:pb-6" data-builder-screen="" data-event-builder="">
+  return <div className="flex min-w-0 flex-col gap-3 pb-32 lg:pb-6" data-builder-screen="" data-tablet-screen="editor" data-event-builder="">
     {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
     <header className="sticky top-0 z-20 -mx-4 -mt-4 hidden items-center gap-3 border-b border-border bg-background px-6 py-3 lg:flex">
       {backButton}

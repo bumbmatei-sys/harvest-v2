@@ -105,7 +105,9 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bar
       </Dialog>)}
     </Head>
     <Body>
-      {rows.length === 0 ? <EmptyState icon={Link2} title={t("empty")} size="compact" /> : <ul className="divide-y">{rows.map((row) => { const Icon = icons[row.kind]; return <li key={`${row.kind}:${row.id}`} data-linked-row={row.kind}>
+      {rows.length === 0 ? (recordKind === "course"
+        ? <EmptyState icon={FolderKanban} title={t("noProjects")} size="compact" action={<Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}><Plus aria-hidden="true" />{t("newProject")}</Link></Button>} />
+        : <EmptyState icon={Link2} title={t("empty")} size="compact" />) : <ul className="divide-y">{rows.map((row) => { const Icon = icons[row.kind]; return <li key={`${row.kind}:${row.id}`} data-linked-row={row.kind}>
         <Item size="sm" className="min-h-14 flex-nowrap rounded-none border-0 px-0">
           <ItemMedia className="bg-muted text-accent-sage size-10 !translate-y-0 !self-center rounded-xl [[data-unified-phone]_&]:max-lg:size-9 [[data-unified-phone]_&]:max-lg:bg-[color-mix(in_srgb,var(--accent-blue)_16%,transparent)] [[data-unified-phone]_&]:max-lg:text-accent-blue"><Icon aria-hidden="true" className="size-[19px]" /></ItemMedia>
           <ItemContent className="min-w-0 gap-0.5">

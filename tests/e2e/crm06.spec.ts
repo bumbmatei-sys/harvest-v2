@@ -94,7 +94,7 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Import people" })).toBeVisible();
   // The columns are matched and the rows checked on arrival; nothing is saved yet.
-  const counts = page.locator("[data-screen-counts]");
+  const counts = page.locator("#main-content [data-screen-counts]");
   await expect(counts).toContainText("2New");
   await page.getByRole("button", { name: /^Columns/ }).click();
   const columns = page.getByRole("dialog", { name: "Columns" });

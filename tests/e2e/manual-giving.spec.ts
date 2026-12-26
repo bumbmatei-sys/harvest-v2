@@ -101,28 +101,28 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await page.screenshot({ path: `${dir}/gifts-1440-record-light.png` });
   await record.getByRole("button", { name: "Record gift" }).click();
   await expect(record).toBeHidden();
-  const table = page.getByRole("table", { name: "Gifts", exact: true });
-  await expect(table.getByRole("row").filter({ hasText: "Building fund" })).toContainText("+$50.00");
-  await expect(table.getByRole("row").filter({ hasText: "Winter outreach" })).toContainText("€25.00");
+  const table = page.getByRole("list", { name: "Gifts", exact: true });
+  await expect(table.getByRole("listitem").filter({ hasText: "Building fund" })).toContainText("$50");
+  await expect(table.getByRole("listitem").filter({ hasText: "Winter outreach" })).toContainText("€25");
 
   // Correct the $50 gift to $60: the original is reversed, a correction and a new gift follow.
-  await table.getByRole("row").filter({ hasText: "Building fund" }).filter({ hasText: "$50.00" }).getByRole("button", { name: /^Actions for Ana Popescu/ }).click();
+  await table.getByRole("listitem").filter({ hasText: "Building fund" }).filter({ hasText: "$50" }).getByRole("button", { name: /^Actions for Ana Popescu/ }).click();
   await page.getByRole("menuitem", { name: "Correct" }).click();
   const correct = page.getByRole("dialog", { name: "Correct a gift" });
   await correct.getByLabel("Correct amount").fill("60");
   await correct.getByLabel("Our ministry confirmed the corrected details.").check();
   await correct.getByRole("button", { name: "Record correction" }).click();
   await expect(correct).toBeHidden();
-  await expect(table.getByRole("row").filter({ hasText: "Gift correction" })).toContainText("-$50.00");
-  await expect(table.getByRole("row").filter({ hasText: "$50.00" }).filter({ hasText: "Reversed" })).toHaveCount(1);
-  await expect(table.getByRole("row").filter({ hasText: "+$60.00" })).toContainText("Recorded");
+  await expect(table.getByRole("listitem").filter({ hasText: "Gift correction" })).toContainText("-$50");
+  await expect(table.getByRole("listitem").filter({ hasText: "$50" }).filter({ hasText: "Voided" })).toHaveCount(1);
+  await expect(table.getByRole("listitem").filter({ hasText: "$60" })).not.toContainText("Voided");
 
   // Refund the EUR gift: confirm, then it shows reversed with its correction row.
-  await table.getByRole("row").filter({ hasText: "Winter outreach" }).filter({ hasText: "+€25.00" }).getByRole("button", { name: /^Actions for Ana Popescu/ }).click();
+  await table.getByRole("listitem").filter({ hasText: "Winter outreach" }).filter({ hasText: "€25" }).getByRole("button", { name: /^Actions for Ana Popescu/ }).click();
   await page.getByRole("menuitem", { name: "Refund" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Refund" }).click();
-  await expect(table.getByRole("row").filter({ hasText: "-€25.00" })).toHaveCount(1);
-  await expect(table.getByRole("row").filter({ hasText: "+€25.00" })).toContainText("Reversed");
+  await expect(table.getByRole("listitem").filter({ hasText: "-€25" })).toHaveCount(1);
+  await expect(table.getByRole("listitem").filter({ hasText: "€25", hasNotText: "-€25" })).toContainText("Voided");
   await audit(page, "gifts-1440", false);
 
   // Export: the list as searched, and a year by donor.
@@ -138,7 +138,7 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   expect(saved).toContain("Ana Popescu");
 
   // The detail sheet: a reversed gift keeps only its receipt.
-  await table.getByRole("row").filter({ hasText: "+$60.00" }).getByRole("button", { name: "Ana Popescu", exact: true }).click();
+  await table.getByRole("listitem").filter({ hasText: "$60" }).getByRole("button", { name: /^(?!Actions)/ }).click();
   const sheet = page.locator("[data-ledger-entry]");
   await expect(sheet.getByRole("button", { name: "Refund" })).toBeVisible();
   await page.screenshot({ path: `${dir}/gifts-1440-detail-light.png` });

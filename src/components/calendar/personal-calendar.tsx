@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ResponsivePanel } from "@/components/responsive-panel";
 import { PinButton } from "@/components/personal/pin-button";
-import { useApplicationSettings } from "@/components/personal/application-settings";
+import { useCalendarSettings } from "@/components/personal/application-settings";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -32,8 +32,8 @@ type View = "day" | "week";
  * Week, and that day's (or week's) items: the events the person is going to and their private reminders. A reminder opens a sheet to mark it done or delete it; the plus
  * adds one. Events read through each joined community's member event list; reminders are the person's own (`/api/account/reminders`, row-level security by user).
  */
-export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: { /** A reminder to show at once, on `startDay` (a link from Home, Saved or Activity). */ openReminder?: string; startDay?: string; /** The person's clock convention (`clockLocale`). */ clocks?: string } = {}) {
-  const quick = useTranslations("QuickCreate"), t = useTranslations("MyCalendar"), locale = useLocale(), settings = useApplicationSettings("calendar");
+export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", sync = false }: { /** Calendar sync exists here (events are on). */ sync?: boolean; /** A reminder to show at once, on `startDay` (a link from Home, Saved or Activity). */ openReminder?: string; startDay?: string; /** The person's clock convention (`clockLocale`). */ clocks?: string } = {}) {
+  const quick = useTranslations("QuickCreate"), t = useTranslations("MyCalendar"), locale = useLocale(), settings = useCalendarSettings(sync);
   const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(startDay && isDay(startDay) ? startDay : null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
   const [query, setQuery] = useState("");

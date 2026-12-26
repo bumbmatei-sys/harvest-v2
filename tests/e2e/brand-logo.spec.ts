@@ -22,21 +22,22 @@ for (const scheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.goto("/sign-in");
-    await expect(page.getByRole("heading", { name: "Sign in to Harvest" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome to Harvest" })).toBeVisible();
     // No theme control of any kind (themes live in Settings > Appearance only).
     await expect(page.getByRole("button", { name: /day|night|theme|dark mode|light mode/i })).toHaveCount(0);
     await expect(page.getByRole("combobox")).toHaveCount(0);
     // The shared mark: the new file, loaded, and the old one nowhere.
-    const logo = page.locator('main img[src*="harvest-wheat"]');
+    const logo = page.locator('main img[src*="harvest-wheat"]').filter({ visible: true });
     await expect(logo).toHaveCount(1);
     expect(await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await expect(page.locator('img[src*="harvest-logo"]')).toHaveCount(0);
-    for (const target of [page.getByLabel("Email address"), page.getByRole("button", { name: "Send sign-in code" })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    for (const target of [page.getByLabel("Email address"), page.getByRole("button", { name: "Continue", exact: true })]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     expect(await textBelow12(page)).toEqual([]);
     // Measure on a settled page: fonts loaded and two frames drawn (a cold first load can still be swapping its font when the heading first shows).
     await page.evaluate(async () => { await document.fonts.ready; await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
-    // No horizontal overflow; when there is some, the message names the elements reaching past the edge.
-    expect(await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth - innerWidth, past: [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5).map((el) => `${el.tagName}.${String(el.className).slice(0, 40)} ${Math.round(el.getBoundingClientRect().right)}`) })), "overflow").toEqual({ scroll: expect.any(Number), past: [] });
+    // No horizontal overflow; when there is some, the message names the elements reaching past the edge. The shapes inside a drawing are left out:
+    // the landscape is cropped by its own box, so its hills are wider than the screen and never seen there.
+    expect(await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth - innerWidth, past: [...document.querySelectorAll("body *")].filter((el) => !el.parentElement?.closest("svg") && el.getBoundingClientRect().right > innerWidth + 0.5).map((el) => `${el.tagName}.${String(el.className).slice(0, 40)} ${Math.round(el.getBoundingClientRect().right)}`) })), "overflow").toEqual({ scroll: expect.any(Number), past: [] });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);

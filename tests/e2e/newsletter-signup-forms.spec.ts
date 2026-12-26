@@ -61,7 +61,7 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();
     await expect(sidebar.getByRole("link", { name: "Sign-up forms", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(sidebar.getByRole("link", { name: "Campaigns", exact: true })).not.toHaveAttribute("aria-current", "page");
+    await expect(sidebar.getByRole("link", { name: "Newsletter", exact: true })).not.toHaveAttribute("aria-current", "page");
     const order = await sidebar.getByRole("link").allInnerTexts();
     expect(order.indexOf("Sign-up forms")).toBe(order.indexOf("Audience") + 1);
   }

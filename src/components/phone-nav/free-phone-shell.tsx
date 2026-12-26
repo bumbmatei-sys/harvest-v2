@@ -12,6 +12,7 @@ import { personalHomePath } from "@/lib/ministry-landing";
 import { personalApps, type PersonalAppGates } from "@/lib/phone-apps";
 import { PhoneSectionPills } from "./section-pills";
 import { forgetCommunityReturns } from "@/components/communities/community-return";
+import { FollowSystemTheme } from "@/components/theme-controls";
 
 /**
  * The free (personal) app's phone menu (Harvest Mobile M2): the M1 pieces configured with the free menu definition (`freeTabs`), not copies.
@@ -61,5 +62,6 @@ export function FreePhoneDock(props: FreePhoneProps) {
   // In the free app now: its communities go back to My communities, not to a ministry page remembered earlier in this tab.
   useEffect(() => { forgetCommunityReturns(); }, []);
   const { nav, search } = useFreeNavigation(props);
-  return <PersonalPhoneDock name={props.name} nav={nav} search={search} create={nav.create} gates={props.apps} />;
+  // "System" follows the device while a personal page is open; no theme control is mounted on a phone.
+  return <><FollowSystemTheme /><PersonalPhoneDock name={props.name} nav={nav} search={search} create={nav.create} gates={props.apps} /></>;
 }

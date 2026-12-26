@@ -27,6 +27,7 @@ async function audit(page: Page, name: string, scheme: string) {
 
 for (const scheme of ["light", "dark"] as const) {
   test(`Data and security lists Export, Import and Administration, exports a file and links to Ownership, ${scheme}`, async ({ page, browser }) => {
+    test.setTimeout(120_000);
     await page.emulateMedia({ colorScheme: scheme });
     await signIn(page);
     const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
@@ -36,6 +37,12 @@ for (const scheme of ["light", "dark"] as const) {
     const download = page.waitForEvent("download");
     await content(page).getByRole("button", { name: /^Export people/ }).click();
     expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+    // The other files, in the same list: each answers with its own CSV.
+    for (const [name, file] of [["Export projects", "projects"], ["Export events", "events"], ["Export form answers", "form-answers"]] as const) {
+      const next = page.waitForEvent("download");
+      await content(page).getByRole("button", { name: new RegExp(`^${name}`) }).click();
+      expect((await next).suggestedFilename()).toMatch(new RegExp(`^${file}-\\d{4}-\\d{2}-\\d{2}\\.csv$`));
+    }
     await content(page).getByRole("button", { name: "Transfer ownership" }).click();
     await expect(page).toHaveURL(/settings=members(%2F|\/)ownership/);
     if (scheme === "dark") return;

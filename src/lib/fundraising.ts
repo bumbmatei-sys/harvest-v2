@@ -88,6 +88,11 @@ export function centsText(cents: string): string {
 export function formatCents(cents: string, currency: string, locale = "en"): string {
   return formatMinor(Number(BigInt(cents)), currency, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+/** The same money on a screen's cards and rows: cents only when there are any, as drawn. Tables, receipts and files keep them. */
+export function shortCents(cents: string, currency: string, locale = "en"): string {
+  const digits = BigInt(cents) % 100n === 0n ? 0 : 2;
+  return formatMinor(Number(BigInt(cents)), currency, locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
 /** Whole-percent progress of confirmed gifts toward the goal; never clamped in the data, capped at 100 only for the bar. */
 export function progressPercent(raisedCents: string, goalCents: string): number {
   const raised = BigInt(raisedCents), goal = BigInt(goalCents);

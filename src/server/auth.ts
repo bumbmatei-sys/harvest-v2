@@ -7,6 +7,8 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { emailOTP } from "better-auth/plugins";
+import { legalPagesEnabled } from "../lib/legal-mode";
+import { agreeToLegal } from "./legal";
 import { z } from "zod";
 import { sql, eq } from "drizzle-orm";
 import type { Database } from "../db/client";
@@ -108,7 +110,10 @@ export function makeAuth(db: Database, config: {
         });
       },
     })],
-    databaseHooks: { session: { create: { after: async (session) => {
+    // A new account agreed to the texts the sign-in page links to ("By continuing…"), while those pages are on.
+    databaseHooks: { user: { create: { after: async (user) => {
+      if (legalPagesEnabled()) await agreeToLegal(db, user.id);
+    } } }, session: { create: { after: async (session) => {
       await withUser(db, session.userId, (tx) => tx.insert(auditLogs).values({ actorId: session.userId, action: "auth.sign_in", targetId: session.id, metadata: otpBehavior.auditMetadata() }));
     } } } },
     // Avoid logging provider responses, email addresses, codes, URLs, or database errors.

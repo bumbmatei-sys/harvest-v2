@@ -17,7 +17,7 @@ export { eventsEnabled } from "./events-mode";
 const rsvpState = z.enum(["going", "maybe", "not_going", "waitlisted"]);
 type State = z.infer<typeof rsvpState>;
 type EventRecord = CalendarEvent & { timeZone: string; capacity: number | null; available: number | null; rsvp: State | null; rsvpVersion: number; canClaimSeat: boolean; reminderMinutes: number | null; location: string | null; waitlistEnabled: boolean; joinWindowMinutes?: number | null; coverFileId: string | null };
-type RosterEntry = { userId: string; state: State; eligible: boolean };
+type RosterEntry = { userId: string; name: string | null; state: State; eligible: boolean };
 type ReminderCandidate = { userId: string; eventVersion: number; rsvpVersion: number; dueAt: string };
 type Action = "list" | "get" | "save" | "publish" | "cancel" | "rsvp" | "join" | "preview_join" | "roster" | "reminder_candidates" | "link_community" | "unlink_community";
 type EventResponse<T> = { outcome: "ok"; data: T } | { outcome: "not_found" | "conflict" | "invalid" | "full" };
@@ -88,6 +88,15 @@ export async function searchEvents(db: Database, user: string, tenantId: string,
   if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));
   return withEventActor(db, user, uuid.parse(tenantId), async (tx) =>
     (await tx.execute<{ result: { id: string; title: string; community: string | null }[] }>(sql`select public.events_search(${tenantId}::uuid, ${q}) as result`)).rows[0].result);
+}
+
+/** Every event from `from` for `days`, read in windows of 99 days (the list action's limit), each event once. */
+export async function listEventsBetween(db: Database, user: string, tenantId: string, from: Date, days: number) {
+  const tenant = uuid.parse(tenantId), step = 99 * 86_400_000, at = (n: number) => new Date(from.getTime() + n * step).toISOString();
+  const windows = JSON.stringify(Array.from({ length: Math.ceil(days / 99) }, (_, n) => ({ from: at(n), to: at(n + 1) })));
+  const rows = await withEventActor(db, user, tenant, async (tx) => (await tx.execute<{ result: EventResponse<EventRecord[]> }>(
+    sql`select public.events_operate(${tenant}::uuid, null::uuid, 'list', w.value) as result from jsonb_array_elements(${windows}::jsonb) with ordinality as w(value, n) order by w.n`)).rows);
+  return [...new Map(rows.flatMap((row) => resultData(row.result)).map((event) => [event.id, event])).values()];
 }
 
 /** Every event from `now` on, for about five years: the list action takes at most 100 days, so consecutive windows are read in one statement. */
@@ -303,7 +312,7 @@ function eventCheckinsEnabled() {
   return eventsEnabled() && checkinScreenEnabled(env);
 }
 
-async function operateCheckin<T>(db: Database, user: string, tenantId: string, id: string, action: "list" | "apply" | "pass", input: object = {}) {
+async function operateCheckin<T>(db: Database, user: string, tenantId: string, id: string, action: "list" | "apply" | "pass" | "going", input: object = {}) {
   const tenant = uuid.safeParse(tenantId), event = uuid.safeParse(id);
   if (!eventCheckinsEnabled() || !tenant.success || !event.success) {
     throw new AccessError(404, message("Errors.communityNotFound"));
@@ -320,6 +329,14 @@ export async function listEventCheckins(db: Database, user: string, tenantId: st
     q: z.string().trim().max(255).refine(plainText).nullable().parse(q),
   };
   return resultData(await operateCheckin<EventResponse<CheckInPage>>(db, user, tenantId, id, "list", input));
+}
+
+/** Someone who did not say they were coming is at the door: they are marked as going, then checked in as anyone else. */
+export async function markEventGoing(db: Database, user: string, tenantId: string, id: string, body: unknown) {
+  const input = z.object({ userId: uuid }).strict().parse(body);
+  const result = await operateCheckin<EventResponse<{ record: unknown }> | { outcome: "event_not_open" }>(db, user, tenantId, id, "going", input);
+  if (result.outcome === "event_not_open") return Response.json({ error: result.outcome }, { status: 422 });
+  return resultData(result);
 }
 
 export async function getEventCheckinPass(db: Database, user: string, tenantId: string, id: string) {

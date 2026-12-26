@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMoment } from "@/components/reader-zone";
-import { ChevronRight, FileText, Flag, History, Hourglass, Mail, MessageCircle, MoreHorizontal, Scale, Search, User, Users, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileText, Flag, History, Hourglass, MessageCircle, MoreHorizontal, Scale, Search, User, Users, type LucideIcon, MessageSquareWarning, Clock, Volume2, UserX, UserCheck } from "lucide-react";
 import { useCrmRequest } from "@/components/crm/request";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -85,7 +85,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   // The Type column says nothing where every row already names its type.
   const shownReportColumns = queue.length === 0 ? reportColumns.filter((column) => column.id !== "type") : reportColumns;
   // Phones: one soft list of every kind of report, open or done (the approved drawing), in place of the table.
-  const tiles: Record<string, { icon: LucideIcon; tone: PhoneTone }> = { dm: { icon: Mail, tone: "blue" }, post: { icon: FileText, tone: "orange" }, comment: { icon: MessageCircle, tone: "orange" },
+  const tiles: Record<string, { icon: LucideIcon; tone: PhoneTone }> = { dm: { icon: MessageCircle, tone: "rose" }, post: { icon: FileText, tone: "orange" }, comment: { icon: MessageCircle, tone: "orange" },
     message: { icon: MessageCircle, tone: "green" }, member: { icon: User, tone: "violet" } };
   const reported = (at: Date | string) => moment(new Date(at), { day: "numeric", month: "short" });
   const openRows = [...queue.map((q) => ({ id: q.reportId, type: q.targetType as string, title: t(`targets.${q.targetType}`), detail: t("reportedWhen", { reason: q.reasons.map((r) => t(`reasonLabels.${r}`)).join(", "), when: reported(q.firstReportedAt) }),
@@ -96,7 +96,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   const card = "overflow-hidden rounded-[18px] border border-border bg-card shadow-soft", line = "flex min-h-16 w-full items-center gap-3 px-3 py-2 text-start";
   const phoneReports = <div className="space-y-3 md:hidden" data-phone-reports="">
     <ChipRow label={ks("reportStates")} labelHidden chips={[{ id: "open", label: t("openCount", { count: openRows.length }), active: !done, onSelect: () => setDone(false) }, { id: "done", label: t("done"), active: done, onSelect: () => setDone(true) }]} />
-    {(done ? decided.length : openRows.length) === 0 ? emptyState("emptyReports", Flag) : <ul className={card} aria-label={t("tabs.reports")}>
+    {(done ? decided.length : openRows.length) === 0 ? emptyState(done ? "emptyDone" : "emptyReports", Flag) : <ul className={card} aria-label={t("tabs.reports")}>
       {done ? decided.map((h) => <li key={h.id} className="border-b border-[var(--hv-row-line)] last:border-b-0"><div className={line}>
         <AppTile app={tiles[h.targetType === "dm_message" ? "dm" : h.targetType] ?? tiles.post} className="size-9" />
         <span className="min-w-0 flex-1"><span className="block text-sm font-medium break-words">{t(`history.${h.action}` as "history.ban", { days: Number(h.detail.days ?? 0) })}</span>
@@ -151,12 +151,12 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
       <Button variant="ghost" size="icon" className="size-11" disabled={busy} aria-label={t("actionsFor", { name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {m.status === "active" && allowed && <>
-          <DropdownMenuItem className="min-h-11" onSelect={() => { setWarning(m); setWarnReason(""); }}>{t("warn")}</DropdownMenuItem>
-          {muteDays.map((days) => <DropdownMenuItem key={days} className="min-h-11" onSelect={() => void act(`${base}/members`, { userId: m.userId, action: "mute", days })}>{t("mute", { days })}</DropdownMenuItem>)}
-          {m.mutedUntil && <DropdownMenuItem className="min-h-11" onSelect={() => void act(`${base}/members`, { userId: m.userId, action: "unmute" })}>{t("unmute")}</DropdownMenuItem>}
+          <DropdownMenuItem className="min-h-11" onSelect={() => { setWarning(m); setWarnReason(""); }}><MessageSquareWarning aria-hidden="true" />{t("warn")}</DropdownMenuItem>
+          {muteDays.map((days) => <DropdownMenuItem key={days} className="min-h-11" onSelect={() => void act(`${base}/members`, { userId: m.userId, action: "mute", days })}><Clock aria-hidden="true" />{t("mute", { days })}</DropdownMenuItem>)}
+          {m.mutedUntil && <DropdownMenuItem className="min-h-11" onSelect={() => void act(`${base}/members`, { userId: m.userId, action: "unmute" })}><Volume2 aria-hidden="true" />{t("unmute")}</DropdownMenuItem>}
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => setBanning(m)}>{t("ban")}</DropdownMenuItem></>}
-        {canUnban && <DropdownMenuItem className="min-h-11" onSelect={() => void act(`${base}/members`, { userId: m.userId, action: "unban" })}>{t("unban")}</DropdownMenuItem>}
+          <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => setBanning(m)}><UserX aria-hidden="true" />{t("ban")}</DropdownMenuItem></>}
+        {canUnban && <DropdownMenuItem className="min-h-11" onSelect={() => void act(`${base}/members`, { userId: m.userId, action: "unban" })}><UserCheck aria-hidden="true" />{t("unban")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu> : null,
   } }; });
 

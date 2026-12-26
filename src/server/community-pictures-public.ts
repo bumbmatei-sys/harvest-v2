@@ -21,6 +21,13 @@ export async function publicCommunityPicture(db: Database, slug: string): Promis
   return row?.v ?? null;
 }
 
+/** The cover of a community's public page, under the same rule as its picture; null for none. */
+export async function publicCommunityCover(db: Database, slug: string): Promise<PublicPicture | null> {
+  if (!publicSlug.safeParse(slug).success) return null;
+  const { rows: [row] } = await db.transaction((tx) => tx.execute<{ v: PublicPicture | null }>(sql`select public.community_public_cover(${slug}) as v`));
+  return row?.v ?? null;
+}
+
 /** The public page's image address for a community picture (`?v=` the file id, so a new picture is a new address), or null for the initials. */
 export const publicCommunityPictureSrc = (slug: string, fileId: string | null | undefined) =>
   fileId ? `/communities/${encodeURIComponent(slug)}/picture?v=${fileId}` : null;

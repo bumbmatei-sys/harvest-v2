@@ -190,7 +190,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     // Unified menu: the Planner is Publish's Calendar; the other Public pages are the tab rows of Content, Pages, Products, People and Connections.
     await expect(nav.getByRole("link", { name: "Calendar", exact: true }).last()).toHaveAttribute("aria-current", "page");
     await openSection(page, "Content");
-    for (const tab of ["Campaigns", "Blog", "Ads", "Sender"]) await expect(await tabItem(page, tab)).toBeVisible();
+    for (const tab of ["Newsletter", "Blog", "Ads", "Sender"]) await expect(await tabItem(page, tab)).toBeVisible();
     // Courses and products: live with the free catalogue (feature "catalog", on in tests, off in production).
     await openSection(page, "Products");
     for (const tab of ["Courses", "Products"]) await expect(await tabItem(page, tab)).toBeVisible();
@@ -210,7 +210,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(nav.getByRole("button", { name: "Social media", exact: true })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Planner", exact: true })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Newsletter", exact: true })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Campaigns", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Newsletter", exact: true })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Website", exact: true })).toBeVisible(); // Link in bio (owners and admins)
     // Courses and products: live with the free catalogue (feature "catalog", on in tests, off in production).
     await expect(nav.getByRole("button", { name: "Courses and products", exact: true })).toBeVisible();

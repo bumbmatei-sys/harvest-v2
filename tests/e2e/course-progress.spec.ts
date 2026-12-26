@@ -127,7 +127,7 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
       await expect(async () => {
         // Phones: a saved course is the one-screen builder; learner progress is one of its drawers.
         if (owner.viewportSize()!.width < 1024) { await owner.locator('[data-builder-section="progress"]').click(); }
-        else await owner.getByRole("button", { name: /^(Step \d+ )?Publish/ }).first().click();
+        else { await owner.getByRole("button", { name: "More actions" }).click(); await owner.getByRole("menuitem", { name: /progress/i }).click(); }
         await expect(owner.locator("[data-progress-summary]")).toBeVisible({ timeout: 3_000 });
       }).toPass({ timeout: 45_000 });
       await expect(owner.locator("[data-progress-summary]").getByText("Fewer than 5").first()).toBeVisible();
