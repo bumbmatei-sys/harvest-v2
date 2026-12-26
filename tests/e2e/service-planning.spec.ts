@@ -115,11 +115,14 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
   await page.locator("[data-service-part]").first().getByRole("button").first().click();
   const visibility = part.getByRole("switch", { name: "Team can see the note" });
   await expect(visibility).toBeInViewport({ ratio: 1 });
-  const switchBox = (await visibility.boundingBox())!, done = (await part.getByRole("button", { name: "Done", exact: true }).boundingBox())!;
-  expect(switchBox.y + switchBox.height).toBeLessThanOrEqual(done.y);
-  // So is the row that moves or removes the part, clear of the fade over the docked button.
-  const actions = (await part.locator("[data-service-part-actions]").boundingBox())!;
-  expect(actions.y + actions.height).toBeLessThanOrEqual(done.y - 20);
+  // The drawer draws its fields once more right as it opens, so a field measured in that instant has no box: measure until all three answer.
+  await expect(async () => {
+    const switchBox = (await visibility.boundingBox())!, done = (await part.getByRole("button", { name: "Done", exact: true }).boundingBox())!;
+    expect(switchBox.y + switchBox.height).toBeLessThanOrEqual(done.y);
+    // So is the row that moves or removes the part, clear of the fade over the docked button.
+    const actions = (await part.locator("[data-service-part-actions]").boundingBox())!;
+    expect(actions.y + actions.height).toBeLessThanOrEqual(done.y - 20);
+  }).toPass();
   await page.reload();
   const openPart = async () => { await page.locator("[data-service-part]").first().getByRole("button").first().click(); await expect(part).toBeVisible(); };
   await shoot(page, "part-drawer", openPart, "[data-service-part-drawer]");
