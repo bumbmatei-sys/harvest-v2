@@ -499,3 +499,29 @@ test("a text is held to its limit while typing and pasting, so saving never stop
   await expect.poll(async () => ((await stored()).content.blocks[1] as { label: string }).label.length, { timeout: 30_000 }).toBe(60);
   await saved(page);
 });
+
+test("a blank at the start or end of a button's words leaves the cursor where it is, and a full text refuses the new letter", async ({ page }) => {
+  test.setTimeout(300_000);
+  const full = "a".repeat(58) + "bc";
+  const { stored } = await withBlocks(page, [{ id: "b-blank", type: "button", label: "Go", url: "https://example.org" }, { id: "b-full", type: "button", label: full, url: "https://example.org" }, { id: "b-stored", type: "hero", imageUrl: "", alt: "", art: "wheat", kicker: "", heading: "Stay", text: "", buttonLabel: "Come ", buttonUrl: "https://example.org" }]);
+  const words = async (at: number) => ((await stored()).content.blocks[at] as { label: string }).label;
+  // Words stored with a blank are drawn without it. Typing in another text of the same part must not count that as a change and redraw.
+  const kept = page.locator('[data-block="b-stored"] [data-edit="heading"]');
+  await kept.click(); await kept.click();
+  await page.keyboard.press("Home"); await page.keyboard.type("abc", { delay: 400 });
+  await expect.poll(async () => ((await stored()).content.blocks[2] as { heading: string }).heading, { timeout: 30_000 }).toBe("abcStay");
+  const label = page.locator('[data-block="b-blank"] [data-edit="label"]');
+  await label.click(); await label.click();
+  await page.keyboard.press("End"); await page.keyboard.type(" on", { delay: 400 });
+  await expect.poll(() => words(0), { timeout: 30_000 }).toBe("Go on");
+  await page.keyboard.press("Home"); await page.keyboard.type(" we ", { delay: 400 });
+  await expect.poll(() => words(0), { timeout: 30_000 }).toBe(" we Go on");
+  const second = page.locator('[data-block="b-full"] [data-edit="label"]');
+  await second.click(); await second.click();
+  await page.keyboard.press("Home"); await page.keyboard.press("ArrowRight"); await page.keyboard.type("zz", { delay: 400 });
+  await expect(second).toHaveText(full);
+  // The cursor stayed after the first letter: what is taken out there is that letter.
+  await page.keyboard.press("Backspace");
+  await expect.poll(() => words(1), { timeout: 30_000 }).toBe(full.slice(1));
+  await saved(page);
+});

@@ -15,7 +15,7 @@ import { RichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { ImagePicker } from "@/components/newsletter/image-picker";
 import { RowList } from "@/components/newsletter/editor/row-list";
 import { GoesTo } from "@/components/newsletter/editor/goes-to";
-import { clip, maxLength } from "@/lib/email/limits";
+import { fit, maxLength } from "@/lib/email/limits";
 import { httpsUrl, partOf, type ArtId, type EmailBlock, type RowColor, type RowIcon } from "@/lib/email/blocks";
 import type { Field } from "@/lib/email/parts/define";
 
@@ -75,7 +75,9 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
   const read = (value: string) => ministryName ? named(value.split("{{ministryName}}").join(ministryName)) : named(value);
   const coded = (value: string) => tags.reduce((text, tag) => text.split(`[${e(tag)}]`).join(`{{${tag}}}`), value);
   const part = partOf(block.type), fields = part.fields;
-  const insert = (key: string, token: string) => onChange({ [key]: String(record[key] ?? "") + token }, `${block.id}-${key}`);
+  const insert = (key: string, token: string) => { const next = String(record[key] ?? "") + token;
+    // A tag that would not fit is not added.
+    if (next.length <= (maxLength(block.type, key) ?? next.length)) onChange({ [key]: next }, `${block.id}-${key}`); };
   /** A choice from a short list, as buttons; nothing is pressed while none is chosen. */
   const choice = (id: string, key: string, options: readonly string[], value: unknown, set: (value: string) => void) => <div key={key} className="space-y-2"><span id={id} className="text-sm font-medium">{t(key)}</span>
     <ToggleGroup type="single" aria-labelledby={id} value={String(value ?? "")} onValueChange={(v) => { if (v) set(v); }} spacing={1} className="flex w-full flex-wrap justify-start">
@@ -100,8 +102,8 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     return <div key={key} className="space-y-2">
       <div className="flex items-center justify-between gap-2"><Label htmlFor={id}>{t(optionNames[key] ?? key)}</Label>
         {kind === "area" && <span className="flex gap-1">{merge.map((token) => <Button key={token} type="button" variant="ghost" size="sm" className="min-h-11 px-0.5 text-xs hover:bg-transparent" aria-label={e("insertField", { field: e(token === merge[0] ? "firstName" : "ministryName") })} onClick={() => insert(key, token)}><span className="rounded-full bg-muted px-2.5 py-1">{e(token === merge[0] ? "firstName" : "ministryName")}</span></Button>)}</span>}</div>
-      {kind === "area" ? <Textarea id={id} rows={3} maxLength={maxLength(block.type, key)} value={named(String(value ?? ""))} onChange={(ev) => onChange({ [key]: clip(coded(ev.target.value), maxLength(block.type, key)) }, `${block.id}-${key}`)} />
-        : <Input id={id} className="min-h-11" placeholder={key === "kicker" ? t("optional") : undefined} inputMode={kind === "url" ? "url" : undefined} maxLength={maxLength(block.type, key)} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined} value={named(String(value ?? ""))} onChange={(ev) => onChange({ [key]: clip(coded(ev.target.value), maxLength(block.type, key)) }, `${block.id}-${key}`)} />}
+      {kind === "area" ? <Textarea id={id} rows={3} maxLength={maxLength(block.type, key)} value={named(String(value ?? ""))} onChange={(ev) => onChange({ [key]: fit(String(value ?? ""), coded(ev.target.value), maxLength(block.type, key)).value }, `${block.id}-${key}`)} />
+        : <Input id={id} className="min-h-11" placeholder={key === "kicker" ? t("optional") : undefined} inputMode={kind === "url" ? "url" : undefined} maxLength={maxLength(block.type, key)} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined} value={named(String(value ?? ""))} onChange={(ev) => onChange({ [key]: fit(String(value ?? ""), coded(ev.target.value), maxLength(block.type, key)).value }, `${block.id}-${key}`)} />}
       {invalid && <p id={`${id}-error`} className="text-sm text-destructive">{t("invalidLink")}</p>}
     </div>;
   };
@@ -141,7 +143,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     if (kind === "switch") return null;
     if (kind === "url") return <GoesTo key={key} tenantId={tenantId} id={id} label={t("tapOpens")} place={named(String(row.detail ?? ""))} value={value} onChange={(v) => setRow(index, { [key]: v }, name)} />;
     return <div key={key} className="space-y-2"><Label htmlFor={id}>{t(key === "value" ? "text" : block.type === "beforeAfter" && key === "label" ? "pictureLabel" : optionNames[key] ?? key)}</Label>
-      <Input id={id} className="min-h-11" maxLength={maxLength(block.type, `items.${index}.${key}`)} value={named(value)} onChange={(ev) => { const next = clip(coded(ev.target.value), maxLength(block.type, `items.${index}.${key}`)); setRow(index, key === "value" ? next : { [key]: next }, name); }} /></div>;
+      <Input id={id} className="min-h-11" maxLength={maxLength(block.type, `items.${index}.${key}`)} value={named(value)} onChange={(ev) => { const next = fit(value, coded(ev.target.value), maxLength(block.type, `items.${index}.${key}`)).value; setRow(index, key === "value" ? next : { [key]: next }, name); }} /></div>;
   };
   return <div className={cn("space-y-4", !bare && "border-t p-4")} data-block-editor>
     {layout}
