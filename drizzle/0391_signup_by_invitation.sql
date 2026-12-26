@@ -60,4 +60,16 @@ BEGIN
     END IF;
     EXECUTE replace(def, anchor, anchor || quote_literal('app.signup_check') || ',');
   END LOOP;
+END $$;--> statement-breakpoint
+-- A person who deletes their account leaves the list too.
+DO $$
+DECLARE definition text; patched text;
+BEGIN
+  definition := pg_catalog.pg_get_functiondef('public.account_delete(text)'::regprocedure);
+  patched := pg_catalog.replace(definition, 'DELETE FROM public.email_change_requests WHERE user_id = actor;', $s$PERFORM set_config('app.signup_check', 'on', true);
+  DELETE FROM public.signup_allowlist WHERE email = pg_catalog.lower(pg_catalog.btrim(old_email));
+  PERFORM set_config('app.signup_check', '', true);
+  DELETE FROM public.email_change_requests WHERE user_id = actor;$s$);
+  IF definition = patched THEN RAISE EXCEPTION 'sign-up by invitation: missing account deletion anchor'; END IF;
+  EXECUTE patched;
 END $$;

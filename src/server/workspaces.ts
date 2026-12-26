@@ -1,5 +1,5 @@
 import { message } from "../i18n/messages";
-import { mayStartMinistry } from "./signup-gate";
+import { mayStartMinistry } from "./signup-switch";
 import { checkCapacity, isSeatRole } from "./plans";
 import { randomUUID } from "node:crypto";
 import { cache } from "react";

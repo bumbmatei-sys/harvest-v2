@@ -21036,7 +21036,7 @@
     "pleaseWait": "Please wait…",
     "back": "Go back",
     "codeTitle": "Check your email",
-    "byInvitation": "Harvest is by invitation for now. If this address is invited, a code is on its way.",
+    "byInvitation": "Harvest is by invitation for now. If <b>{email}</b> is invited, a code is on its way.",
     "sentTo": "We sent a code to <b>{email}</b>",
     "codeLabel": "Six-digit code",
     "resendIn": "New code in {n} s",

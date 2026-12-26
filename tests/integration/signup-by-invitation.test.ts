@@ -7,6 +7,7 @@ vi.mock("resend", () => ({ Resend: class { emails = { send: sends.send }; } }));
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { makeAuth } from "../../src/server/auth";
+import { deleteMyAccount } from "../../src/server/account-deletion";
 import { linkMaySignUp, maySignUp, signInLinkHeader } from "../../src/server/signup-gate";
 import { createWorkspace } from "../../src/server/workspaces";
 
@@ -103,6 +104,16 @@ it("sends a newcomer from a ministry's open community link or QR code a code, an
     body: JSON.stringify({ email: "su-newcomer@example.invalid", type: "sign-in" }) }));
   expect(response.status).toBe(200);
   expect(mails().slice(before)).toEqual(["su-newcomer@example.invalid"]);
+});
+
+it("takes a person's address off the list when they delete their account", async () => {
+  await f.db.insert(users).values({ id: "su-leaver", name: "Leaver", email: "su-leaver@example.invalid", emailVerified: true });
+  await f.admin.query("insert into signup_allowlist(email, added_by) values ('su-leaver@example.invalid','test')");
+  await deleteMyAccount(f.db, "su-leaver", new Date(), { confirm: "DELETE" }, null);
+  expect((await f.admin.query("select 1 from signup_allowlist where email = 'su-leaver@example.invalid'")).rows).toEqual([]);
+  expect((await f.admin.query("select count(*)::int as n from signup_allowlist where email <> 'su-leaver@example.invalid'")).rows[0].n).toBeGreaterThan(0);
+  vi.stubEnv("HARVEST_SIGNUP_BY_INVITATION", "enabled");
+  expect(await maySignUp(f.db, "su-leaver@example.invalid")).toBe(false);
 });
 
 it("is off unless the switch says enabled", async () => {

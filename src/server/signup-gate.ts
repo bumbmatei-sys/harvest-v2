@@ -1,13 +1,10 @@
 import "server-only";
 import { sql } from "drizzle-orm";
-import type { Database, Transaction } from "../db/client";
-import { runtimeEnv } from "../lib/env";
+import type { Database } from "../db/client";
 import { communitiesEnabled } from "./communities-mode";
 import { getPublicCommunity } from "./community-joining";
 import { readInvitationFlow } from "./connect-invitations";
-
-/** "Sign-up by invitation" (U01-12): off unless the server says so. */
-export const signupByInvitation = (env: Record<string, string | undefined> = runtimeEnv()) => env.HARVEST_SIGNUP_BY_INVITATION === "enabled";
+import { signupByInvitation } from "./signup-switch";
 
 /**
  * Whether this address may get a sign-in code and, if new, an account: it has one already, it is on Harvest's list, or an invitation to a ministry,
@@ -35,13 +32,6 @@ export async function linkMaySignUp(db: Database, headers: Headers | undefined) 
   }
   const flow = /(?:^|;\s*)harvest_connect_flow=([^;]+)/.exec(headers.get("cookie") ?? "")?.[1];
   return flow ? Boolean(await readInvitationFlow(db, flow).catch(() => null)) : false;
-}
-
-/** Whether this signed-in person may start a ministry: anyone while the switch is off, only Harvest's list while it is on. */
-export async function mayStartMinistry(tx: Transaction) {
-  if (!signupByInvitation()) return true;
-  const { rows: [row] } = await tx.execute<{ ok: boolean }>(sql`select public.signup_listed() as ok`);
-  return row.ok === true;
 }
 
 /** Where no mail goes out, wait about as long as sending takes, so the answer's timing tells little. */
