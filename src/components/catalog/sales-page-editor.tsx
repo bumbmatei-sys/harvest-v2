@@ -1,4 +1,5 @@
 "use client";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import "@/components/docs/docs-prose.css";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -107,7 +108,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   const faq = (index: number, patch: Partial<{ question: string; answer: string }>) => set("faq", landing.faq.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
   return <div className="space-y-6" data-slot="sales-page-editor">
-    {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+    <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     {/* The step's own heading already reads "Sales page". */}
     <FormSection title={<span className="sr-only">{t("title")}</span>}>

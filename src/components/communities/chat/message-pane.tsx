@@ -1,6 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chat-content.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 
+import { LeaveGuard } from "@/components/leave-guard";
 import { useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { Pin } from "lucide-react";
@@ -302,8 +303,9 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
     </MessageList>
     {!thread && inlineError}
     {post ? composer(false) : <p className="shrink-0 px-4 py-3 text-sm text-muted-foreground" data-cp-composer=""><span className="block max-lg:px-4 max-lg:py-3" data-cp-pill="">{t(access.archived ? "archivedPosting" : access.muted ? "mutedPosting" : "hostsOnly")}</span></p>}
+    <LeaveGuard dirty={Boolean(edit && edit.draft.text !== (edit.message.body ?? ""))} />
     <Sheet open={!!thread} onOpenChange={open => { if (!open) { threadRequest.current++; setThread(undefined); if (edit?.message.parentId) setEdit(undefined); } }}>
-      <SheetContent side="right" className="flex h-dvh w-full min-w-0 flex-col gap-0 sm:max-w-lg"
+      <SheetContent data-discard-guard="" side="right" className="flex h-dvh w-full min-w-0 flex-col gap-0 sm:max-w-lg"
         onCloseAutoFocus={event => {
           if (threadOpener.current?.isConnected) { event.preventDefault(); threadOpener.current.focus(); }
         }}>
