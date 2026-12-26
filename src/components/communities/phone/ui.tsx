@@ -1,5 +1,6 @@
 "use client";
 /** Primitives for the community phone screens (founder mockup, docs/design/communities-phone/community-reference.html): its icon set, avatars and bottom sheet. Styles: community-phone.css. */
+import { keepForToast } from "@/components/ui/keep-for-toast";
 import * as React from "react";
 import Link from "next/link";
 import { Dialog } from "radix-ui";
@@ -71,7 +72,7 @@ export function PhoneSheet({ open, onOpenChange, title, closeLabel, children, fu
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Portal>
       <Dialog.Overlay className="cp cp-shade" />
-      <Dialog.Content className={cn("cp cp-sheet", full && "cp-sheetFull")} aria-describedby={undefined}>
+      <Dialog.Content className={cn("cp cp-sheet", full && "cp-sheetFull")} aria-describedby={undefined} onInteractOutside={keepForToast}>
         <div className="cp-handle" aria-hidden="true" />
         <div className="cp-between cp-sheetHead">
           <Dialog.Title className="cp-h2">{title}</Dialog.Title>

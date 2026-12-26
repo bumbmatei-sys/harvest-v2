@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item dashboard-shell4 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Community screens), through the shared icon rail (icon-rail.tsx). Local changes: docs/ui-sources.md. */
 "use client";
 
+import { useFailure } from "@/hooks/use-failure";
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -18,14 +19,15 @@ export type FreeRailGates = Readonly<Record<"connect" | "saved" | "churches" | "
 
 /** Sign out, under the profile at the foot of the rail. */
 function RailSignOut() {
-  const t = useTranslations("Invitations"), [busy, setBusy] = React.useState(false);
+  const t = useTranslations("Invitations"), [busy, setBusy] = React.useState(false), failure = useFailure();
   async function leave() {
     setBusy(true);
     try {
       const result = await signOut();
-      if (result === null || result.error) return;
+      if (result === null) return;
+      if (result.error) { failure("signOut", () => void leave()); return; }
       window.location.replace("/resources/start");
-    } catch { /* The button stays, so the person can try again. */ } finally { setBusy(false); }
+    } catch { failure("signOut", () => void leave()); } finally { setBusy(false); }
   }
   return <SidebarMenu className="items-stretch px-0"><SidebarMenuItem>
     <SidebarMenuButton disabled={busy} onClick={() => void leave()} data-rail-sign-out="" className={cn(railEntry, railEntryRoomy)}><RailFace icon={<SignOutIcon aria-hidden="true" />} name={t("signOut")} /></SidebarMenuButton>

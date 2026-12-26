@@ -434,13 +434,16 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active:active { transform: none; }
 }
 
+/* A toast keeps working over an open sheet or dialog, which switches pointer events off on the page behind it. */
+[data-sonner-toaster] { pointer-events: auto; }
+
 /* While the shell's skeleton stands in for a page change (src/components/route-skeleton.tsx), the old page's content is not drawn (kept mounted, not removed). */
 [data-shell-content][data-pending] > :not([data-route-skeleton]) { display: none; }
 
 /* Unified phone: every menu is the shared bottom sheet (ui/dropdown-menu.tsx, `data-sheet-menu`), drawn like PhoneSheet (founder, 19 Dec 2026): pinned to the bottom edge
    whatever Radix computed, 49px rows with a hairline between them, the check or dot at the end. The account menu keeps its own two-line rows under the sheet header. */
 @media (max-width: 1023.98px) {
-  [data-radix-popper-content-wrapper]:has(> [data-sheet-menu]) { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; min-width: 0 !important; width: 100% !important; z-index: 50 !important; }
+  [data-radix-popper-content-wrapper]:has(> [data-sheet-menu]) { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; will-change: auto !important; min-width: 0 !important; width: 100% !important; z-index: 50 !important; }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) { min-height: 49px; height: auto; gap: 13px; border-radius: 0; padding: 0; font-size: 15px; font-weight: 400; border-bottom: 1px solid var(--hv-line); background: transparent; }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):focus { background: var(--hv-menu-chosen); }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitemradio"], [role="menuitemcheckbox"]) > span:first-child { position: static; order: 2; margin-left: auto; width: 21px; height: 21px; }

@@ -21,7 +21,9 @@ describe("CRM contact-detail envelopes", () => {
   it("seals and opens a value bound to its row and kind", async () => {
     const envelope = await sealIdentifier("Ana@Example.org", binding, v1);
     expect(envelope).toMatchObject({ version: 1, purpose: "crm-identifier", keyVersion: "v1", binding });
-    expect(JSON.stringify(envelope)).not.toContain("Ana");
+    // The envelope is random base64, which now and then spells "Ana" by chance; "@" and "." are not in that alphabet, so these can only be a leak.
+    expect(JSON.stringify(envelope)).not.toMatch(/@|example\.org/i);
+    expect(Buffer.from(envelope.ciphertext, "base64").toString("latin1")).not.toContain("Ana@");
     expect(await openIdentifierEnvelope(envelope, binding, v1)).toBe("Ana@Example.org");
   });
   it("refuses another binding, a tampered value and a missing key", async () => {
