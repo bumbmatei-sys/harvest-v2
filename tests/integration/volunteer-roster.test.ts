@@ -378,3 +378,14 @@ it("the roster function itself answers nothing about a ministry the caller is no
   expect(await answer(owner)).toBe("ok");
   expect(await answer(outsider)).toBe("missing");
 });
+
+it("shows the reminder of someone assigned again after saying no", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic again team" });
+  const shift = await slot("Again shift", { roleId: team.id });
+  await run(admin, { action: "assign", slotId: shift.id, userId: otherMember });
+  const decline = await run(otherMember, { action: "decline", slotId: shift.id });
+  await run(owner, { action: "approve", requestId: decline.id });
+  await run(admin, { action: "assign", slotId: shift.id, userId: otherMember });
+  expect(await run(admin, { action: "reminder", slotId: shift.id, dueAt: `${day}T09:00:00Z` })).toMatchObject({ sent: true });
+  expect((await ministryFeed(f.db, otherMember, tenant)).items.filter((item) => item.kind === "volunteer_reminder" && item.subject === "Again shift")).toHaveLength(1);
+});
