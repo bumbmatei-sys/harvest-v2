@@ -235,7 +235,7 @@ Also: names in full15.sh (not in the repo) and build memory before main.
 
 ## Walk part 3: Publish, Manage and Settings on the phone
 
-ng and finance
+**Giving and finance**
 - Finance lists every gift as "Gift, Income"; show the giver's name as Gifts does. src/components/giving (ledger list)
 - Receipts: old look (box, small square blue "Save", label twice). Import statement: title "Giving", browser file field, small square button.
 - Recurring gifts: in ••• "Not recorded yet / Settled / Ended" have no icons; "Record gift" buttons square.
@@ -243,18 +243,21 @@ ng and finance
 - Fundraiser page: two empty grey pictures above each other; long page of old form fields; ••• "Open" and "Archive" without icons.
 - Pledge drawer: "Open fundraiser" stands above the main button; main button first.
 - Pledges and Givers rows sit in cards, Gifts and Fundraising are plain rows: one of the two.
-Store, courses, files, docs
+
+**Store, courses, files, docs**
 - Course, "List in Discover": for a second or more it says "Publish it as Listed" with the switch blocked although the course is published; then it corrects itself. Show nothing until loaded. src/components/discover/list-in-discover.tsx:58
 - Course page: "Loading authors" with the initials "LA" while loading. Leave empty.
 - Files: every file has a folder icon in the list (right in the grid view); "text/plain" and "5.3 KiB" are computer words: "Text", "5 KB". The file page has a bare arrow, no header band.
 - Store "Your access" and Analytics inside Store look like the older design; Analytics "Shown from 5 people" stands alone, unclear.
 - Doc settings: "Apply a template", "Mark doc as wiki" fine, but "Share / Export" with a slash: "Share or export".
-Social
+
+**Social**
 - Social accounts: first card touches the header, no space above. "Add test account" is a window in the middle, not a drawer (only with test accounts).
 - Reports, social: account chips fill five lines before anything is shown; put them in one row that scrolls. Date range is a floating box with browser date fields: drawer.
 - Publish: "All schedu..." cut.
 - Automatic message: rows of choices with blue frames; rule is one soft card with check marks. Red frame on empty fields before anything was typed. "New rule / Auto-DM / automatic message" are three words for one thing.
-Newsletter, website
+
+**Newsletter, website**
 - Audience: old look (square boxes, lists with ••• beside them, "Save as group" grey), title "People". src/components/newsletter (audience)
 - Sender: old look, small square buttons.
 - New sign-up form: a long list name runs out of the screen. Let it break.
@@ -262,7 +265,8 @@ Newsletter, website
 - Livestream: gap between "No livestreams yet" and its button is larger than elsewhere; picture is the one for lists (#1051's join already has the right one).
 - Website > Pages says "Journal", the menu says "Blog": one word.
 - Your page: "Loading" in Ministry details for a moment; "What visitors will see" and "Add a profile photo" fine.
-Settings
+
+**Settings**
 - Email address, Community profiles: old fields and square buttons.
 - Purchases and receipts opens a screen with one row of the same name: open the target directly.
 - Members, Referrals: letters in different circles (brown gradient, grey square); use the one standard. In light the letter on brown is hard to see.
