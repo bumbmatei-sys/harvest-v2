@@ -33,7 +33,7 @@ const softPill = "h-11 rounded-full bg-card px-4 shadow-soft hover:bg-card";
 const label = "px-1 text-sm font-medium text-muted-foreground";
 const which3 = ["coming", "past", "cancelled"] as const;
 
-export function BookingsScreen({ tenantId, view, overview: given, coming, shareLink, openId = null }: { tenantId: string; view: BookingsView; overview: BookingOverview; coming: TeamBooking[]; /** The public page's address, built on the server. */ shareLink: string | null; /** A booking to open (from a notice). */ openId?: string | null }) {
+export function BookingsScreen({ tenantId, view, overview: given, coming, shareLink, openId = null, mail = false }: { tenantId: string; view: BookingsView; overview: BookingOverview; coming: TeamBooking[]; /** The public page's address, built on the server. */ shareLink: string | null; /** A booking to open (from a notice). */ openId?: string | null; /** Emails are sent. */ mail?: boolean }) {
   const t = useTranslations("Booking"), format = useFormatter(), router = useRouter(), request = useRequest();
   const base = `/workspaces/${tenantId}/bookings`, wide = useMediaQuery("(min-width: 1024px)");
   const [overview, setOverview] = useState(given), [which, setWhich] = useState<BookingTab>("coming"), [other, setOther] = useState<{ which: BookingTab; items: TeamBooking[] } | null>(null);
@@ -104,13 +104,13 @@ export function BookingsScreen({ tenantId, view, overview: given, coming, shareL
         {list}
         <aside className="space-y-5">
           {overview.kinds.length > 0 && <section aria-labelledby="bookings-meetings" className="space-y-2" data-booking-kinds=""><h2 id="bookings-meetings" className={label}>{t("tabs.meetings")}</h2>{kindCard}</section>}
-          <section aria-labelledby="bookings-times" className="space-y-2"><h2 id="bookings-times" className={label}>{t("tabs.times")}</h2>{times}</section>
+          <section aria-labelledby="bookings-times"><TimesEditor tenantId={tenantId} overview={overview} onChanged={setOverview} heading={<h2 id="bookings-times" className={label}>{t("tabs.times")}</h2>} /></section>
         </aside>
       </div> : <Tabs value={view} onValueChange={(next) => router.replace(next === "booked" ? base : `${base}?tab=${next}`, { scroll: false })} className="gap-4" data-segmented="">
         <TabsList aria-label={t("tabs.label")}>{(["booked", "meetings", "times"] as const).map((value) => <TabsTrigger key={value} value={value}>{t(`tabs.${value}`)}</TabsTrigger>)}</TabsList>
         <TabsContent value={view} tabIndex={-1} className="flex-none">{view === "booked" ? list : view === "meetings" ? <div className="space-y-4" data-booking-kinds="">{kindCard}{newMeeting(mainButton)}</div> : times}</TabsContent>
       </Tabs>}
     </div>
-    <BookingDrawer tenantId={tenantId} id={open} onClose={() => setOpen(null)} onChanged={() => { setVersion((value) => value + 1); setOther(null); }} />
+    <BookingDrawer mail={mail} tenantId={tenantId} id={open} onClose={() => setOpen(null)} onChanged={() => { setVersion((value) => value + 1); setOther(null); }} />
   </div>;
 }

@@ -12,7 +12,8 @@ export const dayIn = (instant: number, zone: string) => toZonedInput(new Date(in
 const weekday = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
 
 /**
- * The free start times on the visitor's days [from, from + days), as instants. A start is free when the meeting and its break touch nothing taken, the
+ * The free start times on the visitor's days [from, from + days), as instants. A start is free when the whole meeting fits into the free hours, it and
+ * the break after it touch nothing taken (a break is only the space between meetings: it may run past the hours), the
  * notice is kept, the member's day is not off and the day's limit is not reached. `moving` is a booking that may move: it takes no place.
  */
 export function freeSlots(member: SlotMember, kind: SlotKind, from: string, days: number, zone: string, now = Date.now(), moving: string | null = null): string[] {

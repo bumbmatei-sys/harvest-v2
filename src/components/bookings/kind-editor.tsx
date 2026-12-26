@@ -21,7 +21,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import { useOwnZone } from "@/hooks/use-own-zone";
 import { notify } from "@/lib/toast";
-import { chosenZone, monthStart, zoneDay } from "@/lib/booking-ui";
+import { chosenZone, monthStart, videoProviderOf, zoneDay } from "@/lib/booking-ui";
 import { bookingBreaks, bookingDurations, bookingNotice, bookingPlaces, videoProviders, type BookingKind, type BookingOverview, type KindInput, type VideoProvider } from "@/lib/booking";
 import { freeSlots } from "@/server/booking/slots";
 import { cn } from "@/lib/utils";
@@ -51,6 +51,8 @@ export function KindEditor({ tenantId, kind, overview }: { tenantId: string; kin
   const [form, setForm] = useState<KindInput>(kind ? inputOf(kind) : blank), [provider, setProvider] = useState<VideoProvider>(me.videoProvider ?? "zoom"), [link, setLink] = useState(me.videoLink ?? "");
   const [busy, setBusy] = useState(false), [tried, setTried] = useState(false), [asking, setAsking] = useState(false);
   const set = <K extends keyof KindInput>(key: K, value: KindInput[K]) => setForm((current) => ({ ...current, [key]: value }));
+  // The link says which app it is; the tiles choose only while there is no link.
+  const chosen = videoProviderOf(link) ?? provider;
   // The meeting link is the member's own, one for every video meeting.
   const own = !kind || kind.hostUserId === me.userId, video = form.place === "video" && own;
   const badName = !form.name.trim(), badLink = video && !secure(link);
@@ -58,8 +60,8 @@ export function KindEditor({ tenantId, kind, overview }: { tenantId: string; kin
     setTried(true);
     if (badName || badLink) return;
     setBusy(true);
-    if (video && (link !== (me.videoLink ?? "") || provider !== me.videoProvider)) {
-      const saved = await request(`${api}/me`, { method: "PUT", body: { offered: me.offered, timeZone: chosenZone(me.timeZone), hours: me.hours, hideBusy: me.hideBusy, videoProvider: provider, videoLink: link, waitingRoomSeen: true } });
+    if (video && (link !== (me.videoLink ?? "") || chosen !== me.videoProvider)) {
+      const saved = await request(`${api}/me`, { method: "PUT", body: { offered: me.offered, timeZone: chosenZone(me.timeZone), hours: me.hours, hideBusy: me.hideBusy, videoProvider: chosen, videoLink: link, waitingRoomSeen: true } });
       if (!saved.ok) { setBusy(false); notify.error(saved.error); return; }
     }
     const body = { ...form, address: form.place === "in_person" ? form.address : "", directions: form.place === "in_person" ? form.directions : "" };
@@ -112,13 +114,13 @@ export function KindEditor({ tenantId, kind, overview }: { tenantId: string; kin
           </div>
           <div className="space-y-3">
             <Choice name="where" label={t("where")} value={form.place} options={bookingPlaces.map((place) => ({ id: place, text: t(place === "in_person" ? "inPerson" : place === "phone" ? "phone" : "video") }))} onChange={(place) => set("place", place)} />
-            {form.place === "in_person" && <InputGroup className={cn(field, "px-0")}>
+            {form.place === "in_person" && <Field><FieldLabel htmlFor="kind-address" className={cn(heading, "max-lg:sr-only")}>{t("address")}</FieldLabel><InputGroup className={cn(field, "px-0")}>
               <InputGroupAddon className="ps-4"><MapPin aria-hidden="true" className="size-[19px]" /></InputGroupAddon>
-              <InputGroupInput aria-label={t("address")} placeholder={t("address")} className="text-base md:text-base" value={form.address} maxLength={200} onChange={(event) => set("address", event.target.value)} />
-            </InputGroup>}
+              <InputGroupInput id="kind-address" placeholder={t("address")} className="text-base md:text-base" value={form.address} maxLength={200} onChange={(event) => set("address", event.target.value)} />
+            </InputGroup></Field>}
             {video && <>
-              <div role="radiogroup" aria-label={t("video")} className="grid grid-cols-3 gap-2" data-choice="provider">{videoProviders.map((id) => <button key={id} type="button" role="radio" aria-checked={provider === id} onClick={() => setProvider(id)}
-                className={cn("flex min-h-[78px] flex-col items-center justify-center gap-1.5 rounded-[18px] bg-card px-1 text-[13.5px] font-medium shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", provider === id && "ring-2 ring-primary ring-inset")}>
+              <div role="radiogroup" aria-label={t("video")} className="grid grid-cols-3 gap-2" data-choice="provider">{videoProviders.map((id) => <button key={id} type="button" role="radio" aria-checked={chosen === id} onClick={() => setProvider(id)}
+                className={cn("flex min-h-[78px] flex-col items-center justify-center gap-1.5 rounded-[18px] border-2 border-transparent bg-card px-1 text-[13.5px] font-medium shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", chosen === id && "border-primary")}>
                 <VideoLogo provider={id} />{t(id)}</button>)}</div>
               <Field data-invalid={tried && badLink || undefined}><FieldLabel htmlFor="kind-link" className={heading}>{t("link")}</FieldLabel>
                 <Input id="kind-link" type="url" inputMode="url" dir="ltr" className={field} value={link} maxLength={500} aria-invalid={tried && badLink || undefined} onChange={(event) => setLink(event.target.value)} />

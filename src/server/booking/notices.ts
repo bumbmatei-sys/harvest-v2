@@ -13,7 +13,7 @@ export function bookingNotices(db: Database, user: string, workspace: string, ro
       .from(bookingMails).innerJoin(bookings, eq(bookings.id, bookingMails.bookingId))
       .where(and(eq(bookingMails.tenantId, tenantId), eq(bookingMails.toWhom, "member"), eq(bookings.hostUserId, user), inArray(bookingMails.kind, [...noticeKinds])))
       .orderBy(desc(bookingMails.createdAt)).limit(20);
-    return rows.map((row) => ({ source: "booking" as const, id: row.id, kind: `booking_${row.kind}`, subject: row.name, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt,
+    return rows.map((row) => ({ source: "booking" as const, id: row.id, kind: `booking_${row.kind}`, /* Emptied by an erasure or a deleted account: the words alone then. */ subject: row.name || null, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt,
       href: `${root}/bookings?booking=${row.bookingId}` }));
   });
 }

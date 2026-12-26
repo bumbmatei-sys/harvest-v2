@@ -14,11 +14,11 @@ import { Card, Chevron, Initials, Row, Tile, rowBody, rowLine } from "@/componen
 import { useRequest } from "@/hooks/use-request";
 import { useOwnZone } from "@/hooks/use-own-zone";
 import { notify } from "@/lib/toast";
-import { dayPrint, monthStart, zoneDay } from "@/lib/booking-ui";
+import { dayPrint, hourSpan, monthStart, zoneDay } from "@/lib/booking-ui";
 import { cn } from "@/lib/utils";
 import type { PublicSlots, TeamBookingDetail } from "@/lib/booking";
 
-export function BookingDrawer({ tenantId, id, onClose, onChanged }: { tenantId: string; id: string | null; onClose: () => void; onChanged: () => void }) {
+export function BookingDrawer({ tenantId, id, onClose, onChanged, mail }: { mail: boolean; tenantId: string; id: string | null; onClose: () => void; onChanged: () => void }) {
   const t = useTranslations("Booking.detail"), b = useTranslations("Booking"), request = useRequest(), format = useFormatter(), base = `/api/workspaces/${tenantId}/booking/bookings`;
   const [detail, setDetail] = useState<TeamBookingDetail | null>(null), [moving, setMoving] = useState(false), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);
   const zone = useOwnZone();
@@ -60,6 +60,9 @@ export function BookingDrawer({ tenantId, id, onClose, onChanged }: { tenantId: 
     setAsking(false); notify.success(t("cancelled")); onChanged(); close();
   };
   const when = detail && new Date(detail.startsAt);
+  const clock = (at: Date) => format.dateTime(at, { hour: "numeric", minute: "2-digit", timeZone: zone });
+  // Said before moving or cancelling: whether the person hears of it from Harvest.
+  const told = detail ? t(mail ? "cancelBody" : "cancelBodyOff", { name: detail.name.trim().split(/\s+/)[0] }) : "";
   return <>
     <PhoneDrawer open={id !== null} onOpenChange={(open) => { if (!open) close(); }} title={moving ? t("moveTitle") : <span className="sr-only">{detail?.name ?? t("title")}</span>} data-booking-drawer="">
       {!detail ? <div className="space-y-3 px-4 pb-4" aria-busy="true"><Skeleton className="h-16" /><Skeleton className="h-32" /></div>
@@ -67,6 +70,7 @@ export function BookingDrawer({ tenantId, id, onClose, onChanged }: { tenantId: 
           <SlotPicker slots={slots ?? []} loading={slots === null} zone={zone} month={month} onMonth={(next) => { setSlots(null); setMonth(next); setDay(null); setStart(null); }}
             day={day} onDay={(next) => { setDay(next); setStart(null); }} value={start} onPick={setStart} />
           <Button type="button" className="h-[52px] w-full rounded-full text-base" disabled={!start || busy} onClick={() => void move()} data-booking-move-save="">{t("save")}</Button>
+          <p className="text-center text-sm text-muted-foreground" data-booking-told="">{told}</p>
         </div> : <div className="space-y-4 px-4 pb-4">
           <div className="flex flex-col items-center text-center"><Initials name={detail.name} className="mb-2.5 size-[72px] text-2xl" /><p aria-hidden="true" className="text-[21px] font-semibold tracking-tight">{detail.name}</p>
             <p className="text-muted-foreground">{detail.place === "in_person" ? b("rowLine", { time: detail.kind, kind: b("atPlace") }) : detail.kind}</p></div>
@@ -74,9 +78,9 @@ export function BookingDrawer({ tenantId, id, onClose, onChanged }: { tenantId: 
           {detail.note && <div className="rounded-2xl bg-muted p-4" data-booking-note=""><p className="text-sm text-muted-foreground">{t("about")}</p><p className="whitespace-pre-line break-words">{detail.note}</p></div>}
           <Card className="border shadow-none!">
             <Row lead={<Tile icon={CalendarDays} tone="blue" />} title={format.dateTime(dayPrint(zoneDay(detail.startsAt, zone)), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
-              line={`${format.dateTime(when!, { hour: "numeric", minute: "2-digit", timeZone: zone })} – ${format.dateTime(new Date(detail.endsAt), { hour: "numeric", minute: "2-digit", timeZone: zone })}`} />
+              line={t("hours", hourSpan(clock(when!), clock(new Date(detail.endsAt))))} />
             {detail.contactId && <li className={rowLine}><Link href={`/workspaces/${tenantId}/crm/people/${detail.contactId}`} prefetch={false} className={cn(rowBody, "font-semibold")}><Tile icon={UserRound} tone="green" /><span className="flex-1">{t("openPerson")}</span><Chevron /></Link></li>}
-            {detail.email && <li className={rowLine}><a href={`mailto:${detail.email}`} className={cn(rowBody, "font-semibold")}><Tile icon={Mail} tone="orange" /><span className="min-w-0 flex-1 break-all">{detail.email}</span><Chevron /></a></li>}
+            {detail.email && <li className={rowLine}><a href={`mailto:${detail.email}`} className={cn(rowBody, "font-semibold")}><Tile icon={Mail} tone="orange" /><span className="min-w-0 flex-1 truncate">{detail.email}</span><Chevron /></a></li>}
             {detail.phone && <li className={rowLine}><a href={`tel:${detail.phone}`} className={cn(rowBody, "font-semibold")}><Tile icon={Phone} tone="green" /><span className="flex-1">{detail.phone}</span><Chevron /></a></li>}
           </Card>
           {detail.canChange && <div className="grid grid-cols-2 gap-2">
@@ -85,6 +89,6 @@ export function BookingDrawer({ tenantId, id, onClose, onChanged }: { tenantId: 
           </div>}
         </div>}
     </PhoneDrawer>
-    <ConfirmDialog tone="destructive" open={asking} onOpenChange={setAsking} title={t("cancelQuestion")} description={t("cancelBody")} cancelLabel={t("keep")} confirmLabel={t("cancelConfirm")} onConfirm={cancel} />
+    <ConfirmDialog tone="destructive" open={asking} onOpenChange={setAsking} title={t("cancelQuestion")} description={told} cancelLabel={t("keep")} confirmLabel={t("cancelConfirm")} onConfirm={cancel} />
   </>;
 }

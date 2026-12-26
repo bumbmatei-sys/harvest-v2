@@ -40,7 +40,7 @@ test("a visitor books, moves and cancels a meeting", async ({ page: owner, brows
   const api = `/api/workspaces/${tenant}`;
   expect((await owner.request.put("/api/account/profile", { headers, data: { name: "Daniel Park", locale: null, cityRegion: null }, timeout: 120_000 })).status()).toBe(200);
   const free = [{ from: "09:00", to: "12:00" }, { from: "14:00", to: "16:30" }];
-  expect((await owner.request.put(`${api}/booking/me`, { headers, data: { offered: true, timeZone: zone, hours: [[], free, free, free, [], [], []], hideBusy: true, videoProvider: "google_meet", videoLink: "https://meet.example.org/abc-defg-hij", waitingRoomSeen: true }, timeout: 120_000 })).status()).toBe(200);
+  expect((await owner.request.put(`${api}/booking/me`, { headers, data: { offered: true, timeZone: zone, hours: [[], free, free, free, [], [], []], hideBusy: true, videoProvider: "google_meet", videoLink: "https://meet.google.com/abc-defg-hij", waitingRoomSeen: true }, timeout: 120_000 })).status()).toBe(200);
   // The drawing's January 2027: the first free day is the 5th.
   expect((await owner.request.post(`${api}/booking/days-off`, { headers, data: { from: "2026-12-24", to: "2027-01-04", label: "Christmas" } })).status()).toBeLessThan(300);
   const shared = { address: "", directions: "", breakMinutes: 0, noticeHours: 0, maxPerDay: 8, emailBooked: true, emailDayBefore: true, emailHourBefore: true, active: true };
@@ -88,7 +88,14 @@ test("a visitor books, moves and cancels a meeting", async ({ page: owner, brows
   await flow.locator("[data-booking-submit]").click();
   await expect(visitor.locator("[data-sign-in-step=code]")).toBeVisible({ timeout: 90_000 });
   await check(visitor, "code");
-  // Back, another time and a corrected address: the booking is for those.
+  // Back, another time with the same address: the old time is let go and the same code still works.
+  await visitor.locator("[data-sign-in-step=code]").getByRole("button", { name: "Back" }).first().click();
+  await flow.getByRole("button", { name: "Back" }).first().click();
+  await times.nth(1).click();
+  await flow.locator("[data-booking-next]").click();
+  await flow.locator("[data-booking-submit]").click();
+  await expect(visitor.locator("[data-sign-in-step=code]")).toBeVisible({ timeout: 90_000 });
+  // Back again, another time and a corrected address: the booking is for those.
   await visitor.locator("[data-sign-in-step=code]").getByRole("button", { name: "Back" }).first().click();
   await flow.getByRole("button", { name: "Back" }).first().click();
   await times.nth(2).click();

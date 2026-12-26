@@ -10,7 +10,7 @@ import type { VisitorBooking } from "@/lib/booking";
 export function VisitorWhen({ booking, zone, link = false }: { booking: VisitorBooking; zone: string; /** Video: offer the way in. */ link?: boolean }) {
   const t = useTranslations("Booking.visitor"), format = useFormatter();
   const clock = (iso: string) => format.dateTime(new Date(iso), { hour: "numeric", minute: "2-digit", timeZone: zone });
-  const [from, to] = hourSpan(clock(booking.startsAt), clock(booking.endsAt)), span = { from, to };
+  const span = hourSpan(clock(booking.startsAt), clock(booking.endsAt));
   // The place in two lines: the ministry, then its address without the name said twice.
   const street = booking.address.startsWith(`${booking.ministry}, `) ? booking.address.slice(booking.ministry.length + 2) : booking.address;
   return <Card className="text-start">

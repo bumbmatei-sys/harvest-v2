@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export const bookingCard = "overflow-hidden rounded-[20px] bg-card shadow-soft";
 /** The line between two rows stops short of the card's edges. */
 export const rowLine = "relative [&+*]:before:absolute [&+*]:before:inset-x-3.5 [&+*]:before:top-0 [&+*]:before:border-t [&+*]:before:border-[var(--hv-row-line)] [&+*]:before:content-['']";
-export const rowBody = "flex min-h-[66px] w-full min-w-0 items-center gap-3 px-3.5 py-2.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
+export const rowBody = "flex min-h-[66px] w-full min-w-0 items-center gap-3 px-3.5 py-2.5 text-start text-base outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
 
 export function Card({ children, className, ...props }: React.ComponentProps<"ul">) {
   return <ul className={cn(bookingCard, className)} {...props}>{children}</ul>;

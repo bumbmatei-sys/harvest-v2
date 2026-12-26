@@ -229,7 +229,7 @@ BEGIN
     FROM (
       SELECT u.name, jsonb_build_object('userId', m.user_id, 'name', u.name, 'timeZone', m.time_zone, 'hours', m.hours, 'videoProvider', m.video_provider,
         'daysOff', coalesce((SELECT jsonb_agg(jsonb_build_object('from', d.from_day, 'to', d.to_day)) FROM public.booking_days_off d WHERE d.tenant_id = target AND d.user_id = m.user_id), '[]'::jsonb),
-        'kinds', coalesce((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'name', k.name, 'minutes', k.minutes, 'place', k.place, 'address', k.address, 'directions', k.directions,
+        'kinds', coalesce((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'name', k.name, 'minutes', k.minutes, 'place', k.place, 'address', k.address,
             'breakMinutes', k.break_minutes, 'noticeHours', k.notice_hours, 'maxPerDay', k.max_per_day) ORDER BY k.created_at)
           FROM public.booking_kinds k WHERE k.tenant_id = target AND k.host_user_id = m.user_id AND k.active AND (k.place <> 'video' OR m.video_link IS NOT NULL)), '[]'::jsonb),
         -- Taken: bookings and holds that still stand (of any ministry this person serves), and, where they chose it, their own events and shifts here.
@@ -251,9 +251,9 @@ BEGIN
   RETURN result;
 END $$;--> statement-breakpoint
 -- Holds a time. The server has checked that it is a free time; the constraint and the day's limit are checked here, one at a time per member.
-CREATE FUNCTION public.booking_hold(p_kind uuid, p_starts timestamptz, p_zone text, p_name text, p_address text, p_email text, p_phone text, p_note text, p_request uuid, p_minutes integer, p_day_zone text) RETURNS jsonb
+CREATE FUNCTION public.booking_hold(p_kind uuid, p_starts timestamptz, p_zone text, p_name text, p_address text, p_email text, p_phone text, p_note text, p_request uuid, p_minutes integer, p_day_zone text, p_previous uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE k public.booking_kinds%ROWTYPE; b public.bookings%ROWTYPE; answer jsonb;
+DECLARE k public.booking_kinds%ROWTYPE; b public.bookings%ROWTYPE; old public.bookings%ROWTYPE; answer jsonb; request uuid := p_request;
 BEGIN
   PERFORM public.community_definer_reset();
   PERFORM set_config('app.booking_definer', 'on', true);
@@ -263,24 +263,34 @@ BEGIN
     answer := jsonb_build_object('outcome', 'not_available');
   ELSE
     PERFORM pg_advisory_xact_lock(hashtext('booking_host'), hashtext(k.host_user_id));
-    DELETE FROM public.bookings WHERE status = 'held' AND hold_expires_at <= clock_timestamp() AND (host_user_id = k.host_user_id OR address_hash = p_address);
+    DELETE FROM public.bookings WHERE status = 'held' AND hold_expires_at <= clock_timestamp() AND host_user_id = k.host_user_id;
     -- A second tap of the same attempt is the same booking.
-    SELECT * INTO b FROM public.bookings WHERE tenant_id = k.tenant_id AND request_id = p_request AND address_hash = p_address;
-    IF b.id IS NULL THEN
-      -- One unconfirmed time per address: choosing another lets the first go.
-      DELETE FROM public.bookings WHERE tenant_id = k.tenant_id AND address_hash = p_address AND status = 'held';
-    END IF;
-    IF b.id IS NOT NULL THEN answer := jsonb_build_object('outcome', b.status, 'id', b.id, 'expiresAt', b.hold_expires_at, 'version', b.link_version);
-    ELSIF (SELECT count(*) FROM public.bookings x WHERE x.tenant_id = k.tenant_id AND x.kind_id = k.id AND x.status <> 'cancelled'
+    SELECT * INTO b FROM public.bookings WHERE tenant_id = k.tenant_id AND request_id = p_request AND address_hash = p_address AND kind_id = k.id AND starts_at = p_starts;
+    -- The hold this person already has, named by its own signed token (the server read it): never found by an address.
+    SELECT * INTO old FROM public.bookings WHERE id = p_previous AND tenant_id = k.tenant_id AND status = 'held' AND hold_expires_at > clock_timestamp() FOR UPDATE;
+    IF b.id IS NOT NULL THEN answer := jsonb_build_object('outcome', b.status, 'id', b.id, 'expiresAt', b.hold_expires_at, 'version', b.link_version, 'created', false);
+    ELSIF (SELECT count(*) FROM public.bookings x WHERE x.tenant_id = k.tenant_id AND x.kind_id = k.id AND x.status <> 'cancelled' AND x.id IS DISTINCT FROM old.id
         AND (x.starts_at AT TIME ZONE p_day_zone)::date = (p_starts AT TIME ZONE p_day_zone)::date) >= k.max_per_day THEN
       answer := jsonb_build_object('outcome', 'taken');
     ELSE
+      IF EXISTS (SELECT FROM public.bookings x WHERE x.tenant_id = k.tenant_id AND x.request_id = p_request AND x.id IS DISTINCT FROM old.id) THEN request := gen_random_uuid(); END IF;
       BEGIN
-        INSERT INTO public.bookings (tenant_id, kind_id, host_user_id, kind_name, minutes, place, address, directions, break_minutes, address_hash, name, email_sealed, phone_sealed, note, starts_at, ends_at, visitor_zone, status, hold_expires_at, request_id)
-          VALUES (k.tenant_id, k.id, k.host_user_id, k.name, k.minutes, k.place, k.address, k.directions, k.break_minutes, p_address, p_name, p_email, CASE WHEN k.place = 'phone' THEN p_phone END, p_note,
-            p_starts, p_starts + make_interval(mins => k.minutes), p_zone, 'held', clock_timestamp() + make_interval(mins => p_minutes), p_request)
-          RETURNING * INTO b;
-        answer := jsonb_build_object('outcome', 'held', 'id', b.id, 'expiresAt', b.hold_expires_at, 'version', b.link_version);
+        IF old.id IS NOT NULL AND old.address_hash = p_address THEN
+          -- The same address keeps its hold, its code and its ten minutes; only what was chosen changes.
+          UPDATE public.bookings SET kind_id = k.id, host_user_id = k.host_user_id, kind_name = k.name, minutes = k.minutes, place = k.place, address = k.address, directions = k.directions,
+              break_minutes = k.break_minutes, name = p_name, phone_sealed = CASE WHEN k.place = 'phone' THEN p_phone END, note = p_note,
+              starts_at = p_starts, ends_at = p_starts + make_interval(mins => k.minutes), visitor_zone = p_zone, request_id = request
+            WHERE id = old.id RETURNING * INTO b;
+          answer := jsonb_build_object('outcome', 'held', 'id', b.id, 'expiresAt', b.hold_expires_at, 'version', b.link_version, 'created', false, 'kept', true);
+        ELSE
+          -- Inside this block, so the old hold stays if the new time turns out taken.
+          DELETE FROM public.bookings WHERE id = old.id;
+          INSERT INTO public.bookings (tenant_id, kind_id, host_user_id, kind_name, minutes, place, address, directions, break_minutes, address_hash, name, email_sealed, phone_sealed, note, starts_at, ends_at, visitor_zone, status, hold_expires_at, request_id)
+            VALUES (k.tenant_id, k.id, k.host_user_id, k.name, k.minutes, k.place, k.address, k.directions, k.break_minutes, p_address, p_name, p_email, CASE WHEN k.place = 'phone' THEN p_phone END, p_note,
+              p_starts, p_starts + make_interval(mins => k.minutes), p_zone, 'held', clock_timestamp() + make_interval(mins => p_minutes), request)
+            RETURNING * INTO b;
+          answer := jsonb_build_object('outcome', 'held', 'id', b.id, 'expiresAt', b.hold_expires_at, 'version', b.link_version, 'created', true);
+        END IF;
       EXCEPTION WHEN exclusion_violation THEN answer := jsonb_build_object('outcome', 'taken');
       END;
     END IF;
@@ -289,13 +299,14 @@ BEGIN
   RETURN answer;
 END $$;--> statement-breakpoint
 -- Whether this attempt already holds a time, so a second press is not told its own time is gone.
-CREATE FUNCTION public.booking_attempted(p_request uuid, p_address text) RETURNS boolean
+CREATE FUNCTION public.booking_attempted(p_request uuid, p_address text, p_kind uuid, p_starts timestamptz) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE result boolean;
 BEGIN
   PERFORM public.community_definer_reset();
   PERFORM set_config('app.booking_definer', 'on', true);
-  SELECT EXISTS (SELECT FROM public.bookings b WHERE b.request_id = p_request AND b.address_hash = p_address) INTO result;
+  -- The same meeting at the same time only: another time under the same request is a new one and must be free like any other.
+  SELECT EXISTS (SELECT FROM public.bookings b WHERE b.request_id = p_request AND b.address_hash = p_address AND b.kind_id = p_kind AND b.starts_at = p_starts) INTO result;
   PERFORM set_config('app.booking_definer', '', true);
   RETURN result;
 END $$;--> statement-breakpoint
@@ -318,10 +329,20 @@ DECLARE result jsonb;
 BEGIN
   PERFORM public.community_definer_reset();
   PERFORM set_config('app.booking_definer', 'on', true);
-  SELECT jsonb_build_object('email', b.email_sealed, 'phone', b.phone_sealed, 'address', b.address_hash, 'ministry', w.name) INTO result
+  SELECT jsonb_build_object('email', b.email_sealed, 'phone', b.phone_sealed, 'address', b.address_hash, 'ministry', w.name,
+      'live', b.status = 'held' AND b.hold_expires_at > clock_timestamp()) INTO result
     FROM public.bookings b JOIN public.workspaces w ON w.tenant_id = b.tenant_id WHERE b.id = p_id;
   PERFORM set_config('app.booking_definer', '', true);
   RETURN result;
+END $$;--> statement-breakpoint
+-- Lets go of a hold whose code could not be mailed (the address's mail limit), by the id the server just made.
+CREATE FUNCTION public.booking_release(p_id uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  PERFORM public.community_definer_reset();
+  PERFORM set_config('app.booking_definer', 'on', true);
+  DELETE FROM public.bookings WHERE id = p_id AND status = 'held';
+  PERFORM set_config('app.booking_definer', '', true);
 END $$;--> statement-breakpoint
 -- A held time becomes a booking: either the signed-in person whose confirmed address held it (p_code null; the server checked the address), or whoever
 -- types the code sent to that address, five tries. The person is saved in People or matched there; no account is made and nobody is signed in.
@@ -385,6 +406,10 @@ BEGIN
   SELECT jsonb_build_object('id', b.id, 'tenantId', b.tenant_id, 'version', b.link_version, 'status', b.status, 'kindId', b.kind_id, 'kind', b.kind_name, 'minutes', b.minutes, 'place', b.place,
       'address', b.address, 'directions', b.directions, 'hostUserId', b.host_user_id, 'hostName', coalesce(u.name, ''), 'ministry', w.name, 'name', b.name,
       'startsAt', b.starts_at, 'endsAt', b.ends_at, 'timeZone', b.visitor_zone, 'email', b.email_sealed, 'videoLink', m.video_link,
+      'memberTimeZone', m.time_zone, 'note', b.note, 'phone', b.phone_sealed,
+      -- This booking is what put the person into People.
+      'newInPeople', EXISTS (SELECT FROM public.contact_source_events s WHERE s.tenant_id = b.tenant_id AND s.contact_id = b.contact_id AND s.kind = 'booking' AND s.outcome = 'created')
+        AND NOT EXISTS (SELECT FROM public.bookings x WHERE x.tenant_id = b.tenant_id AND x.contact_id = b.contact_id AND x.created_at < b.created_at),
       'handle', (SELECT p.handle FROM public.bio_pages p WHERE p.tenant_id = b.tenant_id AND p.status = 'published' LIMIT 1)) INTO result
     FROM public.bookings b JOIN public.workspaces w ON w.tenant_id = b.tenant_id
       LEFT JOIN public.users u ON u.id = b.host_user_id
@@ -460,8 +485,8 @@ BEGIN
   UPDATE public.bookings SET note = NULL, code_hash = NULL WHERE ends_at < clock_timestamp() - make_interval(days => p_days) AND (note IS NOT NULL OR code_hash IS NOT NULL);
   PERFORM set_config('app.booking_definer', '', true);
 END $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION public.booking_busy_until(), public.booking_queue(), public.booking_member_left(), public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text), public.booking_attempted(uuid,text), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean), public.booking_cleanup(integer,integer) FROM PUBLIC, harvest_app;
-GRANT EXECUTE ON FUNCTION public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text), public.booking_attempted(uuid,text), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean) TO harvest_app;
+REVOKE ALL ON FUNCTION public.booking_busy_until(), public.booking_queue(), public.booking_member_left(), public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text,uuid), public.booking_attempted(uuid,text,uuid,timestamptz), public.booking_release(uuid), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean), public.booking_cleanup(integer,integer) FROM PUBLIC, harvest_app;
+GRANT EXECUTE ON FUNCTION public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text,uuid), public.booking_attempted(uuid,text,uuid,timestamptz), public.booking_release(uuid), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean) TO harvest_app;
 DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_worker') THEN GRANT EXECUTE ON FUNCTION public.booking_cleanup(integer,integer) TO harvest_worker; END IF; END $$;--> statement-breakpoint
 SELECT public.account_guard_table('public.booking_members', 'user_id');
 SELECT public.account_guard_table('public.booking_days_off', 'user_id');
@@ -472,6 +497,9 @@ DO $$ DECLARE definition text; patched text;
 BEGIN
   definition := pg_catalog.pg_get_functiondef('public.account_delete(text)'::regprocedure);
   patched := pg_catalog.replace(definition, 'DELETE FROM public.personal_pins WHERE user_id = actor;', $s$PERFORM set_config('app.booking_definer', 'on', true);
+  -- A coming meeting is cancelled and emptied, so the member met is told; the rest goes.
+  UPDATE public.bookings SET status = 'cancelled', user_id = NULL, name = '', email_sealed = NULL, phone_sealed = NULL, note = NULL, code_hash = NULL, address_hash = ''
+    WHERE (user_id = actor OR address_hash = nullif(current_setting('app.booking_account', true), '')) AND status = 'booked' AND ends_at > clock_timestamp();
   DELETE FROM public.bookings WHERE user_id = actor OR address_hash = nullif(current_setting('app.booking_account', true), '');
   UPDATE public.bookings SET host_user_id = NULL WHERE host_user_id = actor;
   DELETE FROM public.booking_members WHERE user_id = actor;

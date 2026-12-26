@@ -1,4 +1,4 @@
-import type { BookingKind, PublicHost } from "./booking";
+import type { BookingKind, PublicHost, VideoProvider } from "./booking";
 
 /** Days and times of bookings as screens print them: a moment is read in a named zone, never in the server's. */
 const parts = (iso: string | number, zone: string) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
@@ -25,13 +25,21 @@ export function bookingHosts(kinds: readonly BookingKind[]): PublicHost[] {
   const hosts = new Map<string, PublicHost>();
   for (const kind of kinds.filter((entry) => entry.active)) {
     const host = hosts.get(kind.hostUserId) ?? { name: kind.hostName, initials: initials(kind.hostName), photo: null, timeZone: "UTC", nextFree: null, kinds: [] };
-    host.kinds.push({ id: kind.id, name: kind.name, minutes: kind.minutes, place: kind.place, address: kind.address, directions: kind.directions });
+    host.kinds.push({ id: kind.id, name: kind.name, minutes: kind.minutes, place: kind.place, address: kind.address });
     hosts.set(kind.hostUserId, host);
   }
   return [...hosts.values()];
 }
-/** "10:00" and "10:30 AM" as drawn: the half of the day is said once when both share it. */
-export function hourSpan(from: string, to: string): [string, string] {
+/** "10:00 to 10:30 AM" as drawn: the half of the day is said once when both share it. */
+export function hourSpan(from: string, to: string): { from: string; to: string } {
   const half = /\s?[AP]\.?M\.?$/i, a = from.match(half)?.[0], b = to.match(half)?.[0];
-  return [a && a === b ? from.replace(half, "") : from, to];
+  return { from: a && a === b ? from.replace(half, "") : from, to };
+}
+/** The video app a link belongs to; null while it is not a link yet. */
+export function videoProviderOf(link: string): VideoProvider | null {
+  try {
+    const { hostname } = new URL(/^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`);
+    if (!hostname.includes(".")) return null;
+    return hostname === "meet.google.com" ? "google_meet" : hostname === "zoom.us" || hostname.endsWith(".zoom.us") ? "zoom" : "other";
+  } catch { return null; }
 }
