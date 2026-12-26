@@ -158,7 +158,7 @@ export type StatementSuggestion =
   | { kind: "person"; contactId: string; confidence: "high" | "medium" | "low"; name?: string }
   | { kind: "new_gift"; confidence: "high" | "medium" | "low" };
 export type StatementRow = { id: string; giftDate: string; amountCents: string; currency: string; reference: string | null; counterpartyName: string | null; expiresAt: string; suggestion: StatementSuggestion };
-export type StatementPage = { page: number; hasMore: boolean; rows: StatementRow[] };
+export type StatementPage = { page: number; hasMore: boolean; /** Every line still waiting, on all pages. */ total: number; rows: StatementRow[] };
 
 /** A match staff choose in the import review instead of the suggestion (the server re-checks both, PR #491). */
 export type StatementChoice = { kind: "choose_person"; contactId: string } | { kind: "choose_recurring"; recurrenceId: string };
