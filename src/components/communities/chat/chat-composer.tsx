@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { chatBody } from "@/lib/chat";
 import { composerHeight } from "@/lib/chat-composer-size";
 import type { ChatPerson } from "@/lib/chat-view";
+import { searchIncludes } from "@/lib/search-fold";
 
 export type ChatDraft = { text: string; mentions: ChatPerson[] };
 export const emptyChatDraft: ChatDraft = { text: "", mentions: [] };
@@ -100,7 +101,7 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
             element.focus();
             element.setSelectionRange(element.value.length, element.value.length);
           }}>
-            <Command><CommandInput placeholder={t("findMember")} aria-label={t("findMember")} />
+            <Command filter={(value, search) => searchIncludes(value, search) ? 1 : 0}><CommandInput placeholder={t("findMember")} aria-label={t("findMember")} />
               <CommandList><CommandEmpty>{t("noMembers")}</CommandEmpty>
                 {members.map(person => <CommandItem className="min-h-11" value={`${person.name} ${person.id}`}
                   key={person.id} onSelect={() => mention(person)}>{person.name}</CommandItem>)}

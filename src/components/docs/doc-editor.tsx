@@ -57,6 +57,7 @@ import type { DocDetail } from "@/server/docs";
 import type { LinkRow } from "@/server/docs-links";
 import type { AttachmentRow } from "@/server/docs-io";
 import type { TemplateRow } from "@/server/docs-templates";
+import { searchIncludes } from "@/lib/search-fold";
 
 type PageData = { id: string; parentId: string | null; title: string; subtitle: string; icon: string | null; content: DocContent; style: PageStyle; protected: boolean; version: number; updatedAt: string; archivedAt: string | null; contributors: { userId: string; name: string }[] };
 type Save = "saved" | "unsaved" | "saving" | "error" | "conflict";
@@ -349,7 +350,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   const mentionSource = useCallback(async (query: string): Promise<MentionItem[]> => {
     const q = query.trim().toLowerCase();
     if (!peopleCache.current) { const r = await call<{ people: Person[] }>("GET", `/comments?pageId=${page.id}`); peopleCache.current = r.ok ? r.data.people : []; }
-    const people = peopleCache.current.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 5).map((p): MentionItem => ({ kind: "person", id: p.userId, label: p.name }));
+    const people = peopleCache.current.filter((p) => searchIncludes(p.name, q)).slice(0, 5).map((p): MentionItem => ({ kind: "person", id: p.userId, label: p.name }));
     const sub = pages.filter((p) => !p.archivedAt && (p.title || t("untitled")).toLowerCase().includes(q)).slice(0, 5).map((p): MentionItem => ({ kind: "page", id: p.id, label: p.title || t("untitled") }));
     const found = q.length >= 2 ? await call<{ id: string; label: string }[]>("GET", `/links/search?kind=task&q=${encodeURIComponent(q)}`) : null;
     const tasks = found && found.ok ? found.data.slice(0, 5).map((x): MentionItem => ({ kind: "task", id: x.id, label: x.label })) : [];
