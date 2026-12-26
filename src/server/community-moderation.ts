@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { moderationPage } from "../lib/community-lists";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -141,11 +142,11 @@ export async function decideHeld(db: Database, userId: string, slug: string, raw
 }
 
 export type ModerationMember = { userId: string; name: string; role: string; status: "active" | "banned"; joinedAt: string | null; mutedUntil: string | null; warnings: number };
-export function moderationMembers(db: Database, userId: string, slug: string) {
+export function moderationMembers(db: Database, userId: string, slug: string, query = "") {
   return withUser(db, userId, async (tx) => {
     const ctx = await hostContext(tx, userId, slug);
-    const members = (await tx.execute<{ v: ModerationMember }>(sql`select public.community_moderation_members(${ctx.slug}) as v`)).rows.map((r) => r.v);
-    return { context: ctx, members };
+    const rows = (await tx.execute<{ v: ModerationMember }>(sql`select public.community_moderation_members_page(${ctx.slug}, ${query}, ${moderationPage + 1}) as v`)).rows.map((r) => r.v);
+    return { context: ctx, members: rows.slice(0, moderationPage), more: rows.length > moderationPage };
   });
 }
 

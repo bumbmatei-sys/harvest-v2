@@ -30,12 +30,13 @@ const secondsRemaining = (deadline: number) => Math.ceil((deadline - performance
 const seqBefore = (rows: ChatMessage[]) =>
   rows.reduce<string | null>((oldest, row) => oldest === null || BigInt(row.seq) < BigInt(oldest) ? row.seq : oldest, null);
 
-export function MessagePane({ channel, slug, me, access, members, hidden = [], draft, setDraft, retryIds, storeRetry, online, focused, onRead, info }: {
+export function MessagePane({ channel, slug, me, access, members, memberCount, hidden = [], draft, setDraft, retryIds, storeRetry, online, focused, onRead, info }: {
   channel: ChatChannel;
   slug: string;
   me: string;
   access: ChatAccess;
   members: DirectoryMember[];
+  memberCount: number;
   hidden?: HiddenChatMember[];
   draft: ChatDraft;
   setDraft: (draft: ChatDraft) => void;
@@ -321,7 +322,7 @@ export function MessagePane({ channel, slug, me, access, members, hidden = [], d
         {post && threadMessages.some(item => item.id === thread && !item.deletedAt && !item.heldAt) && composer(true)}
       </SheetContent>
     </Sheet>
-    <ChannelInfo returnFocus={info.returnFocus} open={info.open} onOpenChange={info.onOpenChange} channel={channel} slug={slug} members={members} pins={displayPins.length ? displayPins : pins}
+    <ChannelInfo returnFocus={info.returnFocus} open={info.open} onOpenChange={info.onOpenChange} channel={channel} slug={slug} members={members} memberCount={memberCount} pins={displayPins.length ? displayPins : pins}
       messages={messages} onProfile={person => { profileReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setProfile({ userId: person.userId, name: person.name, role: person.role, joinedAt: person.joinedAt }); }} setting={info.setting} onMute={info.onMute} onJump={jump} onEdit={info.onEdit} onArchive={info.onArchive} onDelete={info.onDelete} />
     <MemberProfileSheet person={profile} onClose={() => setProfile(undefined)} returnFocus={profileReturn} message={{ slug, me }} />
     <ConfirmDialog open={!!confirm} onOpenChange={open => { if (!open) setConfirm(undefined); }}

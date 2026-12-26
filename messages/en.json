@@ -4568,7 +4568,11 @@
     "savePost": "Save",
     "unsavePost": "Remove from saved",
     "postSaved": "Saved",
-    "postUnsaved": "Removed from saved"
+    "postUnsaved": "Removed from saved",
+    "earlierComments": "Show earlier comments",
+    "moreMembers": "Show more members",
+    "searchEveryone": "Search all members",
+    "membersShown": "{count, plural, one {First # member} other {First # members}}"
   },
   "RichText": {
     "toolbar": "Formatting",
@@ -5304,7 +5308,8 @@
     "removeDetail": "{name} can write an appeal",
     "joined": "Joined {date}.",
     "warnedBefore": "{count, plural, =0 {No warnings before.} one {One warning before.} other {# warnings before.}}",
-    "hostsOnly": "Only moderators see this."
+    "hostsOnly": "Only moderators see this.",
+    "membersCut": "{count, plural, one {Showing # member.} other {Showing # members.}} Search all members to find the others."
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",

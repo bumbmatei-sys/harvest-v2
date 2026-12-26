@@ -33,7 +33,7 @@ const fromSetting = (setting: ChatChannelSetting, previous?: ChatChannel): ChatC
 });
 const inOrder = (list: ChatChannelSetting[]) => list.filter(item => !item.archived).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
 
-export function ChatLayout({ slug, me, access, initial, initialChannel, members, hidden = [], manage: initialManage, initialDmUnread = 0, previews = {} }: {
+export function ChatLayout({ slug, me, access, initial, initialChannel, members, memberCount, hidden = [], manage: initialManage, initialDmUnread = 0, previews = {} }: {
   /** The newest message of each channel, for the phone list. */
   previews?: Record<string, string>;
   slug: string;
@@ -42,6 +42,8 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   initial: ChatChannel[];
   initialChannel?: string;
   members: DirectoryMember[];
+  /** How many belong, also beyond those read. */
+  memberCount: number;
   /** Private and unlisted members: id and role only, used to keep a role on a message author. Never listed or counted. */
   hidden?: HiddenChatMember[];
   /** Channel settings, present only when the server allows this member to manage channels. */
@@ -272,7 +274,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
     </section>
     <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", thread ? "flex" : "hidden")} data-cp-room="">
       {channel && <ChatHeader channel={channel} onBack={backToChannels} backHidden="lg:hidden" onInfo={() => setInfoOpen(true)} headingRef={paneHeading} nameRef={nameButton}
-        subtitle={channel.accessMode === "all" ? t("memberCount", { count: members.length }) : channel.description ?? undefined} phoneSubtitle={tPhone("channelSubtitle")}
+        subtitle={channel.accessMode === "all" ? t("memberCount", { count: memberCount }) : channel.description ?? undefined} phoneSubtitle={tPhone("channelSubtitle")}
         listToggle={null}>
       {/* Phones (founder mockup): one members button opens the channel sheet, which holds mute, edit, archive and delete. */}
       <Button variant="outline" size="icon" className="size-11 lg:hidden" aria-label={t("channelInfo")} data-cp-members="" onClick={() => setInfoOpen(true)}><Users aria-hidden="true" /></Button>
@@ -292,7 +294,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
       {!online && <Alert className="m-2 w-auto"><AlertDescription>{t("offline")}</AlertDescription></Alert>}
       {muteError && <Alert role="alert" variant="destructive" className="m-2 w-auto"><AlertDescription>{muteError}</AlertDescription></Alert>}
       {channel && (desktop || showMobileThread) ? <MessagePane key={channel.id} channel={channel} slug={slug} me={me} online={online} focused={focused} access={access}
-        members={members} hidden={hidden} draft={drafts[channel.id] ?? emptyChatDraft} retryIds={retryIds} storeRetry={storeRetry}
+        members={members} memberCount={memberCount} hidden={hidden} draft={drafts[channel.id] ?? emptyChatDraft} retryIds={retryIds} storeRetry={storeRetry}
         setDraft={draft => saveDraft(channel.id, draft)} onRead={refreshRail}
         info={{ open: infoOpen, onOpenChange: setInfoOpen, returnFocus: nameButton, setting: settings?.find(item => item.id === channel.id), onMute: value => void mute(value, channel.id),
           onEdit: manage ? () => { setInfoOpen(false); void edit(channel.id); } : undefined,

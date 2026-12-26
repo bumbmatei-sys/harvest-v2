@@ -1,4 +1,5 @@
 import { message } from "../../i18n/messages";
+import { parseRoleToken } from "../../lib/access-areas";
 import { pdfPageCount } from "../pdf-page-count";
 import { checkCapacity } from "../plans";
 import "server-only";
