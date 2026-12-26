@@ -6743,3 +6743,89 @@ export const legalAcceptances = pgTable("legal_acceptances", {
   acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.document, t.version] }),
   check("legal_acceptance_document", sql`${t.document} in ('terms','privacy','guidelines')`)]);
+
+// ---- Book a meeting (0430). Free meetings with one person of the team; the database refuses two bookings of one time. ----
+export const bookingMembers = pgTable("booking_members", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  offered: boolean("offered").notNull().default(false),
+  timeZone: text("time_zone").notNull(),
+  hours: jsonb("hours").$type<{ from: string; to: string }[][]>().notNull(),
+  hideBusy: boolean("hide_busy").notNull().default(true),
+  videoProvider: text("video_provider").$type<"zoom" | "google_meet" | "other">(),
+  videoLink: text("video_link"),
+  waitingRoomSeen: boolean("waiting_room_seen").notNull().default(false),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.userId] })]);
+export const bookingDaysOff = pgTable("booking_days_off", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  fromDay: date("from_day").notNull(),
+  toDay: date("to_day").notNull(),
+  label: text("label").notNull().default(""),
+}, (t) => [index("booking_days_off_member_idx").on(t.tenantId, t.userId)]);
+export const bookingKinds = pgTable("booking_kinds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  hostUserId: text("host_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  minutes: integer("minutes").notNull(),
+  place: text("place").$type<"in_person" | "phone" | "video">().notNull(),
+  address: text("address").notNull().default(""),
+  directions: text("directions").notNull().default(""),
+  breakMinutes: integer("break_minutes").notNull(),
+  noticeHours: integer("notice_hours").notNull(),
+  maxPerDay: integer("max_per_day").notNull(),
+  emailBooked: boolean("email_booked").notNull().default(true),
+  emailDayBefore: boolean("email_day_before").notNull().default(true),
+  emailHourBefore: boolean("email_hour_before").notNull().default(true),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("booking_kinds_host_idx").on(t.tenantId, t.hostUserId)]);
+export const bookings = pgTable("bookings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  kindId: uuid("kind_id").references(() => bookingKinds.id, { onDelete: "set null" }),
+  /** Null once the member left or deleted the account: an owner gives the booking to somebody else. */
+  hostUserId: text("host_user_id").references(() => users.id, { onDelete: "set null" }),
+  kindName: text("kind_name").notNull(),
+  minutes: integer("minutes").notNull(),
+  place: text("place").$type<"in_person" | "phone" | "video">().notNull(),
+  address: text("address").notNull().default(""),
+  directions: text("directions").notNull().default(""),
+  breakMinutes: integer("break_minutes").notNull(),
+  /** The person who confirmed the address; null while the time is only held. */
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  contactId: uuid("contact_id"),
+  /** A keyed fingerprint of the address, for the limit of open bookings. The address itself is the account's. */
+  addressHash: text("address_hash").notNull(),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  note: text("note"),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  /** The end plus the break, set by the database: what no other booking of this person may touch. */
+  busyUntil: timestamp("busy_until", { withTimezone: true }),
+  visitorZone: text("visitor_zone").notNull(),
+  status: text("status").$type<"held" | "booked" | "cancelled">().notNull(),
+  holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true }),
+  /** Raised by every move: an older signed link stops. */
+  linkVersion: integer("link_version").notNull().default(1),
+  requestId: uuid("request_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("bookings_request_key").on(t.tenantId, t.requestId), index("bookings_starts_idx").on(t.tenantId, t.startsAt),
+  check("bookings_status", sql`${t.status} in ('held','booked','cancelled')`), check("bookings_times", sql`${t.endsAt} > ${t.startsAt}`)]);
+export const bookingMails = pgTable("booking_mails", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<"booked" | "day_before" | "hour_before" | "moved" | "cancelled" | "team">().notNull(),
+  toWhom: text("to_whom").$type<"visitor" | "member">().notNull(),
+  linkVersion: integer("link_version").notNull(),
+  sendAfter: timestamp("send_after", { withTimezone: true }).notNull(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  /** The member's own rows are also the notice in the app. */
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("booking_mails_once").on(t.bookingId, t.kind, t.toWhom, t.linkVersion), index("booking_mails_due_idx").on(t.sendAfter)]);

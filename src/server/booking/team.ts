@@ -1,43 +1,173 @@
-// The team's side: a member their own, owners and admins everybody's.
-import type { BookingKind, BookingOverview, BookingTab, DaysOff, PublicSlots, TeamBooking, TeamBookingDetail } from "../../lib/booking";
-import type { Database } from "../../db/client";
-const todo = (...args: unknown[]): never => { throw new Error(`BOOKING_NOT_BUILT:${args.length}`); };
+// The team's side: a member sees and changes their own, owners and admins everybody's (row security, 0430).
+import { and, asc, count, desc, eq, gt, lte, ne } from "drizzle-orm";
+import { z } from "zod";
+import { daysOffInput, kindInput, memberInput, moveInput, slotsInput, type BookingKind, type BookingOverview, type BookingTab, type DaysOff, type MemberSettings,
+  type PublicSlots, type TeamBooking, type TeamBookingDetail } from "../../lib/booking";
+import type { Database, Transaction } from "../../db/client";
+import { auditLogs, bioPages, bookingDaysOff, bookingKinds, bookingMembers, bookings, users, workspaceMembers } from "../../db/schema";
+import { message } from "../../i18n/messages";
+import { AccessError } from "../permissions";
+import { withTenant } from "../tenancy";
+import { bookingKey, bookingScreensOpen } from "./mode";
+import { freeSlots } from "./slots";
 
-/** Everything the Meetings and Your times screens read. */
-export async function bookingOverview(db: Database, userId: string, tenantId: string): Promise<BookingOverview> { return todo(db, userId, tenantId); }
+const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
+const recordId = (value: string) => { if (!z.uuid().safeParse(value).success) throw missing(); return value; };
+/** Monday to Friday, nine to five, until the member says otherwise. */
+const usualHours = () => [0, 1, 2, 3, 4, 5, 6].map((day) => day < 5 ? [{ from: "09:00", to: "17:00" }] : []);
 
-/** Your own settings, the yes included. */
-export async function saveMySettings(db: Database, userId: string, tenantId: string, input: unknown): Promise<BookingOverview> { return todo(db, userId, tenantId, input); }
+type Scope = { tx: Transaction; tenant: string; all: boolean };
+function team<T>(db: Database, userId: string, tenantId: string, run: (scope: Scope) => Promise<T>) {
+  if (!bookingScreensOpen()) throw missing();
+  return withTenant(db, userId, tenantId, "workspace:read", (tx, tenant, role) => run({ tx, tenant, all: role === "owner" || role === "admin" }));
+}
+const audit = (tx: Transaction, tenant: string, actor: string, action: string, target: string) => tx.insert(auditLogs).values({ tenantId: tenant, actorId: actor, action, targetId: target, metadata: {} });
+/** The exclusion constraint's refusal: somebody has that time. */
+const overlaps = (error: unknown) => [error, (error as { cause?: unknown })?.cause].some((e) => (e as { code?: string })?.code === "23P01");
 
-/** Days off. */
-export async function addDaysOff(db: Database, userId: string, tenantId: string, input: unknown): Promise<DaysOff> { return todo(db, userId, tenantId, input); }
+async function mine({ tx, tenant }: Scope, userId: string): Promise<MemberSettings> {
+  const [row] = await tx.select().from(bookingMembers).where(and(eq(bookingMembers.tenantId, tenant), eq(bookingMembers.userId, userId)));
+  return row ? { offered: row.offered, timeZone: row.timeZone, hours: row.hours, hideBusy: row.hideBusy, videoProvider: row.videoProvider, videoLink: row.videoLink, waitingRoomSeen: row.waitingRoomSeen }
+    : { offered: false, timeZone: "UTC", hours: usualHours(), hideBusy: true, videoProvider: null, videoLink: null, waitingRoomSeen: false };
+}
+const kindColumns = { id: bookingKinds.id, hostUserId: bookingKinds.hostUserId, hostName: users.name, name: bookingKinds.name, minutes: bookingKinds.minutes, place: bookingKinds.place,
+  address: bookingKinds.address, directions: bookingKinds.directions, breakMinutes: bookingKinds.breakMinutes, noticeHours: bookingKinds.noticeHours, maxPerDay: bookingKinds.maxPerDay,
+  emailBooked: bookingKinds.emailBooked, emailDayBefore: bookingKinds.emailDayBefore, emailHourBefore: bookingKinds.emailHourBefore, active: bookingKinds.active };
+const kindRows = ({ tx, tenant }: Scope, id?: string) => tx.select(kindColumns).from(bookingKinds).innerJoin(users, eq(users.id, bookingKinds.hostUserId))
+  .where(and(eq(bookingKinds.tenantId, tenant), id ? eq(bookingKinds.id, id) : undefined)).orderBy(asc(bookingKinds.createdAt)) as unknown as Promise<BookingKind[]>;
 
-/** Removes days off. */
-export async function removeDaysOff(db: Database, userId: string, tenantId: string, id: string): Promise<void> { return todo(db, userId, tenantId, id); }
+async function overview(scope: Scope, userId: string): Promise<BookingOverview> {
+  const { tx, tenant, all } = scope;
+  const [me] = await tx.select({ name: users.name }).from(users).where(eq(users.id, userId));
+  const daysOff = await tx.select({ id: bookingDaysOff.id, from: bookingDaysOff.fromDay, to: bookingDaysOff.toDay, label: bookingDaysOff.label }).from(bookingDaysOff)
+    .where(and(eq(bookingDaysOff.tenantId, tenant), eq(bookingDaysOff.userId, userId))).orderBy(asc(bookingDaysOff.fromDay));
+  const [{ coming }] = await tx.select({ coming: count() }).from(bookings).where(and(eq(bookings.tenantId, tenant), eq(bookings.status, "booked"), gt(bookings.endsAt, new Date())));
+  const [page] = await tx.select({ handle: bioPages.handle }).from(bioPages).where(and(eq(bioPages.tenantId, tenant), eq(bioPages.status, "published")));
+  return { me: { ...await mine(scope, userId), userId, name: me?.name ?? "" }, daysOff, kinds: await kindRows(scope), coming, manageAll: all,
+    publicPath: page ? `/@${page.handle}` : null, visitorsOpen: bookingKey() !== null };
+}
+export async function bookingOverview(db: Database, userId: string, tenantId: string): Promise<BookingOverview> {
+  return team(db, userId, tenantId, (scope) => overview(scope, userId));
+}
+export async function saveMySettings(db: Database, userId: string, tenantId: string, raw: unknown): Promise<BookingOverview> {
+  const input = memberInput.parse(raw);
+  try { new Intl.DateTimeFormat("en-US", { timeZone: input.timeZone }); } catch { throw new AccessError(400, message("Errors.somethingWentWrongPleaseTryAgain")); }
+  return team(db, userId, tenantId, async (scope) => {
+    await scope.tx.insert(bookingMembers).values({ ...input, tenantId: scope.tenant, userId })
+      .onConflictDoUpdate({ target: [bookingMembers.tenantId, bookingMembers.userId], set: input });
+    await audit(scope.tx, scope.tenant, userId, "booking.settings", userId);
+    return overview(scope, userId);
+  });
+}
+export async function addDaysOff(db: Database, userId: string, tenantId: string, raw: unknown): Promise<DaysOff> {
+  const input = daysOffInput.parse(raw);
+  return team(db, userId, tenantId, async ({ tx, tenant }) => {
+    const [row] = await tx.insert(bookingDaysOff).values({ tenantId: tenant, userId, fromDay: input.from, toDay: input.to, label: input.label }).returning();
+    return { id: row.id, from: row.fromDay, to: row.toDay, label: row.label };
+  });
+}
+export async function removeDaysOff(db: Database, userId: string, tenantId: string, id: string): Promise<void> {
+  await team(db, userId, tenantId, async ({ tx, tenant }) => {
+    const rows = await tx.delete(bookingDaysOff).where(and(eq(bookingDaysOff.tenantId, tenant), eq(bookingDaysOff.id, recordId(id)))).returning({ id: bookingDaysOff.id });
+    if (!rows.length) throw missing();
+  });
+}
+export async function createKind(db: Database, userId: string, tenantId: string, raw: unknown): Promise<BookingKind> {
+  const input = kindInput.parse(raw);
+  return team(db, userId, tenantId, async (scope) => {
+    const [row] = await scope.tx.insert(bookingKinds).values({ ...input, tenantId: scope.tenant, hostUserId: userId }).returning({ id: bookingKinds.id });
+    await audit(scope.tx, scope.tenant, userId, "booking.kind_create", row.id);
+    return (await kindRows(scope, row.id))[0];
+  });
+}
+export async function updateKind(db: Database, userId: string, tenantId: string, id: string, raw: unknown): Promise<BookingKind> {
+  const input = kindInput.parse(raw);
+  return team(db, userId, tenantId, async (scope) => {
+    const rows = await scope.tx.update(bookingKinds).set(input).where(and(eq(bookingKinds.tenantId, scope.tenant), eq(bookingKinds.id, recordId(id)))).returning({ id: bookingKinds.id });
+    if (!rows.length) throw missing();
+    await audit(scope.tx, scope.tenant, userId, "booking.kind_update", id);
+    return (await kindRows(scope, id))[0];
+  });
+}
+export async function deleteKind(db: Database, userId: string, tenantId: string, id: string): Promise<void> {
+  await team(db, userId, tenantId, async ({ tx, tenant }) => {
+    const rows = await tx.delete(bookingKinds).where(and(eq(bookingKinds.tenantId, tenant), eq(bookingKinds.id, recordId(id)))).returning({ id: bookingKinds.id });
+    if (!rows.length) throw missing();
+    await audit(tx, tenant, userId, "booking.kind_delete", id);
+  });
+}
 
-/** A new meeting of yours. */
-export async function createKind(db: Database, userId: string, tenantId: string, input: unknown): Promise<BookingKind> { return todo(db, userId, tenantId, input); }
+const listed = { id: bookings.id, kind: bookings.kindName, place: bookings.place, hostUserId: bookings.hostUserId, hostName: users.name, name: bookings.name, startsAt: bookings.startsAt, endsAt: bookings.endsAt, status: bookings.status };
+type Listed = { id: string; kind: string; place: TeamBooking["place"]; hostUserId: string | null; hostName: string | null; name: string; startsAt: Date; endsAt: Date; status: string };
+const shown = (row: Listed): TeamBooking => ({ id: row.id, kind: row.kind, place: row.place, hostUserId: row.hostUserId ?? "", hostName: row.hostName ?? "", name: row.name,
+  startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), status: row.status === "cancelled" ? "cancelled" : "booked" });
 
-/** Changes a meeting. */
-export async function updateKind(db: Database, userId: string, tenantId: string, id: string, input: unknown): Promise<BookingKind> { return todo(db, userId, tenantId, id, input); }
+export async function listBookings(db: Database, userId: string, tenantId: string, tab: BookingTab): Promise<{ items: TeamBooking[] }> {
+  const which = z.enum(["coming", "past", "cancelled"]).parse(tab);
+  return team(db, userId, tenantId, async ({ tx, tenant }) => {
+    const rows = await tx.select(listed).from(bookings).leftJoin(users, eq(users.id, bookings.hostUserId)).where(and(eq(bookings.tenantId, tenant),
+      which === "cancelled" ? eq(bookings.status, "cancelled") : and(eq(bookings.status, "booked"), which === "coming" ? gt(bookings.endsAt, new Date()) : lte(bookings.endsAt, new Date()))))
+      .orderBy(which === "coming" ? asc(bookings.startsAt) : desc(bookings.startsAt)).limit(200);
+    return { items: rows.map(shown) };
+  });
+}
 
-/** Removes a meeting; booked ones stay. */
-export async function deleteKind(db: Database, userId: string, tenantId: string, id: string): Promise<void> { return todo(db, userId, tenantId, id); }
-
-/** Coming, past or cancelled. */
-export async function listBookings(db: Database, userId: string, tenantId: string, tab: BookingTab): Promise<{ items: TeamBooking[] }> { return todo(db, userId, tenantId, tab); }
-
-/** One booking. */
-export async function getBooking(db: Database, userId: string, tenantId: string, id: string): Promise<TeamBookingDetail> { return todo(db, userId, tenantId, id); }
-
-/** Free times for moving it. */
-export async function teamSlots(db: Database, userId: string, tenantId: string, id: string, query: unknown): Promise<PublicSlots> { return todo(db, userId, tenantId, id, query); }
-
-/** The team moves it; the person is told. */
-export async function moveBooking(db: Database, userId: string, tenantId: string, id: string, input: unknown): Promise<TeamBookingDetail | { outcome: "taken" }> { return todo(db, userId, tenantId, id, input); }
-
-/** The team cancels it; the person is told. */
-export async function cancelBooking(db: Database, userId: string, tenantId: string, id: string): Promise<TeamBookingDetail> { return todo(db, userId, tenantId, id); }
-
-/** An owner gives a booking of someone who left to another member. */
-export async function changeHost(db: Database, userId: string, tenantId: string, id: string, newHost: string): Promise<TeamBookingDetail | { outcome: "taken" }> { return todo(db, userId, tenantId, id, newHost); }
+async function one({ tx, tenant }: Scope, userId: string, id: string): Promise<TeamBookingDetail & { row: typeof bookings.$inferSelect }> {
+  const [found] = await tx.select({ row: bookings, hostName: users.name }).from(bookings).leftJoin(users, eq(users.id, bookings.hostUserId))
+    .where(and(eq(bookings.tenantId, tenant), eq(bookings.id, recordId(id)), ne(bookings.status, "held")));
+  if (!found) throw missing();
+  const { row } = found;
+  const [visitor] = row.userId ? await tx.select({ email: users.email }).from(users).where(eq(users.id, row.userId)) : [];
+  return { ...shown({ ...row, kind: row.kindName, hostName: found.hostName }), email: visitor?.email ?? null, phone: row.phone, note: row.note, contactId: row.contactId,
+    canChange: row.status === "booked" && row.endsAt > new Date(), needsHost: row.hostUserId === null && row.status === "booked", row };
+}
+const detail = async (scope: Scope, userId: string, id: string): Promise<TeamBookingDetail> => { const { row, ...rest } = await one(scope, userId, id); void row; return rest; };
+export async function getBooking(db: Database, userId: string, tenantId: string, id: string): Promise<TeamBookingDetail> {
+  return team(db, userId, tenantId, (scope) => detail(scope, userId, id));
+}
+export async function teamSlots(db: Database, userId: string, tenantId: string, id: string, query: unknown): Promise<PublicSlots> {
+  const input = slotsInput.omit({ kind: true }).parse(query);
+  return team(db, userId, tenantId, async (scope) => {
+    const { row } = await one(scope, userId, id);
+    if (!row.hostUserId) return { slots: [] };
+    const settings = await mine(scope, row.hostUserId);
+    const busy = (await scope.tx.select({ id: bookings.id, from: bookings.startsAt, to: bookings.busyUntil }).from(bookings)
+      .where(and(eq(bookings.tenantId, scope.tenant), eq(bookings.hostUserId, row.hostUserId), ne(bookings.status, "cancelled"), gt(bookings.endsAt, new Date()))))
+      .map((b) => ({ id: b.id, from: b.from.toISOString(), to: b.to!.toISOString(), kind: null, here: true }));
+    const days = await scope.tx.select({ from: bookingDaysOff.fromDay, to: bookingDaysOff.toDay }).from(bookingDaysOff)
+      .where(and(eq(bookingDaysOff.tenantId, scope.tenant), eq(bookingDaysOff.userId, row.hostUserId)));
+    // The team may move at short notice and past a day's usual number.
+    return { slots: freeSlots({ ...settings, daysOff: days, busy }, { id: row.kindId ?? row.id, minutes: row.minutes, breakMinutes: row.breakMinutes, noticeHours: 0, maxPerDay: 1_000 },
+      input.from, input.days, input.timeZone, Date.now(), row.id) };
+  });
+}
+async function changeBooking(db: Database, userId: string, tenantId: string, id: string, action: string, set: (row: typeof bookings.$inferSelect) => Partial<typeof bookings.$inferInsert>) {
+  try {
+    return await team(db, userId, tenantId, async (scope) => {
+      const found = await one(scope, userId, id);
+      if (!found.canChange) throw missing();
+      await scope.tx.update(bookings).set(set(found.row)).where(and(eq(bookings.tenantId, scope.tenant), eq(bookings.id, found.id)));
+      await audit(scope.tx, scope.tenant, userId, action, found.id);
+      return detail(scope, userId, id);
+    });
+  } catch (error) {
+    if (overlaps(error)) return { outcome: "taken" as const };
+    throw error;
+  }
+}
+export async function moveBooking(db: Database, userId: string, tenantId: string, id: string, raw: unknown): Promise<TeamBookingDetail | { outcome: "taken" }> {
+  const { startsAt } = moveInput.parse(raw), start = new Date(startsAt);
+  if (start <= new Date()) throw new AccessError(400, message("Errors.somethingWentWrongPleaseTryAgain"));
+  return changeBooking(db, userId, tenantId, id, "booking.move", (row) => ({ startsAt: start, endsAt: new Date(start.getTime() + row.minutes * 60_000), linkVersion: row.linkVersion + 1 }));
+}
+export async function cancelBooking(db: Database, userId: string, tenantId: string, id: string): Promise<TeamBookingDetail> {
+  return await changeBooking(db, userId, tenantId, id, "booking.cancel", () => ({ status: "cancelled" as const })) as TeamBookingDetail;
+}
+export async function changeHost(db: Database, userId: string, tenantId: string, id: string, newHost: string): Promise<TeamBookingDetail | { outcome: "taken" }> {
+  await team(db, userId, tenantId, async ({ tx, tenant, all }) => {
+    if (!all) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+    const [member] = await tx.select({ id: workspaceMembers.userId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenant), eq(workspaceMembers.userId, newHost)));
+    if (!member) throw missing();
+  });
+  return changeBooking(db, userId, tenantId, id, "booking.host", () => ({ hostUserId: newHost }));
+}
