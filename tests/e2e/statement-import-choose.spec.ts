@@ -64,7 +64,9 @@ test("statement import: change the match to another person and schedule, confirm
 
   // ---- 1440: Change match → Ana → her live EUR schedule (the ended one and the USD one are not offered) → Confirm.
   await review.getByRole("button", { name: /Unknown Synthetic Payer/ }).click();
-  await page.getByRole("dialog", { name: "Unknown Synthetic Payer" }).getByRole("button", { name: "Change match" }).click();
+  const payment = page.getByRole("dialog", { name: "Unknown Synthetic Payer" });
+  await expect(payment.getByRole("button", { name: "Confirm" })).toBeDisabled();
+  await payment.getByRole("button", { name: "Choose a person" }).click();
   const dialog = page.getByRole("dialog", { name: "Change match" });
   await expect(dialog.locator("[data-statement-schedules]")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Choose person" }).click();

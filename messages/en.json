@@ -17740,11 +17740,13 @@
         "record": "{count, plural, one {Record # gift} other {Record # gifts}}, {sum}",
         "nothingMatched": "Nothing matched yet",
         "check": "{count, plural, one {Check # line} other {Check # lines}}",
-        "recordUnmatched": "Record without a person",
         "discardAll": "Discard all",
         "discardTitle": "{count, plural, one {Discard # payment?} other {Discard # payments?}}",
         "discardDescription": "Nothing was recorded for these. You can upload the statement again.",
-        "keep": "Keep them"
+        "keep": "Keep them",
+        "choosePerson": "Choose a person",
+        "bankTransfer": "Bank transfer",
+        "start": "Add your bank statement"
       }
     },
     "settings": {

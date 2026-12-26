@@ -19,6 +19,7 @@ import { builderMainButton } from "@/components/builder/builder-phone";
 import { fullScreen } from "@/components/builder/full-screen";
 import { ScreenBar, ScreenDock } from "@/components/builder/screen-bar";
 import { CountTiles, screenCard, ScreenColumns, screenRow, SetupRow, type CountTile } from "@/components/builder/screen-parts";
+import { EmptyState } from "@/components/empty-state";
 import { DropZone } from "@/components/forms/kit-drop-zone";
 import { focusSheet, PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { QuickSheet } from "@/components/quick-create/quick-form";
@@ -67,6 +68,8 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
   const [page, setPage] = useState(initial), [changing, setChanging] = useState<StatementRow | null>(null), [chosen, setChosen] = useState<StatementRow | null>(null);
   const [sheet, setSheet] = useState<"file" | "columns" | "menu" | null>(null), [discarding, setDiscarding] = useState(false), [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  /** Gifts recorded here since the last upload, counted beside those the upload found already recorded. */
+  const [recorded, setRecorded] = useState(0);
   const mapping = statementMappingFrom(columns, formats);
 
   const reload = useCallback(async () => {
@@ -100,6 +103,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     setBusy(false);
     if (!answer.ok) { setError(answer.error); return; }
     setImported({ ...(answer.data as Result), fileName: upload.file.name, lines: upload.lines });
+    setRecorded(0);
     setSheet(null);
     await reload();
   }
@@ -110,6 +114,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     const answer = await request<{ confirmed?: unknown[]; removed?: number }>(`${endpoint}/review`, { method: "POST", body });
     setBusy(false);
     if (!answer.ok) { setError(answer.error); await reload(); return; }
+    if (action === "confirm") setRecorded((count) => count + (answer.data.confirmed?.length ?? 0));
     setNotice(action === "confirm" ? t("import.confirmedCount", { count: answer.data.confirmed?.length ?? 0 }) : t("import.discardedCount", { count: answer.data.removed ?? 0 }));
     await reload();
     router.refresh();
@@ -120,6 +125,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     const answer = await request<{ confirmed?: unknown[] }>(`${endpoint}/review`, { method: "POST", body: { action: "confirm", rows: [{ id: row.id, match: choice }] } });
     if (!answer.ok) return answer.error;
     setChanging(null);
+    setRecorded((count) => count + (answer.data.confirmed?.length ?? 0));
     setNotice(t("import.confirmedCount", { count: answer.data.confirmed?.length ?? 0 }));
     await reload();
     router.refresh();
@@ -135,8 +141,9 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
   const sums = [...Map.groupBy(matched, (row) => row.currency)].map(([currency, rows]) => formatCents(rows.reduce((total, row) => total + BigInt(row.amountCents), 0n).toString(), currency, locale));
   const counts: CountTile[] = [
     { key: "new", label: s("new"), value: format.number(page.total) },
-    // Only an upload says what it left out, so these show after one.
-    ...(imported ? [{ key: "recorded", label: s("recorded"), value: format.number(imported.duplicates) }, { key: "out", label: s("goingOut"), value: format.number(imported.dropped) }] : []),
+    // Only an upload says what it left out; what was just recorded counts with it.
+    ...(imported || recorded ? [{ key: "recorded", label: s("recorded"), value: format.number((imported?.duplicates ?? 0) + recorded) }] : []),
+    ...(imported ? [{ key: "out", label: s("goingOut"), value: format.number(imported.dropped) }] : []),
   ];
   const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { day: "numeric", month: "short" });
   const mapped = columns.filter(Boolean).length;
@@ -156,8 +163,9 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
       </ul>
     </>}>
       {notice && <p role="status" className="text-sm text-muted-foreground" data-statement-notice="">{notice}</p>}
-      {(page.total > 0 || imported) && <CountTiles items={counts} />}
-      {!page.rows.length ? <p className={cn(screenCard, "px-4 py-6 text-center text-sm text-muted-foreground")}>{t("import.nothing")}</p>
+      {(page.total > 0 || imported || recorded > 0) && <CountTiles items={counts} />}
+      {!page.rows.length && !upload && !recorded ? <EmptyState illustration="emptyGiving" title={s("start")} />
+        : !page.rows.length ? <p className={cn(screenCard, "px-4 py-6 text-center text-sm text-muted-foreground")}>{t("import.nothing")}</p>
         : <ul className={cn(screenCard, "px-4")} aria-label={t("import.reviewLabel")} data-statement-rows="">{rows.map((row) => <li key={row.id} className={screenRow}>
           <button type="button" data-statement-row={row.id} onClick={() => setChosen(row)} className="flex min-h-[62px] w-full items-center gap-3 py-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <UserAvatar name={name(row)} colored className="size-[38px]" />
@@ -204,11 +212,13 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     </PhoneSheet>
     <PhoneSheet open={chosen !== null} onOpenChange={(open) => { if (!open) setChosen(null); }}>
       {chosen && <PhoneSheetContent fit data-accent-action="" onOpenAutoFocus={focusSheet} title={name(chosen)} closeLabel={s("close")} data-statement-payment="">
-        <p className="text-center text-sm text-muted-foreground">{[formatCents(chosen.amountCents, chosen.currency, locale), s("bankLine", { date: day(chosen.giftDate) }), chosen.reference].filter(Boolean).join(" · ")}</p>
+        <p className="text-center text-sm text-muted-foreground">{[formatCents(chosen.amountCents, chosen.currency, locale), day(chosen.giftDate), chosen.reference ?? s("bankTransfer")].join(" · ")}</p>
         <p className="mb-2 text-center text-sm font-medium">{chosen.suggestion.kind === "new_gift" ? t("import.matches.new_gift") : t(`import.matches.${chosen.suggestion.kind}`, { name: chosen.suggestion.name ?? t("import.unnamed") })}</p>
         <div className="flex flex-col">
-          <button type="button" className={phoneSheetOption} disabled={busy} onClick={() => { const row = chosen; setChosen(null); void review([row], "confirm"); }}><Check aria-hidden="true" />{known(chosen) ? t("import.confirm") : s("recordUnmatched")}</button>
-          <button type="button" className={phoneSheetOption} data-statement-change="" onClick={() => { setChanging(chosen); setChosen(null); }}><UserRoundPen aria-hidden="true" />{t("import.change")}</button>
+          {/* A payment nobody is matched to starts with choosing who gave it; it cannot be confirmed before that. */}
+          {!known(chosen) && <button type="button" className={phoneSheetOption} data-statement-change="" onClick={() => { setChanging(chosen); setChosen(null); }}><UserRoundPen aria-hidden="true" />{s("choosePerson")}</button>}
+          <button type="button" className={cn(phoneSheetOption, "disabled:opacity-40")} disabled={busy || !known(chosen)} onClick={() => { const row = chosen; setChosen(null); void review([row], "confirm"); }}><Check aria-hidden="true" />{t("import.confirm")}</button>
+          {known(chosen) && <button type="button" className={phoneSheetOption} data-statement-change="" onClick={() => { setChanging(chosen); setChosen(null); }}><UserRoundPen aria-hidden="true" />{t("import.change")}</button>}
           <button type="button" className={cn(phoneSheetOption, "text-destructive")} disabled={busy} onClick={() => { const row = chosen; setChosen(null); void review([row], "reject"); }}><Trash2 aria-hidden="true" />{t("import.discard")}</button>
         </div>
       </PhoneSheetContent>}

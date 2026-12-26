@@ -330,6 +330,7 @@ test("recurring gifts: add, not recorded yet, settle by recording, the bell; sta
   // The one button records what is matched; the other payment stays.
   await page.getByRole("button", { name: /^Record 1 gift, / }).filter({ visible: true }).click();
   await expect(page.locator("[data-statement-notice]")).toHaveText("1 gift recorded");
+  await expect(counts).toContainText("1Recorded");
   await review.getByRole("button", { name: /Unknown Synthetic Payer/ }).click();
   await page.getByRole("dialog", { name: "Unknown Synthetic Payer" }).getByRole("button", { name: "Discard" }).click();
   await expect(page.locator("[data-statement-notice]")).toHaveText("1 payment discarded");
