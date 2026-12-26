@@ -1,4 +1,5 @@
 import { message } from "../i18n/messages";
+import { onlyForItsPage } from "../lib/page-person";
 import { randomUUID } from "node:crypto";
 import { getCurrentAuthEndpointContext } from "@better-auth/core/context";
 import { findInvalidTrustedProxies, getIPFromHeader } from "@better-auth/core/utils/ip";
@@ -125,8 +126,12 @@ export function makeAuth(db: Database, config: {
     // Avoid logging provider responses, email addresses, codes, URLs, or database errors.
     logger: { disabled: false, log: (level) => { if (level === "error" || level === "warn") console.error(`auth_${level}`); } },
   });
+  // Every API route reads the session here, so one rule covers them all (lib/page-person).
+  const getSession = (async (input: Parameters<typeof auth.api.getSession>[0]) =>
+    onlyForItsPage(await auth.api.getSession(input) as { user: { id: string } } | null, new Headers(input?.headers))) as typeof auth.api.getSession;
   return {
     ...auth,
+    api: { ...auth.api, getSession },
     // What the Settings email change needs from this auth instance: the keyed hash for its confirmation code and the configured mail route.
     emailChange: {
       hash: (email: string, code: string) => authOtpHash(otpKey, email, code),
