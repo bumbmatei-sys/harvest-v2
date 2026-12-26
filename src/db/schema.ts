@@ -6743,3 +6743,8 @@ export const legalAcceptances = pgTable("legal_acceptances", {
   acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.document, t.version] }),
   check("legal_acceptance_document", sql`${t.document} in ('terms','privacy','guidelines')`)]);
+
+/** Who may make an account while sign-up is by invitation (scripts/signup-list.ts). No grant for the app or worker: signup_allowed() answers yes or no. */
+export const signupAllowlist = pgTable("signup_allowlist", {
+  email: text("email").primaryKey(), addedBy: text("added_by").notNull(), addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("signup_allowlist_email", sql`${t.email} = lower(btrim(${t.email})) and length(${t.email}) between 3 and 320`)]);

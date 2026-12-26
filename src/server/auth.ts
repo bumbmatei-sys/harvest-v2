@@ -8,6 +8,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { emailOTP } from "better-auth/plugins";
 import { legalPagesEnabled } from "../lib/legal-mode";
+import { likeSending, maySignUp } from "./signup-gate";
 import { agreeToLegal } from "./legal";
 import { z } from "zod";
 import { sql, eq } from "drizzle-orm";
@@ -101,6 +102,8 @@ export function makeAuth(db: Database, config: {
       async sendVerificationOTP({ email, otp, type }) {
         if (type !== "sign-in") throw new APIError("BAD_REQUEST", { message: message("Errors.onlySignInCodesAreSupported") });
         await otpBehavior.deliver({ email, type }, async () => {
+          // Sign-up by invitation: an address without an account or invitation gets no mail, and the same answer as any other.
+          if (!(await maySignUp(db, email.toLowerCase()))) return likeSending();
           const [user] = await db.select({ locale: users.locale }).from(users).where(eq(users.email, email)).limit(1);
           const context = getCurrentAuthEndpointContext();
           const locale = resolveLocale(user?.locale, context.getCookie?.("locale"), context.headers?.get("accept-language"));
@@ -111,7 +114,10 @@ export function makeAuth(db: Database, config: {
       },
     })],
     // A new account agreed to the texts the sign-in page links to ("By continuing…"), while those pages are on.
-    databaseHooks: { user: { create: { after: async (user) => {
+    databaseHooks: { user: { create: { before: async (user) => {
+      // The account itself is refused too, whatever route or guessed code led here.
+      if (!(await maySignUp(db, user.email.toLowerCase()))) throw new APIError("FORBIDDEN", { message: message("Errors.harvestIsByInvitationForNow") });
+    }, after: async (user) => {
       if (legalPagesEnabled()) await agreeToLegal(db, user.id);
     } } }, session: { create: { after: async (session) => {
       await withUser(db, session.userId, (tx) => tx.insert(auditLogs).values({ actorId: session.userId, action: "auth.sign_in", targetId: session.id, metadata: otpBehavior.auditMetadata() }));
