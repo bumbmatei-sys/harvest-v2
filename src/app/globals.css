@@ -103,14 +103,15 @@
    The h1 stays for screen readers (visually hidden) on every page. Section list pages ("list") keep the count line (`data-phone-count`) and the
    page's round actions (More, add), ordered by the phone list header block below. On both, the
    descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden, except an element marked `data-phone-keep` (a consent or
-   privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced. */
+   privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced.
+   The newsletter editor's canvas is left alone: the headings in it are the email's own words. */
 @media (max-width: 1023.98px) {
-  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep]) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep], [data-email-canvas] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-email-canvas] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   /* The count line, under the filter pills: 14px, the prototype's count-line colour. */
   [data-phone-shell="list"] [data-shell-content] [data-phone-count] { margin-top: 0; font-size: 0.875rem; line-height: 1.25rem; }
-  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *),
-  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
+  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *, [data-email-canvas] *),
+  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *, [data-email-canvas] *) { display: none; }
 }
 /* Phone list header (founder rule, 5 Dec 2026; `PhoneListHead` in src/components/phone-nav/phone-list-head.tsx), section list pages below lg only:
    the search with the round add and More buttons on its right, then the filter pills (with the round filter button at their end), then the

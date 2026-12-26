@@ -10,7 +10,7 @@ export const button = definePart(z.object({ ...base, type: z.literal("button"), 
   summary: (block) => block.label,
   links: (block) => [{ label: block.label, url: block.url }],
   render(block, kit) {
-    const btn = kit.button(block.label, block.url, "center", true);
+    const btn = kit.button(block.label, block.url, "label", "center", true);
     return btn.html ? { html: kit.fullRow(`<div style="margin:${kit.afterCard() ? 6 : 20}px 0 4px">${btn.html}</div>`), text: btn.text } : empty;
   },
 });

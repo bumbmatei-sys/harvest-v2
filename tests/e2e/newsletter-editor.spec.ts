@@ -75,19 +75,22 @@ test("typing during a slow save is kept, and a deleted part comes back with Undo
     await route.continue();
   });
   await page.goto(url);
+  // A tap before the page is ready chooses nothing.
+  await expect(page.locator("[data-hydrated=true]")).toBeAttached();
   const heading = part(page, "hero").getByRole("textbox", { name: "Heading" });
+  await part(page, "hero").click({ position: { x: 2, y: 2 } });
   const saving = page.waitForRequest((r) => r.method() === "PATCH" && r.url().includes("/newsletter/campaigns/"));
   await heading.fill("First words");
   await saving;
   await heading.fill("First words, then more");
-  await expect(heading).toHaveValue("First words, then more");
+  await expect(heading).toHaveText("First words, then more");
   await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("First words, then more");
   slow = false;
   await saved(page);
-  await expect(heading).toHaveValue("First words, then more");
+  await expect(heading).toHaveText("First words, then more");
 
   await part(page, "verse").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Delete Verse" }).click();
+  await page.getByRole("button", { name: "Delete Bible verse" }).click();
   await expect(part(page, "verse")).toHaveCount(0);
   await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
   await expect(part(page, "verse")).toHaveCount(1);
@@ -102,6 +105,8 @@ test("on a phone: tall buttons, tools above the part, a merge tag that goes as o
   await page.goto(url);
   await saved(page);
   for (const selector of ["[data-add-open]", "[data-next]"]) expect((await page.locator(selector).boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  // The email's own headings are drawn on a phone: the app hides page titles, not these.
+  expect((await part(page, "hero").locator("h1").boundingBox())!.height).toBeGreaterThan(20);
 
   // The tools stand above the chosen text, never on it, and close while a pop-up is open.
   await part(page, "text").click({ position: { x: 4, y: 4 } });
@@ -205,7 +210,7 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
   await page.getByRole("button", { name: /^Text$/ }).click();
   await expect(page.locator('[data-email-canvas] li[data-chosen] [contenteditable=true]')).toBeFocused();
 
-  await page.getByRole("button", { name: /^Event$/ }).click();
+  await page.getByRole("button", { name: /^Events$/ }).click();
   await page.locator("[data-event-choice]").filter({ hasText: "Harvest supper" }).click();
   const expected = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Bucharest" }).format(starts);
   await expect.poll(async () => (await stored()).content.blocks.flatMap((block) => block.type === "events" ? block.items.map((item) => item.detail) : []), { timeout: 30_000 }).toContain(expected);
@@ -215,7 +220,7 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
 
   // The heading without a picture: the editor's panel has the sent email's colour.
   await page.goto(url);
-  const colour = await page.locator("[data-hero-panel]").first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  const colour = await page.locator("[data-email-canvas] .em-hero").first().evaluate((node) => getComputedStyle(node).backgroundColor);
   await page.getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: /^See it as/ }).click();
   const sentHero = page.frameLocator('[data-editor-drawer=reader] iframe').locator(".em-hero").first();
@@ -230,7 +235,7 @@ test("an events list that cannot be read says so, with Try again", async ({ page
   await page.route("**/events?*", (route) => fail ? route.fulfill({ status: 500, contentType: "application/json", body: "{\"error\":\"no\"}" }) : route.continue());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(url);
-  await page.getByRole("button", { name: /^Event$/ }).click();
+  await page.getByRole("button", { name: /^Events$/ }).click();
   await expect(page.locator("[data-load-failed]")).toBeVisible();
   fail = false;
   await page.locator("[data-load-failed]").getByRole("button", { name: "Try again" }).click();
@@ -261,7 +266,7 @@ test("on a phone, Back closes the drawer on top and never leaves the editor", as
   await page.locator('[data-editor-row="mail"]').click();
   await page.locator("[data-sender-setup]").click(); await back("sender", "mail"); await back("mail");
   await page.locator("[data-add-open]").click(); await back("add");
-  for (const view of ["event", "article", "more"]) {
+  for (const view of ["events", "articles"]) {
     await page.locator("[data-add-open]").click();
     await page.locator(`[data-add=${view}]`).click();
     await page.goBack();
@@ -277,7 +282,7 @@ test("on a phone, Back closes the drawer on top and never leaves the editor", as
   await more(/^Templates/); await back("templates");
   await page.locator("[data-add-cover]").click(); await back("cover");
   await part(page, "verse").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Verse: all options" }).click(); await back("part");
+  await page.getByRole("button", { name: "Edit Bible verse" }).click(); await back("part");
   await page.locator("[data-next]").click(); await back("send");
   for (const [row, name] of [["send-when", "when"], ["send-audience", "audience"], ["send-reader", "reader"]] as const) {
     await page.locator("[data-next]").click();
@@ -388,4 +393,130 @@ test("pictures: the editor, a chosen text, Add, Next and a new empty newsletter"
   if (await blank.count()) await blank.click();
   await expect(page.locator("[data-email-canvas]")).toBeVisible();
   for (const [width, height] of [[390, 844], [1440, 900]] as const) await shots("newsletter-new", width, height);
+});
+
+const tags = "{{firstName}} {{ministryName}}";
+/** Every kind of part that has words typed on the canvas, each word field carrying both merge tags. */
+const tagged = [
+  { id: "t-head", type: "header", title: `Head ${tags}`, showLogo: true, align: "left" },
+  { id: "t-hero", type: "hero", imageUrl: "", alt: "", art: "wheat", kicker: `K ${tags}`, heading: `H ${tags}`, text: `T ${tags}`, buttonLabel: `B ${tags}`, buttonUrl: "https://example.org/a" },
+  { id: "t-sign", type: "signoff", name: `N ${tags}`, role: `R ${tags}`, imageUrl: "", alt: "" },
+  { id: "t-title", type: "title", text: `Ti ${tags}` },
+  { id: "t-rows", type: "events", items: [{ front: "date", day: "Sun 27", title: `Supper ${tags}`, detail: `D ${tags}`, url: "https://example.org/b" }] },
+  { id: "t-list", type: "prayer", items: [{ front: "none", title: `P ${tags}` }] },
+  { id: "t-verse", type: "verse", text: `V ${tags}`, reference: `Ref ${tags}`, imageUrl: "", alt: "", art: "verse" },
+  { id: "t-quote", type: "quote", text: `Q ${tags}`, cite: `C ${tags}`, role: `Ro ${tags}` },
+  { id: "t-give", type: "giving", heading: `G ${tags}`, text: `Gt ${tags}`, buttonLabel: `Gb ${tags}`, buttonUrl: "https://example.org/c" },
+  { id: "t-button", type: "button", label: `Bl ${tags}`, url: "https://example.org/d" },
+  { id: "t-video", type: "video", thumbnailUrl: "", alt: "", videoUrl: "https://example.org/e", caption: `Cap ${tags}` },
+  { id: "t-event", type: "event", title: `E ${tags}`, date: "Sun 27", time: "10", location: "Hall", buttonLabel: `Eb ${tags}`, buttonUrl: "https://example.org/f" },
+  { id: "t-side", type: "imageText", imageUrl: "", alt: "", heading: `Ih ${tags}`, text: `It ${tags}`, side: "left" },
+  { id: "t-foot", type: "footer", note: `F ${tags}` },
+] as const;
+
+/** A draft holding exactly these parts. */
+async function withBlocks(page: Page, blocks: readonly object[]) {
+  const made = await draft(page);
+  const api = made.url.replace("/workspaces/", "/api/workspaces/");
+  const now = (await (await page.request.get(api)).json()) as { name: string; subject: string; version: number; content: EmailDocument };
+  const patched = await page.request.patch(api, { headers: { origin }, data: { name: now.name, subject: now.subject, preheader: null, selection: { listIds: [], segmentIds: [] }, content: { ...now.content, blocks }, version: now.version } });
+  expect(patched.status(), await patched.text()).toBeLessThan(300);
+  await page.goto(made.url);
+  await expect(page.locator("[data-hydrated=true]")).toBeAttached();
+  return made;
+}
+
+test("typing on the canvas never turns a merge tag into a name, on any part, even when the first tap takes the focus", async ({ page }) => {
+  test.setTimeout(400_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const { stored } = await withBlocks(page, tagged);
+  for (const block of tagged) {
+    const li = page.locator(`[data-email-canvas] li[data-block="${block.id}"]`);
+    // The first tap goes to what takes the focus: a button or a linked title, when the part has one.
+    const link = li.locator("a[data-edit], a:has([data-edit]), [data-edit] a, p[data-edit] a").first();
+    if (await link.count()) await link.click(); else await li.locator("[data-edit]").first().click();
+    const fields = await li.locator("[data-edit]").evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.edit!));
+    expect(fields.length, block.id).toBeGreaterThan(0);
+    for (const field of fields) {
+      await li.locator(`[data-edit="${field}"]`).first().click();
+      await page.keyboard.press("End");
+      await page.keyboard.type("z");
+    }
+    // Every field of this part took what was typed, wherever in it the cursor stood.
+    await expect.poll(async () => {
+      const now = (await stored()).content.blocks.find((one) => one.id === block.id) as unknown as Record<string, unknown>;
+      return fields.filter((field) => { const [name, index, key] = field.split("."); const value = index === undefined ? now[name!] : (now.items as Record<string, string>[])[Number(index)]![key!]; return !String(value).includes("z"); });
+    }, { timeout: 30_000, message: block.id }).toEqual([]);
+  }
+  await saved(page);
+  const after = (await stored()).content;
+  const text = JSON.stringify(after);
+  expect(text).not.toContain("Ana");
+  expect(text).not.toContain("Grace Community Church");
+  expect(text).not.toContain("[First name]");
+  for (const tag of ["{{firstName}}", "{{ministryName}}"]) expect(text.split(tag).length).toBe(JSON.stringify(tagged).split(tag).length);
+  expect(errors).toEqual([]);
+});
+
+test("Undo, by button and by keys, leaves the canvas with the words that are sent", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { stored } = await withBlocks(page, [{ id: "u-title", type: "title", text: "Coming up" }]);
+  const words = page.locator('[data-block="u-title"] [data-edit="text"]');
+  const text = async () => ((await stored()).content.blocks[0] as { text: string }).text;
+  const same = async () => { await expect.poll(async () => (await words.innerText()) === (await text()), { timeout: 30_000 }).toBe(true); await saved(page); };
+  // The first tap chooses the part, the next puts the cursor in its words.
+  await words.click(); await words.click(); await page.keyboard.press("End"); await page.keyboard.type(" soon");
+  await expect.poll(text, { timeout: 30_000 }).toBe("Coming up soon");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(text, { timeout: 30_000 }).toBe("Coming up");
+  await same();
+  await words.click(); await page.keyboard.press("End"); await page.keyboard.type(" now");
+  await expect.poll(text, { timeout: 30_000 }).toBe("Coming up now");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(text, { timeout: 30_000 }).not.toBe("Coming up now");
+  await same();
+});
+
+test("a text is held to its limit while typing and pasting, so saving never stops", async ({ page, context }) => {
+  test.setTimeout(300_000);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { stored } = await withBlocks(page, [{ id: "l-title", type: "title", text: "A" }, { id: "l-button", type: "button", label: "Go", url: "https://example.org" }]);
+  const title = page.locator('[data-block="l-title"] [data-edit="text"]');
+  await title.click(); await title.click(); await page.keyboard.press("End");
+  await page.evaluate(() => navigator.clipboard.writeText("x".repeat(300)));
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect.poll(async () => ((await stored()).content.blocks[0] as { text: string }).text.length, { timeout: 30_000 }).toBe(100);
+  await saved(page);
+  await expect(title).toHaveText("A" + "x".repeat(99));
+  const label = page.locator('[data-block="l-button"] [data-edit="label"]');
+  await label.click(); await label.click(); await page.keyboard.press("End"); await page.keyboard.type("y".repeat(70));
+  await expect.poll(async () => ((await stored()).content.blocks[1] as { label: string }).label.length, { timeout: 30_000 }).toBe(60);
+  await saved(page);
+});
+
+test("a blank at the start or end of a button's words leaves the cursor where it is, and a full text refuses the new letter", async ({ page }) => {
+  test.setTimeout(300_000);
+  const full = "a".repeat(58) + "bc";
+  const { stored } = await withBlocks(page, [{ id: "b-blank", type: "button", label: "Go", url: "https://example.org" }, { id: "b-full", type: "button", label: full, url: "https://example.org" }, { id: "b-stored", type: "hero", imageUrl: "", alt: "", art: "wheat", kicker: "", heading: "Stay", text: "", buttonLabel: "Come ", buttonUrl: "https://example.org" }]);
+  const words = async (at: number) => ((await stored()).content.blocks[at] as { label: string }).label;
+  // Words stored with a blank are drawn without it. Typing in another text of the same part must not count that as a change and redraw.
+  const kept = page.locator('[data-block="b-stored"] [data-edit="heading"]');
+  await kept.click(); await kept.click();
+  await page.keyboard.press("Home"); await page.keyboard.type("abc", { delay: 400 });
+  await expect.poll(async () => ((await stored()).content.blocks[2] as { heading: string }).heading, { timeout: 30_000 }).toBe("abcStay");
+  const label = page.locator('[data-block="b-blank"] [data-edit="label"]');
+  await label.click(); await label.click();
+  await page.keyboard.press("End"); await page.keyboard.type(" on", { delay: 400 });
+  await expect.poll(() => words(0), { timeout: 30_000 }).toBe("Go on");
+  await page.keyboard.press("Home"); await page.keyboard.type(" we ", { delay: 400 });
+  await expect.poll(() => words(0), { timeout: 30_000 }).toBe(" we Go on");
+  const second = page.locator('[data-block="b-full"] [data-edit="label"]');
+  await second.click(); await second.click();
+  await page.keyboard.press("Home"); await page.keyboard.press("ArrowRight"); await page.keyboard.type("zz", { delay: 400 });
+  await expect(second).toHaveText(full);
+  // The cursor stayed after the first letter: what is taken out there is that letter.
+  await page.keyboard.press("Backspace");
+  await expect.poll(() => words(1), { timeout: 30_000 }).toBe(full.slice(1));
+  await saved(page);
 });
