@@ -25,7 +25,7 @@ function RowGlyph({ icon }: { icon: RowIcon }) {
   return <Glyph aria-hidden="true" className="size-5" />;
 }
 const merge = ["{{firstName}}", "{{ministryName}}"];
-type ListRow = string | { name?: string; role?: string; number?: string; meaning?: string; front?: string; day?: string; icon?: RowIcon; color?: RowColor; art?: ArtId; imageUrl?: string; title?: string; detail?: string };
+type ListRow = string | { name?: string; role?: string; number?: string; meaning?: string; front?: string; day?: string; icon?: RowIcon; color?: RowColor; art?: ArtId; imageUrl?: string; title?: string; detail?: string; passage?: string };
 /** What stands in front of a row, as the email draws it. */
 function RowFront({ item }: { item: ListRow }) {
   if (typeof item === "string") return null;
@@ -154,7 +154,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       {items.length < rows.max && <Button type="button" variant="outline" className="min-h-11" onClick={() => onChange({ items: [...items, rows.empty] })}><Plus aria-hidden="true" />{t("addRow")}</Button>}</div>}
     {rows && !pictureRows && <RowList tenantId={tenantId} items={items as ListRow[]} max={rows.max} empty={rows.empty as ListRow} events={block.type === "events" || block.type === "facts"}
       onItems={(next) => onChange({ items: next })} front={(item) => <RowFront item={item} />}
-      words={(item) => typeof item === "string" ? { title: read(item), detail: "" } : { title: read(item.title ?? item.name ?? item.number ?? ""), detail: read(item.detail ?? item.role ?? item.meaning ?? "") }} onOpenRow={onRowOpen}
+      words={(item) => typeof item === "string" ? { title: read(item), detail: "" } : { title: read(item.title ?? item.name ?? item.number ?? item.passage ?? ""), detail: read(item.detail ?? item.role ?? item.meaning ?? item.day ?? "") }} onOpenRow={onRowOpen}
       editor={(item, index) => <div className="space-y-3">{rows.fields.map((f) => rowField(item, index, f))}</div>} />}
     {block.type === "text" && <RichTextEditor label={t("richText")} value={block.doc} onChange={(doc) => onChange({ doc }, `${block.id}-doc`)} />}
     {block.type === "social" && <div className="space-y-3">{block.links.map((link, index) => {

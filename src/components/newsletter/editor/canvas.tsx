@@ -39,7 +39,7 @@ export function fieldPatch(block: EmailBlock, field: string, value: string): Rec
   const items = (block as unknown as { items: Record<string, unknown>[] }).items;
   return { items: items.map((item, i) => i === Number(index) ? { ...item, [key!]: value } : item) };
 }
-const fieldNames: Record<string, string> = { heading: "heading", text: "text", kicker: "kicker", buttonLabel: "buttonLabel", label: "label", title: "title", detail: "detail", cite: "cite", role: "role", name: "name", reference: "reference", note: "note" };
+const fieldNames: Record<string, string> = { heading: "heading", text: "text", kicker: "kicker", buttonLabel: "buttonLabel", label: "label", title: "title", detail: "detail", cite: "cite", role: "role", name: "name", reference: "reference", note: "note", line: "line", passage: "passage" };
 /** The blocks with a picture of their own that a tap changes. */
 const pictured: ReadonlySet<EmailBlock["type"]> = new Set(["hero", "verse", "image", "video", "signoff", "imageText"]);
 

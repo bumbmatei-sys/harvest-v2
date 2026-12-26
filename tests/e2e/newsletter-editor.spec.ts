@@ -416,6 +416,9 @@ const tagged = [
   { id: "t-steps", type: "steps", heading: `St ${tags}`, items: [{ title: `S ${tags}`, detail: `Sd ${tags}`, state: "now" }] },
   { id: "t-notice", type: "notice", icon: "clock", title: `No ${tags}`, text: `Not ${tags}` },
   { id: "t-team", type: "team", heading: `Te ${tags}`, items: [{ name: `Tn ${tags}`, role: `Tr ${tags}` }] },
+  { id: "t-course", type: "course", kicker: `Ck ${tags}`, title: `Cs ${tags}`, line: `Cl ${tags}`, buttonLabel: `Cb ${tags}`, url: "https://example.org/h", imageUrl: "", alt: "", art: "hills" },
+  { id: "t-ebook", type: "ebook", kicker: `Ek ${tags}`, title: `Et ${tags}`, line: `El ${tags}`, buttonLabel: "Read it", url: "https://example.org/i", imageUrl: "", alt: "", art: "growth" },
+  { id: "t-read", type: "readings", heading: `Rd ${tags}`, items: [{ day: "M", passage: `Rp ${tags}` }], buttonLabel: "Open", url: "https://example.org/j" },
   { id: "t-foot", type: "footer", note: `F ${tags}` },
 ] as const;
 
@@ -523,5 +526,25 @@ test("a blank at the start or end of a button's words leaves the cursor where it
   // The cursor stayed after the first letter: what is taken out there is that letter.
   await page.keyboard.press("Backspace");
   await expect.poll(() => words(1), { timeout: 30_000 }).toBe(full.slice(1));
+  await saved(page);
+});
+
+test("Add offers only what an outsider can open of the ministry's courses, communities and reading plans, and copies it into the email", async ({ page }) => {
+  test.setTimeout(300_000);
+  const item = (title: string, publicationVisibility: string) => ({ id: randomUUID(), slug: title.toLowerCase().replace(/ /g, "-"), title, summary: `About ${title}`, coverFileId: null, publicationVisibility });
+  await page.route("**/api/workspaces/*/catalog?kind=course", (route) => route.fulfill({ json: { items: [item("Open course", "public"), item("Members course", "community"), item("Draft course", "draft")] } }));
+  await page.route("**/api/workspaces/*/reading-plans", (route) => route.fulfill({ json: { plans: [{ id: randomUUID(), published: { title: "A week of psalms", days: [{ passages: [{ book: "PSA", chapter: 23 }] }] } }, { id: randomUUID(), published: null }] } }));
+  const { stored } = await withBlocks(page, [{ id: "p-title", type: "title", text: "News" }]);
+  const add = async (kind: string) => { await page.locator(`[data-add="${kind}"]`).click(); return page.locator(`[data-add-picks="${kind}"] [data-pick]`); };
+  const courses = await add("course");
+  await expect(courses).toHaveText(["Open course"]);
+  await courses.first().click();
+  await expect.poll(async () => (await stored()).content.blocks.at(-1), { timeout: 30_000 }).toMatchObject({ type: "course", title: "Open course", line: "About Open course", kicker: "Course", buttonLabel: "Start the course" });
+  await expect(page.locator('[data-email-canvas] li[data-block-type="course"]')).toContainText("Start the course");
+  await page.goto(page.url());
+  const plans = await add("readings");
+  await expect(plans).toHaveText(["A week of psalms"]);
+  await plans.first().click();
+  await expect.poll(async () => (await stored()).content.blocks.at(-1), { timeout: 30_000 }).toMatchObject({ type: "readings", items: [{ day: "1", passage: "Psalms 23" }] });
   await saved(page);
 });

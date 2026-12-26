@@ -411,3 +411,27 @@ describe("the blocks written by hand", () => {
     expect(render(empty).html).not.toContain('class="em-card"');
   });
 });
+
+describe("the blocks picked from the ministry's own", () => {
+  const offer = (type: "course" | "ebook" | "community", title: string) => ({ id: `b-${type}`, type, kicker: `Kind ${type}`, title, line: `About ${type}`, buttonLabel: `Open ${type}`, url: `https://example.org/${type}`, imageUrl: "", alt: "", art: "hills" });
+  const made = [offer("course", "First steps in prayer"), offer("ebook", "Forty days of light"), offer("community", "Young adults"),
+    { id: "b-read", type: "readings", heading: "Read with us", items: [{ day: "M", passage: "Psalm 23" }, { day: "T", passage: "" }], buttonLabel: "Open the plan", url: "https://example.org/plan" }] as EmailDocument["blocks"];
+
+  it("puts every word and address in both the page and the plain text", () => {
+    const { html, text } = render(made);
+    for (const word of ["Kind course", "First steps in prayer", "About course", "Forty days of light", "Young adults", "Read with us", "Psalm 23", "https://example.org/course", "https://example.org/ebook", "https://example.org/community", "https://example.org/plan"]) {
+      expect(html).toContain(word);
+      expect(text).toContain(word);
+    }
+    expect(emailDocumentSchema.safeParse(doc(made)).success).toBe(true);
+  });
+
+  it("sends nothing for one nobody filled in, and no link without a secure address", () => {
+    const empty = (["course", "ebook", "community", "readings"] as const).map((type, index) => newBlock(type, {}, `b-none${index}`));
+    expect(render(empty).html).not.toContain('class="em-card"');
+    const { html, text } = render([{ ...made[1]!, url: "" } as EmailDocument["blocks"][number]]);
+    expect(text).toContain("Forty days of light");
+    expect(html).not.toContain("Open ebook");
+    expect(text).not.toContain("Open ebook");
+  });
+});
