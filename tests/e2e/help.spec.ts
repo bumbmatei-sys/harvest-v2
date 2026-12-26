@@ -187,11 +187,10 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await look(page, "staff-issues");
   await page.setViewportSize({ width: 390, height: 844 });
   await look(page, "staff-issues");
-  await page.getByRole("button", { name: "Open the menu" }).click();
-  await expect(page.getByRole("link", { name: "Problems and ideas" })).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("link", { name: /Problems and ideas/ })).toBeVisible({ timeout: 180_000 });
   await look(page, "staff-menu");
   // The other staff pages stand beside the same menu, as they were.
-  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/platform/communities");
   await expect(page.getByRole("navigation", { name: "Harvest team pages" }).getByRole("link", { name: "Reports", exact: true })).toHaveAttribute("aria-current", "page", { timeout: 180_000 });

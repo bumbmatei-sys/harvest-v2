@@ -2605,6 +2605,13 @@
       "when": 1798266523506,
       "tag": "0438_harvest_team_help",
       "breakpoints": true
+    },
+    {
+      "idx": 439,
+      "version": "7",
+      "when": 1798266524506,
+      "tag": "0439_harvest_team_screens",
+      "breakpoints": true
     }
   ]
 }

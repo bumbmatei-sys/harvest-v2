@@ -13,7 +13,7 @@ export function StaffPageFrame({ title, skip, role, openBadge, openMarker, child
   const badges = <span className="flex flex-wrap items-center gap-2">
     {openBadge && <Badge {...openMarker}>{openBadge}</Badge>}
     <Badge variant="outline">{role}</Badge></span>;
-  if (useContext(StaffShellContext)) return <div className="space-y-5"><div className="flex min-h-11 flex-wrap items-center gap-3 pt-2 lg:pt-0"><h1 className="min-w-0 flex-1 text-[27px] font-bold tracking-tight">{title}</h1>{openBadge && <Badge {...openMarker}>{openBadge}</Badge>}</div>{children}</div>;
+  if (useContext(StaffShellContext)) return <div className="space-y-5"><div className="flex min-h-11 flex-wrap items-center gap-3 max-lg:min-h-0 lg:pt-0"><h1 className="min-w-0 flex-1 text-[27px] font-bold tracking-tight max-lg:sr-only">{title}</h1>{openBadge && <Badge {...openMarker}>{openBadge}</Badge>}</div>{children}</div>;
   return <div className="min-h-dvh bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{skip}</a>
     <header className="border-b">
