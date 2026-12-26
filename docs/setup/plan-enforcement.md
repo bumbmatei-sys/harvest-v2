@@ -62,7 +62,7 @@ Two creates in one ministry therefore cannot both take the last slot, and the lo
 
 ## Public ways in (30 days or 100 extra people)
 
-See `docs/decisions/free-plan-public-intake.md`. The counting is the database's (migration 0419); the server sets `app.plan_intake` only when
+See `docs/decisions/free-plan-public-intake.md`. The counting is the database's (migration 0404); the server sets `app.plan_intake` only when
 enforcement is on, so with it off no period ever starts and nothing closes. A new public way in must call `markPublicIntake` in the transaction that may
 add a person and `intakeClosed` before it shows or takes a form (`src/server/plan-intake.ts`).
 

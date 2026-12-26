@@ -3,7 +3,7 @@ import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 
-// The Free plan's public ways in (0419), against the database: the period starts at the first person over the limit, ends at 100 extra people or 30 days,
+// The Free plan's public ways in (0404), against the database: the period starts at the first person over the limit, ends at 100 extra people or 30 days,
 // tells the owner, and closes only the public ways. Restricted migration owner; synthetic people only.
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string;

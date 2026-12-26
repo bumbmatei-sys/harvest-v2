@@ -223,7 +223,7 @@ const reviewedNotExported = {
     giving_methods: "created_by",
     // Operational bell state for ministry staff, erased with the recipient membership.
     giving_reminders: "recipient_user_id",
-    // The owner's Free plan notices (0419), deleted with the account.
+    // The owner's Free plan notices (0404), deleted with the account.
     ministry_intake_notices: "recipient_user_id",
     giving_reports: "resolved_by",
     giving_standing: "changed_by",
@@ -533,7 +533,7 @@ const tablesWithoutClassifiedUserColumns = [
   "newsletter_templates",
   "retention_rule_runs",
   "retention_rule_status",
-  // The Free plan's one period per ministry (0419): dates and counts, no person.
+  // The Free plan's one period per ministry (0404): dates and counts, no person.
   "ministry_intake_grace",
   "roles",
   "social_analytics_accounts",

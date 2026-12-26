@@ -377,7 +377,7 @@ it("shows the answers to whoever may manage forms, and writes them to a file tha
   await expect(getCrmFormAnswer(fixture.db, people.admin, people.tenant, another.id, id)).rejects.toMatchObject({ status: 404 });
 });
 
-it("says a form is closed before anyone types, and keeps nothing sent afterwards (Free plan, 0419)", async () => {
+it("says a form is closed before anyone types, and keeps nothing sent afterwards (Free plan, 0404)", async () => {
   const form = await draft();
   await publish(form.id, "closed-for-now", form.revision);
   const request = await body("closed-for-now");
