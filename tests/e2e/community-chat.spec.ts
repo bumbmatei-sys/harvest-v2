@@ -4,12 +4,14 @@ import { expect as check, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { attached } from "./helpers/webkit";
 
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
 const expect = check.configure({ timeout: 35_000 });
 const evidence = "docs/screenshots/communities-c11b";
 
 async function send(page: Page, label: string, body: string) {
+  await attached(page.getByRole("textbox", { name: label, exact: true }));
   await page.getByRole("textbox", { name: label, exact: true }).fill(body);
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(page.locator("article").getByText(body, { exact: true })).toBeVisible({ timeout: 15_000 });

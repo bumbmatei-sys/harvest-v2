@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "../e2e/helpers/test";
-import { signIn } from "../e2e/helpers/session";
+import { origin, signIn } from "../e2e/helpers/session";
+import { attached } from "../e2e/helpers/webkit";
 
 // What only Safari's engine needs. WebKit under Playwright cannot report "installed" or give a screen safe areas, so this checks what Safari reads to
 // install the app and to keep it inside the safe areas; the look on a real installed iPhone is not tested here.
@@ -54,4 +55,21 @@ test("a bottom sheet springs back from a short drag, closes on a swipe, and asks
   await expect(question).toBeVisible();
   await question.getByRole("button", { name: "Keep editing" }).tap();
   await expect(sheet.getByRole("textbox", { name: "Prayer for" })).toHaveValue("Synthetic healing");
+});
+
+// The desktop-layout upload spec (files.spec.ts) runs in Safari on a computer; this is the same upload at phone size.
+test("a file uploads from the phone screen and is listed as ready", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Upload Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/files`);
+  await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible();
+  const upload = page.getByRole("button", { name: "Upload", exact: true }).filter({ visible: true }).first();
+  await attached(upload);
+  await upload.tap();
+  await page.getByLabel("Choose file").setInputFiles({ name: "phone-notes.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic notes\n") });
+  await page.getByRole("button", { name: "Upload file", exact: true }).tap();
+  await expect(page.getByRole("status").filter({ hasText: "File uploaded and ready." })).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("phone-notes.txt").filter({ visible: true }).first()).toBeVisible();
 });

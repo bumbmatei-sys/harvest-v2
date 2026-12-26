@@ -183,10 +183,9 @@ for (const [zone, dst, instants] of [
         const response = await saved, body = response.request().postDataJSON() as { startsAt: string };
         expect(response.ok()).toBe(true);
         expect(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(body.startsAt))).toBe(dst);
-        // The short form closes itself and goes back to Home first; WebKit refuses a new address while that is still under way.
+        // The short form closes itself and goes back to Home; WebKit refuses a new address while that is still under way, so ask again.
         await expect(form).toHaveCount(0);
-        await page.waitForLoadState("networkidle");
-        await page.goto(`/workspaces/${tenant}/events/${response.url().split("/").pop()}`);
+        await expect(async () => { await page.goto(`/workspaces/${tenant}/events/${response.url().split("/").pop()}`); }).toPass({ timeout: 30_000 });
         await expect(page.locator("main")).toContainText("Synthetic night watch");
         const words = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${dst}T12:00:00Z`));
         await expect(page.locator("main")).toContainText(words);

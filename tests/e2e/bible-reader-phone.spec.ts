@@ -148,13 +148,16 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await shot(page, "verse-reflection-390-light");
   await actions.getByRole("button", { name: "Save", exact: true }).click();
   await expect(actions.locator("[data-reflection-text]")).toHaveText("He was there from the start.");
-  await actions.getByRole("button", { name: "Copy" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("The same was in the beginning with God. John 1:2 (KJV)");
-  // The translation's full name stands on its own line under the verse.
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\(KJV\)\n\S.{3,}/);
-  await page.evaluate(() => { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); });
-  await actions.getByRole("button", { name: "Share link" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/bible\?v=KJV&ref=JHN\.1&verse=2$/);
+  // Reading the clipboard back needs a permission only Chromium can grant; elsewhere the two buttons are not checked.
+  if (browser.browserType().name() === "chromium") {
+    await actions.getByRole("button", { name: "Copy" }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("The same was in the beginning with God. John 1:2 (KJV)");
+    // The translation's full name stands on its own line under the verse.
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\(KJV\)\n\S.{3,}/);
+    await page.evaluate(() => { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); });
+    await actions.getByRole("button", { name: "Share link" }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/bible\?v=KJV&ref=JHN\.1&verse=2$/);
+  }
   await actions.getByRole("button", { name: "Close" }).click();
   await expect(actions).toHaveCount(0);
   // The verse shows its highlight, bookmark and reflection in the text.
