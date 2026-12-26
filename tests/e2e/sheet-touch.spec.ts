@@ -71,11 +71,14 @@ test("a touch that opens a menu sheet leaves it open and chooses nothing; a new 
   await expect(sheet).toBeVisible();
   await page.mouse.click(195, 30);
   await expect(sheet).toBeHidden();
+  // The closing sheet hands focus back a moment later; the next key waits for that, or a slow machine can take it away again.
+  await expect(triggers.first()).toBeFocused();
   await triggers.first().focus();
   await page.keyboard.press("Enter");
   await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
+  await expect(triggers.first()).toBeFocused();
   await triggers.first().focus();
   await page.keyboard.press("Enter");
   await expect(sheet).toBeVisible();
