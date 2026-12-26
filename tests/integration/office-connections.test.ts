@@ -470,3 +470,15 @@ it.each(["erase", "merge"] as const)("cleans another admin's private Office link
   ]);
   await run("disconnect", {}, files.id, otherAdmin);
 });
+
+it("delivers once when one written message is sent again with its send id, attachments included (done-twice A5)", async () => {
+  const { id } = await connect("mail", "microsoft", people.owner);
+  const content = { subject: "Sent once", body: "Synthetic.", to: [address], attachments: [{ name: "note.txt", mimeType: "text/plain", data: "c3ludGhldGlj" }] };
+  const injected: OfficeDeps = { ...deps, testDelivery: true }, sendKey = randomUUID();
+  const press = async () => {
+    const review = await run("reviewMail", { content }, id, people.owner, people.tenant, injected) as { data: { reviewToken: string } };
+    return run("sendMail", { content, reviewToken: review.data.reviewToken, sendKey }, id, people.owner, people.tenant, injected) as Promise<{ state: string; data: { ref: string } }>;
+  };
+  const first = await press(), again = await press();
+  expect(again).toMatchObject({ state: "available", data: { ref: first.data.ref } });
+});

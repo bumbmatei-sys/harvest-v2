@@ -1,4 +1,5 @@
 import { editorSaved, openPart } from "./helpers/community-editor";
+import { loseAnswer, saidLost } from "./helpers/lose-answer";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -171,6 +172,30 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     await r.getByLabel("Reply", { exact: true }).fill("Count me in.");
     await clickAndRefreshPost(r.getByRole("button", { name: "Reply", exact: true }), "POST", `/api${postUrl}/comments`);
     await expect(r.getByText("Count me in.", { exact: true }).filter({ visible: true })).toBeVisible();
+    // A reply, and a post, whose answers are lost: pressing again makes each once (done-twice).
+    await loseAnswer(r, /\/comments$/);
+    await r.getByLabel("Reply", { exact: true }).fill("See you there.");
+    await r.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(r.getByText(saidLost)).toBeVisible();
+    await r.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(r.getByLabel("Reply", { exact: true })).toHaveValue("");
+    await expect(r.getByText("See you there.", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await r.goto(`/communities/${slug}/forum`);
+    await r.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click();
+    const again = r.getByRole("dialog", { name: "New post" });
+    await again.getByLabel("Title", { exact: true }).fill("Lost and found");
+    await again.getByLabel("Category", { exact: true }).click();
+    await r.getByRole("option", { name: "General", exact: true }).click();
+    await again.getByRole("textbox", { name: "Post", exact: true }).click();
+    await r.keyboard.type("Posted once.");
+    await loseAnswer(r, /\/posts$/);
+    await again.getByRole("button", { name: "Post", exact: true }).click();
+    await expect(again.getByText(saidLost)).toBeVisible();
+    await again.getByRole("button", { name: "Post", exact: true }).click();
+    await r.waitForURL(/\/posts\/[0-9a-f-]{36}$/);
+    await r.goto(`/communities/${slug}/forum`);
+    await expect(r.getByRole("heading", { name: "Lost and found" }).filter({ visible: true })).toHaveCount(1);
+    await r.goto(postUrl);
     // Members cannot pin; there is no host control for them in the post's menu.
     await r.getByRole("button", { name: /^More actions for / }).click();
     await expect(r.getByRole("menuitem", { name: "Copy link", exact: true })).toBeVisible();
