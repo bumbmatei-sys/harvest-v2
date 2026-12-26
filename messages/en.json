@@ -1068,6 +1068,8 @@
     "theFilenameExtensionMustMatchTheFileType": "The filename extension must match the file type.",
     "invalidTrustedClientIPConfiguration": "Invalid trusted client IP configuration",
     "onlySignInCodesAreSupported": "Only sign-in codes are supported.",
+    "ministryStorageIsFull": "This ministry's storage is full.",
+    "todaysUploadLimitIsReached": "Today's upload limit is reached. Try again tomorrow.",
     "enterAValidEmailAddress": "Enter a valid email address.",
     "pleaseWaitBeforeRequestingAnotherCode60Seconds": "Please wait before requesting another code (60 seconds between codes, 5 per hour, 20 per day).",
     "trustedClientIPUnavailable": "Trusted client IP unavailable.",
