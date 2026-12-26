@@ -44,7 +44,7 @@ Each step starts only when the one before it is verified. **Yes** means the foun
 | 5 | Create `hello@theharvest.io` in Spacemail and test it | Founder | |
 | 6 | Build public pages on the website address (section 4) and the separate reply address (section 5), reviewed and tested without touching DNS | App builder | |
 | 7 | Prepare the website repository: own address, `/app` redirect, `/%40` to `/@` redirect, contact address. No design change | Website | Yes (the website is parked) |
-| 8 | Rehearse on staging with two addresses: `staging.theharvest.io` for the app and `site-staging.theharvest.io` for a copy of the website, with its own `/@*` route | Orchestrator | Yes |
+| 8 | Once the rework is in `main`: put the staging app on `staging.theharvest.io`; the old staging address keeps working. No copy of the website: it has to be built first. Trying `/@handle` on a separate website address needs its own yes | Orchestrator | Approved 26 December 2026 for the app |
 | 9 | Set up sending from `mail.theharvest.io` and send one test (section 5) | Orchestrator | Yes |
 | 10 | Finish the rework, merge to `main`, fill the production values | Team | Already agreed for the merge |
 | 11 | Production, closed to real people: `app.theharvest.io`, the website, then the `/@handle` route. Open it only when all three are verified | Orchestrator | Yes, per step |
@@ -52,7 +52,7 @@ Each step starts only when the one before it is verified. **Yes** means the foun
 | 13 | Redirect the web addresses of `theharvestos.com` to the new ones. Its mail records stay | Orchestrator | Yes |
 | 14 | Move the registration to Cloudflare, at least 60 days after purchase and well before renewal | Founder | Yes |
 
-Steps 1 to 5 do not depend on the app. Step 8 needs steps 3, 6 and 7. Step 9 needs steps 3, 4 and 6. Step 11 needs steps 6 to 10 and the readiness list.
+Steps 1 to 5 do not depend on the app. Step 8 needs steps 3, 6 and 10. Step 7 waits until the website is built (draft prepared in the website repository). Step 9 needs steps 3, 4 and 6. Step 11 needs steps 6 to 10 and the readiness list.
 
 Step 8 also changes `CF07_STAGING_ORIGIN`, `CF07_STAGING_MARKETING_ORIGIN`, `CF07_STAGING_LEGACY_ORIGINS` (the old staging address joins it) and the upload address allowed by the staging bucket. Without the last one uploads fail there.
 
