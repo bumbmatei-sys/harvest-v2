@@ -6915,7 +6915,7 @@ export const helpNews = pgTable("help_news", {
 export const signupAllowlist = pgTable("signup_allowlist", {
   email: text("email").primaryKey(), addedBy: text("added_by").notNull(), addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("signup_allowlist_email", sql`${t.email} = lower(btrim(${t.email})) and length(${t.email}) between 3 and 320`)]);
-// ---- Book a meeting (0430). Free meetings with one person of the team; the database refuses two bookings of one time. ----
+// ---- Book a meeting (0410). Free meetings with one person of the team; the database refuses two bookings of one time. ----
 export const bookingMembers = pgTable("booking_members", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

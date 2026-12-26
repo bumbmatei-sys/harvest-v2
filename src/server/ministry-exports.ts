@@ -85,7 +85,7 @@ export async function exportFormAnswers(db: Database, userId: string, workspace:
   return result;
 }
 
-/** Every meeting booked with a member (0430), one row each, for owners and admins. The note stays out. */
+/** Every meeting booked with a member (0410), one row each, for owners and admins. The note stays out. */
 export function exportMeetings(db: Database, userId: string, workspace: string): Promise<MinistryExport> {
   return withTenant(db, userId, uuidInput.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
     if (role !== "owner" && role !== "admin") throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));

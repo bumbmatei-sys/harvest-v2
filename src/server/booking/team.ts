@@ -1,4 +1,4 @@
-// The team's side: a member sees and changes their own, owners and admins everybody's (row security, 0430).
+// The team's side: a member sees and changes their own, owners and admins everybody's (row security, 0410).
 import { and, asc, count, desc, eq, gt, lte, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { daysOffInput, kindInput, memberInput, moveInput, slotsInput, type BookingKind, type BookingOverview, type BookingTab, type DaysOff, type MemberSettings,

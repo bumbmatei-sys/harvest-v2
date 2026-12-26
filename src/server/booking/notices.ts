@@ -1,5 +1,5 @@
 import "server-only";
-// The member's notices in the app: a new booking, a moved one, a cancelled one. They are the member's own rows of the mail queue (0430), sent or not.
+// The member's notices in the app: a new booking, a moved one, a cancelled one. They are the member's own rows of the mail queue (0410), sent or not.
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "../../db/client";
 import { bookingMails, bookings } from "../../db/schema";

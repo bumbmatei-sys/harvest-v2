@@ -13,7 +13,7 @@ const SOCIAL_CRYPTO = ["src/server/social/credential-envelope.ts", "src/server/s
 const SOCIAL_KEY_USERS = [...SOCIAL_CRYPTO, "src/server/social/webhook-secrets.ts", "src/server/social/posting-media.ts"];
 // The restore record (0306) is sealed under RESTORE_JOURNAL_KEY alone; it holds internal ids, never a person's details.
 const JOURNAL_CRYPTO = "src/server/restore-journal/crypto.ts";
-// Book a meeting (0430) seals a guest's address and number under its own key; only this module opens them.
+// Book a meeting (0410) seals a guest's address and number under its own key; only this module opens them.
 const BOOKING_CRYPTO = "src/server/booking/crypto.ts";
 const importsOf = (source: string) => [...source.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["']/g)].map((m) => ({ names: m[1], from: m[2] }));
 const scan = () => sourceFiles("src").filter((f) => /\.tsx?$/.test(f)).map((file) => ({ file, source: readFileSync(file, "utf8") }));
