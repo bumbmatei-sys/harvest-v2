@@ -5298,6 +5298,8 @@ export const blogPosts = pgTable("blog_posts", {
   /** "Mission report" is what the writer chose, not what is attached: an ordinary article may name a project or carry photos. */
   kind: text("kind").$type<"article" | "report">().notNull().default("article"),
   campaignId: uuid("campaign_id"),
+  /** Readers see the project's name only when the writer switches it on. */
+  showProject: boolean("show_project").notNull().default(false),
   status: text("status", { enum: ["draft", "scheduled", "published"] }).notNull().default("draft"),
   publishAt: timestamp("publish_at", { withTimezone: true }),
   publishedAt: timestamp("published_at", { withTimezone: true }),

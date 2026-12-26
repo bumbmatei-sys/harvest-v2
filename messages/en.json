@@ -15945,7 +15945,8 @@
       "full": "An album holds up to {count} photos.",
       "asks": "This report has names and {count, plural, one {# photo} other {# photos}}.",
       "back": "Back to the article",
-      "more": "+{count}"
+      "more": "+{count}",
+      "showProject": "Show the project"
     },
     "new": "New",
     "writeArticle": "Write an article",
