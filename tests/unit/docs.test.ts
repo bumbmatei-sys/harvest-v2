@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import messages from "../../messages/en.json";
-import { type DocContent, buildPageTree, contentStats, docOutline, docRights, DocContentError, flattenTree, folderNameKey, pendingPageFields, reorder, resolvePageStyle, safeDocHref, sanitizeDocContent, subtreeIds } from "../../src/lib/docs";
+import { type DocContent, buildPageTree, contentStats, docOutline, docRights, DocContentError, flattenTree, folderNameKey, pendingPageFields, reorder, resolvePageStyle, safeDocHref, docLinkTarget, sanitizeDocContent, subtreeIds } from "../../src/lib/docs";
 import { docHref, docsHref, folderPath, folderSubtree } from "../../src/lib/docs-list";
 import { can } from "../../src/lib/permissions";
 
@@ -12,6 +12,13 @@ describe("docs content", () => {
   it("keeps https links only and refuses unknown node and mark types", () => {
     expect(safeDocHref("https://example.org/x")).toBe("https://example.org/x");
     for (const bad of ["http://example.org", "javascript:alert(1)", "https://a:b@example.org", "//example.org", "", 5]) expect(safeDocHref(bad)).toBeNull();
+    // Mail links: one plain address, nothing else.
+    expect(safeDocHref("mailto:hello@example.org")).toBe("mailto:hello@example.org");
+    expect(safeDocHref("MAILTO:a.b+c@mail.example.org")).toBe("mailto:a.b+c@mail.example.org");
+    for (const bad of ["mailto:", "mailto:a@b.org?subject=hi", "mailto:a@b.org,c@d.org", "mailto:a@b.org&bcc=c@d.org", "mailto:Name <a@b.org>", "mailto:a%40b.org", "mailto:a@b", "data:text/html,<script>1</script>", "https://user@example.org"]) expect(safeDocHref(bad), bad).toBeNull();
+    // What is typed in the link box.
+    for (const [typed, href] of [["example.org", "https://example.org/"], ["http://example.org/a", "https://example.org/a"], ["HTTP://example.org/a", "https://example.org/a"], ["example.org:8443/a", "https://example.org:8443/a"], ["hello@example.org", "mailto:hello@example.org"], ["mailto:hello@example.org", "mailto:hello@example.org"]] as const) expect(docLinkTarget(typed), typed).toBe(href);
+    for (const bad of ["javascript:alert(1)", "data:text/html,x", "ftp://example.org", "user:pw@example.org", "http://user@example.org", "https://a:b@example.org", "hello@example.org?subject=hi", ""]) expect(docLinkTarget(bad), bad).toBeNull();
     const clean = sanitizeDocContent({ type: "doc", content: [p("a", [{ type: "link", attrs: { href: "http://x.test" } }, { type: "bold" }])] });
     expect(JSON.stringify(clean)).toBe('{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"a","marks":[{"type":"bold"}]}]}]}');
     expect(() => sanitizeDocContent({ type: "doc", content: [{ type: "script" }] })).toThrow(DocContentError);
@@ -88,6 +95,7 @@ describe("pending page fields (the save and the page-leave flush)", () => {
   });
   it("carries a style change on its own, so a toggle followed by an immediate reload is sent", () => {
     expect(pendingPageFields({ ...base, style: { font: "serif" } })).toEqual({ style: { font: "serif" } });
+    expect(pendingPageFields({ ...base, icon: { value: null } })).toEqual({ icon: null });
   });
   it("carries text, title and style together", () => {
     expect(pendingPageFields({ ...base, edits: 4, title: "New", style: { width: "wide" }, getContent: () => ({ type: "doc" }) }))

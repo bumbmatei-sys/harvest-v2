@@ -3,11 +3,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ProgressSummary } from "@/lib/course-progress";
 
 /** Owners and admins: enrolment and completions per lesson, counts only. A count of 1 to 4 arrives withheld (null) and reads "Fewer than 5". */
-export function ProgressSummaryCard({ summary }: { summary: ProgressSummary }) {
+export function ProgressSummaryCard({ summary, bare = false }: { summary: ProgressSummary; /** In a drawer that already carries the title. */ bare?: boolean }) {
   const t = useTranslations("Catalog.editor.progress");
   const count = (value: number | null) => (value === null ? t("hidden", { minimum: summary.minimumGroup }) : String(value));
   const lessons = summary.lessons.filter((lesson) => lesson.published);
-  return <Card data-progress-summary><CardHeader><CardTitle><h3 className="text-base font-semibold">{t("title")}</h3></CardTitle></CardHeader>
+  return <Card data-progress-summary><CardHeader className={bare ? "sr-only" : undefined}><CardTitle><h3 className="text-base font-semibold">{t("title")}</h3></CardTitle></CardHeader>
     <CardContent className="space-y-4">
       <p className="flex flex-wrap items-baseline justify-between gap-2"><span className="text-sm text-muted-foreground">{t("enrolled")}</span>
         <span className="font-semibold tabular-nums">{count(summary.enrolled)}</span></p>

@@ -20,7 +20,7 @@ const seed = async () => {
 const pool = () => ({ query: async <R extends Record<string, unknown>>(text: string, values?: unknown[]) => f.workerPool.query<R>(text, values) });
 
 beforeAll(async () => {
-  f = await testDatabase();
+  f = await testDatabase({ migrationOwner: false });
   await f.db.insert(users).values({ id: "j-owner", name: "j-owner", email: "j-owner@example.test" });
   tenant = (await createWorkspace(f.db, "j-owner", "Job ministry")).tenantId;
   campaign = (await createCampaign(f.db, "j-owner", tenant, { name: "Synthetic crusade", type: "evangelistic_crusade" }, "job")).id;

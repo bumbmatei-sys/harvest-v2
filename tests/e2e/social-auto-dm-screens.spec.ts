@@ -19,7 +19,8 @@ const credential = "harvest-test-credential";
 async function audit(page: Page, name: string, options: { ready: (width: number) => Promise<void>; restore?: () => Promise<void> }) {
   const session = await page.context().newCDPSession(page);
   for (const scheme of ["light", "dark"] as const) for (const [width, height, scale] of [[1280, 1900, 1], [360, 2600, 2]] as const) {
-    if (width === 1280) { await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await options.restore?.(); }
+    // Reload at the desktop width: the phone layout of the editor has no numbered steps to set back up.
+    if (width === 1280) { await session.send("Emulation.clearDeviceMetricsOverride"); await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await options.restore?.(); }
     await page.setViewportSize({ width, height });
     await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false });
     await page.evaluate(() => document.fonts.ready.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
@@ -94,12 +95,12 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
 
   // ---- Empty: no rules ---------------------------------------------------------------------------------------------
   await page.reload();
-  await expect(page.getByText("No rules yet")).toBeVisible();
-  await audit(page, "empty-no-rules", { ready: async () => { await boardReady(); await expect(page.getByText("No rules yet")).toBeVisible(); } });
+  await expect(page.getByText("No automatic messages yet")).toBeVisible();
+  await audit(page, "empty-no-rules", { ready: async () => { await boardReady(); await expect(page.getByText("No automatic messages yet")).toBeVisible(); } });
 
   // ---- Editor: build a rule on the page ---------------------------------------------------------------------------
-  await page.getByRole("link", { name: "New rule" }).first().click();
-  await expect(page.getByRole("heading", { name: "New rule", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "New automatic message" }).first().click();
+  await expect(page.getByRole("heading", { name: "New automatic message", level: 1 })).toBeVisible();
   const account = page.getByTestId("step-trigger").locator("select").first();
   await expect(account.locator("option")).toHaveCount(2); // Instagram and Facebook only
   await account.selectOption(ig);
@@ -107,7 +108,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await expect(page.locator('label[data-value="persistent_menu"]')).toHaveAttribute("data-state", "unavailable");
   await expect(page.locator('label[data-value="persistent_menu"]')).toContainText("Facebook only");
   await expect(page.locator('label[data-value="live_comment"]')).toContainText("No verified way to read live comments yet.");
-  await page.getByLabel("Rule name").fill("Prayer night guide");
+  await page.getByLabel("Message name").fill("Prayer night guide");
   await page.getByLabel("Keywords", { exact: true }).fill("guide");
   await page.getByLabel("Keywords", { exact: true }).press("Enter");
   await expect(page.getByTestId("review-missing")).toBeVisible();
@@ -121,13 +122,13 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await expect(page.getByTestId("review-missing")).toContainText("Response");
   await page.getByRole("checkbox", { name: /only answers what the person asked/ }).check();
   await expect(page.getByTestId("review-ready")).toBeVisible();
-  // Test mode: match and the fake send.
+  // Trying it out: match, and a send that reaches nobody.
   await page.getByLabel("Sample comment or message").fill("send me the GUIDE please");
   await page.getByRole("button", { name: "Check match" }).click();
   await expect(page.getByTestId("test-result")).toContainText("Matches");
   await expect(page.getByTestId("test-response")).toContainText("Hi Example");
-  await page.getByRole("button", { name: "Send a test" }).click();
-  await expect(page.getByTestId("test-delivery")).toContainText("Nothing left Harvest");
+  await page.getByRole("button", { name: "Try it", exact: true }).click();
+  await expect(page.getByTestId("test-delivery")).toContainText("Nothing was sent");
   await page.getByLabel("Sample comment or message").fill("hello");
   await page.getByRole("button", { name: "Check match" }).click();
   await expect(page.getByTestId("test-result")).toContainText("Does not match");
@@ -142,7 +143,11 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   const mainRule = rules[0].id;
 
   // Editor shots (a saved rule, test result showing) in both schemes and sizes.
-  const editorReady = async () => { await expect(page.getByTestId("rule-editor")).toBeVisible(); await expect(page.getByTestId("step-review")).toBeVisible(); await expect(sendingOff()).toBeVisible(); };
+  const editorReady = async (width: number) => {
+    await expect(page.getByTestId("rule-editor")).toBeVisible(); await expect(sendingOff()).toBeVisible();
+    // Phones show the four summary rows; the numbered steps and the review are the desktop page.
+    if (width < 1024) await expect(page.locator("[data-rule-row]")).toHaveCount(4); else await expect(page.getByTestId("step-review")).toBeVisible();
+  };
   await audit(page, "editor", { ready: editorReady });
 
   // Unavailable triggers on a Facebook rule.
@@ -221,18 +226,18 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await page.goto(`/workspaces/${tenant}/social/compose`);
   await page.locator('button[data-platform="facebook"]').click();
   await page.getByLabel("Post text").fill("Prayer night is Wednesday at 7. Comment PRAYER and we will send the details.");
+  await page.getByRole("button", { name: "Post options" }).click();
   const row = page.getByTestId("option-row").filter({ hasText: "Auto-DM people who comment a keyword" });
   await expect(row).toHaveAttribute("data-state", "off");
   await row.getByRole("switch").click();
-  await page.getByRole("button", { name: "Schedule" }).first().click({ trial: true });
+  await expect(page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByTestId("blocked-reason")).toContainText("Auto-DM needs a keyword");
   await row.getByLabel("Keyword", { exact: true }).fill("prayer");
   await row.getByLabel("Reply", { exact: true }).fill("Wednesday 7pm in the main hall. Doors open at 6:30.");
   await row.getByRole("checkbox").check();
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0, { timeout: 15_000 });
-  await page.getByRole("button", { name: "More ways to schedule" }).click();
-  await page.getByRole("menuitem", { name: "Next free slot" }).click();
-  await expect(page.getByText("Auto-DM rule created. It is off.")).toBeVisible();
+  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true }).click();
+  await expect(page.getByText("Automatic message created. It is off.")).toBeVisible();
   const created = ((await (await page.request.get(`${api}/auto-dm`)).json()).rules as { id: string; postId: string | null; name: string; enabled: boolean }[]).find((item) => item.postId);
   expect(created?.name).toBe("Comment keyword: prayer"); expect(created?.enabled).toBe(false);
   await page.goto(base);
@@ -289,7 +294,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
 
   // ---- Not found and the sidebar --------------------------------------------------------------------------------------
   await page.goto(`${base}/${randomUUID()}`);
-  await expect(page.getByText("Rule not found")).toBeVisible();
+  await expect(page.getByText("Automatic message not found")).toBeVisible();
   await page.goto(base);
   if (unifiedNavOn) await expect(await tabItem(page, "Auto-DM")).toHaveAttribute("aria-current", "page"); // a tab of Manage's Automations section
   else {

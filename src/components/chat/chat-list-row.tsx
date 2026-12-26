@@ -17,6 +17,8 @@ export function ChatListRow({
   time,
   preview,
   trailing,
+  end,
+  flush = false,
   menu,
   className,
   buttonClassName,
@@ -30,6 +32,10 @@ export function ChatListRow({
   time?: ReactNode;
   preview?: ReactNode;
   trailing?: ReactNode;
+  /** A chevron, check or badge at the end of the row, centred on its height. */
+  end?: ReactNode;
+  /** The founder's flat tool-screen row (`.lines .line`): 65px, no side padding, 14px name. */
+  flush?: boolean;
   menu?: ReactNode;
   className?: string;
   buttonClassName?: string;
@@ -48,13 +54,13 @@ export function ChatListRow({
         variant="ghost"
         onClick={onSelect}
         aria-current={active ? "page" : undefined}
-        className={cn("h-auto min-h-16 min-w-0 flex-1 items-center justify-start gap-4 whitespace-normal rounded-none py-4 px-6 text-left font-normal hover:bg-transparent", buttonClassName)}
+        className={cn("h-auto min-h-16 min-w-0 flex-1 items-center justify-start gap-4 whitespace-normal rounded-none py-4 px-6 text-left font-normal hover:bg-transparent", flush && "min-h-[65px] gap-3 px-0 py-2", buttonClassName)}
         {...buttonProps}
       >
         {avatar}
         <span className="grow min-w-0">
           <span className="flex items-baseline justify-between gap-2">
-            <span className={cn("font-medium truncate", nameClassName)}>{name}</span>
+            <span className={cn("font-medium truncate", flush && "text-sm", nameClassName)}>{name}</span>
             {time}
           </span>
           <span className="flex items-center gap-1.5 mt-0.5">
@@ -62,6 +68,7 @@ export function ChatListRow({
             {trailing}
           </span>
         </span>
+        {end && <span className="flex shrink-0 items-center self-center">{end}</span>}
       </Button>
       {menu}
     </li>

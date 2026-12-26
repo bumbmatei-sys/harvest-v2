@@ -21,13 +21,12 @@ export function CommunityProducts({ items }: { items: ShelfItem[] }) {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <h2 id="shelf-title" className="text-2xl font-bold">{title}</h2>
       </div>
-      {items.length === 0 ? <EmptyState icon={PackageOpen} title={t("emptyProducts")} />
+      {items.length === 0 ? <EmptyState illustration="emptyProducts" icon={PackageOpen} title={t("emptyProducts")} />
         : <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4" aria-label={title}>
           {items.map((product) => (
             <li key={product.id} className="group relative min-w-0 space-y-4">
               <figure className="bg-muted text-muted-foreground flex aspect-video w-full items-center justify-center overflow-hidden rounded-md group-hover:opacity-75 md:aspect-3/4">
-                {product.hasCover ? <CatalogCover src={publicCoverSrc(product.slug)} kind={product.kind} className="size-full" />
-                  : <PackageOpen className="size-10" aria-hidden="true" />}
+                <CatalogCover src={product.hasCover ? publicCoverSrc(product.slug) : null} kind={product.kind} seed={product.slug} className="size-full" />
               </figure>
               <div className="flex justify-between gap-3">
                 <div className="min-w-0">
@@ -39,7 +38,7 @@ export function CommunityProducts({ items }: { items: ShelfItem[] }) {
                   </h3>
                   {product.summary && <p className="text-muted-foreground text-sm">{product.summary}</p>}
                 </div>
-                <CardPrice price={product.price} />
+                <CardPrice paid={product.paid} owned={product.enrolled} />
               </div>
               <div className="relative z-10 space-y-3">
                 <ShelfBadges item={product} />

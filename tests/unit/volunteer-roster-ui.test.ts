@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { can } from "../../src/lib/permissions";
 import { resolveNavigation } from "../../src/lib/navigation";
 import {
-  activeVolunteers, addDays, assigneeName, blankShift, conflictKey, initials, memberActions, monthOf, myShift, shiftBody, shiftIssues, slotsByDay,
+  activeVolunteers, addDays, assigneeName, blankShift, conflictKey, initials, memberActions, monthOf, shiftBody, shiftIssues, slotsByDay, stopDate, teamPeople,
   visibleTabs, volunteerName, weekOf, type Roster, type RosterSlot,
 } from "../../src/lib/volunteer-roster-ui";
 
@@ -46,24 +46,25 @@ describe("volunteer roster grouping and names", () => {
     const directory = [{ ...base, id: "on", endDate: null }, { ...base, id: "ends-today", endDate: "2026-12-05" }, { ...base, id: "ended", endDate: "2026-12-04" }, { ...base, id: "other", roleId: "r2", endDate: null }];
     expect(activeVolunteers(directory, "r1", "2026-12-05").map((item) => item.id)).toEqual(["on", "ends-today"]);
   });
+  it("counts each person once and never a service stopped before it started", () => {
+    const base = { roleId: "r1", contactId: null, startDate: "2026-12-05", note: null };
+    const directory = [{ ...base, id: "a", userId: "u1", endDate: null }, { ...base, id: "again", userId: "u1", endDate: null }, { ...base, id: "never", userId: "u2", endDate: "2026-12-04" },
+      { ...base, id: "later", userId: "u3", startDate: "2026-12-09", endDate: "2026-12-08" }, { ...base, id: "crm", userId: null, contactId: "c1", endDate: null }];
+    expect(teamPeople(directory, "r1", "2026-12-05").map((item) => item.userId ?? item.contactId)).toEqual(["u1", "c1"]);
+    expect(stopDate("2026-01-01", "2026-12-05")).toBe("2026-12-04");
+    expect(stopDate("2026-12-05", "2026-12-05")).toBe("2026-12-04");
+    expect(stopDate("2026-12-09", "2026-12-05")).toBe("2026-12-08");
+  });
 });
 
 describe("volunteer roster member actions", () => {
-  const shift = slot("s1", "2026-12-06", "2026-12-06T09:00:00Z");
-  it("offers sign-up only on an open shift with room", () => {
-    expect(memberActions({ ...empty, slots: [shift] }, shift, "me").signup).toBe(true);
-    expect(memberActions(empty, { ...shift, open: false }, "me").signup).toBe(false);
-    expect(memberActions(empty, { ...shift, filled: 2 }, "me").signup).toBe(false);
-  });
-  it("offers can't serve and swap on the viewer's own place, and withdraw once a request is pending", () => {
-    const assigned: Roster = { ...empty, assignments: [{ id: "a1", slotId: "s1", roleId: "r1", userId: "me", volunteerId: null }] };
-    expect(memberActions(assigned, shift, "me")).toMatchObject({ signup: false, decline: true, swap: true, withdraw: null });
-    const pending: Roster = { ...assigned, requests: [{ id: "q1", slotId: "s1", userId: "me", replacementUserId: "u2", kind: "swap", state: "pending", replacementAcceptedAt: null, createdAt: "2026-12-01T00:00:00Z" }] };
-    const actions = memberActions(pending, shift, "me");
-    expect(actions.decline).toBe(false);
-    expect(actions.withdraw?.id).toBe("q1");
-    expect(myShift(pending, "s1", "u2").toAnswer?.id).toBe("q1");
-    expect(myShift({ ...pending, requests: [{ ...pending.requests[0]!, replacementAcceptedAt: "2026-12-02T00:00:00Z" }] }, "s1", "u2").toAnswer).toBeNull();
+  it("offers no sign-up: only someone already on a shift can say they can't serve, and take that back", () => {
+    const shift = slot("s1", "2026-12-06", "2026-12-06T07:00:00Z");
+    expect(memberActions({ ...empty, slots: [shift] }, shift, "me")).toEqual({ decline: false, withdraw: null });
+    const assigned: Roster = { ...empty, assignments: [{ id: "a1", slotId: shift.id, roleId: shift.roleId, userId: "me", volunteerId: null }] };
+    expect(memberActions(assigned, shift, "me")).toEqual({ decline: true, withdraw: null });
+    const pending: Roster = { ...assigned, requests: [{ id: "q1", slotId: shift.id, userId: "me", replacementUserId: null, kind: "decline", state: "pending", replacementAcceptedAt: null, createdAt: "2026-12-01T00:00:00Z" }] };
+    expect(memberActions(pending, shift, "me")).toMatchObject({ decline: false, withdraw: { id: "q1" } });
   });
   it("maps conflict codes and hides Requests from non-staff", () => {
     expect(conflictKey("full")).toBe("full");
@@ -89,9 +90,11 @@ describe("volunteer shift form", () => {
 
 describe("volunteers navigation and access", () => {
   const visible = (role: string) => resolveNavigation({ tenantId: "t", role, audience: "church", pathname: "/workspaces/t" }).flatMap((group) => group.items).some((item) => item.id === "volunteers");
-  it("shows Volunteers to members and to a collaborator with a volunteers grant, not to a viewer", () => {
-    expect(visible("member")).toBe(true);
-    expect(visible("collaborator;volunteers=view")).toBe(true);
+  it("shows Volunteers only to the people who assign others to serve", () => {
+    expect(visible("owner")).toBe(true);
+    expect(visible("collaborator;volunteers=manage")).toBe(true);
+    expect(visible("member")).toBe(false);
+    expect(visible("collaborator;volunteers=view")).toBe(false);
     expect(visible("viewer")).toBe(false);
     expect(visible("collaborator;crm=manage")).toBe(false);
   });

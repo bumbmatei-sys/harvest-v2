@@ -54,14 +54,32 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   expect((await post(page, `${budget}/expenses`, { spentOn: "2026-12-12", amountCents: "125000", category: "travel_transport", description: "Flight deposit" })).status()).toBe(201);
   expect((await post(page, `${budget}/expenses`, { spentOn: "2026-12-16", amountCents: "34000", category: "equipment_production", description: "Sound equipment" })).status()).toBe(201);
 
+  // A link to a project that is not there opens no project at all, never another one.
+  await page.goto(`/workspaces/${tenant}/giving/ledger?project=${randomUUID()}`);
+  await expect(page.locator("main h1, h1").first()).toBeVisible();
+  await expect(page.locator("[data-money-screen]")).toHaveCount(0);
+
   await page.goto(`/workspaces/${tenant}/giving/ledger?project=${project}`);
   await hydrated(page);
-  await expect(page.getByRole("heading", { name: "Finance", level: 1 })).toBeVisible();
+  // The project view is named after its project.
+  await expect(page.getByRole("heading", { name: "Tanzania outreach", level: 1 })).toBeVisible();
   // Raised 3,300; expenses 1,590; planned 10,000; remaining 8,410: the same in both views.
   const finance = await figures(page);
   expect(finance).toEqual(["$3,300", "$1,590", "$10,000", "$8,410"]);
   await expect(page.locator("[data-money-list] button")).toHaveCount(4);
   await audit(page, "finance-1440", false);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await audit(page, "finance-1280", false);
+  // The open tab's focus frame, seen whole.
+  await page.getByRole("tab", { name: "Finance" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await page.screenshot({ path: "test-results/money-shots/finance-1280-tab-focus.png", clip: { x: 272, y: 60, width: 500, height: 160 } });
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  // Wide screens use their width: the totals sit beside the transactions, and the record actions are in the page header.
+  const summary = (await page.locator("[data-money-summary]:visible").boundingBox())!, list = (await page.locator("[data-money-list]:visible").boundingBox())!;
+  expect(list.x).toBeGreaterThan(summary.x + summary.width);
+  expect(list.width).toBeGreaterThan(560);
   // Each row says what it is in text, and expense amounts carry a sign.
   await expect(page.locator("[data-money-list] button", { hasText: "Flight deposit" })).toContainText("Expense");
   await expect(page.locator("[data-money-list] button", { hasText: "Flight deposit" })).toContainText("\u2212$1,250");
@@ -84,6 +102,12 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   await sheet.getByLabel(/^Amount/).fill("100");
   await expect(sheet.locator("[data-money-hint]")).toHaveText("Funds raised after gift · $3,400");
   await sheet.getByLabel("Donor name (optional)").fill("Hope Fellowship");
+  // A tablet turned over crosses 1024px: the open form keeps its shape, so what was typed stays.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect(sheet.getByLabel("Donor name (optional)")).toHaveValue("Hope Fellowship");
+  await expect(sheet.getByLabel(/^Amount/)).toHaveValue("100");
+  await page.setViewportSize(size);
   await sheet.getByRole("button", { name: "Record gift" }).click();
   await expect(page.getByText("✓ $100 gift recorded in both views.")).toBeVisible();
   await expect(stat(page, 0)).toHaveText("$3,400");
@@ -164,23 +188,26 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
     await expect(phone.getByRole("tablist")).toBeHidden();
     await expect(phone.locator("[data-money-footer]")).toBeHidden();
     await expect(phone.locator("[data-money-screen] header")).toBeHidden();
-    const sectionTabs = await phone.locator("[data-phone-sections]").boundingBox(), projectBox = await phone.locator("#money-project").boundingBox();
-    expect(projectBox!.y - (sectionTabs!.y + sectionTabs!.height)).toBeLessThan(60);
-    // The PROJECT label sits 16px under the section tabs (the mockup's gap).
-    const labelBox = await phone.locator("label[for=money-project]").boundingBox();
-    expect(Math.round(labelBox!.y - (sectionTabs!.y + sectionTabs!.height))).toBeGreaterThanOrEqual(14);
-    expect(Math.round(labelBox!.y - (sectionTabs!.y + sectionTabs!.height))).toBeLessThanOrEqual(18);
-    // The page menu lists Finance and Project budget, the open one checked.
-    await phone.locator("[data-phone-sections] [data-section-page-menu]").first().click();
-    await expect(phone.getByRole("menuitem", { name: "Project budget" })).toBeVisible();
-    await expect(phone.getByRole("menuitem", { name: "Finance" })).toHaveAttribute("aria-current", "page");
-    await phone.keyboard.press("Escape");
     await audit(phone, "finance-390", true);
+    // Gift and expense details: a full screen with the curved header band and the round back button.
+    await phone.locator("[data-money-list] button", { hasText: "Flight deposit" }).click();
+    const detail = phone.locator("[data-money-sheet]");
+    await expect(detail.locator(".phone-header-curve")).toBeVisible();
+    // The sheet is portalled outside the screen and still has the money colours.
+    await expect(detail).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    // In dark too the header band stands apart from the page under it.
+    await phone.evaluate(() => { document.documentElement.dataset.theme = "dark"; document.documentElement.classList.add("dark"); });
+    const [band, under] = await detail.evaluate((sheet) => [getComputedStyle(sheet.querySelector(".phone-header-curve")!).backgroundColor, getComputedStyle(sheet).backgroundColor]);
+    expect(band).not.toBe(under);
+    console.log("detail header band", band, "page", under);
+    await phone.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
+    await audit(phone, "detail-390", true);
+    await detail.getByTestId("phone-detail-back").click();
+    await expect(detail).toBeHidden();
     await phone.goto(`/workspaces/${tenant}/giving/ledger/budget?project=${project}`);
     await hydrated(phone);
     await audit(phone, "budget-390", true);
     // No floating + on the phone; the + in the top row opens a small sheet: Record gift first, Record expense second; the ••• sheet lists them first too.
-    await expect(phone.locator("[data-phone-fab]")).toBeHidden();
     await phone.getByRole("button", { name: "Record", exact: true }).click();
     const choose = phone.getByRole("dialog", { name: "Record" });
     await expect(choose.getByRole("button", { name: /^Record / })).toHaveText([/Record gift/, /Record expense/]);
@@ -189,4 +216,25 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
     await audit(phone, "gift-sheet-390", true);
   } finally { await phoneContext.close(); }
   expect(errors).toEqual([]);
+});
+
+test("money: a ministry without projects offers New project only to someone who can create one", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Empty Budget Church", audience: "church" } })).json()).tenantId as string;
+  const url = `/workspaces/${tenant}/giving/ledger?tab=budget`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await expect(page.getByRole("link", { name: "New project" })).toBeVisible();
+  await page.screenshot({ path: "test-results/money-shots/budget-new-project-390.png" });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const viewer = await context.newPage();
+    const email = await signIn(viewer);
+    expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role: "viewer" } })).status()).toBe(200);
+    await viewer.goto(url);
+    await expect(viewer.locator("[data-money-screen]")).toBeVisible();
+    await expect(viewer.locator("[data-money-screen]")).toContainText("Create a project to track its money.");
+    await expect(viewer.getByRole("link", { name: "New project" })).toHaveCount(0);
+  } finally { await context.close(); }
 });

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -89,43 +89,56 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   // With the unified menu these are tabs of Manage's Finance section.
   for (const name of ["Gifts", "Recurring gifts", "Import statement", "Receipts"]) await expect(unifiedNavOn ? await tabItem(page, name) : sidebar.getByRole("link", { name, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Record gift" }).first().click();
-  const record = page.getByRole("dialog", { name: "Record a gift" });
-  await record.getByRole("combobox", { name: "Currency" }).click();
-  await page.getByRole("option", { name: "USD", exact: true }).click();
-  await record.getByLabel("Amount").fill("50");
-  await choosePerson(page, "Record a gift", "Ana Popescu");
-  await record.getByLabel(/^Fund/).fill("Building fund");
-  await record.getByLabel(/^Method/).fill("Bank transfer");
+  const record = page.getByRole("dialog", { name: "Record gift" });
+  await record.getByLabel("Currency").selectOption("USD");
+  await record.getByLabel(/^Amount/).fill("50");
+  await choosePerson(page, "Record gift", "Ana Popescu");
+  // With projects to choose from, a fund is typed by name under More details.
+  await record.getByRole("button", { name: "More details" }).click();
+  await record.getByLabel("Fund", { exact: true }).fill("Building fund");
+  await record.getByLabel("Method").selectOption("transfer");
   await record.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
   await page.screenshot({ path: `${dir}/gifts-1440-record-light.png` });
   await record.getByRole("button", { name: "Record gift" }).click();
   await expect(record).toBeHidden();
-  const table = page.getByRole("table", { name: "Gifts", exact: true });
-  await expect(table.getByRole("row").filter({ hasText: "Building fund" })).toContainText("+$50.00");
-  await expect(table.getByRole("row").filter({ hasText: "Winter outreach" })).toContainText("€25.00");
+  const table = page.getByRole("list", { name: "Gifts", exact: true });
+  await expect(table.getByRole("listitem").filter({ hasText: "Building fund" })).toContainText("$50");
+  await expect(table.getByRole("listitem").filter({ hasText: "Winter outreach" })).toContainText("€25");
 
   // Correct the $50 gift to $60: the original is reversed, a correction and a new gift follow.
-  await table.getByRole("row").filter({ hasText: "Building fund" }).filter({ hasText: "$50.00" }).getByRole("button", { name: /^Actions for Gift/ }).click();
+  await table.getByRole("listitem").filter({ hasText: "Building fund" }).filter({ hasText: "$50" }).getByRole("button", { name: /^Actions for Ana Popescu/ }).click();
   await page.getByRole("menuitem", { name: "Correct" }).click();
   const correct = page.getByRole("dialog", { name: "Correct a gift" });
   await correct.getByLabel("Correct amount").fill("60");
   await correct.getByLabel("Our ministry confirmed the corrected details.").check();
   await correct.getByRole("button", { name: "Record correction" }).click();
   await expect(correct).toBeHidden();
-  await expect(table.getByRole("row").filter({ hasText: "Gift correction" })).toContainText("-$50.00");
-  await expect(table.getByRole("row").filter({ hasText: "$50.00" }).filter({ hasText: "Reversed" })).toHaveCount(1);
-  await expect(table.getByRole("row").filter({ hasText: "+$60.00" })).toContainText("Recorded");
+  await expect(table.getByRole("listitem").filter({ hasText: "Gift correction" })).toContainText("-$50");
+  await expect(table.getByRole("listitem").filter({ hasText: "$50" }).filter({ hasText: "Voided" })).toHaveCount(1);
+  await expect(table.getByRole("listitem").filter({ hasText: "$60" })).not.toContainText("Voided");
 
   // Refund the EUR gift: confirm, then it shows reversed with its correction row.
-  await table.getByRole("row").filter({ hasText: "Winter outreach" }).filter({ hasText: "+€25.00" }).getByRole("button", { name: /^Actions for Gift/ }).click();
+  await table.getByRole("listitem").filter({ hasText: "Winter outreach" }).filter({ hasText: "€25" }).getByRole("button", { name: /^Actions for Ana Popescu/ }).click();
   await page.getByRole("menuitem", { name: "Refund" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Refund" }).click();
-  await expect(table.getByRole("row").filter({ hasText: "-€25.00" })).toHaveCount(1);
-  await expect(table.getByRole("row").filter({ hasText: "+€25.00" })).toContainText("Reversed");
+  await expect(table.getByRole("listitem").filter({ hasText: "-€25" })).toHaveCount(1);
+  await expect(table.getByRole("listitem").filter({ hasText: "€25", hasNotText: "-€25" })).toContainText("Voided");
   await audit(page, "gifts-1440", false);
 
+  // Export: the list as searched, and a year by donor.
+  await page.locator("[data-gifts-export]").click();
+  await expect(page.getByRole("menuitem", { name: `Donor totals ${new Date().getUTCFullYear()}` })).toBeVisible();
+  await page.screenshot({ path: `${dir}/gifts-1440-export-light.png` });
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Export gifts" }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toBe("gifts.csv");
+  const saved = await readFile(await file.path(), "utf8");
+  expect(saved).toContain("Date,Donor,Email,Amount,Currency");
+  expect(saved).toContain("Ana Popescu");
+
   // The detail sheet: a reversed gift keeps only its receipt.
-  await table.getByRole("row").filter({ hasText: "+$60.00" }).getByRole("button", { name: "Gift", exact: true }).click();
+  await table.getByRole("listitem").filter({ hasText: "$60" }).getByRole("button", { name: /^(?!Actions)/ }).click();
   const sheet = page.locator("[data-ledger-entry]");
   await expect(sheet.getByRole("button", { name: "Refund" })).toBeVisible();
   await page.screenshot({ path: `${dir}/gifts-1440-detail-light.png` });
@@ -152,14 +165,14 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await page.screenshot({ path: `${dir}/receipt-1440-print.png`, fullPage: true });
   await page.emulateMedia({ media: "screen" });
 
-  // The person's Giving tab: totals per currency (net of the correction and the refund), count, first and last gift, statements per year.
+  // The person's Giving tab: totals per currency (net of the correction and the refund), real gifts only, first and last gift, statements per year.
   await page.goto(`/workspaces/${tenant}/crm/people/${ana}`);
   await hydrated(page);
   await page.getByRole("tab", { name: "Giving" }).click();
   const card = page.locator("[data-donor-giving]");
   await expect(card.locator('[data-donor-total="USD"]')).toContainText("$90.00");
   await expect(card.locator('[data-donor-total="EUR"]')).toContainText("€0.00");
-  await expect(card.locator("[data-donor-count]")).toHaveText("4");
+  await expect(card.locator("[data-donor-count]")).toHaveText("2");
   await expect(card.locator('[data-donor-gift="refunded"]')).toHaveCount(1);
   await expect(card.locator('[data-donor-gift="corrected"]')).toHaveCount(1);
   await expect(card.getByRole("link", { name: `Statement ${thisYear - 1}` })).toBeVisible();
@@ -187,6 +200,12 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await expect(phone.locator("[data-ledger-phone-rows]")).toBeVisible();
   await expect(phone.locator("[data-phone-count]")).toHaveText("6 gifts");
   await audit(phone, "gifts-390", true);
+  if (await phone.locator("[data-phone-more]:visible").count()) {
+    await phone.locator("[data-phone-more]:visible").click();
+    await expect(phone.getByRole("link", { name: "Export gifts" })).toHaveAttribute("href", /\/giving\/gifts\/export$/);
+    await audit(phone, "gifts-390-export", true);
+    await phone.keyboard.press("Escape");
+  }
   await phone.locator("[data-ledger-row]").filter({ hasText: "+$60.00" }).click();
   await expect(phone.getByTestId("phone-detail-header")).toBeVisible();
   await phone.getByRole("button", { name: "Entry actions" }).click();
@@ -197,12 +216,15 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await phone.goto(`${receiptUrl}`);
   await expect(phone.locator("[data-receipt-pdf]")).toBeVisible();
   await audit(phone, "receipt-390", true);
+  // No card runs off the side of the receipt on a phone.
+  const right = await phone.locator("[data-print-document] [data-slot=card]").evaluateAll((cards) => Math.max(...cards.map((card) => card.getBoundingClientRect().right)));
+  expect(right).toBeLessThanOrEqual(390);
   await phone.goto(`/workspaces/${tenant}/crm/people/${ana}`);
   await phone.getByRole("navigation", { name: "Record sections" }).getByRole("button", { name: "Giving" }).click();
   await expect(phone.locator("[data-donor-giving]")).toBeVisible();
   await audit(phone, "person-giving-390", true);
   await phone.goto(`/workspaces/${tenant}/giving/gifts?create=gift`);
-  await expect(phone.getByRole("dialog", { name: "Record a gift" })).toBeVisible();
+  await expect(phone.getByRole("dialog", { name: "Record gift" })).toBeVisible();
   await phone.screenshot({ path: `${dir}/gifts-390-record-light.png` });
   await phone.context().close();
   expect(errors).toEqual([]);
@@ -251,8 +273,8 @@ test("recurring gifts: add, not recorded yet, settle by recording, the bell; sta
   // Record the oldest due gift (the form opens prefilled): that due date is settled.
   const first = expectedRows.first(), dueOn = await first.getAttribute("data-expected-row");
   await first.getByRole("button", { name: /^Record gift for Ana Popescu/ }).click();
-  const record = page.getByRole("dialog", { name: "Record a gift" });
-  await expect(record.getByLabel("Amount")).toHaveValue("20.00");
+  const record = page.getByRole("dialog", { name: "Record gift" });
+  await expect(record.getByLabel(/^Amount/)).toHaveValue("20.00");
   await expect(record.locator("[data-gift-person]")).toHaveText("Ana Popescu");
   await record.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
   await record.getByRole("button", { name: "Record gift" }).click();
@@ -270,8 +292,8 @@ test("recurring gifts: add, not recorded yet, settle by recording, the bell; sta
   // Phone (390): the recurring page.
   const phone = await phoneContext(browser, page);
   await phone.goto(`/workspaces/${tenant}/giving/recurring`);
-  // The phone list header (phone batch 1): search with the round add button, the status pills, the count; the desktop totals are dropped.
-  await expect(phone.locator("main [data-phone-count]")).toBeVisible();
+  // The phone list header (phone batch 1): search with the round add button, the status pills, the count (read out, not drawn, on the unified phone); the desktop totals are dropped.
+  await expect(phone.locator("main [data-phone-count]")).toHaveText("2 recurring givers");
   await expect(phone.locator("[data-recurring-summary]")).toBeHidden();
   await audit(phone, "recurring-390", true);
 
@@ -283,36 +305,51 @@ test("recurring gifts: add, not recorded yet, settle by recording, the bell; sta
     `${isoDaysAgo(2)},-40.00,USD,Rent,Hall Landlord`,
   ].join("\n"));
   const upload = async (target: Page) => {
+    await target.getByRole("button", { name: "Choose a statement" }).filter({ visible: true }).click();
     await target.locator("#statement-file").setInputFiles({ name: "statement.csv", mimeType: "text/csv", buffer: csv });
     await target.getByRole("button", { name: "Upload", exact: true }).click();
-    await expect(target.getByRole("table", { name: "Map columns" })).toBeVisible();
+    await expect(target.getByRole("dialog", { name: "Columns and dates" })).toBeVisible();
   };
   await page.goto(`/workspaces/${tenant}/giving/import`);
-  await expect(page.getByRole("heading", { name: "Import bank statement", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bank statement", level: 1 })).toBeVisible();
   await hydrated(page);
   await audit(page, "import-1440-upload", false);
   await upload(page);
-  await expect(page.getByLabel("Field for Payer name")).toHaveValue("counterpartyName");
+  const columns = page.getByRole("dialog", { name: "Columns and dates" });
+  await expect(columns.getByLabel("Field for Payer name")).toHaveValue("counterpartyName");
   await audit(page, "import-1440-map", false);
-  await page.getByRole("button", { name: "Import rows" }).click();
-  await expect(page.locator("[data-statement-result]")).toContainText("2 payments to review · 0 already recorded · 1 outgoing left out");
-  const review = page.getByRole("table", { name: "Payments to review" });
-  await expect(review.getByRole("row").filter({ hasText: "Maria Ionescu" })).toContainText("Person · Maria Ionescu");
-  await expect(review.getByRole("row").filter({ hasText: "Unknown Synthetic Payer" })).toContainText("New gift");
+  await columns.getByRole("button", { name: "Done" }).click();
+  const counts = page.locator("[data-screen-counts]");
+  await expect(counts).toContainText("2New");
+  await expect(counts).toContainText("0Recorded");
+  await expect(counts).toContainText("1Going out");
+  const review = page.getByRole("list", { name: "Payments to review" });
+  await expect(review.getByRole("listitem").filter({ hasText: "Maria Ionescu" })).toContainText("Matched");
+  await expect(review.getByRole("listitem").filter({ hasText: "Unknown Synthetic Payer" })).toContainText("Who is this?");
   await audit(page, "import-1440-review", false);
-  await review.getByRole("button", { name: "Confirm Maria Ionescu" }).click();
+  // The one button records what is matched; the other payment stays.
+  await page.getByRole("button", { name: /^Record 1 gift, / }).filter({ visible: true }).click();
   await expect(page.locator("[data-statement-notice]")).toHaveText("1 gift recorded");
-  await review.getByRole("checkbox", { name: /Unknown Synthetic Payer/ }).check();
-  await page.getByRole("button", { name: "Discard selected" }).click();
+  await expect(counts).toContainText("1Recorded");
+  await review.getByRole("button", { name: /Unknown Synthetic Payer/ }).click();
+  // Nothing is chosen for an unmatched payment; "Without a name" lets it be recorded without a person.
+  const unknown = page.getByRole("dialog", { name: "Unknown Synthetic Payer" });
+  await expect(unknown.getByRole("button", { name: "Confirm" })).toBeDisabled();
+  await unknown.getByRole("button", { name: "Without a name" }).click();
+  await expect(unknown.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  await unknown.getByRole("button", { name: "Discard" }).click();
   await expect(page.locator("[data-statement-notice]")).toHaveText("1 payment discarded");
   await expect(page.getByText("Nothing to review").locator("visible=true")).toBeVisible();
 
   // The same file again: the mapping comes back, Maria's recorded payment is not staged again (the discarded one is).
+  await page.locator("[data-screen-menu]").filter({ visible: true }).click();
   await page.getByRole("button", { name: "Upload another statement" }).click();
-  await upload(page);
-  await page.getByRole("button", { name: "Import rows" }).click();
-  await expect(page.locator("[data-statement-result]")).toContainText("1 payment to review · 1 already recorded · 1 outgoing left out");
-  await expect(review.getByRole("row").filter({ hasText: "Maria Ionescu" })).toHaveCount(0);
+  await page.locator("#statement-file").setInputFiles({ name: "statement.csv", mimeType: "text/csv", buffer: csv });
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await columns.getByRole("button", { name: "Done" }).click();
+  await expect(counts).toContainText("1New");
+  await expect(counts).toContainText("1Recorded");
+  await expect(review.getByRole("listitem").filter({ hasText: "Maria Ionescu" })).toHaveCount(0);
   // Maria's gift is on her Giving tab.
   const history = await (await page.request.get(`${giving}/donors/${maria}/history`)).json();
   expect(history.count).toBe(1);

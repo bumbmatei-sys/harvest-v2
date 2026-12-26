@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
+  campaignLinks, campaignReports,
   taskProjects, campaignBudgetLines, campaignChecklistItems, campaignDraftAssignments, campaignDraftInvitations,
   campaignDrafts, ministryExpenses, campaignFollowupTeam, campaigns, crmTasks, volunteers, volunteerRoles,
 } from "@/db/schema";
 import { createCampaignMilestone, createCampaignTask } from "@/server/campaign-boards";
 import { createBudgetLine, createExpense } from "@/server/campaign-budget";
 import { createCampaign } from "@/server/campaigns";
+import { createContact } from "@/server/contacts";
 import { createDraft, finishDraft, saveDraftStep } from "@/server/campaign-wizard";
 import { inviteToDraft } from "@/server/campaign-wizard-invitations";
 import { areaCases, managers, readers, writers, type MatrixFixture } from "./cases";
@@ -85,6 +87,7 @@ function updateBudget(kind: "line" | "expense", body: object) {
 }
 
 export const campaignCases = areaCases<Records>("/campaigns", [
+  { path: "/picker", method: "GET", ...read, verify: (text) => { expect(text).toContain("rows"); expect(text).not.toContain(foreignTitle); } },
   { path: campaignPath + "/summary", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign, verify: campaignIsVisible },
   { path: campaignPath + "/overview", method: "GET", ...write, prepare: ownCampaign, foreign: foreignCampaign, verify: campaignIsVisible },
   {
@@ -117,7 +120,9 @@ export const campaignCases = areaCases<Records>("/campaigns", [
   },
   {
     path: campaignPath + "/budget", method: "GET", ...read, foreign: foreignCampaign,
-    prepare: (_, records) => ({ ...campaign(records), excluded: [...campaign(records).excluded, "8829"] }),
+    prepare: (_, records) => ({ ...campaign(records),
+      // The other ministry's amount as the answer would write it: the bare digits can occur by chance inside a random id.
+      excluded: [...campaign(records).excluded, '"8829"'] }),
     verify: (text, _, actor) => {
       const result = JSON.parse(text);
       expect(result.totals).toMatchObject({ spentCents: "7301", expenseCount: 1 });
@@ -187,9 +192,28 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     prepare: (_, records) => ({ ...campaign(records), body: { item: "confirm_venues", done: true } }),
   },
   {
+    path: campaignPath, method: "PATCH", ...manage, tables: [campaigns],
+    prepare: async (fixture, records) => ({
+      ...campaign(records), params: { campaignId: await newCampaign(fixture) },
+      body: { name: "Renamed", description: null, place: "Riverside Park", startDate: "2027-05-04", endDate: "2027-05-10", timeZone: "America/New_York" },
+    }),
+  },
+  {
     path: campaignPath + "/status", method: "POST", ...manage, tables: [campaigns],
     prepare: async (fixture, records) => ({
       ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { status: "active" },
+    }),
+  },
+  {
+    path: campaignPath + "/tools", method: "PUT", ...manage, tables: [campaigns],
+    prepare: async (fixture, records) => ({
+      ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { modules: ["tasks_boards"] },
+    }),
+  },
+  {
+    path: campaignPath + "/archive", method: "POST", staff: managers, denied: 403, tables: [campaigns],
+    prepare: async (fixture, records) => ({
+      ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { archived: true },
     }),
   },
   { path: campaignPath + "/follow-up", method: "GET", ...followup, prepare: ownCampaign },
@@ -200,6 +224,16 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     }),
   },
   { path: campaignPath + "/connect-metrics", method: "GET", ...followup, prepare: ownCampaign },
+  { path: campaignPath + "/links", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign },
+  { path: campaignPath + "/report", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign },
+  { path: campaignPath + "/report", method: "POST", ...write, tables: [campaignReports], prepare: (_, records) => ({ ...campaign(records), body: { action: "start" } }) },
+  {
+    // Adding needs campaigns:write and the right to read what is linked, a person record here: a Projects grant alone reads no person, so no grant passes.
+    path: campaignPath + "/links", method: "PUT", ...write, grants: ["campaigns"], tables: [campaignLinks],
+    prepare: async ({ db, people }, records) => ({
+      ...campaign(records), body: { kind: "person", targetId: (await createContact(db, people.owner, people.tenant, { name: localTitle })).id, linked: true },
+    }),
+  },
   {
     path: "/drafts", method: "GET", ...read, prepare: draft,
     verify: (text, records, actor) => {

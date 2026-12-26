@@ -65,6 +65,7 @@ export function getCrmReport(db: Database, userId: string, workspace: string, pe
     const openCells = (await tx.execute<{ key: string; n: number }>(sql`
       select case when t.due_at is not null and t.due_at < ${now.toISOString()}::timestamptz then 'overdue' else 'onTime' end as key, count(*)::int as n
       from public.crm_tasks t where t.tenant_id = ${tenantId}::uuid and t.status <> 'done' and t.archived_at is null and ${own(sql`t.assignee_user_id`)}
+        and not exists (select 1 from public.campaigns pc where pc.tenant_id = t.tenant_id and pc.id = t.campaign_id and pc.archived_at is not null)
       group by 1`)).rows.map((row) => ({ region: 0, key: row.key, leaf: "n", n: row.n }));
 
     const stageKinds = ["won", "open", "lost"], dealRows = toRows(dealCells, stageKinds), dealRelease = releaseRows(regions, dealRows);
@@ -74,13 +75,15 @@ export function getCrmReport(db: Database, userId: string, workspace: string, pe
     const completedRows = toRows(completedCells, ["completed"]), completedRelease = releaseRows(regions, completedRows);
     const openRows = toRows(openCells, ["overdue", "onTime"]), openRelease = releaseRows([0], openRows);
     const openTotal = openRows.reduce((total, row) => total + leafTotal([0], row, "n"), 0);
+    // "Fewer than 5" protects facts about other people. A member's report counts only their own tasks, so nothing in it is withheld. The ministry's
+    // report keeps the rule for every task figure: showing some and hiding others would give another person's number away.
     const report: CrmReport = {
       period, scope: ministry ? "ministry" : "own", timeZone, generatedAt: now.toISOString(), minimumGroup: 5,
       window: { start: window.start.toISOString(), end: window.end.toISOString() },
       deals: { created, won, open: shownDeal("open"), lost: shownDeal("lost"), conversionPercent: created !== null && won !== null ? percent(won, created) : null },
       tasks: {
-        completed: completedRelease.totalShown ? leafTotal(regions, completedRows[0]!, "n") : null, open: openRelease.totalShown ? openTotal : null,
-        overdue: openRelease.hidden.has("overdue") ? null : leafTotal([0], openRows[0]!, "n"), onTime: openRelease.hidden.has("onTime") ? null : leafTotal([0], openRows[1]!, "n"),
+        completed: !ministry || completedRelease.totalShown ? leafTotal(regions, completedRows[0]!, "n") : null, open: !ministry || openRelease.totalShown ? openTotal : null,
+        overdue: ministry && openRelease.hidden.has("overdue") ? null : leafTotal([0], openRows[0]!, "n"), onTime: ministry && openRelease.hidden.has("onTime") ? null : leafTotal([0], openRows[1]!, "n"),
       },
     };
     if (!ministry) return report;

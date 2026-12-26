@@ -1,38 +1,39 @@
-/** Harvest-owned composition, no kit code of its own: the round button is button-group15's PhoneRoundButton (approved 2026-12-01); the photo and name on top follow profile-block2 (approved 2026-11-27, visual reference); the grouped rows are list-block2 through SettingsList (approved 2026-12-05); the frame is the shared right Sheet with PhoneDetailHeader. Re-approved for M10 on 2026-12-11. Notes: docs/ui-sources.md. */
+/** Harvest-owned composition, no kit code of its own. The unified menu opens the shared account and switcher bottom sheets (phone-header); the earlier menu keeps its full-screen list (profile-block2 head, list-block2 rows through SettingsList, PhoneDetailHeader). Notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bell, BookOpen, Bookmark, Church, CircleHelp, GraduationCap, LogOut, MessagesSquare, NotebookPen, Plus, Receipt, Palette, ShieldCheck, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
-import { memberInitials } from "@/lib/community-members";
 import { ownsMinistry } from "@/lib/ministry-landing";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { authClient } from "@/lib/auth-client";
+import { AccountSheet, ProfileAvatar } from "./phone-header";
+import { ClosingMinistriesProvider } from "@/components/ministry-closing/closing-ministries";
+import { useMyMinistries } from "./use-my-ministries";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SettingsList, type SettingsListGroup } from "@/components/settings/settings-list";
 import { PhoneDetailHeader } from "./detail-header";
 import { PhoneRoundButton } from "./create-button";
+import { initials } from "@/lib/initials";
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toLocaleUpperCase();
 
 /**
- * The free app's top-left round profile button (prototype `circle('user-round')`). Signed in, it opens the account menu full screen (Harvest Mobile
- * M10; prototype `profileMenu`, Eden 38's one long list): the photo and name on top, then grouped rows to the person's profile, purchases, saved items,
- * learning, notes and communities, Preferences and Notifications, Help with the free resources and response preferences, the switch to a ministry,
- * and Sign out and Delete account last. Every row opens a page that exists today. Signed out, it is a link to sign-in that comes back to this screen.
+ * The free app's profile button. Signed in, the unified menu opens the "Your account" bottom sheet (phone-header): the person and their ministries,
+ * Settings, Customize Home, Notifications, Help and support, and Sign out; everything else is reached from Settings and the app grid. The earlier menu (`initial` false) keeps its full-screen list. Signed out, it is a link to sign-in that comes back here.
  */
-export function FreeAccountMenu({ signedIn, name, returnTo, initial = true }: { signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
-  const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [open, setOpen] = useState(false), [error, setError] = useState(false);
-  // Which ministry rows to offer: asked once when the menu opens (the list is the person's own memberships). Owners are not offered a second ministry (17 Dec 2026).
-  const [places, setPlaces] = useState<{ ministries: number; owns: boolean } | null>(null);
+export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, notes = false, home = false, button = true, open: held, onOpenChange }: { /** The Notes screen is open here; otherwise it has no row. */ notes?: boolean; /** The personal Home: the header's picture and title open the sheet, which leaves out the rows Home has buttons for. */ home?: boolean; button?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
+  const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [own, setOwn] = useState(false), [error, setError] = useState(false), [email, setEmail] = useState("");
+  // The header may hold the sheet open itself (its picture or title opens it); else the button here does.
+  const open = held ?? own, setOpen = (next: boolean) => { setOwn(next); onOpenChange?.(next); };
+  // Which ministries to list and whether to offer starting one: asked once, when the sheet first opens. Owners are not offered a second ministry (17 Dec 2026).
+  const { ministries: places, closing, failed, retry } = useMyMinistries(open && signedIn);
   useEffect(() => {
-    if (!open || !signedIn || places) return;
+    if (!open || !signedIn || !initial || email) return;
     let live = true;
-    fetch("/api/workspaces", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)).then((list: unknown) => {
-      if (live && Array.isArray(list)) setPlaces({ ministries: list.length, owns: ownsMinistry(list) });
-    }).catch(() => undefined);
+    void authClient.getSession().then((result) => { if (live) setEmail(result.data?.user.email ?? ""); }).catch(() => undefined);
     return () => { live = false; };
-  }, [open, signedIn, places]);
+  }, [open, signedIn, initial, email]);
   const icon = <UserRound aria-hidden="true" className="size-[18px]" />;
   if (!signedIn) return <PhoneRoundButton asChild label={t("signIn")} data-free-account="">
     <Link href={`/sign-in?next=${encodeURIComponent(returnTo)}`} prefetch={false}>{icon}</Link>
@@ -43,14 +44,14 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true }: { 
     setBusy(false); setError(true);
   }
   const ministryRows: SettingsListGroup["rows"] = [
-    ...(places && places.ministries > 0 ? [{ id: "ministry", kind: "link" as const, label: t("ministry"), icon: Church, href: "/" }] : []),
-    ...(places && !places.owns ? [{ id: "startMinistry", kind: "link" as const, label: t("startMinistry"), icon: Plus, href: "/workspaces/new" }] : []),
+    ...(places && places.length > 0 ? [{ id: "ministry", kind: "link" as const, label: t("ministry"), icon: Church, href: "/" }] : []),
+    ...(places && !ownsMinistry(places) ? [{ id: "startMinistry", kind: "link" as const, label: t("startMinistry"), icon: Plus, href: "/workspaces/new" }] : []),
   ];
   // The reference layout (docs/design/settings/settings-reference.html, 18 Dec 2026): You, Your activity and Support, then the account actions. Every row opens a page that exists.
   const groups: SettingsListGroup[] = [
     { id: "you", label: t("groupYou"), rows: [
       { id: "profile", kind: "link", label: t("profile"), icon: UserRound, href: "/account/profile" },
-      { id: "appearance", kind: "link", label: t("appearance"), icon: Palette, href: "/account/preferences/appearance" },
+      { id: "appearance", kind: "link", label: t("appearance"), icon: Palette, href: "/account/profile?settings=appearance" },
       { id: "notifications", kind: "link", label: t("notifications"), icon: Bell, href: "/account/notifications" },
       { id: "preferences", kind: "link", label: t("privacy"), icon: ShieldCheck, href: "/account/preferences" },
       ...ministryRows,
@@ -59,7 +60,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true }: { 
       { id: "purchases", kind: "link", label: t("purchases"), icon: Receipt, href: "/account/purchases" },
       { id: "saved", kind: "link", label: t("saved"), icon: Bookmark, href: "/account/saved" },
       { id: "learning", kind: "link", label: t("learning"), icon: GraduationCap, href: "/account/learning" },
-      { id: "notes", kind: "link", label: t("notes"), icon: NotebookPen, href: "/account/notes" },
+      ...(notes ? [{ id: "notes", kind: "link" as const, label: t("notes"), icon: NotebookPen, href: "/account/notes" }] : []),
       { id: "communities", kind: "link", label: t("communities"), icon: MessagesSquare, href: "/account/communities" },
     ] },
     { id: "help", label: t("groupSupport"), rows: [
@@ -72,9 +73,12 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true }: { 
       { id: "delete", kind: "link", label: t("deleteAccount"), icon: Trash2, href: "/account/delete", destructive: true },
     ] },
   ];
+  if (initial) return <>
+    {button && <PhoneRoundButton plain label={t("account")} data-free-account="" aria-haspopup="dialog" onClick={() => setOpen(true)}>{name ? <ProfileAvatar name={name} size="header" online /> : icon}</PhoneRoundButton>}
+    <ClosingMinistriesProvider value={closing}><AccountSheet open={open} onClose={() => setOpen(false)} name={name || t("personalAccount")} email={email} places={{ ministries: places, failed, onRetry: retry }} home={home} busy={busy} error={error ? t("signOutFailed") : undefined} onSignOut={() => void signOut()} /></ClosingMinistriesProvider>
+  </>;
   return <Sheet open={open} onOpenChange={setOpen}>
-    <PhoneRoundButton plain label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{name && initial
-      ? <Avatar aria-hidden="true" className="size-[34px] border-0 bg-[var(--hv-avatar)] text-[15px] font-semibold"><AvatarFallback className="bg-transparent uppercase">{memberInitials(name).slice(0, 1)}</AvatarFallback></Avatar> : icon}</PhoneRoundButton>
+    <PhoneRoundButton plain label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{icon}</PhoneRoundButton>
     <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-3 pt-0 sm:max-w-none" data-free-account-menu="">
       <SheetTitle className="sr-only">{t("account")}</SheetTitle>
       <PhoneDetailHeader title={t("account")} backLabel={t("menuBack")} onBack={() => setOpen(false)} />

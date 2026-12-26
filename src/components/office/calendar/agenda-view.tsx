@@ -9,6 +9,8 @@ import { useTranslations } from "next-intl";
 
 import { getAgendaEventsForDay } from "@/lib/calendar-days";
 import type { CalendarEvent } from "@/lib/event-view";
+import { EmptyState } from "@/components/empty-state";
+import { Item, ItemGroup } from "@/components/ui/item";
 
 const AgendaDaysToShow = 30;
 
@@ -18,9 +20,11 @@ interface AgendaViewProps {
   onEventSelect: (event: CalendarEvent) => void;
   /** What a row looks like (source mark, time and title); Harvest supplies it so the row matches the other views. */
   renderRow: (event: CalendarEvent) => React.ReactNode;
+  /** When true (unified phone menu below 1024px), renders flat shadcn ItemGroup/Item rows and the shared EmptyState. */
+  unifiedPhone?: boolean;
 }
 
-export function AgendaView({ currentDate, events, onEventSelect, renderRow }: AgendaViewProps) {
+export function AgendaView({ currentDate, events, onEventSelect, renderRow, unifiedPhone = false }: AgendaViewProps) {
   const t = useTranslations("OfficeCalendar.agenda");
   // Show events for the next days based on constant
   const days = useMemo(() => {
@@ -34,6 +38,45 @@ export function AgendaView({ currentDate, events, onEventSelect, renderRow }: Ag
 
   // Check if there are any days with events
   const hasEvents = days.some((day) => getAgendaEventsForDay(events, day).length > 0);
+
+  if (unifiedPhone) {
+    return (
+      <div data-slot="agenda-view" data-agenda-unified="" className="divide-y divide-border/70" data-testid="agenda">
+        {!hasEvents ? (
+          <EmptyState illustration="emptyEvents" icon={Calendar} solid title={t("emptyTitle")} description={t("empty")} />
+        ) : (
+          days.map((day) => {
+            const dayEvents = getAgendaEventsForDay(events, day);
+            if (dayEvents.length === 0) return null;
+            return (
+              <section key={day.toString()} className="py-2 first:pt-0 last:pb-0">
+                <h3
+                  className="px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground data-today:font-semibold data-today:text-foreground"
+                  data-today={isToday(day) || undefined}
+                >
+                  {format(day, "d MMM, EEEE")}
+                </h3>
+                <ItemGroup className="divide-y divide-border/70">
+                  {dayEvents.map((event) => (
+                    <Item key={event.id} role="listitem" size="sm" className="min-h-14 w-full flex-nowrap rounded-none border-0 p-0">
+                      <button
+                        type="button"
+                        data-testid="agenda-row"
+                        onClick={(e) => handleEventClick(event, e)}
+                        className="flex min-h-14 w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
+                      >
+                        {renderRow(event)}
+                      </button>
+                    </Item>
+                  ))}
+                </ItemGroup>
+              </section>
+            );
+          })
+        )}
+      </div>
+    );
+  }
 
   return (
     <div data-slot="agenda-view" className="border-border/70 border-t px-4" data-testid="agenda">

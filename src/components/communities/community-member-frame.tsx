@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ShieldAlert } from "lucide-react";
+import { Archive, ShieldAlert } from "lucide-react";
 import { getDb } from "@/db/client";
 import { forumContext } from "@/server/community-forum";
 import { readPointsSummary } from "@/server/community-points";
@@ -15,7 +15,10 @@ import { memberLiveStates } from "@/lib/community-live-view";
 import { CommunityShell, type CommunityEmbed } from "@/components/communities/community-shell";
 import { communityShareLink } from "@/lib/site-address";
 import { communityPhone } from "@/server/community-phone";
+import { hostedCommunity } from "@/server/community-joining";
 import { PublicFrame } from "@/components/connect/public-frame";
+import { pageSession } from "@/server/page-session";
+import { unifiedNavEnabled } from "@/server/unified-nav";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 /**
@@ -40,7 +43,11 @@ export async function CommunityMemberFrame({ user, slug, embed, children }: { us
   const points = ["owner", "admin", "moderator"].includes(ctx.role) || await readPointsSummary(getDb(), user, ctx.tenantId, ctx.id).then(() => true, () => false);
   // Community Live: the Live tab shows while a stream is in the member window (24 hours before until 7 days after) or a replay is up; never in production.
   const live = communityLiveEnabled() && (await listLiveEvents(getDb(), user, ctx.slug)).some((event) => memberLiveStates.includes(event.state));
-  const phone = await communityPhone(getDb(), user, ctx.slug);
-  return <CommunityShell phone={phone} canManage={["owner", "admin"].includes(ctx.role)} live={live} slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} points={points} moderation={moderation}
-    notifications={{ unread, prefs: ctx.prefs }} embed={embed} link={communityShareLink(ctx.slug)} canLeave={ctx.role !== "owner"} invite={ctx.memberInvites}>{children}</CommunityShell>;
+  const phone = await communityPhone(getDb(), user, ctx.slug), canSetUp = Boolean(await hostedCommunity(getDb(), user, ctx.slug));
+  // The ministry app's view has no account button of its own.
+  const account = { name: embed ? "" : (await pageSession("personal")).user.name, unified: unifiedNavEnabled() };
+  return <CommunityShell notes={freeCatalogEnabled()} phone={phone} canManage={["owner", "admin"].includes(ctx.role)} canSetUp={canSetUp} live={live} slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} points={points} moderation={moderation}
+    notifications={{ unread, prefs: ctx.prefs }} account={account} embed={embed} link={ctx.archived ? undefined : communityShareLink(ctx.slug)} canLeave={ctx.role !== "owner"} invite={!ctx.archived && ctx.memberInvites}>
+    {ctx.archived && <Alert className="mx-4 mt-3 mb-1 w-auto lg:mx-6 lg:mt-4" data-community-archived=""><Archive aria-hidden="true" /><AlertDescription>{(await getTranslations("CommunityArchive"))("memberNotice")}</AlertDescription></Alert>}
+    {children}</CommunityShell>;
 }

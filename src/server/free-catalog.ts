@@ -5,17 +5,20 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, catalogItems, catalogLessonAttachments, catalogLessons, catalogLevels, catalogSections, catalogFiles, communities, communityProductLinks, files } from "../db/schema";
 import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogKind, type CatalogPublicationVisibility } from "../lib/catalog";
-import { catalogCardPrice, type LandingAuthor, type LandingPrice } from "../lib/catalog-landing";
+import { catalogCardPrice, openCardPrice, type LandingAuthor, type LandingPrice } from "../lib/catalog-landing";
 import { coverMimes } from "../lib/forum";
-import { sanitizeRichText, type RichDoc } from "../lib/rich-text";
+import type { RichDoc } from "../lib/rich-text";
+import { refusedLessonLink, safeLessonHref, sanitizeDocContent } from "../lib/docs";
 import { parseVideoLink, type LessonVideo } from "../lib/lesson-video";
 import { labelLimit, maxLevels, maxSections, type CourseLabels } from "../lib/course-structure";
 import { noteLimit, validNote, type ProgressSummary } from "../lib/course-progress";
 import { suppressSmall } from "../lib/connect-retention";
 import { message } from "../i18n/messages";
 import { freeCatalogEnabled } from "./free-catalog-mode";
+import { discardSample, dropObjects } from "./catalog-sample";
 import { refreshDiscoverListing } from "./discover/refresh";
 import { AccessError } from "./permissions";
+import { mergeSave } from "./changed-meanwhile";
 import { withTenant, withUser } from "./tenancy";
 import { FILE_MIME_TYPES } from "../lib/files";
 import { appLink } from "../lib/site-address";
@@ -37,10 +40,13 @@ const scripture = z.string().max(2000).refine((value) => !/[\u0000-\u0008\u000b\
 const outline = z.array(z.string().max(200).refine(plain)).max(60).nullable().optional()
   .transform((items) => { if (items === undefined) return undefined; const kept = (items ?? []).map((item) => item.trim()).filter(Boolean); return kept.length ? kept : null; })
   .refine((items) => !items || items.length <= 30, "Too many outline points");
+// A link a lesson cannot keep refuses the save; it is never dropped behind the author's back.
+const lessonBody = (input: unknown) => { try { return refusedLessonLink(input) === null ? sanitizeDocContent(input, undefined, safeLessonHref) as unknown as RichDoc : null; } catch { return null; } };
 const lesson = z.object({ attachmentFileIds: attachmentIds.optional(), id: uuid.optional(), title, published: z.boolean(), body: z.unknown(), videoUrl: z.string().max(2048).nullable().optional(),
-  scripture, outline, durationMinutes: z.number().int().min(1).max(1440).nullable().optional() }).strict()
+  scripture, outline, durationMinutes: z.number().int().min(1).max(1440).nullable().optional(), videoLesson: z.boolean().optional() }).strict()
   .transform(({ videoUrl, ...input }, ctx) => {
-    const body = sanitizeRichText(input.body);
+    // A lesson's text follows the Docs rules (its editor is the Docs one); the earlier rich text is a part of them.
+    const body = lessonBody(input.body);
     if (!body || Buffer.byteLength(JSON.stringify(body)) > 28_000) {
       ctx.addIssue({ code: "custom", path: ["body"], message: "Invalid lesson body" });
       return z.NEVER;
@@ -75,9 +81,10 @@ const course = z.object({ ...fields, kind: z.literal("course"), labels: labels.o
 const draft = z.discriminatedUnion("kind", [
   course,
   z.object({ ...fields, kind: z.literal("download"), fileIds: z.array(uuid).max(20)
-    .refine((ids) => new Set(ids).size === ids.length).default([]) }).strict(),
+    .refine((ids) => new Set(ids).size === ids.length).default([]), fileTitles: z.record(uuid, z.string().trim().max(120)).default({}) }).strict(),
 ]);
-const edit = z.object({ version, draft }).strict();
+// `live`: the owner's deliberate "Save changes" to a published item; drafts need no flag.
+const edit = z.object({ version, draft, live: z.boolean().optional() }).strict();
 const transition = z.object({ version, state: z.enum(["draft", "published", "archived"]) }).strict();
 const link = z.object({ position: z.number().int().min(0).max(1000) }).strict();
 const notFound = () => new AccessError(404, message("Errors.catalogItemNotFound"));
@@ -167,11 +174,14 @@ async function staffCardPrices(tx: Transaction, tenant: string, items: readonly 
   return row.prices;
 }
 
-export function listCatalog(db: Database, user: string, tenant: string, after: string | null) {
+/** `kind` narrows on the server, so a page of 50 is 50 of that kind and "Load more" reaches every one. */
+export function listCatalog(db: Database, user: string, tenant: string, after: string | null, kind: string | null = null, order: string | null = null) {
+  // "recent": the latest edits across the whole catalog, one page of them and no cursor.
   return ministry(db, user, tenant, false, async (tx, scope) => {
     const items = await tx.select(editorialMetadata).from(catalogItems)
-      .where(and(eq(catalogItems.tenantId, scope), after === null ? undefined : sql`${catalogItems.id} > ${uuid.parse(after)}::uuid`))
-      .orderBy(catalogItems.id).limit(50);
+      .where(and(eq(catalogItems.tenantId, scope), after === null ? undefined : sql`${catalogItems.id} > ${uuid.parse(after)}::uuid`,
+        kind === null ? undefined : eq(catalogItems.kind, z.enum(["course", "download"]).parse(kind))))
+      .orderBy(...(order === "recent" ? [desc(catalogItems.updatedAt), desc(catalogItems.id)] : [catalogItems.id])).limit(50);
     const prices = await staffCardPrices(tx, scope, items);
     return items.map(({ priceLabel, ...item }) => ({ ...catalogView(item), ...catalogCardPrice(prices[item.id] ?? null, priceLabel) }));
   });
@@ -185,7 +195,7 @@ export function getCatalogDraft(db: Database, user: string, tenant: string, id: 
     if (!author) return catalogView(item);
     const rows = await tx.select({ id: catalogLessons.id, title: catalogLessons.title, body: catalogLessons.body, published: catalogLessons.published,
       sectionId: catalogLessons.sectionId, videoProvider: catalogLessons.videoProvider, videoId: catalogLessons.videoId,
-      scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes })
+      scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes, videoLesson: catalogLessons.videoLesson })
       .from(catalogLessons).where(and(eq(catalogLessons.tenantId, scope), eq(catalogLessons.itemId, id))).orderBy(asc(catalogLessons.position));
     const attachments = await tx.select({ lessonId: catalogLessonAttachments.lessonId, fileId: catalogLessonAttachments.fileId })
       .from(catalogLessonAttachments).where(and(eq(catalogLessonAttachments.tenantId, scope), eq(catalogLessonAttachments.itemId, id)))
@@ -198,12 +208,12 @@ export function getCatalogDraft(db: Database, user: string, tenant: string, id: 
       .where(and(eq(catalogSections.tenantId, scope), eq(catalogSections.itemId, id))).orderBy(asc(catalogSections.position));
     const [named] = await tx.select({ level: catalogItems.levelLabel, section: catalogItems.sectionLabel, lesson: catalogItems.lessonLabel })
       .from(catalogItems).where(itemScope(scope, id));
-    const downloads = await tx.select({ id: catalogFiles.fileId }).from(catalogFiles)
+    const downloads = await tx.select({ id: catalogFiles.fileId, title: catalogFiles.title }).from(catalogFiles)
       .where(and(eq(catalogFiles.tenantId, scope), eq(catalogFiles.itemId, id))).orderBy(asc(catalogFiles.position));
     // The communities that show this item on their shelf (a link confers no access). Authors only, like the lessons.
     const shelves = await tx.select({ id: communityProductLinks.communityId }).from(communityProductLinks)
       .where(and(eq(communityProductLinks.tenantId, scope), eq(communityProductLinks.itemId, id))).orderBy(asc(communityProductLinks.communityId));
-    return { ...catalogView(item), lessons, levels, sections, labels: named, fileIds: downloads.map((file) => file.id), communityIds: shelves.map((link) => link.id) };
+    return { ...catalogView(item), lessons, levels, sections, labels: named, fileIds: downloads.map((file) => file.id), fileTitles: Object.fromEntries(downloads.flatMap((file) => file.title ? [[file.id, file.title]] : [])), communityIds: shelves.map((link) => link.id) };
   });
 }
 async function writeDraft(tx: Transaction, item: Item, input: Draft) {
@@ -231,21 +241,22 @@ async function writeDraft(tx: Transaction, item: Item, input: Draft) {
       ({ ...owner, id: row.key, levelId: row.level, title: row.title, position })))
       .onConflictDoUpdate(upsert(catalogSections, { title: sql`excluded.title`, position: sql`excluded.position`, levelId: sql`excluded.level_id` }));
     // Omitted lesson metadata keeps its stored values (like attachmentFileIds); null clears them.
-    const omitted = lessons.filter((row) => row.id && (row.scripture === undefined || row.outline === undefined || row.durationMinutes === undefined)).map((row) => row.id as string);
-    const stored = new Map(omitted.length ? (await tx.select({ id: catalogLessons.id, scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes })
+    const omitted = lessons.filter((row) => row.id && (row.scripture === undefined || row.outline === undefined || row.durationMinutes === undefined || row.videoLesson === undefined)).map((row) => row.id as string);
+    const stored = new Map(omitted.length ? (await tx.select({ id: catalogLessons.id, scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes, videoLesson: catalogLessons.videoLesson })
       .from(catalogLessons).where(and(scope, inArray(catalogLessons.id, omitted)))).map((row) => [row.id, row] as const) : []);
     for (const row of lessons) {
       const kept = row.id ? stored.get(row.id) : undefined;
       if (row.scripture === undefined) row.scripture = kept?.scripture ?? null;
       if (row.outline === undefined) row.outline = kept?.outline ?? null;
       if (row.durationMinutes === undefined) row.durationMinutes = kept?.durationMinutes ?? null;
+      if (row.videoLesson === undefined) row.videoLesson = kept?.videoLesson ?? false;
     }
     const lessonRows = lessons.map(({ section: sectionId, video, id, attachmentFileIds, ...row }, position) =>
       ({ record: { ...row, ...owner, id: id ?? randomUUID(), position, sectionId, videoProvider: video?.provider ?? null, videoId: video?.id ?? null }, attachmentFileIds }));
     if (lessonRows.length) await tx.insert(catalogLessons).values(lessonRows.map(({ record }) => record))
       .onConflictDoUpdate(upsert(catalogLessons, { title: sql`excluded.title`, body: sql`excluded.body`, published: sql`excluded.published`, position: sql`excluded.position`,
         sectionId: sql`excluded.section_id`, videoProvider: sql`excluded.video_provider`, videoId: sql`excluded.video_id`,
-        scripture: sql`excluded.scripture`, outline: sql`excluded.outline`, durationMinutes: sql`excluded.duration_minutes` }));
+        scripture: sql`excluded.scripture`, outline: sql`excluded.outline`, durationMinutes: sql`excluded.duration_minutes`, videoLesson: sql`excluded.video_lesson` }));
     const configured = lessonRows.filter(row => row.attachmentFileIds !== undefined);
     const requested = [...new Set(configured.flatMap(row => row.attachmentFileIds ?? []))];
     await requireCatalogAssets(tx, item.tenantId, requested);
@@ -269,7 +280,7 @@ async function writeDraft(tx: Transaction, item: Item, input: Draft) {
     }
     await tx.delete(catalogFiles).where(and(eq(catalogFiles.tenantId, item.tenantId), eq(catalogFiles.itemId, item.id)));
     if (input.fileIds.length) await tx.insert(catalogFiles).values(input.fileIds.map((fileId, position) =>
-      ({ fileId, position, tenantId: item.tenantId, itemId: item.id })));
+      ({ fileId, position, title: input.fileTitles[fileId] ?? "", tenantId: item.tenantId, itemId: item.id })));
   }
 }
 async function requireCatalogAssets(tx: Transaction, tenant: string, ids: string[], image = false) {
@@ -297,22 +308,59 @@ export function createCatalogItem(db: Database, user: string, tenant: string, ra
     return { id: item.id, version: item.version };
   });
 }
-export function updateCatalogItem(db: Database, user: string, tenant: string, id: string, raw: unknown) {
-  return ministry(db, user, tenant, true, async (tx, scope) => {
+/** A published course needs a published lesson; a published download needs ready private files. */
+async function requirePublishable(tx: Transaction, scope: string, id: string, kind: string) {
+  if (kind === "course") {
+    const [published] = await tx.select({ id: catalogLessons.id }).from(catalogLessons).where(and(
+      eq(catalogLessons.tenantId, scope), eq(catalogLessons.itemId, id), eq(catalogLessons.published, true),
+    )).limit(1);
+    if (!published) throw invalid();
+    return;
+  }
+  const downloads = await tx.select({ status: files.status, visibility: files.visibility }).from(catalogFiles)
+    .innerJoin(files, and(eq(files.tenantId, catalogFiles.tenantId), eq(files.id, catalogFiles.fileId)))
+    .where(and(eq(catalogFiles.tenantId, scope), eq(catalogFiles.itemId, id))).for("share", { of: files });
+  if (!downloads.length || downloads.some((file) => file.status !== "ready" || file.visibility !== "private")) throw invalid();
+}
+
+/** Whether the item was published at any time, so learners may have progress in it. Read from the audit trail. */
+export function wasEverPublished(db: Database, user: string, tenant: string, id: string) {
+  return ministry(db, user, tenant, false, async (tx, scope) => {
+    const [row] = await tx.select({ id: auditLogs.id }).from(auditLogs)
+      .where(and(eq(auditLogs.tenantId, scope), eq(auditLogs.targetId, id), sql`${auditLogs.metadata} ->> 'state' = 'published'`)).limit(1);
+    return Boolean(row);
+  });
+}
+
+export async function updateCatalogItem(db: Database, user: string, tenant: string, id: string, raw: unknown) {
+  let dropped: string[] = [];
+  const saved = await ministry(db, user, tenant, true, async (tx, scope) => {
     const current = await lockItem(tx, scope, id);
     const input = edit.parse(raw);
-    if (current.version !== input.version || current.state !== "draft") throw conflict();
+    const live = input.live === true && current.state === "published";
+    if (current.version !== input.version || (current.state !== "draft" && !live)) throw conflict();
     if (current.kind !== input.draft.kind) throw invalid();
+    // A published item keeps its address.
+    if (live && input.draft.slug !== current.slug) throw invalid();
     if (input.draft.coverFileId) await requireCatalogAssets(tx, scope, [input.draft.coverFileId], true);
     await writeDraft(tx, current, input.draft);
+    // A replaced file takes its "Look inside" pictures with it.
+    if (current.kind === "download") {
+      const { rows: [sample] } = await tx.execute<{ source: string | null }>(sql`select sample_source_id as source from catalog_landings where tenant_id = ${scope}::uuid and item_id = ${id}::uuid`);
+      if (sample?.source && input.draft.kind === "download" && !input.draft.fileIds.includes(sample.source)) dropped = await discardSample(tx, scope, id);
+    }
     const fields = itemFields(input.draft);
-    if (fields.visibility === legacyCatalogVisibility(current.visibility)) fields.visibility = current.visibility;
+    if (live || fields.visibility === legacyCatalogVisibility(current.visibility)) fields.visibility = current.visibility;
     const [item] = await tx.update(catalogItems).set({ ...fields, version: current.version + 1, updatedAt: new Date() })
       .where(itemScope(scope, id)).returning();
+    // What is published must still be publishable; the transaction undoes the whole save otherwise.
+    if (live) await requirePublishable(tx, scope, id, current.kind);
     await audit(tx, scope, user, "catalog.edit", item);
     await refreshDiscoverListing(tx, scope, item.kind === "course" ? "course" : "product", id);
     return { id, version: item.version };
   });
+  await dropObjects(dropped);
+  return saved;
 }
 const publication = z.object({ version, visibility: z.enum(catalogPublicationVisibilities).optional(),
   coverFileId: uuid.nullable().optional() }).strict().refine(value => value.visibility !== undefined || value.coverFileId !== undefined);
@@ -333,32 +381,27 @@ export function setCatalogPublication(db: Database, user: string, tenant: string
   });
 }
 
-export function setCatalogState(db: Database, user: string, tenant: string, id: string, raw: unknown) {
-  return ministry(db, user, tenant, true, async (tx, scope) => {
+export async function setCatalogState(db: Database, user: string, tenant: string, id: string, raw: unknown) {
+  let dropped: string[] = [];
+  const moved = await ministry(db, user, tenant, true, async (tx, scope) => {
     const current = await lockItem(tx, scope, id);
     const input = transition.parse(raw);
     if (input.version !== current.version || current.state === "archived") throw conflict();
     if (input.state === current.state) return { id, version: current.version, state: current.state };
     if (input.state === "published") {
       // A hidden item may be published (founder, 26 Nov): it is then seen only through the community shelves that show it.
-      if (current.kind === "course") {
-        const [published] = await tx.select({ id: catalogLessons.id }).from(catalogLessons).where(and(
-          eq(catalogLessons.tenantId, scope), eq(catalogLessons.itemId, id), eq(catalogLessons.published, true),
-        )).limit(1);
-        if (!published) throw invalid();
-      } else {
-        const downloads = await tx.select({ status: files.status, visibility: files.visibility }).from(catalogFiles)
-          .innerJoin(files, and(eq(files.tenantId, catalogFiles.tenantId), eq(files.id, catalogFiles.fileId)))
-          .where(and(eq(catalogFiles.tenantId, scope), eq(catalogFiles.itemId, id))).for("share", { of: files });
-        if (!downloads.length || downloads.some((file) => file.status !== "ready" || file.visibility !== "private")) throw invalid();
-      }
+      await requirePublishable(tx, scope, id, current.kind);
     }
     const [item] = await tx.update(catalogItems).set({ state: input.state, version: current.version + 1, updatedAt: new Date() })
       .where(itemScope(scope, id)).returning();
+    // Archiving is how a product is taken away, so its pictures go with it.
+    if (input.state === "archived" && current.kind === "download") dropped = await discardSample(tx, scope, id);
     await audit(tx, scope, user, "catalog.state", item);
     await refreshDiscoverListing(tx, scope, item.kind === "course" ? "course" : "product", id);
     return { id, version: item.version, state: item.state };
   });
+  await dropObjects(dropped);
+  return moved;
 }
 export function setCommunityProductLink(db: Database, user: string, tenant: string, communityId: string, id: string, raw: unknown, remove = false) {
   return ministry(db, user, tenant, true, async (tx, scope) => {
@@ -442,9 +485,17 @@ async function access<T>(db: Database, slug: string, action: "metadata" | "enrol
 /** Published metadata by exact slug. A hidden item resolves only with the `user` of a community whose shelf shows it (0123). */
 export async function getPublicCatalogItem(db: Database, slug: string, user?: string) {
   const { price, priceLabel, ...item } = await access<Metadata>(db, slug, "metadata", user);
-  return { ...item, ...catalogCardPrice(price ?? null, priceLabel) };
+  return { ...item, ...openCardPrice(price ?? null, priceLabel) };
 }
 export const enrolInCatalogItem = (db: Database, user: string, slug: string) => access<{ enrolled: true }>(db, slug, "enrol", user);
+/** The person ends their own enrolment (0389). Progress and notes stay; joining again works while the course is open to them. 404 if never joined. */
+export async function leaveCourse(db: Database, user: string, slug: string) {
+  ensureEnabled();
+  if (!slugSchema.safeParse(slug).success) throw notFound();
+  const result = await withUser(db, user, (tx) => tx.execute<{ done: boolean }>(sql`select public.catalog_leave(${slug}) as done`));
+  if (!result.rows[0]?.done) throw notFound();
+  return { left: true as const };
+}
 export const getCatalogContent = (db: Database, user: string, slug: string) => access<Content>(db, slug, "content", user);
 type CatalogFile = { key: string; mime: string; size: number };
 const inlineMimes = new Set<string>(FILE_MIME_TYPES);
@@ -485,8 +536,16 @@ export async function setLessonComplete(db: Database, user: string, slug: string
 }
 /** Saves the learner's private note on one lesson; an empty note deletes it. Plain text, at most 4000 characters. */
 export async function saveLessonNote(db: Database, user: string, slug: string, lesson: string, raw: unknown) {
-  const { body } = z.object({ body: noteBody }).strict().parse(raw);
-  return learner(db, user, slug, lesson, "note", body) as Promise<{ saved: true }>;
+  const { body, was } = z.object({ body: noteBody, was: noteBody.optional() }).strict().parse(raw);
+  if (was === undefined) return learner(db, user, slug, lesson, "note", body) as Promise<{ saved: true }>;
+  // Read and write under one lock: the same learner on two devices.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`lesson-note:${user}:${lesson}`}, 0))`);
+    const inner = tx as unknown as Database;
+    const stored = (await listMyNotes(inner, user)).find((note) => note.lessonId === lesson)?.body ?? "";
+    const merged = mergeSave<{ body: string }>({ body: was.trim() }, { body: body.trim() }, { body: stored.trim() });
+    return learner(inner, user, slug, lesson, "note", merged.body === body.trim() ? body : stored) as Promise<{ saved: true }>;
+  });
 }
 export type MyNote = { lessonId: string; body: string; updatedAt: string; course: { slug: string; title: string } | null; lesson: string | null };
 /** The signed-in person's notes across courses, newest first. */

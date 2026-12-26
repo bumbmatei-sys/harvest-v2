@@ -1,29 +1,30 @@
-import { describe, expect, it } from "vitest";
-import { latestNotices, parseActivityKind, personalActivity, personalHomeRows, personalQuickActions } from "@/lib/personal-home";
+import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { personalAppIds, personalGroupIds, personalExtraApps } from "@/lib/phone-apps";
+vi.mock("server-only", () => ({}));
+import { personalHomeInput } from "../../src/server/personal-home";
 
-describe("personal Home (M10)", () => {
-  it("shows a fixed default set of four quick actions, each opening a page that exists", () => {
-    expect(personalQuickActions.map((action) => action.id)).toEqual(["notes", "saved", "learning", "discover"]);
-    expect(personalQuickActions.map((action) => action.href)).toEqual(["/account/notes", "/account/saved", "/account/learning", "/discover"]);
+describe("personal app Home preferences (0263)", () => {
+  it("keeps the app and group ids the database checks equal to the lists", () => {
+    const sql = readFileSync("drizzle/0263_phone_favorites.sql", "utf8");
+    expect(sql).toContain(`ARRAY[${personalAppIds.map((id) => `'${id}'`).join(",")}]::text[]`);
+    expect(sql).toContain(`ARRAY[${personalGroupIds.map((id) => `'${id}'`).join(",")}]::text[]`);
   });
-  it("merges each community's notifications newest first and keeps the first rows", () => {
-    const a = [{ id: "a1", createdAt: "2026-12-10T09:00:00.000Z" }, { id: "a2", createdAt: "2026-12-08T09:00:00.000Z" }];
-    const b = [{ id: "b1", createdAt: "2026-12-11T09:00:00+00:00" }, { id: "b2", createdAt: "2026-12-09T09:00:00.000Z" }];
-    expect(latestNotices([a, b], personalHomeRows).map((row) => row.id)).toEqual(["b1", "a1", "b2"]);
-    expect(latestNotices([], 3)).toEqual([]);
+  it("only extras with a real route can be pinned, and the tools without a screen are disabled, never invented", () => {
+    const open = { connect: true, churches: true, saved: true, communities: true, tools: true };
+    for (const app of personalExtraApps("/", open)) {
+      expect(personalAppIds).toContain(app.id as never);
+      if (app.href === null) expect(app.pinnable).toBe(false);
+      else expect(app.href.startsWith("/account/")).toBe(true);
+    }
+    expect(personalExtraApps("/account/saved", open).find((app) => app.id === "saved")?.active).toBe(true);
+    // A closed gate leaves its screen out (Saved needs Discover open).
+    expect(personalExtraApps("/account/saved").find((app) => app.id === "saved")).toBeUndefined();
   });
-  it("builds Activity from notes, course progress and memberships, filtered by category (FA-8)", () => {
-    const notes = [{ lessonId: "l1", updatedAt: "2026-12-09T09:00:00.000Z", lesson: "Prayer", course: { slug: "walk", title: "Walking with God" } },
-      { lessonId: "l2", updatedAt: "2026-12-11T09:00:00.000Z", lesson: null, course: null }];
-    const courses = [{ slug: "walk", title: "Walking with God", completed: 1, lastActivity: "2026-12-10T09:00:00.000Z", nextLesson: "l9" },
-      { slug: "new", title: "Not started", completed: 0, lastActivity: "2026-12-12T09:00:00.000Z", nextLesson: null }];
-    const communities = [{ slug: "youth", name: "Youth Group" }];
-    const all = personalActivity({ notes, courses, communities }, "all");
-    expect(all.map((row) => row.key)).toEqual(["note-l2", "course-walk", "note-l1", "community-youth"]);
-    expect(all.map((row) => "href" in row ? row.href : null)).toEqual([null, "/courses/walk/learn?lesson=l9", "/courses/walk/learn?lesson=l1", "/communities/youth/forum"]);
-    expect(personalActivity({ notes, courses, communities }, "learning").map((row) => row.kind)).toEqual(["course"]);
-    expect(personalActivity({ notes, courses, communities }, "community").map((row) => row.kind)).toEqual(["community"]);
-    expect(personalActivity({ notes, courses, communities }, "notes").map((row) => row.key)).toEqual(["note-l2", "note-l1"]);
-    expect([parseActivityKind("notes"), parseActivityKind("all"), parseActivityKind("x"), parseActivityKind(undefined)]).toEqual(["notes", "all", "all", "all"]);
+  it("accepts known distinct apps and groups, either one alone, and refuses anything else", () => {
+    expect(personalHomeInput.parse({ favorites: ["bible", "notes"] })).toEqual({ favorites: ["bible", "notes"] });
+    expect(personalHomeInput.parse({ collapsedGroups: ["favorites"] })).toEqual({ collapsedGroups: ["favorites"] });
+    for (const bad of [{ favorites: ["tasks"] }, { favorites: ["bible", "bible"] }, { collapsedGroups: ["recent"] }, { favorites: [], userId: "x" }, null])
+      expect(personalHomeInput.safeParse(bad).success).toBe(false);
   });
 });

@@ -1,16 +1,23 @@
-import { getTranslations } from "next-intl/server";
+import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getAccountProfile } from "@/server/account-profile";
 import { safeSourcePath } from "@/server/connect-invitations";
-import { PublicFrame } from "@/components/connect/public-frame";
-import { AccountProfileForm } from "@/components/account-profile-form";
+import { personalHomePath } from "@/lib/ministry-landing";
+import { FirstRun } from "@/components/onboarding/first-run";
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" as const };
+
+/**
+ * Profile setup for a signed-in person who has not finished it (the personal Home sends a new account here, and "Finish setup" a person who skipped): the first-run onboarding
+ * resumed at the profile step. Anyone with a finished profile is sent on to the personal welcome.
+ */
 export default async function Onboarding({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
-  const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id), t = await getTranslations("AccountProfile");
-  const source = safeSourcePath((await searchParams).from);
-  return <PublicFrame personal notice={false}><div className="mx-auto max-w-xl space-y-6"><h1 className="text-3xl font-semibold">{t("onboardingTitle")}</h1>
-    <AccountProfileForm mode="onboarding" initial={{ name: profile.name, locale: profile.locale, cityRegion: profile.cityRegion }} from={source === "/resources/start" ? undefined : source} />
-  </div></PublicFrame>;
+  const session = await pageSession("personal"), db = getDb(), source = safeSourcePath((await searchParams).from);
+  // Skip or finish lands on the personal welcome, which carries the page the person came from (as the earlier form did).
+  const profile = await getAccountProfile(db, session.user.id);
+  const home = source === "/resources/start" ? personalHomePath : `${personalHomePath}?from=${encodeURIComponent(source)}`;
+  // Only a finished profile is sent on: a pending one with a ministry (the welcome sends it here) sees the profile step, never a redirect back (that loops).
+  if (profile.onboarding === "completed") redirect(home);
+  return <FirstRun start="profile" userId={session.user.id} email={profile.email} name={profile.name} home={home} returnTo={source === "/resources/start" ? undefined : home} />;
 }

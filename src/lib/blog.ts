@@ -42,14 +42,17 @@ export const blogPath = (handle: string, slug?: string) => slug ? `/blog/${handl
 
 // ---- Body ---------------------------------------------------------------------------------------------------------------------------------------------
 const uuid = z.uuid();
+/** One kind of article: the public lists can show either alone. */
+export const articleKinds = ["articles", "reports"] as const;
+export type ArticleKind = (typeof articleKinds)[number];
 /** The blog-only node: a picture from the ministry's Files, by id, with alternative text. */
 export const blogImageRules: AttrRules = {
   fileId: (v) => typeof v === "string" && uuid.safeParse(v).success ? v.toLowerCase() : undefined,
   alt: (v) => typeof v === "string" && v.length <= blogLimits.alt ? v.trim() : undefined,
 };
-/** Sanitises an article body (Docs rules plus `blogImage`). A picture without a valid file id is refused. Throws DocContentError. */
+/** Sanitises an article body (Docs rules plus `blogImage` and `blogAlbum`). A picture without a valid file id is refused. Throws DocContentError. */
 export function sanitizeBlogBody(input: unknown): DocContent {
-  const clean = sanitizeDocContent(input ?? emptyContent(), { blogImage: blogImageRules });
+  const clean = sanitizeDocContent(input ?? emptyContent(), { blogImage: blogImageRules, blogAlbum: {} });
   const ids = blogImageIds(clean);
   if (ids.length > blogLimits.images) throw new BlogBodyError("IMAGES");
   const missing = (node: DocNode): boolean => (node.type === "blogImage" && !node.attrs?.fileId) || (node.content ?? []).some(missing);
@@ -57,6 +60,11 @@ export function sanitizeBlogBody(input: unknown): DocContent {
   return clean;
 }
 export class BlogBodyError extends Error { constructor(public reason: "IMAGES" | "IMAGE") { super("BLOG_BODY_REFUSED"); } }
+/** The text before and after the place of the album (the `blogAlbum` node, which holds no data of its own). Without the node the album follows the text. */
+export function aroundAlbum(body: DocContent): { before: DocContent; after: DocContent } {
+  const nodes = body.content ?? [], at = nodes.findIndex((node) => node.type === "blogAlbum");
+  return at < 0 ? { before: body, after: { type: "doc", content: [] } } : { before: { type: "doc", content: nodes.slice(0, at) }, after: { type: "doc", content: nodes.slice(at + 1) } };
+}
 /** The distinct file ids of the pictures in a body, in order of appearance. */
 export function blogImageIds(body: DocContent | null | undefined): string[] {
   const out: string[] = [];
@@ -92,7 +100,12 @@ export const blogPostInput = z.object({
   excerpt: optionalText(blogLimits.excerpt), seoTitle: optionalText(blogLimits.seoTitle), seoDescription: optionalText(blogLimits.seoDescription),
   coverFileId: z.uuid().nullable().optional(), shareFileId: z.uuid().nullable().optional(),
   body: z.unknown().optional(),
+  /** "Make it a mission report" / "Make it an article". */
+  kind: z.enum(["article", "report"]).optional(),
   harvestPage: z.boolean().optional(),
+  reactions: z.boolean().optional(),
+  /** A mission report names its project to readers only when the writer switches it on. */
+  showProject: z.boolean().optional(),
 }).strict();
 export type BlogPostInput = z.input<typeof blogPostInput>;
 export const blogSettingsInput = z.object({
@@ -101,28 +114,31 @@ export const blogSettingsInput = z.object({
   intro: optionalText(blogLimits.intro),
 }).strict();
 export const blogPublishInput = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("publish"), version: z.number().int().min(1) }).strict(),
-  z.object({ action: z.literal("schedule"), version: z.number().int().min(1), at: z.iso.datetime({ offset: true }) }).strict(),
+  // `namesChecked`: the person was asked whether the article names or shows someone who did not agree, and said no (needed for one made from another record).
+  z.object({ action: z.literal("publish"), version: z.number().int().min(1), namesChecked: z.literal(true).optional() }).strict(),
+  z.object({ action: z.literal("schedule"), version: z.number().int().min(1), at: z.iso.datetime({ offset: true }), namesChecked: z.literal(true).optional() }).strict(),
   z.object({ action: z.literal("unschedule"), version: z.number().int().min(1) }).strict(),
   z.object({ action: z.literal("unpublish"), version: z.number().int().min(1) }).strict(),
 ]);
 /** What must be filled in before an article can be published or scheduled. */
-export function publishProblems(post: { title: string; slug: string; body: DocContent | null }): ("title" | "slug" | "body")[] {
+export function publishProblems(post: { title: string; slug: string; body: DocContent | null }, /** Photos in its album: they can stand for the text. */ photos = 0): ("title" | "slug" | "body")[] {
   const out: ("title" | "slug" | "body")[] = [];
   if (!post.title.trim()) out.push("title");
   if (blogSlugProblem(post.slug)) out.push("slug");
-  if (!docText(post.body).trim() && blogImageIds(post.body).length === 0) out.push("body");
+  if (!docText(post.body).trim() && blogImageIds(post.body).length === 0 && photos === 0) out.push("body");
   return out;
 }
 
 // ---- Public views ---------------------------------------------------------------------------------------------------------------------------------------
-export type BlogCard = { slug: string; title: string; excerpt: string; publishedAt: string; hasCover: boolean; coverId: string | null; readingMinutes: number };
-export type BlogIndexView = { handle: string; title: string; intro: string | null; page: number; pages: number; total: number; posts: BlogCard[] };
-export type BlogPostView = BlogCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string;
-  blog: { handle: string; title: string }; more: BlogCard[] };
+export type BlogCard = { slug: string; title: string; excerpt: string; publishedAt: string; hasCover: boolean; coverId: string | null; readingMinutes: number; /** Photos in its album (a mission report). */ photos?: number; /** A mission report: on a trip, or with an album. */ report?: boolean; /** On lists and page blocks, only with the writer's own yes for articles. */ writer?: string | null };
+export type BlogIndexView = { /** How many of each kind are public; chips show only when both exist. */ reports?: number; articles?: number; kind?: ArticleKind; handle: string; title: string; intro: string | null; page: number; pages: number; total: number; posts: BlogCard[] };
+export type BlogPostView = Omit<BlogCard, "excerpt"> & { excerpt: string; /** The summary someone wrote; null shows none on the page. */ summary: string | null; body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string;
+  blog: { handle: string; title: string }; more: (BlogCard & { writer: string | null })[];
+  /** The writer's name, only with their own yes for articles. */ writer: string | null;
+  /** The public fundraiser of a project the article is linked to. */ closing: { slug: string; title: string; description: string | null } | null };
 export type BlogFeedItem = { slug: string; title: string; excerpt: string; publishedAt: string; updatedAt: string; body: DocContent };
 /** One published post for the link-in-bio "blog" block. */
-export type BlogLatestPost = { handle: string; slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; path: string };
+export type BlogLatestPost = { handle: string; slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; path: string; readingMinutes: number; writer?: string | null; photos?: number; report?: boolean };
 
 // ---- RSS 2.0 --------------------------------------------------------------------------------------------------------------------------------------------
 const xml = (value: string) => value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f￾￿]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");

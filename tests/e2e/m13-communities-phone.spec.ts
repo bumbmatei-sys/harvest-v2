@@ -13,7 +13,8 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 // Synthetic people only (@example.invalid). Screenshots go to M13_SHOTS; never committed.
 const expect = base.configure({ timeout: 30_000 });
 /** The visible height of a compact control: its 44px box less the 6px insets of the ::before that draws its pill. */
-const pill = (locator: Locator) => locator.evaluate((el) => { const before = getComputedStyle(el, "::before"); return el.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom); });
+const pill = (locator: Locator) => locator.evaluate((el) => { const before = getComputedStyle(el, "::before"); // A chip with no drawn ::before (the unified list chips) is its own box.
+  return el.getBoundingClientRect().height - (before.display === "none" ? 0 : parseFloat(before.top) + parseFloat(before.bottom)); });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
 const dir = process.env.M13_SHOTS ?? "test-results/m13-shots";
 const mail = () => `m13-${randomUUID()}@example.invalid`;
@@ -106,11 +107,12 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await start.getByRole("button", { name: "Send", exact: true }).click();
     await expect(start).toBeHidden();
 
-    // Desktop 1440 stays as it was: the title, Discover, the four section cards with rows and Open; no phone search, chips or cover cards.
+    // Desktop 1440: Communities is Connect's second view (founder, 23 Dec 2026), so the title is Connect with both chips; Discover, the four section cards with rows and Open; no phone search, chips or cover cards.
     await ruth.goto("/account/communities");
-    await expect(ruth.getByRole("heading", { level: 1, name: "My communities" })).toBeVisible();
+    await expect(ruth.getByRole("heading", { level: 1, name: "Connect" })).toBeVisible();
     await expect(ruth.getByRole("link", { name: "Discover", exact: true }).first()).toBeVisible();
-    await expect(ruth.getByRole("link", { name: "Open", exact: true })).toBeVisible();
+    // Each card's link reads "Open" and is named with its community.
+    await expect(ruth.getByRole("link", { name: /^Open / }).first()).toBeVisible();
     await expect(ruth.getByRole("search", { name: "Search communities" })).toBeHidden();
     await expect(ruth.locator("[data-joined-cards]")).toBeHidden();
     await audit(ruth, "desktop-1440-communities", false);
@@ -125,13 +127,14 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
       // Your communities (founder mockup, docs/design/communities-phone): search, chips, count and the card of rows (logo tile, name, members and products); Chat and Messages open inside the community.
       await phone.goto("/account/communities");
       await expect(phone.getByRole("search", { name: "Search communities" })).toBeVisible();
-      await expect(phone.getByRole("heading", { level: 1, name: "My communities" })).toHaveClass(/sr-only/);
+      await expect(phone.getByRole("heading", { level: 1, name: "Connect" })).toHaveClass(/sr-only/);
       await expect(phone.locator("[data-phone-count]")).toHaveText("1 community");
       const card = phone.locator("[data-joined-cards] a");
       await expect(card).toHaveCount(1);
       await expect(card).toContainText("Bible Study");
-      await expect(card).toContainText("3 members");
-      await expect(phone.getByText("No invitations.")).toBeHidden();
+      // Fewer than 5 members: the count stays hidden.
+      await expect(card).not.toContainText("3 members");
+      await expect(phone.getByText("No invitations")).toBeHidden();
       expect(await pill(phone.getByRole("navigation", { name: "Show" }).getByRole("link").first())).toBeLessThanOrEqual(34);
       await audit(phone, `communities-${width}`);
     }
@@ -139,10 +142,10 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Invited" }).click();
     await expect(phone).toHaveURL(/show=invited/);
-    await expect(phone.locator("[data-phone-count]")).toHaveText("0 communities");
+    await expect(phone.locator("[data-phone-count]")).toHaveCount(0);
     await expect(phone.getByRole("heading", { name: "No communities here yet" })).toBeVisible();
     await expect(phone.locator("[data-joined-cards]")).toHaveCount(0);
-    await expect(phone.getByText("No invitations.")).toBeHidden();
+    await expect(phone.getByText("No invitations")).toBeHidden();
     await audit(phone, "communities-390-invited");
     await phone.goto("/account/communities");
     await phone.getByRole("searchbox", { name: "Search communities" }).fill("zzz");

@@ -17,3 +17,7 @@ test-results/
 /cloudflare/.wrangler/
 /cloudflare/worker/server.mjs
 audit-shots/
+/public/map-dev/
+
+# The offline screen's built script and PDF worker (scripts/generate-offline.ts, run before every build)
+/public/offline/

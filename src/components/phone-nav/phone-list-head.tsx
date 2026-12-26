@@ -7,12 +7,15 @@ import { cn } from "@/lib/utils";
  * (the round filter button) on that row; `count` is its own place; with the unified menu the order is `title` + `actions`, then `lead` + `chips-end`, then `chips`; `filters` (removable filter chips); then `count` (the count line, "40 people"). Everything else in the
  * header keeps its order after the count.
  */
-export type PhoneListSlot = "title" | "lead" | "actions" | "chips" | "chips-end" | "filters" | "count";
+export type PhoneListSlot = "title" | "lead" | "actions" | "header-actions" | "chips" | "chips-end" | "filters" | "count";
 
 /** Marks an existing element as one place of the phone list header. Spread it on the element: `<form {...phoneListSlot("lead")}>`. */
 export function phoneListSlot(slot: PhoneListSlot) {
   return { "data-phone-slot": slot } as const;
 }
+
+/** Marks what the list shows, kept inside the header's box so the pinned search stays to the end of the list. */
+export const phoneListBody = { "data-phone-body": "" } as const;
 
 /** Marks a wrapper between the header and its places: on the phone list it adds no box of its own (`display: contents`); desktop keeps it. */
 export const phoneListFlat = { "data-phone-flat": "" } as const;

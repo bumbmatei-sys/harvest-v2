@@ -11,10 +11,12 @@ import { givingReportSchema, publicGivingMethods, type GivingPublicMethod } from
 import { message, type MessageKey } from "../i18n/messages";
 import { communityUploadReleased } from "./community-files";
 import { inspectCommunityUpload } from "./files/community-upload-verification";
+import { holdForScan } from "./files/scan-gate";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { givePageEnabled } from "./give-page-mode";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
+import { checkCapacity } from "./plans";
 import { withTenant } from "./tenancy";
 import { managerGivingPreview } from "./ways-to-give";
 import { can } from "../lib/permissions";
@@ -155,6 +157,7 @@ export async function createGiveCoverUpload(db: Database, user: string, scope: S
   const file = await withTenant(db, user, uuidInput.parse(scope.tenantId), "fundraising:publish", async (tx, tenantId) => {
     await editablePage(tx, tenantId, fundraisingId);
     const id = randomUUID();
+    await checkCapacity(tx, tenantId, "storageBytes", input.size);
     const [row] = await tx.insert(fundraisingFiles).values({ id, tenantId, fundraisingId, uploaderId: user, key: `workspaces/${tenantId}/fundraising/${fundraisingId}/files/${id}`,
       kind: "cover", name: input.name, mime: input.mime as FileRow["mime"], size: input.size, checksum: input.checksum }).returning();
     return row;
@@ -175,7 +178,8 @@ export async function confirmGiveCoverUpload(db: Database, user: string, scope: 
   });
   let file = await read();
   if (file.status === "pending") file = await move(await inspectCommunityUpload(storage(), file));
-  if (file.status === "uploaded") {
+  if (file.status === "uploaded" && await holdForScan(db, user, file)) file = await read();
+  else if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     if (verdict !== "skipped" || screensOpen(env)) file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
   }

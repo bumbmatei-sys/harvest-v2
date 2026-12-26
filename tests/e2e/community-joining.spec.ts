@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -75,6 +76,11 @@ test("discover, join with rules, invitations and my communities", async ({ page,
     await expect(member.page).toHaveURL(new RegExp(`/communities/${studySlug}/forum$`));
     await expect(member.page.getByRole("heading", { name: "All posts", level: 2 })).toBeVisible();
     await shoot(member.page, "home");
+    // The public page offers a member the way in, not Join.
+    await member.page.goto(`/communities/${studySlug}`);
+    await expect(member.page.getByRole("button", { name: "Join", exact: true })).toHaveCount(0);
+    await member.page.getByRole("link", { name: "Open", exact: true }).click();
+    await expect(member.page).toHaveURL(new RegExp(`/communities/${studySlug}/`));
   } finally { await member.context.close(); }
 
   // The rules change while a second person has the dialog open: they are asked again with the new rules.
@@ -103,8 +109,7 @@ test("discover, join with rules, invitations and my communities", async ({ page,
     invited.page.on("pageerror", (error) => errors.push(error.message));
     expect((await stranger.page.goto(`/communities/${teamSlug}`))?.status()).toBe(404);
     await page.goto(`/workspaces/${tenant}/communities/${team.id}/edit`);
-    const steps = page.getByRole("navigation", { name: "Community setup" });
-    await steps.getByRole("button", { name: /People/ }).click();
+    await openPart(page, "members");
     await page.getByRole("button", { name: "Invite people", exact: true }).click();
     const inviteDialog = page.getByRole("dialog", { name: "Invite someone" });
     await inviteDialog.getByLabel("Email", { exact: true }).fill(invited.email);
@@ -112,8 +117,8 @@ test("discover, join with rules, invitations and my communities", async ({ page,
     const link = await inviteDialog.getByLabel("Invitation link").inputValue();
     expect(link).toMatch(new RegExp(`/communities/${teamSlug}\\?invite=[a-f0-9]{64}$`));
     await inviteDialog.getByRole("button", { name: "Done", exact: true }).click();
-    await expect(page.getByRole("table", { name: "Invitations" }).getByText("Pending")).toBeVisible();
-    await shoot(page, "invites", async () => { await steps.getByRole("button", { name: /People/ }).click(); await expect(page.getByRole("table", { name: "Invitations" })).toBeVisible(); });
+    await expect(page.getByRole("list", { name: "Invitations" }).getByText("Pending")).toBeVisible();
+    await shoot(page, "invites", async () => { await openPart(page, "members"); await expect(page.getByRole("list", { name: "Invitations" })).toBeVisible(); });
 
     // Someone else holding the link is refused with the neutral message.
     await stranger.page.goto(link);
@@ -135,18 +140,18 @@ test("discover, join with rules, invitations and my communities", async ({ page,
     await invited.page.goto(link);
     expect((await invited.page.goto(link))?.status()).toBe(404);
     await invited.page.goto("/account/communities");
-    await expect(invited.page.getByRole("link", { name: "Open", exact: true })).toHaveCount(1);
+    await expect(invited.page.getByRole("link", { name: /^Open / })).toHaveCount(1);
 
     // A revoked invitation stops working.
     await page.reload();
-    await steps.getByRole("button", { name: /People/ }).click();
+    await openPart(page, "members");
     await page.getByRole("button", { name: "Invite people", exact: true }).click();
     await inviteDialog.getByLabel("Email", { exact: true }).fill(stranger.email);
     await inviteDialog.getByRole("button", { name: "Create link", exact: true }).click();
     const revoked = await inviteDialog.getByLabel("Invitation link").inputValue();
     await inviteDialog.getByRole("button", { name: "Done", exact: true }).click();
     await page.getByRole("button", { name: /^Revoke invitation for / }).click();
-    await expect(page.getByRole("table", { name: "Invitations" }).getByText("Revoked")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Invitations" }).getByText("Revoked")).toBeVisible();
     expect((await stranger.page.goto(revoked))?.status()).toBe(404);
   } finally { await invited.context.close(); await stranger.context.close(); }
   expect(errors).toEqual([]);

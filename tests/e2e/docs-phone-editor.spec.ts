@@ -31,6 +31,98 @@ async function targets(page: Page, scope: string) {
   expect(small).toEqual([]);
 }
 
+test("the phone keyboard row: a pressed button looks pressed, the link box keeps off the edges, a link without a selection, a bold list", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tenant = await workspace(page);
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "Row checks" })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
+  const keys = page.locator("[data-docs-keyboard-bar]");
+  await page.locator(".ProseMirror").click();
+  // A pressed button looks pressed, not only reads so.
+  const bold = keys.getByRole("button", { name: "Bold", exact: true }), italic = keys.getByRole("button", { name: "Italic", exact: true });
+  const fill = (button: typeof bold) => button.evaluate((node) => getComputedStyle(node).backgroundColor);
+  await bold.click();
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => fill(bold)).not.toBe(await fill(italic));
+  await bold.click();
+  // The link field stays 16px off the screen's edges, at the narrowest phone too.
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.locator(".ProseMirror p").first().click();
+    // Close keyboard is always at the right end of the row, without scrolling to it.
+    const close = (await keys.getByRole("button", { name: "Close keyboard" }).boundingBox())!;
+    expect(close.x + close.width, `close at ${width}`).toBeLessThanOrEqual(width);
+    expect(close.x + close.width, `close at the right end at ${width}`).toBeGreaterThanOrEqual(width - 12);
+    await keys.getByRole("button", { name: "Link", exact: true }).scrollIntoViewIfNeeded();
+    await keys.getByRole("button", { name: "Link", exact: true }).click();
+    await page.getByRole("textbox", { name: "Link address" }).fill("example.org");
+    await expect(keys).toBeVisible();
+    const box = (await page.locator("[data-docs-link]").boundingBox())!;
+    expect(box.x, `link box at ${width}`).toBeGreaterThanOrEqual(15);
+    expect(box.x + box.width, `link box at ${width}`).toBeLessThanOrEqual(width - 15);
+    await page.keyboard.press("Escape");
+    await expect(keys).toBeVisible();
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  // With nothing selected the address is the linked text; Bold chosen on an empty line survives turning it into a list.
+  await page.locator(".ProseMirror p").first().click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await keys.getByRole("button", { name: "Link", exact: true }).click();
+  await page.getByRole("textbox", { name: "Link address" }).fill("example.org");
+  await page.getByRole("textbox", { name: "Link address" }).press("Enter");
+  await expect(page.locator('.ProseMirror a[href*="example.org"]')).toHaveText("example.org");
+  // A refused address stays in the open box with the reason; http becomes https and a plain email address a mail link.
+  const address = page.getByRole("textbox", { name: "Link address" }), box = page.locator("[data-docs-link]");
+  // Once a link is added the box closes and the text takes focus again a frame later: a key pressed before that is lost,
+  // the cursor stays in the link and the row shows "Remove link" where "Link" was.
+  const newLine = async () => {
+    await expect(box).toHaveCount(0);
+    await expect(page.locator(".ProseMirror")).toBeFocused();
+    await page.keyboard.press("Enter");
+  };
+  const add = async (typed: string) => {
+    await newLine();
+    await keys.getByRole("button", { name: "Link", exact: true }).click();
+    await address.fill(typed);
+    await address.press("Enter");
+  };
+  await add("javascript:alert(1)");
+  await expect(box.getByRole("alert")).toHaveText("This link can't be used");
+  await expect(address).toHaveValue("javascript:alert(1)");
+  await address.fill("http://example.net/a");
+  await expect(box.getByRole("alert")).toHaveCount(0);
+  await address.press("Enter");
+  await expect(page.locator('.ProseMirror a[href="https://example.net/a"]')).toHaveText("http://example.net/a");
+  await add("hello@example.org");
+  await expect(page.locator('.ProseMirror a[href="mailto:hello@example.org"]')).toHaveText("hello@example.org");
+  await newLine();
+  await bold.click();
+  await keys.getByRole("button", { name: "Bulleted list", exact: true }).click();
+  await page.keyboard.type("Bring bread");
+  await expect(page.locator(".ProseMirror li strong")).toHaveText("Bring bread");
+});
+
+test("writing an article on a phone: the Save bar stays out of the keyboard row's way", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tenant = await workspace(page);
+  const article = await (await post(page, `/api/workspaces/${tenant}/blog/posts`)).json() as { id: string };
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/workspaces/${tenant}/blog/${article.id}`);
+    await page.locator("[data-blog-body] .ProseMirror").click();
+    await page.keyboard.type("Seed time");
+    const keys = page.locator("[data-docs-keyboard-bar]"), save = page.locator('[data-slot="sticky-save-bar"]');
+    await expect(keys).toBeVisible();
+    await expect(save).toHaveCount(1);
+    await expect(save, `save bar at ${width}`).toBeHidden();
+    await keys.getByRole("button", { name: "Close keyboard" }).click();
+    await expect(save, `save bar at ${width}`).toBeVisible();
+  }
+});
+
 test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard toolbar and insert drawer; desktop Share / Export", async ({ page }) => {
   test.setTimeout(600000);
   if (shots) await mkdir(shots, { recursive: true });
@@ -52,6 +144,10 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     // Top bar: the shell's back button and title pill, then pages (with the count), comments, share and the menu. No breadcrumb, no fixed toolbar.
     await expect(page.locator("[data-phone-back]")).toBeVisible();
     await expect(page.locator("[data-phone-title]")).toContainText("Order of service");
+    // The title stands right after Back and keeps at least 8px before the header buttons.
+    const back = (await page.locator("[data-phone-back]").boundingBox())!, words = (await page.locator("[data-phone-title] [data-title-words]").boundingBox())!, pagesButton = (await page.locator("[data-docs-pages-button]").boundingBox())!;
+    expect(words.x - (back.x + back.width), "title follows Back").toBeLessThanOrEqual(12);
+    expect(pagesButton.x - (words.x + words.width), "room before the buttons").toBeGreaterThanOrEqual(8);
     await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeHidden();
     // Title first: no link row, page icon or subpages card on a phone (the pages button opens the tree); the meta line is only "Last updated".
     await expect(page.locator("[data-docs-link-row]")).toBeHidden();
@@ -100,8 +196,9 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await menu.getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
     const options = menu.locator("[data-docs-submenu]");
     for (const name of ["Share with other admins", "Share on the web", "Export as Word (.docx)", "PDF", "Markdown", "HTML"]) await expect(options.getByRole(name === "PDF" || name.startsWith("Export") || name === "Markdown" || name === "HTML" ? "link" : "button", { name, exact: true })).toBeVisible();
-    await expect(options.locator("[data-coming-soon]")).toHaveCount(2);
-    await expect(options.locator("[data-coming-soon]").first()).toContainText("Share to Livestream");
+    // Nothing that is not built is offered here.
+    await expect(options.locator("[data-coming-soon]")).toHaveCount(0);
+    await expect(options.getByRole("button", { name: "Share to Livestream" })).toHaveCount(0);
     await targets(page, "[data-docs-menu]");
     await check(page, "10-menu-share-export", scheme);
 
@@ -130,6 +227,10 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await expect(keys.getByRole("button", { name: "Undo" })).toBeVisible();
     await targets(page, "[data-docs-keyboard-bar]");
     await check(page, "11-keyboard-toolbar", scheme);
+    // A doc cannot place a picture, so its row offers none.
+    await expect(keys.getByRole("button", { name: "Picture", exact: true })).toHaveCount(0);
+    // The whole formatting row, in one line that scrolls inside itself; the link field keeps the row open while it is typed in.
+    for (const name of ["Bold", "Italic", "Link", "Bulleted list", "Numbered list", "Checklist", "Block quote"]) await expect(keys.getByRole("button", { name, exact: true })).toHaveCount(1);
     await keys.getByRole("button", { name: "Insert" }).click();
     const insert = page.getByRole("dialog", { name: "Insert" });
     for (const group of ["Attachments", "Text", "Lists", "Rich blocks", "Media"]) await expect(insert.getByText(group, { exact: true })).toBeVisible();
@@ -160,7 +261,9 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
   await page.locator("[data-docs-menu]").getByRole("tab", { name: "This page" }).click();
   await page.locator("[data-docs-menu]").getByRole("tabpanel").getByRole("button", { name: "Share / Export" }).click();
   await page.locator("[data-docs-submenu]").getByRole("button", { name: "Schedule as blog" }).click();
-  await expect(page).toHaveURL(/\/blog\/[0-9a-f-]{36}\?step=publish/);
+  // The article opens with its Publish drawer (the editor then tidies the address).
+  await expect(page).toHaveURL(/\/blog\/[0-9a-f-]{36}/);
+  await expect(page.locator("[data-publish-drawer]")).toBeVisible({ timeout: 180_000 });
   const postUrl = page.url().replace(/\?.*$/, "");
 
   // Blog article editor on a phone: back and title in the shell, the actions in one menu, the same keyboard toolbar and insert drawer.
@@ -171,10 +274,11 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     await expect(page.locator("[data-phone-back]")).toBeVisible();
     await check(page, "13-blog-editor", scheme);
     await page.locator("[data-blog-phone-menu]").click();
-    await expect(page.getByRole("menuitem", { name: "Schedule" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Settings and SEO" })).toBeVisible();
     await check(page, "14-blog-menu", scheme);
     await page.keyboard.press("Escape");
     await page.locator("[data-blog-body] .ProseMirror").click();
+    await expect(page.locator("[data-docs-keyboard-bar]").getByRole("button", { name: "Picture", exact: true })).toHaveCount(1);
     await page.locator("[data-docs-keyboard-bar]").getByRole("button", { name: "Insert" }).click();
     await expect(page.getByRole("dialog", { name: "Insert" }).getByRole("option", { name: /Picture/ })).toBeVisible();
     await check(page, "15-blog-insert", scheme);

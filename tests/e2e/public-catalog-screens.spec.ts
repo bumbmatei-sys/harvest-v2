@@ -189,6 +189,10 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   // The author page: the creator page's screen for the owner's public courses and products; each card opens its landing page; anything else is 404.
   expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Pastor Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
   const authorId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string, authorPage = `/creators/${tenant}/authors/${authorId}`;
+  // A name is shown only by the person's own yes: without one the address answers like an unknown author.
+  expect((await visitor.goto(authorPage))?.status()).toBe(404);
+  await send("put", `${api}/catalog/${withCover.id}/author`, { own: { shown: true, line: "" } });
+  for (const item of [withCover, plain, download]) await send("put", `${api}/catalog/${item.id}/author`, { authorUserId: authorId });
   expect((await visitor.goto(authorPage))?.status()).toBe(200);
   await hydrated(visitor);
   await expect(visitor.getByRole("heading", { name: "Pastor Ruth Example", level: 1 })).toBeVisible();
@@ -231,11 +235,14 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
     const rail = page.getByRole("navigation", { name: "Harvest" });
     await expect(rail.getByRole("link", { name: "Discover" })).toHaveAttribute("aria-current", "page");
     await expect(rail.getByRole("link", { name: "Home" })).toBeVisible();
-    await expect(rail.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/account/learning");
-    await expect(rail.getByRole("link", { name: "Communities" })).toHaveAttribute("href", "/account/communities");
+    await expect(rail.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/account/library");
+    await expect(rail.getByRole("link", { name: "Learning" })).toHaveCount(0);
+    // Communities is Connect's second view, not a rail entry of its own.
+    await expect(rail.getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/account/connect");
+    await expect(rail.getByRole("link", { name: "Communities" })).toHaveCount(0);
     // Bible is a live page since the Bible reader screens (12 Dec 2026) and Events since the free app layout (18 Dec 2026): no rail item is disabled any more.
     await expect(rail.getByRole("link", { name: "Bible" })).toHaveAttribute("href", "/bible");
-    await expect(rail.getByRole("link", { name: "Events" })).toHaveAttribute("href", "/account/events");
+    await expect(rail.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/account/calendar");
     await expect(rail.locator("[aria-disabled=true]")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/account/profile");
     await expect(page.getByText("English", { exact: true })).toHaveCount(0);
@@ -257,12 +264,13 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   const openAccess = async () => {
     await page.goto(`/workspaces/${tenant}/products/${withCover.id}`);
     await hydrated(page);
-    const width = page.viewportSize()!.width;
-    if (width < 1024) { await page.locator("[data-layout=rail]").getByRole("button", { name: /^Access\b/ }).click(); }
-    else await page.getByRole("button", { name: /^(Step \d+ )?Access/ }).first().click();
+    // A saved course is the builder, on a phone and on a computer; access is one of its drawers.
+    await page.locator('[data-builder-section="access"]').click();
   };
   await openAccess();
-  await expect(page.locator("[data-access-stats]")).toContainText("Communities chosen");
+  // No community is chosen yet, so there are no figures to show.
+  await expect(page.locator("[data-access-summary]")).toBeVisible();
+  await expect(page.locator("[data-access-stats]")).toHaveCount(0);
   await page.getByRole("button", { name: "Change" }).click();
   const dialog = page.getByRole("dialog", { name: "Who can open this" });
   await dialog.getByRole("combobox", { name: "Who can open it" }).click();
@@ -272,6 +280,7 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   await expect.poll(async () => ((await (await page.request.get(`${api}/catalog/${withCover.id}`)).json()).communityIds as string[])).toEqual([community.id]);
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(page.locator("[data-access-summary]")).toContainText("Community members");
+  await expect(page.locator("[data-access-stats]")).toContainText("Communities chosen");
   await expect(page.locator("[data-access-stats]")).toContainText("Memberships with access");
   await expect.poll(async () => (await (await page.request.get(`${api}/catalog/${withCover.id}`)).json()).publicationVisibility).toBe("community");
   // Another admin changes access while this editor is open: this editor's own change must conflict, never overwrite theirs.

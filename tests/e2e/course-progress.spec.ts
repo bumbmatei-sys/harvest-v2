@@ -79,9 +79,10 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
   await expect(percent).toHaveText("67% complete");
   await expect(learner.getByLabel("Note on this lesson")).toHaveValue("Read Psalm 23 each morning.");
   await learner.goto(`/courses/${slug}`);
-  const resume = learner.getByRole("link", { name: "Continue where you left off" });
+  const resume = learner.getByRole("link", { name: "Continue", exact: true });
   await expect(resume).toHaveAttribute("href", /lesson=/);
-  await expect(learner.getByText("67% complete")).toBeVisible();
+  // The server sends the phone and desktop trees, each hidden at the other width, until the page is live: only the shown one counts.
+  await expect(learner.locator("[data-course-progress]")).toContainText("2 of 3 lessons");
   await resume.click();
   await expect(learner.getByRole("heading", { name: "Community", level: 2 })).toBeVisible();
 
@@ -92,6 +93,17 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
   await expect(note.getByRole("heading", { name: "Scripture" })).toBeVisible();
   await expect(note.getByText("Walking with God")).toBeVisible();
   await expect(note.getByText("Read Psalm 23 each morning.")).toBeVisible();
+  // On a phone it is the reference's list: a search field, then a row per note (lesson, course) that opens the lesson.
+  await learner.setViewportSize({ width: 390, height: 844 });
+  const row = learner.locator("[data-my-notes-phone] [data-personal-row]");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Scripture");
+  await expect(row).toContainText("Walking with God");
+  await learner.getByRole("searchbox", { name: "Search notes" }).fill("psalm");
+  await expect(row).toHaveCount(1);
+  await learner.getByRole("searchbox", { name: "Search notes" }).fill("zzzz");
+  await expect(learner.getByRole("status")).toContainText("Nothing matches");
+  await learner.setViewportSize({ width: 1280, height: 900 });
 
   // The owner sees counts only; with fewer than five learners every count is withheld.
   const summary = await (await owner.request.get(`/api/workspaces/${tenant}/catalog/${created.id}/progress`)).json();
@@ -106,15 +118,16 @@ test("a learner completes lessons, sees the percentage, writes a note and finds 
     }],
     ["course-continue", learner, `/courses/${slug}`, async () => {
       // Phones get FA-5's phone product page: its footer keeps the access step, a link into the lessons.
-      if (learner.viewportSize()!.width < 1024) await expect(learner.locator(`[data-catalog-phone] a[href*="/courses/${slug}/learn"]`).first()).toBeVisible();
-      else await expect(learner.getByRole("link", { name: "Continue where you left off" })).toBeVisible();
+      if (learner.viewportSize()!.width < 1024) await expect(learner.locator(`[data-course-footer] a[href*="/courses/${slug}/learn"]`).first()).toBeVisible();
+      else await expect(learner.getByRole("link", { name: "Continue", exact: true })).toBeVisible();
     }],
     ["my-notes", learner, "/account/notes", async () => { await expect(learner.locator("[data-my-note]")).toHaveCount(1); }],
     ["owner-progress", owner, `/workspaces/${tenant}/products/${created.id}`, async () => {
       await expect(owner.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(async () => {
-        if (owner.viewportSize()!.width < 1024) { await owner.locator("[data-layout=rail]").getByRole("button", { name: /^Publish\b/ }).click(); }
-        else await owner.getByRole("button", { name: /^(Step \d+ )?Publish/ }).first().click();
+        // Phones: a saved course is the one-screen builder; learner progress is one of its drawers.
+        if (owner.viewportSize()!.width < 1024) { await owner.locator('[data-builder-section="progress"]').click(); }
+        else { await owner.getByRole("button", { name: "More actions" }).click(); await owner.getByRole("menuitem", { name: /progress/i }).click(); }
         await expect(owner.locator("[data-progress-summary]")).toBeVisible({ timeout: 3_000 });
       }).toPass({ timeout: 45_000 });
       await expect(owner.locator("[data-progress-summary]").getByText("Fewer than 5").first()).toBeVisible();

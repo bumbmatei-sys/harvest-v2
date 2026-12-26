@@ -4,6 +4,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { AtSign, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { chatBody } from "@/lib/chat";
 import { composerHeight } from "@/lib/chat-composer-size";
 import type { ChatPerson } from "@/lib/chat-view";
+import { searchIncludes } from "@/lib/search-fold";
 
 export type ChatDraft = { text: string; mentions: ChatPerson[] };
 export const emptyChatDraft: ChatDraft = { text: "", mentions: [] };
@@ -29,7 +31,7 @@ export function chatDraftPayload(draft: ChatDraft) {
   return { body, mention_ids };
 }
 
-export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked, members, mode = "send", mentionable = true, label: custom, maxLength = 2000 }: {
+export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked, members, mode = "send", mentionable = true, label: custom, maxLength = 2000, signInLine = false }: {
   draft: ChatDraft;
   onChange: (draft: ChatDraft) => void;
   onSend: () => void;
@@ -42,6 +44,8 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
   mentionable?: boolean;
   /** Accessible name and placeholder; defaults to the channel wording. */
   label?: string;
+  /** Say above the field that a sign-in is needed: there, a phone's bottom bar cannot cover it. */
+  signInLine?: boolean;
   /** Character limit; Community Live comments allow 300. */
   maxLength?: number;
 }) {
@@ -69,6 +73,7 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
     setPicker(false);
   }
   return <form data-cp-composer="" className="min-w-0 shrink-0 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-0 md:pb-3" onSubmit={event => { event.preventDefault(); if (!disabled) onSend(); }}>
+    {signInLine && <div className="mb-2 empty:hidden"><SignInAgainLine /></div>}
     <label className="sr-only" htmlFor={id}>{label}</label>
     <Card data-cp-pill="" className="gap-0 rounded-2xl py-0">
       <CardContent className="flex items-end gap-1 p-1.5">
@@ -96,7 +101,7 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
             element.focus();
             element.setSelectionRange(element.value.length, element.value.length);
           }}>
-            <Command><CommandInput placeholder={t("findMember")} aria-label={t("findMember")} />
+            <Command filter={(value, search) => searchIncludes(value, search) ? 1 : 0}><CommandInput placeholder={t("findMember")} aria-label={t("findMember")} />
               <CommandList><CommandEmpty>{t("noMembers")}</CommandEmpty>
                 {members.map(person => <CommandItem className="min-h-11" value={`${person.name} ${person.id}`}
                   key={person.id} onSelect={() => mention(person)}>{person.name}</CommandItem>)}

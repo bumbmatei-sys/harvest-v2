@@ -35,6 +35,11 @@ describe("CF-08 production config", () => {
     expect(() => productionConfig(filled, committedStaging)).toThrow(/staging\.json/);
   });
 
+  it("refuses the test-only People features default in production settings", () => {
+    for (const key of ["HARVEST_PEOPLE_FEATURES", "CF08_PRODUCTION_PEOPLE_FEATURES"]) expect(() => productionConfig({ ...filled, [key]: "all" }, staging)).toThrow(/PEOPLE_FEATURES/);
+    expect(productionConfig(filled, staging).vars).not.toHaveProperty("HARVEST_PEOPLE_FEATURES");
+  });
+
   it("builds a production-only config", () => {
     const config = productionConfig(filled, staging);
     expect(config.vars).toMatchObject({ HARVEST_ENV: "production", BETTER_AUTH_URL: filled.CF08_PRODUCTION_ORIGIN, HARVEST_PRODUCTION_ORIGIN: filled.CF08_PRODUCTION_ORIGIN });

@@ -30,6 +30,12 @@ describe("CSV writing is formula-safe", () => {
     expect(csvCell("=HYPERLINK(\"http://x\",\"y\")")).toBe("\"'=HYPERLINK(\"\"http://x\"\",\"\"y\"\")\"");
     expect(csvLine(["a,b", 3, null, true])).toBe("\"a,b\",3,,true\r\n");
   });
+  it("keeps plain negative numbers as numbers and still guards anything more than a number", () => {
+    for (const number of ["-9.00", "-9", "-0.50", "12.50"]) expect(csvCell(number)).toBe(number);
+    expect(csvCell(-3)).toBe("-3");
+    for (const risky of ["-1+cmd", "-1.2.3", "- 9", " -9", "-9\n", "-.5", "-9,00", "+9", "-", "-1e5", "=-9"]) expect(formulaSafe(risky)).toBe(`'${risky}`);
+  });
+
   it("round-trips: import strips only the guard Harvest's export added", () => {
     expect(stripFormulaGuard("'=SUM(A1)")).toBe("=SUM(A1)");
     expect(stripFormulaGuard("'tis the season")).toBe("'tis the season");
@@ -42,6 +48,8 @@ describe("mapping", () => {
     expect(suggestMapping("person", ["Full Name", "E-mail Address", "Mobile", "Email", "Job Title", "Church", "Favourite colour"]))
       .toEqual(["name", "email", "phone", null, "title", "company", null]);
     expect(suggestMapping("company", ["Organisation", "Website", "About"])).toEqual(["name", "domain", "description"]);
+    // A church list's "Role" with no organization column is left out rather than blocking the import.
+    expect(suggestMapping("person", ["Name", "Email", "Role"])).toEqual(["name", "email", null]);
   });
   it("requires Name, forbids repeats and unknown targets, and needs Company for a job title", () => {
     const schema = mappingSchema("person", 3);
@@ -59,7 +67,7 @@ describe("row validation and identity keys", () => {
   it("normalizes identifiers into tenant-unique keys and never keys on the name", () => {
     expect(parsePersonRow(["  Ada   Lovelace ", "ADA@Example.test", "+49 (151) 123-45678", "@Ada_L", "grace.example"], mapping)).toEqual({
       ok: true, keys: ["email:ada@example.test", "phone:+4915112345678", "social:ada_l"],
-      value: { name: "Ada Lovelace", normalizedName: "ada lovelace", email: "ada@example.test", phone: "+4915112345678", social: "@Ada_L", notes: "", company: "grace.example", title: "" },
+      value: { name: "Ada Lovelace", normalizedName: "ada lovelace", email: "ada@example.test", phone: "+4915112345678", social: "@Ada_L", notes: "", company: "grace.example", title: "", kinds: [] },
     });
     expect(parsePersonRow(["Ada", "", "", "", ""], mapping)).toMatchObject({ ok: true, keys: [] });
   });

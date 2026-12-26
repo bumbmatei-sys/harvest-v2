@@ -8,9 +8,6 @@ export const themeRegistry = {
   "original": {
     "labelKey": "original",
     "light": {
-      "--illustration-line": "#434f3d",
-      "--illustration-accent": "#8e6e42",
-      "--illustration-backdrop": "#e1e5e3",
       "--shell-canvas": "#f6f7f7",
       "--shell-panel": "#f6f7f7",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -42,6 +39,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8a2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5734",
       "--success": "#1d5734",
@@ -107,9 +106,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#b2c5ae",
-      "--illustration-accent": "#d5bd9d",
-      "--illustration-backdrop": "#373e3e",
       "--shell-canvas": "#16181b",
       "--shell-panel": "#16181b",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -141,6 +137,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#ebb1b7",
       "--destructive-foreground": "#16181b",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#35413d",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -209,9 +207,6 @@ export const themeRegistry = {
   "terracotta": {
     "labelKey": "terracotta",
     "light": {
-      "--illustration-line": "#693e34",
-      "--illustration-accent": "#7f7a8b",
-      "--illustration-backdrop": "#e6dcd6",
       "--shell-canvas": "#faf9f5",
       "--shell-panel": "#faf9f5",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -243,6 +238,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#872938",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#e7ede5",
       "--category-green-ink": "#1c5532",
       "--success": "#1c5532",
@@ -308,9 +305,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#ddb7ae",
-      "--illustration-accent": "#8b8899",
-      "--illustration-backdrop": "#453d38",
       "--shell-canvas": "#262624",
       "--shell-panel": "#262624",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -342,6 +336,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#ebb1b7",
       "--destructive-foreground": "#262624",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#39423b",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -410,9 +406,6 @@ export const themeRegistry = {
   "sage-garden": {
     "labelKey": "sageGarden",
     "light": {
-      "--illustration-line": "#464f4d",
-      "--illustration-accent": "#6b7280",
-      "--illustration-backdrop": "#e3e5e4",
       "--shell-canvas": "#f8f7f4",
       "--shell-panel": "#f8f7f4",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -444,6 +437,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8c2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5734",
       "--success": "#1d5734",
@@ -509,9 +504,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#a6b2ae",
-      "--illustration-accent": "#6e7583",
-      "--illustration-backdrop": "#292c2a",
       "--shell-canvas": "#0a0a0a",
       "--shell-panel": "#0a0a0a",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -543,6 +535,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#e6a0a7",
       "--destructive-foreground": "#0a0a0a",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#28322b",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -611,9 +605,6 @@ export const themeRegistry = {
   "amber-slate": {
     "labelKey": "amberSlate",
     "light": {
-      "--illustration-line": "#773e1e",
-      "--illustration-accent": "#9e7c31",
-      "--illustration-backdrop": "#ece1dd",
       "--shell-canvas": "#e8ebed",
       "--shell-panel": "#e8ebed",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -645,6 +636,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8c2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5734",
       "--success": "#1d5734",
@@ -710,9 +703,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#ebad7d",
-      "--illustration-accent": "#e2b146",
-      "--illustration-backdrop": "#413632",
       "--shell-canvas": "#1a1a1a",
       "--shell-panel": "#1a1a1a",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -744,6 +734,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#e9aab0",
       "--destructive-foreground": "#1a1a1a",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#343d37",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -812,9 +804,6 @@ export const themeRegistry = {
   "emerald": {
     "labelKey": "emerald",
     "light": {
-      "--illustration-line": "#3d4f2e",
-      "--illustration-accent": "#b37308",
-      "--illustration-backdrop": "#dde3e0",
       "--shell-canvas": "#fcfcfc",
       "--shell-panel": "#fcfcfc",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -846,6 +835,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#892939",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#e9f0eb",
       "--category-green-ink": "#1d5633",
       "--success": "#1d5633",
@@ -911,9 +902,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#b0bc81",
-      "--illustration-accent": "#fbbf24",
-      "--illustration-backdrop": "#2a312e",
       "--shell-canvas": "#121212",
       "--shell-panel": "#121212",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -945,6 +933,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#e6a0a7",
       "--destructive-foreground": "#121212",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#2c3630",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -1013,9 +1003,6 @@ export const themeRegistry = {
   "indigo-mono": {
     "labelKey": "indigoMono",
     "light": {
-      "--illustration-line": "#314997",
-      "--illustration-accent": "#3f5ec2",
-      "--illustration-backdrop": "#e0e4ef",
       "--shell-canvas": "#fafafa",
       "--shell-panel": "#fafafa",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1047,6 +1034,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8c2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5934",
       "--success": "#1d5934",
@@ -1112,9 +1101,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#a3b1e2",
-      "--illustration-accent": "#5a75cb",
-      "--illustration-backdrop": "#2e3038",
       "--shell-canvas": "#000000",
       "--shell-panel": "#000000",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1146,6 +1132,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#e6a0a7",
       "--destructive-foreground": "#000000",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#2d3730",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -1214,9 +1202,6 @@ export const themeRegistry = {
   "amber-hearth": {
     "labelKey": "amberHearth",
     "light": {
-      "--illustration-line": "#684431",
-      "--illustration-accent": "#818181",
-      "--illustration-backdrop": "#eae2de",
       "--shell-canvas": "#ffffff",
       "--shell-panel": "#ffffff",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1248,6 +1233,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8c2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5934",
       "--success": "#1d5934",
@@ -1313,9 +1300,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#d89f7d",
-      "--illustration-accent": "#888888",
-      "--illustration-backdrop": "#352820",
       "--shell-canvas": "#121113",
       "--shell-panel": "#121113",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1347,6 +1331,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#e6a0a7",
       "--destructive-foreground": "#121113",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#28322b",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -1415,9 +1401,6 @@ export const themeRegistry = {
   "darkmatter": {
     "labelKey": "darkmatter",
     "light": {
-      "--illustration-line": "#684431",
-      "--illustration-accent": "#818181",
-      "--illustration-backdrop": "#eae2de",
       "--shell-canvas": "#ffffff",
       "--shell-panel": "#ffffff",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1449,6 +1432,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8c2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5934",
       "--success": "#1d5934",
@@ -1514,9 +1499,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#d89f7d",
-      "--illustration-accent": "#888888",
-      "--illustration-backdrop": "#352820",
       "--shell-canvas": "#121113",
       "--shell-panel": "#121113",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1548,6 +1530,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#e6a0a7",
       "--destructive-foreground": "#121113",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#28322b",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -1616,9 +1600,6 @@ export const themeRegistry = {
   "meridian-blue": {
     "labelKey": "meridianBlue",
     "light": {
-      "--illustration-line": "#315063",
-      "--illustration-accent": "#4a7c59",
-      "--illustration-backdrop": "#e0e4ea",
       "--shell-canvas": "#eef0f3",
       "--shell-panel": "#eef0f3",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1650,6 +1631,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8a2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5734",
       "--success": "#1d5734",
@@ -1715,9 +1698,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#a7bec9",
-      "--illustration-accent": "#6b9b78",
-      "--illustration-backdrop": "#323943",
       "--shell-canvas": "#14171c",
       "--shell-panel": "#14171c",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1749,6 +1729,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#e9aab0",
       "--destructive-foreground": "#14171c",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#303d3d",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -1817,9 +1799,6 @@ export const themeRegistry = {
   "linen": {
     "labelKey": "linen",
     "light": {
-      "--illustration-line": "#40468b",
-      "--illustration-accent": "#7d828e",
-      "--illustration-backdrop": "#e2e3f1",
       "--shell-canvas": "#fdfdfd",
       "--shell-panel": "#fdfdfd",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1851,6 +1830,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8c2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5734",
       "--success": "#1d5734",
@@ -1916,9 +1897,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#c4cbfb",
-      "--illustration-accent": "#e0e8fe",
-      "--illustration-backdrop": "#3c3d4a",
       "--shell-canvas": "#1a1a1e",
       "--shell-panel": "#1a1a1e",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1950,6 +1928,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#ebb4b9",
       "--destructive-foreground": "#1a1a1e",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#37413f",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -2018,9 +1998,6 @@ export const themeRegistry = {
   "honey-glow": {
     "labelKey": "honeyGlow",
     "light": {
-      "--illustration-line": "#614929",
-      "--illustration-accent": "#8f6d3d",
-      "--illustration-backdrop": "#e7e4df",
       "--shell-canvas": "#ffffff",
       "--shell-panel": "#ffffff",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2052,6 +2029,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8c2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5734",
       "--success": "#1d5734",
@@ -2117,9 +2096,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#f0c07d",
-      "--illustration-accent": "#97774b",
-      "--illustration-backdrop": "#41311b",
       "--shell-canvas": "#120e08",
       "--shell-panel": "#120e08",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2151,6 +2127,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#eaafb5",
       "--destructive-foreground": "#120e08",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#313526",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -2219,9 +2197,6 @@ export const themeRegistry = {
   "honey-glow-gold": {
     "labelKey": "honeyGlowGold",
     "light": {
-      "--illustration-line": "#494646",
-      "--illustration-accent": "#1a4eda",
-      "--illustration-backdrop": "#e7e1cf",
       "--shell-canvas": "#fffcf0",
       "--shell-panel": "#fffcf0",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2253,6 +2228,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#892939",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf0e1",
       "--category-green-ink": "#1d5633",
       "--success": "#1d5633",
@@ -2318,9 +2295,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#e6c173",
-      "--illustration-accent": "#4f77e3",
-      "--illustration-backdrop": "#3d3320",
       "--shell-canvas": "#18181b",
       "--shell-panel": "#18181b",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2352,6 +2326,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#eaafb5",
       "--destructive-foreground": "#18181b",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#2d3733",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -2420,9 +2396,6 @@ export const themeRegistry = {
   "taranom-emerald-gold": {
     "labelKey": "taranomEmeraldGold",
     "light": {
-      "--illustration-line": "#2e543c",
-      "--illustration-accent": "#8f763d",
-      "--illustration-backdrop": "#dde6e3",
       "--shell-canvas": "#fafbf9",
       "--shell-panel": "#fafbf9",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2454,6 +2427,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#8c2a3a",
       "--destructive-foreground": "#ffffff",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#ebf2ee",
       "--category-green-ink": "#1d5934",
       "--success": "#1d5934",
@@ -2519,9 +2494,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#a6c3b0",
-      "--illustration-accent": "#99824e",
-      "--illustration-backdrop": "#2c3f39",
       "--shell-canvas": "#0f1a16",
       "--shell-panel": "#0f1a16",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2553,6 +2525,8 @@ export const themeRegistry = {
       "--shadow-popover": "0 10px 24px #0f172a14, inset 0 1px #ffffff0d",
       "--destructive": "#eaadb3",
       "--destructive-foreground": "#0f1a16",
+      "--danger-fill": "#b42335",
+      "--danger-fill-foreground": "#ffffff",
       "--category-green-tint": "#2d4138",
       "--category-green-ink": "#9bd7b1",
       "--success": "#9bd7b1",
@@ -2640,38 +2614,387 @@ export function isBrandTheme(value: unknown): value is BrandTheme {
  * The phone chrome of the founder's People reference (docs/design/mobile-unified-workspace/people-reference.html, 18 Dec 2026): its light values exactly, and a dark
  * mirror on the theme's own tokens. They are shared by every brand theme and added after the theme blocks (themeStyles).
  */
+/**
+ * The accent of the dock, its +, the grid's selected tile and the Create sheet, derived from the theme's `--primary`: one formula for every theme, Original
+ * included, so no fixed blue or purple is left in them (founder, 22 Dec 2026). The active tab's background is `--hv-dock-active` alone, so it can be swapped.
+ */
+const dockAccent = {
+  "--hv-dock-active": "linear-gradient(115deg, color-mix(in srgb, var(--primary) 34%, var(--card)), color-mix(in srgb, var(--primary) 24%, var(--card)) 55%, color-mix(in srgb, var(--primary) 20%, var(--card)))",
+  "--hv-dock-active-fg": "color-mix(in srgb, var(--primary) 18%, var(--foreground))", "--hv-dock-glow": "inset 0 0 12px color-mix(in srgb, var(--primary) 18%, transparent)",
+  "--hv-dock-icon-glow": "drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 45%, transparent))", "--hv-accent-text": "color-mix(in srgb, var(--primary) 55%, var(--foreground))",
+  "--hv-dot": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)",
+} as const;
 export const phoneChrome = {
   light: {
-    "--hv-header": "#ffffff", "--hv-line": "#e6e8ea", "--hv-avatar": "#f0f1f2", "--hv-icon-hover": "#f0f1f3", "--hv-tab": "#6b7076", "--hv-tab-active": "#191b1e", "--hv-underline": "#202225",
+    ...dockAccent,
+    "--hv-header": "color-mix(in srgb, var(--foreground) 6%, var(--background))", "--hv-line": "#e6e8ea", "--hv-avatar": "#f0f1f2", "--hv-icon-hover": "#f0f1f3", "--hv-tab": "#6b7076", "--hv-tab-active": "#191b1e", "--hv-underline": "#202225",
     "--hv-nav": "#fffffffa", "--hv-nav-line": "#e0e3e5", "--hv-nav-icon": "#565c61", "--hv-nav-active-bg": "#e3e6e7", "--hv-nav-active": "#181b1e", "--hv-menu": "#ffffff",
-    "--hv-menu-line": "#e6e8eb", "--hv-menu-chosen": "#f1f4f7", "--hv-menu-icon": "#666c73", "--hv-blue": "#1672eb", "--hv-link": "#1165d8", "--hv-search-line": "#e1e4e6", "--hv-search": "#ffffff",
+    "--hv-menu-line": "#e6e8eb", "--hv-menu-chosen": "#f1f4f7", "--hv-menu-icon": "#666c73", "--hv-link": "#1165d8", "--hv-search-line": "#e1e4e6", "--hv-search": "#ffffff",
     "--hv-search-ph": "#868b91", "--hv-search-focus": "#9bbce9", "--hv-search-ring": "#1874ed0d", "--hv-search-shadow": "0 1px 2px #00000003", "--hv-filter-on": "#e8f1ff",
-    "--hv-chip": "#62676e", "--hv-chip-active": "#e5e8ea", "--hv-count": "#6e737a", "--hv-row-line": "#f0f1f2", "--hv-initial-bg": "#e9f1ff", "--hv-initial": "#3c659e",
-    "--hv-shade": "#11182735", "--hv-handle": "#d9dcdf", "--hv-fab-shadow": "0 5px 16px #1672eb35",
-    "--hv-nav-shadow": "0 4px 20px #0000000a, 0 1px 3px #00000006", "--hv-menu-shadow": "0 12px 40px #17203319, 0 2px 7px #00000008",
+    "--hv-chip": "#62676e", "--hv-chip-active": "#e5e8ea", "--hv-chip-line": "#dfe2e6", "--hv-count": "#656a71", "--hv-row-line": "#f0f1f2", "--hv-initial-bg": "#e9f1ff", "--hv-initial": "#3c659e",
+    "--hv-avatar-grad": "linear-gradient(140deg, #8a5f50, #5c4650)", "--hv-avatar-fg": "#ffffff", "--hv-logo-fg": "#ffffff", "--hv-online": "#2fa56d", "--hv-logo-grad": "linear-gradient(145deg, #3a4260, #232b40)", "--hv-logo-line": "#4a5270", "--hv-shade": "#0009", "--hv-handle": "#d9dcdf", "--hv-sheet": "#ffffff", "--hv-field": "#f0f1f3", "--hv-sheet-line": "#e6e8eb", "--hv-close": "#f0f1f3", "--hv-avatar-1": "linear-gradient(145deg, #906e59, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #5a7895, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #7c6d9a, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #4e7e70, #2e554a)", "--hv-nav-shadow": "0 4px 20px #0000000a, 0 1px 3px #00000006", "--hv-menu-shadow": "0 12px 40px #17203319, 0 2px 7px #00000008",
+    // The app dock and grid (founder's navigation reference, 19 Dec 2026): the mockup is the Original dark theme; these are its light twin on the same structure.
+    "--hv-dock": "#fffffff0", "--hv-dock-line": "#dfe2e6", "--hv-dock-open": "#ffffff", 
+    "--hv-dock-plus": "#ffffff", "--hv-dock-icon": "#5b6169", "--hv-slot": "#eef0f3", "--hv-fade": "#fafafb", "--hv-dock-shadow": "0 7px 26px #1720331f",
+    // The social inbox drawing: the team's note (warm yellow) and the grey of every label after the first.
+    "--hv-note": "#fbf0d3", "--hv-note-fg": "#5a4413", "--hv-label-rest": "#eff0f2",
+    "--hv-tile-fg": "#ffffff", "--hv-date-band": "#8a2a3a", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#5a7ee6", "--hv-tile-violet": "#7a5de0", "--hv-tile-rose": "#d4617a", "--hv-tile-teal": "#2f9a96", "--hv-tile-orange": "#c47831", "--hv-tile-gold": "#b5862a", "--hv-tile-slate": "#7c8190", "--hv-tile-green": "#34a085", "--hv-tile-fuchsia": "#b24bbb", "--hv-tile-sky": "#2b88bd", "--hv-tile-lime": "#5b8f2a", "--hv-tile-indigo": "#5a5fd6", "--hv-tile-flag": "#e0564c", "--hv-tile-bulb": "#c79a1e",
   },
   dark: {
+    ...dockAccent,
     "--hv-header": "var(--card)", "--hv-line": "var(--border)", "--hv-avatar": "var(--muted)", "--hv-icon-hover": "var(--accent)", "--hv-tab": "var(--muted-foreground)", "--hv-tab-active": "var(--foreground)",
     "--hv-underline": "var(--foreground)", "--hv-nav": "color-mix(in srgb, var(--card) 98%, transparent)", "--hv-nav-line": "var(--border)", "--hv-nav-icon": "var(--muted-foreground)",
     "--hv-nav-active-bg": "var(--accent)", "--hv-nav-active": "var(--foreground)", "--hv-menu": "var(--popover)", "--hv-menu-line": "var(--border)", "--hv-menu-chosen": "var(--accent)",
-    "--hv-menu-icon": "var(--muted-foreground)", "--hv-blue": "#3b8bf0", "--hv-link": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-search-line": "var(--border)", "--hv-search": "var(--card)", "--hv-search-ph": "var(--muted-foreground)",
+    "--hv-menu-icon": "var(--muted-foreground)", "--hv-link": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-search-line": "var(--border)", "--hv-search": "var(--card)", "--hv-search-ph": "var(--muted-foreground)",
     "--hv-search-focus": "var(--ring)", "--hv-search-ring": "color-mix(in srgb, var(--ring) 30%, transparent)", "--hv-search-shadow": "none", "--hv-filter-on": "color-mix(in srgb, var(--primary) 22%, transparent)",
-    "--hv-chip": "var(--muted-foreground)", "--hv-chip-active": "var(--accent)", "--hv-count": "var(--muted-foreground)", "--hv-row-line": "var(--border)",
-    "--hv-initial-bg": "color-mix(in srgb, var(--primary) 18%, transparent)", "--hv-initial": "var(--foreground)", "--hv-shade": "#00000066", "--hv-handle": "var(--border)",
-    "--hv-fab-shadow": "0 5px 16px #3b8bf035", "--hv-nav-shadow": "0 4px 20px #00000040, 0 1px 3px #00000030", "--hv-menu-shadow": "0 12px 40px #00000066, 0 2px 7px #00000030",
+    "--hv-chip": "var(--muted-foreground)", "--hv-chip-active": "var(--accent)", "--hv-chip-line": "var(--border)", "--hv-count": "var(--muted-foreground)", "--hv-row-line": "var(--border)",
+    "--hv-initial-bg": "color-mix(in srgb, var(--primary) 18%, transparent)", "--hv-initial": "var(--foreground)", "--hv-avatar-grad": "linear-gradient(140deg, #a57666, #503f48)", "--hv-avatar-fg": "#f6e8df", "--hv-logo-fg": "#ffffff", "--hv-online": "#74c397", "--hv-logo-grad": "linear-gradient(145deg, #39415b, #20283b)", "--hv-logo-line": "#454c62", "--hv-shade": "#0009", "--hv-handle": "#424248", "--hv-sheet": "#19191c", "--hv-field": "#2a2a2e", "--hv-sheet-line": "#303036", "--hv-close": "#29292e", "--hv-avatar-1": "linear-gradient(145deg, #816250, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #506b84, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #70628b, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #467063, #2e554a)",
+    "--hv-nav-shadow": "0 4px 20px #00000040, 0 1px 3px #00000030", "--hv-menu-shadow": "0 12px 40px #00000066, 0 2px 7px #00000030",
+    // The dock and grid of the navigation reference (Original dark): the surfaces follow the theme's own tokens, the tile colours are the reference's.
+    "--hv-dock": "color-mix(in srgb, var(--card) 93%, transparent)", "--hv-dock-line": "var(--border)", "--hv-dock-open": "var(--card)",
+    
+    "--hv-dock-plus": "var(--card)", "--hv-dock-icon": "var(--muted-foreground)", "--hv-slot": "var(--muted)",
+    "--hv-fade": "var(--background)", "--hv-dot": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-dock-shadow": "0 7px 26px #00000070",
+    "--hv-note": "#40361d", "--hv-note-fg": "#f1dfac", "--hv-label-rest": "#303137",
+    "--hv-tile-fg": "#ffffff", "--hv-date-band": "#8a2a3a", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#df7088", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d08133", "--hv-tile-gold": "#c1892a", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3aa489", "--hv-tile-fuchsia": "#c868d3", "--hv-tile-sky": "#3f95c9", "--hv-tile-lime": "#6f9f30", "--hv-tile-indigo": "#7479e6", "--hv-tile-flag": "#e0564c", "--hv-tile-bulb": "#c79a1e",
   },
 } as const;
+/** The Home's first quick card: a quiet gradient in the theme's colour, deeper in Day so the white text keeps its contrast; the tile colours are the shared `--hv-tile-*`. */
+export const homeHeroVars = (day: boolean) => ({ "--hv-hero": day ? "linear-gradient(130deg, color-mix(in srgb, var(--primary) 55%, #101114), color-mix(in srgb, var(--primary) 30%, #101114))"
+  : "linear-gradient(130deg, color-mix(in srgb, var(--primary) 30%, var(--card)), var(--card))" });
 /** The semantic mapping of the phone chrome: every colour comes from the theme's own tokens, so each of the other palettes recolours it (light and dark). */
-const phoneChromeThemed = { ...phoneChrome.dark, "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)" } as const;
+const phoneChromeThemed = { ...phoneChrome.dark,
+  "--hv-avatar-grad": "linear-gradient(140deg, color-mix(in srgb, var(--primary) 55%, var(--card)), color-mix(in srgb, var(--primary) 18%, var(--card)))", "--hv-avatar-fg": "var(--foreground)", "--hv-logo-fg": "var(--foreground)", "--hv-logo-grad": "linear-gradient(145deg, color-mix(in srgb, var(--primary) 22%, var(--card)), var(--card))", "--hv-logo-line": "var(--border)",
+  "--hv-handle": "var(--border)", "--hv-sheet": "var(--popover)", "--hv-field": "var(--muted)", "--hv-sheet-line": "var(--border)", "--hv-close": "var(--accent)",
+  // The phone header must read apart from the content in every palette; a card colour equals the background in some.
+  "--hv-header": "color-mix(in srgb, var(--foreground) 6%, var(--background))" } as const;
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
+/** The drawings' colours (founder, 23 Dec 2026, "option A"): the approved reference's hues in every palette; only the cards, bars, tile strength and shadow change in dark. */
+const pictureTokens = {
+  shared: { "--pic-0284c7": "#0284c7", "--pic-059669": "#059669", "--pic-065f46": "#065f46", "--pic-0d9488": "#0d9488", "--pic-10b981": "#10b981", "--pic-2563eb": "#2563eb", "--pic-312e81": "#312e81", "--pic-334155": "#334155", "--pic-4f46e5": "#4f46e5", "--pic-6366f1": "#6366f1", "--pic-7c3aed": "#7c3aed", "--pic-7dd3fc": "#7dd3fc", "--pic-94a3b8": "#94a3b8", "--pic-a5b4fc": "#a5b4fc", "--pic-bae6fd": "#bae6fd", "--pic-c4b5fd": "#c4b5fd", "--pic-d1fae5": "#d1fae5", "--pic-d97706": "#d97706", "--pic-dbeafe": "#dbeafe", "--pic-e0e7ff": "#e0e7ff", "--pic-e11d48": "#e11d48", "--pic-ea580c": "#ea580c", "--pic-ede9fe": "#ede9fe", "--pic-ef4444": "#ef4444", "--pic-f59e0b": "#f59e0b", "--pic-f97316": "#f97316", "--pic-fff": "#fff", "--pic-white-25": "rgba(255,255,255,.25)", "--pic-white-40": "rgba(255,255,255,.4)", "--pic-white-60": "rgba(255,255,255,.6)", "--pic-flood": "#0f172a" },
+  light: { "--pic-base": "#eef1f6", "--pic-card": "#fff", "--pic-line": "#e2e8f0", "--pic-muted": "#94a3b8", "--pic-glass": "rgba(255,255,255,.7)", "--pic-tile": "0.13", "--pic-shadow": "0.16" },
+  dark: { "--pic-base": "#1f2024", "--pic-card": "#f1f5f9", "--pic-line": "#cbd5e1", "--pic-muted": "#64748b", "--pic-glass": "rgba(255,255,255,.75)", "--pic-tile": "0.26", "--pic-shadow": "0.45" },
+};
+/** Initials circles and the chips that match them: the four drawn pairs (missing screens, #972), the same in every palette. */
+const initialsTokens = {
+  light: { "--initials-blue-bg": "#e6effc", "--initials-blue": "#1159bd", "--initials-green-bg": "#e3efe6", "--initials-green": "#24613f", "--initials-orange-bg": "#f7e8dc", "--initials-orange": "#8a4b1c", "--initials-violet-bg": "#eee6f7", "--initials-violet": "#5d3a91" },
+  dark: { "--initials-blue-bg": "#1c3354", "--initials-blue": "#a9ccff", "--initials-green-bg": "#1d3a2a", "--initials-green": "#a6dcbd", "--initials-orange-bg": "#43301f", "--initials-orange": "#f0c69f", "--initials-violet-bg": "#35284a", "--initials-violet": "#d5bff2" },
+};
+const pictureCss = [`:root{${cssVars({ ...pictureTokens.shared, ...pictureTokens.light, ...initialsTokens.light })}}`, `:root[data-theme="dark"]{${cssVars({ ...pictureTokens.dark, ...initialsTokens.dark })}}`].join("\n");
+
+/** The reference's `--bg`, `--card`, `--line`, search fill and header; muted text is a step lighter than its `#99999f` so it keeps 4.5:1 on a card even at 80% opacity. */
+const originalPhoneDark = { "--surface": "#111113", "--surface-card": "#202023", "--surface-raised": "#19191c", "--surface-sunken": "#29292d", "--surface-tint": "#2c2d31",
+  "--border-default": "#2b2b2f", "--text-muted": "#a1a1a7", "--hv-header": "#1b1b1e", "--hv-search-fill": "#29292d", "--hv-chip-active": "#303136", "--hv-chip-line": "#343438" };
 /** Original light carries the mockup's exact values (the default); Original dark and every other palette map onto their semantic tokens. */
 const phoneChromeCss = [
-  `:root{${cssVars(phoneChrome.light)}}`,
-  `:root[data-theme="dark"]{${cssVars(phoneChrome.dark)}}`,
+  `:root{${cssVars({ ...phoneChrome.light, ...homeHeroVars(true) })}}`,
+  `:root[data-theme="dark"]{${cssVars({ ...phoneChrome.dark, ...homeHeroVars(false) })}}`,
+  // Original dark on the phone shell only: the reference's neutral near-black surfaces (founder's navigation reference). Desktop and the other palettes are unchanged.
+  `@media (max-width: 1023.98px){:root[data-theme="dark"]:not([data-brand-theme]):has([data-unified-phone],.phone-header-curve),:root[data-theme="dark"][data-brand-theme="${DEFAULT_BRAND_THEME}"]:has([data-unified-phone],.phone-header-curve){${cssVars(originalPhoneDark)}}}`,
   ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => {
-    const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"] } : {};
+    const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"], "--hv-dock-shadow": phoneChrome.light["--hv-dock-shadow"] } : {};
     return `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars({ ...phoneChromeThemed, ...light })}}`;
   })),
+].join("\n");
+
+/**
+ * First-run onboarding (founder's mockup docs/design/reference/onboarding/onboarding-reference.html, 19 Dec 2026): its dark values exactly are Original dark; the light mode follows the
+ * same structure; every other palette maps each name onto its own semantic tokens (so the gold selected option, the green ticks and the greys recolour with the theme).
+ */
+export const onboardingChrome = {
+  dark: {
+    "--ob-art-1-a": "#444961", "--ob-art-1-b": "#d89977", "--ob-art-1-c": "#f8ca83", "--ob-art-1-d": "#6f5554", "--ob-art-1-e": "#393841", "--ob-art-1-f": "#232a34", "--ob-art-2-a": "#253e50", "--ob-art-2-b": "#6c9194", "--ob-art-2-c": "#cbdbb7", "--ob-art-2-d": "#5c7571", "--ob-art-2-e": "#344f50", "--ob-art-2-f": "#1d3335", "--ob-art-3-a": "#37486c", "--ob-art-3-b": "#8c9ec6", "--ob-art-3-c": "#ffd4b5", "--ob-art-3-d": "#69778e", "--ob-art-3-e": "#425271", "--ob-art-3-f": "#28364d",
+    "--ob-cover-shade": "#101116a8", "--ob-cover-fg": "#ffffff",
+    "--ob-page": "#0e0f11",
+    "--ob-bg": "#151619",
+    "--ob-card": "#212226",
+    "--ob-line": "#303136",
+    "--ob-muted": "#a5a6ae",
+    "--ob-gold": "#eabf72",
+    "--ob-wheat": "#edbe67",
+    "--ob-green": "#87c8af",
+    "--ob-text": "#f2f2f3",
+    "--ob-p": "#b5b6bc",
+    "--ob-link": "#b1b2b9",
+    "--ob-back": "#b8bac1",
+    "--ob-btn": "#f1f1f2",
+    "--ob-btn-fg": "#18191c",
+    "--ob-btn-off": "#242529",
+    "--ob-btn-off-fg": "#67686d",
+    "--ob-sec": "#222328",
+    "--ob-sec-line": "#34353a",
+    "--ob-plain": "#b4b5bc",
+    "--ob-hover": "#28292f",
+    "--ob-tick": "#b9bbc2",
+    "--ob-tick-icon": "#989ba3",
+    "--ob-hero-a": "#36383e",
+    "--ob-hero-b": "#191a1d",
+    "--ob-hero-c": "#141518",
+    "--ob-float": "#222328",
+    "--ob-float-line": "#34353a",
+    "--ob-float-shadow": "#0003",
+    "--ob-badge": "#293f37",
+    "--ob-badge-fg": "#bedfce",
+    "--ob-gold-badge": "#403525",
+    "--ob-gold-badge-fg": "#efca8a",
+    "--ob-track": "#3c3e44",
+    "--ob-chart": "#8eb3d0",
+    "--ob-dot": "#393b41",
+    "--ob-dot-on": "#f3f3f4",
+    "--ob-dot-past": "#65676e",
+    "--ob-tour-a": "#222429",
+    "--ob-tour-b": "#181a1e",
+    "--ob-tour-c": "#151619",
+    "--ob-pill": "#232429",
+    "--ob-pill-line": "#303136",
+    "--ob-pill-fg": "#e5e6e8",
+    "--ob-tile": "#303238",
+    "--ob-tile-fg": "#d9dbe1",
+    "--ob-mark": "#684f2e",
+    "--ob-mark-fg": "#ffe4b9",
+    "--ob-sep": "#34353b",
+    "--ob-email-ph": "#54555a",
+    "--ob-small": "#85878f",
+    "--ob-codebox": "#212226",
+    "--ob-codebox-line": "#323339",
+    "--ob-codebox-cur": "#85868d",
+    "--ob-codebox-fill": "#50525a",
+    "--ob-invalid": "#df827b",
+    "--ob-err": "#f18f88",
+    "--ob-resend": "#bcbec4",
+    "--ob-resend-off": "#777981",
+    "--ob-verified": "#233b32",
+    "--ob-field": "#222328",
+    "--ob-field-line": "#35363c",
+    "--ob-field-focus": "#999ba2",
+    "--ob-field-ph": "#777981",
+    "--ob-label": "#e2e3e7",
+    "--ob-opt": "#202125",
+    "--ob-opt-line": "#33353b",
+    "--ob-opt-on": "#2d2923",
+    "--ob-opt-on-line": "#d8b274",
+    "--ob-opt-on-tile": "#4b3b26",
+    "--ob-radio": "#575960",
+    "--ob-radio-fg": "#17181b",
+    "--ob-note": "#a6a8b1",
+    "--ob-panel": "#202125",
+    "--ob-panel-line": "#303136",
+    "--ob-bigicon": "#332e25",
+    "--ob-preview": "#858790",
+    "--ob-avatar-1": "#614942",
+    "--ob-avatar-2": "#365268",
+    "--ob-avatar-3": "#4a405f",
+    "--ob-avatar-4": "#36594c",
+    "--ob-avatar-fg": "#f1d8c6",
+    "--ob-avatar-ring": "#24252a",
+    "--ob-scene-sky": "#6c9194"
+  },
+  light: {
+    "--ob-art-1-a": "#444961", "--ob-art-1-b": "#d89977", "--ob-art-1-c": "#f8ca83", "--ob-art-1-d": "#6f5554", "--ob-art-1-e": "#393841", "--ob-art-1-f": "#232a34", "--ob-art-2-a": "#253e50", "--ob-art-2-b": "#6c9194", "--ob-art-2-c": "#cbdbb7", "--ob-art-2-d": "#5c7571", "--ob-art-2-e": "#344f50", "--ob-art-2-f": "#1d3335", "--ob-art-3-a": "#37486c", "--ob-art-3-b": "#8c9ec6", "--ob-art-3-c": "#ffd4b5", "--ob-art-3-d": "#69778e", "--ob-art-3-e": "#425271", "--ob-art-3-f": "#28364d",
+    "--ob-cover-shade": "#101116a8", "--ob-cover-fg": "#ffffff",
+    "--ob-page": "#eceef0",
+    "--ob-bg": "#f6f7f8",
+    "--ob-card": "#ffffff",
+    "--ob-line": "#e3e7ea",
+    "--ob-muted": "#5d646b",
+    "--ob-gold": "#a8741d",
+    "--ob-green": "#2f7a5f",
+    "--ob-text": "#191b1e",
+    "--ob-p": "#565c61",
+    "--ob-link": "#565c61",
+    "--ob-back": "#565c61",
+    "--ob-btn": "#181b1e",
+    "--ob-btn-fg": "#ffffff",
+    "--ob-btn-off": "#e9ecee",
+    "--ob-btn-off-fg": "#9aa0a6",
+    "--ob-sec": "#ffffff",
+    "--ob-sec-line": "#d9dde0",
+    "--ob-plain": "#565c61",
+    "--ob-hover": "#f1f3f4",
+    "--ob-tick": "#565c61",
+    "--ob-tick-icon": "#7b8289",
+    "--ob-hero-a": "#ffffff",
+    "--ob-hero-b": "#eef0f2",
+    "--ob-hero-c": "#e6e9ec",
+    "--ob-float": "#ffffff",
+    "--ob-float-line": "#dfe3e6",
+    "--ob-float-shadow": "#1118271f",
+    "--ob-badge": "#dcf0e6",
+    "--ob-badge-fg": "#1f5c44",
+    "--ob-gold-badge": "#f6e8cc",
+    "--ob-gold-badge-fg": "#6e4a0c",
+    "--ob-track": "#dfe3e6",
+    "--ob-chart": "#5f8fb4",
+    "--ob-dot": "#d3d8dc",
+    "--ob-dot-on": "#181b1e",
+    "--ob-dot-past": "#9aa0a6",
+    "--ob-tour-a": "#ffffff",
+    "--ob-tour-b": "#f1f3f5",
+    "--ob-tour-c": "#f6f7f8",
+    "--ob-pill": "#ffffff",
+    "--ob-pill-line": "#e0e4e7",
+    "--ob-pill-fg": "#2b2f33",
+    "--ob-tile": "#eceff1",
+    "--ob-tile-fg": "#3d4348",
+    "--ob-mark": "#fbe7b6",
+    "--ob-mark-fg": "#4a3208",
+    "--ob-sep": "#e3e7ea",
+    "--ob-email-ph": "#b3b8bd",
+    "--ob-small": "#5f666d",
+    "--ob-codebox": "#ffffff",
+    "--ob-codebox-line": "#d9dde0",
+    "--ob-codebox-cur": "#6b7480",
+    "--ob-codebox-fill": "#9aa0a6",
+    "--ob-invalid": "#c8453c",
+    "--ob-err": "#b3362e",
+    "--ob-resend": "#565c61",
+    "--ob-resend-off": "#9aa0a6",
+    "--ob-verified": "#dcf0e6",
+    "--ob-field": "#ffffff",
+    "--ob-field-line": "#d9dde0",
+    "--ob-field-focus": "#6b7480",
+    "--ob-field-ph": "#8a9097",
+    "--ob-label": "#2b2f33",
+    "--ob-opt": "#ffffff",
+    "--ob-opt-line": "#dfe3e6",
+    "--ob-opt-on": "#fbf3e2",
+    "--ob-opt-on-line": "#c9922f",
+    "--ob-opt-on-tile": "#f1ddb3",
+    "--ob-radio": "#a6acb2",
+    "--ob-radio-fg": "#ffffff",
+    "--ob-note": "#5d646b",
+    "--ob-panel": "#ffffff",
+    "--ob-panel-line": "#e3e7ea",
+    "--ob-bigicon": "#f6e8cc",
+    "--ob-preview": "#5f666d",
+    "--ob-avatar-1": "#f0d9cf",
+    "--ob-avatar-2": "#d6e5f2",
+    "--ob-avatar-3": "#e3dcf0",
+    "--ob-avatar-4": "#d4eadf",
+    "--ob-avatar-fg": "#4a3a33",
+    "--ob-avatar-ring": "#ffffff",
+    "--ob-scene-sky": "#8fb4b7"
+  },
+  themed: {
+    "--ob-art-1-a": "var(--art-4-from)", "--ob-art-1-b": "var(--art-4-to)", "--ob-art-1-c": "var(--art-4-glow)", "--ob-art-1-d": "color-mix(in srgb, var(--art-4-ink) 30%, var(--art-4-to))", "--ob-art-1-e": "color-mix(in srgb, var(--art-4-ink) 55%, var(--art-4-to))", "--ob-art-1-f": "color-mix(in srgb, var(--art-4-ink) 80%, var(--art-4-from))", "--ob-art-2-a": "var(--art-1-from)", "--ob-art-2-b": "var(--art-1-to)", "--ob-art-2-c": "var(--art-1-glow)", "--ob-art-2-d": "color-mix(in srgb, var(--art-1-ink) 30%, var(--art-1-to))", "--ob-art-2-e": "color-mix(in srgb, var(--art-1-ink) 55%, var(--art-1-to))", "--ob-art-2-f": "color-mix(in srgb, var(--art-1-ink) 80%, var(--art-1-from))", "--ob-art-3-a": "var(--art-2-from)", "--ob-art-3-b": "var(--art-2-to)", "--ob-art-3-c": "var(--art-2-glow)", "--ob-art-3-d": "color-mix(in srgb, var(--art-2-ink) 30%, var(--art-2-to))", "--ob-art-3-e": "color-mix(in srgb, var(--art-2-ink) 55%, var(--art-2-to))", "--ob-art-3-f": "color-mix(in srgb, var(--art-2-ink) 80%, var(--art-2-from))",
+    "--ob-cover-shade": "color-mix(in srgb, var(--surface) 66%, transparent)", "--ob-cover-fg": "var(--text-strong)",
+    "--ob-page": "var(--surface)",
+    "--ob-bg": "var(--surface)",
+    "--ob-card": "var(--surface-card)",
+    "--ob-line": "var(--border-default)",
+    "--ob-muted": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
+    "--ob-gold": "var(--accent-sand)",
+    "--ob-green": "var(--success)",
+    "--ob-text": "var(--text-strong)",
+    "--ob-p": "color-mix(in srgb, var(--text-strong) 74%, var(--surface-card))",
+    "--ob-link": "color-mix(in srgb, var(--text-strong) 70%, var(--surface-card))",
+    "--ob-back": "color-mix(in srgb, var(--text-strong) 72%, var(--surface-card))",
+    "--ob-btn": "var(--text-strong)",
+    "--ob-btn-fg": "var(--surface-card)",
+    "--ob-btn-off": "color-mix(in srgb, var(--text-strong) 8%, var(--surface-card))",
+    "--ob-btn-off-fg": "color-mix(in srgb, var(--text-strong) 42%, var(--surface-card))",
+    "--ob-sec": "var(--surface-card)",
+    "--ob-sec-line": "var(--border-default)",
+    "--ob-plain": "color-mix(in srgb, var(--text-strong) 70%, var(--surface-card))",
+    "--ob-hover": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",
+    "--ob-tick": "color-mix(in srgb, var(--text-strong) 72%, var(--surface-card))",
+    "--ob-tick-icon": "color-mix(in srgb, var(--text-strong) 55%, var(--surface-card))",
+    "--ob-hero-a": "color-mix(in srgb, var(--text-strong) 10%, var(--surface-card))",
+    "--ob-hero-b": "color-mix(in srgb, var(--text-strong) 4%, var(--surface))",
+    "--ob-hero-c": "var(--surface)",
+    "--ob-float": "var(--surface-card)",
+    "--ob-float-line": "var(--border-default)",
+    "--ob-float-shadow": "color-mix(in srgb, var(--text-strong) 18%, transparent)",
+    "--ob-badge": "var(--success-soft, color-mix(in srgb, var(--success) 22%, var(--surface-card)))",
+    "--ob-badge-fg": "color-mix(in srgb, var(--success) 70%, var(--text-strong))",
+    "--ob-gold-badge": "color-mix(in srgb, var(--accent-sand) 24%, var(--surface-card))",
+    "--ob-gold-badge-fg": "color-mix(in srgb, var(--accent-sand) 55%, var(--text-strong))",
+    "--ob-track": "color-mix(in srgb, var(--text-strong) 14%, var(--surface-card))",
+    "--ob-chart": "var(--accent-blue)",
+    "--ob-dot": "color-mix(in srgb, var(--text-strong) 16%, var(--surface-card))",
+    "--ob-dot-on": "var(--text-strong)",
+    "--ob-dot-past": "color-mix(in srgb, var(--text-strong) 42%, var(--surface-card))",
+    "--ob-tour-a": "var(--surface-card)",
+    "--ob-tour-b": "var(--surface)",
+    "--ob-tour-c": "var(--surface)",
+    "--ob-pill": "var(--surface-card)",
+    "--ob-pill-line": "var(--border-default)",
+    "--ob-pill-fg": "var(--text-strong)",
+    "--ob-tile": "color-mix(in srgb, var(--text-strong) 8%, var(--surface-card))",
+    "--ob-tile-fg": "color-mix(in srgb, var(--text-strong) 78%, var(--surface-card))",
+    "--ob-mark": "color-mix(in srgb, var(--accent-sand) 40%, var(--surface-card))",
+    "--ob-mark-fg": "var(--text-strong)",
+    "--ob-sep": "var(--border-default)",
+    "--ob-email-ph": "color-mix(in srgb, var(--text-strong) 36%, var(--surface))",
+    "--ob-small": "color-mix(in srgb, var(--text-strong) 56%, var(--surface))",
+    "--ob-codebox": "var(--surface-card)",
+    "--ob-codebox-line": "var(--border-default)",
+    "--ob-codebox-cur": "var(--ring)",
+    "--ob-codebox-fill": "color-mix(in srgb, var(--text-strong) 45%, var(--surface-card))",
+    "--ob-invalid": "var(--destructive)",
+    "--ob-err": "var(--destructive)",
+    "--ob-resend": "color-mix(in srgb, var(--text-strong) 72%, var(--surface-card))",
+    "--ob-resend-off": "color-mix(in srgb, var(--text-strong) 45%, var(--surface-card))",
+    "--ob-verified": "color-mix(in srgb, var(--success) 22%, var(--surface-card))",
+    "--ob-field": "var(--surface-card)",
+    "--ob-field-line": "var(--border-default)",
+    "--ob-field-focus": "var(--ring)",
+    "--ob-field-ph": "color-mix(in srgb, var(--text-strong) 48%, var(--surface-card))",
+    "--ob-label": "var(--text-strong)",
+    "--ob-opt": "var(--surface-card)",
+    "--ob-opt-line": "var(--border-default)",
+    "--ob-opt-on": "color-mix(in srgb, var(--accent-sand) 14%, var(--surface-card))",
+    "--ob-opt-on-line": "var(--accent-sand)",
+    "--ob-opt-on-tile": "color-mix(in srgb, var(--accent-sand) 30%, var(--surface-card))",
+    "--ob-radio": "color-mix(in srgb, var(--text-strong) 40%, var(--surface-card))",
+    "--ob-radio-fg": "var(--surface-card)",
+    "--ob-note": "color-mix(in srgb, var(--text-strong) 66%, var(--surface-card))",
+    "--ob-panel": "var(--surface-card)",
+    "--ob-panel-line": "var(--border-default)",
+    "--ob-bigicon": "color-mix(in srgb, var(--accent-sand) 24%, var(--surface-card))",
+    "--ob-preview": "color-mix(in srgb, var(--text-strong) 56%, var(--surface))",
+    "--ob-avatar-1": "var(--accent-sand-soft)",
+    "--ob-avatar-2": "var(--accent-blue-soft)",
+    "--ob-avatar-3": "var(--accent-violet-soft)",
+    "--ob-avatar-4": "var(--accent-sage-soft)",
+    "--ob-avatar-fg": "var(--text-strong)",
+    "--ob-avatar-ring": "var(--surface-card)",
+    "--ob-scene-sky": "var(--accent-sage)"
+  },
+} as const;
+const onboardingChromeCss = [
+  `:root{${cssVars(onboardingChrome.light)}}`,
+  `:root[data-theme="dark"]{${cssVars(onboardingChrome.dark)}}`,
+  ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars(onboardingChrome.themed)}}`)),
+].join("\n");
+
+/**
+ * Settings screens (founder mockup docs/design/reference/settings/settings-reference.html, Dec 2026). The accent is the theme's own link ink, not the mockup's lilac (founder, 22 Dec). Otherwise, as the onboarding and community mockups: the mockup is the
+ * look of the Original theme (dark values exactly; the Day set is its `body.light`), and every other
+ * theme recolours these screens through its own semantic tokens. Used only by `src/components/settings/settings.css`.
+ */
+export const settingsChrome = {
+  dark: {
+    "--st-bg": "#151619", "--st-card": "#202125", "--st-hover": "#292a2f", "--st-line": "#303136", "--st-text": "#f2f2f4", "--st-muted": "#a1a3ad",
+    "--st-sub": "#777b86", "--st-accent": "var(--brand-color)", "--st-tile": "#303238", "--st-green": "#87c8af", "--st-red": "#ee8888", "--st-switch": "#555860", "--st-thumb": "#ffffff", "--st-org-tile": "#393226", "--st-org-fg": "#edbe67",
+  },
+  light: {
+    "--st-bg": "#f4f5f7", "--st-card": "#ffffff", "--st-hover": "#f1f2f5", "--st-line": "#e4e6eb", "--st-text": "#191b22", "--st-muted": "#636976",
+    "--st-sub": "#5f6675", "--st-accent": "var(--brand-color)", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9", "--st-thumb": "#ffffff", "--st-org-tile": "#f6e8cc", "--st-org-fg": "#a8741d",
+  },
+  themed: {
+    "--st-bg": "var(--surface)", "--st-card": "var(--surface-card)", "--st-hover": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",
+    "--st-line": "var(--border-default)", "--st-text": "var(--text-strong)", "--st-muted": "color-mix(in srgb, var(--text-strong) 74%, var(--surface-card))",
+    "--st-sub": "color-mix(in srgb, var(--text-strong) 52%, var(--surface-card))", "--st-accent": "var(--brand-color)",
+    "--st-tile": "color-mix(in srgb, var(--text-strong) 8%, var(--surface-card))", "--st-green": "var(--success)", "--st-red": "var(--destructive)",
+    "--st-switch": "color-mix(in srgb, var(--text-strong) 30%, var(--surface-card))", "--st-thumb": "var(--primary-foreground)",
+    "--st-org-tile": "color-mix(in srgb, var(--accent-sand) 22%, var(--surface-card))", "--st-org-fg": "var(--accent-sand)",
+  },
+} as const;
+const settingsChromeCss = [
+  `:root{${cssVars(settingsChrome.light)}}`,
+  `:root[data-theme="dark"]{${cssVars(settingsChrome.dark)}}`,
+  ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars(settingsChrome.themed)}}`)),
 ].join("\n");
 
 /**
@@ -2772,13 +3095,21 @@ export const communityPhone = {
 
 export const communityPhoneStyles = `.cp{${Object.entries(communityPhone.tokens.light).map(([name, value]) => `${name}:${value}`).join(";")}}\n.dark .cp,[data-theme="dark"] .cp{${Object.entries(communityPhone.tokens.dark).map(([name, value]) => `${name}:${value}`).join(";")}}`;
 
-export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
-  const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
-  // `.theme-preview[data-preview-brand]` draws a palette in the page's mode; adding `data-preview-mode` fixes the mode (the Appearance miniatures).
-  const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
-  const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
-  return `${selectors}{color-scheme:${mode};${tokens}}`;
-})).concat(phoneChromeCss, communityPhoneStyles).join("\n");
+/**
+ * Glisse (the switch; src/components/ui/glass.tsx): its accent, off track, focus ring and knob come from the theme's own tokens. A pale accent keeps
+ * its hue but is darkened until the white knob shows on it (3:1 and more).
+ */
+const glisseCss = [
+  `:root,[data-theme]{--lg-on:var(--primary);--lg-off:color-mix(in srgb,var(--foreground) 30%,var(--background));--lg-ring:var(--ring);--lg-knob:var(--background)}`,
+  `@supports (color:oklch(from currentColor l c h)){:root,[data-theme]{--lg-on:oklch(from var(--primary) min(l,0.62) c h);--lg-knob:oklch(from var(--primary) 1 0 h)}}`,
+].join("\n");
+
+/** Livestream: the one clear red for "live" and for ending it, the same in every palette and both modes (white text on it reads at 4.7:1). */
+const liveCss = `:root{--live-red:#e11d48;--live-red-fg:#ffffff}`;
+
+/** The colours of the project type pictures, light and dark (docs/design/reference/new-project/types). */
+export const TYPE_PICTURE_STYLES = `.tp{--tp0:#e8e1f7;--tp1:#dcd2f2;--tp2:#0f172a;--tp3:.16;--tp4:#7c3aed;--tp5:#3b1a86;--tp6:#fff;--tp7:#fde8c8;--tp8:#c4a2f7;--tp9:#ffffff;--tp10:.58;--tp11:#2a1163;--tp12:#94a3b8;--tp13:#e2e8f0;--tp14:#ef4444;--tp15:#ea580c;--tp16:#059669;--tp17:#dcebf5;--tp18:#cfe2f0;--tp19:#0ea5e9;--tp20:#0369a1;--tp21:#000;--tp22:#0284c7;--tp23:#ffffff;--tp24:#f8e6dc;--tp25:#f2d9ca;--tp26:#fb923c;--tp27:#fed7aa;--tp28:#c2410c;--tp29:#c7d2fe;--tp30:#4f46e5;--tp31:#4338ca;--tp32:#bbf7d0;--tp33:#047857;--tp34:#b91c1c;--tp35:#dcede6;--tp36:#cfe5db;--tp37:#e3efe8;--tp38:#bfe3cd;--tp39:#bfdcf2;--tp40:#cddcd4;--tp41:#2563eb;--tp42:#f7dfe3;--tp43:#f1d0d6;--tp44:#f43f5e;--tp45:#be123c;--tp46:#fecdd3;--tp47:#f59e0b;--tp48:#fde68a;--tp49:#d9ecea;--tp50:#cbe3e0;--tp51:#2dd4bf;--tp52:#0f766e;--tp53:#0b5b56;--tp54:#b9e6df;--tp55:#0d9488;--tp56:#a7f3d0;--tp57:#e2e2f7;--tp58:#d5d5f2;--tp59:#6366f1;--tp60:#312e81;--tp61:#e6eaf0;--tp62:#d9dfe8;--tp63:#8b5cf6}\n.dark .tp,[data-theme="dark"] .tp{--tp0:#2f1b4f;--tp1:#23133d;--tp2:#0f172a;--tp3:.4;--tp4:#7c3aed;--tp5:#3b1a86;--tp6:#fff;--tp7:#fde8c8;--tp8:#c4a2f7;--tp9:#f1f5f9;--tp10:.5;--tp11:#2a1163;--tp12:#64748b;--tp13:#cbd5e1;--tp14:#ef4444;--tp15:#ea580c;--tp16:#059669;--tp17:#0d3047;--tp18:#0a2538;--tp19:#0ea5e9;--tp20:#0369a1;--tp21:#000;--tp22:#0284c7;--tp23:#ffffff;--tp24:#4a2512;--tp25:#381b0c;--tp26:#fb923c;--tp27:#fed7aa;--tp28:#c2410c;--tp29:#c7d2fe;--tp30:#4f46e5;--tp31:#4338ca;--tp32:#bbf7d0;--tp33:#047857;--tp34:#b91c1c;--tp35:#10372b;--tp36:#0b2a20;--tp37:#e3efe8;--tp38:#bfe3cd;--tp39:#bfdcf2;--tp40:#cddcd4;--tp41:#2563eb;--tp42:#481523;--tp43:#37101b;--tp44:#f43f5e;--tp45:#be123c;--tp46:#fecdd3;--tp47:#f59e0b;--tp48:#fde68a;--tp49:#10383a;--tp50:#0b2a2c;--tp51:#2dd4bf;--tp52:#0f766e;--tp53:#0b5b56;--tp54:#b9e6df;--tp55:#0d9488;--tp56:#a7f3d0;--tp57:#211f4d;--tp58:#18173a;--tp59:#6366f1;--tp60:#312e81;--tp61:#262d39;--tp62:#1c222c;--tp63:#8b5cf6}`;
+
 
 /** HC-03 printable QR exports: the quiet zone is always white; the standard ink is black. */
 export const qrExportColors = { background: "#ffffff", standardInk: "#000000" } as const;
@@ -2802,15 +3133,10 @@ export const SECTION_ACCENTS = ["sage", "blue", "violet", "sand", "rose"] as con
 export type SectionAccent = typeof SECTION_ACCENTS[number];
 export const SECTION_ACCENT_TOKENS = SECTION_ACCENTS.flatMap((accent) => [`--accent-${accent}`, `--accent-${accent}-soft`] as const);
 export const ART_TOKENS = ART_SLOTS.flatMap((slot) => (["from", "to", "glow", "ink"] as const).map((part) => `--art-${slot}-${part}` as const));
-/**
- * The illustration system (src/components/illustration, founder exception 11 Dec 2026): line colour, the one gold accent and the soft backdrop disc. Derived per theme
- * from its sage accent (warmed toward its sand), its chart-4 series and its card; lines and accent keep 3:1 on the backdrop, the card and the page.
- */
-export const ILLUSTRATION_TOKENS = ["--illustration-line", "--illustration-accent", "--illustration-backdrop"] as const;
 /** The template a new palette fills in (copy into its light and dark objects; every value is a #rrggbb colour). Checked by tests/unit/theme-contract.test.ts. */
-type ExtensionToken = (typeof ACCENT_TOKENS)[number] | (typeof SECTION_ACCENT_TOKENS)[number] | (typeof ART_TOKENS)[number] | (typeof ILLUSTRATION_TOKENS)[number];
+type ExtensionToken = (typeof ACCENT_TOKENS)[number] | (typeof SECTION_ACCENT_TOKENS)[number] | (typeof ART_TOKENS)[number];
 export const PALETTE_EXTENSION_TEMPLATE: Record<ExtensionToken, string> =
-  Object.fromEntries([...ACCENT_TOKENS, ...SECTION_ACCENT_TOKENS, ...ART_TOKENS, ...ILLUSTRATION_TOKENS].map((token) => [token, "#rrggbb"])) as Record<ExtensionToken, string>;
+  Object.fromEntries([...ACCENT_TOKENS, ...SECTION_ACCENT_TOKENS, ...ART_TOKENS].map((token) => [token, "#rrggbb"])) as Record<ExtensionToken, string>;
 
 export const CHART_TOKENS = ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5"] as const;
 
@@ -2842,6 +3168,12 @@ export const givingBrandFill: Record<string, string> = {
 /** The brands' colours as Simple Icons 16.38.1 publishes them (`hex`), the input to `givingBrandFill`. */
 export const givingBrandHex: Record<string, string> = {
   paypal: "#002991", wise: "#9FE870", venmo: "#008CFF", zelle: "#6D1ED4", revolut: "#191C1F", cash_app: "#00C244", gofundme: "#00B964", every_org: "#2BD7B0", justgiving: "#AD29B6", patreon: "#000000", ko_fi: "#FF6433", buy_me_a_coffee: "#FFDD00",
+};
+/** The brand tiles of the Ways to give screens (founder drawings, 24 Dec 2026): each brand's colour behind its mark. Kinds without a mark use the theme's own tile. */
+export const givingTileColors: Record<string, { fill: string; mark: string }> = {
+  paypal: { fill: "#002991", mark: "#fff" }, wise: { fill: "#9FE870", mark: "#163300" }, venmo: { fill: "#008CFF", mark: "#fff" }, zelle: { fill: "#6D1ED4", mark: "#fff" },
+  revolut: { fill: "#191C1F", mark: "#fff" }, cash_app: { fill: "#00C244", mark: "#fff" }, gofundme: { fill: "#00B964", mark: "#fff" }, every_org: { fill: "#2BD7B0", mark: "#000" },
+  justgiving: { fill: "#AD29B6", mark: "#fff" }, patreon: { fill: "#000000", mark: "#fff" }, ko_fi: { fill: "#FF6433", mark: "#fff" }, buy_me_a_coffee: { fill: "#FFDD00", mark: "#000" },
 };
 /** Mailbox provider marks for Office mail (Gmail and Outlook), in their published brand colours. */
 export const mailMarkColors = {
@@ -2877,3 +3209,47 @@ export const READING_THEMES = {
   black: { scheme: "dark", background: "#000000", foreground: "#e8e8e8", muted: "#a3a3a3", surface: "#1a1a1a", border: "#2e2e2e" },
 } as const;
 export type ReadingTheme = keyof typeof READING_THEMES;
+
+/**
+ * The calm cover's four landscapes (approved community drawings, 23 December 2026): the sky from top to horizon, the light in it, and four layers of land
+ * from far to near, each from its ridge down. A picture, so it keeps its colours in every palette; dark mode only dims it (globals.css).
+ */
+export const CALM_COVERS = {
+  dusk: { sky: ["#5b7fa6", "#c9b7b0", "#f3cfa4"], light: "#fff3dc", land: [["#8b93a8", "#cdbfb8"], ["#5d7189", "#98a3ab"], ["#35506a", "#5a7284"], ["#1f3548", "#142534"]] },
+  sea: { sky: ["#6394b4", "#a9c9d3", "#e6efe8"], light: "#fdfaf0", land: [["#86a7b8", "#bcd0d4"], ["#5b879c", "#8fb0bb"], ["#33637a", "#557f92"], ["#1d455a", "#123244"]] },
+  sand: { sky: ["#a9998c", "#e0c8aa", "#f7e2c0"], light: "#fff4de", land: [["#bfa18a", "#e0c9b0"], ["#a58468", "#c4a68a"], ["#826248", "#a18269"], ["#5b4132", "#422e23"]] },
+  green: { sky: ["#7c9a95", "#bdcdbe", "#eef0d8"], light: "#fbfbe6", land: [["#93a894", "#c4ceba"], ["#68866f", "#92a78d"], ["#416250", "#658068"], ["#29463a", "#1a3129"]] },
+} as const;
+
+/** Words on a picture: the shade under them and their own colour. The same in every palette and in light and dark, as the picture under them is. */
+export const ON_PICTURE = { shade: "#000000b8", text: "#ffffff" } as const;
+/** The white plate that carries the wheat and the name over a landscape, with its own dark ink: the same in light and dark. */
+export const ON_PICTURE_PLATE = { fill: "#fffffff2", ink: "#1b2126" } as const;
+/** The same as CSS tokens, for the sign-in landscape: the plate and words on it, and its own foot colour under the verse. */
+const onPictureCss = `:root{--on-picture-plate:${ON_PICTURE_PLATE.fill};--on-picture-ink:${ON_PICTURE_PLATE.ink};--on-picture-text:${ON_PICTURE.text};--on-picture-dusk:${CALM_COVERS.dusk.land[3][1]}}`;
+
+/** Email initials circles: six clear colours, each passing AA with white letters in both themes; the same person always gets the same one. */
+export const mailAvatarColors = ["#be123c", "#1d4ed8", "#047857", "#6d28d9", "#c2410c", "#0e7490"] as const;
+export const mailAvatarInk = "#ffffff";
+/** The amber of a starred conversation. */
+export const mailStarColor = "#f59e0b";
+/** Email file tiles: solid, white letters. */
+export const mailFileColors = { PDF: "#dc2626", XLS: "#047857", DOC: "#1d4ed8", PPT: "#c2410c", IMG: "#6d28d9", ZIP: "#92400e", OTHER: "#475569" } as const;
+
+/** The founder's option A drawing for a guest list (docs/design/reference/drawings): its own colours in every theme; only the tile's strength follows Day/Night. */
+export const GUEST_LIST_DRAWING = { tile: "#ea580c", card: "#ffffff", line: "#e2e8f0", bar: "#94a3b8", tick: "#059669", face: "#ffffff", people: ["#2563eb", "#059669", "#7c3aed"], shadow: "#0f172a" } as const;
+
+/** The two drawn pictures of the visitor form (docs/design/reference/form-page): the few colours of theirs that no palette token stands for. */
+export const FORM_ART = { accent: "#33637a", done: "#2f8f63", closed: "#5d7189", logo: "#1d455a", tick: "#ffffff", shadow: "#10202c" } as const;
+
+/** Every palette and fixed token as one style sheet; last, so it may use any constant above. */
+export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
+  const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
+  // `.theme-preview[data-preview-brand]` draws a palette in the page's mode; adding `data-preview-mode` fixes the mode (the Appearance miniatures).
+  const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
+  const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
+  return `${selectors}{color-scheme:${mode};${tokens}}`;
+})).concat(onPictureCss, pictureCss, phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, TYPE_PICTURE_STYLES, glisseCss, liveCss).join("\n");
+
+/** The video apps' own colours (Simple Icons 16.38.1 `hex`), behind their marks on the meeting editor. */
+export const videoBrandFill = { zoom: "#0B5CFF", googleMeet: "#00897B", onZoom: "#FFFFFF" } as const;

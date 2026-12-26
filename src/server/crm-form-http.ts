@@ -1,10 +1,12 @@
 import { getDb } from "../db/client";
 import { message } from "../i18n/messages";
+import { crmFormMinistry } from "./crm-form-ministry";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
 import { crmFormManifest, resolveCrmForm, submitCrmForm, type CrmFormCharge } from "./crm-form-submission";
 import { crmFormVisitorKey } from "./crm-form-visitor";
 import { errorResponse, verifyOrigin } from "./http";
 import { readBoundedJson } from "./request-json";
+import { intakeClosed, openedAt, openedHeader, openingMark } from "./plan-intake";
 import { newsletterFormCountsClicks } from "./newsletter-clicks";
 import { signupTexts } from "../lib/newsletter-signup";
 import { workerSettings } from "./worker-settings";
@@ -15,15 +17,15 @@ const unavailable = () => Response.json({ error: message("CrmForms.errors.notFou
 
 class BodyTooLarge extends Error {}
 
-export async function respondToCrmForm(request: Request, context: CrmFormContext, submit: boolean) {
-  const result = await handleCrmForm(request, context, submit);
+export async function respondToCrmForm(request: Request, context: CrmFormContext, submit: boolean, checkOrigin: (request: Request) => void = verifyOrigin) {
+  const result = await handleCrmForm(request, context, submit, checkOrigin);
   result.headers.set("Cache-Control", "no-store");
   result.headers.set("Referrer-Policy", "no-referrer");
   result.headers.set("X-Content-Type-Options", "nosniff");
   return result;
 }
 
-async function handleCrmForm(request: Request, context: CrmFormContext, submit: boolean) {
+async function handleCrmForm(request: Request, context: CrmFormContext, submit: boolean, checkOrigin: (request: Request) => void) {
   if (workerSettings.getStore()) return unavailable();
   const key = syntheticCrmFormsKey();
   if (!key) return unavailable();
@@ -32,7 +34,7 @@ async function handleCrmForm(request: Request, context: CrmFormContext, submit: 
     if (!/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug)) return unavailable();
     let originError: unknown;
     if (submit) {
-      try { verifyOrigin(request); } catch (error) { originError = error; }
+      try { checkOrigin(request); } catch (error) { originError = error; }
     }
     const db = getDb();
     // Every missing, retired or disabled form returns exactly the same response,
@@ -46,8 +48,12 @@ async function handleCrmForm(request: Request, context: CrmFormContext, submit: 
     if ("limited" in form) {
       return Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "60" } });
     }
+    // Free plan (0404): said before anyone types, and to an answer sent afterwards, which is not kept.
+    // A page shown while it was open carries a signed mark and may still send for two hours.
+    const mark = request.headers.get(openedHeader), opened = openedAt(key, "form", slug, mark);
+    if (await intakeClosed(db, "form", slug, opened)) return Response.json({ error: "closed" }, { status: 404 });
     if (!submit) {
-      const manifest = crmFormManifest(form, slug, key);
+      const manifest = { ...crmFormManifest(form, slug, key), ministry: await crmFormMinistry(db, slug), opened: opened ? mark! : openingMark(key, "form", slug) };
       if (!manifest.newsletter) return Response.json(manifest);
       // A newsletter sign-up page shows the wording that applies now: newsletter-consent-v2, which adds the clicks line to the consent statement,
       // while the ministry counts link clicks, and the form's frozen wording otherwise. The submission must name the wording it showed.

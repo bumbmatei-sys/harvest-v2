@@ -25,8 +25,8 @@ const outbox = (key: string) => fixture.admin.query("select kind, payload from o
 beforeAll(async () => {
   fixture = await testDatabase();
   await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "member-a2", "viewer-a", "owner-b", "outsider"].map((id) => ({ id, name: `Synthetic ${id}`, email: `${id}@example.invalid` })));
-  tenantA = (await createWorkspace(fixture.db, "owner-a", "Tasks A")).tenantId;
-  tenantB = (await createWorkspace(fixture.db, "owner-b", "Tasks B")).tenantId;
+  tenantA = (await createWorkspace(fixture.db, "owner-a", "Tasks A", null, "Europe/Berlin")).tenantId;
+  tenantB = (await createWorkspace(fixture.db, "owner-b", "Tasks B", null, "Europe/Berlin")).tenantId;
   for (const [email, role] of [["admin-a", "admin"], ["member-a", "member"], ["member-a2", "member"], ["viewer-a", "viewer"]] as const) await putMember(fixture.db, "owner-a", tenantA, `${email}@example.invalid`, role);
   personA = (await createContact(fixture.db, "owner-a", tenantA, { name: "Synthetic Priscilla" })).id;
   companyA = (await createCompany(fixture.db, "owner-a", tenantA, { name: "Corinth Tents" })).id;
@@ -96,26 +96,29 @@ describe("tasks", () => {
     await expect(createTask(fixture.db, "viewer-a", tenantA, { title: "Denied" })).rejects.toMatchObject({ status: 403 });
     await expect(updateTask(fixture.db, "viewer-a", tenantA, taskId, { status: "done", version })).rejects.toMatchObject({ status: 403 });
   });
-  it("filters by assignee (me by default), status, due bucket, link type and text", async () => {
+  it("filters by assignee (everyone by default), status, due bucket, link type and text", async () => {
     await createTask(fixture.db, "owner-a", tenantA, { title: "Overdue visit", assigneeUserId: "owner-a", dueAt: hoursFromNow(-30), companyId: companyA });
     await createTask(fixture.db, "owner-a", tenantA, { title: "Personal reminder", assigneeUserId: "owner-a" });
     await createTask(fixture.db, "owner-a", tenantA, { title: "Later follow-up", assigneeUserId: "owner-a", dueAt: hoursFromNow(24 * 10) });
-    const mine = await listTasks(fixture.db, "owner-a", tenantA, query());
+    const my = (value: Record<string, unknown> = {}) => query({ assignee: "me", ...value });
+    const mine = await listTasks(fixture.db, "owner-a", tenantA, my());
+    // The list opens on everyone's tasks, so another member's is in it too.
+    expect((await listTasks(fixture.db, "owner-a", tenantA, query())).total).toBeGreaterThan(mine.total);
     expect(mine.tasks.map((task) => task.title)).toEqual(["Overdue visit", "Later follow-up", "Personal reminder"]);
-    expect((await listTasks(fixture.db, "owner-a", tenantA, query({ due: "overdue" }))).tasks.map((task) => task.title)).toEqual(["Overdue visit"]);
-    expect((await listTasks(fixture.db, "owner-a", tenantA, query({ due: "upcoming" }))).tasks.map((task) => task.title)).toEqual(["Later follow-up"]);
-    expect((await listTasks(fixture.db, "owner-a", tenantA, query({ due: "none" }))).tasks.map((task) => task.title)).toEqual(["Personal reminder"]);
-    expect((await listTasks(fixture.db, "owner-a", tenantA, query({ related: "none" }))).tasks.map((task) => task.title).sort()).toEqual(["Later follow-up", "Personal reminder"]);
+    expect((await listTasks(fixture.db, "owner-a", tenantA, my({ due: "overdue" }))).tasks.map((task) => task.title)).toEqual(["Overdue visit"]);
+    expect((await listTasks(fixture.db, "owner-a", tenantA, my({ due: "upcoming" }))).tasks.map((task) => task.title)).toEqual(["Later follow-up"]);
+    expect((await listTasks(fixture.db, "owner-a", tenantA, my({ due: "none" }))).tasks.map((task) => task.title)).toEqual(["Personal reminder"]);
+    expect((await listTasks(fixture.db, "owner-a", tenantA, my({ related: "none" }))).tasks.map((task) => task.title).sort()).toEqual(["Later follow-up", "Personal reminder"]);
     expect((await listTasks(fixture.db, "owner-a", tenantA, query({ assignee: "member-a2", q: "priscilla" }))).total).toBe(1);
     expect((await listTasks(fixture.db, "viewer-a", tenantA, query({ assignee: "any", related: "company" }))).tasks.map((task) => task.title)).toEqual(["Overdue visit"]);
     expect((await listTasks(fixture.db, "viewer-a", tenantA, query())).empty).toBe(false);
     await expect(listTasks(fixture.db, "owner-a", tenantA, query({ assignee: "outsider" }))).rejects.toMatchObject({ status: 400 });
     // "Today" uses the Berlin day: due later today counts; due at midnight tonight does not.
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
-    const tonight = zonedToInstant(`${today}T23:59`)!;
+    const tonight = zonedToInstant(`${today}T23:59`, "Europe/Berlin")!;
     if (tonight.getTime() > Date.now() + 60_000) {
       await createTask(fixture.db, "owner-a", tenantA, { title: "Due tonight", assigneeUserId: "owner-a", dueAt: tonight.toISOString() });
-      expect((await listTasks(fixture.db, "owner-a", tenantA, query({ due: "today" }))).tasks.map((task) => task.title)).toEqual(["Due tonight"]);
+      expect((await listTasks(fixture.db, "owner-a", tenantA, my({ due: "today" }))).tasks.map((task) => task.title)).toEqual(["Due tonight"]);
     }
   });
   it("lists related tasks on person, company and deal records", async () => {

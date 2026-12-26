@@ -53,7 +53,7 @@ const health = async () => (await f.workerPool.query<{ v: { lastSuccessAt: strin
 const exists = async (id: string) => (await f.admin.query("select count(*)::int n from campaign_responses where id = $1", [id])).rows[0].n === 1;
 
 beforeAll(async () => {
-  f = await testDatabase();
+  f = await testDatabase({ migrationOwner: false });
   wide = new Pool({ connectionString: f.workerURL, max: 4 });
   await f.db.insert(users).values(["r-a", "r-b"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
   tenantA = (await createWorkspace(f.db, "r-a", "Retention A")).tenantId;

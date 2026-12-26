@@ -1,39 +1,29 @@
-import type { CSSProperties } from "react";
+// Shared parts of the drawings (founder, 23 Dec 2026, "option A"; docs/design/reference/drawings). Every colour is a `--pic-*` theme token
+// (theme-registry.ts). Ids come from the caller, so many drawings on one page never share one.
 
-// Shared paint for the illustration system (founder exception, 11 Dec 2026). Every colour is a theme token: lines and outlines inherit
-// `--illustration-line` from the <Illustration> root, the one gold accent shape uses `--illustration-accent`, and paper-like faces use the card surface.
-// No hex colours in this folder (checked in tests/unit/illustrations.test.ts).
-
-/** A face of an object (a page, a card, a body): the card surface, outlined by the inherited line. */
-export const paper: CSSProperties = { fill: "var(--surface-card)" };
-/** A quiet tinted face (a back sheet, a shadowed side): the line colour at low strength, no outline. */
-export const tint: CSSProperties = { fill: "var(--illustration-line)", fillOpacity: 0.14, stroke: "none" };
-/** The one gold accent shape of a picture. */
-export const gold: CSSProperties = { fill: "var(--illustration-accent)", stroke: "none" };
-/** A gold accent drawn as a line (sound waves, a route arrow). */
-export const goldLine: CSSProperties = { fill: "none", stroke: "var(--illustration-accent)" };
-/** Small solid marks (dots, rivets) in the line colour. */
-export const ink: CSSProperties = { fill: "var(--illustration-line)", stroke: "none" };
-/** A line drawn in the card colour, used to cut a mark out of a gold shape (a plus, a check). */
-export const cut: CSSProperties = { fill: "none", stroke: "var(--surface-card)" };
-
-/** The ground line most objects stand on. */
-export function Ground({ y = 92, from = 26, to = 94 }: { y?: number; from?: number; to?: number }) {
-  return <path d={`M${from} ${y} H${to}`} />;
+/** The one soft shadow of a white card. Its region is the whole picture: a region tied to a very small card cuts the shadow to a faint square. */
+export function Shadow({ id }: { id: string }) {
+  return <filter id={id} x="0" y="0" width="160" height="150" filterUnits="userSpaceOnUse">
+    <feDropShadow dx="0" dy="4" stdDeviation="5" floodColor="var(--pic-flood)" style={{ floodOpacity: "var(--pic-shadow)" }} />
+  </filter>;
 }
 
-/** A heart of width about 2*size centred on (cx, cy). */
-export function heartPath(cx: number, cy: number, size: number) {
-  const s = size / 8;
-  return `M${cx} ${cy + 6 * s} C${cx - 8 * s} ${cy} ${cx - 10 * s} ${cy - 4 * s} ${cx - 8 * s} ${cy - 7 * s} C${cx - 6 * s} ${cy - 10 * s} ${cx - 2 * s} ${cy - 10 * s} ${cx} ${cy - 6 * s} C${cx + 2 * s} ${cy - 10 * s} ${cx + 6 * s} ${cy - 10 * s} ${cx + 8 * s} ${cy - 7 * s} C${cx + 10 * s} ${cy - 4 * s} ${cx + 8 * s} ${cy} ${cx} ${cy + 6 * s} Z`;
+/** A two-stop fill, top to bottom or corner to corner. */
+export function Gradient({ id, from, to, diagonal = false }: { id: string; from: string; to: string; diagonal?: boolean }) {
+  return <linearGradient id={id} x1="0" y1="0" x2={diagonal ? "1" : "0"} y2="1"><stop offset="0" stopColor={from} /><stop offset="1" stopColor={to} /></linearGradient>;
 }
 
-/** A four-point sparkle of radius r centred on (cx, cy). */
-export function sparklePath(cx: number, cy: number, r: number) {
-  return `M${cx} ${cy - r} Q${cx} ${cy} ${cx + r} ${cy} Q${cx} ${cy} ${cx} ${cy + r} Q${cx} ${cy} ${cx - r} ${cy} Q${cx} ${cy} ${cx} ${cy - r} Z`;
-}
-
-/** A drop of height about 3*r with its point at (cx, top). */
-export function dropPath(cx: number, top: number, r: number) {
-  return `M${cx} ${top} C${cx} ${top} ${cx - r} ${top + 1.4 * r} ${cx - r} ${top + 2 * r} A${r} ${r} 0 0 0 ${cx + r} ${top + 2 * r} C${cx + r} ${top + 1.4 * r} ${cx} ${top} ${cx} ${top} Z`;
+/** A little public page: a header picture, a face and three lines. */
+export function PageCard({ shadow, face }: { shadow: string; face: string }) {
+  return <>
+    <rect x="44" y="30" width="72" height="18" rx="9" fill="var(--pic-card)" opacity="0.55" />
+    <rect x="32" y="39" width="82" height="80" rx="10" fill="var(--pic-card)" filter={`url(#${shadow})`} />
+    <rect x="39" y="46" width="68" height="24" rx="6" fill="var(--pic-e0e7ff)" />
+    <path d="M44 70l13-13 9 9 12-15 19 19z" fill="var(--pic-a5b4fc)" />
+    <circle cx="50" cy="53" r="3.4" fill="var(--pic-f59e0b)" />
+    <circle cx="73" cy="73" r="9" fill="var(--pic-card)" />
+    <circle cx="73" cy="73" r="7" fill={face} />
+    <rect x="56" y="87" width="34" height="5" rx="2.5" fill="var(--pic-muted)" />
+    <rect x="48" y="97" width="50" height="4" rx="2" fill="var(--pic-line)" />
+  </>;
 }

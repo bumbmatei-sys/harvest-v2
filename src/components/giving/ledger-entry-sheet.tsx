@@ -1,11 +1,13 @@
 /** Harvest-owned composition, no kit code of its own: the detail rows are list-block4 (premium, approved 2026-11-27) through ReviewSummary, the frame is the shared right Sheet with PhoneDetailHeader on phones (as the calendar event detail). Notes: docs/ui-sources.md. */
 "use client";
+import { useCategoryName } from "./use-category-name";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { formatCents } from "@/lib/fundraising";
-import { dayDate, editable, signedCents, type LedgerEntry } from "@/lib/ministry-ledger";
+import { dayDate, editable, signedCents, withMinus, type LedgerEntry } from "@/lib/ministry-ledger";
 import { ReviewSummary } from "@/components/newsletter/review-summary";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -40,8 +42,8 @@ export function LedgerEntrySheet({ entry, title, campaignName, onClose, onEdit, 
   </DropdownMenu> : undefined;
   const giftButtons = entry && gift && !phone ? gift.buttons(entry) : null;
   return <Sheet open={entry !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <SheetContent side="right" showCloseButton={!phone} className="w-full gap-3 sm:max-w-md max-lg:pt-0" data-ledger-entry="">
-      {phone && <PhoneDetailHeader title="" backLabel={t("back")} onBack={onClose} action={menu} />}
+    <SheetContent side="right" showCloseButton={!phone} className="w-full gap-3 sm:max-w-md max-lg:gap-0 max-lg:bg-background max-lg:pt-0" data-ledger-entry="">
+      {phone && <div className="phone-header-curve relative z-10 shrink-0"><PhoneDetailHeader title="" backLabel={t("back")} onBack={onClose} action={menu} /></div>}
       {entry && <EntryBody entry={entry} title={title(entry)} campaign={campaignName(entry)} state={gift?.state(entry) ?? null} />}
       {entry && canChange && !phone && <SheetFooter className="flex-row justify-end gap-2 border-t">
         <Button type="button" variant="outline" onClick={() => onVoid?.(entry)}><Trash2 aria-hidden="true" />{t("void")}</Button>
@@ -53,12 +55,12 @@ export function LedgerEntrySheet({ entry, title, campaignName, onClose, onEdit, 
 }
 
 function EntryBody({ entry, title, campaign, state }: { entry: LedgerEntry; title: string; campaign: string | null; state: { tone: "success" | "neutral" | "warning"; label: string } | null }) {
-  const t = useTranslations("Ledger"), format = useFormatter(), locale = useLocale();
+  const t = useTranslations("Ledger"), format = useFormatter(), locale = useLocale(), categoryName = useCategoryName();
   const signed = signedCents(entry), incoming = BigInt(signed) > 0n, Icon = ledgerIcon[entry.kind];
   const details = [
-    { key: "date", label: t("fields.date"), value: format.dateTime(dayDate(entry.date), { dateStyle: "long" }) },
+    { key: "date", label: t("fields.date"), value: format.dateTime(printableDay(dayDate(entry.date)), { timeZone: "UTC", dateStyle: "long" }) },
     { key: "type", label: t("fields.type"), value: t(`types.${entry.type}`) },
-    ...(entry.kind === "expense" ? [{ key: "category", label: t("fields.category"), value: entry.category }] : []),
+    ...(entry.kind === "expense" ? [{ key: "category", label: t("fields.category"), value: categoryName(entry.category) }] : []),
     { key: "campaign", label: t("campaign"), value: campaign ?? t("none") },
     { key: "currency", label: t("fields.currency"), value: entry.currency },
     ...(entry.note ? [{ key: "note", label: t("fields.note"), value: entry.note }] : []),
@@ -67,7 +69,7 @@ function EntryBody({ entry, title, campaign, state }: { entry: LedgerEntry; titl
     <SheetHeader className="items-center gap-1 px-0 pt-2 text-center">
       <span className="bg-muted text-muted-foreground mb-1 flex size-12 items-center justify-center rounded-xl border"><Icon aria-hidden="true" className="size-5" /></span>
       <SheetTitle className={cn("text-2xl font-semibold tracking-tight tabular-nums", incoming && !entry.voidedAt && "text-success", entry.voidedAt && "line-through")} data-ledger-entry-amount="">
-        {incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : formatCents(signed, entry.currency, locale)}
+        {incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : withMinus(formatCents(signed, entry.currency, locale))}
       </SheetTitle>
       <SheetDescription className="text-foreground">{title}</SheetDescription>
       {state ? <StatusBadge tone={state.tone} label={state.label} dot />

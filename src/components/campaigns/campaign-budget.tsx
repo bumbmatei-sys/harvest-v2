@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PiggyBank, Plus, Receipt } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,26 +18,28 @@ import { StatusBadge } from "@/components/status-badge";
 import { useRequest } from "@/hooks/use-request";
 import { budgetCategories, spentPercent, type BudgetCategory, type BudgetExpense, type BudgetLine, type CampaignBudgetView } from "@/lib/campaign-budget";
 import { centsText, formatCents, parseCents } from "@/lib/fundraising";
+import { useMinistryToday } from "@/components/crm/ministry-time-zone";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim() || null;
 /** Planned amounts may be zero; everything else goes through the fundraising cents parser. */
 const plannedCents = (value: string) => /^0+(?:\.0{1,2})?$/.test(value.trim()) ? "0" : parseCents(value);
 
 /** One form in a Dialog on the shared Field primitives. Returns an error message to keep the dialog open. */
 function BudgetDialog({ trigger, title, submitLabel, onSubmit, children }: {
-  trigger: React.ReactNode; title: string; submitLabel: string; onSubmit: (form: FormData) => Promise<string | null>; children: React.ReactNode;
+  trigger: React.ReactNode; title: string; submitLabel: string; onSubmit: (form: FormData, key: string) => Promise<string | null>; children: React.ReactNode;
 }) {
   const t = useTranslations("CampaignBudget"), id = useId();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  // One retry key for each time the dialog is opened.
+  const key = useRef("");
   async function submit(form: FormData) {
     setBusy(true); setError("");
-    const failed = await onSubmit(form);
+    const failed = await onSubmit(form, key.current);
     setBusy(false);
     if (failed) { setError(failed); return; }
     setOpen(false);
   }
-  return <Dialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(""); } }}>
+  return <Dialog open={open} onOpenChange={(value) => { if (!busy) { if (value) key.current = crypto.randomUUID(); setOpen(value); setError(""); } }}>
     <DialogTrigger asChild>{trigger}</DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
@@ -72,14 +74,15 @@ function CategoryField({ options, defaultValue }: { options: readonly BudgetCate
  * Shared components only (Card, DataTable, Dialog, Field, Progress, EmptyState, StatusBadge, ConfirmDialog); theme tokens; 44px targets on phones.
  */
 export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = null, ledgerHref = null }: { tenantId: string; campaignId: string; initial: CampaignBudgetView; /** Where Record gift and Record expense open (the Finance project budget tab), for owners and admins. */ ledgerHref?: string | null; /** Funds raised by the campaign's fundraiser (owners and admins with Giving), a fourth figure beside planned, spent and remaining. */ raisedCents?: string | null }) {
+  const today = useMinistryToday();
   const t = useTranslations("CampaignBudget"), locale = useLocale(), format = useFormatter(), request = useRequest();
   const [view, setView] = useState(initial), [error, setError] = useState("");
   const endpoint = `/api/workspaces/${tenantId}/campaigns/${campaignId}/budget`;
   const currency = view.currency, money = (cents: string) => currency ? formatCents(cents, currency, locale) : centsText(cents);
   const date = (value: string) => format.dateTime(new Date(`${value}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
 
-  async function send(path: string, method: string, body: unknown): Promise<string | null> {
-    const result = await request<CampaignBudgetView>(`${endpoint}${path}`, { method, body });
+  async function send(path: string, method: string, body: unknown, headers?: Record<string, string>): Promise<string | null> {
+    const result = await request<CampaignBudgetView>(`${endpoint}${path}`, { method, body, headers });
     if (!result.ok) return result.error;
     setView(result.data); setError(""); return null;
   }
@@ -108,15 +111,15 @@ export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = nu
   const expenseDialog = (expense?: BudgetExpense) => <BudgetDialog title={t(expense ? "editExpense" : "addExpense")} submitLabel={t(expense ? "save" : "add")}
     trigger={expense ? <Button type="button" variant="outline" size="sm">{t("edit")}<span className="sr-only"> {expense.description}</span></Button>
       : <Button type="button" className="min-h-11 lg:min-h-9"><Plus aria-hidden="true" />{t("addExpense")}</Button>}
-    onSubmit={async (form) => {
+    onSubmit={async (form, key) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return t("invalidAmount");
       const body = { spentOn: text(form, "spentOn"), amountCents, category: form.get("category"), description: text(form, "description"), payee: text(form, "payee"), reference: text(form, "reference") };
-      return expense ? send(`/expenses/${expense.id}`, "PATCH", { version: expense.version, ...body }) : send("/expenses", "POST", body);
+      return expense ? send(`/expenses/${expense.id}`, "PATCH", { version: expense.version, ...body }) : send("/expenses", "POST", body, { "Idempotency-Key": `budget.${key}` });
     }}>
     <div className="grid gap-4 sm:grid-cols-2">
       <InputField name="amount" label={t("amount")} defaultValue={expense ? centsText(expense.amountCents) : undefined} required money />
-      <InputField name="spentOn" type="date" label={t("date")} defaultValue={expense?.spentOn ?? today()} required />
+      <InputField name="spentOn" type="date" label={t("date")} defaultValue={expense?.spentOn ?? today} required />
     </div>
     <CategoryField options={budgetCategories} defaultValue={expense?.category} />
     <InputField name="description" label={t("description")} max={200} defaultValue={expense?.description} required />
@@ -175,10 +178,15 @@ export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = nu
     <Card><CardContent className="space-y-3" data-budget-lines="">
       <dl aria-label={t("pageTitle")} className="divide-y">
         {([[t("planned"), totals.plannedCents], [t("expensesLine"), totals.spentCents], [t("remainingLine"), totals.remainingCents],
-          ...(raisedCents === null ? [] : [[t("raised"), raisedCents], [t("netFunds"), (BigInt(raisedCents) - BigInt(totals.spentCents)).toString()]])] as const).map(([label, cents]) => <div key={label} className="flex min-h-11 items-center justify-between gap-3 py-2">
+          ...(raisedCents === null ? [] : [[t("raised"), raisedCents], [t("netFunds"), (BigInt(raisedCents) - BigInt(totals.spentCents)).toString()]])] as [string, string][]).map(([label, cents]) => <div key={label} className="flex min-h-11 items-center justify-between gap-3 py-2">
           <dt className="text-sm text-muted-foreground">{label}</dt>
           <dd className={BigInt(cents) < 0n ? "text-sm font-semibold tabular-nums text-destructive" : "text-sm font-semibold tabular-nums"}>{money(cents)}</dd>
         </div>)}
+        {view.otherCurrencies?.flatMap((other) => ([["raisedIn", other.raisedCents], ["spentIn", other.spentCents]] as const).filter(([, cents]) => cents !== "0")
+          .map(([key, cents]) => <div key={`${key}-${other.currency}`} className="flex min-h-11 items-center justify-between gap-3 py-2" data-budget-other={other.currency}>
+            <dt className="text-sm text-muted-foreground">{t(key, { currency: other.currency })}</dt>
+            <dd className="text-sm font-semibold tabular-nums">{formatCents(cents, other.currency, locale)}</dd>
+          </div>))}
       </dl>
       {percent !== null ? <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">{t("spent")}</span><span className="font-medium tabular-nums">{t("spentPercent", { percent })}</span></div>

@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // Test/preview mode: the public page as this link would render it, inside the signed-in app.
 // It works for drafts and paused links, is never public and records nothing.
-export default async function LinkPreview({ params }: { params: Promise<{ tenantId: string; campaignId: string; linkId: string }> }) {
+export default async function LinkPreview({ params, searchParams }: { params: Promise<{ tenantId: string; campaignId: string; linkId: string }>; searchParams: Promise<{ from?: string }> }) {
   const t = await getTranslations("ConnectLinks"), session = await pageSession(), { tenantId, campaignId, linkId } = await params;
   if (![tenantId, campaignId, linkId].every((id) => uuidInput.safeParse(id).success)) notFound();
   const data = await getConnectLink(getDb(), session.user.id, tenantId, campaignId, linkId)
@@ -34,10 +34,10 @@ export default async function LinkPreview({ params }: { params: Promise<{ tenant
   const manifest = await landingPreviewForm(getDb(), session.user.id, tenantId, campaignId, linkId);
   const status = effectiveStatus(data.link.status, data.link.expiresAt);
   return <div className="space-y-6">
-    <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`}><ArrowLeft className="size-4" aria-hidden="true" />{t("title")}</Link></Button>
+    <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground lg:min-h-0"><Link href={(await searchParams).from === "link" ? `/workspaces/${tenantId}/connect/links/${linkId}` : `/workspaces/${tenantId}/campaigns/${campaignId}/connect`}><ArrowLeft className="size-4" aria-hidden="true" />{t("title")}</Link></Button>
     <Alert><Eye aria-hidden="true" /><AlertTitle><h1>{t("previewHeading", { name: data.link.label ?? t("untitled") })}</h1></AlertTitle>
       <AlertDescription><p>{t("previewNotice")}</p><p>{t("previewStatus", { status: t(`statuses.${status}`) })}</p></AlertDescription></Alert>
-    <section aria-label={t("previewTitle")} className="rounded-xl border bg-background px-4 py-10 sm:px-8 sm:py-14">
+    <section data-page-preview="" aria-label={t("previewTitle")} className="rounded-xl border bg-background px-4 py-10 sm:px-8 sm:py-14">
       <LandingContent landing={campaignLanding("en", data.link.publicTitle, draft.revision ? draft.definition : undefined)} responseHref={manifest ? "#response-form" : undefined} invitationAvailable={Boolean(manifest?.purposes.includes("account_communications"))} preview />
       {manifest && <ResponseForm manifest={manifest} endpoint="" preview />}
     </section>

@@ -11,15 +11,15 @@ import { listNotifications } from "./community-notifications";
  * app's Notifications screen (FA-4). A community that refuses (left a moment ago, switched off) adds nothing rather than failing the page.
  */
 export async function personalNoticeSummary(db: Database, userId: string, limit: number,
-  /** The joined communities when the caller has read them already. */ known?: readonly { slug: string; name: string }[]): Promise<{ unread: number; items: PersonalNotice[] }> {
+  /** The joined communities when the caller has read them already. */ known?: readonly { slug: string; name: string }[]): Promise<{ unread: number; items: PersonalNotice[]; /** Unread notices per community slug (the Home's "N new" badges). */ unreadBySlug: Record<string, number> }> {
   const joined = known ?? await joinedCommunities(db, userId);
   const lists = await Promise.all(joined.slice(0, personalNoticeCommunities).map(async (community) => {
     try {
       const list = await listNotifications(db, userId, community.slug);
-      return { unread: list.unread, items: list.items.map((item): PersonalNotice => ({ ...item, slug: community.slug, community: community.name })) };
-    } catch { return { unread: 0, items: [] }; }
+      return { slug: community.slug, unread: list.unread, items: list.items.map((item): PersonalNotice => ({ ...item, slug: community.slug, community: community.name })) };
+    } catch { return { slug: community.slug, unread: 0, items: [] }; }
   }));
-  return { unread: lists.reduce((sum, list) => sum + list.unread, 0), items: latestNotices(lists.map((list) => list.items), limit) };
+  return { unread: lists.reduce((sum, list) => sum + list.unread, 0), items: latestNotices(lists.map((list) => list.items), limit), unreadBySlug: Object.fromEntries(lists.map((list) => [list.slug, list.unread])) };
 }
 
 /** The notices alone (FA-4's Notifications screen). */

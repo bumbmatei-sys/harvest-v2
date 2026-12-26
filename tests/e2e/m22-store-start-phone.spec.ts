@@ -6,7 +6,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { phonePageEntry, phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
+import { closePageMenu, phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M22 (founder approval of 11 Dec 2026, area 10, reuse only): the Store Dashboard on phones, first pill of Selling, with the Start selling
 // card, the three start steps (Payments greyed) and the Tools grid, at 390 and 360, light and dark (axe, 44px targets, no sideways scroll); desktop at 1440
@@ -51,11 +51,12 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
   if (unifiedNavOn) {
     // The Manage destination's Products section opens on that Dashboard (its first page, then the tab row's first tab).
     await phone.goto(`${root}/files`);
-    await expect(phoneTopRow(phone).getByRole("link", { name: "Products", exact: true })).toHaveAttribute("href", `${root}/store`);
   } else await expect(phone.locator("[data-phone-tab=store]")).toHaveAttribute("href", `${root}/store`);
   await phone.goto(`${root}/store`);
-  await expect(await phonePageEntry(phone)).toHaveText("Dashboard");
+  // The Store tool opens on the product list (founder, 22 Dec 2026); the Dashboard stays one tap away in the same picker.
+  await expect(await phonePageEntry(phone)).toHaveText(unifiedNavOn ? "Products" : "Dashboard");
   await expect(await phonePageEntry(phone, "Dashboard")).toHaveAttribute("aria-current", "page");
+  await closePageMenu(phone);
 
   // Nothing set up yet: the Start selling card (no row of page links: the kinds are the Tools below), every step to do (Payments greyed, not a link), and the Tools.
   for (const width of [390, 360]) {
@@ -67,12 +68,12 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
     await expect(start).not.toContainText(/Coaching|Membership|Workshop/);
     await expect(phone.locator("[data-store-step]")).toHaveCount(3);
     await expect(phone.locator("[data-store-step=page]")).toHaveAttribute("data-state", "next");
-    await expect(phone.locator("[data-store-step=page] a")).toHaveAttribute("href", `${root}/church-profile`);
+    await expect(phone.locator("[data-store-step=page] a")).toHaveAttribute("href", `${root}/link-in-bio`);
     await expect(phone.locator("[data-store-step=payments]")).toHaveAttribute("data-state", "waiting");
     await expect(phone.locator("[data-store-step=payments] a")).toHaveCount(0);
     await expect(phone.locator("[data-store-step=payments] [aria-disabled=true]")).toContainText("After paid selling launches");
     await expect(phone.locator("[data-store-step=product] a")).toHaveAttribute("href", `${root}/products`);
-    await expect(phone.locator("[data-store-tool]")).toHaveText(["Products", "Courses", "Communities", "Newsletter", "Link in bio"]);
+    await expect(phone.locator("[data-store-tool]")).toHaveText(["Products", "Courses", "Communities", "Newsletter", "Your page"]);
     await audit(phone, `start-${width}`);
   }
   // Three tiles to a row, square.
@@ -80,6 +81,15 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
   expect(tiles[0].top).toBe(tiles[2].top);
   expect(tiles[3].top).toBeGreaterThan(tiles[0].top);
   expect(Math.abs(tiles[0].w - tiles[0].h)).toBeLessThanOrEqual(1);
+  // With nothing to sell yet, the product list's empty state is the same start steps.
+  if (unifiedNavOn) {
+    await phone.goto(`${root}/products`);
+    await expect(phone.locator("main [data-store-step]").filter({ visible: true })).toHaveCount(3);
+    await expect(phone.locator("main [data-store-step=product] a")).toHaveAttribute("href", `${root}/products/new`);
+    await audit(phone, "products-empty-390");
+    await phone.goto(`${root}/store`);
+  }
+
   // A step opens its screen.
   await phone.locator("[data-store-step=product] a").click();
   await expect(phone).toHaveURL(new RegExp(`${root}/products$`));
@@ -112,7 +122,10 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
   await page.goto(`${root}/products`);
   await expect(page.getByRole("heading", { level: 1, name: "Products" })).toBeVisible();
   await expect(page.locator("[data-phone-tabs]")).toBeHidden();
-  // The phone menu's markup (hidden at this width) links the Store tab here; nothing visible on the desktop does.
+  // The header's menu is the one way back to the Store on a computer: no other visible link, and the phone menu's (hidden at this width) is not another.
   await expect(page.locator(`a[href="${root}/store"]`).filter({ visible: true })).toHaveCount(0);
+  await page.locator("[data-store-menu]").getByRole("button", { name: "Products" }).click();
+  await expect(page.locator(`[role=menu] a[href="${root}/store"]`)).toBeVisible();
+  await page.keyboard.press("Escape");
   await audit(page, "products-1440", false);
 });

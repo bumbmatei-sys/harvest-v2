@@ -1,3 +1,4 @@
+import { editorSaved, openPart } from "./helpers/community-editor";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
@@ -11,7 +12,7 @@ import { settleForAxe } from "./helpers/settle";
 // the full-screen phone composer and the collapsed phone card, and the "Who can create forum posts" setting. Synthetic data only.
 test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
 const shots = process.env.FORUM_COMPOSER_SHOTS ?? "test-results/forum-composer";
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/eL9GtQAAAABJRU5ErkJggg==", "base64");
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/5ncLrgAAAABJRU5ErkJggg==", "base64");
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const widths = [["desktop", 1280, 900], ["phone", 360, 800]] as const;
 
@@ -280,14 +281,15 @@ test("setting: Only hosts hides the composer from members, replies stay open", a
     const post = (await (await page.request.post(`/api/communities/${slug}/posts`, { headers: { origin }, data: { categoryId: general, title: "Sunday plans",
       body: doc("Who is coming?"), videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).json()) as { id: string };
     await retrying(() => page.goto(`/workspaces/${tenant}/communities/${community}/edit`));
-    await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Channels/ }).click();
-    const setting = page.getByRole("group", { name: "Who can create forum posts" });
+    await openPart(page, "channels");
+    const setting = page.getByRole("radiogroup", { name: "Who can create forum posts" });
     await expect(setting.getByLabel("Everyone", { exact: true })).toBeChecked();
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.reload();
-      await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Channels/ }).click();
+      // The address keeps the open drawer, so the reload opens it again.
+      await expect(page.locator("[data-editor-drawer=channels]")).toBeVisible();
       for (const [label, width, height] of widths) {
         await page.setViewportSize({ width, height });
         await expect(setting).toBeVisible();
@@ -298,10 +300,10 @@ test("setting: Only hosts hides the composer from members, replies stay open", a
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
-    await setting.getByLabel("Only hosts", { exact: true }).click();
-    await page.getByRole("button", { name: "Save draft", exact: true }).click();
+    // The radio itself is for screen readers only; a person presses its name.
+    await setting.getByText("Only hosts", { exact: true }).click();
     // The first save compiles the community route on the dev server, which can be slow.
-    await expect(page.getByText("Saved.", { exact: true })).toBeVisible({ timeout: 90000 });
+    await editorSaved(page);
 
     // Members: no composer card, posting is refused, replies still work.
     await retrying(() => m.goto(`/communities/${slug}/forum`));

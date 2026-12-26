@@ -114,6 +114,7 @@ async function noDownloads(page: Page) {
 }
 
 test("course files open only inside Harvest: PDF, image, video, audio, text and other types", async ({ page: owner, browser }) => {
+  test.skip(browser.browserType().name() === "webkit", "The sample video is recorded with MediaRecorder, which Linux WebKit does not have.");
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
@@ -159,15 +160,15 @@ test("course files open only inside Harvest: PDF, image, video, audio, text and 
 
   // PDF: Open shows its pages inside Harvest, full screen with the back button; zoom in; no download anywhere.
   await page.getByRole("link", { name: "Open study-guide.pdf" }).click();
-  await expect(page.getByRole("heading", { name: "study-guide.pdf", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "study-guide", level: 1 })).toBeVisible();
   await noDownloads(page);
   await page.getByRole("button", { name: "Open", exact: true }).click();
   const viewer = page.locator("[data-file-viewer]");
   await expect(viewer).toHaveAttribute("data-file-viewer", "pdf");
   await expect(viewer.locator("[data-pdf-viewer=ready]")).toBeVisible();
   await expect(viewer.locator("canvas[data-pdf-page]")).toHaveCount(2);
-  await expect(viewer.locator("[data-pdf-count]")).toHaveText("2 pages");
-  await expect(viewer.getByTestId("file-viewer-header")).toContainText("study-guide.pdf");
+  await expect(viewer.locator("[data-pdf-count]")).toHaveText("1 of 2");
+  await expect(viewer.getByTestId("file-viewer-header")).toContainText("study-guide");
   // The first page is drawn (not blank).
   await expect.poll(() => viewer.locator("canvas[data-pdf-page='1']").evaluate((canvas: HTMLCanvasElement) => {
     const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -208,7 +209,7 @@ test("course files open only inside Harvest: PDF, image, video, audio, text and 
   await expect(viewer).toHaveAttribute("data-file-viewer", "image");
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "image viewer", 390, mode, "[data-file-viewer]"); await shot(page, `image-viewer-390-${mode}`); }
   await scheme(page, "light");
-  await viewer.getByRole("button", { name: "View prayer-map.png" }).click();
+  await viewer.getByRole("button", { name: "View prayer-map" }).click();
   const popup = page.locator("[data-image-popup]");
   await expect(popup.locator("img[data-image-popup-image]")).toBeVisible();
   expect(await popup.locator("img[data-image-popup-image]").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(160);

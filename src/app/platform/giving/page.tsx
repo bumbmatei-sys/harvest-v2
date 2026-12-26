@@ -2,25 +2,22 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
-import { optionalSession } from "@/server/page-session";
-import { staffRole } from "@/server/platform/staff";
 import { staffGivingOpenCount } from "@/server/platform/giving";
-import { waysToGiveEnabled } from "@/server/ways-to-give-mode";
+import { linkInBioEnabled } from "@/server/link-in-bio-mode";
 import { StaffGivingReview } from "@/components/giving/staff-giving-review";
 import { StaffPageFrame } from "@/components/platform/staff-page-frame";
+import { staffMetadata } from "@/server/platform/staff-metadata";
+import { staffPage } from "@/server/platform/staff-page";
 
 export const dynamic = "force-dynamic";
-export async function generateMetadata(): Promise<Metadata> { const t = await getTranslations("WaysToGive.staff"); return { title: t("title"), robots: { index: false, follow: false } }; }
+export function generateMetadata(): Promise<Metadata> { return staffMetadata(linkInBioEnabled(), async () => (await getTranslations("WaysToGive.staff"))("title")); }
 
-// Harvest staff only (the platform_staff role of Discover review). Everyone else gets the neutral 404 of an unknown page; nothing links here. Off with Ways to give.
+// Harvest staff only (the platform_staff role of Discover review). Everyone else gets the neutral 404 of an unknown page; nothing links here. Off with the public pages.
 export default async function StaffGivingPage() {
-  if (!waysToGiveEnabled()) notFound();
-  const session = await optionalSession().catch(() => null);
-  if (!session) notFound();
-  const role = await staffRole(getDb(), session.user.id).catch(() => null);
-  if (!role) notFound();
+  if (!linkInBioEnabled()) notFound();
+  const { role, user, run } = await staffPage("/platform/giving");
   const t = await getTranslations("WaysToGive.staff");
-  const open = await staffGivingOpenCount(getDb(), session.user.id).catch(() => 0);
+  const open = await run(() => staffGivingOpenCount(getDb(), user)).catch(() => 0);
   return <StaffPageFrame title={t("title")} skip={t("skip")} role={t(`roles.${role}`)} openBadge={open > 0 ? t("openBadge", { count: open }) : null} openMarker={{ "data-giving-open-count": "" }}>
     <StaffGivingReview role={role} initialOpen={open} />
   </StaffPageFrame>;

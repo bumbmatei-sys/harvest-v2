@@ -4,6 +4,8 @@
  * label and group what it returns.
  */
 
+import type { YearRefund } from "./giving-year";
+
 /** One ledger row of a person's giving history (src/server/giving-history.ts GivingEntry). */
 export type GivingEntry = {
   id: string;
@@ -57,10 +59,10 @@ export type ReceiptMinistry = {
   name: string;
   address: { address1: string | null; address2: string | null; city: string | null; region: string | null; postalCode: string | null; country: string | null } | null;
 };
-export type GiftReceipt = { ministry: ReceiptMinistry; message: string; footer: string; number: string; donorName: string | null; gift: GivingEntry };
+export type GiftReceipt = { ministry: ReceiptMinistry; message: string; footer: string; number: string; donorName: string | null; /** The donor's People record, when the gift names one. */ donorId?: string | null; gift: GivingEntry };
 export type GivingStatement = {
   ministry: ReceiptMinistry; message: string; footer: string; year: number; donorName: string;
-  statements: { number: string; currency: string; amountCents: string; entries: GivingEntry[] }[];
+  statements: { number: string; currency: string; amountCents: string; giftCount: number; entries: GivingEntry[]; refunds: YearRefund[]; refundedLater: YearRefund[] }[];
 };
 
 /** The ministry's postal address as display lines (empty parts left out). */
@@ -158,7 +160,7 @@ export type StatementSuggestion =
   | { kind: "person"; contactId: string; confidence: "high" | "medium" | "low"; name?: string }
   | { kind: "new_gift"; confidence: "high" | "medium" | "low" };
 export type StatementRow = { id: string; giftDate: string; amountCents: string; currency: string; reference: string | null; counterpartyName: string | null; expiresAt: string; suggestion: StatementSuggestion };
-export type StatementPage = { page: number; hasMore: boolean; rows: StatementRow[] };
+export type StatementPage = { page: number; hasMore: boolean; /** Every line still waiting, on all pages. */ total: number; rows: StatementRow[] };
 
 /** A match staff choose in the import review instead of the suggestion (the server re-checks both, PR #491). */
 export type StatementChoice = { kind: "choose_person"; contactId: string } | { kind: "choose_recurring"; recurrenceId: string };

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { GET } from "../../src/app/f/[slug]/route";
-import { POST } from "../../src/app/f/[slug]/submit/route";
+import { GET } from "../../src/app/api/f/[slug]/route";
+import { POST } from "../../src/app/api/f/[slug]/submit/route";
 import { GET as sinkGET } from "../../src/app/api/newsletter/confirmation-sink/route";
 import { NEWSLETTER_BLOCK_IDS, newsletterWordings } from "../../src/lib/newsletter-signup";
 import { createCrmForm, duplicateCrmForm, getCrmForm, listCrmForms, saveCrmForm } from "../../src/server/crm-forms";
@@ -12,7 +12,7 @@ import { createContact, eraseContact, recordConsent } from "../../src/server/con
 import { mergeContacts } from "../../src/server/crm-merge";
 import { createNewsletterAudience, createNewsletterList } from "../../src/server/newsletter";
 import { archiveNewsletterSignupForm, createNewsletterSignupFormDraft, listNewsletterSignupForms, newsletterSignupCounts } from "../../src/server/newsletter-forms";
-import { confirmNewsletterSignup, createNewsletterSignupForm, newsletterSignupNotice, startNewsletterSignup } from "../../src/server/newsletter-public";
+import { confirmNewsletterSignup, createNewsletterSignupForm, issueNewsletterPreference, newsletterSignupNotice, startNewsletterSignup, viewNewsletterPreference } from "../../src/server/newsletter-public";
 import { withTenant } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
@@ -370,4 +370,20 @@ it("drops a person's pending sign-ups on erase, survives a merge and leaves conf
   await mergeContacts(fixture.db, people.admin, people.tenant, target.id, { sourceId: other.id, targetVersion: (await fixture.admin.query("select version from contacts where id=$1", [target.id])).rows[0].version, sourceVersion: row.version });
   await confirmNewsletterSignup(fixture.db, mergedLink);
   expect(await newsletterSignupCounts(fixture.db, people.admin, people.tenant, id)).toMatchObject({ confirmed: 1 });
+});
+
+it("the unsubscribe page finds the published page and sign-up form as the restricted owner", async () => {
+  const id = await createForm([listA]), at = await publishForm(id);
+  const handle = `stop-${Date.now().toString(36)}`;
+  await fixture.admin.query(`insert into bio_pages (tenant_id, handle, status, draft, published, published_at, created_by)
+    values ($1, $2, 'published', '{"kind":"bio-v1"}', '{"kind":"bio-v1"}', now(), $3)`, [people.tenant, handle, people.owner]);
+  const email = address();
+  expect(await submit(at, answers(email))).toBe(200);
+  await confirmNewsletterSignup(fixture.db, await link(email));
+  const [contact] = await contactsWith(email);
+  const { rows: [person] } = await fixture.admin.query<{ id: string }>("select id from newsletter_subscribers where tenant_id=$1 and contact_id=$2", [people.tenant, contact]);
+  const token = await issueNewsletterPreference(fixture.db, people.owner, people.tenant, person.id, { scope: "list", listId: listA });
+  expect(await viewNewsletterPreference(fixture.db, token)).toMatchObject({ scope: "list", list: "Weekly", handle, signup: at, hint: "n•••@example.test" });
+  // Nothing of this is left open to the app role afterwards.
+  await expect(fixture.pool.query("select handle from bio_pages")).resolves.toMatchObject({ rows: [] });
 });

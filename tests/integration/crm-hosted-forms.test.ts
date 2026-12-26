@@ -1,22 +1,27 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { GET } from "../../src/app/f/[slug]/route";
-import { POST } from "../../src/app/f/[slug]/submit/route";
+import { GET } from "../../src/app/api/f/[slug]/route";
+import { POST } from "../../src/app/api/f/[slug]/submit/route";
 import { fullState, serializeSourceRule, sourceRule } from "../../src/lib/crm-fields";
 import { buildForm, type FormDefinition } from "../../src/lib/crm-forms";
 import { mayContact } from "../../src/server/consent-gate";
 import { createConnectLink, transitionConnectLink } from "../../src/server/connect-links";
 import { createContact, eraseContact, getContact, listContacts } from "../../src/server/contacts";
-import { listCrmFormResponses, purgeCrmFormResponses, transitionCrmForm } from "../../src/server/crm-form-publication";
+import { exportAllCrmFormAnswerRows, exportCrmFormAnswers, getCrmFormAnswer, listCrmFormAnswers, listCrmFormResponses, purgeCrmFormResponses, transitionCrmForm } from "../../src/server/crm-form-publication";
 import { createCrmForm, getCrmForm, saveCrmForm } from "../../src/server/crm-forms";
+import { exportFormAnswers } from "../../src/server/ministry-exports";
 import { exportCount, exportRecords } from "../../src/server/crm-export";
 import { resolveListView } from "../../src/server/crm-list-view";
 import { sourceOptions } from "../../src/server/crm-sources";
 import { createView } from "../../src/server/crm-views";
 import { createPipeline } from "../../src/server/crm-deals";
+import { preview } from "../../src/lib/crm-form-answers";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { message } from "../../src/i18n/messages";
+import { openingMark } from "../../src/server/plan-intake";
+import { saveBioDraft } from "../../src/server/link-in-bio";
+import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { withTenant } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
@@ -221,6 +226,26 @@ async function campaign(tenantId: string, ownerId: string, title: string) {
   return { id, link };
 }
 
+// U01-01 lock audit: under FORCE row security a FOR SHARE that no UPDATE policy covers silently locks nothing, so a submit could pass a retire or
+// archive that is committing. Holding each row in another session proves the submit waits for it. (Retiring a form goes through its address row.)
+it("makes a public submit wait for locks held on the form address, campaign and QR link rows", async () => {
+  const form = await draft();
+  await publish(form.id, "locked-form", form.revision);
+  const local = await campaign(people.tenant, people.owner, "Locked campaign");
+  for (const [table, column, id] of [["crm_form_addresses", "form_id", form.id], ["campaigns", "id", local.id], ["campaign_response_links", "id", local.link.id]]) {
+    const request = await body("locked-form", answers(`${table}@example.test`));
+    await fixture.admin.query("begin");
+    let waiting: Promise<Response>;
+    try {
+      await fixture.admin.query(`select 1 from ${table} where ${column} = $1 for update`, [id]);
+      waiting = post("locked-form", JSON.stringify({ ...request, campaign: local.id, qr: local.link.publicCode }));
+      const early = await Promise.race([waiting.then(() => "finished"), new Promise<string>((resolve) => setTimeout(() => resolve("waiting"), 1_500))]);
+      expect(early, table).toBe("waiting");
+    } finally { await fixture.admin.query("commit"); }
+    expect((await waiting).status, table).toBe(200);
+  }
+});
+
 it("accepts an account-less response once, scopes provenance, and exposes a paginated manager count", async () => {
   const form = await draft(definition => { definition.destination = { type: "organizations" }; });
   const publication = await publish(form.id, "organization-form", form.revision);
@@ -291,6 +316,92 @@ it("accepts an account-less response once, scopes provenance, and exposes a pagi
       from (select public.crm_form_public_form('organization-form','peek',null)) as resolved`)).rows).toEqual([{ scope: "" }]);
   });
   expect((await fixture.pool.query("select * from crm_form_responses")).rows).toEqual([]);
+});
+
+it("shows the answers to whoever may manage forms, and writes them to a file that is safe to open", async () => {
+  const form = await draft(definition => { definition.title = "Answers screen"; });
+  await publish(form.id, "answers-screen", form.revision);
+  expect((await post("answers-screen", JSON.stringify(await body("answers-screen", { ...answers("answers@example.test"), company0: "=1+1" })))).status).toBeLessThan(300);
+
+  const list = await listCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id);
+  expect(list).toMatchObject({ title: "Answers screen", count: 1, nextCursor: null });
+  expect(list.answers).toEqual([expect.objectContaining({ contactName: "Synthetic Person", answers: expect.objectContaining({ choice00: "A" }) })]);
+  // The line under the name is the first thing written that is not how to reach them.
+  expect(preview(list.answers[0]!.blocks, list.answers[0]!.answers)).toBe("=1+1");
+  const id = list.answers[0]!.id;
+  expect(await getCrmFormAnswer(fixture.db, people.owner, people.tenant, form.id, id)).toMatchObject({ answer: { id, contactName: "Synthetic Person" } });
+
+  const file = await exportCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id);
+  const [header, line] = file.replace("\uFEFF", "").trim().split("\r\n");
+  expect(header).toContain("Submitted (UTC),Person,Name,Email,Phone,Organization,Choice");
+  expect(line).toContain("Synthetic Person");
+  expect(line).toContain("'=1+1");
+  const { rows } = await fixture.admin.query("select actor_id from audit_logs where tenant_id=$1 and target_id=$2 and action='crm.form.responses_export'", [people.tenant, form.id]);
+  expect(rows).toEqual([{ actor_id: people.admin }]);
+  // Settings' file holds every form's answers, one line per question answered, under the same rules.
+  const all = await exportFormAnswers(fixture.db, people.admin, people.tenant);
+  expect(all.body).toMatch(/\r\nAnswers screen,[^,]+,Synthetic Person,Choice,A\r\n/);
+  expect(all.body).toContain(",'=1+1\r\n");
+  expect((await exportFormAnswers(fixture.db, people.outsider, people.other)).body).not.toContain("Synthetic Person");
+  await expect(exportFormAnswers(fixture.db, people.outsider, people.tenant)).rejects.toMatchObject({ status: 403 });
+  // Archived forms are in the file too, and newer forms than the screen lists push none out.
+  await fixture.admin.query(`insert into forms (tenant_id, id, name, created_by, created_at) select $1, gen_random_uuid(), 'Newer ' || n, $2, now() + n * interval '1 second' from generate_series(1, 205) n`, [people.tenant, people.admin]);
+  await fixture.admin.query(`insert into form_versions (tenant_id, form_id, version, definition, created_by)
+    select f.tenant_id, f.id, 1, v.definition, $3 from forms f, form_versions v where f.tenant_id = $1 and f.name like 'Newer %' and v.tenant_id = $1 and v.form_id = $2 and v.status = 'draft'`, [people.tenant, form.id, people.admin]);
+  await fixture.admin.query("update forms set archived_at = now() where id = $1", [form.id]);
+  expect((await exportFormAnswers(fixture.db, people.admin, people.tenant)).body).toMatch(/\r\nAnswers screen,[^,]+,Synthetic Person,Choice,A\r\n/);
+  // Too much for one file: said, and nothing written.
+  await expect(exportAllCrmFormAnswerRows(fixture.db, people.admin, people.tenant, 1)).rejects.toThrow("so nothing was saved");
+  await fixture.admin.query("update forms set archived_at = null where id = $1", [form.id]);
+  await fixture.admin.query("delete from form_versions where form_id in (select id from forms where tenant_id = $1 and name like 'Newer %')", [people.tenant]);
+  await fixture.admin.query("delete from forms where tenant_id = $1 and name like 'Newer %'", [people.tenant]);
+
+  for (const read of [
+    () => listCrmFormAnswers(fixture.db, people.member, people.tenant, form.id),
+    () => getCrmFormAnswer(fixture.db, people.member, people.tenant, form.id, id),
+    () => exportCrmFormAnswers(fixture.db, people.member, people.tenant, form.id),
+  ]) await expect(read()).rejects.toMatchObject({ status: 403 });
+  await expect(listCrmFormAnswers(fixture.db, people.outsider, people.other, form.id)).rejects.toMatchObject({ status: 404 });
+  // Search and "this week" run on the server over every kept answer, and a damaged cursor gives the first page.
+  expect((await post("answers-screen", JSON.stringify(await body("answers-screen", { ...answers("second@example.test"), company0: "Choir group" })))).status).toBeLessThan(300);
+  const found = async (options: { q?: string; week?: boolean; cursor?: string }) => (await listCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id, options)).answers.length;
+  expect(await found({ q: "choir" })).toBe(1);
+  expect(await found({ q: "synthetic person" })).toBe(2);
+  expect(await found({ q: "%" })).toBe(0);
+  expect(await found({ week: true })).toBe(2);
+  for (const cursor of ["nonsense", `2026-99-99T00:00:00.000000Z|${id}`, "2026-01-01T00:00:00.000000Z|------------------------------------"]) expect(await found({ cursor })).toBe(2);
+  // The file holds every answer however many batches it takes.
+  expect((await exportCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id, 1)).trim().split("\r\n")).toHaveLength(3);
+  // An answer is only found under its own form.
+  const another = await draft();
+  await expect(getCrmFormAnswer(fixture.db, people.admin, people.tenant, another.id, id)).rejects.toMatchObject({ status: 404 });
+});
+
+it("says a form is closed before anyone types, and keeps nothing sent afterwards (Free plan, 0404)", async () => {
+  const form = await draft();
+  await publish(form.id, "closed-for-now", form.revision);
+  const request = await body("closed-for-now");
+  // The ministry's extra 30 days are over and it has no room.
+  await fixture.admin.query("insert into ministry_intake_grace(tenant_id,free_limit,started_at,ends_at,ended_at) values($1,0,now()-interval '31 days',now()-interval '1 day',now()-interval '1 day')", [people.tenant]);
+  const responses = async () => (await fixture.admin.query("select count(*)::int n from crm_form_responses")).rows[0].n as number;
+  const before = await responses();
+  vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", "enforced");
+  try {
+    const shown = await get("closed-for-now");
+    expect([shown.status, await shown.json()]).toEqual([404, { error: "closed" }]);
+    const sent = await post("closed-for-now", JSON.stringify(request));
+    expect([sent.status, await sent.json()]).toEqual([404, { error: "closed" }]);
+    expect(await responses()).toBe(before);
+    // A page shown while it was open carries a signed mark: it can still send for two hours. A made-up mark cannot.
+    const openedBefore = openingMark(Buffer.from("37".repeat(32), "hex"), "form", "closed-for-now", new Date(Date.now() - 25 * 3600_000))!;
+    const send = (mark: string) => POST(new Request(`${origin}/f/closed-for-now/submit`, { method: "POST", body: JSON.stringify(request),
+      headers: { origin, "content-type": "application/json", "x-forwarded-for": fresh(), "x-form-opened": mark } }), ctx("closed-for-now"));
+    await fixture.admin.query("update ministry_intake_grace set ended_at = now() - interval '1 hour'");
+    expect((await send(openedBefore.replace(/.$/, (last) => last === "0" ? "1" : "0"))).status).toBe(404);
+    expect((await send(openedBefore)).status).toBe(200);
+    expect(await responses()).toBe(before + 1);
+  } finally { vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", ""); await fixture.admin.query("delete from ministry_intake_grace"); }
+  expect((await get("closed-for-now")).status).toBe(200);
 });
 
 it("rejects malformed, oversized, cross-origin and spam requests, then applies a persistent quota", async () => {
@@ -532,4 +643,41 @@ it("limits each visitor per form and across forms, charges proofs, and isolates 
   expect(await status("other-ministry", "203.0.113.16")).toBe(400);
   const { rows: scopes } = await fixture.admin.query("select scope from crm_form_quotas");
   expect(scopes.every(row => /^(proof|visitor-form|visitor|ministry):/.test(row.scope) && !row.scope.includes("203.0.113."))).toBe(true);
+});
+
+it("tells a served form's visitor about the ministry only what its published, listed page shows", async () => {
+  const owner = people.owner, tenant = people.tenant;
+  const form = await draft();
+  await publish(form.id, "ministry-card-form", form.revision);
+  const ministry = async () => ((await (await get("ministry-card-form")).json()) as { ministry: unknown }).ministry;
+  const asked = async (slug: string) => (await fixture.pool.query("select public.crm_form_public_ministry($1) as result", [slug])).rows[0].result;
+  // No page yet.
+  expect(await ministry()).toBeNull();
+
+  const page = await saveBioDraft(fixture.db, owner, tenant, { version: 0, handle: "card-ministry", definition: { ...emptyBioDefinition("Card Ministry"), blocks: [] } });
+  // Saved, not published.
+  expect(await ministry()).toBeNull();
+  await fixture.admin.query("update bio_pages set status='published', published=draft, published_at=now() where id=$1", [page.id]);
+  expect(await ministry()).toEqual({ handle: "card-ministry", kind: null, city: null, logo: false });
+
+  // A city in Settings shows only once the page itself shows the place.
+  const { readMinistryDetails, saveMinistryProfile } = await import("../../src/server/ministry-profile");
+  await saveMinistryProfile(fixture.db, owner, tenant, { version: (await readMinistryDetails(fixture.db, owner, tenant)).version, published: true, fields: { name: { value: "Card Ministry", visibility: "public" } },
+    locations: [{ name: "Hall", address1: "1 Example Road", city: "Valletta", country: "Malta", primary: true, visibility: "public" }] });
+  expect(await ministry()).toMatchObject({ city: null });
+  await fixture.admin.query(`update bio_pages set published = jsonb_set(published, '{blocks}', '[{"type":"locations","id":"places01","hidden":false,"tab":"home","title":""}]') where id=$1`, [page.id]);
+  expect(await ministry()).toMatchObject({ city: "Valletta" });
+
+  // Unlisted, then unpublished: the same empty answer.
+  await fixture.admin.query("update bio_pages set visibility='unlisted' where id=$1", [page.id]);
+  expect(await ministry()).toBeNull();
+  await fixture.admin.query("update bio_pages set visibility='public', status='draft', published=null, published_at=null where id=$1", [page.id]);
+  expect(await ministry()).toBeNull();
+  await fixture.admin.query("update bio_pages set status='published', published=draft, published_at=now() where id=$1", [page.id]);
+  expect(await asked("ministry-card-form")).not.toBeNull();
+
+  // It answers only for a form that is itself served.
+  await transitionCrmForm(fixture.db, people.admin, tenant, form.id, { action: "retire" });
+  expect(await asked("ministry-card-form")).toBeNull();
+  expect(await asked("no-such-form")).toBeNull();
 });

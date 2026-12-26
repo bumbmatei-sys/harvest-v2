@@ -7,7 +7,7 @@ import { shareRoles } from "../lib/docs";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
-import { audit, bad, docsPublicLinksEnabled, id, loadDoc, needManage, requireDocsEnabled, userLabel } from "./docs-access";
+import { audit, bad, denied, docsPublicLinksEnabled, id, loadDoc, needManage, privateDocRole, requireDocsEnabled, userLabel } from "./docs-access";
 import { notify } from "./docs-notify";
 
 export type Person = { userId: string; name: string };
@@ -64,6 +64,8 @@ export async function setAccess(db: Database, user: string, workspace: string, d
   return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role) => {
     const { row, rights } = await loadDoc(tx, tenantId, id(docId), user, role, true);
     needManage(rights);
+    // Making someone else's doc private must not be done by a person who could then no longer see it.
+    if (input.visibility === "private" && row.ownerId !== user && await privateDocRole(tx, tenantId, user, role) !== role) throw denied();
     await tx.update(docs).set({ visibility: input.visibility, ...(input.ministryAccess ? { ministryAccess: input.ministryAccess } : {}), updatedAt: new Date() }).where(and(eq(docs.tenantId, tenantId), eq(docs.id, row.id)));
     await audit(tx, tenantId, user, "docs.access.set", row.id, { visibility: input.visibility, ministryAccess: input.ministryAccess ?? row.ministryAccess });
     return { ok: true };
@@ -91,9 +93,12 @@ export async function readPublicDoc(db: Database, token: string) {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.docs_public_hash', ${hashToken(token)}, true)`);
     const { docPages } = await import("../db/schema");
-    const [doc] = await tx.select({ id: docs.id, title: docs.title }).from(docs).where(and(eq(docs.publicEnabled, true), isNull(docs.deletedAt)));
+    const [doc] = await tx.select({ id: docs.id, title: docs.title, updatedAt: docs.updatedAt }).from(docs).where(and(eq(docs.publicEnabled, true), isNull(docs.deletedAt)));
     if (!doc) throw new AccessError(404, message("Errors.docNotFound"));
-    const pages = await tx.select({ id: docPages.id, parentId: docPages.parentId, position: docPages.position, title: docPages.title, content: docPages.content, archivedAt: docPages.archivedAt }).from(docPages).where(eq(docPages.docId, doc.id)).orderBy(asc(docPages.position));
-    return { title: doc.title, pages: pages.filter((p) => !p.archivedAt) };
+    const pages = await tx.select({ id: docPages.id, parentId: docPages.parentId, position: docPages.position, title: docPages.title, content: docPages.content, archivedAt: docPages.archivedAt, updatedAt: docPages.updatedAt }).from(docPages).where(eq(docPages.docId, doc.id)).orderBy(asc(docPages.position));
+    const shown = pages.filter((p) => !p.archivedAt);
+    const changed = shown.reduce((latest, page) => page.updatedAt > latest ? page.updatedAt : latest, doc.updatedAt);
+    const ministry = (await tx.execute<{ name: string | null }>(sql`select public.docs_public_ministry(${hashToken(token)}) as name`)).rows[0]?.name ?? "";
+    return { title: doc.title, ministry, changedAt: changed.toISOString(), pages: shown.map((page) => ({ id: page.id, parentId: page.parentId, position: page.position, title: page.title, content: page.content, archivedAt: page.archivedAt })) };
   });
 }

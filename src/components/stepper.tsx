@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { stepIndex, stepProgress, stepStates, type StepState } from "@/lib/stepper";
 
-export type StepperStep = { id: string; label: string; done?: boolean; disabled?: boolean; badge?: string; /** A heading shown above the first step of each group (for example Campaign, Ad set, Ad). */ group?: string };
+export type StepperStep = { id: string; label: string; done?: boolean; /** Something on the step still needs the person (marked on the phone rail). */ attention?: boolean; disabled?: boolean; badge?: string; /** A heading shown above the first step of each group (for example Campaign, Ad set, Ad). */ group?: string };
 
 const indicatorTone: Record<StepState, string> = {
   active: "border-primary bg-primary text-primary-foreground",
@@ -37,16 +37,21 @@ export function Stepper({ steps, current, label, layout = "wizard", linear, onSe
   const at = stepIndex(steps, current);
   const status = (state: StepState, done: boolean) => <span className="sr-only">{state === "active" ? t("currentStep") : done ? t("completed") : t("upcoming")}</span>;
 
-  if (layout === "rail") return <nav aria-label={label} data-slot="stepper" data-layout="rail" className={cn("min-w-0", className)}>
+  // Phone rail: each group's name stands above its first circle (for example Campaign, Ad set, Ad).
+  const grouped = steps.some((step) => step.group);
+  if (layout === "rail") return <nav aria-label={label} data-slot="stepper" data-layout="rail" className={cn("min-w-0", grouped && "pt-6", className)}>
     <ol className="flex items-center">
       {steps.map((step, index) => {
         const { state, done } = states[index];
-        return <li key={step.id} className="flex items-center not-last:flex-1">
+        return <li key={step.id} className="relative flex items-center not-last:flex-1">
+          {step.group && step.group !== steps[index - 1]?.group && <span data-slot="step-group" className={cn("absolute bottom-full mb-2 whitespace-nowrap text-xs font-medium text-muted-foreground", index === steps.length - 1 ? "end-0" : "start-0")}>{step.group}</span>}
           <button type="button" onClick={() => { if (!step.disabled) onSelect?.(step.id); }} aria-current={state === "active" ? "step" : undefined} aria-disabled={step.disabled || undefined}
             className={cn("-m-2 flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", step.disabled && "cursor-not-allowed opacity-60")}>
-            <Indicator index={index} state={state} done={done} /><span className="sr-only">{step.label}</span>{status(state, done)}
+            <span className="relative flex"><Indicator index={index} state={state} done={done} />
+              {step.attention && !done && <span aria-hidden="true" data-slot="stepper-attention" className="absolute -end-1 -top-1 size-3 rounded-full border-2 border-background bg-warning" />}</span>
+            <span className="sr-only">{step.label}</span>{status(state, done)}{step.attention && !done && <span className="sr-only">{t("attention")}</span>}
           </button>
-          {index < steps.length - 1 && <span aria-hidden="true" className={cn("mx-2 h-px flex-1", done ? "bg-step-done" : "bg-border")} />}
+          {index < steps.length - 1 && <span aria-hidden="true" className={cn("h-px flex-1", steps.length > 6 ? "mx-1" : "mx-2", done ? "bg-step-done" : "bg-border")} />}
         </li>;
       })}
     </ol>

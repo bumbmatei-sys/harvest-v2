@@ -1,6 +1,6 @@
 import { chargeRateLimit, rateLimitResponse, type RateLimitCharge } from "./request-rate-limit";
 import { getDb, type Database } from "../db/client";
-import { bioVisitorKey } from "./link-in-bio-public";
+import { bioVisitorKey } from "./link-in-bio-visitor";
 import { workerSettings } from "./worker-settings";
 
 /**
@@ -21,16 +21,26 @@ export const publicReadLimits = {
   discover: 60,
   bible: 120,
   "church-directory": 60,
+  // The church map's marks have their own budget, so panning the map never uses up the list's.
+  "church-map": 120,
   "community-page": 60,
   "community-beacon": 60,
   // Link in bio share dialog: the page's QR code (SVG to show, PNG to save).
   "bio-qr": 30,
   // Link in bio gallery pictures (a page shows up to 12 per gallery block, and the viewer loads them again).
   "bio-photo": 120,
+  // A public event's picture, streamed through our own address. A whole church can share one address (its wifi), so it has the pictures' budget.
+  "event-cover": 600,
   /** The public blog: index, article, feed and pictures share one budget (a page loads several pictures). */
   blog: 120,
   /** Creator and author pages and "More from this creator" under a course or product share one budget. */
   "creator-page": 60,
+  "ministry-profile": 60,
+  /** A list of ministries or a map loads many pictures, and many people can share one address. */
+  "ministry-picture": 600,
+  /** Also the pictures inside emails, which mail providers fetch for many readers from few addresses. */
+  "public-file": 1200,
+  health: 60,
 } as const;
 export type PublicReadScope = keyof typeof publicReadLimits;
 export type PublicReadCharge = RateLimitCharge;

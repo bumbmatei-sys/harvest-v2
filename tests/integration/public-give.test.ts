@@ -5,10 +5,11 @@ import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
 import { createFundraising, getFundraising, updateFundraising } from "../../src/server/fundraising";
 import { saveGivePage } from "../../src/server/give-page";
-import { createGivingMethod } from "../../src/server/ways-to-give";
+import { createGivingMethod, listGivingMethods, updateGivingMethod } from "../../src/server/ways-to-give";
 import { publicGiveData } from "../../src/server/public-give";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { passSecondCheck } from "../staff-check";
 
 // The public Give flow's data (migration 0251): published fundraising pages and enabled ways to give of a published link in bio page. Nothing else leaves.
 vi.mock("server-only", () => ({}));
@@ -26,6 +27,7 @@ async function fund(title: string, slug: string, showAmount: boolean, open: bool
 beforeAll(async () => {
   noNetwork();
   fixture = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(fixture.admin);
   people = await seedPeople(fixture, "pubgive");
   const page = await getBioPage(db(), people.owner, people.tenant), file = randomUUID();
   const saved = await saveBioDraft(db(), people.owner, people.tenant, { version: page.version, handle, definition: { ...emptyBioDefinition("Open Fields Ministry"),
@@ -68,6 +70,24 @@ describe("public give data", () => {
     expect((await publicGiveData(db(), handle, env)).funds.map((f) => f.slug)).not.toContain("other-fund");
     expect(await publicGiveData(db(), "no-such-handle", env)).toEqual({ funds: [], methods: [] });
     expect(await publicGiveData(db(), "Bad Handle!", env)).toEqual({ funds: [], methods: [] });
+  });
+
+  it("lists the switched-on ways with no Give block, or a hidden one, and none once they are all off", async () => {
+    const off = { type: "link" as const, id: "link0001", hidden: false, tab: "home" as const, label: "Site", url: "https://example.org", icon: null };
+    for (const blocks of [[off], [{ type: "giving" as const, id: "give0001", hidden: true, tab: "partnership" as const, title: "Ways to give" }, off]]) {
+      const draft = await getBioPage(db(), people.owner, people.tenant);
+      const saved = await saveBioDraft(db(), people.owner, people.tenant, { version: draft.version, definition: { ...emptyBioDefinition("Open Fields Ministry"), blocks } });
+      await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: saved.version });
+      expect((await publicGiveData(db(), handle, env)).methods.map((m) => m.kind)).toEqual(["paypal"]);
+      // The block's own read still keeps to the block.
+      expect((await fixture.db.execute<{ r: unknown }>(sql`select public.bio_public_giving(${handle}) r`)).rows[0].r).toBeNull();
+    }
+    for (const method of await listGivingMethods(db(), people.owner, people.tenant)) if (method.enabled) {
+      const { kind, label, url, handle: account, iban, bic, accountHolder, note, version } = method;
+      await updateGivingMethod(db(), people.owner, people.tenant, method.id, { version, method: { kind, label, url, handle: account, iban, bic, accountHolder, note, enabled: false } });
+      expect((await publicGiveData(db(), handle, env)).methods).toEqual([]);
+      await updateGivingMethod(db(), people.owner, people.tenant, method.id, { version: version + 1, method: { kind, label, url, handle: account, iban, bic, accountHolder, note, enabled: true } });
+    }
   });
 
   it("hides the pages when staff hide the ministry's giving details", async () => {

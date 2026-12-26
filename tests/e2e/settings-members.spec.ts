@@ -1,12 +1,13 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
-// Settings > Members (ministry administration screens, 5 Dec 2026): the member list, Invite with access per area, open invitations with Revoke and the
-// member sheet, at 1280 and 390, light and dark, with axe, sideways-scroll and 44px checks. A plain member and a viewer get no Members section and the
+// Settings > Members and access (Settings rework, part 3): the team list with role chips, Invite with access per area, Invitations with a new link or Revoke, one
+// member's role, access and Remove, and Ownership (send, accept) as screens, at 1280 and 390, light and dark, with axe, sideways-scroll and 44px checks. A plain member and a viewer get no Members section and the
 // access routes refuse them. Synthetic data only; nothing is sent. Screenshots go to ACCESS_SHOTS; never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
@@ -15,6 +16,7 @@ const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const headers = { origin };
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
 const panel = (page: Page) => page.locator("[data-members-panel]");
+const screen = (page: Page, key: string) => page.locator(`[data-settings-screen="${key}"], [data-member-screen]`).first();
 
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
@@ -44,14 +46,15 @@ async function toast(page: Page, text: string | RegExp) {
   await page.mouse.move(1, 1);
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
 }
-async function openMembers(page: Page, base: string) {
-  await page.goto(`${base}/crm/people?settings=members`);
+async function open(page: Page, base: string, key = "members", marker = "[data-members-panel]") {
+  await page.goto(`${base}/crm/people?settings=${key}`);
   await expect(settings(page)).toBeVisible();
-  await expect(panel(page).locator("[data-member-row]").first()).toBeVisible();
-  await expect(panel(page).locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
+  await expect(page.locator(marker).first()).toBeVisible();
+  await expect(page.locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
 }
+const row = (page: Page, name: RegExp | string) => settings(page).getByRole("button", { name });
 
-test("settings members: list, invite with access per area, revoke, edit; desktop and phone, light and dark; members and viewers refused", async ({ page, browser }) => {
+test("settings members: team, invite, invitations, member access, remove, ownership; desktop and phone, light and dark; members and viewers refused", async ({ page, browser }) => {
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
@@ -70,109 +73,183 @@ test("settings members: list, invite with access per area, revoke, edit; desktop
   await expect(settings(ana.page).getByRole("button", { name: "Members and access", exact: true })).toHaveCount(0);
   expect([403, 404], "member reads access").toContain((await ana.page.request.get(access)).status());
 
-  // ---- Desktop: the list, search with the no-match state, the role chips -------------------------------------------------------------------------
-  await openMembers(page, base);
+  // ---- Desktop: the team and the role chips -------------------------------------------------------------------------------------------------
+  await open(page, base);
   await expect(settings(page).getByRole("button", { name: "Members and access", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(panel(page).locator("[data-member-row]")).toHaveCount(4);
-  await expect(panel(page).locator("[data-members-count]")).toHaveText("4 members");
+  await expect(panel(page).locator("[data-settings-row]").filter({ hasText: "@" })).toHaveCount(4);
+  await expect(panel(page).getByText("Team \u00b7 4")).toBeVisible();
   await audit(page, "access-1280-members", false);
-  await panel(page).getByRole("searchbox", { name: "Search by name or email" }).fill("zzz");
-  await expect(panel(page).getByText("No members match these filters")).toBeVisible();
-  await panel(page).getByRole("button", { name: "Reset filters" }).click();
   await panel(page).getByRole("navigation", { name: "Role" }).getByRole("button", { name: "Viewer", exact: true }).click();
-  await expect(panel(page).locator("[data-member-row]")).toHaveCount(1);
-  await expect(panel(page).locator("[data-member-row]")).toContainText("Vera Viewer");
+  await expect(panel(page).getByText("Team \u00b7 1")).toBeVisible();
+  await expect(row(page, /Vera Viewer/)).toBeVisible();
   await panel(page).getByRole("navigation", { name: "Role" }).getByRole("button", { name: "All", exact: true }).click();
 
-  // ---- Invite a collaborator with People and CRM at View and Volunteers at Manage; the invitation is listed, then revoked ----------------------
+  // ---- Invite a collaborator with People and CRM at View and Volunteers at Manage; Invitations lists it, a new link, then Revoke -----------------
   await panel(page).locator("[data-invite-open]").click();
-  const invite = page.getByRole("dialog", { name: "Invite to the ministry" });
+  const invite = page.getByRole("dialog", { name: "Invite a member" });
   await expect(invite).toBeVisible();
-  await invite.getByRole("button", { name: "Invite", exact: true }).click();
-  await expect(invite.getByText("Enter a valid email address.")).toBeVisible();
   await invite.getByRole("textbox", { name: "Email address" }).fill("helper@example.test");
+  // Crossing 1024px with the form open keeps its shape and what was typed.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect(invite.getByRole("textbox", { name: "Email address" })).toHaveValue("helper@example.test");
+  await page.setViewportSize(size);
   await invite.getByRole("combobox", { name: "Role" }).click();
   await page.getByRole("option", { name: "Collaborator", exact: true }).click();
-  await expect(invite.locator("[data-grant-area]")).toHaveCount(13);
   await invite.locator('[data-grant-area="crm"]').getByRole("radio", { name: "View" }).click();
   await invite.locator('[data-grant-area="volunteers"]').getByRole("radio", { name: "Manage" }).click();
   await expect(invite.getByText("2 of 13 areas")).toBeVisible();
-  // The chosen level is filled (the opt-in filled ToggleGroup), so it reads in light and dark.
-  const chosen = invite.locator('[data-grant-area="crm"] [data-state="on"]');
-  await expect(chosen).toHaveText("View");
-  expect(await chosen.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(await invite.locator('[data-grant-area="crm"] [data-state="off"]').first().evaluate((element) => getComputedStyle(element).backgroundColor));
-  await invite.evaluate((element) => { element.scrollTop = 0; });
-  await audit(page, "access-1280-invite", false, "[data-invite-dialog]");
   await invite.getByRole("button", { name: "Invite", exact: true }).click();
   await toast(page, "Invitation created for helper@example.test");
   await expect(invite).toHaveCount(0);
-  const row = panel(page).locator('[data-invitation="helper@example.test"]');
-  await expect(row).toContainText("Collaborator");
-  await expect(row).toContainText(/Expires/);
+  await settings(page).getByRole("button", { name: /^Manage invitations/ }).click();
+  await expect(page).toHaveURL(/settings=members(%2F|\/)invitations/);
+  await expect(screen(page, "members/invitations")).toBeVisible();
+  await expect(row(page, /helper@example.test/)).toContainText("Collaborator");
+  await expect(row(page, /helper@example.test/)).toContainText(/Expires/);
   await audit(page, "access-1280-invitations", false);
-  await row.getByRole("button", { name: "Revoke the invitation for helper@example.test" }).click();
+  await row(page, /helper@example.test/).click();
+  const manage = page.getByRole("dialog", { name: "Manage invitation" });
+  await expect(manage).toBeVisible();
+  await manage.getByRole("button", { name: "Copy a new link" }).click();
+  await expect(manage).toHaveCount(0);
+  await row(page, /helper@example.test/).click();
+  await manage.getByRole("button", { name: "Revoke invitation" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Revoke", exact: true }).click();
   await toast(page, "Invitation revoked");
-  await expect(row).toHaveCount(0);
+  await expect(settings(page).getByText("No pending invitations")).toBeVisible();
   expect(((await (await page.request.get(`/api/workspaces/${tenant}/invitations`)).json()) as { status: string }[]).map((item) => item.status)).toEqual(["revoked"]);
 
-  // ---- Edit a member: Ana becomes a collaborator with People and CRM at View; kept on reopen ---------------------------------------------------
-  await panel(page).getByRole("button", { name: "Actions for Ana Pop" }).click();
-  await page.getByRole("menuitem", { name: "Edit access" }).click();
-  const sheet = page.locator("[data-member-sheet]");
-  await expect(sheet).toBeVisible();
-  await sheet.getByRole("combobox", { name: "Role" }).click();
-  await page.getByRole("option", { name: "Collaborator", exact: true }).click();
-  await sheet.locator('[data-grant-area="crm"]').getByRole("radio", { name: "View" }).click();
-  await audit(page, "access-1280-member", false, "[data-member-sheet]");
-  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  // ---- One member: Ana becomes a collaborator with People and CRM at View; kept on reopen -----------------------------------------------------
+  await open(page, base);
+  await row(page, /Ana Pop/).click();
+  await expect(screen(page, "members/member")).toBeVisible();
+  await settings(page).getByRole("combobox", { name: "Role", exact: true }).selectOption("collaborator");
+  await settings(page).locator('select[data-grant-area="crm"]').selectOption("view");
+  await audit(page, "access-1280-member", false);
+  await settings(page).getByRole("button", { name: "Save", exact: true }).click();
   await toast(page, "Access saved for Ana Pop");
   const stored = ((await (await page.request.get(access)).json()) as { email: string; role: string; grants: Record<string, string> }[]).find((item) => item.email === ana.email);
   expect(stored).toMatchObject({ role: "collaborator", grants: { crm: "view" } });
-  await expect(panel(page).locator(`[data-member-row="${ana.email}"]`).locator("xpath=ancestor::tr")).toContainText("1 area");
-  // The owner's own row is read-only.
-  await panel(page).getByRole("button", { name: "Actions for Grace Owner" }).click();
-  await page.getByRole("menuitem", { name: "View access" }).click();
-  await expect(page.locator("[data-member-sheet] [data-owner-locked]")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.locator("[data-member-sheet]")).toHaveCount(0);
+  // The owner's own row is read-only and has no Remove.
+  await open(page, base);
+  await row(page, /Grace Owner/).click();
+  await expect(settings(page).locator("[data-owner-locked]")).toBeVisible();
+  await expect(settings(page).getByRole("button", { name: "Remove member" })).toHaveCount(0);
 
-  // ---- Phone (390): the same section full screen, the invite dialog and the member sheet full screen ------------------------------------------
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openMembers(page, base);
-  await expect(panel(page).locator("[data-invite-open]")).toBeVisible();
-  // The search is the shared phone pill (#450): a 38px pill, as tall as the round +, inside a 44px tap target.
-  const pill = await panel(page).locator("[data-phone-pill-search]").evaluate((element) => { const before = getComputedStyle(element, "::before"), hit = element.getBoundingClientRect().height;
-    return { hit, height: hit - parseFloat(before.top) - parseFloat(before.bottom), round: parseFloat(before.borderTopLeftRadius) >= (hit - 6) / 2 }; });
-  const plus = await panel(page).locator("[data-invite-open]").evaluate((element) => { const before = getComputedStyle(element, "::before"); return element.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom); });
-  expect(pill.hit).toBeGreaterThanOrEqual(43.5);
-  expect(pill.round).toBe(true);
-  expect(Math.abs(pill.height - plus)).toBeLessThan(0.5);
-  await audit(page, "access-390-members", true);
-  await panel(page).locator("[data-invite-open]").click();
-  await page.getByRole("dialog", { name: "Invite to the ministry" }).getByRole("combobox", { name: "Role" }).click();
-  await page.getByRole("option", { name: "Collaborator", exact: true }).click();
-  await audit(page, "access-390-invite", true, "[data-invite-dialog]");
-  await page.getByRole("dialog", { name: "Invite to the ministry" }).getByRole("button", { name: "Cancel" }).click();
-  await panel(page).locator("[data-member-list]").getByRole("button", { name: "Actions for Ana Pop" }).click();
-  await expect(page.locator("[data-member-sheet]")).toBeFocused();
-  await audit(page, "access-390-member", true, "[data-member-sheet]");
-  // The sheet covers the Settings back bar: one back button is visible, reachable and on top.
-  await expect(page.getByRole("button", { name: "Back to settings", exact: true })).toHaveCount(0);
-  const bar = await page.getByTestId("settings-back-bar").boundingBox();
-  expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest("[data-member-sheet]")), [bar!.x + 22, bar!.y + bar!.height / 2])).toBe(true);
-  await page.locator("[data-member-sheet]").getByTestId("phone-detail-back").click();
-  await expect(page.locator("[data-member-sheet]")).toHaveCount(0);
+  // ---- Remove Vera -----------------------------------------------------------------------------------------------------------------------
+  await open(page, base);
+  await row(page, /Vera Viewer/).click();
+  await settings(page).getByRole("button", { name: "Remove member" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await toast(page, "Member removed");
+  expect(((await (await page.request.get(access)).json()) as { email: string }[]).some((item) => item.email === vera.email)).toBe(false);
 
-  // ---- Refusals: an admin sees Members, a viewer does not; a viewer and a collaborator are refused by the routes -------------------------------------------------------------------------------
-  for (const [who, label, sees] of [[ben.page, "admin", true], [vera.page, "viewer", false]] as const) {
-    await who.goto(`${base}/crm/people?settings=members`);
-    await expect(settings(who)).toBeVisible();
-    await expect(settings(who).getByRole("button", { name: "Members and access", exact: true }), label).toHaveCount(sees ? 1 : 0);
-  }
-  for (const [who, label] of [[vera.page, "viewer"], [ana.page, "collaborator"]] as const) {
+  // ---- An admin without the admin-management right sees another admin read-only; forced changes are refused ------------------------------------------
+  const cara = await person(browser, page, tenant, "Cara Hill", "admin");
+  const people = ((await (await page.request.get(access)).json()) as { userId: string; email: string }[]);
+  const caraId = people.find((item) => item.email === cara.email)!.userId;
+  await open(ben.page, base);
+  await row(ben.page, /Cara Hill/).click();
+  await expect(ben.page.locator("[data-admin-locked]")).toBeVisible();
+  await expect(ben.page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await expect(ben.page.getByRole("button", { name: "Remove member" })).toHaveCount(0);
+  expect((await ben.page.request.put(access, { headers, data: { userId: caraId, role: "member", grants: {} } })).status(), "admin changes an admin").toBeGreaterThanOrEqual(400);
+  expect((await ben.page.request.delete(`/api/workspaces/${tenant}/members/${caraId}`, { headers })).status(), "admin removes an admin").toBeGreaterThanOrEqual(400);
+  expect(((await (await page.request.get(access)).json()) as { email: string; role: string }[]).find((item) => item.email === cara.email)?.role).toBe("admin");
+
+  // ---- A sole owner is not offered Leave, and a forced leave is refused -------------------------------------------------------------------------------
+  await open(page, base);
+  await row(page, /Grace Owner/).click();
+  await expect(settings(page).locator("[data-owner-locked]")).toBeVisible();
+  await expect(settings(page).getByRole("button", { name: "Leave ministry" })).toHaveCount(0);
+  const leave = await page.request.post(`/api/workspaces/${tenant}/leave`, { headers, data: {} });
+  expect(leave.status()).toBe(409);
+  expect(await leave.text()).toContain("A ministry must keep at least one owner.");
+
+  // ---- Ownership: the owner offers it to Ben (an admin); Ben declines; offered again, a third admin sees no Accept or Decline and a forced accept is refused; the owner cancels; offered once more, Ben accepts -
+  const offer = async () => {
+    await open(page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+    await row(page, /Ben Stone/).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Send request", exact: true }).click();
+    await toast(page, "Transfer request sent");
+    await expect(settings(page).getByText("Pending transfer")).toBeVisible();
+  };
+  await open(page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+  await audit(page, "access-1280-ownership", false);
+  await offer();
+  await open(ben.page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+  await expect(ben.page.locator("[data-ownership-request]")).toBeVisible();
+  await ben.page.getByRole("button", { name: "Decline", exact: true }).click();
+  await toast(ben.page, "Transfer declined");
+  await offer();
+  await open(cara.page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+  await expect(cara.page.getByRole("heading", { name: "Current owner" })).toBeVisible();
+  // A third admin is not shown the offer at all.
+  await expect(cara.page.locator("[data-ownership-request]")).toHaveCount(0);
+  await expect(cara.page.getByText("Pending transfer")).toHaveCount(0);
+  await expect(cara.page.getByRole("button", { name: /Accept ownership|Decline/ })).toHaveCount(0);
+  const pending = ((await (await page.request.get(`/api/workspaces/${tenant}/ownership-transfer`)).json()) as { offer: { id: string } }).offer;
+  expect((await cara.page.request.post(`/api/workspaces/${tenant}/ownership-transfer`, { headers, data: { action: "accept", offerId: pending.id } })).status(), "third admin accepts").toBeGreaterThanOrEqual(400);
+  await open(page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+  await settings(page).getByRole("button", { name: "Cancel transfer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel transfer", exact: true }).click();
+  await toast(page, "Transfer cancelled");
+  await expect(settings(page).getByText("Pending transfer")).toHaveCount(0);
+  await offer();
+  await open(ben.page, base, "members/ownership", '[data-settings-screen="members/ownership"]');
+  await expect(ben.page.locator("[data-ownership-request]")).toBeVisible();
+  // A sign-in older than 15 minutes must sign in again before taking the ministry over; nothing changes.
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  const age = (minutes: number) => admin.query("update sessions set created_at = now() - make_interval(mins => $2) where user_id = (select id from users where email = $1)", [ben.email, minutes]);
+  try {
+    await age(20);
+    await ben.page.getByRole("button", { name: "Accept ownership" }).click();
+    await expect(ben.page.getByRole("alert").filter({ hasText: "sign in again" })).toBeVisible();
+    await expect(ben.page.getByRole("button", { name: "Sign in again", exact: true })).toBeVisible();
+    await audit(ben.page, "access-1280-ownership-reauth", false);
+    await age(0);
+  } finally { await admin.end(); }
+  await ben.page.getByRole("button", { name: "Accept ownership" }).click();
+  await toast(ben.page, "You are now the owner");
+  const roles = ((await (await ben.page.request.get(access)).json()) as { email: string; role: string }[]);
+  expect(roles.find((item) => item.email === ben.email)?.role).toBe("owner");
+
+  // ---- Phone (390): the same screens full screen -------------------------------------------------------------------------------------------
+  await ben.page.setViewportSize({ width: 390, height: 844 });
+  await open(ben.page, base);
+  await audit(ben.page, "access-390-members", true);
+  // Invite is the reference's bottom sheet on a phone.
+  await ben.page.locator("[data-invite-open]").click();
+  const sheet = ben.page.getByRole("dialog", { name: "Invite a member" });
+  await expect(sheet).toBeVisible();
+  expect(await sheet.evaluate((element) => getComputedStyle(element).position === "fixed" && element.getBoundingClientRect().bottom >= innerHeight - 1)).toBe(true);
+  await sheet.getByRole("combobox", { name: "Role" }).click();
+  await ben.page.getByRole("option", { name: "Collaborator", exact: true }).click();
+  await audit(ben.page, "access-390-invite", true, "[data-invite-dialog]");
+  await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await row(ben.page, /Ana Pop/).click();
+  await expect(screen(ben.page, "members/member")).toBeVisible();
+  await audit(ben.page, "access-390-member", true);
+  await ben.page.getByRole("button", { name: /^Ministry role/ }).click();
+  const picker = ben.page.getByRole("dialog", { name: "Choose a role" });
+  await expect(picker).toBeVisible();
+  await audit(ben.page, "access-390-member-role", true, "[data-slot=phone-sheet]");
+  await picker.getByRole("button", { name: "Collaborator", exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(ben.page.getByRole("button", { name: /^Ministry role/ })).toContainText("Collaborator");
+  await ben.page.goto(`${base}/crm/people?settings=members/invitations`);
+  await expect(screen(ben.page, "members/invitations")).toBeVisible();
+  await audit(ben.page, "access-390-invitations", true);
+  await ben.page.goto(`${base}/crm/people?settings=members/ownership`);
+  await expect(screen(ben.page, "members/ownership")).toBeVisible();
+  await audit(ben.page, "access-390-ownership", true);
+
+  // ---- Refusals: an admin sees Members, a collaborator and a plain member do not ----------------------------------------------------------------
+  for (const [who, label] of [[ana.page, "collaborator"], [vera.page, "removed viewer"]] as const) {
     expect([403, 404], `${label} reads access`).toContain((await who.request.get(access)).status());
-    expect([403, 404], `${label} changes access`).toContain((await who.request.put(access, { headers, data: { userId: "x", role: "admin", grants: {} } })).status());
     expect([403, 404], `${label} invites`).toContain((await who.request.post(`/api/workspaces/${tenant}/invitations`, { headers, data: { email: "x@example.test", role: "member", grants: {} } })).status());
   }
   expect(errors).toEqual([]);

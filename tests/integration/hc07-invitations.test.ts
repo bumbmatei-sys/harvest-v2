@@ -6,11 +6,13 @@ import { randomUUID } from "node:crypto";
 import { beforeAll,afterAll,expect,it,vi } from "vitest";
 vi.mock("server-only",()=>({}));
 import { testDatabase } from "../database";
+import { callAs } from "../helpers/definer-call";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 import { createCampaign } from "../../src/server/campaigns";
 import { createConnectLink,transitionConnectLink } from "../../src/server/connect-links";
 import { publishIntakeForm,readIntakeManifest,submitIntake,applyIntakeRights } from "../../src/server/connect-intake";
+import { linkMaySignUp } from "../../src/server/signup-gate";
 import { dispatchInvitation,prepareInvitation,readInvitationFlow,consumeInvitation,requestInvitation,purgeInvitations } from "../../src/server/connect-invitations";
 import { receiptHash } from "../../src/server/connect-intake-crypto";
 import { eraseConnectResponse,withdrawConnectResponsePurpose } from "../../src/server/connect-responses";
@@ -52,6 +54,9 @@ it("atomically creates only requested invitation intent; retries neither duplica
 it("delivers via a fenced reservation outside the transaction, then claims only for the verified matching personal account",async()=>{
  const s=await source(),{flow,row:r}=await sent(s);
  expect(await readInvitationFlow(f.db,flow)).toEqual({recipientBinding:expect.stringMatching(/^[a-f0-9]{64}$/),recipientHash:expect.stringMatching(/^[a-f0-9]{64}$/),sourcePath:`/c/${s.link.publicCode}`});
+ // Sign-up by invitation (U01-12): a browser holding this invitation may get a code; any other cookie may not.
+ expect(await linkMaySignUp(f.db,new Headers({cookie:`a=1; harvest_connect_flow=${flow}`}))).toBe(true);
+ expect(await linkMaySignUp(f.db,new Headers({cookie:`harvest_connect_flow=${"0".repeat(64)}`}))).toBe(false);
  await expect(consumeInvitation(f.db,flow,other,{action:"confirm"})).rejects.toMatchObject({status:409});
  const before=(await f.admin.query("select (select count(*) from contacts) as contacts,(select count(*) from workspace_members) as members")).rows;
  expect(await consumeInvitation(f.db,flow,guest,{action:"confirm"})).toEqual({next:`/account/welcome?from=${encodeURIComponent(`/c/${s.link.publicCode}`)}`});
@@ -261,4 +266,26 @@ it("rewraps an HC-05 staging receipt and durably audits its authorized open", as
   vi.stubEnv("CONTACT_KEK_V1", undefined);
   vi.stubEnv("CONTACT_KEK_V2", undefined);
  }
+});
+
+it("claims from the functions only for the signed-in person the invitation is addressed to", async () => {
+  const s = await source(), { flow } = await sent(s);
+  const info = (await readInvitationFlow(f.db, flow))!, hash = receiptHash(flow), mode = { "app.connect_intake_mode": "synthetic" };
+  const consume = async (session: string, person: string, recipient: string) => (await callAs<{ outcome: string }>(f.db, { user: session, settings: mode },
+    sql`select public.connect_invitation_consume(${hash}, ${person}, ${recipient}, false) as outcome`))[0].outcome;
+  const verified = async (session: string, person: string, recipient: string, email: string) => (await callAs<{ outcome: string }>(f.db, { user: session, settings: mode },
+    sql`select public.connect_invitation_consume_verified(${hash}, ${person}, ${recipient}, ${email}, null, false) as outcome`))[0].outcome;
+  expect(await consume(guest.id, guest.id, info.recipientHash)).toBe("claimed");
+  expect(await verified(guest.id, guest.id, info.recipientHash, guest.email)).toBe("claimed");
+  // Claiming in another person's name, or with a recipient proof that is not this invitation's.
+  expect(await consume(other.id, guest.id, info.recipientHash)).toBe("unavailable");
+  expect(await verified(other.id, guest.id, info.recipientHash, guest.email)).toBe("unavailable");
+  expect(await consume(other.id, other.id, "0".repeat(64))).toBe("mismatch");
+  expect(await verified(other.id, other.id, "0".repeat(64), other.email)).toBe("mismatch");
+  // Queueing needs the response's own receipt: an unknown one changes nothing.
+  const enqueue = async (receipt: string) => (await callAs<{ outcome: string }>(f.db, { user: other.id, settings: mode },
+    sql`select public.connect_invitation_enqueue(${receipt}, ${"a".repeat(64)}, ${"b".repeat(64)}, '{}'::jsonb, false) as outcome`))[0].outcome;
+  expect(await enqueue(receiptHash(s.input.receiptToken))).toBe("existing");
+  expect(await enqueue("c".repeat(64))).toBe("unavailable");
+  expect((await f.admin.query("select consumed_at from connect_invitations i join connect_invitation_flows w on w.invitation_id = i.id where w.hash = $1", [hash])).rows).toEqual([{ consumed_at: null }]);
 });

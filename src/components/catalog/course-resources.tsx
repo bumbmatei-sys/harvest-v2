@@ -25,21 +25,24 @@ import {
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ResourcesEmpty } from "@/components/catalog/resources-empty";
-import { FileViewer } from "@/components/files/file-viewer";
+import { MemberFileViewer } from "@/components/files/member-file-viewer";
+import { SaveOffline, useSavedCopy } from "@/components/files/saved-copy";
 import { ResourceIcon } from "@/components/library/resource-parts";
 import { useRequest } from "@/hooks/use-request";
-import { fileSize } from "@/lib/catalog";
+import { fileSizeFormat } from "@/lib/catalog";
 
 export type CourseResource = { lessonId: string; lessonTitle: string; fileId: string; name: string; mime: string; size: number; downloadHref: string };
-type Loaded = { items: CourseResource[]; at: number };
-/** A link is signed for 60 seconds; one older than this is fetched again before the file is read. */
-const freshFor = 45_000;
-const clock = () => Date.now();
+type Loaded = { items: CourseResource[] };
+
+function SaveRow({ slug, file }: { slug: string; file: CourseResource }) {
+  const state = useSavedCopy({ source: "lesson", slug, fileId: file.fileId, lessonId: file.lessonId });
+  return <SaveOffline state={state} name={file.name} variant="row" />;
+}
 
 /**
  * The enrolled learner's course files (the files attached to published lessons), in the kit's document list: an icon tile, the name, the lesson and size,
  * and Open, which shows the file inside Harvest (FA-9 in-app viewer: no download link or button). The list is read from the server each time it is
- * shown, never cached: every link is a signed address valid for 60 seconds, and a link older than 45 seconds is fetched again before the file is read.
+ * shown, never cached: the reader asks for a fresh signed address (60 seconds) each time it reads a file.
  * With `lessonId` it shows only that lesson's files and nothing at all when it has none.
  */
 export function CourseResources({ slug, lessonId, title }: { slug: string; lessonId?: string; title: string }) {
@@ -50,7 +53,7 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
     const result = await request<{ items: CourseResource[] }>(`/api/catalog/${slug}/resources`, { method: "GET" });
     if (!live.current) return null;
     if (!result.ok) { setError(result.error); return null; }
-    const next = { items: result.data.items, at: clock() };
+    const next = { items: result.data.items };
     setError(""); setLoaded(next);
     return next;
   }, [request, slug]);
@@ -61,16 +64,10 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
   }, [load]);
 
   const items = loaded?.items.filter((file) => !lessonId || file.lessonId === lessonId) ?? [];
-  const size = (file: CourseResource) => { const { value, unit } = fileSize(file.size); return format.number(value, { style: "unit", unit, unitDisplay: "short" }); };
-  /** The file's bytes for the in-app viewer, through its signed link (fetched again when older than `freshFor`). */
-  async function bytes(file: CourseResource) {
-    const current = loaded && clock() - loaded.at < freshFor ? loaded : await load();
-    const href = current?.items.find((item) => item.lessonId === file.lessonId && item.fileId === file.fileId)?.downloadHref;
-    const response = href ? await fetch(href, { credentials: "same-origin" }).catch(() => null) : null;
-    return response?.ok ? response.blob() : null;
-  }
-
+  const size = (file: CourseResource) => format.number(...fileSizeFormat(file.size));
   if (lessonId && (!loaded || items.length === 0) && !error) return null;
+  // With nothing to list, the empty state is its own frame: a card around it would be a frame inside a card.
+  if (loaded && items.length === 0 && !error) return <div data-course-resources="course"><h2 className="sr-only">{title}</h2><ResourcesEmpty title={t("noResources")} /></div>;
   return (
     <Card data-course-resources={lessonId ? "lesson" : "course"}>
       <CardHeader>
@@ -79,8 +76,7 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
       <CardContent className="space-y-3">
         {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
           <Button type="button" variant="outline" className="min-h-11 lg:min-h-8" onClick={() => void load()}>{t("retry")}</Button></AlertDescription></Alert>}
-        {!loaded && !error && <div className="space-y-3" aria-busy="true" aria-label={t("loadingResources")}><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>}
-        {loaded && items.length === 0 && <ResourcesEmpty title={t("noResources")} />}
+        {!loaded && !error && <div className="space-y-3" role="status" aria-busy="true" aria-label={t("loadingResources")}><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>}
         {items.length > 0 && <ul aria-label={title}>
           {items.map((file) => {
             return <li key={`${file.lessonId}:${file.fileId}`} className="border-b last:border-b-0">
@@ -100,6 +96,7 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
                   </ItemDescription>
                 </ItemContent>
                 <ItemActions className="w-full justify-end sm:w-auto">
+                  <SaveRow slug={slug} file={file} />
                   <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-8" aria-label={t("openNamed", { name: file.name })}
                     onClick={() => setViewing(file)}>
                     <Eye data-icon="inline-start" aria-hidden="true" />
@@ -110,7 +107,7 @@ export function CourseResources({ slug, lessonId, title }: { slug: string; lesso
             </li>;
           })}
         </ul>}
-        {viewing && <FileViewer open onOpenChange={(open) => { if (!open) setViewing(null); }} file={viewing} load={() => bytes(viewing)} />}
+        {viewing && <MemberFileViewer file={{ ...viewing, source: "lesson", slug }} onClose={() => setViewing(null)} />}
       </CardContent>
     </Card>
   );

@@ -3,11 +3,13 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
+import { useMoment } from "@/components/reader-zone";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { ArrowUpDown, Archive, ArchiveRestore, ArrowRight, ChevronDown, CloudDownload, Copy, Ellipsis, FilePlus2, FileText, FolderInput, FolderPlus, GripVertical, Upload, MoreHorizontal, Pencil, Search, Sheet, Star, Trash2, Undo2 } from "lucide-react";
+import { ArrowUpDown, Archive, ArchiveRestore, ArrowRight, ChevronDown, CloudDownload, Copy, Ellipsis, FilePlus2, FileText, FolderInput, FolderPlus, GripVertical, Upload, MoreHorizontal, Pencil, Search, Sheet, Star, Trash2, Undo2, Bell } from "lucide-react";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -28,9 +30,13 @@ import { EntryIcon } from "@/components/files/entry-icon";
 import { NameDialog } from "@/components/docs/name-dialog";
 import { MoveDialog } from "@/components/docs/move-dialog";
 import { DocRowMenu } from "@/components/docs/phone/doc-row-menu";
-import { NotificationsBell } from "@/components/docs/panels/notifications-bell";
+import { DocsUnifiedDocList, DocsUnifiedFolderList } from "@/components/docs/phone/docs-unified-list";
+import { NotificationsBell, NotificationsSheet, useDocsNotifications } from "@/components/docs/panels/notifications-bell";
 import { useRequest } from "@/hooks/use-request";
-import { docHref, docsHref, folderPath, folderSubtree, type ListView } from "@/lib/docs-list";
+import { readAgainIfReachable, useOnce } from "@/hooks/use-once";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useToolChips } from "@/components/phone-nav/tool-chips";
+import { docHref, docsHref, folderPath, folderSubtree, type DocScope, type ListView } from "@/lib/docs-list";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { DocRow, DocsList, FolderRow } from "@/server/docs";
@@ -76,10 +82,11 @@ function CrumbDrop({ id, children }: { id: string; children: React.ReactNode }) 
  * their folder path. On a phone the shared PhoneListHead orders the search with the docs bell, More (import, new folder, sort) and the round add button
  * (the New menu), the All, Starred, Archived and Trash pills, then the count; the folder path shows only inside a folder or a search.
  */
-export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorites, driveImport = false }: { tenantId: string; list: DocsList; folderId: string | null; q: string; status: Status; sort: "updated" | "title"; favorites: boolean;
+export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorites, scope = null, driveImport = false }: { tenantId: string; list: DocsList; folderId: string | null; q: string; status: Status; sort: "updated" | "title"; favorites: boolean; /** The phone's Created by me, Shared with me and Private chips. */ scope?: DocScope | null;
   /** The person has their own connected drive (and the Office gate is open): offer Import from drive. */
   driveImport?: boolean }) {
-  const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest();
+  const t = useTranslations("Docs"), moment = useMoment(), router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu();
+  const notifications = useDocsNotifications(tenantId), [notificationsOpen, setNotificationsOpen] = useState(false);
   const [search, setSearch] = useState(q), [dialog, setDialog] = useState<DialogState>(null), [error, setError] = useState(""), [dragging, setDragging] = useState<DocRow | null>(null);
   const canWrite = list.role === "owner" || list.role === "admin" || list.role === "member", manager = list.role === "owner" || list.role === "admin";
   // The phone create menu (`?create=document`) opens the New menu; picking a blank doc or wiki stays the person's own step.
@@ -87,9 +94,18 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
   // On a phone the New menu hangs from the list header's round add button.
   useCreateIntent("document", () => (window.matchMedia("(max-width: 1023.98px)").matches ? setPhoneNew : setNewMenu)(true), canWrite);
   const api = `/api/workspaces/${tenantId}/docs`;
-  const view: ListView = { folder: folderId, q, status, sort, favorites };
+  const view: ListView = { folder: folderId, q, status, sort, favorites, scope };
   const go = (next: ListView, replace = false) => { const href = docsHref(tenantId, next); if (replace) router.replace(href); else router.push(href); };
-  const searching = q.length > 0 || favorites || status !== "active";
+  const searching = q.length > 0 || favorites || status !== "active" || scope !== null;
+  // The unified phone (founder's navigation reference): All, Created by me, Shared with me and Private chips; Favorites, Archived and Trash are ••• filters
+  // (the newest first order, ••• Last updated, is the reference's Recent).
+  const filter = favorites ? "favorites" : status === "active" ? null : status;
+  const tool = useToolChips<"favorites" | "archived" | "trash">({ view: "all", onView: () => {}, recent: false, filter,
+    filters: [{ id: "favorites", label: t("starred") }, { id: "archived", label: t("statusArchived") }, { id: "trash", label: t("statusTrash") }],
+    onFilter: (value) => go({ ...view, scope: null, favorites: value === "favorites", status: value === "archived" || value === "trash" ? value : "active" }) });
+  const scopeChips = ([null, "mine", "shared", "private"] as const).map((value) => ({ id: value ?? "all", label: value === null ? t("all") : t(`scope.${value}`),
+    active: filter === null && scope === value, onSelect: () => go({ ...view, scope: value, favorites: false, status: "active" }) }));
+  const phoneChips = [...scopeChips, ...tool.chips.filter((chip) => chip.id === "filter")];
   const path = folderPath(list.folders, folderId), folder = path[path.length - 1];
   const children = list.folders.filter((f) => f.parentId === folderId).sort((a, b) => a.name.localeCompare(b.name));
   const folderName = (id: string | null) => { const p = folderPath(list.folders, id); return p.length ? p.map((f) => f.name).join(" / ") : t("title"); };
@@ -115,7 +131,17 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     const r = await call<{ id: string }>("POST", "/import", { format: /\.(md|markdown|txt)$/i.test(file.name) ? "markdown" : "html", text: await file.text(), split: false, title: file.name.replace(/\.[^.]+$/, "").slice(0, 200), folderId });
     if (r.ok) router.push(docHref(tenantId, r.data.id));
   }
-  async function createDoc(wiki = false) { const r = await call<{ id: string; pageId: string }>("POST", "", { title: "", folderId, ...(wiki ? { wiki: true } : {}) }); if (r.ok) router.push(docHref(tenantId, r.data.id)); }
+  // One at a time, and a press after a lost answer gets the document the first one made.
+  const once = useOnce(), errors = useTranslations("SaveAnswer"), creating = useRef(false);
+  async function createDoc(wiki = false) {
+    if (creating.current) return;
+    creating.current = true;
+    const made = { title: "", folderId, ...(wiki ? { wiki: true } : {}) };
+    const r = await request<{ id: string }>(api, { method: "POST", headers: { "Idempotency-Key": once.key(made) }, body: made });
+    if (once.answered(r)) { setError(errors("maybeSavedSafe")); void readAgainIfReachable(() => router.refresh()); }
+    else if (!r.ok) setError(r.error);
+    if (r.ok) { setError(""); router.push(docHref(tenantId, r.data.id)); } else creating.current = false;
+  }
   async function moveDoc(doc: DocRow, to: string | null) {
     if (doc.folderId === to) return undefined;
     const r = await call("PATCH", `/${doc.id}`, { folderId: to }); if (r.ok) notify.success(t("movedTo", { name: folderName(to) })); return fail(r);
@@ -132,7 +158,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     { id: "updated", header: t("columns.updated"), showFrom: "@md" }, { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions", className: "w-32" },
   ];
   const rows: DataTableRow[] = list.docs.map((doc) => {
-    const name = doc.title || t("untitled"), where = doc.folderId && (q || favorites || status !== "active") ? folderName(doc.folderId) : null;
+    const name = doc.title || t("untitled"), where = doc.folderId && (q || favorites || status !== "active" || scope) ? folderName(doc.folderId) : null;
     const inTrash = Boolean(doc.deletedAt), mayChange = doc.rights.write;
     return { id: doc.id, label: name, cells: {
       name: <div className="flex min-w-0 items-center gap-2">
@@ -141,7 +167,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
         <span className="min-w-0">{inTrash ? <span className="block truncate font-medium">{name}</span> : <Link href={docHref(tenantId, doc.id)} className="flex min-h-11 min-w-0 items-center truncate font-medium hover:underline lg:min-h-9" data-testid="doc-link">{name}</Link>}
           {where && <span className="block truncate text-xs text-muted-foreground" data-testid="doc-path">{where}</span>}</span></div>,
       owner: <span className="text-muted-foreground">{doc.ownerName}</span>,
-      updated: <time dateTime={doc.updatedAt} className="whitespace-nowrap text-muted-foreground">{format.dateTime(new Date(doc.updatedAt), { dateStyle: "medium", timeStyle: "short" })}</time>,
+      updated: <time dateTime={doc.updatedAt} className="whitespace-nowrap text-muted-foreground">{moment(new Date(doc.updatedAt), { dateStyle: "medium", timeStyle: "short" })}</time>,
       actions: <div className="flex items-center justify-end gap-1">
         {!inTrash && <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-8" aria-pressed={doc.favorite} aria-label={doc.favorite ? t("unfavorite", { name }) : t("favorite", { name })}
           onClick={() => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}><Star className={cn("size-4", doc.favorite && "fill-current text-warning")} aria-hidden="true" /></Button>}
@@ -158,9 +184,12 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     } };
   });
 
+  const openNotifications = () => { setNotificationsOpen(true); void notifications.load(); };
+  // The count shows only when there is something unread.
+  const notificationsLabel = notifications.unread > 0 ? `${t("notifications")} (${notifications.unread})` : t("notifications");
   const subfoldersOf = (id: string) => list.folders.filter((f) => f.parentId === id).length;
   const noDocs = list.docs.length === 0;
-  const emptyTitle = q ? t("noMatch") : favorites ? t("noFavorites") : status === "archived" ? t("noArchived") : status === "trash" ? t("trashEmpty") : folder ? t("folderEmpty") : t("emptyTitle");
+  const emptyTitle = q || scope ? t("noMatch") : favorites ? t("noFavorites") : status === "archived" ? t("noArchived") : status === "trash" ? t("trashEmpty") : folder ? t("folderEmpty") : t("emptyTitle");
   const deleteFolder = dialog?.kind === "deleteFolder" ? dialog.folder : null;
   const hasItems = deleteFolder ? deleteFolder.docTotal > 0 || subfoldersOf(deleteFolder.id) > 0 : false;
 
@@ -180,18 +209,20 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
       </header>
       <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
         <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" className="min-h-11" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup></div>
+          <InputGroupInput type="search" className="min-h-11" aria-label={t("search")} placeholder={menu ? t("phoneSearch") : t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup></div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-          <NotificationsBell tenantId={tenantId} />
-          <PhoneMoreSheet title={t("pageTitle")} label={t("moreActions")} actions={[
+          <PhoneMoreSheet pin="docs" title={t("pageTitle")} label={t("moreActions")} actions={[
+            ...tool.actions,
             { id: "import", label: t("import"), icon: Upload, onSelect: () => picker.current?.click(), hidden: !canWrite },
             { id: "drive", label: t("driveImport.button"), icon: CloudDownload, onSelect: () => setDriveOpen(true), hidden: !(canWrite && driveImport) },
             { id: "folder", label: t("newFolder"), icon: FolderPlus, onSelect: () => setDialog({ kind: "newFolder" }), hidden: !canWrite },
             { id: "updated", label: t("sortUpdated"), icon: ArrowUpDown, checked: sort === "updated", onSelect: () => go({ ...view, sort: "updated" }) },
             { id: "title", label: t("sortTitle"), icon: ArrowUpDown, checked: sort === "title", onSelect: () => go({ ...view, sort: "title" }) },
+            { id: "notifications", label: notificationsLabel, icon: Bell, onSelect: openNotifications },
           ]} />
           <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} data-docs-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem className="min-h-11" onSelect={openNotifications}><Bell aria-hidden="true" />{notificationsLabel}</DropdownMenuItem><DropdownMenuSeparator />
               {canWrite && <><DropdownMenuItem className="min-h-11" onSelect={() => picker.current?.click()}><Upload aria-hidden="true" />{t("import")}</DropdownMenuItem>
                 {driveImport && <DropdownMenuItem className="min-h-11" onSelect={() => setDriveOpen(true)}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</DropdownMenuItem>}
                 <DropdownMenuItem className="min-h-11" onSelect={() => setDialog({ kind: "newFolder" })}><FolderPlus aria-hidden="true" />{t("newFolder")}</DropdownMenuItem><DropdownMenuSeparator /></>}
@@ -203,6 +234,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           {canWrite && <DropdownMenu open={phoneNew} onOpenChange={setPhoneNew}><DropdownMenuTrigger asChild><PhoneRoundButton label={t("newMenu")} data-list-add="" onClick={() => { if (document.querySelector("[data-unified-phone]")) setNewSheet(true); else setPhoneNew(true); }}><FilePlus2 aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
             <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc()}>{t("newBlankDoc")}</DropdownMenuItem><DropdownMenuItem className="min-h-11" onSelect={() => void createDoc(true)}>{t("newBlankWiki")}</DropdownMenuItem>
               {driveImport && <DropdownMenuItem className="min-h-11" onSelect={() => setDriveOpen(true)}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</DropdownMenuItem>}</DropdownMenuContent></DropdownMenu>}
+          <NotificationsSheet tenantId={tenantId} open={notificationsOpen} onOpenChange={setNotificationsOpen} notifications={notifications} />
           {/* The unified phone: the same choices as a bottom sheet (founder's reference), opened by the floating button through the hidden header add. */}
           <PhoneSheet open={newSheet} onOpenChange={setNewSheet}><PhoneSheetContent title={t("newMenu")} closeLabel={t("close")}>
             <button type="button" className={phoneSheetOption} onClick={() => { setNewSheet(false); void createDoc(); }}><FilePlus2 aria-hidden="true" />{t("newBlankDoc")}</button>
@@ -210,12 +242,14 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
             {driveImport && <button type="button" className={phoneSheetOption} onClick={() => { setNewSheet(false); setDriveOpen(true); }}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</button>}
           </PhoneSheetContent></PhoneSheet>
         </div>
-        <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
+        <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={menu ? phoneChips : ([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
           id, label, active: id === "all" ? status === "active" && !favorites : id === "starred" ? favorites : status === id,
           onSelect: () => go({ ...view, favorites: id === "starred", status: id === "archived" || id === "trash" ? id : "active" }) }))} /></div>
-        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: list.docs.length })}</p>
+        <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: list.docs.length })}</span></p>
       </div>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+      {/* The phone's All / Created by me / Shared with me / Private, on desktop too. */}
+      <div className="phone-list:hidden" data-docs-scope=""><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={scopeChips} /></div>
       <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
         <div className="relative min-w-52 flex-1 sm:max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input className="min-h-11 ps-9" type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
@@ -230,20 +264,37 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           : <BreadcrumbItem><CrumbDrop id="crumb:root"><BreadcrumbLink asChild><Link href={docsHref(tenantId)} className="inline-flex min-h-11 items-center px-1 lg:min-h-8">{t("title")}</Link></BreadcrumbLink></CrumbDrop></BreadcrumbItem>}
         {!searching && path.map((f, i) => <Fragment key={f.id}><BreadcrumbSeparator />
           <BreadcrumbItem>{i === path.length - 1 ? <BreadcrumbPage>{f.name}</BreadcrumbPage> : <CrumbDrop id={`folder:${f.id}`}><BreadcrumbLink asChild><Link href={docsHref(tenantId, { folder: f.id })} className="inline-flex min-h-11 items-center px-1 lg:min-h-8">{f.name}</Link></BreadcrumbLink></CrumbDrop>}</BreadcrumbItem></Fragment>)}
-        {searching && <><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{q ? t("searchResults") : favorites ? t("starred") : status === "archived" ? t("statusArchived") : t("statusTrash")}</BreadcrumbPage></BreadcrumbItem></>}
+        {searching && <><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{q ? t("searchResults") : scope ? t(`scope.${scope}`) : favorites ? t("starred") : status === "archived" ? t("statusArchived") : t("statusTrash")}</BreadcrumbPage></BreadcrumbItem></>}
       </BreadcrumbList></Breadcrumb>
       {!searching && list.pinned.length > 0 && <section aria-label={t("favoritesRow")} data-docs-pinned><h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("favoritesRow")}</h2>
         <ul className="flex flex-wrap gap-2">{list.pinned.map((f) => <li key={f.id}><Link href={docHref(tenantId, f.id)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-card px-3 text-sm hover:bg-accent"><Star className="size-4 fill-current text-warning" aria-hidden="true" /><span className="max-w-48 truncate">{f.title || t("untitled")}</span></Link></li>)}</ul></section>}
-      {!searching && children.length > 0 && <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("folders")} data-testid="doc-folder-cards">
-        {children.map((f) => <FolderCard key={f.id} folder={f} subfolders={subfoldersOf(f.id)} href={docsHref(tenantId, { folder: f.id })} canChange={manager || (canWrite && f.ownerId === list.userId)}
-          onOpen={() => go({ folder: f.id })} onAction={(kind) => setDialog({ kind: kind === "rename" ? "renameFolder" : kind === "move" ? "moveFolder" : "deleteFolder", folder: f })} />)}
-      </ul>}
+      <div className={unifiedPhone ? undefined : "space-y-6"} data-docs-content="">
+      {!searching && children.length > 0 && (unifiedPhone
+        ? <DocsUnifiedFolderList tenantId={tenantId} folders={children} subfoldersOf={subfoldersOf}
+            canChangeFolder={(f) => manager || (canWrite && f.ownerId === list.userId)}
+            onOpenFolder={(id) => go({ folder: id })}
+            onFolderAction={(folder, kind) => setDialog({ kind: kind === "rename" ? "renameFolder" : kind === "move" ? "moveFolder" : "deleteFolder", folder })} />
+        : <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("folders")} data-testid="doc-folder-cards">
+            {children.map((f) => <FolderCard key={f.id} folder={f} subfolders={subfoldersOf(f.id)} href={docsHref(tenantId, { folder: f.id })} canChange={manager || (canWrite && f.ownerId === list.userId)}
+              onOpen={() => go({ folder: f.id })} onAction={(kind) => setDialog({ kind: kind === "rename" ? "renameFolder" : kind === "move" ? "moveFolder" : "deleteFolder", folder: f })} />)}
+          </ul>)}
       {noDocs ? (!searching && canWrite
         // Create and Import side by side (empty-state15); Import opens the drive picker when the person has a drive, otherwise the file chooser.
         ? <DocsEmpty title={emptyTitle} description={t("emptyDescription")} createLabel={t("newDoc")} importLabel={t("emptyImport")} onCreate={() => void createDoc()}
           onImport={() => (driveImport ? setDriveOpen(true) : picker.current?.click())} />
         : <EmptyState icon={searching ? Search : FileText} size={searching ? "compact" : "standard"} title={emptyTitle} />)
-        : <DataTable label={t("title")} columns={columns} rows={rows} />}
+        : unifiedPhone
+          ? <DocsUnifiedDocList tenantId={tenantId} docs={list.docs} canWrite={canWrite} showPath={Boolean(q || favorites || scope || status !== "active")} folderName={folderName}
+              onOpen={(doc) => router.push(docHref(tenantId, doc.id))}
+              onToggleFavorite={(doc) => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}
+              onRename={(doc) => setDialog({ kind: "renameDoc", doc })}
+              onDuplicate={async (doc) => { const r = await call<{ id: string }>("POST", `/${doc.id}/duplicate`); if (r.ok) notify.success(t("duplicated")); }}
+              onMove={(doc) => setDialog({ kind: "moveDoc", doc })}
+              onArchive={(doc, archived) => void call("PATCH", `/${doc.id}`, { archived })}
+              onTrash={(doc) => setDialog({ kind: "trashDoc", doc })}
+              onRestore={(doc) => void call("PATCH", `/${doc.id}`, { trashed: false })} />
+          : <DataTable label={t("title")} columns={columns} rows={rows} />}
+      </div>
     </PhoneListHead>
     <DragOverlay>{dragging ? <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 shadow-lg"><FileText className="size-4" aria-hidden="true" />{dragging.title || t("untitled")}</div> : null}</DragOverlay>
 

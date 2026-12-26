@@ -15,7 +15,7 @@ import {
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 /** `tone`: the badge dot (the kit's priority dot): destructive for overdue, warning for due today, muted otherwise. */
-export type HomeListRow = { id: string; title: string; badge: string; tone: "overdue" | "today" | "later"; when: string; href: string };
+export type HomeListRow = { id: string; title: string; badge: string; tone: "overdue" | "today" | "later"; when: string; href: string; /** An event: its day as a small tile, in place of the badge. */ date?: { month: string; day: string } };
 
 const toneStyles: Record<HomeListRow["tone"], string> = {
   overdue: "bg-destructive",
@@ -45,13 +45,15 @@ export function HomeListCard({ id, title, rows, empty, emptyIcon: EmptyIcon, see
             {rows.map((row) => (
               <li key={row.id}>
                 <Link href={row.href} className="hover:bg-muted/50 -mx-2 flex min-h-11 items-start gap-3 rounded-md px-2 py-3 outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                  {row.date && <span aria-hidden="true" data-date-tile="" className="bg-muted flex size-11 shrink-0 flex-col items-center justify-center rounded-lg leading-none">
+                    <span className="text-muted-foreground text-xs uppercase">{row.date.month}</span><span className="mt-0.5 text-base font-semibold tabular-nums">{row.date.day}</span></span>}
                   <div className="min-w-0 space-y-1">
                     <p className="truncate text-sm font-medium">{row.title}</p>
                     <div className="flex items-center gap-2 pt-1">
-                      <Badge variant="outline" className="gap-1.5">
+                      {!row.date && <Badge variant="outline" className="gap-1.5">
                         <span aria-hidden="true" className={cn("size-1.5 rounded-full", toneStyles[row.tone])} />
                         {row.badge}
-                      </Badge>
+                      </Badge>}
                       <span className={cn("text-xs", row.tone === "overdue" ? "text-destructive" : "text-muted-foreground")}>{row.when}</span>
                     </div>
                   </div>

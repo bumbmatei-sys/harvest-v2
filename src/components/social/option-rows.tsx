@@ -8,6 +8,7 @@ import { sharedSupport, type DestinationOptions, type SharedOptions } from "@/li
 import type { DraftType, SocialPlatform } from "@/lib/social/platforms";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { supportsAutoDm, type ComposerAutoDm } from "@/lib/social/auto-dm-composer";
+import { unusedSettings } from "@/lib/social/phone-composer";
 import { promotionalFlags } from "@/lib/social/auto-dm-ui";
 import { StatusBadge } from "@/components/status-badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,28 +18,29 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-/** The bordered option row of the kit's settings form: title and a line about where it applies on the left, the control on the right, details below when on. */
-function OptionRow({ id, title, applies, none, noneText, checked, onChecked, children, badge }: {
-  id: string; title: string; applies: readonly SocialPlatform[]; none: boolean; noneText: string; checked?: boolean; onChecked?: (value: boolean) => void; children?: React.ReactNode; badge?: React.ReactNode;
+/** The option row of the kit's settings form, divided by thin lines inside one card: title and a line about where it applies on the left, the control on the right, details below when on. */
+function OptionRow({ id, title, applies, checked, onChecked, children, badge }: {
+  id: string; title: string; applies: readonly SocialPlatform[]; checked?: boolean; onChecked?: (value: boolean) => void; children?: React.ReactNode; badge?: React.ReactNode;
 }) {
   const t = useTranslations("SocialPublish.options");
-  return <div className="rounded-lg border bg-card" data-testid="option-row" data-state={none ? "unavailable" : checked ? "on" : "off"}>
-    <div className="flex min-h-14 items-center justify-between gap-3 px-3 py-2 sm:px-4">
-      <label htmlFor={id} className={cn("flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5", onChecked && !none && "cursor-pointer")}>
-        <span className={cn("flex items-center gap-2 text-sm font-medium", none && "text-muted-foreground")}>{title}{badge}</span>
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{none ? noneText : <>{t("appliesTo")}{applies.map((platform) => <PlatformLogo key={platform} platform={platform} className="size-3.5" />)}</>}</span>
+  return <div data-testid="option-row" data-state={checked ? "on" : "off"}>
+    <div className="flex min-h-14 items-center justify-between gap-3 py-2">
+      <label htmlFor={id} className={cn("flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5", onChecked && "cursor-pointer")}>
+        <span className="flex items-center gap-2 text-sm font-medium">{title}{badge}</span>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{t("appliesTo")}{applies.map((platform) => <PlatformLogo colored key={platform} platform={platform} className="size-3.5" />)}</span>
       </label>
-      {onChecked && <Switch id={id} checked={!none && !!checked} disabled={none} onCheckedChange={onChecked} />}
+      {onChecked && <Switch id={id} checked={!!checked} onCheckedChange={onChecked} />}
     </div>
-    {!none && children && (checked || !onChecked) && <div className="space-y-2 border-t px-3 py-3 sm:px-4">{children}</div>}
+    {children && (checked || !onChecked) && <div className="space-y-2 pb-3">{children}</div>}
   </div>;
 }
 
 /**
  * The option rows of the composer: first comment, auto repost, made with AI, link and, for TikTok, who can view and the consent. A row applies to every
- * selected account that supports it, and says which; when none of them does, it stays as an explicit unavailable row.
+ * selected account that supports it, and says which; when none of them does, it is not shown.
  */
-export function OptionRows({ connections, type, mode, shared, onShared, tiktok, onTiktok, tenantId, autoDm, onAutoDm }: {
+export function OptionRows({ hideFirstComment = false, connections, type, mode, shared, onShared, tiktok, onTiktok, tenantId, autoDm, onAutoDm }: {
+  /** On one network's tab its own card has the first comment. */ hideFirstComment?: boolean;
   connections: readonly ConnectionView[]; type: DraftType; mode: "none" | "image" | "video"; shared: SharedOptions; onShared: (next: SharedOptions) => void;
   tiktok?: DestinationOptions; onTiktok: (patch: Partial<DestinationOptions>) => void;
   /** The Auto-DM row: a comment-keyword rule created for each Instagram or Facebook post when the post is scheduled or published. */
@@ -47,14 +49,17 @@ export function OptionRows({ connections, type, mode, shared, onShared, tiktok, 
   const t = useTranslations("SocialPublish.options"), id = useId();
   const set = (patch: Partial<SharedOptions>) => onShared({ ...shared, ...patch });
   const who = (key: "firstComment" | "repost" | "madeWithAi" | "link") => connections.filter((connection) => sharedSupport(connection, type, mode)[key]).map((connection) => connection.platform);
-  const noAccount = connections.length === 0, noneText = noAccount ? t("pickAccount") : t("unavailable");
-  const first = who("firstComment"), repost = who("repost"), ai = who("madeWithAi"), link = who("link");
+  const allFirst = who("firstComment");
+  const first = hideFirstComment ? [] : allFirst, repost = who("repost"), ai = who("madeWithAi"), link = who("link");
   const field = "min-h-11 lg:min-h-9";
-  return <div className="space-y-2" data-testid="option-rows">
-    <OptionRow id={`${id}-comment`} title={t("firstComment")} applies={first} none={first.length === 0} noneText={noneText} checked={shared.firstCommentOn} onChecked={(firstCommentOn) => set({ firstCommentOn })}>
-      <Textarea aria-label={t("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20" />
-    </OptionRow>
-    <OptionRow id={`${id}-repost`} title={t("repost")} applies={repost} none={repost.length === 0} noneText={noneText} checked={shared.repostOn} onChecked={(repostOn) => set({ repostOn })}>
+  const unused = unusedSettings(shared, { firstComment: allFirst.length > 0, repost: repost.length > 0, madeWithAi: ai.length > 0, link: link.length > 0,
+    autoDm: type === "post" && connections.some((connection) => supportsAutoDm(connection.platform)) }, autoDm);
+  return <div className="divide-y empty:hidden" data-testid="option-rows">
+    {unused.length > 0 && <p className="py-2 text-sm text-muted-foreground" data-testid="unused-settings">{t("unused", { names: unused.map((key) => t(key)).join(", ") })}</p>}
+    {first.length > 0 && <OptionRow id={`${id}-comment`} title={t("firstComment")} applies={first} checked={shared.firstCommentOn} onChecked={(firstCommentOn) => set({ firstCommentOn })}>
+      <Textarea aria-label={t("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20 resize-none" />
+    </OptionRow>}
+    {repost.length > 0 && <OptionRow id={`${id}-repost`} title={t("repost")} applies={repost} checked={shared.repostOn} onChecked={(repostOn) => set({ repostOn })}>
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="space-y-1 text-sm">{t("everyDays")}<Input type="number" min={7} max={365} value={shared.repostDays} onChange={(event) => set({ repostDays: event.target.value })} className={field} /></label>
         <label className="space-y-1 text-sm">{t("stopRule")}<NativeSelect value={shared.stopKind} onChange={(event) => set({ stopKind: event.target.value as "count" | "date" })} className={field}>
@@ -63,13 +68,13 @@ export function OptionRows({ connections, type, mode, shared, onShared, tiktok, 
           ? <label className="space-y-1 text-sm">{t("copies")}<Input type="number" min={1} max={52} value={shared.stopCopies} onChange={(event) => set({ stopCopies: event.target.value })} className={field} /></label>
           : <label className="space-y-1 text-sm">{t("until")}<Input type="date" value={shared.stopUntil} onChange={(event) => set({ stopUntil: event.target.value })} className={field} /></label>}
       </div>
-    </OptionRow>
-    <OptionRow id={`${id}-ai`} title={t("madeWithAi")} applies={ai} none={ai.length === 0} noneText={noneText} checked={shared.madeWithAi} onChecked={(madeWithAi) => set({ madeWithAi })} />
-    <OptionRow id={`${id}-link`} title={t("link")} applies={link} none={link.length === 0} noneText={noAccount ? t("pickAccount") : t("linkNone")}>
+    </OptionRow>}
+    {ai.length > 0 && <OptionRow id={`${id}-ai`} title={t("madeWithAi")} applies={ai} checked={shared.madeWithAi} onChecked={(madeWithAi) => set({ madeWithAi })} />}
+    {link.length > 0 && <OptionRow id={`${id}-link`} title={t("link")} applies={link}>
       <Input type="url" inputMode="url" aria-label={t("link")} value={shared.linkUrl} onChange={(event) => set({ linkUrl: event.target.value })} className={field} />
-    </OptionRow>
+    </OptionRow>}
     {autoDm && onAutoDm && tenantId && <AutoDmRow id={`${id}-autodm`} tenantId={tenantId} connections={connections} type={type} value={autoDm} onChange={onAutoDm} />}
-    {tiktok && <OptionRow id={`${id}-tiktok`} title={t("tiktok")} applies={["tiktok"]} none={false} noneText="" badge={<StatusBadge tone="warning" label={t("required")} />}>
+    {tiktok && <OptionRow id={`${id}-tiktok`} title={t("tiktok")} applies={["tiktok"]} badge={<StatusBadge tone="warning" label={t("required")} />}>
       <label className="block space-y-1 text-sm">{t("privacy")}
         <NativeSelect value={tiktok.tiktokPrivacy} onChange={(event) => onTiktok({ tiktokPrivacy: event.target.value as DestinationOptions["tiktokPrivacy"] })} className={field}>
           <NativeSelectOption value="">{t("choose")}</NativeSelectOption>
@@ -84,8 +89,9 @@ export function OptionRows({ connections, type, mode, shared, onShared, tiktok, 
 /** "Auto-DM people who comment a keyword": needs a keyword, the reply and the service-only confirmation; the rule is created off and is turned on from Auto-DM once the post is live. */
 export function AutoDmRow({ id, tenantId, connections, type, value, onChange }: { id: string; tenantId: string; connections: readonly ConnectionView[]; type: DraftType; value: ComposerAutoDm; onChange: (next: ComposerAutoDm) => void }) {
   const t = useTranslations("SocialPublish.options"), applies = type === "post" ? connections.filter((connection) => supportsAutoDm(connection.platform)).map((connection) => connection.platform) : [];
-  const none = applies.length === 0, flags = promotionalFlags(value.reply), field = "min-h-11 lg:min-h-9";
-  return <OptionRow id={id} title={t("autoDm")} applies={applies} none={none} noneText={connections.length === 0 ? t("pickAccount") : t("autoDmNone")} checked={value.on} onChecked={(on) => onChange({ ...value, on })}
+  const flags = promotionalFlags(value.reply), field = "min-h-11 lg:min-h-9";
+  if (!applies.length) return null;
+  return <OptionRow id={id} title={t("autoDm")} applies={applies} checked={value.on} onChecked={(on) => onChange({ ...value, on })}
     badge={<StatusBadge tone="neutral" label={t("autoDmOff")} />}>
     <label className="block space-y-1 text-sm">{t("autoDmKeyword")}<Input value={value.keyword} maxLength={80} onChange={(event) => onChange({ ...value, keyword: event.target.value })} className={field} /></label>
     <label className="block space-y-1 text-sm">{t("autoDmReply")}<Textarea value={value.reply} maxLength={1000} onChange={(event) => onChange({ ...value, reply: event.target.value, attested: event.target.value === value.reply ? value.attested : false })} className="min-h-20" /></label>

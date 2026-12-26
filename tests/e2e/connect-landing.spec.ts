@@ -51,9 +51,15 @@ test("landing editor: private draft, shared preview, keyboard ordering, publishi
   const preview = page.getByRole("region", { name: "Preview your page", exact: true });
   await expect(preview.getByRole("heading", { name: "We’re glad you’re here", exact: true })).toBeVisible();
   const previewChoices = preview.getByRole("checkbox"); await expect(previewChoices).toHaveCount(3); for (const choice of await previewChoices.all()) await expect(choice).not.toBeChecked();
-  await previewChoices.first().check(); await expect(preview.getByRole("button", { name: "Save test request", exact: true })).toBeDisabled();
+  // The editor's preview shows what a visitor gets: nothing that is not switched on.
+  await expect(preview).not.toContainText(/available later|off until launch/i);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await preview.getByRole("heading", { name: "We’re glad you’re here", exact: true }).boundingBox())!.height).toBeGreaterThan(20);
+  await expect(preview.getByText("Explore at your own pace.")).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await previewChoices.first().check(); await expect(preview.getByRole("button", { name: "Send my choices", exact: true })).toBeDisabled();
   // Unsaved navigation guard protects app links, browser Back and reload.
-  await page.getByRole("main").getByRole("link", { name: "QR codes and short links", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Back", exact: true }).filter({ visible: true }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible(); await page.getByRole("button", { name: "Keep editing", exact: true }).click();
   await page.goBack({ timeout: 1500 }).catch(() => {}); await expect(page.getByRole("alertdialog")).toBeVisible(); await page.getByRole("button", { name: "Keep editing", exact: true }).click();
   expect(await page.evaluate(() => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(true);
@@ -106,7 +112,9 @@ test("landing editor: private draft, shared preview, keyboard ordering, publishi
     expect((await page.request.post(`${api}/links/${link.id}/actions`, { headers: { origin }, data: { action: "disable" } })).status()).toBe(200);
     for (const path of [`/c/${link.publicCode}`, `/s/${link.shortCode}`]) { await guest.goto(path); await expect(guest.getByRole("heading", { name: "This page isn’t available.", exact: true })).toBeVisible(); }
     // Preview is authenticated, draft-aware and cannot submit.
-    await page.goto(`${root}/${link.id}/preview`); await expect(page.getByRole("heading", { name: "Next private revision", exact: true })).toBeVisible(); await expect(page.getByRole("button", { name: "Save test request", exact: true })).toBeDisabled();
+    await page.goto(`${root}/${link.id}/preview`); await expect(page.getByRole("heading", { name: "Next private revision", exact: true })).toBeVisible();
+    // On a phone too: the visitor's heading is drawn, not only read aloud.
+    await page.setViewportSize({ width: 390, height: 844 }); expect((await page.getByRole("heading", { name: "Next private revision", exact: true }).boundingBox())!.height).toBeGreaterThan(20); await expect(page.getByRole("button", { name: "Send my choices", exact: true })).toBeDisabled();
   } finally { await guestContext.close(); }
   await writeFile(`${evidence}/metrics.json`, JSON.stringify(metrics, null, 2));
 });
@@ -183,7 +191,7 @@ test("landing editor: fallback preserves multi-entry and forward destinations", 
   await page.getByRole("button", { name: "Leave page", exact: true }).click(); await expect(page).toHaveURL(new RegExp(`${campaignList}$`));
   // Create a forward destination, return cleanly to the editor, then edit before Forward.
   await page.goto(editor); await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-  await page.getByRole("main").getByRole("link", { name: "QR codes and short links", exact: true }).click(); await expect(page).toHaveURL(new RegExp(`${root}$`)); await page.goBack();
+  await page.getByRole("main").getByRole("link", { name: "Back", exact: true }).filter({ visible: true }).click(); await expect(page).toHaveURL(new RegExp(`${root}$`)); await page.goBack();
   await expect(page).toHaveURL(new RegExp(`${link.id}/landing$`));
   await page.getByLabel("Welcome heading (optional)", { exact: true }).fill("Forward draft");
   await page.evaluate(() => history.forward()); await expect(page.getByRole("alertdialog")).toBeVisible();

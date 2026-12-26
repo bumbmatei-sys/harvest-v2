@@ -20,7 +20,7 @@ import {
 } from "date-fns";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { gridScrollTop, isMultiDayEvent } from "@/lib/calendar-days";
+import { gridScrollTop, isMultiDayEvent, lastMoment } from "@/lib/calendar-days";
 import { useCurrentTimeIndicator } from "@/hooks/use-current-time-indicator";
 import { useHydrated } from "@/hooks/use-hydrated";
 import type { CalendarEvent } from "@/lib/event-view";
@@ -50,6 +50,10 @@ interface WeekViewProps {
   overlap: { moreLabel: (count: number) => string; moreText: (count: number) => string; title: string; renderRow: (event: CalendarEvent) => React.ReactNode };
   /** Hour (0-23) to show first, just below the sticky day header, by scrolling the nearest scrolling ancestor once the grid is in the page. Omit to leave the scroll alone. */
   openAt?: number;
+  /** "stacked": the day name above its number, today in a filled circle (the planner). */
+  dayHead?: "line" | "stacked";
+  /** Height of one hour in pixels, for blocks that carry more than a line or two. */
+  hourHeight?: number;
 }
 
 /** The nearest ancestor that scrolls vertically (the screen's grid region). */
@@ -72,7 +76,8 @@ interface PositionedEvent {
   group?: CalendarEvent[];
 }
 
-export function WeekView({ currentDate, events, onEventSelect, renderChip, onDropAt, label, overlap, mode = "week", allDay, zoneLabel, openAt }: WeekViewProps) {
+export function WeekView({
+  dayHead = "line", currentDate, events, onEventSelect, renderChip, onDropAt, label, overlap, mode = "week", allDay, zoneLabel, openAt, hourHeight = WeekCellsHeight }: WeekViewProps) {
   // "Today" and the viewer's GMT offset are only known in the browser (the server runs in its own zone): both apply after hydration, so the server
   // render and the first client render are the same.
   const hydrated = useHydrated();
@@ -95,21 +100,9 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
   // Process events for each day to calculate positions
   const processedDayEvents = useMemo(() => {
     const result = days.map((day) => {
-      // Get events for this day that are not all-day events or multi-day events
-      const dayEvents = events.filter((event) => {
-        // Skip all-day events and multi-day events
-        if (event.allDay || isMultiDayEvent(event)) return false;
-
-        const eventStart = new Date(event.start);
-        const eventEnd = new Date(event.end);
-
-        // Check if event is on this day
-        return (
-          isSameDay(day, eventStart) ||
-          isSameDay(day, eventEnd) ||
-          (eventStart < day && eventEnd > day)
-        );
-      });
+      // Timed entries that start on this day. All-day and multi-day ones are elsewhere, so none of these reaches past it: an end at midnight is the
+      // end of this day, not a second entry on the next one.
+      const dayEvents = events.filter((event) => !event.allDay && !isMultiDayEvent(event) && isSameDay(day, new Date(event.start)));
 
       // Sort events by start time and duration
       const sortedEvents = [...dayEvents].sort((a, b) => {
@@ -130,8 +123,6 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
 
       // Calculate positions for each event
       const positionedEvents: PositionedEvent[] = [];
-      const dayStart = startOfDay(day);
-
       // Track columns for overlapping events
       const columns: { event: CalendarEvent; end: Date }[][] = [];
       const spans: { column: number; start: Date; end: Date }[] = [];
@@ -140,17 +131,13 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
         const eventStart = new Date(event.start);
         const eventEnd = new Date(event.end);
 
-        // Adjust start and end times if they're outside this day
-        const adjustedStart = isSameDay(day, eventStart) ? eventStart : dayStart;
-        const adjustedEnd = isSameDay(day, eventEnd) ? eventEnd : addHours(dayStart, 24);
-
-        // Calculate top position and height
-        const startHour = getHours(adjustedStart) + getMinutes(adjustedStart) / 60;
-        const endHour = getHours(adjustedEnd) + getMinutes(adjustedEnd) / 60;
+        // Calculate top position and height. The only end outside this day is the midnight that closes it, which counts as hour 24.
+        const startHour = getHours(eventStart) + getMinutes(eventStart) / 60;
+        const endHour = isSameDay(day, eventEnd) ? getHours(eventEnd) + getMinutes(eventEnd) / 60 : EndHour;
 
         // Adjust the top calculation to account for the new start time
-        const top = (startHour - StartHour) * WeekCellsHeight;
-        const height = (endHour - startHour) * WeekCellsHeight;
+        const top = (startHour - StartHour) * hourHeight;
+        const height = (endHour - startHour) * hourHeight;
 
         // Find a column for this event
         let columnIndex = 0;
@@ -164,7 +151,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
           } else {
             const overlaps = col.some((c) =>
               areIntervalsOverlapping(
-                { start: adjustedStart, end: adjustedEnd },
+                { start: eventStart, end: eventEnd },
                 {
                   start: new Date(c.event.start),
                   end: new Date(c.event.end)
@@ -182,11 +169,11 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
         // Ensure column is initialized before pushing
         const currentColumn = columns[columnIndex] || [];
         columns[columnIndex] = currentColumn;
-        currentColumn.push({ event, end: adjustedEnd });
+        currentColumn.push({ event, end: eventEnd });
 
         // Calculate width and left position based on number of columns
         const width = 1, left = 0;
-        spans.push({ column: columnIndex, start: adjustedStart, end: adjustedEnd });
+        spans.push({ column: columnIndex, start: eventStart, end: eventEnd });
 
         positionedEvents.push({
           event,
@@ -218,7 +205,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
     });
 
     return result;
-  }, [days, events]);
+  }, [days, events, hourHeight]);
 
   const handleEventClick = (event: CalendarEvent, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -239,7 +226,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
   const spanning = allDay ? events.filter((event) => event.allDay || isMultiDayEvent(event)) : [];
 
   return (
-    <div ref={root} data-slot="week-view" aria-label={label} role="group" className="flex h-full flex-col" style={{ "--week-cells-height": `${WeekCellsHeight}px` } as React.CSSProperties}>
+    <div ref={root} data-slot="week-view" aria-label={label} role="group" className="flex h-full flex-col" style={{ "--week-cells-height": `${hourHeight}px` } as React.CSSProperties}>
       <div ref={header} className={cn("bg-card/80 border-border/70 sticky top-0 z-30 grid border-b backdrop-blur-md", cols)}>
         <div className="text-muted-foreground py-2 text-center text-sm">
           <span className="max-[479px]:sr-only">{zoneLabel ?? (hydrated ? format(new Date(), "O") : "")}</span>
@@ -249,10 +236,12 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
             key={day.toString()}
             className="data-today:text-foreground text-muted-foreground py-2 text-center text-sm data-today:font-medium"
             data-today={(hydrated && isToday(day)) || undefined}>
-            <span className="sm:hidden" aria-hidden="true">
+            {dayHead === "stacked" ? <span className="flex flex-col items-center gap-0.5"><span className="text-xs">{format(day, "EEE")}</span>
+              <span className={cn("grid size-8 place-items-center rounded-full text-base font-semibold text-foreground", hydrated && isToday(day) && "bg-primary text-primary-foreground")}>{format(day, "d")}</span></span>
+              : <><span className="sm:hidden" aria-hidden="true">
               {format(day, "E")[0]} {format(day, "d")}
             </span>
-            <span className="max-sm:hidden">{format(day, "EEE dd")}</span>
+            <span className="max-sm:hidden">{format(day, "EEE dd")}</span></>}
           </div>
         ))}
       </div>
@@ -260,7 +249,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
       {allDay && spanning.length > 0 && <div className={cn("border-border/70 grid border-b", cols)} data-testid="all-day-row">
         <div className="text-muted-foreground flex items-center justify-end pe-2 text-xs sm:pe-4">{allDay.label}</div>
         {days.map((day) => <div key={day.toString()} className="border-border/70 flex min-w-0 flex-col gap-1 border-r p-1 last:border-r-0">
-          {spanning.filter((event) => event.start <= endOfDay(day) && event.end >= day).map((event) => <button key={event.id} type="button" onClick={() => onEventSelect(event)}
+          {spanning.filter((event) => event.start <= endOfDay(day) && lastMoment(event) >= day).map((event) => <button key={event.id} type="button" onClick={() => onEventSelect(event)}
             className="bg-card hover:bg-muted/60 focus-visible:ring-ring/50 flex min-h-11 min-w-0 items-center gap-1 overflow-hidden rounded-md border px-1 text-left text-xs outline-none focus-visible:ring-[3px] sm:min-h-6">{allDay.render(event)}</button>)}
         </div>)}
       </div>}

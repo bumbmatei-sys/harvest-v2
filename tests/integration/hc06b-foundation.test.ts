@@ -6,6 +6,9 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
+import { sql } from "drizzle-orm";
+import { callAs } from "../helpers/definer-call";
+import { readInvitationFlow } from "../../src/server/connect-invitations";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 import { createCampaign } from "../../src/server/campaigns";
@@ -19,7 +22,7 @@ import { receiptHash } from "../../src/server/connect-intake-crypto";
 import { identifierRows } from "./crm-identifier-helpers";
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, response: string, token: string;
 beforeAll(async () => {
-  f = await testDatabase();
+  f = await testDatabase({ migrationOwner: false });
   vi.stubEnv("DATABASE_URL", f.appURL);
   vi.stubEnv("NODE_ENV", "test"); vi.stubEnv("HARVEST_CONNECT_INTAKE", "synthetic"); vi.stubEnv("HARVEST_CONNECT_TEST_KEY", "a".repeat(64));
   await f.db.insert(users).values({ id: "hc06b-owner", name: "Owner", email: "hc06b@example.test", emailVerified: true });
@@ -374,4 +377,17 @@ it("lets the surviving email's account keep claiming after an admin merges two c
  const {listSubjectResponses}=await import("../../src/server/connect-subject-rights");
  expect((await listSubjectResponses(f.db,kept.id)).items).toHaveLength(2);
  expect((await listSubjectResponses(f.db,other.id)).items).toHaveLength(1);
+});
+
+it("opens a claim's sealed contact only for a verified person holding the flow and its recipient proof", async () => {
+  // The addressee's account, as it was before the tests above removed it.
+  await f.admin.query("insert into users(id, name, email, email_verified) values ($1, 'Visitor', $2, true) on conflict do nothing", [visitor.id, visitor.email]);
+  const s = await automaticFlow(), info = (await readInvitationFlow(f.db, s.flow))!;
+  const open = async (user: string, recipient: string) => (await callAs<{ envelope: unknown }>(f.db, { user, settings: { "app.connect_intake_mode": "synthetic" } },
+    sql`select public.connect_claim_contact_open(${receiptHash(s.flow)}, ${recipient}) as envelope`))[0].envelope;
+  expect(await open(visitor.id, info.recipientHash)).not.toBeNull();
+  expect(await open(visitor.id, "0".repeat(64))).toBeNull();
+  expect(await open("nobody", info.recipientHash)).toBeNull();
+  await f.admin.query("insert into users(id, name, email, email_verified) values ('unverified-b', 'Unverified', 'unverified-b@example.test', false) on conflict do nothing");
+  expect(await open("unverified-b", info.recipientHash)).toBeNull();
 });

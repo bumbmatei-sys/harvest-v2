@@ -1,15 +1,13 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
-import { getDb } from "../../db/client";
 import { message } from "../../i18n/messages";
-import { getAuth } from "../auth-instance";
 import { churchDirectoryListingEnabled } from "../church-directory";
 import { errorResponse, verifyOrigin } from "../http";
 import { AccessError } from "../permissions";
 import { readBoundedJson } from "../request-json";
 import { withUser } from "../tenancy";
-import { assertFreshSignIn, staffRole } from "./staff";
+import { requireStaff } from "./require-staff";
 
 // Founder decision (1 Dec): Harvest admins verify church directory listings after checking them. Only an active platform staff
 // admin may read the queue or verify; the database functions re-check the role and write a staff audit row. Staff see public
@@ -26,11 +24,18 @@ async function staff<T>(db: Database, user: string, run: (tx: Parameters<Paramet
   try { return await withUser(db, user, run); } catch (error) { if (isNotStaff(error)) throw notFound(); throw error; }
 }
 
+type ChurchFacts = { name: string | null; addresses: string[] };
 export type StaffChurchListing = {
   ministryId: string; name: string; verifiedAt: string | null;
-  locations: Array<{ name: string; city: string; region: string | null; country: string }>;
+  expired: boolean; changed: boolean; suspended: boolean; reason: string | null;
+  method: "website" | "contact" | "manual" | null; evidence: string | null; publicVenues: boolean;
+  locations: Array<{ name: string; address1: string | null; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string }>;
+  /** For a changed listing: what staff approved last and what the church shows now. Public facts only. */
+  approved: ChurchFacts | null; current: ChurchFacts | null;
+  reports: Array<{ kind: string; detail: string; createdAt: string }>;
+  duplicates: Array<{ ministryId: string; name: string }>;
 };
-const states = z.enum(["pending", "verified"]);
+const states = z.enum(["pending", "verified", "reported", "suspended"]);
 
 export async function staffChurchDirectoryQueue(db: Database, user: string, rawState: string | null | undefined, limit = 50) {
   const state = states.safeParse(rawState ?? "pending");
@@ -52,18 +57,30 @@ export async function staffVerifyChurch(db: Database, user: string, tenant: stri
   return { verified: body.data.verified };
 }
 
+const decision = z.union([
+  z.strictObject({ action: z.enum(["reject", "suspend"]), reason: z.string().trim().min(1).max(500) }),
+  z.strictObject({ action: z.literal("dismiss") }),
+]);
+
+export async function staffDecideChurch(db: Database, user: string, tenant: string, raw: unknown) {
+  const body = decision.safeParse(raw), id = z.uuid().safeParse(tenant);
+  if (!body.success || !id.success) throw invalid();
+  const reason = "reason" in body.data ? body.data.reason : null;
+  const done = await staff(db, user, async tx => (await tx.execute<{ r: boolean }>(
+    sql`select public.platform_church_listing_decide(${id.data}::uuid, ${body.data.action}, ${reason}) as r`,
+  )).rows[0].r);
+  if (!done) throw notFound();
+  return { action: body.data.action };
+}
+
 const headers = { "Cache-Control": "private, no-store" };
-/** Staff route wrapper: off with the directory, origin on writes, a session, a sign-in within 15 minutes and the staff admin role; anyone else gets a neutral 404. */
-export async function churchStaffResponse(request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>, now = () => new Date()) {
+/** Staff route wrapper: off with the directory, origin on writes, a session, a passed second check and the staff admin role; anyone else gets a neutral 404. */
+export async function churchStaffResponse(request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>) {
   try {
     if (!churchDirectoryListingEnabled()) throw notFound();
     if (write) verifyOrigin(request);
-    const session = await getAuth().api.getSession({ headers: request.headers });
-    if (!session) throw new AccessError(401, message("Errors.signInToContinue"));
-    const db = getDb();
-    if ((await staffRole(db, session.user.id)) !== "admin") throw notFound();
-    assertFreshSignIn(session.session.createdAt, now());
-    return Response.json(await run(db, session.user.id), { headers });
+    const gate = await requireStaff(request, "publish", { originChecked: true });
+    return Response.json(await gate.run(() => run(gate.db, gate.user)), { headers });
   } catch (error) {
     const response = errorResponse(error);
     Object.entries(headers).forEach(([k, v]) => response.headers.set(k, v));

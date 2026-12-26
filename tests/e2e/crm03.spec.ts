@@ -63,14 +63,15 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
 
   // Fields settings: empty state, then create a select field through the dialog.
   // CRM fields left the sidebar: it is reached from the Settings pop-up (deep link to its CRM section).
-  await page.goto(`${root}/crm/people?settings=modules`);
-  await page.getByRole("dialog", { name: "Settings", exact: true }).getByRole("link", { name: "CRM fields", exact: true }).click();
+  await page.goto(`${root}/crm/people?settings=modules/crm`);
+  await page.getByRole("dialog", { name: "Settings", exact: true }).getByRole("link", { name: "Custom fields", exact: true }).click();
   await expect(page).toHaveURL(`${root}/crm/settings/fields`);
   await expect(page.getByRole("heading", { name: "No custom fields for People" })).toBeVisible();
   await page.getByRole("button", { name: "New field" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Label").fill("Volunteer tier");
-  await expect(dialog.getByLabel("Key")).toHaveValue("volunteer_tier");
+  // The key is made from the label and not asked for.
+  await expect(dialog.getByLabel("Key")).toHaveCount(0);
   await dialog.getByLabel("Type").selectOption("select");
   for (const [index, option] of ["Core", "Occasional", "Lapsed"].entries()) {
     await dialog.getByRole("button", { name: "Add option" }).click();
@@ -79,7 +80,7 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await capture(page, "fields-create-dialog-light");
   await dialog.getByRole("button", { name: "Create field" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("row").filter({ hasText: "Volunteer tier" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Volunteer tier" })).toContainText("volunteer_tier");
   // A text and a number field through the API (same validated endpoint).
   expect((await api(page, "post", `${apiRoot}/crm/fields`, { objectType: "person", label: "Home group", type: "text" })).status).toBe(201);
   expect((await api(page, "post", `${apiRoot}/crm/fields`, { objectType: "person", label: "Years serving", type: "number" })).status).toBe(201);
@@ -95,11 +96,11 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await expect(page.getByRole("heading", { name: "Synthetic Ada Mensah" })).toBeVisible();
   await page.getByLabel("Volunteer tier").selectOption("core");
   await expect(page.getByLabel("Volunteer tier")).toHaveValue("core");
-  await page.getByRole("button", { name: "Edit Home group: Empty" }).click();
+  await page.getByRole("button", { name: "Edit Home group: Add" }).click();
   await page.getByRole("textbox", { name: "Home group" }).fill("Northside");
   await page.getByRole("textbox", { name: "Home group" }).press("Enter");
   await expect(page.getByRole("button", { name: "Edit Home group: Northside" })).toBeVisible();
-  await page.getByRole("button", { name: "Edit Years serving: Empty" }).click();
+  await page.getByRole("button", { name: "Edit Years serving: Add" }).click();
   await page.getByRole("spinbutton", { name: "Years serving" }).fill("7");
   await page.getByRole("spinbutton", { name: "Years serving" }).press("Enter");
   await expect(page.getByRole("button", { name: "Edit Years serving: 7" })).toBeVisible();
@@ -124,7 +125,7 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await page.getByRole("button", { name: /^Filter/ }).click();
   await page.getByRole("option", { name: /Volunteer tier/ }).click();
   await page.getByRole("checkbox", { name: "Core" }).check();
-  await page.getByRole("button", { name: "Apply filter" }).click();
+  await page.getByRole("button", { name: "Show results" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Volunteer tier is any of Core" })).toBeVisible();
   await expect(grid.getByRole("row")).toHaveCount(2);
   await expect(page.getByText("Edited")).toBeVisible();
@@ -215,7 +216,7 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   expect((await api(page, "put", `${apiRoot}/members`, { email: viewerEmail, role: "collaborator", grants: { crm: "view" } })).status).toBe(200);
   // The owner's personal view is private: for the viewer it is simply not available.
   await viewer.goto(`${root}/crm/people?view=${viewId}`);
-  await expect(viewer.getByText("That list is not available, so the default list is shown.")).toBeVisible();
+  await expect(viewer.getByText("That list is not available, so the default list is shown.").filter({ visible: true })).toBeVisible();
   await expect(viewer.getByRole("grid", { name: "People" }).getByRole("row")).toHaveCount(5);
   // Built-in views still apply; viewers can browse but never save.
   await viewer.getByRole("button", { name: /^All people/ }).click();

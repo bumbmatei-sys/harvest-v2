@@ -46,7 +46,7 @@ const appGrants: Record<string, string> = {
   community_live_donation_links: "", community_live_heartbeats: "",
   community_member_invite_links: "", community_member_invite_referrals: "",
   community_memberships: "SIU", community_message_reactions: "S", community_messages: "S", community_moderation_actions: "S",
-  community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
+  community_notifications: "SI", community_post_details: "", community_post_revisions: "S", community_post_saves: "SID", community_posts: "SIU", community_product_links: "SIUD", community_reports: "S", community_takedown_appeals: "S", community_takedowns: "S",
   community_support_threads: "",
   community_warnings: "S", // Points and challenges (C19): no app grants; reached only through the community_points definer.
   community_challenge_members: "", community_challenges: "", community_point_attendance: "", community_point_settings: "",
@@ -66,6 +66,13 @@ const scopedFlagDefiners: Record<string, string | string[]> = {
   community_harvest_hidden: "app.community_takedown",
   // 0190: the Discover member count (5 or more active members) runs per result inside discover_search; it keys on the one community and restores its flag.
   discover_member_count: "app.discover_member_count",
+  // 0268: the kept active member count; a trigger with no application EXECUTE that keys on the one community and restores its flag.
+  community_member_count_sync: "app.community_member_count",
+  // 0334: the yes/no "does the caller manage this ministry's communities" runs inside row policies and other live definers; it answers only for app.user_id and restores its flag.
+  community_live_ministry_manager: "app.tenant_id",
+  // 0366: the archived yes/no and the archive notice run from triggers in the middle of other community definers, whose flags a reset would wipe;
+  // each sets the one tenant flag and restores it.
+  community_is_archived: "app.community_definer_tenant", community_archived_notice: "app.community_definer_tenant",
   // Trigger functions with no application EXECUTE: they scope to NEW.tenant_id and restore the previous value.
   community_chat_grant_revision: "app.community_definer_tenant", community_chat_initialize: "app.community_definer_tenant",
   community_chat_settings_revision: "app.community_definer_tenant",

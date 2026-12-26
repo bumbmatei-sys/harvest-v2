@@ -1,9 +1,10 @@
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { moderationPage } from "../lib/community-lists";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { communityAppeals, communityComments, communityCommentRevisions, communityModerationActions, communityMessages, communityPostRevisions, communityPosts, communityReports, users } from "../db/schema";
-import { appealDecisions, memberActions, moderationLimits, muteDays, reportReasons, reportTargets, validReason, type ReportReason, type ReportTarget } from "../lib/moderation";
+import { communityRank, appealDecisions, memberActions, moderationLimits, muteDays, reportReasons, reportTargets, validReason, type ReportReason, type ReportTarget } from "../lib/moderation";
 import { sanitizeRichText, type RichDoc } from "../lib/rich-text";
 import { message } from "../i18n/messages";
 import { communitySlug } from "./communities";
@@ -113,7 +114,13 @@ export function moderationCount(db: Database, userId: string, slug: string) {
       + (select count(*)::int from community_posts where community_id = ${ctx.id} and held_at is not null and removed_at is null and author_id is distinct from ${userId})
       + (select count(*)::int from community_comments where community_id = ${ctx.id} and held_at is not null and removed_at is null and author_id is distinct from ${userId})
       + (select count(*)::int from community_appeals where community_id = ${ctx.id} and status = 'open') as n`)).rows;
-    return n;
+    if (!communityChatEnabled() || !ctx.chatEnabled) return n;
+    // The page lists held chat messages beside held posts, so they count too.
+    const [{ chat }] = (await tx.execute<{ chat: number }>(sql`select coalesce(jsonb_array_length(public.community_chat_moderation_read(${ctx.slug}, 'held') -> 'items'), 0) as chat`)).rows;
+    // Reported private messages are kept apart by row security; owners and admins, who decide them, have them counted too.
+    if (communityRank(ctx.role) < 2) return n + chat;
+    const [{ dms }] = (await tx.execute<{ dms: number }>(sql`select coalesce(jsonb_array_length(public.community_dm_reports(${ctx.slug}) -> 'items'), 0) as dms`)).rows;
+    return n + chat + dms;
   });
 }
 
@@ -135,11 +142,11 @@ export async function decideHeld(db: Database, userId: string, slug: string, raw
 }
 
 export type ModerationMember = { userId: string; name: string; role: string; status: "active" | "banned"; joinedAt: string | null; mutedUntil: string | null; warnings: number };
-export function moderationMembers(db: Database, userId: string, slug: string) {
+export function moderationMembers(db: Database, userId: string, slug: string, query = "") {
   return withUser(db, userId, async (tx) => {
     const ctx = await hostContext(tx, userId, slug);
-    const members = (await tx.execute<{ v: ModerationMember }>(sql`select public.community_moderation_members(${ctx.slug}) as v`)).rows.map((r) => r.v);
-    return { context: ctx, members };
+    const rows = (await tx.execute<{ v: ModerationMember }>(sql`select public.community_moderation_members_page(${ctx.slug}, ${query}, ${moderationPage + 1}) as v`)).rows.map((r) => r.v);
+    return { context: ctx, members: rows.slice(0, moderationPage), more: rows.length > moderationPage };
   });
 }
 

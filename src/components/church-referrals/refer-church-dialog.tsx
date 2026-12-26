@@ -7,7 +7,7 @@ import { Check } from "lucide-react";
 
 import { useRequest } from "@/hooks/use-request";
 import {
-  consentFields, fillWording, referralPayload, utcToday,
+  consentFields, fillWording, referralPayload,
   type ContactKind, type ReferralDestination, type ReferralInvite, type ReferralStatus,
 } from "@/lib/church-referral-ui";
 import { phoneFormDialog } from "@/lib/phone-form";
@@ -25,6 +25,10 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useMinistryToday } from "@/components/crm/ministry-time-zone";
+import { searchIncludes } from "@/lib/search-fold";
+
+import { firstCharacter } from "@/lib/initials";
 
 type Step = "church" | "details" | "consent" | "done";
 type Destinations = { items: ReferralDestination[] } | "unavailable" | "error" | null;
@@ -39,12 +43,13 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
   tenantId: string; open: boolean; onOpenChange: (open: boolean) => void; onSent?: (sent: ReferralStatus) => void;
 }) {
   const t = useTranslations("ChurchReferrals.refer"), request = useRequest();
+  const today = useMinistryToday();
   const [step, setStep] = React.useState<Step>("church");
   const [destinations, setDestinations] = React.useState<Destinations>(null);
   const [selected, setSelected] = React.useState<ReferralDestination | null>(null);
   const [invite, setInvite] = React.useState<ReferralInvite | null>(null);
   const [form, setForm] = React.useState({ firstName: "", kind: "email" as ContactKind, contact: "", note: "" });
-  const [agreed, setAgreed] = React.useState(false), [adult, setAdult] = React.useState(false), [date, setDate] = React.useState(utcToday());
+  const [agreed, setAgreed] = React.useState(false), [adult, setAdult] = React.useState(false), [date, setDate] = React.useState(today);
   const [busy, setBusy] = React.useState(false), [error, setError] = React.useState<string | null>(null);
   const [sent, setSent] = React.useState<Sent | null>(null);
 
@@ -63,7 +68,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
 
   function reset() {
     setStep("church"); setDestinations(null); setSelected(null); setInvite(null); setSent(null); setError(null);
-    setForm({ firstName: "", kind: "email", contact: "", note: "" }); setAgreed(false); setAdult(false); setDate(utcToday());
+    setForm({ firstName: "", kind: "email", contact: "", note: "" }); setAgreed(false); setAdult(false); setDate(today);
   }
   function change(next: boolean) {
     if (busy) return;
@@ -101,7 +106,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
 
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogContent className={cn("sm:max-w-md max-lg:overflow-y-auto", phoneFormDialog)} data-phone-form="" data-refer-church-dialog="" data-step={step}>
+      <DialogContent data-discard-guard="" className={cn("sm:max-w-md max-lg:overflow-y-auto", phoneFormDialog)} data-phone-form="" data-refer-church-dialog="" data-step={step}>
         <DialogHeader>
           <DialogTitle>{titles[step]}</DialogTitle>
           <DialogDescription className={cn(step !== "church" && step !== "done" && "sr-only")}>
@@ -109,7 +114,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
           </DialogDescription>
         </DialogHeader>
 
-        {step === "church" && <Command shouldFilter className="-mx-2 w-auto">
+        {step === "church" && <Command shouldFilter filter={(value, search) => searchIncludes(value, search) ? 1 : 0} className="-mx-2 w-auto">
           <CommandInput placeholder={t("search")} aria-label={t("search")} className="max-lg:min-h-11" />
           <CommandList className="max-lg:max-h-none">
             {destinations === null ? <div className="flex justify-center py-6" aria-busy="true"><Spinner /></div>
@@ -122,7 +127,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
                         const chosen = selected?.tenantId === church.tenantId;
                         return <CommandItem key={church.tenantId} value={church.name} data-checked={chosen} aria-checked={chosen} disabled={busy}
                           className="min-h-11 lg:min-h-9" data-referral-church={church.name} onSelect={() => setSelected(chosen ? null : church)}>
-                          <Avatar aria-hidden="true"><AvatarFallback>{church.name[0]}</AvatarFallback></Avatar>
+                          <Avatar aria-hidden="true"><AvatarFallback>{firstCharacter(church.name)}</AvatarFallback></Avatar>
                           <div className="flex min-w-0 flex-1 flex-col"><span className="font-medium break-words">{church.name}</span></div>
                           <Check aria-hidden="true" className={cn("size-4 text-foreground", !chosen && "invisible")} />
                         </CommandItem>;
@@ -169,7 +174,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
               <Checkbox id="referral-adult" className="relative max-lg:after:absolute max-lg:after:-inset-3.5" checked={adult} onCheckedChange={(value) => setAdult(value === true)} />
               <FieldLabel htmlFor="referral-adult" className="font-normal">{t("age16")}</FieldLabel></Field>
             <Field><FieldLabel htmlFor="referral-date">{t("consentDate")}</FieldLabel>
-              <Input id="referral-date" type="date" value={date} max={utcToday()} className="max-lg:min-h-11" onChange={(event) => setDate(event.target.value)} /></Field>
+              <Input id="referral-date" type="date" value={date} max={today} className="max-lg:min-h-11" onChange={(event) => setDate(event.target.value)} /></Field>
           </FieldGroup>
         </div>}
 
@@ -194,7 +199,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
           </>}
           {step === "consent" && <>
             <Button type="button" variant="outline" className="max-lg:min-h-11" disabled={busy} onClick={() => setStep("details")}>{t("back")}</Button>
-            <Button type="button" className="max-lg:min-h-11" disabled={!agreed || !adult || !date || date > utcToday() || busy} onClick={() => void send()}>{busy && <Spinner />}{t("send")}</Button>
+            <Button type="button" className="max-lg:min-h-11" disabled={!agreed || !adult || !date || date > today || busy} onClick={() => void send()}>{busy && <Spinner />}{t("send")}</Button>
           </>}
           {step === "done" && <Button type="button" className="max-lg:min-h-11 sm:ms-auto" onClick={() => change(false)}>{t("close")}</Button>}
         </DialogFooter>

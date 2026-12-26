@@ -3,8 +3,12 @@ name: CI
 # main CI: it runs on every PR and on main, and can be started by hand (Actions → CI → Run workflow).
 # No job deploys or sends real messages. The Neon check runs only from main (see the neon job).
 # It is the only CI: CircleCI was removed on 25 Nov 2026.
+# A draft pull request into any branch other than main runs only the quick checks (lint, typecheck, unit tests, build). Marking it ready for review
+# starts the full suite on that head. Pull requests into main always run everything, because GitHub counts a skipped required check as passed.
+# GitHub doesn't enforce the full suite on ui-rework: the person who merges confirms that all 17 jobs of the newest run succeeded, none skipped.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -35,6 +39,9 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   NEXT_TELEMETRY_DISABLED: '1'
+  # The type check needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05; out of memory on #856).
+  # Every `npm run build` here sets its own limit (6 GB on GitHub) over this one and leaves the type check to the typecheck job (scripts/next-build.mjs).
+  NODE_OPTIONS: --max-old-space-size=6144
 jobs:
   quality:
     name: ${{ matrix.check }}
@@ -53,11 +60,22 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run ${{ matrix.check }}
+        env:
+          # The type check needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05).
+          NODE_OPTIONS: --max-old-space-size=6144
+      # A calendar day must read the same east and west of Greenwich; the runners are on UTC, which hides a shift.
+      - run: npm run test:zones
+        if: ${{ matrix.check == 'test' }}
 
+  # Two halves of the database suite, side by side, each with its own Postgres: in one job it outgrew its time limit. Nothing is left out.
   database:
-    name: migrations and RLS
-    if: ${{ inputs.pr_number == '' }}
-    timeout-minutes: 35
+    name: migrations and RLS ${{ matrix.shard }}/2
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
+    timeout-minutes: 50
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -79,22 +97,47 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: New migrations rise above the base branch
+        if: github.event_name == 'pull_request' && matrix.shard == 1
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE_REF"
+          npx tsx scripts/check-journal-order.ts FETCH_HEAD
       - name: Apply and replay migrations
         run: |
           npm run db:migrate
           npm run db:migrate
-      - run: npm run test:rls
+      - run: npm run test:rls -- --shard=${{ matrix.shard }}/2
+      # U01-01: the access and privacy rehearsal, on a fresh database of the same server (under a minute).
+      - run: npx vitest run --project rehearsal
+        if: matrix.shard == 1
+
+  # One name for both halves, which is the check main's rules require. It runs even when a half fails or is cancelled, and passes only if both passed.
+  database_result:
+    name: migrations and RLS
+    needs: database
+    if: ${{ always() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Both halves passed
+        env:
+          RESULT: ${{ needs.database.result }}
+        run: test "$RESULT" = success
 
   browser_earlier_menu:
     # Production still runs the earlier menus until the founder enables HARVEST_UNIFIED_NAV there, so the specs that describe them run with the switch off:
-    # the three-mode switcher, the earlier desktop sidebar, the earlier phone menu (tabs and page pills) and the flag-off parity tests (phone and desktop).
+    # the three-mode switcher, the earlier desktop sidebar and the flag-off desktop parity tests. The earlier phone menu is retired on ui-rework (R1): phones always get the new dock.
     name: browser earlier menus (HARVEST_UNIFIED_NAV=disabled)
-    if: ${{ inputs.pr_number == '' }}
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 60
     runs-on: ubuntu-latest
     env:
       E2E_SERVER: production
       HARVEST_UNIFIED_NAV: disabled
+      # The earlier Ministry page editor stays where "Your page" is off; its spec runs here.
+      HARVEST_LINK_IN_BIO: disabled
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -103,21 +146,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
-      - run: npx playwright test --trace off --reporter=list tests/e2e/shell-slice2.spec.ts tests/e2e/sidebar-declutter.spec.ts tests/e2e/unified-nav-desktop.spec.ts tests/e2e/unified-nav-phone.spec.ts tests/e2e/phone-home-overview.spec.ts tests/e2e/phone-menu.spec.ts tests/e2e/m4-people-phone.spec.ts tests/e2e/phone-home-activity.spec.ts tests/e2e/phone-home-overview.spec.ts tests/e2e/phone-create-menu.spec.ts tests/e2e/phone-gaps.spec.ts tests/e2e/office-phone.spec.ts tests/e2e/m8-store-phone.spec.ts tests/e2e/m7b-publish-phone.spec.ts tests/e2e/m7b-website-phone.spec.ts tests/e2e/m22-store-start-phone.spec.ts tests/e2e/fa1-free-nav-phone.spec.ts
+      - run: npx playwright test --trace off --reporter=list tests/e2e/shell-slice2.spec.ts tests/e2e/sidebar-declutter.spec.ts tests/e2e/unified-nav-desktop.spec.ts tests/e2e/ministry-page.spec.ts
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
 
   browser:
     # Each shard gets its own optimized build, disposable Postgres and fake storage. `audit` runs the Phase 0 page audit (tag @phase0-audit,
-    # 244 short cases) on its own: Playwright shards by test count in contiguous blocks, so inside the six shards it would crowd the other specs together.
-    name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/6', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
-    if: ${{ inputs.pr_number == '' }}
+    # 244 short cases) on its own: Playwright shards by test count in contiguous blocks, so inside the eight shards it would crowd the other specs together.
+    name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/8', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 45
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, audit]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, audit]
         repetition: ${{ fromJSON(inputs.browser_repetitions == '3' && '[1,2,3]' || '[1]') }}
     env:
       E2E_SERVER: ${{ inputs.browser_mode == 'baseline' && 'development' || 'production' }}
@@ -133,7 +176,7 @@ jobs:
       - run: npm ci
       # The apt step behind --with-deps sometimes fails on a busy mirror (exit 100); try once more before failing the job.
       - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
-      - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json ${{ matrix.shard == 'audit' && '--grep @phase0-audit' || format('--grep-invert @phase0-audit --shard={0}/6', matrix.shard) }}
+      - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json ${{ matrix.shard == 'audit' && '--grep @phase0-audit' || format('--grep-invert @phase0-audit --shard={0}/8', matrix.shard) }}
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
       - name: Publish browser counts and failing specs
@@ -191,7 +234,7 @@ jobs:
 
   pwa:
     name: build and PWA
-    if: ${{ inputs.pr_number == '' }}
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -210,7 +253,7 @@ jobs:
     # Cloudflare refuses a Worker version whose startup exceeds its CPU limit (error 10021), which only shows at deploy.
     # Builds the Worker as the deploy workflows do (no Cloudflare credentials) and profiles its startup locally.
     name: Worker startup
-    if: ${{ inputs.pr_number == '' }}
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:

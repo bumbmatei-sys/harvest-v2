@@ -6,7 +6,7 @@ import { pageSession } from "@/server/page-session";
 import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
-import { getCatalogDraft, getCatalogProgress } from "@/server/free-catalog";
+import { getCatalogDraft, getCatalogProgress, wasEverPublished } from "@/server/free-catalog";
 import { activeMemberCounts, listCommunities } from "@/server/communities";
 import { listFiles } from "@/server/files/service";
 import { AccessError, can } from "@/server/permissions";
@@ -22,7 +22,7 @@ type SalesData = { landing: SalesLanding; reviews: SalesReview[]; images: { id: 
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslations("Catalog"))("productsTitle") }; }
 
-export default async function CatalogItemPage({ params }: { params: Promise<{ tenantId: string; itemId: string }> }) {
+export default async function CatalogItemPage({ params, searchParams }: { params: Promise<{ tenantId: string; itemId: string }>; searchParams: Promise<{ community?: string | string[] }> }) {
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession(), { tenantId, itemId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
@@ -43,7 +43,9 @@ export default async function CatalogItemPage({ params }: { params: Promise<{ te
   // The Sales page step: the landing as saved, its reviews (hidden ones too) and the ready images the photo can use. Owners and admins only.
   const [landing, images] = writable ? await Promise.all([getLanding(db, session.user.id, tenantId, itemId).catch(denied), listLandingImages(db, session.user.id, tenantId).catch(denied)]) : [null, null];
   const sales = landing ? JSON.parse(JSON.stringify({ landing: landing.landing, reviews: landing.reviews, images: images ?? [] })) as SalesData : null;
-  return <CatalogEditor progress={progress} memberCounts={memberCounts} shareLink={catalogLink(item.kind, item.slug)} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
+  const everPublished = writable && item.kind === "course" ? await wasEverPublished(db, session.user.id, tenantId, itemId).catch(denied) : false;
+  const { community } = await searchParams;
+  return <CatalogEditor fromCommunity={typeof community === "string" ? community : undefined} everPublished={everPublished ?? true} progress={progress} memberCounts={memberCounts} shareLink={catalogLink(item.kind, item.slug)} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
     initial={JSON.parse(JSON.stringify(item)) as CatalogItem} communities={(communities ?? []).map(({ id, name }) => ({ id, name }))}
     files={JSON.parse(JSON.stringify(files ?? [])) as CatalogFile[]} sales={sales} />;
 }

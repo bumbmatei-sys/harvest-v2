@@ -38,9 +38,10 @@ test("illustration preview: every picture at every size, two widths, Day and Nig
       await page.setViewportSize({ width, height: 900 });
       await settleForAxe(page);
       // Colours resolve from the theme's tokens, never fall back to the default black.
-      const paint = await pic(page, "emptyList").first().evaluate((svg) => getComputedStyle(svg.querySelector("g")!).stroke);
-      expect(paint).not.toBe("none");
-      expect(paint).not.toBe("rgb(0, 0, 0)");
+      // Every coloured shape gets its colour from a theme token: a token that is missing would fall back to black.
+      const paints = await pic(page, "emptyList").first().evaluate((svg) => [...svg.querySelectorAll("rect[fill], circle[fill], path[fill]")].filter((shape) => shape.getAttribute("fill") !== "none").map((shape) => getComputedStyle(shape).fill));
+      expect(paints.length).toBeGreaterThan(3);
+      for (const paint of paints) { expect(paint).not.toBe("none"); expect(paint).not.toBe("rgb(0, 0, 0)"); }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       await page.screenshot({ path: `${shots}/preview-${brand}-${mode}-${width}.png`, fullPage: true, animations: "disabled" });

@@ -63,13 +63,13 @@ test("community phone screens, stage 1: list, header, bar, Overview, About and s
     await person(ruth, "Ruth Lane");
     expect((await ruth.request.post(`/api/communities/${slug}/join`, { headers, data: { rulesVersion: 0, adult: true } })).ok()).toBe(true);
 
-    // The communities list: heading, subtitle, "Your communities" and a row with the logo tile, the name and the counts.
+    // The communities list (navigation reference): the header says Connect (Communities is its second view), plain rows; a small member count is not shown.
     await ruth.goto("/account/communities");
-    await expect(ruth.getByRole("heading", { level: 2, name: "Communities", exact: true })).toBeVisible();
-    await expect(ruth.getByText("Your spaces to connect and grow.")).toBeVisible();
+    await expect(ruth.locator("[data-free-phone-header] [data-phone-destination]")).toHaveText("Connect");
     const row = ruth.locator("[data-joined-cards] a").first();
     await expect(row).toContainText("Harvest Community");
-    await expect(row).toContainText("2 members · 1 product");
+    await expect(row).toContainText(/Community|Private community/);
+    await expect(row).not.toContainText("2 members");
     await row.click();
     await ruth.waitForURL(`**/communities/${slug}/home`);
 
@@ -124,7 +124,7 @@ test("community phone screens, stage 1: list, header, bar, Overview, About and s
     await ruth.getByRole("button", { name: /^Activity/ }).click();
     const activity = ruth.getByRole("dialog", { name: "Activity" });
     await expect(activity).toBeVisible();
-    await expect(activity.getByText("You are all caught up.")).toBeVisible();
+    await expect(activity.getByText("You are all caught up")).toBeVisible();
     await audit(ruth, "activity-sheet");
     await ruth.keyboard.press("Escape");
     await header.getByRole("button", { name: "Search", exact: true }).click();

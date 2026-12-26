@@ -1,9 +1,10 @@
 /** Derived from Shadcn UI Kit item dashboard-dropdown2 (premium), registry retrieved 2026-12-04, approved 2026-12-03 (Harvest Mobile M3). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { churchListingHref } from "@/lib/church-listing-href";
 import * as React from "react";
 import Link from "next/link";
-import { AlarmClock, CheckCheck, ChevronRight, Clock, ListChecks, type LucideIcon } from "lucide-react";
+import { AlarmClock, CheckCheck, ChevronRight, Clock, ListChecks, type LucideIcon, Church } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ const icons = { task_assigned: ListChecks, task_due: Clock, task_overdue: AlarmC
  * The member's latest notifications on the phone Home: the kit's notification rows (icon, title, time and type, unread dot) in the prototype's
  * card, and "Mark all as read" under them. Reads and marks through the existing notification endpoint (the shell bell's), so both stay in step.
  */
-export function HomeNotifications({ tenantId, initial, sheets }: { tenantId: string; initial: { items: OverviewNotification[]; unread: number }; /** The unified phone: a tap opens a sheet (Open, Mark as read). */ sheets?: boolean }) {
+export function HomeNotifications({ tenantId, initial, sheets, listing }: { tenantId: string; initial: { items: OverviewNotification[]; unread: number }; /** The church listing waiting for its owner, first in the list. */ listing?: { hidden: boolean; since: string }; /** The unified phone: a tap opens a sheet (Open, Mark as read). */ sheets?: boolean }) {
   const t = useTranslations("MinistryHome");
   const request = useRequest();
   const [items, setItems] = React.useState(initial.items);
@@ -37,14 +38,17 @@ export function HomeNotifications({ tenantId, initial, sheets }: { tenantId: str
 
   return (
     <Card data-home-notifications className="gap-0 overflow-hidden rounded-2xl py-0 [[data-unified-phone]_&]:max-lg:rounded-[17px]">
+      {listing && <ul className={cn(items.length > 0 && "border-b")} data-home-listing={listing.hidden ? "hidden" : "due"}>
+        <NoticeRow href={churchListingHref(`/workspaces/${tenantId}`)} icon={Church} title={t(listing.hidden ? "listing.hidden" : "listing.due")} type={t("listing.type")} createdAt={listing.since} unread={false} />
+      </ul>}
       <NotificationRows tenantId={tenantId} items={items} sheets={sheets} />
       {error && <p role="alert" className="text-destructive border-t px-3.5 py-2 text-xs">{error}</p>}
-      <div className={cn("flex justify-end px-1.5 [[data-unified-phone]_&]:max-lg:hidden", items.length > 0 && "border-t")}>
+      {!(listing && unread === 0) && <div className={cn("flex justify-end px-1.5 [[data-unified-phone]_&]:max-lg:hidden", items.length > 0 && "border-t")}>
         <Button variant="ghost" onClick={() => void markAllRead()} disabled={unread === 0 || busy} className="text-muted-foreground text-xs font-normal">
           {unread > 0 && <CheckCheck aria-hidden="true" />}
           {unread > 0 ? t("markAllRead") : t("allCaughtUp")}
         </Button>
-      </div>
+      </div>}
     </Card>
   );
 }
@@ -60,7 +64,7 @@ export function NotificationRows({ tenantId, items, onOpen, sheets }: { tenantId
     <ul className="divide-y" data-notification-rows="">
       {items.map((item) => (
         <NoticeRow key={item.id} href={item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href} onOpen={onOpen} tile={item.kind === "task_assigned" ? "violet" : "sand"} actions={sheets ? noticeActions(tenantId, item, item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href, t("open"), t("markRead")) : undefined} icon={icons[item.kind] ?? ListChecks}
-          title={item.taskTitle} type={t(`notice.${item.kind}`, { actor: item.actorName ?? t("someone") })} createdAt={item.createdAt} unread={item.unread} />
+          title={item.taskTitle} type={t(`notice.${item.automatic ? "task_made" : item.kind}`, { actor: item.actorName ?? t("someone") })} createdAt={item.createdAt} unread={item.unread} />
       ))}
     </ul>
   );
@@ -91,7 +95,7 @@ export function NoticeRow({ href, icon: Icon, title, type, createdAt, unread, on
             <span className="truncate">{type}</span>
             <span aria-hidden className="bg-border size-1 shrink-0 rounded-full" />
             {/* Server and browser clocks can read a second apart ("14 seconds ago"): the relative time may differ between the two renders. */}
-            <span className="shrink-0" suppressHydrationWarning>{format.relativeTime(new Date(createdAt), now)}</span>
+            <span className="shrink-0" suppressHydrationWarning>{now.getTime() - Date.parse(createdAt) < 60_000 ? t("justNow") : format.relativeTime(new Date(createdAt), now)}</span>
           </div>
         </div>
         {unread && <span data-unread-dot className={cn("bg-accent-sage size-[5px] shrink-0 rounded-full", actions && "max-lg:hidden")}><span className="sr-only">{t("unread")}</span></span>}

@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { expect as base, test, type Page } from "./helpers/test";
+import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { addMember } from "./helpers/follow-up";
 import { settleForAxe } from "./helpers/settle";
@@ -23,6 +23,18 @@ const axe = async (page: Page) => {
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
   await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+}
+
+/** Create on a computer is the centred window (24 Dec 2026): in the middle of the screen and wholly on it. */
+async function centred(page: Page, dialog: Locator) {
+  await expect(async () => {
+    const box = (await dialog.boundingBox())!, view = page.viewportSize()!;
+    expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThanOrEqual(1);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+  }).toPass();
 }
 
 test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon rail and role filtering", async ({ page, browser }) => {
@@ -81,9 +93,9 @@ test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon
   const sheet = page.getByRole("dialog", { name: "Create" });
   await expect(sheet).toBeVisible();
   await expect(sheet.locator("[data-create-group]").first()).toHaveAttribute("data-create-group", "people");
-  await expect(sheet.getByRole("link", { name: "Campaign", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
+  await expect(sheet.getByRole("link", { name: "Project", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
   await expect(sheet.getByRole("searchbox", { name: "Search what to create" })).toBeVisible();
-  expect((await sheet.boundingBox())!.x).toBeLessThanOrEqual(1);
+  await centred(page, sheet);
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
     await axe(page);
@@ -101,7 +113,7 @@ test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon
   await expect(nav(page).getByRole("link", { name: "Communities", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(nav(page).getByRole("button", { name: "Office", exact: true })).toHaveCount(0);
 
-  // Collapsed icon rail: Create, the top rows and one icon per section, each named by a tooltip; a section opens its pages in a flyout.
+  // Collapsed icon rail: Create, the top rows and one icon per section, each with its name under it; a section opens its pages in a flyout.
   await page.goto(`${root}/crm/people`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
@@ -109,11 +121,13 @@ test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon
   const rail = nav(page);
   await expect(rail.locator('[data-sidebar="menu-sub"]')).toHaveCount(0);
   for (const name of ["Create", "People", "Office"]) {
-    const box = (await rail.getByRole("button", { name, exact: true }).boundingBox())!;
-    expect(box.width, name).toBeLessThanOrEqual(40);
+    // A 40px round button with its name under it, and no tooltip that would say the name twice (founder, 22 Dec 2026).
+    const entry = rail.getByRole("button", { name, exact: true });
+    await expect(entry).toContainText(name);
+    expect((await entry.locator("span").first().boundingBox())!.width, name).toBe(40);
   }
   await rail.getByRole("button", { name: "Office", exact: true }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Office");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await rail.getByRole("button", { name: "People", exact: true }).click();
   const flyout = page.getByRole("menu");
   await expect(flyout.getByRole("menuitem", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
@@ -176,21 +190,22 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const menu = nav(page);
 
-  // Create first, then Ministries and the destinations (Home, Communities and the work sections are inside them), with the Discover shortcut below them as in the founder's mockup.
+  // Create first, then the destinations (Home, Communities and the work sections are inside them), with the Discover shortcut below them as in the founder's mockup.
   const create = menu.getByRole("button", { name: "Create", exact: true });
   await expect(create).toBeVisible();
   const top = menu.locator("[data-sidebar-top] a");
   await expect(top).toHaveText(["Discover"]);
   await expect(top.first()).toHaveAttribute("href", `${root}/discover`);
   const order = await menu.locator("[data-sidebar-create], [data-sidebar-top] a, [data-mode-entries] > :is(div, ul) a[data-nav-destination-link], [data-mode-entries] a[href='/']").evaluateAll((nodes) => nodes.map((node) => node.textContent?.trim()));
-  expect(order).toEqual(["Create", "Ministries", "Home", "Connect", "Inbox", "Publish", "Manage", "Discover"]);
+  expect(order).toEqual(["Create", "Home", "Connect", "Inbox", "Publish", "Manage", "Discover"]);
 
   // Destination headers carry the only icons; the sections under the open one have none, only a dot on the line, the open section's dot filled.
   const destinations = menu.locator("[data-nav-destination]");
   await expect(destinations).toHaveCount(5);
-  for (const destination of await destinations.all()) await expect(destination.locator(":scope > a > svg.lucide")).toHaveCount(1);
+  for (const destination of await destinations.all()) await expect(destination.locator(":scope > a > svg")).toHaveCount(1);
   const pages = menu.locator('[data-sidebar="menu-sub-button"]');
-  expect(await pages.count()).toBe(4);
+  // People, Projects, Services, Communities, Connections.
+  expect(await pages.count()).toBe(5);
   await expect(pages.locator("svg")).toHaveCount(0);
   await expect(menu.locator('[data-sidebar="menu-sub"]').first()).toHaveCSS("border-left-width", "1px");
   const people = menu.getByRole("link", { name: "People", exact: true });
@@ -216,9 +231,9 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   const sheet = page.getByRole("dialog", { name: "Create" });
   await expect(sheet).toBeVisible();
   await expect(sheet.locator("[data-create-group]").first()).toHaveAttribute("data-create-group", "people");
-  await expect(sheet.getByRole("link", { name: "Campaign", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
+  await expect(sheet.getByRole("link", { name: "Project", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
   await expect(sheet.getByRole("searchbox", { name: "Search what to create" })).toBeVisible();
-  expect((await sheet.boundingBox())!.x).toBeLessThanOrEqual(1);
+  await centred(page, sheet);
   await sheet.getByRole("link", { name: "Form", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/forms/new$`));
   await expect(page.getByRole("dialog", { name: "Create" })).toHaveCount(0);
@@ -230,7 +245,7 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   await expect(nav(page).getByRole("link", { name: "Communities", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(nav(page).getByRole("link", { name: "Imports", exact: true })).toHaveCount(0);
 
-  // Collapsed icon rail: Create and one icon per destination, each named by a tooltip; a destination opens its sections in a flyout.
+  // Collapsed icon rail: Create and one icon per destination, each with its name under it; a destination opens its sections in a flyout.
   await page.goto(`${root}/crm/people`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
@@ -238,11 +253,13 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   const rail = nav(page);
   await expect(rail.locator('[data-sidebar="menu-sub"]')).toHaveCount(0);
   for (const name of ["Create", "Connect", "Manage"]) {
-    const box = (await rail.getByRole("button", { name, exact: true }).boundingBox())!;
-    expect(box.width, name).toBeLessThanOrEqual(40);
+    // A 40px round button with its name under it, and no tooltip that would say the name twice (founder, 22 Dec 2026).
+    const entry = rail.getByRole("button", { name, exact: true });
+    await expect(entry).toContainText(name);
+    expect((await entry.locator("span").first().boundingBox())!.width, name).toBe(40);
   }
   await rail.getByRole("button", { name: "Manage", exact: true }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Manage");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await rail.getByRole("button", { name: "Connect", exact: true }).click();
   const flyout = page.getByRole("menu");
   await expect(flyout.getByRole("menuitem", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");

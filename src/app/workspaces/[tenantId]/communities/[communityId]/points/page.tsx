@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { listLimit } from "@/lib/community-lists";
 import { getTranslations } from "next-intl/server";
 import { Settings2, Trophy } from "lucide-react";
 import { z } from "zod";
@@ -40,10 +41,10 @@ export default async function CommunityPointsPage({ params, searchParams }: { pa
   const report = await readCommunityPoints(db, me, tenantId, communityId, period).catch(denied);
   if (!report) return <AccessState />;
   const t = await getTranslations("CommunityPoints"), target = { tenantId, communityId }, base = communityPointsHref(tenantId, communityId);
-  // Wide screens: the title row with the settings button. Phones: the title stays for screen readers only (out of the layout, so the content starts
-  // right under the top bar) and the settings button is a round 44px button at the top right of the bar, beside the shell's back button.
+  // Wide screens: the title row with the settings button. Phones: the title is in the top bar beside Back, and the settings button is a round 44px
+  // button at its end.
   const heading = <div className="flex flex-wrap items-end justify-between gap-3 max-lg:sr-only">
-    <div className="min-w-0"><h1 data-phone-untitled className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="text-muted-foreground hidden text-sm lg:block">{community.name}</p></div>
+    <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="text-muted-foreground hidden text-sm lg:block">{community.name}</p></div>
     {report.settings.enabled && tab === "leaderboard" && <PointsSettingsDialog target={target} settings={report.settings} trigger={<Button variant="outline" className="max-lg:hidden"><Settings2 aria-hidden="true" />{t("host.settings")}</Button>} />}
   </div>;
   const bar = report.settings.enabled && <ShellHeaderPortal><div className="ms-auto lg:hidden">
@@ -51,13 +52,13 @@ export default async function CommunityPointsPage({ params, searchParams }: { pa
   </div></ShellHeaderPortal>;
   if (!report.settings.enabled) return <div className="min-w-0 space-y-6">
     {heading}
-    <EmptyState icon={Trophy} title={t("off")} action={<PointsSettingsDialog target={target} settings={report.settings} trigger={<Button className="min-h-11">{t("turnOn")}</Button>} />} />
+    <EmptyState illustration="emptyPoints" icon={Trophy} title={t("off")} action={<PointsSettingsDialog target={target} settings={report.settings} trigger={<Button className="min-h-11">{t("turnOn")}</Button>} />} />
   </div>;
 
   const [days, members] = await Promise.all([
     readActivityDays(db, me, tenantId, communityId, { scope: "community" }).catch(denied),
     // Names under the member-side visibility rules, so a moderator without manage rights sees names too.
-    memberDirectory(db, me, community.slug).catch(denied),
+    memberDirectory(db, me, community.slug, { limit: listLimit }).catch(denied),
   ]);
   const names = new Map((members?.members ?? []).map((member) => [member.userId, member.name]));
   const entries = report.leaderboard.map((row) => ({ ...row, name: names.get(row.userId) ?? "", self: row.userId === me, href: `/communities/${community.slug}/members/${encodeURIComponent(row.userId)}` }));

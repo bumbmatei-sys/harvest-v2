@@ -1,4 +1,5 @@
 import { isSameMonth } from "date-fns";
+import type { SeriesFrequency } from "./event-series";
 
 /** Event as the Events API returns it (see src/server/events.ts). Times are instants; `timeZone` is where the event happens. */
 export type EventState = "going" | "maybe" | "not_going" | "waitlisted";
@@ -10,6 +11,8 @@ export type EventItem = {
   coverFileId?: string | null;
   /** Where it happens (a place or an online note); returned by the same read, so it follows the same visibility as the event. */
   location?: string | null;
+  /** Set when this event is one date of a repeating one (0328). */
+  series?: { id: string; frequency: SeriesFrequency; until: string | null; changed: boolean; /** The same for both halves of a split series. */ root: string; /** Dates still to come. */ dates: number } | null;
 };
 export type EventPhase = "draft" | "cancelled" | "ended" | "live" | "upcoming";
 
@@ -40,8 +43,17 @@ export function fromLocalInput(local: string, timeZone: string): string | null {
   const [year, month, day, hour, minute] = match.slice(1).map(Number);
   const wall = Date.UTC(year, month - 1, day, hour, minute);
   const offset = (ms: number) => { const p = parts(ms, timeZone); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / 60000) * 60000; };
-  let guess = wall - offset(wall);
-  guess = wall - offset(guess);
+  if (Number.isNaN(wall)) return null;
+  // The clocks either side of that day. A time that happens twice (clocks go back) takes the first; a time that does not exist (clocks go forward
+  // over it) means the next one that does, which is the moment of the change.
+  const before = offset(wall - 36 * 3_600_000), after = offset(wall + 36 * 3_600_000);
+  const real = [before, after].map((value) => wall - value).filter((ms) => offset(ms) === wall - ms);
+  let guess = Math.min(...real);
+  if (!real.length) {
+    let low = wall - after, high = wall - before;
+    while (high - low > 60_000) { const middle = low + Math.floor((high - low) / 120_000) * 60_000; if (offset(middle) === after) high = middle; else low = middle; }
+    guess = high;
+  }
   const result = new Date(guess);
   return Number.isNaN(result.getTime()) ? null : result.toISOString();
 }
@@ -58,8 +70,11 @@ export function mayAskForJoinLink(event: Pick<EventItem, "status" | "startsAt" |
 }
 
 const tag = (locale: string) => locale || "en";
-export function formatDay(iso: string, timeZone: string, locale = "en") {
-  return new Intl.DateTimeFormat(tag(locale), { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(iso));
+export function formatDay(iso: string, timeZone: string, locale = "en", now?: number) {
+  // A list given `now` names the year of anything outside this one, so next January does not read like this January.
+  const year = (at: Date) => new Intl.DateTimeFormat("en", { timeZone, year: "numeric" }).format(at);
+  return new Intl.DateTimeFormat(tag(locale), { timeZone, weekday: "short", month: "short", day: "numeric",
+    ...(now !== undefined && year(new Date(iso)) !== year(new Date(now)) ? { year: "numeric" as const } : {}) }).format(new Date(iso));
 }
 export function formatLongDay(iso: string, timeZone: string, locale = "en") {
   return new Intl.DateTimeFormat(tag(locale), { timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(new Date(iso));
@@ -68,8 +83,8 @@ export function formatTime(iso: string, timeZone: string, locale = "en", zone = 
   return new Intl.DateTimeFormat(tag(locale), { timeZone, hour: "numeric", minute: "2-digit", ...(zone ? { timeZoneName: "short" as const } : {}) }).format(new Date(iso));
 }
 /** `9:00 AM – 10:30 AM EST`, in the event's own time zone. */
-export function formatTimeRange(event: Pick<EventItem, "startsAt" | "endsAt" | "timeZone">, locale = "en") {
-  return `${formatTime(event.startsAt, event.timeZone, locale)} – ${formatTime(event.endsAt, event.timeZone, locale, true)}`;
+export function formatTimeRange(event: Pick<EventItem, "startsAt" | "endsAt" | "timeZone">, locale = "en", /** The person's clock convention (`clockLocale`), where known. */ clocks = locale) {
+  return `${formatTime(event.startsAt, event.timeZone, clocks)} – ${formatTime(event.endsAt, event.timeZone, clocks, true)}`;
 }
 /** `YYYY-MM-DD` of the event's start in its own time zone: the key events are grouped by. */
 export function dayKey(iso: string, timeZone: string) {
@@ -120,11 +135,23 @@ export type EventsFilter = typeof eventsFilters[number];
 export const parseEventsFilter = (value: string | undefined): EventsFilter => (eventsFilters as readonly string[]).includes(value ?? "") ? value as EventsFilter : "upcoming";
 /** The 99 days before now (the list API takes at most 100 days), for the Past chip and the past events under an empty upcoming list. */
 export const pastRange = (now: number) => ({ from: new Date(now - 99 * 86_400_000).toISOString(), to: new Date(now).toISOString() });
+/** The 99-day window `back` steps before the latest one, for loading older past events. */
+export const olderRange = (now: number, back: number) => pastRange(now - back * 99 * 86_400_000);
 /** The events a phone chip shows: drafts only, or the events that have ended, newest first; upcoming keeps the list as it is. */
 export function filterEvents<T extends Pick<EventItem, "status" | "startsAt" | "endsAt">>(events: readonly T[], filter: EventsFilter, now: number): T[] {
   if (filter === "drafts") return events.filter((event) => event.status === "draft");
   if (filter === "past") return events.filter((event) => new Date(event.endsAt).getTime() <= now).sort((a, b) => b.startsAt.localeCompare(a.startsAt));
   return [...events];
+}
+/**
+ * The unified phone's All: what is coming first, then drafts, then what has ended (newest first), each event once. `upcoming` is the list's own
+ * range, `past` the past range.
+ */
+export function allEvents<T extends Pick<EventItem, "id" | "status" | "startsAt" | "endsAt">>(upcoming: readonly T[], past: readonly T[], now: number): T[] {
+  const ended = filterEvents(past, "past", now), coming = upcoming.filter((event) => new Date(event.endsAt).getTime() > now);
+  const both = [...coming, ...ended];
+  const ordered = [...coming.filter((event) => event.status !== "draft"), ...both.filter((event) => event.status === "draft"), ...ended.filter((event) => event.status !== "draft")];
+  return [...new Map(ordered.map((event) => [event.id, event])).values()];
 }
 /** The list API range for a grid view; null for the upcoming list, whose range the page sets. */
 export function viewRange(view: EventsView, month: Date, date: Date) {
@@ -149,4 +176,18 @@ export function weekTitle(first: Date, last: Date, locale: string, hydrated: boo
   if (hydrated) return format.formatRange(first, last);
   const short = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
   return `${first.getFullYear() === last.getFullYear() ? short.format(first) : format.format(first)} – ${format.format(last)}`;
+}
+
+/**
+ * One row for a repeating event, so a weekly gathering does not fill a list. The row stands on its first date, in the order given, that is not cancelled;
+ * only a series with nothing else left shows a cancelled one. Calendar views show every date.
+ */
+export function onePerSeries<T extends Pick<EventItem, "series" | "status">>(events: readonly T[]): T[] {
+  const chosen = new Map<string, T>();
+  for (const event of events) {
+    if (!event.series) continue;
+    const held = chosen.get(event.series.root);
+    if (!held || (held.status === "cancelled" && event.status !== "cancelled")) chosen.set(event.series.root, event);
+  }
+  return events.filter((event) => !event.series || chosen.get(event.series.root) === event);
 }

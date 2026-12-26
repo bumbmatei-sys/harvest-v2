@@ -1,5 +1,6 @@
 /** Harvest-owned composition of approved kit-derived parts (M4b, approved 10 Dec 2026): rows in the list-block29 layout (the `Item` parts as in ways-to-give-manager.tsx), StatusBadge (badge1), PhoneListHead (tables12 search, product-list5 ChipRow, button-group15 round button) and the shared DataTable on desktop. No new kit code. Notes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -32,7 +33,10 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
 }) {
   const t = useTranslations("ConnectMinistry"), links = useTranslations("ConnectLinks"), format = useFormatter(), request = useRequest();
   const [rows, setRows] = useState(initial), [cursor, setCursor] = useState(nextCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useRemembered<string>("search", "");
+  // A link made from this page arrives with the page read again: show the new list, not the one it opened with.
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) { setSeen(initial); setRows(initial); setCursor(nextCursor); }
   const base = `/workspaces/${tenantId}/connect/links`;
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -57,12 +61,12 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
   const searchBox = (phone: boolean) => <div className="relative" {...(phone ? phoneListSlot("lead") : {})}>
     <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
     <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchLinks")} placeholder={t("searchLinks")}
-      className={phone ? "min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" : "min-h-11 ps-9 lg:min-h-9 lg:w-64"} /></div>;
+      className={phone ? "min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" : "min-h-11 ps-9 lg:min-h-9"} /></div>;
   const more = cursor ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>
     {loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined;
   const phoneList = usePhoneList();
   const empty = rows.length === 0 && chip === "all"
-    ? <EmptyState icon={QrCode} title={t("emptyLinks")} action={create} size="compact" />
+    ? <EmptyState illustration="emptyConnect" title={t("emptyLinks")} action={create} />
     : <EmptyState icon={Search} title={t("noLinkMatches")} size="compact" />;
 
   const columns: DataTableColumn[] = [
@@ -91,8 +95,9 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
           const body = <>
             <ItemMedia className="size-10 self-start rounded-[10px] border bg-muted"><QrCode aria-hidden="true" className="size-5" /></ItemMedia>
             <ItemContent className="min-w-0 gap-1">
-              <ItemTitle className="w-full min-w-0 justify-between gap-2"><span className="truncate">{name(row)}</span>{status(row)}</ItemTitle>
-              <ItemDescription className="truncate text-xs" dir="auto">{t("linkCaption", { address: shortLinkDisplay(origin, row.shortCode), campaign: row.campaignName })}</ItemDescription>
+              <ItemTitle className="w-full min-w-0 flex-nowrap justify-between gap-2"><span className="min-w-0 truncate">{name(row)}</span><span className="shrink-0">{status(row)}</span></ItemTitle>
+              <ItemDescription className="line-clamp-none flex min-w-0 text-xs" dir="ltr"><span className="truncate">{shortLinkDisplay(origin, row.shortCode).slice(0, -10)}</span><span className="shrink-0">{shortLinkDisplay(origin, row.shortCode).slice(-10)}</span></ItemDescription>
+              <ItemDescription className="truncate text-xs" dir="auto">{row.campaignName}</ItemDescription>
             </ItemContent>
             {canOpen && <ItemActions><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></ItemActions>}
           </>;

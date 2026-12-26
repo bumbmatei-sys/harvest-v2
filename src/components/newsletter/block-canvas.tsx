@@ -5,7 +5,7 @@ import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, 
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, CalendarDays, Columns2, Copy, GripVertical, HandHeart, ImageIcon, Minus, MoveVertical, PanelTop, PenLine, Play, Plus, Quote, Share2, Sparkles, Trash2, Type, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Columns2, Copy, GripVertical, HandHeart, ImageIcon, Minus, MoveVertical, BookOpen, CalendarRange, Heading, HeartHandshake, Images, ListChecks, Newspaper, PanelTop, PenLine, RectangleEllipsis, Signature, Play, Plus, Quote, Share2, Sparkles, Trash2, Type, type LucideIcon, Columns2 as SideBySide, SplitSquareHorizontal, ChartNoAxesColumn, ListOrdered, Info, UsersRound, GraduationCap, BookMarked, MessagesSquare, BookOpenText, CalendarCheck, CalendarPlus, MapPin, Radio, HandHelping, CircleHelp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -16,7 +16,7 @@ import { plainText } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 import { usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 
-export const blockIcons: Record<BlockType, LucideIcon> = { header: PanelTop, hero: Sparkles, text: Type, imageText: ImageIcon, columns: Columns2, quote: Quote, event: CalendarDays, giving: HandHeart, video: Play, image: ImageIcon, social: Share2, divider: Minus, spacer: MoveVertical, footer: PenLine };
+export const blockIcons: Record<BlockType, LucideIcon> = { signoff: Signature, title: Heading, events: CalendarRange, facts: ListChecks, verse: BookOpen, articles: Newspaper, photos: Images, prayer: HeartHandshake, button: RectangleEllipsis, header: PanelTop, hero: Sparkles, text: Type, imageText: ImageIcon, columns: Columns2, quote: Quote, event: CalendarDays, giving: HandHeart, video: Play, image: ImageIcon, social: Share2, divider: Minus, spacer: MoveVertical, footer: PenLine, sideBySide: SideBySide, beforeAfter: SplitSquareHorizontal, numbers: ChartNoAxesColumn, steps: ListOrdered, notice: Info, team: UsersRound, course: GraduationCap, ebook: BookMarked, community: MessagesSquare, readings: BookOpenText, coming: CalendarCheck, saveDate: CalendarPlus, place: MapPin, live: Radio, serve: HandHelping, question: CircleHelp };
 
 function summary(block: EmailBlock): string {
   switch (block.type) {
@@ -30,6 +30,11 @@ function summary(block: EmailBlock): string {
     case "image": return block.alt;
     case "social": return block.links.map((l) => l.label).join(", ");
     case "footer": return block.note;
+    case "signoff": return block.name;
+    case "title": case "verse": return block.text;
+    case "events": case "facts": case "articles": return block.items.map((item) => item.title).join(", ");
+    case "prayer": return block.items.join(", ");
+    case "button": return block.label;
     default: return "";
   }
 }
@@ -91,7 +96,7 @@ export function BlockCanvas({ tenantId, suggestions, blocks, change, selected, s
   }
   const patch = (id: string) => (p: Record<string, unknown>, key?: string) => change((list) => list.map((x) => x.id === id ? { ...x, ...p } as EmailBlock : x), key);
   return <div className="space-y-3" data-block-canvas>
-    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={end} accessibility={{ announcements }}>
+    <DndContext id="email-blocks" sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={end} accessibility={{ announcements }}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ol className="space-y-3" aria-label={t("blockCount", { count: blocks.length })}>
           {blocks.map((block, index) => <SortableBlock key={block.id} tenantId={tenantId} suggestions={suggestions} block={block} index={index} count={blocks.length} label={types(block.type)} selected={selected === block.id}

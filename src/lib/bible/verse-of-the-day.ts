@@ -1,22 +1,10 @@
-import { KJV_SAMPLE } from "./fixture/kjv-sample";
-import { DEFAULT_VERSION, parseChapterKey, readerHref } from "./reference";
 import type { ChapterRef } from "./types";
 
 export type VerseOfTheDay = { version: string; ref: ChapterRef; verse: number; text: string; href: string };
 
-const DAY = 86_400_000;
-/** Every verse the reader holds today, in reading order: the one list the verse of the day is picked from (the same content and version `/bible` reads). */
-const verses = Object.entries(KJV_SAMPLE).flatMap(([key, list]) => {
-  const ref = parseChapterKey(key);
-  return ref ? list.map((verse) => ({ ref, verse: verse.number, text: verse.segments.map((segment) => segment.text).join("") })) : [];
-});
-
-/**
- * The Home's "For your day": one verse per UTC day, picked by the day number from the Bible content the reader already uses (no new source, no
- * randomness, so everyone sees the same verse on the same day and a reload never changes it). The link opens that verse in the reader.
- */
-export function verseOfTheDay(now: number): VerseOfTheDay | null {
-  if (!verses.length) return null;
-  const pick = verses[Math.floor(now / DAY) % verses.length];
-  return { version: DEFAULT_VERSION, ref: pick.ref, verse: pick.verse, text: pick.text, href: readerHref(DEFAULT_VERSION, pick.ref, pick.verse) };
-}
+/** The verses the Home shows, one per day. References only; the words are read from the imported text. */
+export const VERSE_OF_THE_DAY_REFS: readonly (ChapterRef & { verse: number })[] = ([
+  "JHN.3.16", "PSA.23.1", "MAT.5.14", "PRO.3.5", "PHP.4.13", "ISA.40.31", "JOS.1.9", "ROM.8.28", "MAT.11.28", "PSA.46.10", "1CO.13.4", "GAL.5.22",
+  "EPH.2.8", "HEB.11.1", "JAS.1.5", "1PE.5.7", "PSA.119.105", "MAT.6.33", "JHN.14.6", "LAM.3.22", "MIC.6.8", "ROM.12.2", "2CO.5.17", "PSA.27.1",
+  "PRO.16.3", "ISA.41.10", "JHN.15.5", "1JN.4.19", "COL.3.23", "MAT.5.9", "PSA.121.1", "REV.21.4",
+]).map((key) => { const [book, chapter, verse] = key.split("."); return { book, chapter: Number(chapter), verse: Number(verse) }; });

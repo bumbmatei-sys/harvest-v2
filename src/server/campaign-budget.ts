@@ -1,4 +1,4 @@
-import { campaignIncome } from "./ministry-ledger";
+import { campaignIncome, campaignOtherMoney } from "./ministry-ledger";
 import { and, asc, count, isNull, desc, eq, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignBudgetLines, campaignDrafts, ministryExpenses, campaigns, users } from "../db/schema";
@@ -7,7 +7,8 @@ import {
   budgetCategories, budgetCurrencyOf, budgetLineCreateInput, budgetLineUpdateInput, budgetVersionInput, expenseCreateInput, expenseUpdateInput, MAX_EXPENSES_PER_CAMPAIGN,
   type BudgetCategory, type BudgetCategoryTotal, type BudgetTotals, type CampaignBudgetView,
 } from "../lib/campaign-budget";
-import type { FundraisingCurrency } from "../lib/fundraising";
+import { idempotencyKeyInput, type FundraisingCurrency } from "../lib/fundraising";
+import { workFingerprint } from "./jobs/primitives";
 import { message, type MessageKey } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -72,7 +73,7 @@ async function totalsViaDefiner(tx: Transaction, tenantId: string, campaignId: s
 
 async function viewOf(tx: Transaction, tenantId: string, campaignId: string, manage: boolean): Promise<CampaignBudgetView> {
   const currency = await campaignOf(tx, tenantId, campaignId, false);
-  if (!manage) return { currency, raisedCents: null, manage: false, lines: [], ...(await totalsViaDefiner(tx, tenantId, campaignId)), expenses: null };
+  if (!manage) return { currency, raisedCents: null, otherCurrencies: [], manage: false, lines: [], ...(await totalsViaDefiner(tx, tenantId, campaignId)), expenses: null };
   const lines = await tx.select({ id: campaignBudgetLines.id, category: campaignBudgetLines.category, plannedCents: sql<string>`${campaignBudgetLines.plannedCents}::text`, version: campaignBudgetLines.version })
     .from(campaignBudgetLines).where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId)));
   const raisedCents = currency ? await campaignIncome(tx, tenantId, campaignId, currency) : null;
@@ -86,7 +87,8 @@ async function viewOf(tx: Transaction, tenantId: string, campaignId: string, man
     .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.campaignId, campaignId), isNull(ministryExpenses.voidedAt), eq(ministryExpenses.currency, currency ?? "")))
     .orderBy(desc(ministryExpenses.spentOn), desc(ministryExpenses.createdAt), asc(ministryExpenses.id)))
     .map((row) => ({ ...row, description: row.description ?? "", category: budgetCategories.find(key => key === row.category) ?? "other", recordedByName: row.recordedByName?.trim() ?? "", createdAt: row.createdAt.toISOString() })) : null;
-  return { currency, raisedCents, manage: currency !== null, lines: categories.filter((entry) => entry.planned).map((entry) => order.get(entry.category)!), categories, totals, expenses };
+  const otherCurrencies = await campaignOtherMoney(tx, tenantId, campaignId, currency);
+  return { currency, raisedCents, otherCurrencies, manage: currency !== null, lines: categories.filter((entry) => entry.planned).map((entry) => order.get(entry.category)!), categories, totals, expenses };
 }
 
 /** Totals only, for the campaign dashboard and the setup checklist. Null when the campaign has neither a budget line nor an expense. */
@@ -153,16 +155,30 @@ export async function deleteBudgetLine(db: Database, userId: string, workspace: 
   });
 }
 
-export async function createExpense(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
+/** `key` is the screen's retry key: sending the same expense again with it returns the first record instead of a second one. */
+export async function createExpense(db: Database, userId: string, workspace: string, campaign: string, raw: unknown, key?: unknown) {
   const id = uuidInput.parse(campaign), input = expenseCreateInput.parse(raw);
+  const idempotencyKey = "budget:" + (key === undefined || key === null ? crypto.randomUUID() : idempotencyKeyInput.parse(key));
+  const fingerprint = workFingerprint("campaign.expense.create", { campaign: id, ...input });
   return asManager(db, userId, workspace, async (tx, tenantId) => {
     const currency = await writableCurrency(tx, tenantId, id);
+    const earlier = async () => {
+      const [row] = await tx.select({ id: ministryExpenses.id, fingerprint: ministryExpenses.fingerprint }).from(ministryExpenses)
+        .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.idempotencyKey, idempotencyKey)));
+      if (!row) return null;
+      if (row.fingerprint !== fingerprint) throw new AccessError(409, message("Fundraising.idempotencyConflict"));
+      return { id: row.id, ...(await viewOf(tx, tenantId, id, true)) };
+    };
+    const first = await earlier();
+    if (first) return first;
     const [{ total }] = await tx.select({ total: count() }).from(ministryExpenses).where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.campaignId, id), isNull(ministryExpenses.voidedAt)));
     if (total >= MAX_EXPENSES_PER_CAMPAIGN) throw fail(409, "CampaignBudget.tooManyExpenses");
     const [row] = await mapped(tx.insert(ministryExpenses).values({
       tenantId, campaignId: id, spentOn: input.spentOn, category: input.category, amountCents: BigInt(input.amountCents), currency,
-      idempotencyKey: "budget:" + crypto.randomUUID(), fingerprint: crypto.randomUUID(), note: input.description, payee: input.payee, reference: input.reference, recordedBy: userId,
-    }).returning({ id: ministryExpenses.id }), "CampaignBudget.conflict");
+      idempotencyKey, fingerprint, note: input.description, payee: input.payee, reference: input.reference, recordedBy: userId,
+    }).onConflictDoNothing({ target: [ministryExpenses.tenantId, ministryExpenses.idempotencyKey] }).returning({ id: ministryExpenses.id }), "CampaignBudget.conflict");
+    // Two sends at once: the other one inserted first.
+    if (!row) { const other = await earlier(); if (other) return other; throw fail(409, "CampaignBudget.conflict"); }
     await audit(tx, tenantId, userId, "campaign.expense.create", row.id, { campaign: id, category: input.category });
     return { id: row.id, ...(await viewOf(tx, tenantId, id, true)) };
   }, true);

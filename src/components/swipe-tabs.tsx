@@ -44,10 +44,10 @@ export function SwipeTabs({ tabs, value, onValueChange, label, swipe = true, lis
   }, [index, ids]);
 
   return <Tabs value={tabs[index]?.id} onValueChange={onValueChange} className={cn("gap-4", className)}>
-    <TabsList variant="line" className={cn("w-full justify-start border-b", listClassName)} aria-label={label}>
+    <TabsList className={cn("w-full justify-start", listClassName)} aria-label={label}>
       {tabs.map((tab) => <TabsTrigger key={tab.id} value={tab.id} className="min-w-11">{tab.label}</TabsTrigger>)}
     </TabsList>
-    <div ref={viewport} className="overflow-hidden motion-safe:transition-[height] motion-safe:duration-200" style={height === undefined ? undefined : { height }} data-swipe-tabs data-no-section-swipe>
+    <div ref={viewport} className="relative overflow-hidden motion-safe:transition-[height] motion-safe:duration-200" style={height === undefined ? undefined : { height }} data-swipe-tabs>
       <div className="flex items-start">
         {tabs.map((tab, position) => <TabsContent key={tab.id} value={tab.id} forceMount ref={(node) => { slides.current[position] = node; }}
           inert={position !== index} className="min-w-0 shrink-0 grow-0 basis-full" data-swipe-tab={tab.id}>{tab.content}</TabsContent>)}

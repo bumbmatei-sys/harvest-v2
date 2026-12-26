@@ -1,3 +1,4 @@
+import { StoreTabs } from "@/components/store/store-tabs";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { BookOpen, Compass, Link2, MailPlus, MessagesSquare, Package, ShoppingBag } from "lucide-react";
@@ -12,11 +13,10 @@ import { newsletterEnabled } from "@/server/newsletter";
 import { linkInBioEnabled } from "@/server/link-in-bio-mode";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
-import { creatorLink } from "@/lib/site-address";
 import { navEntries, visibleTo, type NavFeature } from "@/lib/navigation";
 import { AccessState } from "@/components/access-state";
 import { EmptyState } from "@/components/empty-state";
-import { StoreChecklist, type StoreStep } from "@/components/store/store-checklist";
+import { StartSteps, storePageDone } from "@/components/store/start-steps";
 import { StoreTools, type StoreTool } from "@/components/store/store-tools";
 
 export async function generateMetadata() { return { title: (await getTranslations("StoreDashboard"))("title") }; }
@@ -40,15 +40,8 @@ export default async function StoreDashboardPage({ params }: { params: Promise<{
   const root = `/workspaces/${tenantId}`, role = workspace.role;
   const features: NavFeature[] = ["catalog", ...(communitiesEnabled() ? ["communities" as const] : []), ...(newsletterEnabled() ? ["newsletter" as const] : []), ...(linkInBioEnabled() ? ["linkInBio" as const] : [])];
   const shows = (id: string) => navEntries.some((entry) => entry.id === id && visibleTo(entry, role, workspace.audience, features));
-  const name = typeof profile?.fields?.name === "string" ? profile.fields.name.trim() : "";
-  const pageDone = Boolean(profile && "published" in profile && profile.published && name), published = items.filter((item) => item.state === "published").length;
-  const pageHref = shows("churchProfile") ? `${root}/church-profile` : undefined;
-
-  const steps: StoreStep[] = [
-    { id: "page", title: t("steps.page"), description: pageDone ? creatorLink(tenantId).replace(/^https?:\/\//, "") : t("steps.pageTodo"), state: pageDone ? "done" : "next", href: pageHref },
-    { id: "payments", title: t("steps.payments"), description: t("steps.paymentsLine"), state: "waiting" },
-    { id: "product", title: t("steps.product"), description: published > 0 ? t("steps.productDone", { count: published }) : t("steps.productTodo"), state: published > 0 ? "done" : "next", href: `${root}/products` },
-  ];
+  const published = items.filter((item) => item.state === "published").length;
+  const pageDone = storePageDone(profile);
   const tools: StoreTool[] = [
     { id: "products", label: t("tool.products"), icon: Package, href: `${root}/products`, entry: "products" },
     { id: "courses", label: t("tool.courses"), icon: BookOpen, href: `${root}/courses`, entry: "courses" },
@@ -59,10 +52,11 @@ export default async function StoreDashboardPage({ params }: { params: Promise<{
   // The public store page answers only once something on it is public.
   if (pageDone || published > 0) tools.push({ id: "viewStore", label: t("tool.viewStore"), icon: Compass, href: `/creators/${encodeURIComponent(tenantId)}`, tone: (tools.length % 4) as StoreTool["tone"], external: true });
 
-  return <div className="min-w-0 space-y-6" data-store-dashboard="">
-    <h1 className="sr-only">{t("title")}</h1>
+  return <div className="flex min-w-0 flex-col gap-6" data-store-dashboard="">
+    <StoreTabs tenantId={tenantId} path="/store" />
+    <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only">{t("title")}</h1>
     {published === 0 && <EmptyState icon={ShoppingBag} solid title={t("startTitle")} description={t("startLine")} headingLevel={2} className="shadow-soft rounded-2xl" />}
-    <StoreChecklist label={t("stepsLabel")} steps={steps} />
+    <StartSteps tenantId={tenantId} role={role} audience={workspace.audience} published={published} profile={profile} />
     {tools.length > 0 && <StoreTools title={t("tools")} tools={tools} />}
   </div>;
 }

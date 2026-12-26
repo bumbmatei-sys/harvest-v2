@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { communityCanJoin, communityFieldTargets, communityPreviewData, communityPreviewFields, createDebouncer, fieldForControl, isCommunityField, resolvePreviewSpace, type CommunityDraft } from "../../src/lib/editor-preview";
 
-const draft: CommunityDraft = { name: "  Grace Bible Study ", tagline: "  ", description: " Weekly study\nand prayer ", rulesList: [" Be kind ", "  ", "No spam"],
+const draft: CommunityDraft = { slug: "grace-bible-study", name: "  Grace Bible Study ", tagline: "  ", description: " Weekly study\nand prayer ", rulesList: [" Be kind ", "  ", "No spam"],
   joinQuestions: [{ id: "q1", type: "short", label: "  Why join? ", required: true }, { id: "q2", type: "choice", label: "  ", required: false, options: ["a"] }, { id: "q3", type: "choice", label: "Pick", required: false, options: [" a ", " ", "b"] }],
   allowOpen: false, allowApply: true, allowInvite: true, allowEntitlement: false, welcomeMessage: " Welcome! ", introCategoryId: null };
 

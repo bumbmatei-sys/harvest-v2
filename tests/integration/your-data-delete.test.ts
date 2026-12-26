@@ -1,4 +1,7 @@
+import { addPersonalPin } from "../../src/server/personal-pins";
 import { writeNote } from "../../src/server/personal-notes";
+import { writePrayer } from "../../src/server/personal-prayers";
+import { writeReminder } from "../../src/server/personal-reminders";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
@@ -93,10 +96,12 @@ it("shows a member who left as \"Former member\": posts, replies and chat detach
   expect(items.find((item) => item.id === seed.conversation)).toMatchObject({ otherName: null });
 });
 
-it("revokes mail and calendar connections first, and stops the deletion if any revocation fails", async () => {
-  await expect(deleteMyAccount(f.db, me, fresh, { confirm: "DELETE" }, deleter, now, office("TEMPORARY"))).rejects.toMatchObject({ status: 409, details: { code: "OFFICE_DISCONNECT_FAILED" } });
-  // No provider configured for these connections: refused too, never left behind.
-  await expect(deleteMyAccount(f.db, me, fresh, { confirm: "DELETE" }, deleter, now, null)).rejects.toMatchObject({ details: { code: "OFFICE_DISCONNECT_FAILED" } });
+it("disconnects nothing when the deletion fails", async () => {
+  await f.admin.query(`create function refuse_delete() returns trigger language plpgsql as $$ begin raise exception 'synthetic failure'; end $$;
+    create trigger refuse_delete before delete on user_profiles for each row execute function refuse_delete()`);
+  try {
+    await expect(deleteMyAccount(f.db, me, fresh, { confirm: "DELETE" }, deleter, now, office())).rejects.toThrow();
+  } finally { await f.admin.query("drop trigger refuse_delete on user_profiles; drop function refuse_delete()"); }
   expect(await count("select count(*)::int n from office_connections where owner_user_id = $1", [me])).toBe(2);
   expect(await count("select count(*)::int n from users where id = $1 and email = $2", [me, `${me}@example.invalid`])).toBe(1);
   expect(revoked).toEqual([]);
@@ -104,10 +109,13 @@ it("revokes mail and calendar connections first, and stops the deletion if any r
 
 it("deletes the account: per-table outcomes, chat erasure, kept audit and suppression", async () => {
   const auditBefore = await count("select count(*)::int n from audit_logs where actor_id = $1", [me]);
+  const pinnedReminder = await writeReminder(f.db, me, { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24" });
+  await addPersonalPin(f.db, me, { itemType: "reminder", itemId: pinnedReminder.id });
   const folder = await writeNote(f.db, me, { action: "folder", name: "Synthetic journal" });
   await writeNote(f.db, me, { action: "note", folderId: folder.id });
+  await writePrayer(f.db, me, { action: "create", title: "Synthetic prayer" });
   const result = await deleteMyAccount(f.db, me, fresh, { confirm: "DELETE" }, deleter, now, office());
-  expect((await f.admin.query("select id from personal_notes where user_id=$1 union all select id from note_folders where user_id=$1", [me])).rows).toEqual([]);
+  expect((await f.admin.query("select id from personal_notes where user_id=$1 union all select id from note_folders where user_id=$1 union all select id from personal_prayers where user_id=$1 union all select id from personal_reminders where user_id=$1 union all select id from personal_pins where user_id=$1", [me])).rows).toEqual([]);
   // Both connections were revoked at the provider, then deleted.
   expect(revoked.sort()).toEqual(["yd-calendar-ref", "yd-mail-ref"]);
   expect(await count("select count(*)::int n from office_connections where owner_user_id = $1", [me])).toBe(0);

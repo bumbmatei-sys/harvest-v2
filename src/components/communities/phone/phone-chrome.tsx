@@ -4,6 +4,9 @@
  * menu, search, more; underline tabs Overview / Products / About on Home) and the bottom bar (Home, Chat, Forum, Events, Messages). The sheets (menu,
  * members, member profile, rules, invite, notifications, search) open from here and from the Overview and About screens through `useCommunityPhone`.
  */
+import { useFailure } from "@/hooks/use-failure";
+import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
+import { Switch } from "@/components/ui/switch";
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -15,16 +18,17 @@ import { EmailFrequencyDialog } from "@/components/communities/email-frequency-d
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { copyFetchedText, copyText } from "@/lib/copy-text";
 import { notify } from "@/lib/toast";
-import { resetScrollChrome, useScrollChrome } from "@/components/phone-nav/scroll-chrome";
+import { CommunityPhoneDock, type CommunityDockTab } from "./community-dock";
 import { cn } from "@/lib/utils";
 import { rememberCommunityReturn } from "@/components/communities/community-return";
 import { notificationHref, summaryKey, type NotificationPrefs, type NotificationView } from "@/lib/notifications";
 import type { CommunityPhone } from "@/server/community-phone";
+import { searchIncludes } from "@/lib/search-fold";
 
 export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "activity" | "search" | "manage" | `profile:${string}` | `product:${string}`;
 export type PhoneConfig = CommunityPhone & {
-  slug: string; name: string; base: string; chat: boolean; events: boolean; link?: string; invite: boolean; canLeave: boolean; canManage: boolean;
-  back: { href: string; label: string }; chatBadge: number; messagesBadge: number; notifications?: { unread: number; prefs: NotificationPrefs };
+  slug: string; name: string; base: string; chat: boolean; events: boolean; link?: string; invite: boolean; canLeave: boolean; canManage: boolean; canSetUp: boolean;
+  back: { href: string; label: string }; chatBadge: number; messagesBadge: number; /** Hosts: open reports and held items (null for everyone else). */ moderation: number | null; classroom: boolean; live: boolean; points: boolean; notifications?: { unread: number; prefs: NotificationPrefs };
 };
 type Context = PhoneConfig & { open: (sheet: SheetName) => void };
 const PhoneContext = React.createContext<Context | null>(null);
@@ -60,15 +64,28 @@ export function PhoneHeader({ section }: { section: string | null }) {
   if (!phone) return null;
   const tabs = [["home", t("tabs.overview")], ["products", t("tabs.products")], ["about", t("tabs.about")]] as const;
   const onHome = homePaths.includes(section ?? "");
-  return <header data-community-phone-header="" className="cp cp-header lg:hidden">
+  // Moderation and Points (drawn): one title beside Back, with search or the bell.
+  if (section === "moderation" || section === "points") return <header data-community-phone-header="" className="cp cp-header phone-header-curve lg:hidden">
+    <div className="cp-head">
+      <Link href={`${phone.base}/home`} prefetch={false} className="cp-btn cp-icon" aria-label={t("menuPage")}><Ic name="back" /></Link>
+      <h1 className="cp-grow cp-h2">{t(section === "points" ? "sheet.points" : "sheet.moderation")}</h1>
+      <PhoneHeaderActions>
+        {section === "moderation" ? <button type="button" className="cp-btn cp-icon" aria-label={t("search")} onClick={() => phone.open("search")}><Ic name="search" /></button>
+          : phone.notifications && <button type="button" className="cp-btn cp-icon" aria-label={t("sheet.activity")} onClick={() => phone.open("activity")}><Ic name="bell" /></button>}
+      </PhoneHeaderActions>
+    </div>
+  </header>;
+  return <header data-community-phone-header="" className="cp cp-header phone-header-curve lg:hidden">
     <div className="cp-head">
       <Link href={phone.back.href} prefetch={false} className="cp-btn cp-icon" aria-label={phone.back.label}><Ic name="back" /></Link>
       <button type="button" className="cp-btn cp-left cp-grow" onClick={() => phone.open("menu")} data-community-menu="" aria-label={t("openMenu", { name: phone.name })}>
         <Logo slug={phone.slug} />
         <span className="cp-grow"><span className="cp-title"><span className="truncate">{phone.name}</span><Ic name="down" /></span><small className="cp-small">{t("members", { count: phone.memberCount })}</small></span>
       </button>
-      <button type="button" className="cp-btn cp-icon" aria-label={t("search")} onClick={() => phone.open("search")}><Ic name="search" /></button>
-      <button type="button" className="cp-btn cp-icon" aria-label={t("menu")} onClick={() => phone.open("menu")}><Ic name="more" /></button>
+      <PhoneHeaderActions>
+        <button type="button" className="cp-btn cp-icon" aria-label={t("search")} onClick={() => phone.open("search")}><Ic name="search" /></button>
+        <button type="button" className="cp-btn cp-icon relative" aria-label={phone.moderation ? t("menuToReview") : t("menu")} onClick={() => phone.open("menu")}><Ic name="more" />{!!phone.moderation && <span className="cp-dot" aria-hidden="true" data-moderation-dot="" />}</button>
+      </PhoneHeaderActions>
     </div>
     {onHome && <nav className="cp-topTabs" aria-label={t("tabsLabel")}>
       {tabs.map(([id, label]) => <Link key={id} href={`${phone.base}/${id}`} prefetch={false} className={cn("cp-btn", section === id && "cp-active")} aria-current={section === id ? "page" : undefined}>
@@ -78,23 +95,17 @@ export function PhoneHeader({ section }: { section: string | null }) {
 }
 
 export function PhoneBar({ section }: { section: string | null }) {
-  const t = useTranslations("CommunityPhone"), phone = useCommunityPhone(), pathname = usePathname();
-  // Scrolling down slides this bar away and scrolling up brings it back (founder, 12 Dec 2026; the shared phone scroll chrome, globals.css). A new page starts shown.
-  useScrollChrome();
-  React.useEffect(() => { resetScrollChrome(); }, [pathname]);
+  const phone = useCommunityPhone();
   if (!phone) return null;
   const own = `/communities/${phone.slug}`;
-  const tabs: { id: string; icon: IconName; href: string; match: string[]; dot: boolean }[] = [
-    { id: "home", icon: "home", href: `${phone.base}/home`, match: homePaths, dot: false },
-    ...(phone.chat ? [{ id: "chat", icon: "chat" as const, href: `${own}/chat`, match: ["chat"], dot: phone.chatBadge > 0 }] : []),
-    { id: "forum", icon: "forum", href: `${phone.base}/forum`, match: ["forum", "posts"], dot: false },
-    ...(phone.events ? [{ id: "events", icon: "calendar" as const, href: `${phone.base}/events`, match: ["events"], dot: false }] : []),
-    ...(phone.chat ? [{ id: "messages", icon: "mail" as const, href: `${own}/messages`, match: ["messages"], dot: phone.messagesBadge > 0 }] : []),
-  ];
-  return <nav data-community-phone-bar="" aria-label={t("barLabel")} className="cp cp-nav lg:hidden">
-    {tabs.map((tab) => { const active = tab.match.includes(section ?? ""); return <Link key={tab.id} href={tab.href} prefetch={false} aria-current={active ? "page" : undefined} data-community-tab={tab.id} className={cn("cp-btn", active && "cp-active")}>
-      <Ic name={tab.icon} />{t(`bar.${tab.id}` as "bar.home")}{tab.dot && !active && <><span className="cp-dot" aria-hidden="true" /><span className="sr-only">{t("unread")}</span></>}</Link>; })}
-  </nav>;
+  const tabs: CommunityDockTab[] = ([
+    { id: "home", href: `${phone.base}/home`, match: homePaths, unread: false },
+    ...(phone.chat ? [{ id: "chat" as const, href: `${own}/chat`, match: ["chat"], unread: phone.chatBadge > 0 }] : []),
+    { id: "forum", href: `${phone.base}/forum`, match: ["forum", "posts"], unread: false },
+    ...(phone.events ? [{ id: "events" as const, href: `${phone.base}/events`, match: ["events"], unread: false }] : []),
+    ...(phone.chat ? [{ id: "messages" as const, href: `${own}/messages`, match: ["messages"], unread: phone.messagesBadge > 0 }] : []),
+  ] satisfies (Omit<CommunityDockTab, "active"> & { match: string[] })[]).map(({ match, ...tab }) => ({ ...tab, active: match.includes(section ?? "") }));
+  return <CommunityPhoneDock tabs={tabs} />;
 }
 
 type SearchResult = { products: { id: string; title: string; href: string; icon: IconName }[]; channels: { id: string; name: string }[]; posts: { id: string; title: string }[]; events: { id: string; title: string }[]; members: { id: string; name: string }[] };
@@ -158,7 +169,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
 
   const productId = sheet?.startsWith("product:") ? sheet.slice(8) : null, product = productId ? phone.products.find((item) => item.id === productId) : null;
   const profileId = sheet?.startsWith("profile:") ? sheet.slice(8) : null, person = profileId ? phone.members.find((member) => member.userId === profileId) : null;
-  const rows = phone.members.filter((member) => member.name.toLowerCase().includes(filter.toLowerCase()));
+  const rows = phone.members.filter((member) => searchIncludes(member.name, filter));
   const roleLabel = (role: string) => roles(role as "owner");
   const notificationsOn = prefs ? prefs.announcements && !prefs.muted : false;
   const link = phone.link && !invites.on ? phone.link : null;
@@ -175,15 +186,21 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
         <Row icon="calendar" title={t("sheet.monthCalendar")} onClick={() => go(monthHref())} />
         <Row icon="link" title={t("sheet.calendarSync")} onClick={() => go(`/account/preferences/calendar?from=${encodeURIComponent(phone.slug)}`)} />
       </>}
-      <Row icon="home" title={t("menuPage")} onClick={() => go(`${phone.base}/home`)} />
-      <Row icon="box" title={t("tabs.products")} desc={t("attached", { count: phone.products.length })} onClick={() => go(`${phone.base}/products`)} />
+      {/* Every section of the computer's rail has its way in here (founder, 24 Dec 2026). */}
+      {phone.classroom && <Row icon="course" title={t("sheet.classroom")} onClick={() => go(`${phone.base}/classroom`)} />}
+      {phone.live && <Row icon="video" title={t("sheet.live")} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/live`)} />}
+      {phone.points && <Row icon="trophy" title={t("sheet.points")} onClick={() => go(`${phone.base}/points`)} />}
       <Row icon="people" title={t("sheet.members")} onClick={() => setSheet("members")} />
+      <Row icon="box" title={t("tabs.products")} desc={t("attached", { count: phone.products.length })} onClick={() => go(`${phone.base}/products`)} />
+      <Row icon="home" title={t("menuPage")} onClick={() => go(`${phone.base}/home`)} />
       <Row icon="shield" title={t("sheet.rules")} onClick={() => setSheet("rules")} />
       {(invites.on || phone.link) && <Row icon="link" title={t("sheet.invite")} onClick={() => setSheet("invite")} />}
       {prefs && <Row icon="forum" title={t("sheet.activity")} desc={phone.notifications?.unread ? t("sheet.activityUnread", { count: phone.notifications.unread }) : undefined} onClick={() => setSheet("activity")} />}
       {prefs && <Row icon="bell" title={t("sheet.notifications")} desc={notificationsOn ? t("notifyOn") : t("notifyOff")} onClick={() => setSheet("notifications")} />}
       <Row icon="forum" title={x("answers")} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/answers`)} />
       {phone.canManage && <Row icon="edit" title={t("manageProducts")} desc={t("hostControls")} onClick={() => setSheet("manage")} />}
+      {phone.canSetUp && <Row icon="edit" title={t("manageCommunity")} onClick={() => go(`/account/communities/manage/${encodeURIComponent(phone.slug)}`)} />}
+      {phone.moderation !== null && <Row icon="shield" title={t("sheet.moderation")} desc={phone.moderation ? t("sheet.toReview", { count: phone.moderation }) : undefined} onClick={() => go(`${phone.base}/moderation`)} />}
       {phone.canLeave && <Row icon="close" title={x("leave")} onClick={() => { close(); setLeaving(true); }} trailing={<span />} />}
       <Row icon="back" title={phone.back.label} onClick={() => go(phone.back.href)} />
     </PhoneSheet>
@@ -232,7 +249,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
       {prefs && <>
         {([["announcements", t("notifyAnnouncements")], ["replies", t("notifyReplies")], ["likes", t("notifyLikes")]] as const).map(([key, label]) => <div key={key} className="cp-between" style={{ marginBottom: 14 }}>
           <div className="cp-grow"><h3 className="cp-h3">{label}</h3><small className="cp-small">{prefs[key] ? t("notifyEnabled") : t("notifyMuted")}</small></div>
-          <button type="button" role="switch" aria-checked={prefs[key]} aria-label={label} className={cn("cp-btn cp-switch", prefs[key] && "cp-on")} onClick={() => void savePref({ [key]: !prefs[key] })} />
+          <Switch checked={prefs[key]} aria-label={label} onCheckedChange={(on) => void savePref({ [key]: on })} />
         </div>)}
         <div className="cp-between" style={{ marginBottom: 14 }}>
           <div className="cp-grow"><h3 className="cp-h3">{n("title")}</h3><small className="cp-small">{n(prefs.email)}</small></div>
@@ -267,7 +284,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
 
 /** The community's own activity (replies, likes, the host queue): the notification list of the desktop bell, loaded when the sheet opens. Opening a row marks it read. */
 function ActivityList({ slug, active, go }: { slug: string; active: boolean; go: (href: string) => void }) {
-  const t = useTranslations("CommunityNotifications"), format = useFormatter(), router = useRouter();
+  const t = useTranslations("CommunityNotifications"), format = useFormatter(), router = useRouter(), failure = useFailure();
   const [items, setItems] = React.useState<NotificationView[] | null>(null), [failed, setFailed] = React.useState(false);
   const base = `/api/communities/${encodeURIComponent(slug)}/notifications`;
   React.useEffect(() => {
@@ -288,7 +305,8 @@ function ActivityList({ slug, active, go }: { slug: string; active: boolean; go:
     go(notificationHref(slug, item)); router.refresh();
   }
   async function markAll() {
-    await fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: null }) }).catch(() => null);
+    const response = await fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: null }) }).catch(() => null);
+    if (!response?.ok) { failure("allRead", () => void markAll()); return; }
     setItems((list) => list?.map((item) => ({ ...item, read: true })) ?? list); router.refresh();
   }
   if (items === null) return <p className="cp-p" role="status">{t("loading")}</p>;

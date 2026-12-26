@@ -1,9 +1,10 @@
 /** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
+import type { ContactKind } from "@/lib/contact-kinds";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, ChevronDown, Layers, RotateCcw, Save, Trash2, Star } from "lucide-react";
+import { Check, ChevronDown, Layers, RotateCcw, Save, SlidersHorizontal, Trash2, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ObjectType, ViewState } from "@/lib/crm-fields";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -17,6 +18,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { PhoneSheetClose, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { useListState } from "./list-state";
 import { useCrmRequest } from "./request";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -43,10 +45,13 @@ export function ViewChips({ views, current, className }: { views: ViewSummary[];
  * ChipRow. Each chip replaces the list's conditions with its one filter; All clears them. The saved views move into the More menu
  * (ListViewOptions) and the consent filters stay in the filter popover.
  */
-export function PeopleChips({ tags, className }: { tags: readonly PeopleTag[]; className?: string }) {
+/** The kind chips' labels, only for kinds somebody has. */
+const kindLabels = (t: (key: `kindChips.${ContactKind}`) => string, kinds: readonly ContactKind[]) => Object.fromEntries(kinds.map((kind) => [kind, t(`kindChips.${kind}`)])) as Partial<Record<ContactKind, string>>;
+
+export function PeopleChips({ tags, kinds = [], followUps = false, className }: { tags: readonly PeopleTag[]; kinds?: readonly ContactKind[]; followUps?: boolean; className?: string }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
-  return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred") }).map((chip) => ({
+  return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred"), kinds: kindLabels(t, kinds), ...(followUps ? { followUps: t("followUps") } : {}) }).map((chip) => ({
     id: chip.id, label: chip.label, active: chip.active, icon: chip.kind === "starred" ? Star : undefined, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }),
   }))} />;
 }
@@ -55,26 +60,55 @@ export function PeopleChips({ tags, className }: { tags: readonly PeopleTag[]; c
  * The desktop saved lists as tabs (founder, 17 Dec 2026, People screen layout): All first, then Starred on People, then the ministry's saved lists.
  * Each opens its list; Starred is the People chip preset. The phone keeps the chips (PeopleChips, ViewChips) and the More menu rows.
  */
-export function ListTabs({ views, current, modified, peopleTags, className }: { views: ViewSummary[]; current: ViewSummary; modified: boolean; peopleTags?: readonly PeopleTag[]; className?: string }) {
+export function ListTabs({ views, current, modified, peopleTags, peopleKinds = [], className }: { views: ViewSummary[]; current: ViewSummary; modified: boolean; peopleTags?: readonly PeopleTag[]; peopleKinds?: readonly ContactKind[]; className?: string }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
   const first = views.find((view) => view.kind === "system");
-  const starred = peopleTags ? peopleChips(peopleTags, state, { all: t("phoneAll"), starred: t("starred") }).find((chip) => chip.kind === "starred") : undefined;
+  const presets = peopleTags ? peopleChips(peopleTags, state, { all: t("phoneAll"), starred: t("starred"), kinds: kindLabels(t, peopleKinds) }) : [];
+  const starred = presets.find((chip) => chip.kind === "starred"), kinds = presets.filter((chip) => chip.kind === "personKind");
   const label = (view: ViewSummary) => (view.id === first?.id ? t("phoneAll") : view.kind === "system" ? t(`systemViews.${view.name}`) : view.name);
   // An edited saved list keeps its tab; filters or a search added to the default list (no saved list open) leave no tab selected.
-  const active = starred?.active ? "starred" : modified && current.id === first?.id ? "" : current.id;
+  const activeKind = kinds.find((chip) => chip.active);
+  const active = starred?.active ? "starred" : activeKind ? activeKind.id : modified && current.id === first?.id ? "" : current.id;
   const tabs = [...(first ? [{ id: first.id, label: label(first), onSelect: () => navigate(first.state, { view: first.id }) }] : []),
     ...(starred ? [{ id: "starred", label: starred.label, onSelect: () => navigate({ filters: starred.filter ? [starred.filter] : [], sources: [] }, { view: null }) }] : []),
+    ...kinds.map((chip) => ({ id: chip.id, label: chip.label, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }) })),
     // The ministry's own saved lists; the built-in lists stay in the list menu (they would crowd the row).
     ...views.filter((view) => view.kind !== "system" && view.id !== first?.id).map((view) => ({ id: view.id, label: label(view), onSelect: () => navigate(view.state, { view: view.id }) }))];
   // The kit's segment toggle (tables19): an outline ToggleGroup of joined small items; choosing the open one keeps it chosen.
   return <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={active} onValueChange={(value) => { if (value) tabs.find((tab) => tab.id === value)?.onSelect(); }}
-    aria-label={t("savedLists")} className={cn("hidden min-w-0 max-w-[55%] overflow-x-auto lg:flex", className)}>
+    aria-label={t("savedLists")} className={cn("hidden min-w-0 max-w-[40%] overflow-x-auto lg:flex xl:max-w-[55%]", className)}>
     {tabs.map((tab) => <ToggleGroupItem key={tab.id} value={tab.id}>{tab.label}</ToggleGroupItem>)}
   </ToggleGroup>;
 }
 
 /** The saved views as rows in the phone More menu, when the People chips take the chip row (one row per view; the open one is checked). */
+/**
+ * The phone list's ••• row "Sort & filter" (R4, the founder's navigation reference puts the filter behind •••, not beside the search): it opens the list's own
+ * Sort & filter sheet by pressing the filter button, which the unified phone keeps in the page but does not draw.
+ */
+export function PhoneFilterRow() {
+  const t = useTranslations("Crm");
+  return <PhoneSheetClose asChild><button type="button" data-phone-filter-row="" className={phoneSheetOption}
+    onClick={() => document.querySelector<HTMLElement>("main [data-phone-list-head] [data-list-filter]")?.click()}><SlidersHorizontal aria-hidden="true" />{t("sortAndFilter")}</button></PhoneSheetClose>;
+}
+
+/**
+ * The phone list's ••• rows for an edited list (R4, the navigation reference has no "Save as new list / Reset" bar on the screen): Update list, Save as new list and
+ * Reset, each pressing the matching button the page keeps (ViewMenu), so the dialogs and requests stay in one place. Nothing is drawn when the list is not edited.
+ */
+export function PhoneViewRows({ modified, writable, ownedEditable }: { modified: boolean; writable: boolean; ownedEditable: boolean }) {
+  const t = useTranslations("Crm");
+  if (!modified) return null;
+  const row = (selector: string, label: string, Icon: typeof Save) => <PhoneSheetClose asChild><button type="button" className={phoneSheetOption}
+    onClick={() => document.querySelector<HTMLElement>(`main [data-phone-list-head] ${selector}`)?.click()}><Icon aria-hidden="true" />{label}</button></PhoneSheetClose>;
+  return <>
+    {ownedEditable && row("[data-view-update]", t("updateView"), Save)}
+    {writable && !ownedEditable && row("[data-view-save]", t("saveAsNewView"), Save)}
+    {row("[data-view-reset]", t("resetToView"), RotateCcw)}
+  </>;
+}
+
 export function ListViewOptions({ views, current }: { views: ViewSummary[]; current: ViewSummary }) {
   const t = useTranslations("Crm");
   const { navigate } = useListState();
@@ -142,11 +176,12 @@ export function ViewMenu({ tenantId, objectType, views, current, modified, writa
         </DropdownMenuContent>
       </DropdownMenu>
     </ButtonGroup>
-    {modified && <>
-      {ownedEditable && <Button size="responsive" variant="outline" disabled={busy} onClick={() => void update()}><Save aria-hidden="true" />{t("updateView")}</Button>}
-      {writable && !ownedEditable && <Button size="responsive" variant="outline" onClick={() => { setError(""); setSaveOpen(true); }}><Save aria-hidden="true" />{t("saveAsNewView")}</Button>}
-      <Button size="responsive" variant="ghost" className="text-muted-foreground" onClick={() => navigate(current.state, { view: current.id })}><RotateCcw aria-hidden="true" />{t("resetToView")}</Button>
-    </>}
+    {/* The unified phone keeps these buttons in the page but does not draw them: the ••• sheet has the same actions (PhoneViewRows). */}
+    {modified && <div className="flex flex-wrap items-center gap-1 lg:gap-2 [[data-unified-phone]_&]:max-lg:hidden">
+      {ownedEditable && <Button size="responsive" variant="outline" disabled={busy} data-view-update="" onClick={() => void update()}><Save aria-hidden="true" />{t("updateView")}</Button>}
+      {writable && !ownedEditable && <Button size="responsive" variant="outline" data-view-save="" onClick={() => { setError(""); setSaveOpen(true); }}><Save aria-hidden="true" />{t("saveAsNewView")}</Button>}
+      <Button size="responsive" variant="ghost" className="text-muted-foreground" data-view-reset="" onClick={() => navigate(current.state, { view: current.id })}><RotateCcw aria-hidden="true" />{t("resetToView")}</Button>
+    </div>}
     {error && !saveOpen && !deleteOpen && <p role="alert" className="basis-full text-xs text-destructive">{error}</p>}
     <Dialog open={saveOpen} onOpenChange={(value) => { if (!busy) setSaveOpen(value); }}>
       <DialogContent className="rounded-xl sm:max-w-[420px]">

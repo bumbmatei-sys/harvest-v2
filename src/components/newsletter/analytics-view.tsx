@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChartLine, ContactRound } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
@@ -41,11 +42,13 @@ export function AnalyticsView({ tenantId, overview }: { tenantId: string; overvi
     { id: "complained", name: t("tiles.complained"), value: num(totals?.complained ?? null), color: "bg-chart-5", ratio: ratio(totals?.complained, totals?.sent), target: rate(totals?.complained, totals?.sent) },
     { id: "unsubscribed", name: t("tiles.unsubscribed"), value: num(totals?.unsubscribed ?? null), color: "bg-chart-1", ratio: ratio(totals?.unsubscribed, totals?.sent), target: rate(totals?.unsubscribed, totals?.sent) },
     // Clicks are totals only and may include link scanners; never unique readers.
-    { id: "clicks", name: t("tiles.clicks"), value: !clicks.counting && clicks.total === 0 ? t("clicksOff") : num(clicks.total), target: t("clicksNote"), color: "bg-chart-3" },
+    { id: "clicks", name: t("tiles.clicks"), words: !clicks.counting && clicks.total === 0, value: !clicks.counting && clicks.total === 0 ? t("clicksOff") : num(clicks.total), target: t("clicksNote"), color: "bg-chart-3" },
   ];
   const showClicks = clicks.counting || clicks.total !== 0;
   // The server returns a null total when any day was a small group; a period with no records at all reads as quiet.
   const quiet = overview.campaigns.length === 0 && clicks.total === 0 && (totals === null ? days.every((day) => day.counts?.sent === 0) : totals.sent === 0 && totals.delivered === 0);
+  // Before the first send there is nothing to choose or compare: only the drawing and the way to write one. The figures come with the first sent one.
+  const never = quiet && !overview.sentAny;
   const series = [
     { key: "sent", label: t("tiles.sent"), color: "var(--chart-1)" }, { key: "delivered", label: t("tiles.delivered"), color: "var(--chart-2)" },
     { key: "bounced", label: t("tiles.bounced"), color: "var(--chart-4)" }, { key: "unsubscribed", label: t("tiles.unsubscribed"), color: "var(--chart-5)" },
@@ -81,18 +84,25 @@ export function AnalyticsView({ tenantId, overview }: { tenantId: string; overvi
   const growthNote = growth.firstDay === null ? t("growth.none") : growth.firstDay !== overview.range.from ? t("growth.since", { date: date(growth.firstDay) }) : undefined;
   const signed = (value: number) => (value > 0 ? "+" : "") + format.number(value);
 
+  if (never) return <div className="flex min-w-0 flex-col gap-6" data-testid="newsletter-analytics" data-period={overview.period}>
+    <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
+    <EmptyState illustration="emptyNewsletter" icon={ChartLine} title={t("empty.title")} solid headingLevel={2}
+      action={<Button asChild size="responsive"><Link href={`${base}/campaigns`}>{t("empty.action")}</Link></Button>} />
+  </div>;
+
   return <div className="flex min-w-0 flex-col gap-6" data-testid="newsletter-analytics" data-period={overview.period}>
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ChartLine className="size-3.5" aria-hidden="true" />{t("eyebrow")}</div>
+
         <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       </div>
       <ReportPeriodTabs<`${AnalyticsPeriod}`> value={`${overview.period}`} periods={analyticsPeriods.map(String) as `${AnalyticsPeriod}`[]} ariaLabel={t("period")}
         labelOf={(period) => t("periods", { days: Number(period) })} onValueChange={(next) => router.push(`${base}/analytics?period=${next}`, { scroll: false })} />
     </header>
-    <ReportStatCards stats={stats} columns={4} />
-    {quiet ? <EmptyState icon={ChartLine} title={t("empty.title")} description={t("empty.description")} solid headingLevel={2} /> : <>
-      <ReportTrendCard id="daily" title={t("daily.title")} caption={t("daily.caption")} dayHeader={t("daily.day")} points={points} series={series} />
+    {/* Seven figures do not fill four columns, so on desktop the last row's cards stretch instead of leaving a hole. */}
+    <div className="max-lg:[&>[data-testid=report-stats]>*:last-child:nth-child(odd)]:col-span-2 lg:[&>[data-testid=report-stats]]:flex lg:[&>[data-testid=report-stats]]:flex-wrap lg:[&>[data-testid=report-stats]>*]:flex-[1_1_13rem]"><ReportStatCards stats={stats} columns={4} /></div>
+    {quiet ? <EmptyState illustration="emptyNewsletter" icon={ChartLine} title={t("empty.title")} description={t("empty.description")} solid headingLevel={2} /> : <>
+      <ReportTrendCard curve="linear" id="daily" title={t("daily.title")} caption={t("daily.caption")} dayHeader={t("daily.day")} points={points} series={series} />
       <Card data-testid="campaign-figures">
         <CardHeader><CardTitle>{t("table.title")}</CardTitle></CardHeader>
         <CardContent>
@@ -100,7 +110,7 @@ export function AnalyticsView({ tenantId, overview }: { tenantId: string; overvi
         </CardContent>
       </Card>
     </>}
-    <ReportTrendCard id="growth" title={t("growth.title")} description={growthNote} caption={t("growth.caption")} dayHeader={t("daily.day")}
+    <ReportTrendCard curve="linear" id="growth" title={t("growth.title")} description={growthNote} caption={t("growth.caption")} dayHeader={t("daily.day")}
       points={growthPoints} series={growthSeries} noDataLabel={t("growth.noData")}>
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3" data-testid="growth-net">
         {audienceKeys.map((key) => {

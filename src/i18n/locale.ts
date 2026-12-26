@@ -1,5 +1,8 @@
 export const locales = ["en"] as const;
 export type Locale = (typeof locales)[number];
+/** Languages a person can choose as their preference (first-run onboarding, the profile). Only `locales` have a translated app; the others are stored and shown in English until their translations exist. */
+export const preferredLanguages = ["en", "ro", "de", "es", "fr", "pt", "sw"] as const;
+export type PreferredLanguage = (typeof preferredLanguages)[number];
 
 function supported<T extends string>(value: string | null | undefined, available: readonly T[]): T | undefined {
   if (!value) return undefined;

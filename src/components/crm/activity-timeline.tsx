@@ -1,11 +1,13 @@
 /** Derived from Shadcn UI Kit item todo-app6 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 5). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
+import { LeaveGuard } from "@/components/leave-guard";
 import { useFormatter, useTranslations } from "next-intl";
+import { readAgainIfReachable, useOnce } from "@/hooks/use-once";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Archive, Building2, CheckCircle2, CircleDot, ClipboardList, Handshake, History, Kanban, Link2, Link2Off, ListChecks, Merge, MessageCircle, Pencil, PencilLine, RotateCcw, ShieldCheck, Sparkles, StickyNote, UserRoundCheck } from "lucide-react";
-import { CRM_TIME_ZONE } from "@/lib/crm-deals";
+import { useState, useTransition } from "react";
+import { Archive, Building2, CheckCircle2, CircleDot, ClipboardList, Handshake, History, Kanban, Link2, Link2Off, ListChecks, Merge, MessageCircle, Pencil, PencilLine, RotateCcw, ShieldCheck, Sparkles, StickyNote, Tag, UserRoundCheck } from "lucide-react";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import type { TimelineAssociation, TimelineEvent, TimelineItem, TimelineNote } from "@/server/activity";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -24,7 +26,7 @@ const dealFields = ["name", "amount", "expectedCloseDate", "ownerUserId", "compa
 const taskFields = ["title", "body", "priority", "dueAt", "contactId", "companyId", "opportunityId"] as const;
 const icons: Record<string, typeof History> = {
   "contact.merge": Merge, "contact.create": Sparkles, "company.create": Sparkles, "opportunity.create": Sparkles, "contact.update": PencilLine, "company.update": PencilLine, "opportunity.update": PencilLine,
-  "contact.company_link": Link2, "contact.company_link_update": Building2, "contact.company_unlink": Link2Off, "contact.consent_record": ShieldCheck,
+  "contact.company_link": Link2, "contact.company_link_update": Building2, "contact.company_unlink": Link2Off, "contact.consent_record": ShieldCheck, "contact.kinds_update": Tag,
   "opportunity.move": Kanban, "opportunity.archive": Archive, "opportunity.restore": RotateCcw,
   "task.create": ListChecks, "task.update": PencilLine, "task.complete": CheckCircle2, "task.reopen": CircleDot, "task.reassign": UserRoundCheck, "task.archive": Archive, "task.restore": RotateCcw,
   "note.archive": Archive, "note.restore": RotateCcw,
@@ -47,7 +49,7 @@ export function ActivityTimeline({ items: first, nextCursor: firstCursor, endpoi
   const t = useTranslations("Crm");
   const tl = useTranslations("Timeline");
   const labels = useTranslations("ConsentLabels");
-  const format = useFormatter();
+  const format = useFormatter(), timeZone = useMinistryTimeZone();
   const crmRequest = useCrmRequest();
   const [older, setOlder] = useState<TimelineItem[]>([]), [cursor, setCursor] = useState(firstCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [seen, setSeen] = useState(first);
@@ -72,6 +74,11 @@ export function ActivityTimeline({ items: first, nextCursor: firstCursor, endpoi
   function sentence(item: TimelineEvent) {
     switch (item.action) {
       case "contact.create": return t("activity.createdPerson");
+      case "contact.kinds_update": {
+        const names = (list: string[] = []) => format.list(list.map((kind) => t(`kinds.${kind as "member"}`)), { type: "conjunction" });
+        return item.added?.length && item.removed?.length ? t("activity.kindsChanged", { added: names(item.added), removed: names(item.removed) })
+          : item.added?.length ? t("activity.kindsAdded", { kinds: names(item.added) }) : t("activity.kindsRemoved", { kinds: names(item.removed) });
+      }
       case "contact.merge": return t("activity.mergedPerson");
       case "company.create": return t("activity.createdCompany");
       case "contact.update": case "company.update": return item.fields.length ? t("activity.updatedFields", { fields: fields(item.fields) }) : t("activity.updatedDetails");
@@ -97,7 +104,7 @@ export function ActivityTimeline({ items: first, nextCursor: firstCursor, endpoi
     }
   }
   const actorName = (actor: TimelineItem["actor"]) => (actor.id === currentUserId ? t("you") : actor.isMember ? (actor.name ?? t("aWorkspaceMember")) : t("aFormerMember"));
-  const day = (date: Date) => format.dateTime(date, { dateStyle: "full", timeZone: CRM_TIME_ZONE });
+  const day = (date: Date) => format.dateTime(date, { dateStyle: "full", timeZone });
   return <div className="space-y-4">
     <ol className="relative space-y-0" aria-label={tl("timeline")}>
       {items.map((item, index) => {
@@ -113,7 +120,7 @@ export function ActivityTimeline({ items: first, nextCursor: firstCursor, endpoi
               ? <NoteEntry note={item} actor={actorName(item.actor)} editable={canWriteNotes && (item.actor.id === currentUserId || canModerate)} tenantId={tenantId} />
               : <div className="flex min-w-0 flex-1 items-start justify-between gap-3 pt-1 text-sm">
                 <p className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]"><span className="font-medium text-foreground">{actorName(item.actor)}</span> {sentence(item)}</p>
-                <time className="shrink-0 pt-0.5 text-xs text-muted-foreground" dateTime={item.createdAt.toISOString()}>{format.dateTime(item.createdAt, { timeStyle: "short", timeZone: CRM_TIME_ZONE })}</time>
+                <time className="shrink-0 pt-0.5 text-xs text-muted-foreground" dateTime={item.createdAt.toISOString()}>{format.dateTime(item.createdAt, { timeStyle: "short", timeZone })}</time>
               </div>}
           </div>
         </li>;
@@ -128,7 +135,7 @@ const sourceIcons: Record<string, typeof History> = { zernio: MessageCircle, for
 /** CRM-07: a Zernio, form or touchpoint event linked to this record, shown only while it is stored. */
 function AssociationEntry({ item, actor, tenantId, subject }: { item: TimelineAssociation; actor: string; tenantId: string; subject: "person" | "company" | "deal" }) {
   const tl = useTranslations("Timeline");
-  const format = useFormatter();
+  const format = useFormatter(), timeZone = useMinistryTimeZone();
   const known = <T extends string>(list: readonly T[], value: string, fallback: T) => (list.includes(value as T) ? value as T : fallback);
   const source = known(["zernio", "form", "touchpoint"] as const, item.source, "touchpoint");
   const activity = known(["message", "comment", "mention", "form_submission", "signup", "call", "meeting", "visit", "other"] as const, item.activity, "other");
@@ -138,7 +145,7 @@ function AssociationEntry({ item, actor, tenantId, subject }: { item: TimelineAs
       {subject !== "person" && item.person && <> {tl.rich("associationFor", { person: () => <Link href={`/workspaces/${tenantId}/crm/people/${item.person!.id}`} className="font-medium text-foreground underline-offset-4 hover:underline">{item.person!.name}</Link> })}</>}</p>
     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       <StatusBadge tone="info" label={tl(`associationPurposes.${purpose}`)} />
-      {item.occurredAt && <time dateTime={item.occurredAt.toISOString()}>{tl("associationOccurred", { date: format.dateTime(item.occurredAt, { dateStyle: "medium", timeStyle: "short", timeZone: CRM_TIME_ZONE }) })}</time>}
+      {item.occurredAt && <time dateTime={item.occurredAt.toISOString()}>{tl("associationOccurred", { date: format.dateTime(item.occurredAt, { dateStyle: "medium", timeStyle: "short", timeZone }) })}</time>}
     </p>
     {item.removed ? <p className="mt-2 text-xs text-muted-foreground">{tl("associationRemoved")}</p>
       : item.redacted ? <p className="mt-2 text-xs text-muted-foreground">{tl("associationRedacted")}</p>
@@ -148,31 +155,36 @@ function AssociationEntry({ item, actor, tenantId, subject }: { item: TimelineAs
 
 function NoteEntry({ note, actor, editable, tenantId }: { note: TimelineNote; actor: string; editable: boolean; tenantId: string }) {
   const tl = useTranslations("Timeline");
-  const format = useFormatter();
+  const format = useFormatter(), timeZone = useMinistryTimeZone();
   const router = useRouter();
   const crmRequest = useCrmRequest();
-  const [editing, setEditing] = useState(false), [draft, setDraft] = useState(note.body), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [editing, setEditing] = useState(false), [draft, setDraft] = useState(note.body), [sending, setSending] = useState(false), [error, setError] = useState("");
+  const [refreshing, startRefresh] = useTransition();
+  // Busy until the refreshed note arrives: until then this one carries the old version, and another write with it is refused (409).
+  const busy = sending || refreshing;
   async function send(body: Record<string, unknown>) {
-    setBusy(true); setError("");
+    setSending(true); setError("");
     const result = await crmRequest(`/api/workspaces/${tenantId}/crm/notes/${note.id}`, { method: "PATCH", body: { ...body, version: note.version } });
-    setBusy(false);
+    setSending(false);
     if (!result.ok) { setError(result.error); return; }
-    setEditing(false); router.refresh();
+    // The editor closes together with the new text, never back to the old one.
+    startRefresh(() => { setEditing(false); router.refresh(); });
   }
   const id = `note-edit-${note.id}`;
   return <div className="min-w-0 flex-1 pt-1 text-sm">
     <div className="flex items-start justify-between gap-3">
       <p className="min-w-0 text-muted-foreground"><span className="font-medium text-foreground">{actor}</span> {tl("addedANote")}</p>
-      <p className="shrink-0 pt-0.5 text-xs text-muted-foreground"><time dateTime={note.createdAt.toISOString()}>{format.dateTime(note.createdAt, { timeStyle: "short", timeZone: CRM_TIME_ZONE })}</time>{note.editedAt && <span> {tl("edited")}</span>}</p>
+      <p className="shrink-0 pt-0.5 text-xs text-muted-foreground"><time dateTime={note.createdAt.toISOString()}>{format.dateTime(note.createdAt, { timeStyle: "short", timeZone })}</time>{note.editedAt && <span> {tl("edited")}</span>}</p>
     </div>
     {editing ? <form className="mt-2 space-y-2" onSubmit={(event) => { event.preventDefault(); void send({ body: draft }); }}>
+      <LeaveGuard dirty={draft !== note.body} />
       <Label htmlFor={id} className="sr-only">{tl("editNote")}</Label>
       <Textarea id={id} value={draft} maxLength={10_000} disabled={busy} autoFocus onChange={(event) => setDraft(event.target.value)} className="min-h-24"
         onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setEditing(false); setDraft(note.body); } if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void send({ body: draft }); } }} />
       <div className="flex gap-2"><Button size="sm" disabled={busy || !draft.trim()}>{busy ? tl("saving") : tl("saveNote")}</Button><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setEditing(false); setDraft(note.body); }}>{tl("cancel")}</Button></div>
     </form> : <div className="mt-2 flex flex-col gap-2 rounded-lg border bg-muted/50 p-3"><p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground">{note.body}</p>
       {editable && <><Separator /><div className="-ml-2 flex items-center">
-        <Button size="icon-responsive" variant="ghost" className="text-muted-foreground lg:size-8" aria-label={tl("edit")} title={tl("edit")} onClick={() => { setDraft(note.body); setEditing(true); }}><Pencil aria-hidden="true" /></Button>
+        <Button size="icon-responsive" variant="ghost" className="text-muted-foreground lg:size-8" disabled={busy} aria-label={tl("edit")} title={tl("edit")} onClick={() => { setDraft(note.body); setEditing(true); }}><Pencil aria-hidden="true" /></Button>
         <Button size="icon-responsive" variant="ghost" className="text-muted-foreground lg:size-8" disabled={busy} aria-label={tl("deleteNote")} title={tl("deleteNote")} onClick={() => void send({ archived: true })}><Archive aria-hidden="true" /></Button>
       </div></>}</div>}
     {error && <Alert variant="destructive" className="mt-2"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -184,16 +196,18 @@ export function NoteComposer({ tenantId, target, targetId }: { tenantId: string;
   const tl = useTranslations("Timeline");
   const router = useRouter();
   const crmRequest = useCrmRequest();
-  const [body, setBody] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [body, setBody] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), once = useOnce(), errors = useTranslations("SaveAnswer");
   async function submit() {
     if (!body.trim()) return;
     setBusy(true); setError("");
-    const result = await crmRequest(`/api/workspaces/${tenantId}/crm/notes`, { method: "POST", body: { target, targetId, body } });
+    const result = await crmRequest(`/api/workspaces/${tenantId}/crm/notes`, { method: "POST", headers: { "Idempotency-Key": once.key({ target, targetId, body }) }, body: { target, targetId, body } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
-    setBody(""); router.refresh();
+    // Without an answer the list is read again when the server can be reached: the note may be in it.
+    if (!result.ok) { const lost = once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error); if (lost) void readAgainIfReachable(() => router.refresh()); return; }
+    once.answered(result); setBody(""); router.refresh();
   }
   return <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <LeaveGuard dirty={Boolean(body.trim())} />
     <Label htmlFor={`note-${targetId}`} className="sr-only">{tl("newNote")}</Label>
     <InputGroup className="h-auto">
       <InputGroupTextarea id={`note-${targetId}`} value={body} maxLength={10_000} disabled={busy} placeholder={tl("notePlaceholder")} onChange={(event) => setBody(event.target.value)} className="max-h-40 min-h-20" aria-describedby={`note-${targetId}-hint`}

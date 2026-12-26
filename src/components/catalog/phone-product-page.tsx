@@ -10,20 +10,21 @@ import type { LandingReview, PublicLanding } from "@/lib/catalog-landing";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CatalogCover } from "./catalog-cover";
+import { LookInside } from "./landing/look-inside";
 import { LandingRatingSummary } from "./landing/landing-rating-summary";
 import { LandingReviewCard, Stars } from "./landing/landing-review-card";
+import { initials } from "@/lib/initials";
 
 type Tab = "overview" | "included" | "reviews";
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
 const pageSize = 6;
 
 export type PhoneProductData = {
-  kind: CatalogKind; title: string; intro: string; host: string; creatorHref: string | null; coverSrc: string | null;
-  price: string; oldPrice: string | null; priceNote: string; included: string[]; stats: string[];
-  faq: PublicLanding["faq"]; reviews: LandingReview[]; rating: PublicLanding["rating"];
+  kind: CatalogKind; slug: string; title: string; intro: string; host: string; creatorHref: string | null; /** The chosen author, shown instead of the ministry. */ author?: { name: string; line: string | null; photoSrc: string | null } | null; coverSrc: string | null;
+  /** Null for someone who already has it. */ price: string | null; included: string[]; stats: string[];
+  faq: PublicLanding["faq"]; reviews: LandingReview[]; rating: PublicLanding["rating"]; /** "Look inside" pictures, if the owner added them. */ samplePages?: number;
 };
 
 /**
@@ -40,16 +41,17 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
     ...(data.reviews.length || reviewForm ? [{ id: "reviews" as const, label: t("reviews") }] : [])];
   const [tab, setTab] = useState<Tab>("overview"), [shown, setShown] = useState(pageSize);
   const back = () => (window.history.length > 1 ? router.back() : router.push("/discover"));
+  const who = data.author?.name ?? data.host;
   const creator = <>
-    <Avatar aria-hidden="true" className="size-8"><AvatarFallback>{initials(data.host)}</AvatarFallback></Avatar>
-    <span className="min-w-0 truncate text-sm">{data.host}</span>
+    <Avatar aria-hidden="true" className="size-8">{data.author?.photoSrc && <AvatarImage src={data.author.photoSrc} alt="" />}<AvatarFallback>{initials(who)}</AvatarFallback></Avatar>
+    <span className="min-w-0"><span className="block truncate text-sm">{who}</span>{data.author?.line && <span className="block truncate text-xs text-muted-foreground">{data.author.line}</span>}</span>
   </>;
 
   return <div className="-mx-4 -mt-[calc(0.25rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]" data-catalog-phone="">
-    <PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={back} />
+    <div className="phone-header-curve phone-header-pin"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={back} /></div>
     <div className="space-y-5 px-4 pt-2">
       <div className="relative aspect-[12/5] overflow-hidden rounded-2xl bg-muted" data-catalog-phone-cover="">
-        <CatalogCover src={data.coverSrc} kind={data.kind} className="absolute inset-0 size-full" />
+        <CatalogCover src={data.coverSrc} kind={data.kind} seed={data.slug} className="absolute inset-0 size-full" />
       </div>
       <div className="space-y-3">
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t(`kinds.${data.kind}`)}</p>
@@ -60,10 +62,9 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
           : <p className="flex min-w-0 items-center gap-2.5" data-catalog-phone-creator="">{creator}</p>}
         {data.rating.average !== null && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Stars value={data.rating.average} />
           <span>{l("meta.ratingLine", { average: data.rating.average.toFixed(1), count: data.rating.count })}</span></div>}
-        <p className="flex flex-wrap items-baseline gap-x-2" data-catalog-phone-price="">
-          {data.oldPrice && <span className="text-sm text-muted-foreground tabular-nums line-through"><span className="sr-only">{l("buy.was")} </span>{data.oldPrice}</span>}
+        {data.price && <p className="flex flex-wrap items-baseline gap-x-2" data-catalog-phone-price="">
           <span className="text-xl font-semibold tabular-nums">{data.price}</span>
-        </p>
+        </p>}
       </div>
 
       {tabs.length > 1 && <ChipRow label={t("tabsLabel")} labelHidden chips={tabs.map((entry) => ({ id: entry.id, label: entry.label, active: tab === entry.id, onSelect: () => setTab(entry.id) }))} />}
@@ -72,6 +73,7 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
         {data.intro && <p className="leading-relaxed text-pretty">{data.intro}</p>}
         {files}
         {body}
+        {(data.samplePages ?? 0) > 0 && <LookInside slug={data.slug} pages={data.samplePages!} />}
         {data.stats.length > 0 && <p className="text-sm text-muted-foreground">{data.stats.join(" · ")}</p>}
         {data.included.length > 0 && <section aria-labelledby="catalog-phone-inside" className="space-y-3">
           <h2 id="catalog-phone-inside" className="text-base font-medium">{t("inside")}</h2>
@@ -97,15 +99,14 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
       </div>}
     </div>
 
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" data-catalog-phone-footer="">
+    {action && <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" data-catalog-phone-footer="">
       <div className="flex items-center gap-4">
-        <div className="min-w-0 shrink-0 basis-[38%]" data-catalog-phone-lead="">{lead ?? <>
+        {(lead || data.price) && <div className="min-w-0 shrink-0 basis-[38%]" data-catalog-phone-lead="">{lead ?? <>
           <p className="truncate text-lg leading-tight font-semibold tabular-nums">{data.price}</p>
-          {data.priceNote && <p className="truncate text-xs text-muted-foreground">{data.priceNote}</p>}
-        </>}</div>
+        </>}</div>}
         <div className="min-w-0 flex-1 [&_[data-slot=button]]:rounded-full">{action}</div>
       </div>
-    </div>
+    </div>}
   </div>;
 }
 

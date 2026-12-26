@@ -6,7 +6,9 @@ import { auditLogs, newsletterLists, newsletterSignupForms, newsletterSubscriber
 import { message } from "../i18n/messages";
 import { installCrmLookupKeys, installOpenedIdentifiers, installSealedIdentifiers } from "./crm-identifiers";
 import { installNewsletterSuppressionKeys } from "./newsletter-campaigns/suppression-keys";
+import { markPublicIntake } from "./plan-intake";
 import { requireNewsletterEnabled } from "./newsletter";
+import { maskEmail, preferenceTokenShape } from "../lib/newsletter-preference";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -85,12 +87,14 @@ export async function confirmNewsletterSignup(db: Database, raw: unknown) {
   if (!input.success || !newsletterKey()) return;
   // A confirmed address may become a new CRM identifier; it is stored only as the envelope sealed here.
   await db.transaction(async tx => {
+    await markPublicIntake(tx);
     await installNewsletterSuppressionKeys(tx);
     await installSealedIdentifiers(tx, { email: input.data.email });
     await tx.execute(sql`select public.newsletter_signup_confirm(${input.data.email},${input.data.token})`);
   });
   // A link from a hosted sign-up form is checked by its own function (the same grant rules, several lists); an unknown token does nothing in either.
   await db.transaction(async tx => {
+    await markPublicIntake(tx);
     await installNewsletterSuppressionKeys(tx);
     await installSealedIdentifiers(tx, { email: input.data.email });
     await tx.execute(sql`select public.newsletter_form_signup_confirm(${input.data.email},${input.data.token})`);
@@ -112,7 +116,8 @@ export function issueNewsletterPreference(db: Database, actor: string, workspace
       .where(and(eq(newsletterSubscribers.tenantId, tenantId), eq(newsletterSubscribers.id, subscriber)));
     if (!person) throw missing();
     await installNewsletterSuppressionKeys(tx);
-    await installOpenedIdentifiers(tx, { tenantId, userId: actor }, "newsletter-preference", [person.contactId], ["email"]);
+    const [address] = await installOpenedIdentifiers(tx, { tenantId, userId: actor }, "newsletter-preference", [person.contactId], ["email"]);
+    await tx.execute(sql`select set_config('app.newsletter_hint', ${maskEmail(address?.value ?? "")}, true)`);
     const { rows: [row] } = await tx.execute<{ issued: boolean }>(
       sql`select public.newsletter_preference_issue(${tenantId}::uuid,${subscriber}::uuid,${listId}::uuid,${input.scope},${nonce}) as issued`);
     if (!row.issued) throw missing();
@@ -120,16 +125,39 @@ export function issueNewsletterPreference(db: Database, actor: string, workspace
   });
 }
 
+/** The token's nonce when its signature was made for one of these scopes, else null. */
+function signedNonce(key: Buffer | null, token: unknown, scopes: readonly ("list" | "all")[]) {
+  if (!key || typeof token !== "string" || !preferenceTokenShape.test(token)) return null;
+  const [nonce, signature] = token.split("."), supplied = Buffer.from(signature, "base64url");
+  return scopes.some((scope) => { const expected = signedDigest(key, "newsletter-preference-" + scope, nonce); return supplied.length === expected.length && timingSafeEqual(supplied, expected); }) ? nonce : null;
+}
+
+export type NewsletterPreferenceView = { scope: "list" | "all"; hint: string | null; ministry: string; list: string | null; handle: string | null; signup: string | null };
+/** What the confirm page shows for a link that still works; null for anything else. Changes nothing. */
+export async function viewNewsletterPreference(db: Database, token: unknown): Promise<NewsletterPreferenceView | null> {
+  requireNewsletterEnabled();
+  const nonce = signedNonce(newsletterKey(), token, ["list", "all"]);
+  if (!nonce) return null;
+  const { rows: [row] } = await db.execute<{ view: NewsletterPreferenceView | null }>(sql`select public.newsletter_preference_view(${nonce}) as view`);
+  return row.view;
+}
+
 export async function unsubscribeNewsletter(db: Database, scope: "list" | "all", token: unknown) {
   requireNewsletterEnabled();
-  const key = newsletterKey();
-  if (!key || typeof token !== "string" || !/^[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}$/.test(token)) return;
-  const [nonce, signature] = token.split(".");
-  const expected = signedDigest(key, "newsletter-preference-" + scope, nonce);
-  const supplied = Buffer.from(signature, "base64url");
-  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return;
+  const nonce = signedNonce(newsletterKey(), token, [scope]);
+  if (!nonce) return;
   await db.transaction(async tx => {
     await installNewsletterSuppressionKeys(tx);
     await tx.execute(sql`select public.newsletter_unsubscribe(${nonce},${scope})`);
   });
+}
+
+/**
+ * "Everything from <ministry>" on the confirm page: the one place where the link in a list's email stops more than that list. It only ever
+ * withdraws, for the person that link was sent to, at that one ministry. A list link sent with scope "all" still does nothing.
+ */
+export async function unsubscribeEverythingFromLink(db: Database, token: unknown) {
+  requireNewsletterEnabled();
+  const nonce = signedNonce(newsletterKey(), token, ["list", "all"]);
+  if (nonce) await db.execute(sql`select public.newsletter_unsubscribe(${nonce}, 'all')`);
 }

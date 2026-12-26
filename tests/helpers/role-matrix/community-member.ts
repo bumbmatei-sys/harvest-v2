@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
-  communityAppeals, communityApplications, communityChannelMembers, communityChannelReads, communityChannels, communityChatState, communityComments, communityDmBlocks,
+  communityAppeals, communityApplications, communityInvites, communityChannelMembers, communityChannelReads, communityChannels, communityChatState, communityComments, communityDmBlocks,
   communityDmConversations, communityDmMessages, communityDmParticipants, communityDmReportEvidence, communityEventReplays, communityExits,
   communityFiles, communityHarvestReports, communityLikes, communityLiveDonationLinks, communityLiveEvents, communityLiveHeartbeats,
   communityLiveNotes, communityMemberInviteLinks, communityMemberProfiles, communityMemberships, communityMessageReactions, communityMessages, communityModerationActions,
@@ -527,6 +527,20 @@ export const communityMemberCases: MatrixCase<Records>[] = [
       body: { title: text("renamed"), videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", scheduledStart: at(5), state: "scheduled", version: 1 },
     }),
   }),
+  row("/live/[eventId]/cover", "GET", "liveReaders", {
+    status: 302, prepare: async (fixture) => {
+      const { id } = await liveEvent(fixture);
+      const { createCommunityPictureUpload, confirmCommunityPictureUpload } = await import("@/server/community-pictures");
+      const { eventStorage } = await import("./event-storage");
+      const { db, people, admin } = fixture;
+      const community = (await admin.query("select tenant_id, id from communities where slug = $1", [slug])).rows[0];
+      const scope = { tenantId: community.tenant_id as string, communityId: community.id as string };
+      const upload = await createCommunityPictureUpload(db, people.owner, scope, { ...coverIntent, kind: "cover" }, () => eventStorage());
+      await confirmCommunityPictureUpload(db, people.owner, scope, upload.file.id, () => eventStorage());
+      await admin.query("update community_live_events set cover_file_id = $2 where id = $1", [id, upload.file.id]);
+      return { params: { eventId: id } };
+    },
+  }),
   row("/live/[eventId]/donation-link", "GET", "liveStaff", {
     prepare: async (fixture) => {
       const { id } = await liveEvent(fixture);
@@ -562,6 +576,17 @@ export const communityMemberCases: MatrixCase<Records>[] = [
         "INSERT INTO community_applications (tenant_id, community_id, user_id, questions_version, rules_version, adult_confirmed_at) VALUES ($1, $2, $3, 1, 1, now()) RETURNING id",
         [people.tenant, records.community, communityPeople.applicant.user]);
       return { params: { applicationId: String(application.id) }, body: { action: "withdraw" } };
+    },
+  }),
+  row("/api/account/community-invites/[inviteId]", "DELETE", "members", {
+    tables: [communityInvites], allowedFor: (actor) => actor.label === communityPeople.applicant.label,
+    prepare: async ({ admin, people }, records) => {
+      await admin.query("DELETE FROM community_invites WHERE community_id = $1", [records.community]);
+      const { rows: [invite] } = await admin.query(
+        `INSERT INTO community_invites (tenant_id, community_id, email_hash, email_hint, token_hash, expires_at)
+         SELECT $1, $2, encode(sha256(convert_to(lower(btrim(email)), 'UTF8')), 'hex'), 'a***@example.org', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), now() + interval '1 day'
+         FROM users WHERE id = $3 RETURNING id`, [people.tenant, records.community, communityPeople.applicant.user]);
+      return { params: { inviteId: String(invite.id) }, body: {} };
     },
   }),
 ];

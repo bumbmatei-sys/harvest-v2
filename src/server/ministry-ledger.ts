@@ -1,17 +1,24 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { campaigns, ministryExpenses } from "../db/schema";
 import { message } from "../i18n/messages";
 import { budgetCurrencyOf } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
+import { can } from "../lib/permissions";
+import { budgetCategories, type BudgetCategory } from "../lib/campaign-budget";
 import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
-import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber } from "../lib/fundraising";
+import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber, centsText } from "../lib/fundraising";
 import { ledgerAggregates, type LedgerAggregates } from "../lib/ministry-ledger";
 import { audit, changedFields } from "./audit";
+import { countedDay, mayCountIn } from "./giving-day";
 import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { giftDonorNames, giftDonorSearch } from "./giving-history";
+import { mayRead } from "./may-read";
+import { ministryTimeZone } from "./ministry-time-zone";
+import { zonedIsoDate } from "../lib/time-zone";
 
 const category = z.string().trim().min(1).max(80);
 const filtersInput = z.object({
@@ -26,6 +33,10 @@ const listInput = z.object({
   ...filtersInput.shape,
   offset: z.string().regex(/^\d{1,10}$/).transform(Number).pipe(z.number().max(2_147_483_647)).default(0),
   limit: z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().min(1).max(200)).default(50),
+  // Search over the whole ledger (entries and their count only; totals and charts keep the filters' figures).
+  q: z.string().trim().max(100).optional(),
+  // "recorded": the latest written first, whatever day each entry is dated (the list's Recent). Otherwise by ledger day.
+  sort: z.enum(["recorded"]).optional(),
 }).strict().refine(({ from, to }) => !from || !to || from <= to);
 
 const expenseInput = z.object({
@@ -60,6 +71,7 @@ type LedgerRow = {
   note: string | null;
   version: number | null;
   voidedAt: string | null;
+  reason: string | null;
 };
 type LedgerPage = {
   entries: LedgerRow[];
@@ -140,7 +152,7 @@ export function changeMinistryExpense(db: Database, userId: string, workspace: s
   });
 }
 
-/** Preserve the canonical signed gift and reversal entries and their original ledger dates. */
+/** Preserve the canonical signed gift and reversal entries, each on the day it counts (giving-day.ts). */
 export function filteredLedger(tenantId: string, filters: Filters) {
   const predicates = [
     filters.from && sql`entry_date >= ${filters.from}::date`,
@@ -152,15 +164,15 @@ export function filteredLedger(tenantId: string, filters: Filters) {
   ].filter(Boolean);
   return sql`
     select * from (
-      select g.id, 'income' as entry_type, g.kind, g.gift_date as entry_date, 'gift' as category,
+      select g.id, 'income' as entry_type, g.kind, ${countedDay} as entry_date, 'gift' as category,
         coalesce(g.campaign_id, f.campaign_id) as "campaignId", g.fundraising_id as "fundraisingId", g.correction_of as "correctionOf",
-        g.currency, g.amount_cents, g.fund_name as note, null::int as version, null::timestamptz as "voidedAt"
+        g.currency, g.amount_cents, g.fund_name as note, null::int as version, null::timestamptz as "voidedAt", g.confirmed_at as recorded_at, g.method_label as method, g.reason
       from public.giving_ledger_entries g
       left join public.fundraising_campaigns f on f.tenant_id = g.tenant_id and f.id = g.fundraising_id
-      where g.tenant_id = ${tenantId}
+      where g.tenant_id = ${tenantId} and ${mayCountIn(filters.from, filters.to)}
       union all
       select id, 'expense', 'expense', spent_on, category, campaign_id, null, null,
-        currency, amount_cents, note, version, voided_at
+        currency, amount_cents, note, version, voided_at, created_at, null::text, null::text
       from public.ministry_expenses where tenant_id = ${tenantId}
     ) ledger
     ${predicates.length ? sql`where ${sql.join(predicates, sql` and `)}` : sql.empty()}
@@ -177,36 +189,84 @@ export async function campaignIncome(tx: Transaction, tenantId: string, campaign
   return result.rows[0].cents;
 }
 
+/** A project's gifts, one total per currency that has any: currencies are never added up or converted. */
+export async function campaignIncomeByCurrency(tx: Transaction, tenantId: string, campaignId: string) {
+  const result = await tx.execute<{ currency: string; cents: string }>(sql`
+    select currency, sum(amount_cents)::text as cents
+    from (${filteredLedger(tenantId, { campaignId, type: "income" })}) entries
+    group by currency order by currency
+  `);
+  return result.rows.map((row) => ({ currency: row.currency, raisedCents: row.cents }));
+}
+
+/**
+ * A project's money in currencies other than `own` (its budget's): gifts and expenses that are not voided, per currency. Currencies are never added up
+ * or converted, so a screen that totals one currency writes these on their own lines. Expenses are only read by owners and admins (RLS).
+ */
+export async function campaignOtherMoney(tx: Transaction, tenantId: string, campaignId: string, own: string | null) {
+  const result = await tx.execute<{ currency: string; raised: string; spent: string }>(sql`
+    select currency,
+      coalesce(sum(amount_cents) filter (where entry_type = 'income'), 0)::text as raised,
+      coalesce(sum(amount_cents) filter (where entry_type = 'expense' and "voidedAt" is null), 0)::text as spent
+    from (${filteredLedger(tenantId, { campaignId })}) entries
+    where currency <> ${own ?? ""}
+    group by currency order by currency
+  `);
+  return result.rows.filter((row) => row.raised !== "0" || row.spent !== "0").map((row) => ({ currency: row.currency, raisedCents: row.raised, spentCents: row.spent }));
+}
+
 const rowColumns = sql`id, entry_type as type, kind, entry_date::text as date, category, "campaignId", "fundraisingId",
-  "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt"`;
+  "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt", to_jsonb(recorded_at) as "createdAt", method, reason`;
 const ledgerOrder = sql`entry_date desc, entry_type, id`;
 
+/** What a budget category is called; anything typed by hand is its own name. */
+const isBudgetCategory = (value: string): value is BudgetCategory => (budgetCategories as readonly string[]).includes(value);
+const categoryName = (value: string) => isBudgetCategory(value) ? message(`Money.categories.${value}`) : value;
+
+/** A ledger row the search text finds: note, category (also by its readable name), currency, amount, fundraiser, the project's name for a reader of projects, and `donor`. */
+export function matches(tenantId: string, q: string, projects: boolean, donor?: SQL) {
+  const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+  const named = budgetCategories.filter((key) => categoryName(key).toLowerCase().includes(q.toLowerCase()));
+  return sql`(note ilike ${like} or category ilike ${like} ${named.length ? sql`or category in (${sql.join(named.map((key) => sql`${key}`), sql`, `)})` : sql.empty()} or currency ilike ${like} or to_char(amount_cents / 100.0, 'FM999999999990.00') like ${like}
+    or exists (select 1 from public.fundraising_campaigns f where f.tenant_id = ${tenantId} and f.id = "fundraisingId" and f.title ilike ${like})
+    ${projects ? sql`or exists (select 1 from public.campaigns c where c.tenant_id = ${tenantId} and c.id = "campaignId" and c.name ilike ${like})` : sql.empty()}
+    ${donor ? sql`or ${donor}` : sql.empty()})`;
+}
+
 /** Months the chart covers: the filtered period, or the 12 months up to this one without a date filter; at most the latest 120 months. */
-function chartMonths(filters: Filters) {
-  const end = filters.to ? sql`${filters.to}::date` : filters.from ? sql`greatest(current_date, ${filters.from}::date)` : sql`current_date`;
+function chartMonths(filters: Filters, today: string) {
+  const end = filters.to ? sql`${filters.to}::date` : filters.from ? sql`greatest(${today}::date, ${filters.from}::date)` : sql`${today}::date`;
   const start = filters.from ? sql`${filters.from}::date` : sql`(${end} - interval '11 months')`;
   return sql`select to_char(month, 'YYYY-MM') as month from generate_series(
     date_trunc('month', greatest(${start}, ${end} - interval '119 months')), date_trunc('month', ${end}), interval '1 month') month`;
 }
 
+/** The rows that show who gave: a gift and its refund. */
+const named = (entry: LedgerRow) => entry.kind === "gift" || (entry.kind === "reversal" && entry.reason === "refunded");
+
 export function listMinistryLedger(db: Database, userId: string, workspace: string, raw: unknown) {
-  return asFinance(db, userId, workspace, async (tx, tenantId) => {
-    const { limit, offset, ...filters } = listInput.parse(raw);
+  return withTenant(db, userId, uuidInput.parse(workspace), "giving:record", async (tx, tenantId, _role, access) => {
+    const { limit, offset, q, sort, ...filters } = listInput.parse(raw);
+    const order = sort === "recorded" ? sql`sort_at desc, id` : ledgerOrder;
     const campaignFilter = filters.campaignId ? sql`and c.id = ${filters.campaignId}::uuid` : sql.empty();
     const budgetCategoryFilter = filters.category ? sql`and l.category = ${filters.category}` : sql.empty();
     const supportedCurrencies = sql.join(fundraisingCurrencies.map(currency => sql`${currency}`), sql`, `);
+    // Gifts are searched by who gave only by someone who may see that.
+    const donor = q && filters.type === "income" && can(access, "giving:read_donors") && can(access, "contacts:read") ? await giftDonorSearch(tenantId, q) : undefined;
+    const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId));
     // One statement keeps the page, count, totals and chart figures on the same database snapshot. The chart figures count exactly what the
     // totals count (signed gifts and reversals as income, expenses unless voided), per currency, and are never added across currencies.
     const { rows: [page] } = await tx.execute<LedgerPage>(sql`
       with filtered as (${filteredLedger(tenantId, filters)}),
-      page as (select ${rowColumns}, entry_date, entry_type from filtered order by ${ledgerOrder} limit ${limit} offset ${offset}),
+      matched as (select * from filtered ${q ? sql`where ${matches(tenantId, q, mayRead(tenantId, access, "campaigns:read"), donor)}` : sql.empty()}),
+      page as (select ${rowColumns}, entry_date, entry_type, recorded_at as sort_at from matched order by ${order} limit ${limit} offset ${offset}),
       currency_totals as (
         select currency,
           coalesce(sum(amount_cents) filter (where entry_type = 'income'), 0) as income,
           coalesce(sum(amount_cents) filter (where entry_type = 'expense' and "voidedAt" is null), 0) as expenses
         from filtered group by currency
       ),
-      months as (${chartMonths(filters)}),
+      months as (${chartMonths(filters, today)}),
       month_sums as (
         select currency, to_char(entry_date, 'YYYY-MM') as month,
           coalesce(sum(amount_cents) filter (where entry_type = 'income'), 0) as income,
@@ -245,8 +305,8 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
         where c.currency in (${supportedCurrencies})
       )
       select
-        (select coalesce(jsonb_agg(to_jsonb(page) - 'entry_date' - 'entry_type' order by ${ledgerOrder}), '[]') from page) as entries,
-        (select count(*)::int from filtered) as count,
+        (select coalesce(jsonb_agg(to_jsonb(page) - 'entry_date' - 'entry_type' - 'sort_at' order by ${order}), '[]') from page) as entries,
+        (select count(*)::int from matched) as count,
         (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'incomeCents', income::text,
           'expenseCents', expenses::text, 'netCents', (income - expenses)::text) order by currency), '[]') from currency_totals) as totals,
         (select coalesce(jsonb_agg(jsonb_build_object('currency', currency, 'month', month, 'incomeCents', income::text,
@@ -255,10 +315,13 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
           order by currency, expenses desc, category), '[]') from category_sums) as categories,
         (select coalesce(jsonb_agg(jsonb_build_object('campaignId', id, 'currency', currency, 'budgetCents', budget::text,
           'actualCents', actual::text, 'remainingCents', (budget - actual)::text) order by id), '[]') from campaign_comparison) as "campaignBudgets",
-        to_char(current_date, 'YYYY-MM') as "currentMonth"
+        ${today.slice(0, 7)}::text as "currentMonth"
     `);
     const { monthly, categories, currentMonth } = ledgerAggregates.parse(page);
-    return { entries: page.entries, count: page.count, totals: page.totals, campaignBudgets: page.campaignBudgets,
+    // Who gave, on each gift row, only for a reader of donors: without it a row says nothing about its giver (not even "anonymous").
+    const gifts = can(access, "giving:read_donors") ? await giftDonorNames(tx, tenantId, page.entries.filter(named).map((entry) => entry.id), can(access, "contacts:read")) : null;
+    const entries = gifts ? page.entries.map((entry) => named(entry) ? { ...entry, donorName: gifts.get(entry.id) ?? null } : entry) : page.entries;
+    return { entries, count: page.count, totals: page.totals, campaignBudgets: page.campaignBudgets,
       monthly, categories, currentMonth, limit, offset };
   });
 }
@@ -271,11 +334,24 @@ export function exportMinistryLedger(db: Database, userId: string, workspace: st
       order by ${ledgerOrder} limit ${CSV_MAX_ROWS + 1}
     `);
     if (rows.length > CSV_MAX_ROWS) throw new AccessError(413, message("Errors.exportFilterLimit", { max: CSV_MAX_ROWS }));
+    // Names a person can read in place of internal ids, and money as a decimal with its currency in the next column.
+    const names = async (ids: (string | null)[], table: "campaigns" | "fundraising_campaigns", column: "name" | "title") => {
+      const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+      if (!wanted.length) return new Map<string, string>();
+      const found = await tx.execute<{ id: string; name: string }>(sql`select id::text as id, ${sql.identifier(column)} as name from ${sql.identifier(table)}
+        where tenant_id = ${tenantId} and id in (${sql.join(wanted.map((id) => sql`${id}::uuid`), sql`, `)})`);
+      return new Map(found.rows.map((row) => [row.id, row.name]));
+    };
+    const projects = await names(rows.map((row) => row.campaignId), "campaigns", "name");
+    const fundraisers = await names(rows.map((row) => row.fundraisingId), "fundraising_campaigns", "title");
     const body = CSV_BOM + csvLine([
-      "id", "type", "kind", "date", "category", "campaignId", "fundraisingId", "correctionOf", "currency", "amountCents", "note", "version", "voidedAt",
+      message("Exports.giving.columns.date"), message("Exports.giving.ledger.type"), message("Exports.giving.ledger.kind"), message("Exports.giving.ledger.category"),
+      message("Exports.giving.columns.project"), message("Exports.giving.columns.fundraiser"), message("Exports.giving.columns.amount"), message("Exports.giving.columns.currency"),
+      message("Exports.giving.ledger.note"), message("Exports.giving.ledger.voided"),
     ]) + rows.map((row) => csvLine([
-      row.id, row.type, row.kind, row.date, row.category, row.campaignId, row.fundraisingId, row.correctionOf,
-      row.currency, row.amountCents, row.note, row.version, row.voidedAt,
+      row.date, message(`Ledger.types.${row.type}`), message(`Ledger.kinds.${row.kind}`), row.type === "expense" ? categoryName(row.category) : "",
+      row.campaignId ? projects.get(row.campaignId) : "", row.fundraisingId ? fundraisers.get(row.fundraisingId) : "", centsText(row.amountCents), row.currency,
+      row.note, row.voidedAt?.slice(0, 10),
     ])).join("");
     await audit(tx, tenantId, userId, "giving.ledger.export", null, { count: rows.length });
     return body;

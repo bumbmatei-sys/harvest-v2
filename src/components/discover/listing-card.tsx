@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item product-cards8 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Discover redesign, PR #338). Local changes: docs/ui-sources.md. */
 "use client";
 
+import { CalmCover } from "@/components/cards/calm-cover";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BookOpen, Ellipsis, Eye, FileText, Flag, MessagesSquare } from "lucide-react";
@@ -16,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { SaleLine } from "./sale-line";
+import { initials } from "@/lib/initials";
 
 export type ListingCardItem = Pick<DiscoverCard, "type" | "id" | "slug" | "name" | "summary" | "hostName" | "category" | "language" | "audience" | "free" | "pricing" | "admission" | "updatedAt"> & {
   /** Optional data a surface may carry: a cover image from Harvest's own file route, a formatted price, the old price and the end of a running sale. */
@@ -37,7 +39,9 @@ export function ListingMark({ item, className }: { item: Pick<ListingCardItem, "
 }
 
 /** No cover in the data: a token gradient with a dot grid and a small category mark, never a photograph or an invented image. */
-export function ListingCoverFallback({ item }: { item: Pick<ListingCardItem, "type" | "category"> }) {
+export function ListingCoverFallback({ item }: { item: Pick<ListingCardItem, "type" | "category"> & { slug?: string; name?: string } }) {
+  // A course or product without a photo gets the shared calm landscape, the same one wherever it is shown.
+  if (item.type !== "community") return <CalmCover seed={item.slug || item.name || item.type} className="absolute inset-0" />;
   const Mark = item.category ? categoryIcons[item.category as DiscoverCategory] : typeIcons[item.type];
   return <div aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-primary/20 via-primary/5 to-muted">
     <div className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[14px_14px] opacity-70" />
@@ -45,14 +49,15 @@ export function ListingCoverFallback({ item }: { item: Pick<ListingCardItem, "ty
   </div>;
 }
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
 
 /**
  * One listing card (community, course or product) on Discover, a community shelf and a link in bio page. Only the public fields the surface passes are shown: the cover is the
  * fallback unless a cover URL is given, the tags come from the listing's type, category and joining route, and the price is Free or Paid unless a price is given. The title covers
  * the card as its link to the public page; Quick look and Report sit in the menu on the cover. A surface with its own next step passes `action` instead of the card link.
  */
-export function ListingCard({ item, onQuickLook, onReport, status, action, headingLevel = 3, className }: { item: ListingCardItem; onQuickLook?: () => void; onReport?: () => void;
+export function ListingCard({ item, onQuickLook, onReport, status, action, coverFallback, headingLevel = 3, className }: { item: ListingCardItem; onQuickLook?: () => void; onReport?: () => void;
+  /** Drawn in the cover's place when there is no image, instead of the gradient (the person's own courses and products use the catalogue's type art). */
+  coverFallback?: React.ReactNode;
   /** Extra badges among the tags, such as the viewer's enrolled state on a community shelf. */
   status?: React.ReactNode;
   /** Replaces the whole-card link, for a surface with its own next step (the community classroom and products shelf, the link in bio catalogue). */
@@ -69,7 +74,7 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, headi
         {item.coverUrl
           // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
           ? <img src={item.coverUrl} alt="" className="size-full object-cover" loading="lazy" data-listing-cover />
-          : <ListingCoverFallback item={item} />}
+          : coverFallback ?? <ListingCoverFallback item={item} />}
 
         <Badge className="absolute top-3 left-3 z-10">{t(`typeNames.${item.type}`)}</Badge>
 
@@ -154,7 +159,7 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, headi
  * Something the viewer already has (Your access, Harvest Mobile M8; Eden 26): the product-cards8 card reduced to a wide cover, a square logo tile over
  * its lower edge, the name and one line. The whole card is the link that opens it; `children` adds a line under it (a course's progress).
  */
-export function ListingOwnedCard({ item, href, line, coverUrl, logoUrl, children, className }: { item: Pick<ListingCardItem, "type" | "name" | "category">; href: string; line: string;
+export function ListingOwnedCard({ item, href, line, coverUrl, logoUrl, children, className }: { item: Pick<ListingCardItem, "type" | "name" | "category"> & { slug?: string }; href: string; line: string;
   coverUrl?: string | null; logoUrl?: string | null; children?: React.ReactNode; className?: string }) {
   return (
     <Card data-slot="listing-owned-card" data-type={item.type} className={cn("relative gap-3 overflow-hidden py-4 pt-0", className)}>

@@ -11,7 +11,7 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
 import { withTenant } from "../../src/server/tenancy";
 import { dispatchOutbox } from "../../src/server/jobs/outbox";
-import { downloadEvent, eventJoinLink, eventReminderCandidates, eventRoster, getEvent, listEvents, rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
+import { downloadEvent, eventJoinLink, eventReminderCandidates, eventRoster, getEvent, listComingEvents, listEvents, rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
 
 const people = ["event-owner", "event-admin", "event-member", "event-viewer", "reader-a", "reader-b", "other-owner"];
 const url = "https://meeting.example.test/private";
@@ -60,6 +60,14 @@ async function create({ circle = community, times }: { circle?: string; times?: 
 const rsvp = (actor: string, id: string, state = "going", expectedVersion = 0) => rsvpEvent(fixture.db, actor, tenant, id, { state, expectedVersion });
 const summary = (actor: string, id: string) => getEvent(fixture.db, actor, tenant, id);
 const missing = { status: 404 };
+
+it("says plainly that an ended event cannot be published, and keeps the version conflict's own words", async () => {
+  const id = randomUUID(), hour = 3_600_000;
+  await saveEvent(fixture.db, "event-owner", tenant, id, input({ startsAt: new Date(Date.now() - 2 * hour).toISOString(), endsAt: new Date(Date.now() - hour).toISOString() }));
+  await expect(transitionEvent(fixture.db, "event-owner", tenant, id, { action: "publish", version: 1 })).rejects.toMatchObject({ status: 400, message: "This event has already ended. Change the date to publish it." });
+  await expect(transitionEvent(fixture.db, "event-owner", tenant, id, { action: "publish", version: 7 })).rejects.toMatchObject({ status: 409, message: expect.stringContaining("changed since you opened it") });
+  expect((await getEvent(fixture.db, "event-owner", tenant, id)).status).toBe("draft");
+});
 
 it("forces RLS and grants no broad tenant or provider path", async () => {
   const id = await create();
@@ -130,12 +138,14 @@ it("releases an expired grant and suppresses a private URL outside the join wind
   const far = await create({ times: { startsAt: when(90), endsAt: when(150) } });
   await fixture.admin.query("update entitlements set revoked_at=now() where tenant_id=$1 and resource_id=$2 and user_id='reader-a' and revoked_at is null", [tenant, community]);
   const limited = await admission(community, "reader-a", when(1));
+  // Admitted is not enough: the link is for people who answered Going.
+  await expect(eventJoinLink(fixture.db, "reader-a", tenant, near)).rejects.toMatchObject(missing);
+  expect((await rsvp("reader-a", near)).outcome).toBe("ok");
   expect(await eventJoinLink(fixture.db, "reader-a", tenant, near)).toEqual({ url });
   await expect(eventJoinLink(fixture.db, "reader-a", tenant, far)).rejects.toMatchObject(missing);
   expect(await eventJoinLink(fixture.db, "event-owner", tenant, far, true)).toEqual({ url });
   expect(JSON.stringify(await summary("reader-a", near))).not.toContain(url);
   expect(await (await downloadEvent(fixture.db, "reader-a", tenant, near)).text()).not.toContain(url);
-  expect((await rsvp("reader-a", near)).outcome).toBe("ok");
   await fixture.admin.query("update entitlements set valid_from=now() - interval '2 days', valid_until=now() - interval '1 day' where tenant_id=$1 and id=$2", [tenant, limited]);
   await expect(eventJoinLink(fixture.db, "reader-a", tenant, near)).rejects.toMatchObject(missing);
   expect(await summary("reader-b", near)).toMatchObject({ available: 1 });
@@ -319,3 +329,24 @@ it("preserves existing FIFO entries when closing the waitlist to new entries", a
   expect(await rsvp("event-member", id)).toEqual({ outcome: "full" });
   expect(await rsvp("reader-b", id, "going", 1)).toMatchObject({ event: { rsvp: "going" } });
 });
+
+it("lists every coming event, however far ahead, once each", async () => {
+  const day = 24 * 60;
+  const far = await create({ times: { startsAt: when(400 * day), endsAt: when(400 * day + 60) } });
+  // Running across the first 99-day boundary, so it falls in two of the windows.
+  const across = await create({ times: { startsAt: when(98 * day), endsAt: when(100 * day) } });
+  const ids = (await listComingEvents(fixture.db, "event-owner", tenant, Date.now())).map((event) => event.id);
+  expect(ids.filter((id) => id === far)).toEqual([far]);
+  expect(ids.filter((id) => id === across)).toEqual([across]);
+  expect(await listComingEvents(fixture.db, "other-owner", tenant, Date.now())).toEqual([]);
+});
+
+it("lists every event of a date range, past the first hundred", async () => {
+  const id = await create({ times: { startsAt: when(60 * 24 * 40), endsAt: when(60 * 24 * 40 + 60) } });
+  await fixture.admin.query(`insert into events select (jsonb_populate_record(e, jsonb_build_object('id', gen_random_uuid()))).*
+    from events e, generate_series(1, 219) where e.id = $1`, [id]);
+  const range = { from: when(60 * 24 * 39), to: when(60 * 24 * 41) };
+  const listed = await listEvents(fixture.db, "event-owner", tenant, range) as { id: string }[];
+  expect(new Set(listed.map((event) => event.id)).size).toBe(220);
+  expect((await listComingEvents(fixture.db, "event-owner", tenant, Date.now())).filter((event) => event.id && listed.some((other) => other.id === event.id))).toHaveLength(220);
+}, 60_000);

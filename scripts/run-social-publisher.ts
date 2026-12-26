@@ -3,6 +3,7 @@ import { createPool } from "../src/db/pool";
 import { requireWorkerRole, workerDatabaseUrl } from "../src/server/worker-role";
 import { FakeProvider } from "../src/server/social/fake-provider";
 import { runSocialPublisher } from "../src/server/social/publisher";
+import { runSocialReleases } from "../src/server/social/release-worker";
 import { fakePublisherLease } from "../src/server/social/publisher-lease";
 
 // Posting worker. TEST MODE ONLY: it publishes to an in-memory fake provider, so nothing can leave this process. It refuses to
@@ -23,13 +24,13 @@ try {
   };
   if (process.argv.includes("--lease")) {
     const db = fakePublisherLease({ runtime: "node", role: "worker", pool }, process.env.HARVEST_SOCIAL_PUBLISHER);
-    console.log(JSON.stringify(await runSocialPublisher(db, () => fake, options)));
+    console.log(JSON.stringify({ ...await runSocialPublisher(db, () => fake, options), releases: await runSocialReleases(pool, () => fake) }));
   } else {
     client = await pool.connect();
     const lock = await client.query<{ locked: boolean }>("select pg_try_advisory_lock(hashtext('harvest:social-publisher')) as locked");
     if (!lock.rows[0].locked) console.log(JSON.stringify({ alreadyRunning: true }));
     else {
-      try { console.log(JSON.stringify(await runSocialPublisher(client, () => fake, options))); }
+      try { console.log(JSON.stringify({ ...await runSocialPublisher(client, () => fake, options), releases: await runSocialReleases(client, () => fake) })); }
       finally { await client.query("select pg_advisory_unlock(hashtext('harvest:social-publisher'))").catch(() => undefined); }
     }
   }

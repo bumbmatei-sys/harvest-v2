@@ -8,9 +8,11 @@ import { communityUploadInput } from "../lib/forum";
 import { message } from "../i18n/messages";
 import { communityUploadReleased } from "./community-files";
 import { inspectCommunityUpload } from "./files/community-upload-verification";
+import { holdForScan } from "./files/scan-gate";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
+import { checkCapacity } from "./plans";
 import { withTenant } from "./tenancy";
 import { screensOpen } from "./staging-screens";
 
@@ -43,6 +45,7 @@ export async function createDraftCoverUpload(db: Database, user: string, scope: 
   const file = await withTenant(db, user, uuidInput.parse(scope.tenantId), "campaigns:write", async (tx, tenantId) => {
     await openDraft(tx, tenantId, draftId);
     const id = randomUUID();
+    await checkCapacity(tx, tenantId, "storageBytes", input.size);
     const [row] = await tx.insert(campaignFiles).values({ id, tenantId, draftId, uploaderId: user, key: `workspaces/${tenantId}/campaign-drafts/${draftId}/files/${id}`,
       kind: "cover", name: input.name, mime: input.mime as FileRow["mime"], size: input.size, checksum: input.checksum }).returning();
     return row;
@@ -62,7 +65,8 @@ export async function confirmDraftCoverUpload(db: Database, user: string, scope:
   });
   let file = await read();
   if (file.status === "pending") file = await move(await inspectCommunityUpload(storage(), file));
-  if (file.status === "uploaded") {
+  if (file.status === "uploaded" && await holdForScan(db, user, file)) file = await read();
+  else if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     // A skipped scan releases an image outside production only; in production it stays unavailable and can be checked again.
     if (verdict !== "skipped" || screensOpen(env)) file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");

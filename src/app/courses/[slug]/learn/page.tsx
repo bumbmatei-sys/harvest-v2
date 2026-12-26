@@ -40,7 +40,7 @@ export default async function CourseLearnPage({ params, searchParams }: Props) {
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} headerClassName="hidden"
     mainClassName="pt-0 pb-28 lg:py-16">
-    <CourseLearner slug={slug} title={content.title} lessons={lessons} currentId={lessons.find((item) => item.id === lesson)?.id ?? continueLesson(lessons, completed) ?? ""} view={view}
+    <CourseLearner slug={slug} userId={session.user.id} closed={meta?.paid ?? false} title={content.title} lessons={lessons} currentId={lessons.find((item) => item.id === lesson)?.id ?? continueLesson(lessons, completed) ?? ""} view={view}
       structure={structure} completed={completed} notes={content.notes ?? []} coverSrc={meta?.hasCover ? publicCoverSrc(slug) : null}
       host={landing?.host || null} summary={content.summary ?? ""} link={catalogLink("course", slug)} lessonChosen={lessons.some((item) => item.id === lesson)} />
   </DiscoverFrame>;

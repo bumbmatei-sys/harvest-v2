@@ -4,7 +4,7 @@ import { expect as base, test, type Locator, type Page, type Route } from "./hel
 import { origin, signIn } from "./helpers/session";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
 import { settleForAxe } from "./helpers/settle";
-import { phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
+import { openDockApp, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M5a (4 Dec 2026): Office Mail and Calendar on phones, from the founder's harvest-mobile prototype (office.js mailbox(), thread(),
 // composer(), calendar(), eventDetail(), eventForm()) with already-approved kit-derived parts, plus the Phase 0 audit fixes in Office (Tasks search
@@ -75,18 +75,18 @@ async function check(page: Page, name: string, scope: Locator, shot = true, excl
 }
 
 // ---- Synthetic Office answers (one mailbox and one calendar connection; nothing reaches a provider) -------------------------------------------------
-const mailCaps = { threads: "available", thread: "available", folders: "available", labels: "available", drafts: "available", draft: "available", createDraft: "available", updateDraft: "available", deleteDraft: "available" };
+const mailCaps = { threads: "available", thread: "available", folders: "available", labels: "available", drafts: "available", draft: "available", createDraft: "available", updateThread: "available", updateDraft: "available", deleteDraft: "available" };
 const calendarCaps = { calendars: "available", events: "available", event: "available", freeBusy: "available", availability: "available", createEvent: "available", updateEvent: "available", deleteEvent: "available" };
 const mailConnection = { id: "11111111-1111-4111-8111-111111111111", kind: "mail", platform: "google", health: "healthy", grants: 1, noticeVersion: 1, capabilities: mailCaps, send: "disabled" };
 const calendarConnection = { id: "22222222-2222-4222-8222-222222222222", kind: "calendar", platform: "google", health: "healthy", grants: 2 | 8, noticeVersion: 1, capabilities: calendarCaps };
 const marker = (ref: string, extra = {}) => ({ ref, read: false, starred: false, contactId: null, ...extra });
 const today = new Date(), at = (days: number, hour: number, minute = 0) => { const d = new Date(today); d.setDate(d.getDate() + days); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
 const threads = [
-  { ref: "t1", subject: "Sunday gathering final details", snippet: "The welcome team is ready for Sunday. Could you confirm the run of show and who will open in prayer?", latestMessageReceivedAt: at(0, 10, 42), marker: marker("t1", { starred: true }) },
-  { ref: "t2", subject: "A quick update from our prayer group", snippet: "We had a wonderful evening yesterday. Three new people joined and we would love to arrange another night.", latestMessageReceivedAt: at(0, 9, 18), marker: marker("t2") },
-  { ref: "t3", subject: "Partnership conversation", snippet: "Thank you for taking the time to meet with us. We would like to explore how we can support the winter outreach.", latestMessageReceivedAt: at(0, 8, 45), marker: marker("t3", { read: true }) },
-  { ref: "t4", subject: "November ministry report", snippet: "Attached is the summary for November, with attendance and the volunteer rota for December.", latestMessageReceivedAt: at(-1, 16, 5), marker: marker("t4", { read: true }) },
-  { ref: "t5", subject: "Volunteering with the food bank", snippet: "Hello, I saw the notice on Sunday and would like to help on Saturdays if there is room.", latestMessageReceivedAt: at(-2, 12, 30), marker: marker("t5", { read: true }) },
+  { ref: "t1", from: ["Daniel Pop", "You"], messageCount: 2, subject: "Sunday gathering final details", snippet: "The welcome team is ready for Sunday. Could you confirm the run of show and who will open in prayer?", latestMessageReceivedAt: at(0, 10, 42), unread: true, starred: true, marker: marker("t1") },
+  { ref: "t2", from: ["Ana Muresan"], subject: "A quick update from our prayer group", snippet: "We had a wonderful evening yesterday. Three new people joined and we would love to arrange another night.", latestMessageReceivedAt: at(0, 9, 18), unread: true, marker: marker("t2") },
+  { ref: "t3", from: ["Sam Carter"], subject: "Partnership conversation", snippet: "Thank you for taking the time to meet with us. We would like to explore how we can support the winter outreach.", latestMessageReceivedAt: at(0, 8, 45), marker: marker("t3") },
+  { ref: "t4", from: ["Ioana Radu"], subject: "November ministry report", snippet: "Attached is the summary for November, with attendance and the volunteer rota for December.", latestMessageReceivedAt: at(-1, 16, 5), marker: marker("t4") },
+  { ref: "t5", from: ["Mihai Stan"], subject: "Volunteering with the food bank", snippet: "Hello, I saw the notice on Sunday and would like to help on Saturdays if there is room.", latestMessageReceivedAt: at(-2, 12, 30), marker: marker("t5") },
 ];
 const events = [
   { ref: "e1", calendarRef: "primary", title: "Team prayer", start: at(0, 9), end: at(0, 9, 30), attendees: [], meetingLink: null, createdHere: true, version: "v1", description: "Weekly prayer before the staff meeting." },
@@ -102,12 +102,13 @@ async function stubOffice(page: Page) {
     const { action, input } = request.postDataJSON() as { action: string; input: Record<string, unknown> };
     const ok = (data: unknown) => json({ state: "available", data });
     switch (action) {
-      case "folders": return ok({ items: [{ ref: "inbox", name: "Inbox" }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }] });
+      case "folders": return ok({ account: { name: "Grace Community Church", address: "office@example.invalid" }, items: [{ ref: "inbox", name: "Inbox", count: 2 }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }] });
       case "threads": return ok({ items: input.folderRef === "inbox" || !input.folderRef ? threads.filter((item) => !input.search || item.subject.toLowerCase().includes(String(input.search).toLowerCase())) : [], nextCursor: null });
-      case "thread": return ok({ ref: input.threadRef, subject: threads.find((item) => item.ref === input.threadRef)?.subject ?? "Thread", marker: { ...(threads.find((item) => item.ref === input.threadRef)?.marker ?? marker(String(input.threadRef))), read: true }, messages: [
+      case "thread": return ok({ ref: input.threadRef, self: "office@example.invalid", subject: threads.find((item) => item.ref === input.threadRef)?.subject ?? "Thread", marker: threads.find((item) => item.ref === input.threadRef)?.marker ?? marker(String(input.threadRef)), unread: false, starred: Boolean(threads.find((item) => item.ref === input.threadRef)?.starred), messages: [
         { ref: "m1", subject: "", from: "Daniel Pop <daniel@example.invalid>", to: ["office@example.invalid"], date: at(-1, 16, 15), body: "Hi,\n\nThe team is preparing for Sunday. Please let me know if you would like to make any changes.\n\nThanks,\nDaniel" },
-        { ref: "m2", subject: "", from: "office@example.invalid", to: ["daniel@example.invalid"], date: at(-1, 18, 12), body: "Thanks, Daniel. This is looking good. I will confirm the opening prayer tomorrow." },
+        { ref: "m2", subject: "", from: "office@example.invalid", to: ["daniel@example.invalid"], date: threads.find((item) => item.ref === input.threadRef)?.latestMessageReceivedAt ?? at(0, 10, 42), body: "Thanks, Daniel. This is looking good. I will confirm the opening prayer tomorrow." },
       ] });
+      case "updateThread": return ok({ ref: input.threadRef });
       case "marker": return ok(marker(String(input.threadRef), input));
       case "drafts": return ok({ items: [{ ref: "d1", subject: "Rota for December", to: ["team@example.invalid"], body: "" }] });
       case "calendars": return ok({ items: [{ ref: "primary", name: "Personal", primary: true }, { ref: "ministry", name: "Ministry" }], defaultRef: "primary" });
@@ -138,8 +139,12 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(rows).toHaveCount(5);
   await expect(page.locator("[data-phone-dock]")).toBeVisible();
   // Email is Inbox's first section with the unified menu (the top row), the Office page pill before.
-  await expect((unifiedNavOn ? phoneTopRow(page) : page.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Email" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByTestId("list-title")).toHaveText("Inbox");
+  if (!unifiedNavOn) await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Email" })).toHaveAttribute("aria-current", "page");
+  // With the app's header the folder is its title, and there is no second title line.
+  const folderTitle = unifiedNavOn ? page.locator("[data-phone-destination]") : page.getByTestId("list-title");
+  await expect(folderTitle).toHaveText("Inbox");
+  if (unifiedNavOn) await expect(page.getByTestId("list-title")).toHaveCount(0);
+  await expect(page.getByTestId("day-heading").first()).toHaveText("Today");
   await expect(page.getByRole("heading", { level: 1, name: "Email" })).not.toBeInViewport();
   await expect(rows.first()).toContainText("Sunday gathering final details");
   await expect(rows.first().getByTestId("starred-marker")).toBeVisible();
@@ -153,23 +158,28 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   const sheet = page.getByRole("dialog", { name: "Folders" });
   await expect(sheet.getByTestId("folder-inbox")).toHaveAttribute("aria-current", "true");
   await expect(sheet.getByTestId("folder-drafts")).toBeVisible();
+  // The same drawer lists the app's other page and, at its end, the mailbox with Refresh and Disconnect.
+  if (unifiedNavOn) await expect(sheet.getByRole("link", { name: "Messages" })).toBeVisible();
   await expect(sheet.getByTestId("refresh")).toBeVisible();
-  await expect(sheet.getByTestId("disconnect")).toBeVisible();
+  await expect(sheet.getByTestId("account-more")).toBeVisible();
   await check(page, "mail-folders", sheet);
   await sheet.getByTestId("folder-archive").click();
-  await expect(page.getByTestId("list-title")).toHaveText("Archive");
+  await expect(folderTitle).toHaveText("Archive");
+  await expect(folderTitle).toBeInViewport();
   await expect(page.getByTestId("list-empty")).toBeVisible();
   await page.getByTestId("phone-folder-picker").click();
   await page.getByRole("dialog", { name: "Folders" }).getByTestId("folder-inbox").click();
   await expect(rows).toHaveCount(5);
 
-  // The search is always at the top (founder rule, 5 Dec 2026) and goes to the mailbox; the count line follows the list.
-  expect(await phoneListOrderProblems(page, { chips: false })).toEqual([]);
-  await expect(page.locator("main [data-phone-count]")).toHaveText("Inbox · 5 conversations");
+  // Search opens full width from the round button at the bottom and goes to the mailbox; the count line follows the list.
+  expect(await phoneListOrderProblems(page, { lead: !unifiedNavOn, chips: false })).toEqual([]);
+  await expect(page.locator("main [data-phone-count]")).toHaveText("· 5 conversations");
+  await page.getByTestId("phone-search-open").click();
   const search = page.getByRole("searchbox", { name: "Search email" });
+  await expect(search).toBeFocused();
   await search.fill("partnership"); await search.press("Enter");
   await expect(rows).toHaveCount(1);
-  await page.getByTestId("phone-search-clear").click();
+  await page.getByTestId("phone-search-back").click();
   await expect(rows).toHaveCount(5);
 
   // ---- An open message is full screen: round back, Message, More (star, read), the messages and Reply pinned -----------------------------------------
@@ -180,9 +190,10 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(pane.getByTestId("reply")).toBeVisible();
   expect((await pane.boundingBox())?.height).toBe(phone.height);
   await check(page, "mail-thread", pane);
+  await expect(pane.getByRole("button", { name: "Remove star" })).toBeVisible();
+  await expect(pane.getByRole("button", { name: "Mark as unread" })).toBeVisible();
   await pane.getByTestId("thread-actions").click();
-  await expect(page.getByRole("menuitem", { name: "Remove star" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Mark as unread" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Move to trash" })).toBeVisible();
   await page.keyboard.press("Escape");
   await pane.getByTestId("phone-detail-back").click();
   await expect(page.getByTestId("thread-pane")).toHaveCount(0);
@@ -195,13 +206,13 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(composer.getByTestId("send-off")).toBeVisible();
   await expect(composer.getByLabel("To", { exact: true })).toBeFocused();
   await check(page, "mail-compose", composer);
-  await composer.getByTestId("phone-detail-back").click();
+  await composer.getByTestId("composer-close").click();
   await expect(page.getByTestId("composer")).toHaveCount(0);
   expect(sent).not.toContain("send");
 
   // ---- Calendar: view chips with New event, the period and round arrows, the calendars sheet, the month and the open day's events ---------------------
   // Calendar is Home's second section with the unified menu (the bottom bar's Home, then the top row), an Office page pill before.
-  if (unifiedNavOn) { await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Home", exact: true }).click(); await phoneTopRow(page).getByRole("link", { name: "Calendar" }).click(); }
+  if (unifiedNavOn) await openDockApp(page, "Calendar");
   else await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Calendar" }).click();
   await openOfficeCalendar(page);
   const calScope = unifiedNavOn ? page.getByRole("dialog", { name: "Connect calendar" }) : main; // the unified phone shows the Office calendar in its sheet
@@ -209,7 +220,13 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(page.locator("[data-phone-dock]")).toBeVisible();
   const day = page.getByTestId("phone-day");
   await expect(day.getByTestId("agenda-row")).toHaveText([/Team prayer/, /Pastoral visit/]);
-  await expect(page.getByTestId("view-switch").getByRole("radio")).toHaveText(["Month", "Week", "Day", "Agenda", "Availability"]);
+  const viewSwitch = page.getByTestId("view-switch");
+  await expect(viewSwitch.getByRole(unifiedNavOn ? "button" : "radio")).toHaveText(["Month", "Week", "Day", "Agenda", "Availability"]);
+  if (unifiedNavOn) await expect(viewSwitch.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
+  // A tap 5px above a view chip is the chip's: the header band above it must not take it.
+  if (unifiedNavOn) await expect.poll(() => viewSwitch.getByRole("button", { name: "Week" }).evaluate((chip) => {
+    const box = chip.getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top - 5)?.closest("button") === chip;
+  })).toBe(true);
   await check(page, "calendar-month", calScope);
 
   await page.getByTestId("phone-calendars").click();
@@ -247,6 +264,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   for (const view of ["agenda", "week"] as const) {
     await page.getByTestId(`view-${view}`).click();
     await expect(page.getByTestId("calendar")).toHaveAttribute("data-view", view);
+    if (unifiedNavOn) await expect(page.getByTestId(`view-${view}`)).toHaveAttribute("aria-pressed", "true");
     await check(page, `calendar-${view}`, calScope);
   }
 
@@ -285,7 +303,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(page.getByTestId("phone-folder-picker")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "Email" })).toBeVisible();
   await rows.first().click();
-  await expect(page.getByTestId("thread").getByTestId("star-toggle")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("thread").getByTestId("starred-marker")).toBeVisible();
   await expect(page.getByTestId("phone-detail-header")).toHaveCount(0);
   await check(page, "mail-desktop", main);
   await page.goto(`${root}/calendar`);

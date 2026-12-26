@@ -60,7 +60,7 @@ async function tenantRowCount(table: string, tenant: string) {
 }
 
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "viewer-a", "owner-b"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Connect A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Connect B")).tenantId;

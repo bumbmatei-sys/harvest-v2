@@ -13,30 +13,29 @@ const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const body = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("input,textarea,select,button"); return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps")); });
 
+/** The video site's page is answered by the test: nothing leaves the machine, and its own markup is not checked here. */
+const noVideoSite = (page: Page) => page.context().route(/youtube(-nocookie)?\.com/, (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="en"><title>Video</title><body style="background:#fff;color:#000"><p>Video</p></body></html>' }));
+
 async function check(page: Page, name: string, width: number, scheme: string) {
   await page.mouse.move(0, 0);
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${scheme}`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${scheme} scrolls sideways`).toBe(true);
 }
-/** The first lesson's text, Scripture and Outline (the first lesson opens by itself). */
+/** The first lesson's own screen, on a phone and on a computer; its Scripture and Outline are rows of the settings card. */
 async function openLesson(page: Page) {
-  // Phones (M8): a lesson is a row that opens it full screen.
-  if (page.viewportSize()!.width < 1024) { await page.locator("[data-lesson-row]").first().click(); return; }
-  const edit = page.locator("[data-lesson]").first().getByRole("button", { name: "Edit lesson" });
-  if (await edit.isVisible()) await edit.click();
+  await page.locator("[data-builder-open]").first().click();
 }
-async function openStep(page: Page, name: string) {
-  if (page.viewportSize()!.width < 1024) {
-    // Phones (M8): the course and download editor's numbered rail.
-    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
-  } else await page.getByRole("navigation", { name: "Steps", exact: true }).getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
+async function setting(page: Page, name: "Scripture" | "Outline") {
+  await page.locator("[data-lesson-settings]").getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  return page.getByRole("textbox", { name, exact: true });
 }
 
 test("lesson views, the About tab, Scripture and Outline in the editor, and the free app shell", async ({ page: owner, browser }) => {
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
+  await noVideoSite(owner);
   await signIn(owner);
   const tenant = (await (await owner.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
   const slug = `psalms-${Date.now().toString(36)}`;
@@ -49,6 +48,7 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   expect((await owner.request.put(`/api/workspaces/${tenant}/catalog/${created.id}/state`, { headers: { origin }, data: { version: created.version, state: "published" } })).status()).toBe(200);
 
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" }), learner = await context.newPage();
+  await noVideoSite(learner);
   learner.on("pageerror", (error) => errors.push(error.message));
   await signIn(learner);
   expect((await learner.request.post(`/api/catalog/${slug}/enrolment`, { headers: { origin } })).status()).toBe(200);
@@ -93,7 +93,7 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   await expect(reading.locator("[data-course-host]")).toContainText("Grace Church");
 
   // The rail on the landing page and the account pages.
-  for (const [path, current] of [[`/courses/${slug}`, "Library"], ["/account/learning", "Library"], ["/account/notes", "Library"], ["/account/communities", "Communities"]] as const) {
+  for (const [path, current] of [[`/courses/${slug}`, "Library"], ["/account/learning", "Library"], ["/account/notes", "Notes"], ["/account/communities", "Connect"]] as const) {
     await learner.goto(path);
     await expect(learner.getByRole("navigation", { name: "Harvest" }).getByRole("link", { name: current })).toHaveAttribute("aria-current", "page");
   }
@@ -102,10 +102,11 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   const editor = `/workspaces/${tenant}/products/${created.id}`;
   await owner.goto(editor);
   await hydrated(owner);
-  await openStep(owner, "Lessons");
   await openLesson(owner);
-  await expect(owner.getByLabel("Scripture")).toHaveValue("Psalm 23:1-3\nThe Lord is my shepherd; I shall not want.");
-  await expect(owner.getByLabel("Outline")).toHaveValue("Green pastures\nStill waters\nPaths of righteousness");
+  await expect(await setting(owner, "Scripture")).toHaveValue("Psalm 23:1-3\nThe Lord is my shepherd; I shall not want.");
+  await owner.keyboard.press("Escape");
+  await expect(await setting(owner, "Outline")).toHaveValue("Green pastures\nStill waters\nPaths of righteousness");
+  await owner.keyboard.press("Escape");
 
   // Phones (FA-6): the lesson is a full-screen detail view with its own back bar (no top bar pill and no dock); the views stay 44px tall.
   await learner.setViewportSize({ width: 390, height: 844 });
@@ -128,13 +129,13 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
       await learner.getByRole("tab", { name: "About" }).click();
       await expect(learner.locator("[data-course-about]:visible")).toBeVisible();
     }],
-    ["landing-signed-in", learner, `/courses/${slug}`, async () => { await expect(learner.locator(learner.viewportSize()!.width < 1024 ? "[data-catalog-phone]" : "[data-slot=catalog-landing]")).toBeVisible(); }],
+    ["landing-signed-in", learner, `/courses/${slug}`, async () => { await expect(learner.locator("[data-course-page]")).toBeVisible(); }],
     ["my-learning", learner, "/account/learning", async () => { await expect(learner.locator("[data-slot=my-courses]:visible, [data-learning-phone]:visible").first()).toBeVisible(); }],
-    ["my-notes", learner, "/account/notes", async () => { await expect(learner.getByRole("heading", { name: "My notes", level: 1 })).toBeVisible(); }],
+    ["my-notes", learner, "/account/notes", async () => { await expect(learner.viewportSize()!.width < 1024 ? learner.locator("[data-my-notes-phone]") : learner.getByRole("heading", { name: "Notes", exact: true, level: 1 })).toBeVisible(); }],
     ["editor-lesson-fields", owner, editor, async () => {
-      await hydrated(owner); await openStep(owner, "Lessons");
+      await hydrated(owner);
       await openLesson(owner);
-      await expect(owner.getByLabel("Outline")).toBeVisible();
+      await expect(await setting(owner, "Outline")).toBeVisible();
     }],
   ];
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [390, 844]] as const) for (const [name, page, path, ready] of screens) {

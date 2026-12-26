@@ -1,3 +1,4 @@
+import { contactKinds } from "./contact-kinds";
 import { z } from "zod";
 
 /**
@@ -107,9 +108,13 @@ export const builtinFields: Record<ObjectType, FilterField[]> = {
     { key: "company", type: "relation", relationTarget: "company", builtin: true },
     // 0194: the caller's own starred people (per member; the People list's Starred chip).
     { key: "starred", type: "boolean", builtin: true },
+    // R4: people with an open follow-up case the caller can see (owners and admins: every open case; members: their own), the People list's Follow-ups chip.
+    { key: "follow_up", type: "boolean", builtin: true },
     { key: "marketing", type: "select", builtin: true, options: consentOptions() },
     // HC-06C: distinct operational purposes, one filter per channel (consent is per channel).
     ...permissionFields.map((key) => ({ key, type: "select" as const, builtin: true, options: consentOptions() })),
+    // Kind of person (member, visitor, donor), set by hand.
+    { key: "kind", type: "multi_select", builtin: true, options: contactKinds.map((value) => ({ value, label: value })) },
     { key: "created", type: "date", builtin: true }, { key: "updated", type: "date", builtin: true },
   ],
   company: [
@@ -158,7 +163,7 @@ export function validateFilter(filter: Filter, fields: FilterField[]): Filter | 
 // Columns. Name is always first and not configurable.
 export type ColumnSpec = { key: string; width: number };
 export const builtinColumns: Record<ObjectType, ColumnSpec[]> = {
-  person: [{ key: "source", width: 160 }, { key: "company", width: 192 }, { key: "email", width: 224 }, { key: "phone", width: 144 }, { key: "tags", width: 176 }, { key: "marketing", width: 136 }, { key: "created", width: 112 }, { key: "updated", width: 112 }],
+  person: [{ key: "source", width: 160 }, { key: "company", width: 192 }, { key: "email", width: 224 }, { key: "phone", width: 144 }, { key: "tags", width: 176 }, { key: "kind", width: 160 }, { key: "marketing", width: 136 }, { key: "created", width: 112 }, { key: "updated", width: 112 }],
   company: [{ key: "domain", width: 240 }, { key: "people", width: 88 }, { key: "created", width: 112 }, { key: "updated", width: 112 }],
 };
 // People (founder, 17 Dec 2026, "People screen layout"): email, phone, tags, how they found us and last activity; the other columns stay in the Columns menu.
@@ -188,7 +193,7 @@ export const defaultSort = "name";
 // HC-06C source rules. Each rule's conditions must hold on the SAME recorded source
 // event; included rules form a union and any matching excluded rule removes a contact.
 // Pure syntax here: the server checks capability and tenant references before any SQL.
-export const sourceKinds = ["connect", "manual", "csv_import", "form", "ad_lead", "unknown"] as const;
+export const sourceKinds = ["connect", "manual", "csv_import", "form", "ad_lead", "booking", "unknown"] as const;
 export type SourceKind = typeof sourceKinds[number];
 export const sourceMatches = ["any", "first", "latest"] as const;
 export type SourceMatch = typeof sourceMatches[number];

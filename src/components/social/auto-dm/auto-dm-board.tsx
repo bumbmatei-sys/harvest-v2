@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MessageCircleReply, Plus, Search, ShieldAlert, UserCog } from "lucide-react";
@@ -48,7 +49,7 @@ export function AutoDmBoard({ tenantId }: { tenantId: string }) {
     <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
       <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => { setQuery(event.target.value); if (tab !== "rules") setTab("rules"); }} placeholder={t("searchRules")} aria-label={t("searchRules")} /></InputGroup></div>
     <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-      <PhoneMoreSheet title={t("title")} />
+      <PhoneMoreSheet pin="social" title={t("title")} />
       <PhoneRoundButton asChild label={t("newRule")} data-list-add=""><Link href={`${base}/new`} prefetch={false}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton></div>
     <div {...phoneListSlot("chips")}><ChipRow label={t("tabs.label")} labelHidden className="mx-0 px-0" chips={tabs.map((name) => ({ id: name, label: t(`tabs.${name}`), active: tab === name, onSelect: () => setTab(name) }))} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: rules.length })}</p>
@@ -58,8 +59,8 @@ export function AutoDmBoard({ tenantId }: { tenantId: string }) {
   if (data.state === "loading") return <div className="space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>;
   if (data.state === "unavailable") return frame(<EmptyState icon={ShieldAlert} solid title={t("unavailableTitle")} description={t("unavailable")} />);
   if (data.state === "error") return frame(<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert>);
-  if (data.accounts.length === 0) return frame(<><HardOffNotice /><EmptyState icon={UserCog} solid title={t("noAccountsTitle")} description={t("noAccounts")}
-    action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("goToAccounts")}</Link></Button>} /></>);
+  if (data.accounts.length === 0) return frame(<><HardOffNotice /><EmptyState illustration="emptyConnect" icon={UserCog} solid title={t("noAccountsTitle")} description={t("noAccounts")}
+    action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("goToAccounts")}</SettingsLink></Button>} /></>);
 
   const accountById = new Map(data.accounts.map((account) => [account.id, account]));
   const totals = data.rules.reduce((sum, rule) => stats[rule.id]?.state === "ready" ? addTotals(sum, stats[rule.id].totals) : sum, emptyTotals());
@@ -79,7 +80,7 @@ export function AutoDmBoard({ tenantId }: { tenantId: string }) {
       <dl className="grid grid-cols-2 gap-2 phone-list:hidden sm:grid-cols-3 xl:grid-cols-5" data-testid="board-tiles" data-ready={loadedStats || undefined}>{tiles.map(([key, value]) => <div key={key} className="rounded-xl border bg-card p-3" data-testid={`tile-${key}`}>
         <dt className="text-xs text-muted-foreground">{t(`tiles.${key}`)}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{key === "active" || loadedStats ? value : sym.pending}</dd></div>)}</dl>
       {data.rules.length > 0 && rules.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatches")} />
-        : data.rules.length === 0 ? <EmptyState icon={MessageCircleReply} solid title={t("emptyTitle")} description={t("empty")} action={<Button asChild size="responsive"><Link href={`${base}/new`} prefetch={false}><Plus aria-hidden="true" />{t("newRule")}</Link></Button>} />
+        : data.rules.length === 0 ? <EmptyState illustration="emptyReplies" icon={MessageCircleReply} solid title={t("emptyTitle")} description={t("empty")} action={<Button asChild size="responsive"><Link href={`${base}/new`} prefetch={false}><Plus aria-hidden="true" />{t("newRule")}</Link></Button>} />
         : <ul className="space-y-3" aria-label={t("tabs.rules")}>{rules.map((rule) => <RuleRow key={rule.id} tenantId={tenantId} rule={rule} account={accountById.get(rule.connectionId)} stats={stats[rule.id]} busy={busy === rule.id} onSwitch={(item, next) => void onSwitch(item, next)} />)}</ul>}
     </div>}
     {tab === "templates" && <TemplatesPanel tenantId={tenantId} rules={data.rules} />}

@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -81,7 +82,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await phone.keyboard.press("Escape");
     // The owner turns member links on in the editor's Joining step (one switch row; saved at once).
     await owner.page.goto(`/workspaces/${tenant}/communities/${community.id}/edit`);
-    await owner.page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Joining/ }).click();
+    await openPart(owner.page, "join");
     const invites = owner.page.locator("[data-member-invite-setting]").getByRole("switch", { name: "Member invite links" });
     await expect(invites).not.toBeChecked();
     await invites.click();
@@ -152,9 +153,9 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await phone.getByRole("alertdialog", { name: "Turn off calendar sync?" }).getByRole("button", { name: "Turn off" }).click();
     await expect(phone.getByRole("button", { name: "Get calendar link" })).toBeVisible();
     expect(((await (await phone.request.get("/api/account/community-calendar")).json()) as { active: boolean }).active).toBe(false);
-    // Preferences lists it too.
+    // Settings lists it too.
     await phone.goto("/account/preferences");
-    await expect(phone.locator("[data-settings-row=calendar]")).toHaveAttribute("href", "/account/preferences/calendar");
+    await expect(phone.getByRole("dialog", { name: "Settings", exact: true }).locator("[data-settings-row=calendar]")).toBeVisible();
     // Desktop: a Calendar sync button beside the Events heading opens the same screen.
     await owner.page.goto(`${root}/events`);
     await expect(owner.page.locator("[data-events-sync-desktop]")).toBeVisible();
@@ -262,17 +263,25 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await segment(moderator.page, "Support").click();
     await expect(moderator.page.locator("[data-support-list=member]")).toBeVisible();
     await host.goto(`/workspaces/${tenant}/communities/${community.id}/edit`);
-    await host.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click();
-    const access = host.locator(`[data-support-access="${moderatorId}"]`).getByRole("switch");
+    await openPart(host, "members");
+    const menuOf = (id: string) => host.locator(`[data-member-row="${id}"]`).getByRole("button", { name: /^Actions for / }).click();
+    const access = host.locator(`[data-support-access="${moderatorId}"]`);
+    await menuOf(memberId);
+    await expect(host.getByRole("menuitem", { name: "View profile" })).toBeVisible();
+    await expect(host.getByRole("menuitemcheckbox")).toHaveCount(0);
+    await host.keyboard.press("Escape");
+    await menuOf(moderatorId);
     await expect(access).not.toBeChecked();
-    await expect(host.locator(`[data-support-access="${memberId}"]`)).toHaveCount(0);
     await access.click();
+    await menuOf(moderatorId);
     await expect(access).toBeChecked();
+    await host.keyboard.press("Escape");
     await expect.poll(async () => (await admin.query<{ on: boolean }>("select can_manage_support as on from community_memberships where community_id = $1 and user_id = $2", [community.id, moderatorId])).rows[0].on).toBe(true);
     await audit(host, "editor-support-access-1440", { phone: false });
     await moderator.page.reload();
     await segment(moderator.page, "Support").click();
     await expect(moderator.page.locator("[data-support-list=host] [data-support-thread]")).toHaveCount(1);
+    await menuOf(moderatorId);
     await access.click();
     await expect.poll(async () => (await admin.query<{ on: boolean }>("select can_manage_support as on from community_memberships where community_id = $1 and user_id = $2", [community.id, moderatorId])).rows[0].on).toBe(false);
     expect(errors).toEqual([]);

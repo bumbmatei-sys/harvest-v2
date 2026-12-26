@@ -58,8 +58,8 @@ test("HC-06C+D: Connect claim, source rules, channel consent filters and a clear
     await visitor.getByRole("checkbox", { name: "Send me an invitation to a personal Harvest account", exact: true }).check();
     await visitor.getByLabel("Email", { exact: true }).fill(email);
     await visitor.getByLabel("Preferred name (optional)", { exact: true }).fill("Synthetic Connect Person");
-    await visitor.getByRole("button", { name: "Save test request", exact: true }).click();
-    await expect(visitor.getByRole("heading", { name: "Test request saved", exact: true })).toBeVisible();
+    await visitor.getByRole("button", { name: "Send my choices", exact: true }).click();
+    await expect(visitor.getByRole("heading", { name: "Your choices are saved", exact: true })).toBeVisible();
     const config = JSON.parse(await readFile(`${process.env.HARVEST_E2E_MAILBOX}.connect-worker`, "utf8"));
     await promisify(execFile)(process.execPath, ["node_modules/tsx/dist/cli.mjs", "scripts/drain-connect-invitations.ts"], { env: { ...process.env, ...config, NODE_ENV: "test", HARVEST_CONNECT_INTAKE: "synthetic", HARVEST_CONNECT_TEST_MAILBOX: process.env.HARVEST_E2E_MAILBOX, BETTER_AUTH_URL: origin }, timeout: 20000 });
     const mail = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8")).trim().split("\n").map((line) => JSON.parse(line)).find((item) => item.to === email && item.idempotencyKey);
@@ -69,8 +69,8 @@ test("HC-06C+D: Connect claim, source rules, channel consent filters and a clear
     await expect(visitor.getByRole("button", { name: "Confirm this request for my account", exact: true })).toBeVisible();
     expect((await context.cookies()).some((cookie) => cookie.name === "harvest_connect_flow")).toBe(true);
     await visitor.getByRole("button", { name: "Confirm this request for my account", exact: true }).click();
-    await visitor.getByRole("button", { name: "Skip for now", exact: true }).click();
-    await expect(visitor.getByRole("heading", { name: "Welcome to Harvest", exact: true })).toBeVisible();
+    await visitor.getByRole("button", { name: "Skip", exact: true }).click(); await expect(visitor).toHaveURL(/\/account\/welcome\?from=%2Fc%2F/);
+    await expect(visitor.getByRole("heading", { name: "Home", exact: true, level: 1 })).toBeVisible();
     // HC-06D: the finished flow leaves no cookie, and a repeat finds nothing to act on.
     expect((await context.cookies()).some((cookie) => cookie.name === "harvest_connect_flow")).toBe(false);
     expect((await visitor.request.post("/api/connect/invitations/claim", { headers: { origin }, data: { action: "confirm" } })).status()).toBe(409);
@@ -87,14 +87,14 @@ test("HC-06C+D: Connect claim, source rules, channel consent filters and a clear
   await expect(panel.getByRole("option", { name: /^Follow-up email/ })).toBeVisible();
   await expect(panel.getByRole("option", { name: /^Follow-up SMS/ })).toBeVisible();
   await expect(panel.getByText("Advanced filters")).toHaveCount(0);
-  await panel.getByRole("option", { name: /^Source rule\s*Rule$/ }).click();
+  await panel.getByRole("option", { name: /^Source rule$/ }).click();
   await panel.getByRole("checkbox", { name: "Connect", exact: true }).click();
-  await expect(panel.getByRole("group", { name: "Campaigns" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "Projects" })).toBeVisible();
   await panel.getByRole("checkbox", { name: "Autumn welcome", exact: true }).click();
   await shoot(page, "source-rule-editor");
   await panel.getByRole("button", { name: "Add rule", exact: true }).click();
   await expect(panel.getByRole("list", { name: "Source" })).toContainText("Autumn welcome");
-  await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+  await panel.getByRole("button", { name: "Show results", exact: true }).click();
   await expect(page).toHaveURL(/[?&]s=include/);
   await expect(grid.getByRole("row")).toHaveCount(2);
   await expect(grid).toContainText("Synthetic Connect Person");

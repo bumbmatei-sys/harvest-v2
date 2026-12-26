@@ -8,8 +8,8 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
-// FA-7 (free personal app): Library > Resources lists the files of the person's own courses and downloads; a resource opens full screen with a
-// preview, details, Open (the FA-9 in-app viewer, no download) and Save offline; Downloads lists the copies saved on this device (browser Cache Storage) and Remove deletes only the copy.
+// FA-7 (free personal app): Library > Resources lists the files of the person's own courses and downloads; a resource opens full screen with its
+// cover, Open (the FA-9 in-app viewer, never a file) and Save offline; Saved files lists the copies saved on this device (browser Cache Storage) and Remove deletes only the copy.
 // Phones at 390 and 360 in light and dark (axe, 44px targets, no sideways scroll); the desktop Library at 1440 is unchanged. Synthetic data only.
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
@@ -102,12 +102,7 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await expect(page.getByText("3 files")).toBeVisible();
   await expect(page.getByText("not-yours.pdf")).toHaveCount(0);
   await expect(rows.first()).toContainText("Foundations of faith");
-  // The Library tab's dock shows Resources as the open page.
-  await expect(page.locator("[data-free-phone-header] [aria-current=page]").filter({ hasText: "Resources" })).toBeVisible();
-  // Library's four pills open built screens (free app follow-ups, 12 Dec 2026): none leads to Coming soon.
-  const libraryPills = page.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" }).getByRole("link");
-  expect(await libraryPills.evaluateAll((links) => links.map((link) => [link.textContent?.trim(), link.getAttribute("href")]))).toEqual([
-    ["My learning", "/account/learning"], ["Notes", "/account/notes"], ["Resources", "/account/resources"], ["Downloads", "/account/downloads"]]);
+  // The Library title's page sheet shows Resources as the open page.
   await page.getByRole("button", { name: "Media", exact: true }).click();
   await expect(rows).toHaveCount(1);
   await page.getByRole("button", { name: "Documents" }).click();
@@ -119,25 +114,27 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "resources", 390, mode); await shot(page, `resources-390-${mode}`); }
   await scheme(page, "light");
 
-  // The text resource full screen: back button, preview of its words, details, Save offline.
+  // A file's own screen (drawing offline-reader `file`): back and "…", its cover, name and ministry, then "Open" and "Save offline".
   await page.getByRole("link", { name: "Open prayer-rhythm.txt" }).click();
-  await expect(page.getByRole("heading", { name: "prayer-rhythm.txt", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "prayer-rhythm", level: 1 })).toBeVisible();
   await expect(page.getByTestId("resource-detail-header")).toBeVisible();
+  const band = (await page.getByTestId("resource-detail-header").locator("xpath=..").boundingBox())!;
+  expect([Math.round(band.x), Math.round(band.width)], "the header band spans the phone").toEqual([0, 390]);
   await expect(page.locator("[data-phone-dock]")).toHaveCount(0);
-  await expect(page.locator("[data-resource-preview=text]")).toContainText("Give thanks for one good thing.");
+  await expect(page.locator("[data-resource-detail]")).toContainText("Grace Church");
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "resource detail", 390, mode); await shot(page, `resource-detail-390-${mode}`); }
   await scheme(page, "light");
-  await page.getByRole("button", { name: "Details" }).click();
-  const details = page.locator("[data-resource-details]");
-  await expect(details).toContainText("text/plain");
-  await expect(details).toContainText("Prayer");
-  await expect(details).toContainText("Not saved");
-  await expect(details.getByRole("link", { name: "Foundations of faith" })).toHaveAttribute("href", new RegExp(`/courses/${course}/learn\\?lesson=`));
+  // The words open in Harvest's reader.
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.locator("[data-file-view=text]")).toContainText("Give thanks for one good thing.");
+  await page.locator("[data-file-viewer]").getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open course" })).toHaveAttribute("href", new RegExp(`/courses/${course}/learn\\?lesson=`));
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Save offline" }).click();
   await expect(page.getByRole("button", { name: "Remove from device" })).toBeVisible();
-  await expect(details).toContainText("Saved");
-  await check(page, "resource details saved", 390, "light");
-  await shot(page, "resource-details-390-light");
+  await check(page, "resource saved", 390, "light");
+  await shot(page, "resource-saved-390-light");
   // The copy is in Cache Storage, under the person's own cache, with the file's bytes.
   expect(await page.evaluate(async () => {
     const names = (await caches.keys()).filter((name) => name.startsWith("harvest-downloads-"));
@@ -149,25 +146,28 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await expect(page).toHaveURL(/\/account\/resources$/);
   await expect(page.locator("[data-resource]").filter({ hasText: "prayer-rhythm.txt" })).toContainText("On this device");
 
-  // The image resource previews the picture; the product file opens only (no device copy for product files yet).
+  // A picture and a sold or free product file open the same way; a product file can be kept too.
   await page.getByRole("link", { name: "Open prayer-map.png" }).click();
-  await expect(page.locator("img[data-resource-preview=image]")).toBeVisible();
-  expect(await page.locator("img[data-resource-preview=image]").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(96);
-  await page.goBack();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  const image = page.locator("[data-file-viewer] img").first();
+  await expect(image).toBeVisible();
+  expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(96);
+  await page.locator("[data-file-viewer]").getByRole("button", { name: "Back", exact: true }).click();
+  await page.goto("/account/resources");
   await page.getByRole("link", { name: "Open study-guide.pdf" }).click();
-  await expect(page.getByRole("button", { name: "Open" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save offline" })).toHaveCount(0);
-  await expect(page.getByText("No preview for this file")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save offline" })).toBeVisible();
+  await expect(page.locator("[data-resource-detail]").getByText("PDF", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-resource-detail]").getByText(/download/i)).toHaveCount(0);
 
   // Downloads: one saved file, its size, search, and Remove keeps the Library resource.
   await page.goto("/account/downloads");
-  await expect(page.getByRole("heading", { name: "Downloads", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/account\/resources\?show=downloads/);
   await expect(page.getByText("1 saved file")).toBeVisible();
   await expect(page.locator("[data-download]")).toHaveCount(1);
-  await expect(page.locator("[data-free-phone-header] [aria-current=page]").filter({ hasText: "Downloads" })).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search downloads" }).fill("nothing here");
+  await page.getByRole("searchbox", { name: "Search saved files" }).fill("nothing here");
   await expect(page.getByText("Nothing matches")).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search downloads" }).fill("");
+  await page.getByRole("searchbox", { name: "Search saved files" }).fill("");
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "downloads", 390, mode); await shot(page, `downloads-390-${mode}`); }
   await scheme(page, "light");
   await page.getByRole("button", { name: "Remove prayer-rhythm.txt from this device" }).click();
@@ -190,7 +190,7 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await expect(page.locator("[data-resource]")).toHaveCount(3);
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "resources", 360, mode); await shot(page, `resources-360-${mode}`); }
   await page.getByRole("link", { name: "Open prayer-rhythm.txt" }).click();
-  await expect(page.locator("[data-resource-preview=text]")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "prayer-rhythm", level: 1 })).toBeVisible();
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "resource detail", 360, mode); await shot(page, `resource-detail-360-${mode}`); }
   await page.goto("/account/downloads");
   await expect(page.getByRole("heading", { name: "No saved files" })).toBeVisible();
@@ -200,7 +200,7 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await page.setViewportSize({ width: 1440, height: 900 });
   await scheme(page, "light");
   await page.goto("/account/learning");
-  await expect(page.getByRole("heading", { name: "Your learning", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-free-phone-header]")).toBeHidden();
   await page.goto("/account/resources");
@@ -220,7 +220,7 @@ test("signing in removes other people's offline copies", async ({ browser }) => 
   await page.goto("/sign-in?personal=1");
   await page.evaluate(async () => { await (await caches.open("harvest-downloads-earlier-person")).put("/offline-files/old", new Response("old")); });
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   let code = "";
   await expect.poll(async () => {
     const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);

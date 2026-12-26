@@ -1,10 +1,10 @@
 /** Derived from Shadcn UI Kit item chart26 (premium), registry retrieved 2026-12-04, approved 2026-12-01 (Studio Admin audit). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { cn } from "@/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ReportTrendCard, type TrendPoint } from "@/components/charts/lazy-charts";
 
 /** Totals are minor units as decimal strings (the ledger's cents). `weeks`: net given per week in minor units, oldest first; null before the ministry existed. */
@@ -12,6 +12,8 @@ export type HomeGiving = {
   currency: string;
   totalCents: string;
   gifts: number;
+  /** "and €120": what was given in other currencies, written by the server; never added to the figures above. */
+  also?: string;
   thisMonthCents: string | null;
   lastMonthCents: string | null;
   weeks: { week: string; cents: number | null }[];
@@ -28,7 +30,7 @@ export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; t
     return (
       <Card data-testid="report-card-home-giving" className="h-full">
         <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
-        <CardContent className="flex-1"><Empty className="h-full p-4 md:p-6"><EmptyHeader><EmptyTitle>{t("noGifts")}</EmptyTitle></EmptyHeader></Empty></CardContent>
+        <CardContent><p className="text-muted-foreground text-sm">{t("noGifts")}</p></CardContent>
       </Card>
     );
   }
@@ -45,6 +47,7 @@ export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; t
     <ReportTrendCard id="home-giving" title={title} description={t("weeklyGiving")} caption={t("givingCaption")} dayHeader={t("week")} points={points}
       series={[{ key: "given", label: t("given"), color: "var(--primary)" }]} variant="area" format={money} legend={false} noDataLabel={t("notAvailable")}>
       <TrendFigures stats={stats} data-home-giving-stats="" />
+      {giving.also && <p className="text-muted-foreground text-xs" data-home-also="">{giving.also}</p>}
     </ReportTrendCard>
   );
 }
@@ -53,13 +56,13 @@ export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; t
  * The kit card's divided row of figures above the chart (two columns, four from `lg`), shared by the Home giving card and the ledger overview.
  * Extra `data-*` attributes go on the list.
  */
-export function TrendFigures({ stats, ...data }: { stats: readonly { label: string; value: string }[] } & { [key: `data-${string}`]: string }) {
-  return (
-    <dl className="grid grid-cols-2 gap-y-4 border-b pb-4 lg:grid-cols-4" {...data}>
+export function TrendFigures({ stats, fourFrom = "lg", ...data }: { stats: readonly { label: string; value: string }[]; /** Where the four figures share one row: `wide` goes by the card's own width, so beside a sidebar or in a frame they never collide. */ fourFrom?: "lg" | "wide" } & { [key: `data-${string}`]: string }) {
+  const list = (
+    <dl className={cn("grid grid-cols-2 gap-y-4 border-b pb-4", fourFrom === "lg" ? "lg:grid-cols-4" : "@[48rem]/figures:grid-cols-4")} {...data}>
       {stats.map((stat) => (
         <div
           key={stat.label}
-          className="space-y-1 border-l px-3 odd:border-l-0 odd:pl-0 lg:nth-3:border-l lg:nth-3:pl-3"
+          className={cn("space-y-1 border-l px-3 odd:border-l-0 odd:pl-0", fourFrom === "lg" ? "lg:nth-3:border-l lg:nth-3:pl-3" : "@[48rem]/figures:nth-3:border-l @[48rem]/figures:nth-3:pl-3")}
         >
           <dt className="text-muted-foreground text-xs">{stat.label}</dt>
           <dd className="text-xl font-semibold tracking-tight tabular-nums">
@@ -69,4 +72,5 @@ export function TrendFigures({ stats, ...data }: { stats: readonly { label: stri
       ))}
     </dl>
   );
+  return fourFrom === "wide" ? <div className="@container/figures">{list}</div> : list;
 }

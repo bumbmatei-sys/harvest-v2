@@ -1,12 +1,21 @@
-import { paper } from "./shared";
+import { Shadow } from "./shared";
 
-/** A blank card under a magnifying glass with a gold handle. */
-export function EmptySearch() {
+/** Nothing found: a little piece of the app (the approved reference, shape for shape). */
+export function EmptySearch({ id }: { id: string }) {
   return <>
-    <rect x="26" y="30" width="48" height="56" rx="6" style={paper} />
-    <path d="M34 42 H62 M34 51 H54 M34 60 H58" />
-    <path d="M79 79 L91 91" style={{ stroke: "var(--illustration-accent)", strokeWidth: 7 }} />
-    <circle cx="70" cy="68" r="14" style={paper} />
-    <path d="M63 63 a8 8 0 0 1 7 -4" />
+    <defs>
+      <Shadow id={`${id}-s`} />
+    </defs>
+    <rect x="10" y="18" width="140" height="116" rx="28" fill="var(--pic-d97706)" style={{ opacity: "var(--pic-tile)" }} />
+    <g filter={`url(#${id}-s)`}>
+      <rect x="22" y="42" width="116" height="28" rx="14" fill="var(--pic-card)" />
+    </g>
+    <circle cx="38" cy="55" r="5.500" fill="none" stroke="var(--pic-ef4444)" strokeWidth="2.600" />
+    <path d="M42 59 l4 4" stroke="var(--pic-ef4444)" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="53" y="54" width="44" height="4" rx="2.0" fill="var(--pic-muted)" />
+    <rect x="30" y="78" width="100" height="18" rx="8" fill="var(--pic-card)" opacity="0.8" />
+    <circle cx="41" cy="87" r="4.5" fill="var(--pic-line)" />
+    <rect x="51" y="85" width="40" height="4" rx="2.0" fill="var(--pic-line)" />
+    <rect x="38" y="102" width="84" height="14" rx="7" fill="var(--pic-card)" opacity="0.5" />
   </>;
 }

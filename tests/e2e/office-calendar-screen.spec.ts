@@ -26,6 +26,8 @@ async function guest(browser: Browser) {
   return { context, page, email };
 }
 
+/** Pins the page clock to midday UTC today. The availability view starts at the next quarter hour of the browser clock, so late in the UTC day the rest of the day (or week) holds no free slots and the slot assertions fail; midday keeps them present whatever time the run happens. */
+async function pinMidday(page: Page) { const pinned = new Date(); pinned.setUTCHours(12, 0, 0, 0); await page.clock.setFixedTime(pinned); }
 /** Every scene is checked at 1280, 768 and 360 in both schemes, once loaded: WCAG 2.2 AA through axe, no horizontal overflow, and a screenshot. */
 async function audit(page: Page, name: string, ready: () => Promise<void>, restore: () => Promise<void> = async () => {}) {
   const session = await page.context().newCDPSession(page);
@@ -67,13 +69,14 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const actions = recordActions(page);
+  await pinMidday(page);
   await signIn(page);
   const tenant = await ministry(page, "Grace Community Church");
   const api = `/api/workspaces/${tenant}`, calendar = `/workspaces/${tenant}/calendar`;
 
   // ---- Not connected: the notice and one button per provider, never a calendar ---------------------------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
   const connect = page.getByTestId("calendar-connect");
   await expect(connect).toHaveAttribute("data-state", "connect");
@@ -85,7 +88,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
 
   // ---- Connect: the month opens with the sample event -----------------------------------------------------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   await page.getByTestId("connect-google").click();
   await expect(page.getByTestId("calendar")).toBeVisible();
   expect(actions).toEqual(expect.arrayContaining(["startConnect", "finishConnect"]));
@@ -98,7 +101,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
 
   // ---- The sidebar link and the other views ---------------------------------------------------------------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   if (!off) await expect(page.locator('[data-sidebar="menu-sub-button"][href$="/calendar"]')).toBeVisible();
   await page.getByTestId("view-week").click();
   await expect(page).toHaveURL(/view=week/);
@@ -133,7 +136,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
   await panel.getByTestId("person-link").click();
   await page.getByPlaceholder("Search people").fill("Okafor");
   await page.getByRole("option", { name: /Synthetic Grace Okafor/ }).click();
-  await expect(panel.getByTestId("person-chip")).toContainText("Linked to Synthetic Grace Okafor");
+  await expect(panel.getByTestId("person-chip")).toContainText("Synthetic Grace Okafor in People");
   const overview = await (await page.request.get(`${api}/office`)).json() as { connections: { id: string; kind: string; platform: string; health: string; capabilities: Record<string, string> }[] };
   const connection = overview.connections.find((item) => item.kind === "calendar")!;
   expect(connection).toMatchObject({ platform: "google", health: "healthy" });
@@ -167,7 +170,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
   await audit(page, "availability", async () => { await expect(page.getByTestId("slot").first()).toBeVisible(); });
 
   // ---- Keyboard: the view switch and the event row work without a pointer ---------------------------------------------------------------------------
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   await page.getByTestId("view-day").focus(); await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/view=day/);
   await page.getByTestId("view-agenda").focus(); await page.keyboard.press("Enter");
@@ -195,13 +198,13 @@ test("office calendar: another admin never sees this admin's connection; members
   expect((await page.request.put(`${api}/members`, { headers: { origin }, data: { email: admin.email, role: "admin" } })).status()).toBe(200);
   expect((await page.request.put(`${api}/members`, { headers: { origin }, data: { email: member.email, role: "member" } })).status()).toBe(200);
 
-  await page.goto(calendar);
+  await page.goto(`${calendar}?connect=1`);
   await page.getByTestId("connect-google").click();
   await expect(page.getByTestId("calendar")).toBeVisible();
   const mine = ((await (await page.request.get(`${api}/office`)).json()) as { connections: { id: string }[] }).connections[0].id;
   const window = { start: new Date().toISOString(), end: new Date(Date.now() + 7 * 86_400_000).toISOString() };
 
-  await admin.page.goto(calendar);
+  await admin.page.goto(`${calendar}?connect=1`);
   await expect(admin.page.getByTestId("calendar-connect")).toBeVisible();
   await expect(admin.page.getByTestId("calendar")).toHaveCount(0);
   await expect(admin.page.getByText("Planning meeting")).toHaveCount(0);
@@ -247,6 +250,7 @@ const day = (days: number) => { const date = new Date(); date.setDate(date.getDa
 test("office calendar: calendars, source chips and marks, all-day, meeting link, social overlay, partial, failures, reconnect and attention (stubbed)", async ({ page }) => {
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
+  await pinMidday(page);
   await signIn(page);
   const tenant = await ministry(page, "Hope Outreach"), calendar = `/workspaces/${tenant}/calendar`;
   const actions = recordActions(page);

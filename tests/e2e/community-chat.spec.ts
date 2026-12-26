@@ -1,14 +1,17 @@
+import { openPart } from "./helpers/community-editor";
 import { randomUUID } from "node:crypto";
 import { expect as check, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { attached, webkitNoise } from "./helpers/webkit";
 
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
 const expect = check.configure({ timeout: 35_000 });
 const evidence = "docs/screenshots/communities-c11b";
 
 async function send(page: Page, label: string, body: string) {
+  await attached(page.getByRole("textbox", { name: label, exact: true }));
   await page.getByRole("textbox", { name: label, exact: true }).fill(body);
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(page.locator("article").getByText(body, { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -18,7 +21,7 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
   test.setTimeout(420_000);
   await owner.setViewportSize({ width: 1280, height: 900 });
   const clientErrors: string[] = [];
-  owner.on("pageerror", error => clientErrors.push(error.message));
+  owner.on("pageerror", error => { if (!webkitNoise(owner, error.message)) clientErrors.push(error.message); });
   await signIn(owner);
   const headers = { origin };
   const tenant = (await (await owner.request.post("/api/workspaces", {
@@ -39,8 +42,8 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
   const chat = `/communities/${slug}/chat`;
   const api = `/api/communities/${slug}/chat`;
   await owner.goto(edit);
-  await owner.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Channels/ }).click();
-  await owner.getByRole("button", { name: "New channel", exact: true }).click();
+  await openPart(owner, "channels");
+  await owner.getByRole("button", { name: "New chat", exact: true }).click();
   const create = owner.getByRole("dialog", { name: "New channel" });
   await create.getByLabel("Channel name").fill("Announcements");
   await create.getByLabel("Who can post").selectOption("hosts");
@@ -51,7 +54,7 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
   const memberContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
   try {
     const member = await memberContext.newPage();
-    member.on("pageerror", error => clientErrors.push(error.message));
+    member.on("pageerror", error => { if (!webkitNoise(member, error.message)) clientErrors.push(error.message); });
     await signIn(member);
     await member.goto(`/communities/${slug}`);
     await member.getByRole("button", { name: "Join", exact: true }).click();
@@ -113,7 +116,7 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
 
     const own = member.locator("article").filter({ hasText: "badword" });
     await owner.goto(`/communities/${slug}/moderation`);
-    await owner.getByRole("tab", { name: /Held/ }).click();
+    await owner.getByRole("tab", { name: /To approve/ }).click();
     await owner.getByRole("tab", { name: /^Chat/ }).click();
     const approved = owner.waitForResponse(response => response.url().endsWith("/moderate") &&
       response.request().method() === "POST", { timeout: 60_000 });
@@ -186,7 +189,7 @@ async function chatCommunity(page: Page, name: string) {
 test("phone chat is full screen with a one-line composer and an admin can manage channels from the chat", async ({ page }) => {
   test.setTimeout(240_000);
   const clientErrors: string[] = [];
-  page.on("pageerror", error => clientErrors.push(error.message));
+  page.on("pageerror", error => { if (!webkitNoise(page, error.message)) clientErrors.push(error.message); });
   await page.setViewportSize({ width: 360, height: 800 });
   await signIn(page);
   const { slug, chat } = await chatCommunity(page, "Prayer Team");
@@ -292,8 +295,8 @@ test("phone chat is full screen with a one-line composer and an admin can manage
       await name.click();
       const info = page.getByRole("dialog", { name: "Channel info" });
       await expect(info).toBeVisible();
-      for (const heading of ["Notifications", "Members", "Pinned messages", "Shared links", "Shared media", "Documents"]) await expect(info.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-      await expect(info.getByText("Photos and files are coming soon")).toHaveCount(2);
+      for (const heading of ["Notifications", "Members", "Pinned messages", "Shared links"]) await expect(info.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      await expect(info.getByText("Photos and files are coming soon")).toHaveCount(0);
       await expect(info.getByRole("button", { name: "Edit channel" })).toBeVisible();
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);

@@ -19,7 +19,7 @@ export type DraftView = {
   startDate: string | null; endDate: string | null; timeZone: string | null; structure: Structure | null; departments: string[]; modules: string[];
   budget: { currency: string; estimatedBudgetMinor: number | null; fundraisingEnabled: boolean; fundraisingGoalMinor: number | null; onlineDonations: boolean };
   outreach: { registration: boolean; qrResponse: boolean; accountInvites: boolean; communityDiscovery: boolean; followUp: boolean; churchReferrals: boolean };
-  assignments: { userId: string; department: string; role: string }[]; invitations: InvitationView[]; issues: Issue[]; ready: boolean; campaignId: string | null; coverFileId: string | null;
+  assignments: { userId: string; department: string; role: string }[]; invitations: InvitationView[]; issues: Issue[]; ready: boolean; campaignId: string | null; coverFileId: string | null; /** Tasks the plan still has room for; null or absent when nothing limits it. */ taskRoom?: number | null;
 };
 
 /** The steps this screen edits so far (the others are listed in the shell but not yet available). */
@@ -173,4 +173,18 @@ export function setOutreach(outreach: DraftView["outreach"], key: OutreachKey, o
   if (!next.registration && !next.qrResponse) { next.accountInvites = false; next.followUp = false; next.churchReferrals = false; }
   if (!next.accountInvites) next.communityDiscovery = false;
   return next;
+}
+
+/** Takes a tool out, and with it what only that tool can serve, so the draft never holds a switch whose tool is off. */
+export function toolsOff(form: WizardForm, key: string): WizardForm {
+  const next = { ...form, tools: { modules: form.tools.modules.filter((entry) => entry !== key) } };
+  if (key === "fundraising_donations" && form.budget.fundraisingEnabled) next.budget = { ...form.budget, fundraisingEnabled: false, onlineDonations: false, goal: "" };
+  if (key === "registration_forms" && form.connect.registration) next.connect = setOutreach(next.connect, "registration", false);
+  if (key === "qr_response_forms" && form.connect.qrResponse) next.connect = setOutreach(next.connect, "qrResponse", false);
+  if (key === "discipleship_follow_up" && form.connect.followUp) next.connect = setOutreach(next.connect, "followUp", false);
+  return next;
+}
+/** A switch of "Giving and sign-up" turned on brings its tool with it, so nobody is sent back to Tools. */
+export function withTool(form: WizardForm, key: string): WizardForm {
+  return form.tools.modules.includes(key) ? form : { ...form, tools: { modules: [...form.tools.modules, key] } };
 }

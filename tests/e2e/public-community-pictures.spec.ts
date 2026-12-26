@@ -68,7 +68,7 @@ async function shots(page: Page, name: string, width: number, ready: () => Promi
   await scheme(page, "light");
 }
 
-test("public community picture: the public page and the Discover card, initials without one, light and dark", async ({ page, browser }) => {
+test("public community picture: the public page and the Discover card, a letter without one, light and dark", async ({ page, browser }) => {
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
@@ -89,9 +89,14 @@ test("public community picture: the public page and the Discover card, initials 
 
   await test.step("the owner picks a square picture in the community editor", async () => {
     await page.goto(`/workspaces/${tenant}/communities/${withPicture.id}/edit`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible({ timeout: 120_000 });
+    await page.locator("[data-change-pictures]").click();
     await expect(page.getByTestId("cover-zone").first()).toBeVisible();
     await page.getByTestId("cover-input").first().setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
     await expect(page.getByTestId("cover-image").first()).toBeVisible({ timeout: 60_000 });
+    // And the wide cover, the second picker in the same drawer: visitors of a public community see it too.
+    await page.getByTestId("cover-input").nth(1).setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png() });
+    await expect(page.getByTestId("cover-image").nth(1)).toBeVisible({ timeout: 60_000 });
   });
   // The picture is a reviewed Discover field: the platform approves both listings for their current fields (picture included) after it is set.
   { const admin = await discoverAdmin(); for (const { id } of made) await admin.decide("community", id, "approve"); await admin.end(); }
@@ -100,11 +105,12 @@ test("public community picture: the public page and the Discover card, initials 
   const visitor = await browser.newContext({ reducedMotion: "reduce" }), guest = await visitor.newPage();
   guest.on("pageerror", (error) => errors.push(error.message));
 
-  await test.step("public page: the picture beside the name; the other community shows its initials", async () => {
+  await test.step("public page: the picture beside the name; the other community shows its first letter", async () => {
     for (const width of [390, 1440]) await shots(guest, "public-page", width, async () => {
       await guest.goto(`/communities/${withPicture.slug}`);
       await expect(guest.getByRole("heading", { level: 1, name: "Harvest Youth" })).toBeVisible();
       if (!before) await decoded(guest, "[data-community-picture]");
+      if (!before) await decoded(guest, "[data-community-cover]");
     });
     if (!before) {
       await guest.setViewportSize({ width: 390, height: 844 });
@@ -112,11 +118,13 @@ test("public community picture: the public page and the Discover card, initials 
       await guest.goto(`/communities/${without.slug}`);
       await expect(guest.getByRole("heading", { level: 1, name: "Prayer Circle" })).toBeVisible();
       await expect(guest.locator("[data-community-picture]")).toHaveCount(0);
-      await expect(guest.locator("main").getByText("PC", { exact: true })).toBeVisible();
+      await expect(guest.locator("main").getByText("P", { exact: true })).toBeVisible();
       // The picture route answers a visitor with a redirect; the page's HTML never carries a storage key.
       expect(await guest.content()).not.toContain(`workspaces/${tenant}/communities`);
       expect((await guest.request.get(`/communities/${without.slug}/picture`, { maxRedirects: 0 })).status()).toBe(404);
       expect((await guest.request.get(`/communities/${withPicture.slug}/picture`, { maxRedirects: 0 })).status()).toBe(302);
+      expect((await guest.request.get(`/communities/${withPicture.slug}/cover`, { maxRedirects: 0 })).status()).toBe(302);
+      expect((await guest.request.get(`/communities/${without.slug}/cover`, { maxRedirects: 0 })).status()).not.toBe(302);
     }
   });
 

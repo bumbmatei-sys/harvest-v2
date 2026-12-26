@@ -15,7 +15,7 @@ import { CatalogEditor } from "@/components/catalog/catalog-editor";
 
 export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslations("Catalog"))("newProduct") }; }
 
-export default async function NewCatalogItemPage({ params }: { params: Promise<{ tenantId: string; kind: string }> }) {
+export default async function NewCatalogItemPage({ params, searchParams }: { params: Promise<{ tenantId: string; kind: string }>; searchParams: Promise<{ community?: string | string[] }> }) {
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession(), { tenantId, kind } = await params;
   if (!catalogKinds.includes(kind as CatalogKind)) notFound();
@@ -26,6 +26,7 @@ export default async function NewCatalogItemPage({ params }: { params: Promise<{
   if (!can(workspace.role, "catalog:manage")) return <AccessState href={`/workspaces/${tenantId}/products`} />;
   const [communities, files] = await Promise.all([listCommunities(db, session.user.id, tenantId).catch(denied),
     listFiles(db, session.user.id, tenantId, { catalog: true }).catch(denied)]);
-  return <CatalogEditor tenantId={tenantId} kind={kind as CatalogKind} initial={null} host={workspace.name} writable
+  const { community } = await searchParams;
+  return <CatalogEditor fromCommunity={typeof community === "string" ? community : undefined} tenantId={tenantId} kind={kind as CatalogKind} initial={null} host={workspace.name} writable
     communities={(communities ?? []).map(({ id, name }) => ({ id, name }))} files={JSON.parse(JSON.stringify(files ?? [])) as CatalogFile[]} />;
 }

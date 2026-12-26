@@ -2,12 +2,23 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import "@/components/docs/docs-prose.css";
-import { BookOpen } from "lucide-react";
+import { ArrowRight, BookOpen } from "lucide-react";
 import { getDb } from "@/db/client";
 import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
-import { publicLanding } from "@/server/catalog-landing";
+import { nextCourseAfter } from "@/server/next-course";
+import { landingFiles, landingSample, publicLanding, publicOutline } from "@/server/catalog-landing";
+import { LookInside } from "@/components/catalog/landing/look-inside";
+import { ProductPage } from "@/components/catalog/product-page/product-page";
+import { discoverListingId, moreFromCreator, ministryPageHref } from "@/server/creator-page";
+import { CoursePage } from "@/components/catalog/course-page/course-page";
+import { CourseSaveButton } from "@/components/catalog/course-page/save-button";
+import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
+import { listDiscoverSaveKeys } from "@/server/discover/saves";
+import { appOrigin } from "@/lib/site-address";
+import { publicAuthor } from "@/server/authors";
+import { authorPagePath } from "@/components/catalog/author-page";
 import { displayPrice } from "@/lib/catalog-landing";
 import { AccessError } from "@/server/permissions";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
@@ -62,22 +73,38 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const t = await getTranslations("CatalogPublic"), l = await getTranslations("CatalogLanding"), session = await optionalSession();
   const landing = await publicLanding(getDb(), slug, session?.user.id ?? null);
   if (!landing) notFound();
+  const chosen = await publicAuthor(getDb(), slug, session?.user.id);
+  if (chosen) landing.shownAuthor = { name: chosen.name, line: chosen.line, photoSrc: chosen.photo ? `/api/catalog/${slug}/author-photo?v=${chosen.photo.slice(0, 8)}` : null, href: authorPagePath(kind, slug) };
   const content = session ? await getCatalogContent(getDb(), session.user.id, slug).catch(missing) : null;
   const here = publicPath(kind, slug), signIn = `/sign-in?personal=1&next=${encodeURIComponent(here)}`;
+  // "Look inside": only pictures the owner added, never the product's files.
+  const samplePages = kind === "download" ? (await landingSample(getDb(), slug)).length : 0;
   const shown = displayPrice(landing.price), photoSrc = `/api/catalog/${slug}/photo`;
-  const paid = shown !== null, price = shown?.price ?? t("free"), oldPrice = shown?.oldPrice ?? null, saleEndsAt = shown?.saleEndsAt ?? null;
+  // Selling is closed: a priced item says so, and nothing of its price, old price or sale reaches the page or the browser.
+  const paid = shown !== null, price = paid ? (await getTranslations("CardPrice"))("closed") : t("free");
+  if (paid) landing.price = null;
   const featured = landing.reviews.find((review) => review.body) ?? null;
-  const cta = landing.cta.label || l(paid ? "seeOptions" : "getIt");
+  const p = await getTranslations("CatalogPhone");
+  // Someone who has it is not offered it again: the page's two buttons continue the course or go to the files.
+  const done = content && kind === "course" ? progressOf(slug, content.lessons, content.completed ?? []) : null;
+  // U07-04: only after the last lesson, and only an offer: enrolling stays the learner's own step on that course's page.
+  const after = done?.percent === 100 ? await nextCourseAfter(getDb(), slug) : null;
+  // No button that leads nowhere: a priced item the person does not have offers none.
+  const closed = paid && !content;
+  // Someone who got it while it was free keeps it when a price is set later: they are never told it is not open.
+  const offer = paid && content ? null : price;
+  const cta = done ? p(done.started ? "continue" : "open") : content ? t("toFiles") : closed ? null : landing.cta.label || l("getIt");
+  const ctaHref = done ? done.href : content ? "#catalog-files" : "#buy";
   const action = content
     ? kind === "course"
-      ? <CourseProgress slug={slug} lessons={content.lessons} completed={content.completed ?? []} />
+      ? <CourseProgress slug={slug} lessons={content.lessons} completed={content.completed ?? []} after={after} />
       : <p className="text-sm text-muted-foreground">{t("owned")}</p>
-    : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
+    : closed ? null : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
   const mine = Boolean(content) && kind === "course";
   const brand = (await getTranslations("Invitations"))("personalBrand");
   const reviewForm = landing.viewer.canReview || landing.viewer.review ? <ReviewForm slug={slug} initial={landing.viewer.review} signInHref={null} /> : !session ? <ReviewForm slug={slug} initial={null} signInHref={signIn} /> : undefined;
   const page = <div className="space-y-16" data-slot="catalog-landing">
-    <LandingHero landing={landing} kind={kind} cta={cta} compact={Boolean(base)} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
+    <LandingHero landing={landing} kind={kind} note={closed ? price : undefined} cta={cta} ctaHref={ctaHref} compact={Boolean(base)} images={[...(item.hasCover ? [publicCoverSrc(slug)] : []), ...(landing.about.photo ? [photoSrc] : [])]} />
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10">
       {landing.body && <section aria-labelledby="landing-text" className="min-w-0 space-y-4">
         <h2 id="landing-text" className="text-2xl font-semibold tracking-tight">{l("salesText", { kind: kind === "course" ? "course" : "download" })}</h2>
@@ -86,12 +113,13 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       {/* On wide screens the box takes no height in the grid (so the text rows keep their own height) and stays in view while the text scrolls. */}
       <aside className="min-w-0 lg:relative lg:col-start-2 lg:row-span-6 lg:row-start-1">
         <div className="lg:absolute lg:inset-0"><div className="lg:sticky lg:top-6">
-          <LandingBuyBox title={landing.title} price={price} oldPrice={oldPrice} saleEndsAt={saleEndsAt} paid={paid} action={action} featured={featured}
+          <LandingBuyBox title={landing.title} price={offer} action={action} featured={featured}
             included={landing.included} host={landing.host} />
         </div></div>
       </aside>
       {kind === "download" && content && <section aria-labelledby="catalog-files" className="min-w-0 space-y-3"><h2 id="catalog-files" className="text-lg font-semibold">{t("files")}</h2>
         <DownloadList slug={slug} files={content.files} /></section>}
+      {samplePages > 0 && <LookInside slug={slug} pages={samplePages} />}
       {landing.included.length > 0 && <div className="min-w-0"><LandingIncluded items={landing.included} /></div>}
       <div className="min-w-0"><LandingReviews reviews={landing.reviews} rating={landing.rating}
         form={reviewForm} /></div>
@@ -99,34 +127,94 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
         photoSrc={landing.about.photo ? photoSrc : null} host={landing.host} /></div>}
       {landing.faq.length > 0 && <div className="min-w-0"><LandingFaq faqs={landing.faq} /></div>}
     </div>
-    <LandingCta quote={landing.cta.quote || landing.title} priceLine={oldPrice ? l("cta.sale", { price, old: oldPrice }) : price} label={cta} href="#buy" />
+    <LandingCta quote={landing.cta.quote || landing.title} priceLine={content ? t(kind === "course" ? "enrolled" : "owned") : price} label={cta} href={ctaHref} />
   </div>;
-  // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
-  if (base) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
+  // In the ministry app a course and a free product are the same pages as at their public address, below. A priced product keeps the landing,
+  // where the title block leads (founder, 6 Dec 2026).
+  if (base && kind === "download" && paid) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
   // Phones (FA-5, founder 11 Dec 2026): the compact full-screen product page of the free app's prototype, with no top pill, dock or site footer; from 1024px the landing.
-  const p = await getTranslations("CatalogPhone");
-  const data: PhoneProductData = { kind, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
-    creatorHref: landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
-    price, oldPrice, priceNote: paid ? (content ? "" : l("buy.checkoutSoon")) : "", included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
+  if (kind === "course") {
+    const cp = await getTranslations("CoursePage");
+    const [outline, others] = await Promise.all([publicOutline(getDb(), slug, session?.user.id), moreFromCreator(getDb(), slug, { limit: "4" }).catch(missing)]);
+    // One action: go on for someone who has it, start for a free course, and one plain line for a priced one (selling is off: no price, no buy button).
+    // Finished: the next course is offered first (the link above, with its name), and the button goes back over the lessons, never "Continue".
+    const start = done
+      ? <Button asChild className="min-h-12 w-full rounded-full"><Link href={done.href}>{done.percent === 100 ? t("reviewLessons") : cp("continue")}</Link></Button>
+      : paid ? <p className="py-2 text-center text-sm text-muted-foreground" role="note">{cp("closed")}</p>
+        : <div className="[&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:rounded-full"><EnrolButton slug={slug} kind="course" signedIn={Boolean(session)} signInHref={signIn} /></div>;
+    // Save uses Discover's own saving, so it is offered where Discover lists the course (the database answers with Discover's own rule).
+    let save: React.ReactNode;
+    if (discoverGateOpen()) {
+      const viewer = session?.user.id ?? null, listed = await discoverListingId(getDb(), slug).catch(() => null);
+      if (listed) {
+        const kept = viewer ? await listDiscoverSaveKeys(getDb(), viewer, discoverRouteDeps()).catch(() => []) : [];
+        save = <CourseSaveButton id={listed} saved={kept.includes(`course:${listed}`)} signInHref={session ? null : `/sign-in?personal=1&next=${encodeURIComponent(`${here}?save=1`)}`} />;
+      }
+    }
+    const course = <CoursePage slug={slug} landing={landing} lessons={outline} hasCover={Boolean(item.hasCover)} price={paid ? content ? "mine" : "closed" : "free"} more={others?.items ?? []}
+      link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} action={start}
+      reviewForm={landing.reviews.length ? reviewForm : landing.viewer.canReview || landing.viewer.review ? <ReviewForm sheet row slug={slug} initial={landing.viewer.review} signInHref={null} /> : undefined}
+      save={save}
+      progress={done ? <div className="space-y-2" data-course-progress="">
+        <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums"><span>{cp("lessonsDone", { done: done.done, total: done.total })}</span><span>{cp("percent", { percent: done.percent })}</span></p>
+        <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} />
+        {after && <NextCourseLink slug={after.slug} title={after.title} label={t("nextCourse")} />}
+        <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button></div> : undefined} />;
+    if (base) return <div className="min-w-0" data-catalog-ministry="" data-own-bar="" data-density="comfortable">{course}</div>;
+    return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
+      headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8" footerClassName="max-lg:hidden"
+      footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("byHost", { host: landing.host })}</p></div>}>
+      {course}
+    </DiscoverFrame>;
+  }
+  // A free product (founder drawing, 24 Dec 2026): one page for phone and computer in the course page's look. A priced one keeps the landing below.
+  if (!paid) {
+    const [facts, others, ministryHref] = await Promise.all([landingFiles(getDb(), slug), moreFromCreator(getDb(), slug, { limit: "4" }).catch(missing), ministryPageHref(getDb(), slug)]);
+    let save: React.ReactNode;
+    if (discoverGateOpen()) {
+      const viewer = session?.user.id ?? null, listed = await discoverListingId(getDb(), slug).catch(() => null);
+      if (listed) {
+        const kept = viewer ? await listDiscoverSaveKeys(getDb(), viewer, discoverRouteDeps()).catch(() => []) : [];
+        save = <CourseSaveButton type="product" id={listed} saved={kept.includes(`product:${listed}`)} signInHref={session ? null : `/sign-in?personal=1&next=${encodeURIComponent(`${here}?save=1`)}`} />;
+      }
+    }
+    const product = <ProductPage slug={slug} ministryHref={ministryHref} landing={landing} hasCover={Boolean(item.hasCover)} more={others?.items ?? []} link={`${appOrigin()}${here}`} backHref={base ?? "/discover"}
+      reviewForm={landing.viewer.canReview || landing.viewer.review ? <ReviewForm sheet row={!landing.reviews.length} slug={slug} initial={landing.viewer.review} signInHref={null} />
+        : landing.reviews.length && !session ? reviewForm : undefined} signedIn={Boolean(session)} signInHref={signIn} facts={facts} owned={content ? content.files : null} save={save}
+      lookInside={samplePages > 0 ? <LookInside slug={slug} pages={samplePages} /> : undefined} />;
+    if (base) return <div className="min-w-0" data-catalog-ministry="" data-own-bar="" data-density="comfortable">{product}</div>;
+    return <DiscoverFrame signedIn={Boolean(session)} tab={content ? "library" : "discover"} brand={brand} // Signed in, the computer page stands beside the side menu with no bar of its own (the drawing); signed out it keeps the public header.
+      pageHeader={session ? undefined : <LandingNav host={landing.host} signInHref={signIn} />}
+      headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8"
+      // One left and one right edge for the top bar, the page and the line at the foot.
+      footerClassName={session ? "hidden" : "max-lg:hidden lg:max-w-[69rem]! lg:px-0!"}
+      footer={<p>{l("byHost", { host: landing.host })}</p>}>
+      {product}
+    </DiscoverFrame>;
+  }
+  const data: PhoneProductData = { kind, slug, samplePages, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
+    author: landing.shownAuthor ?? null,
+    creatorHref: landing.shownAuthor ? authorPagePath(kind, slug) : landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
+    price: offer, included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
     stats: [...(landing.stats.modules > 0 ? [l("meta.modules", { count: landing.stats.modules })] : []), ...(landing.stats.lessons > 0 ? [l("meta.lessons", { count: landing.stats.lessons })] : []),
       ...(landing.stats.files > 0 ? [l("meta.files", { count: landing.stats.files })] : [])] };
   // The footer keeps the page's existing access step: a course the person has continues, a download they have lists its files above, a free item enrols or
-  // gets (or signs in first), and a priced item keeps its turned-off Buy now (checkout stays off).
-  const done = content && kind === "course" ? progressOf(slug, content.lessons, content.completed ?? []) : null;
+  // gets (or signs in first), and a priced item offers nothing while selling is closed (no switched-off button).
   const phoneAction = done
     ? <Button asChild className="min-h-11 w-full"><Link href={done.href}><BookOpen aria-hidden="true" />{p(done.started ? "continue" : "open")}</Link></Button>
     : content ? <p className="text-sm text-muted-foreground">{t("owned")}</p>
-      : paid ? <Button type="button" className="min-h-11 w-full" disabled>{l("buy.buy")}</Button>
+      : paid ? null
         : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
   const lead = done ? <div className="space-y-1.5"><p className="text-sm font-medium tabular-nums">{t("percentComplete", { percent: done.percent })}</p>
-    <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} /></div> : undefined;
+    <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} />
+    {after && <NextCourseLink slug={after.slug} title={after.title} label={t("nextCourse")} />}</div> : undefined;
   const phone = <PhoneProductPage data={data} action={phoneAction} lead={lead} reviewForm={reviewForm}
     body={landing.body ? <RichTextView format="doc" doc={landing.body} className="min-h-0! text-base" /> : undefined}
     files={kind === "download" && content ? <section aria-labelledby="catalog-phone-files" className="space-y-3"><h2 id="catalog-phone-files" className="text-base font-medium">{t("files")}</h2>
       <DownloadList slug={slug} files={content.files} /></section> : undefined} />;
   return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
     headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-16" footerClassName="max-lg:hidden"
-    footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
+    footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("byHost", { host: landing.host })}</p></div>}>
     <ViewportSwitch phone={phone} desktop={page} />
   </DiscoverFrame>;
 }
@@ -134,11 +222,11 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
 /** Where a learner continues and how far they are: the share of published lessons done and the next lesson (or the first). */
 function progressOf(slug: string, lessons: { id: string }[], completed: string[]) {
   const done = lessons.filter((lesson) => completed.includes(lesson.id)).length, next = continueLesson(lessons, completed);
-  return { percent: percentComplete(done, lessons.length), started: done > 0, href: `/courses/${slug}/learn${next ? `?lesson=${next}` : ""}` };
+  return { done, total: lessons.length, percent: percentComplete(done, lessons.length), started: done > 0, href: `/courses/${slug}/learn${next ? `?lesson=${next}` : ""}` };
 }
 
 /** The enrolled learner's stored progress: a percentage of published lessons and a link to where they left off (or to the first lesson). */
-async function CourseProgress({ slug, lessons, completed }: { slug: string; lessons: { id: string }[]; completed: string[] }) {
+async function CourseProgress({ slug, lessons, completed, after }: { slug: string; lessons: { id: string }[]; completed: string[]; after: { slug: string; title: string } | null }) {
   const t = await getTranslations("CatalogPublic");
   const done = lessons.filter((lesson) => completed.includes(lesson.id)).length, percent = percentComplete(done, lessons.length);
   const next = continueLesson(lessons, completed), href = `/courses/${slug}/learn${next ? `?lesson=${next}` : ""}`;
@@ -148,5 +236,12 @@ async function CourseProgress({ slug, lessons, completed }: { slug: string; less
       <p className="text-sm font-medium tabular-nums">{t("percentComplete", { percent })}</p></div>
     <Button asChild className="min-h-11 w-full"><Link href={href}><BookOpen aria-hidden="true" />{t(done > 0 ? "continue" : "start")}</Link></Button>
     <Button asChild variant="outline" className="min-h-11 w-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button>
+    {after && <NextCourseLink slug={after.slug} title={after.title} label={t("nextCourse")} />}
   </>;
+}
+
+/** The one course offered after this one: a plain link to its page. */
+function NextCourseLink({ slug, title, label }: { slug: string; title: string; label: string }) {
+  return <Link href={`/courses/${slug}`} prefetch={false} data-next-course-offer="" className="flex min-h-14 flex-col justify-center rounded-xl border bg-card px-4 py-2 shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <span className="text-xs text-muted-foreground">{label}</span><span className="flex items-center justify-between gap-2 text-sm font-medium"><span className="min-w-0 truncate">{title}</span><ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" /></span></Link>;
 }

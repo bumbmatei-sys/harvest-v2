@@ -278,8 +278,8 @@ describe("tasks: statuses, subtasks, board, move and repeat", () => {
     expect(completed.nextTaskId).toEqual(expect.any(String));
     const next = await getTask(f.db, member, tenant, completed.nextTaskId!);
     expect(next).toMatchObject({ title: "Daily prayer", status: "open", repeat: "daily", seriesId: created.id, projectId: project, assigneeUserId: member, subtasksDone: 0, subtasksTotal: 2 });
-    expect(zonedDay(next.dueAt!)).toBe(zonedDay(new Date()));
-    expect(instantToZoned(next.dueAt!).slice(11)).toBe(instantToZoned(due).slice(11));
+    expect(zonedDay(next.dueAt!, "Europe/Berlin")).toBe(zonedDay(new Date(), "Europe/Berlin"));
+    expect(instantToZoned(next.dueAt!, "Europe/Berlin").slice(11)).toBe(instantToZoned(due, "Europe/Berlin").slice(11));
     const [log] = (await f.admin.query("select metadata from audit_logs where target_id = $1 and action = 'task.create'", [next.id])).rows;
     expect(log.metadata).toMatchObject({ seriesId: created.id, repeatOf: created.id });
     // One open occurrence per series.
@@ -320,7 +320,7 @@ describe("CRM link labels under Office access", () => {
     expect(await getTask(f.db, owner, tenant, linked)).toMatchObject({ contactName: "Synthetic Lydia" });
     // A plain viewer keeps the original rule: organizations and deals, not people.
     expect(await getTask(f.db, viewer, tenant, linked)).toMatchObject({ contactName: null, companyName: "Purple Cloth Co", dealName: "Cloth order" });
-    const today = zonedDay(new Date()), to = zonedDay(new Date(Date.now() + 2 * 86_400_000));
+    const today = zonedDay(new Date(), "Europe/Berlin"), to = zonedDay(new Date(Date.now() + 2 * 86_400_000), "Europe/Berlin");
     const calendar = await listTaskCalendar(f.db, tasksOnly, tenant, taskCalendarQuery.parse({ from: today, to }));
     expect(calendar.tasks.find((task) => task.id === linked)).toEqual({ id: linked, title: "Linked", status: "open", dueAt: expect.any(Date), priority: "none", repeat: "none", campaignId: null, isMilestone: false, projectId: null, projectColor: null });
   });
@@ -347,7 +347,7 @@ describe("calendar", () => {
     await createTask(f.db, owner, tenant, { title: "Mine in range", dueAt: inRange, assigneeUserId: owner, projectId: cal.id });
     await createTask(f.db, owner, tenant, { title: "Theirs in range", dueAt: inRange, assigneeUserId: member, projectId: cal.id });
     await createTask(f.db, owner, tenant, { title: "Mine far", dueAt: new Date(Date.now() + 90 * 86_400_000).toISOString(), assigneeUserId: owner, projectId: cal.id });
-    const range = { from: zonedDay(new Date()), to: zonedDay(new Date(Date.now() + 30 * 86_400_000)), project: cal.id };
+    const range = { from: zonedDay(new Date(), "Europe/Berlin"), to: zonedDay(new Date(Date.now() + 30 * 86_400_000), "Europe/Berlin"), project: cal.id };
     expect((await listTaskCalendar(f.db, owner, tenant, taskCalendarQuery.parse(range))).tasks.map((task) => [task.title, task.projectColor])).toEqual([["Mine in range", "accent-support-3"]]);
     expect((await listTaskCalendar(f.db, owner, tenant, taskCalendarQuery.parse({ ...range, scope: "all" }))).tasks.map((task) => task.title).sort()).toEqual(["Mine in range", "Theirs in range"]);
     await rejects(listTaskCalendar(f.db, office, tenant, taskCalendarQuery.parse(range)), 403);
@@ -384,7 +384,7 @@ describe("routes", () => {
     expect((await call(moveRoute, member, `/api/workspaces/${tenant}/crm/tasks/${task.body.id}/move`, { tenantId: tenant, taskId: task.body.id }, { status: "open", version: patched.body.version }, "POST")).status).toBe(409);
     expect((await call(moveRoute, viewer, `/api/workspaces/${tenant}/crm/tasks/${task.body.id}/move`, { tenantId: tenant, taskId: task.body.id }, { status: "open", version: moved.body.version }, "POST")).status).toBe(403);
     expect((await call(moveRoute, member, `/api/workspaces/${tenant}/crm/tasks/${task.body.id}/move`, { tenantId: tenant, taskId: task.body.id }, { status: "blocked", version: moved.body.version }, "POST")).status).toBe(400);
-    const today = zonedDay(new Date());
+    const today = zonedDay(new Date(), "Europe/Berlin");
     expect((await call(calendarRoute, member, `/api/workspaces/${tenant}/crm/tasks/calendar?from=${today}&to=${today}`, { tenantId: tenant })).status).toBe(200);
     expect((await call(calendarRoute, member, `/api/workspaces/${tenant}/crm/tasks/calendar?from=2026-01-01&to=2026-03-31`, { tenantId: tenant })).status).toBe(400);
     expect((await call(listRoute, member, `/api/workspaces/${tenant}/crm/tasks?status=in_progress&project=none`, { tenantId: tenant })).status).toBe(200);

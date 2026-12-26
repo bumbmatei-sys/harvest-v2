@@ -5,13 +5,14 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { MapPin, Plus, Trash2 } from "lucide-react";
 
+import { LazyPinPicker } from "@/components/map/pin-picker-lazy";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { VisibilityMenu } from "@/components/ministry-page/visibility-menu";
-import { draftKey, locationIssues, ministryPageLimits as limits, type LocationDraft } from "@/lib/ministry-page";
+import { changedLocation, draftKey, locationIssues, pinChange, pinState, ministryPageLimits as limits, type LocationDraft } from "@/lib/ministry-page";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { cn } from "@/lib/utils";
 
@@ -23,14 +24,15 @@ const max: Record<TextKey, number> = { name: limits.locationName, address1: limi
  * Nothing is sent from here: the location joins the page draft and is saved with the page (one version for the profile and its locations).
  * Full screen on a phone.
  */
-export function LocationDialog({ location, onlyLocation, onClose, onDone }: { location: LocationDraft; onlyLocation: boolean; onClose: () => void; onDone: (location: LocationDraft) => void }) {
-  const t = useTranslations("MinistryPage.locations");
+export function LocationDialog({ location, onlyLocation, canPin, onClose, onDone }: { location: LocationDraft; onlyLocation: boolean; canPin: boolean; onClose: () => void; onDone: (location: LocationDraft) => void }) {
+  const t = useTranslations("MinistryPage.locations"), pinText = useTranslations("MapPin");
+  const [pinning, setPinning] = React.useState(false);
   const [draft, setDraft] = React.useState(location);
   const [times, setTimes] = React.useState(() => location.serviceTimes.map((value) => ({ key: draftKey(), value })));
   const [touched, setTouched] = React.useState(false);
   const current = { ...draft, serviceTimes: times.map((time) => time.value) };
   const issues = locationIssues(current);
-  const set = (patch: Partial<LocationDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<LocationDraft>) => setDraft((d) => changedLocation(d, patch));
 
   function field(key: TextKey, className?: string) {
     const issue = touched ? issues[key] : undefined;
@@ -72,6 +74,13 @@ export function LocationDialog({ location, onlyLocation, onClose, onDone }: { lo
             {field("region")}
             {field("country")}
           </div>
+
+          {canPin && <Button type="button" variant="outline" className="min-h-11 justify-between" data-location-pin="" onClick={() => setPinning(true)}>
+            <span className="flex items-center gap-2"><MapPin aria-hidden="true" />{pinText("row")}</span>
+            <span className="text-muted-foreground">{pinText(pinState(draft))}</span>
+          </Button>}
+          {pinning && <LazyPinPicker name={draft.name} address={draft} value={draft.latitude === null || draft.longitude === null ? null : { latitude: draft.latitude, longitude: draft.longitude }}
+            onClose={() => setPinning(false)} onSave={(pin) => { set(pinChange(pin)); setPinning(false); }} />}
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">{t("serviceTimes")}</legend>

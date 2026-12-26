@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -51,7 +52,7 @@ async function person(browser: Browser) {
   return { context, page, email: await signIn(page) };
 }
 async function hydrated(page: Page) {
-  await page.waitForFunction(() => { const control = document.querySelector("main button, main input, main select"); return !!control && Object.keys(control).some((key) => key.startsWith("__reactProps")); });
+  await page.waitForFunction(() => { const control = [...document.querySelectorAll("main button, main input, main select")].find((element) => element.checkVisibility()); return !!control && Object.keys(control).some((key) => key.startsWith("__reactProps")); });
 }
 // The filter controls can hydrate before the streamed results and their handlers.
 async function hydratedLoadMore(button: Locator) {
@@ -96,6 +97,10 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(views.getByRole("link", { name: "Your listings" })).toHaveAttribute("aria-current", "page");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("link", { name: "Browse Discover" })).toHaveAttribute("href", "/discover");
+  // Phones: rows with the name and where it stands, under the header "Your listings"; no table of boxed cards.
+  await expect(page.locator("[data-phone-destination]")).toHaveText("Your listings");
+  await expect(page.locator("[data-listings-phone] li").filter({ hasText: "Foundations of Prayer" })).toContainText("Not listed");
+  await expect(page.getByRole("table", { name: "Your listings" })).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 900 });
   await hydrated(page);
   await audit(page, "owner-my-listings");
@@ -103,7 +108,8 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await page.getByRole("button", { name: "Manage Foundations of Prayer" }).click();
   const panel = page.getByRole("dialog");
   await expect(panel.getByText("List in Discover", { exact: true })).toBeVisible();
-  await expect(panel.getByText(/sends an approved listing back to review/)).toBeVisible();
+  // Not listed yet: nothing about going back to review.
+  await expect(panel.getByText(/back to review/)).toHaveCount(0);
   await panel.getByLabel("Category").selectOption("prayer");
   await expect(panel.getByRole("status")).toHaveText("Saved");
   await panel.getByLabel("Language").selectOption("en");
@@ -119,12 +125,12 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(page.getByRole("dialog").getByRole("link", { name: "Open community settings" })).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("switch", { name: "List in Discover" })).toBeDisabled();
   await page.keyboard.press("Escape");
-  // The community editor shows the same card in the Joining step (replacing the old checkbox).
+  // In the community editor "Everyone" is the choice itself: only Category, Language and where the approval stands are left.
   await page.goto(`${root}/communities/${community.id}/edit`);
-  await page.getByRole("button", { name: /Joining/ }).first().click();
+  await openPart(page, "join");
   const card = page.locator('[data-slot="list-in-discover"]');
-  await expect(card.getByRole("switch", { name: "List in Discover" })).toBeChecked();
-  await expect(card.getByText("In review", { exact: true })).toBeVisible();
+  await expect(card.getByRole("switch")).toHaveCount(0);
+  await expect(card.getByText("Waiting for approval", { exact: true })).toBeVisible();
   await card.getByLabel("Category").selectOption("bible_study");
   await expect(card.getByRole("status")).toHaveText("Saved");
   await card.getByLabel("Language").selectOption("en");
@@ -138,14 +144,15 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   anon.on("pageerror", (error) => errors.push(error.message));
   await anon.goto("/discover");
   await expect(anon.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible();
-  await expect(anon.getByText("Nothing listed yet")).toBeVisible();
+  // The empty catalog says so, unless public events of other tests are already shown above it.
+  await expect(anon.getByText("Nothing listed yet").or(anon.locator("[data-discover-event-shelf]")).filter({ visible: true }).first()).toBeVisible();
   await audit(anon, "public-empty");
   await admin.decide("community", community.id, "approve");
   await admin.decide("course", course.id, "approve");
   await anon.goto("/discover");
   await expect(anon.getByRole("heading", { name: "Grace Bible Study", level: 3 })).toBeVisible();
   await expect(anon.getByRole("heading", { name: "Foundations of Prayer", level: 3 })).toBeVisible();
-  await expect(anon.getByText("2 results")).toBeVisible();
+  await expect(anon.getByText("2 results").filter({ visible: true })).toBeVisible();
   await expect(anon.getByRole("navigation", { name: "Type" }).getByRole("link", { name: /^All/ })).toHaveAttribute("aria-current", "page");
   await hydrated(anon);
   await audit(anon, "public-results");
@@ -154,11 +161,12 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   const html = await anon.content();
   expect(html).not.toContain(tenant);
 
-  // Phone (Harvest Mobile prototype): rows under "Find your people" and "Made for your growth", no shelves.
+  // Phone (missing-screens reference): grouped rows, no shelves.
   await anon.setViewportSize({ width: 390, height: 844 });
-  await expect(anon.locator("[data-discover-people]")).toContainText("Grace Bible Study");
-  await expect(anon.locator("[data-discover-growth]")).toContainText("Foundations of Prayer");
-  await expect(anon.locator("[data-discover-growth]")).toContainText("Free");
+  const onPhone = anon.locator("[data-discover-phone]:visible");
+  await expect(onPhone.locator('[data-discover-row="community"]')).toContainText("Grace Bible Study");
+  await expect(onPhone.locator('[data-discover-row="course"]')).toContainText("Foundations of Prayer");
+  await expect(onPhone.locator('[data-discover-row="course"]')).toContainText("Six weeks on how to pray.");
   await expect(anon.locator("[data-discover-desktop]")).toBeHidden();
   await anon.setViewportSize({ width: 1280, height: 900 });
 
@@ -168,11 +176,13 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(anon.getByRole("heading", { name: "Grace Bible Study", level: 3 })).toHaveCount(0);
   await expect(anon.getByRole("heading", { name: "Foundations of Prayer", level: 3 })).toBeVisible();
   await anon.getByRole("navigation", { name: "Type" }).getByRole("link", { name: /^Products/ }).click();
-  await expect(anon.getByText("No results")).toBeVisible();
+  await expect(anon.getByText("No results").filter({ visible: true })).toBeVisible();
   await anon.getByRole("navigation", { name: "Type" }).getByRole("link", { name: /^Courses/ }).click();
   await expect(anon).toHaveURL(/type=course/);
   await expect(anon.getByRole("heading", { name: "Foundations of Prayer", level: 3 })).toBeVisible();
   await hydrated(anon);
+  // The filter button can hydrate after the first control on the page: wait for its own handler.
+  await hydratedLoadMore(anon.getByRole("button", { name: "Filter discoveries" }));
   await anon.getByRole("button", { name: "Filter discoveries" }).click();
   const sheet = anon.getByRole("dialog", { name: "Find your next thing" });
   await sheet.getByLabel("Price").selectOption("1");
@@ -183,10 +193,11 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await sheet.getByRole("button", { name: "Show results" }).click();
   for (const part of [/type=course/, /category=prayer/, /language=en/, /free=1/, /sort=price_asc/]) await expect(anon).toHaveURL(part);
   await expect(anon.getByRole("heading", { name: "Foundations of Prayer", level: 3 })).toBeVisible();
-  await expect(anon.getByLabel("Active filters")).toHaveText("Free · Prayer · English");
+  await expect(anon.getByLabel("Active filters").filter({ visible: true })).toHaveText("Free · Prayer · English");
   await audit(anon, "public-filters");
   // On a phone the same button opens the bottom sheet with the applied choices.
   await anon.setViewportSize({ width: 390, height: 844 });
+  await anon.locator("[data-discover-phone]:visible [data-phone-more]").click();
   await anon.getByRole("button", { name: "Filter discoveries" }).click();
   await expect(anon.locator("[data-discover-filter-sheet]")).toBeVisible();
   await expect(sheet.getByLabel("Sort by")).toHaveValue("price_asc");
@@ -204,14 +215,15 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await hydrated(anon);
   await anon.getByRole("searchbox", { name: "Search Discover" }).fill("zzzz nothing");
   await anon.getByRole("searchbox", { name: "Search Discover" }).press("Enter");
-  await expect(anon.getByText("No results")).toBeVisible();
+  await expect(anon.getByText("No results").filter({ visible: true })).toBeVisible();
   await audit(anon, "public-no-results");
-  await anon.getByRole("link", { name: "Reset filters" }).click();
+  await anon.getByRole("link", { name: "Clear search" }).click();
   await expect(anon.getByRole("heading", { name: "Grace Bible Study", level: 3 })).toBeVisible();
   // An old name-sorted link opens as relevance, without an error.
   await anon.goto("/discover?sort=name");
   await expect(anon.getByRole("heading", { name: "Grace Bible Study", level: 3 })).toBeVisible();
   await hydrated(anon);
+  await hydratedLoadMore(anon.getByRole("button", { name: "Filter discoveries" }));
   await anon.getByRole("button", { name: "Filter discoveries" }).click();
   await expect(sheet.getByLabel("Sort by")).toHaveValue("relevance");
   await anon.keyboard.press("Escape");
@@ -260,7 +272,7 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await Promise.all([member.page.waitForResponse((r) => r.url().endsWith("/api/discover/saves") && r.request().method() === "DELETE" && r.ok()), saveGrace.click()]);
   await expect(saveGrace).toHaveAttribute("aria-pressed", "false");
   await member.page.goto("/discover?saved=1");
-  await expect(member.page.getByText("No results")).toBeVisible();
+  await expect(member.page.getByText("No results").filter({ visible: true })).toBeVisible();
   await member.page.goto("/discover");
   await hydrated(member.page);
   await member.page.getByRole("button", { name: "More options for Grace Bible Study" }).click();
@@ -331,7 +343,7 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await anon.goto("/discover?sort=newest&type=course");
   await hydrated(anon);
   await expect(anon.getByRole("heading", { level: 3 }).filter({ hasText: "Batch course" })).toHaveCount(24);
-  await expect(anon.getByText("26 results")).toBeVisible();
+  await expect(anon.getByText("26 results").filter({ visible: true })).toBeVisible();
   const loadMore = anon.getByRole("button", { name: "Load more" });
   await hydratedLoadMore(loadMore);
   await loadMore.click();

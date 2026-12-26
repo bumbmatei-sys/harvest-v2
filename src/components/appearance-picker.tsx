@@ -57,7 +57,7 @@ export function ColorModePicker() {
 }
 
 /** The 13 themes as miniature windows in the current mode, with a name search and a return to the ministry default. Applies at once and is saved on this browser. */
-export function ThemePicker() {
+export function ThemePicker({ threeAcross = false }: { /** Always three themes per row (the Settings pop-up and phone), as in the Settings reference. */ threeAcross?: boolean } = {}) {
   const t = useTranslations("ComponentsAppearancePicker"), names = useTranslations("ThemeNames");
   const { hydrated, brand, mode, modePreference, activeBrand, save } = useThemeControls();
   const [query, setQuery] = useState("");
@@ -74,7 +74,7 @@ export function ThemePicker() {
         {following ? <Check aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}{t("ministryDefault")}
       </Button>
     </div>
-    {visible.length ? <RadioGroup aria-label={t("themes")} value={activeBrand} onValueChange={(value) => save("harvest-brand-theme", value)} disabled={!hydrated} className="grid grid-cols-2 gap-x-3.5 gap-y-4 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+    {visible.length ? <RadioGroup aria-label={t("themes")} value={activeBrand} onValueChange={(value) => save("harvest-brand-theme", value)} disabled={!hydrated} className={cn("grid gap-x-3.5 gap-y-4", threeAcross ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5")}>
       {visible.map((id) => <label key={id} className={tile} data-testid={`appearance-theme-${id}`}>
         <RadioGroupItem value={id} className="sr-only" />
         <div className={frame}><Miniature brand={id} mode={mode} /><SelectedCheck /></div>

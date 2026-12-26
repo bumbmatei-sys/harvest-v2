@@ -1,7 +1,7 @@
 /** Search appears only for people who belong to more than this many ministries. */
 export const MINISTRY_SEARCH_THRESHOLD = 5;
 
-export type SwitcherMinistry = { tenantId: string; name: string; role: string; memberCount?: number };
+export type SwitcherMinistry = { tenantId: string; name: string; role: string; memberCount?: number; /** The ministry's logo address when the shell knows one; without it the pixel wheat shows. */ logoUrl?: string | null };
 
 /** Up to two initials from the first two words of a ministry name; "M" when the name has no letters or digits. */
 export function ministryInitials(name: string): string {

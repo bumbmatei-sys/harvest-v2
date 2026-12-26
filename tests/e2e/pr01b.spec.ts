@@ -22,7 +22,7 @@ async function signIn(page: Page, email: string) {
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": `10.${a}.${b}.${c}` });
   await page.goto("/sign-in");
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByLabel("Six-digit code")).toBeVisible();
   let code = "";
   await expect.poll(async () => {
@@ -49,13 +49,20 @@ async function selectBrand(page: Page, brand: string) {
     await page.getByRole("dialog").getByTestId(`appearance-theme-${brand.toLowerCase().replace(/ /g, "-")}`).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The address drops ?settings= a moment after the pop-up is gone; theme() reads it.
+    await expect(page).not.toHaveURL(/[?&]settings=/);
   } else {
     await page.getByRole("combobox", { name: "Brand theme", exact: true }).click();
     await page.getByRole("option", { name: brand, exact: true }).click();
   }
 }
 async function theme(page: Page, brand: keyof typeof themeNames, mode: "light" | "dark") {
-  await selectBrand(page, themeNames[brand]);
+  // /appearance is the Settings pop-up, which hides the account menu behind it: choose on its own tiles there.
+  const popup = new URL(page.url()).searchParams.get("settings") === "appearance";
+  if (popup) {
+    await page.getByRole("dialog").getByTestId(`appearance-theme-${brand}`).click();
+    await page.getByRole("dialog").getByTestId(`appearance-mode-${mode}`).click();
+  } else await selectBrand(page, themeNames[brand]);
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", brand);
   if (await page.locator("html").getAttribute("data-theme") !== mode) await page.getByRole("button", { name: new RegExp(`^Switch to ${mode}`) }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
@@ -76,7 +83,8 @@ async function capture(page: Page, name: string) {
 }
 async function surfaces(page: Page, palette: string) {
   const colors = await page.evaluate(() => {
-    const hex = (rgb: string) => "#" + rgb.match(/[\d.]+/g)!.slice(0, 3).map((value) => Number(value).toString(16).padStart(2, "0")).join("");
+    // A mixed theme colour (the desktop frame) computes to color(srgb r g b) with channels from 0 to 1.
+    const hex = (rgb: string) => "#" + rgb.match(/[\d.]+/g)!.slice(0, 3).map((value) => Math.round(Number(value) * (rgb.startsWith("color(srgb") ? 255 : 1)).toString(16).padStart(2, "0")).join("");
     const panel = getComputedStyle(document.querySelector('[data-slot="sidebar-inset"]')!);
     return {
       canvas: hex(getComputedStyle(document.querySelector('[data-slot="sidebar-wrapper"]')!).backgroundColor),
@@ -88,10 +96,17 @@ async function surfaces(page: Page, palette: string) {
     };
   });
   if (palette === "original-light") {
-    // Harvest Mobile Day: the page and sidebar are the light page colour, cards are white.
+    // Desktop frame (founder, 22 Dec 2026): the frame is the header colour, the sidebar lies on it without a box, the sheet is the page colour.
     expect(colors.panel).toBe(themeRegistry.original.light["--surface"]);
-    expect(colors.canvas).toBe(themeRegistry.original.light["--shell-canvas"]);
-    await expect(page.locator('[data-sidebar="sidebar"]').first()).toHaveCSS("background-color", "rgb(246, 247, 247)");
+    expect(await page.locator('[data-slot="sidebar-wrapper"]').evaluate((frame) => {
+      const probe = document.createElement("div");
+      probe.style.background = "var(--hv-header)";
+      frame.append(probe);
+      const header = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return getComputedStyle(frame).backgroundColor === header;
+    })).toBe(true);
+    await expect(page.locator('[data-sidebar="sidebar"]').first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   }
   expect(colors.cards.length).toBeGreaterThan(0);
   for (const card of colors.cards) {
@@ -121,11 +136,12 @@ async function matrix(page: Page, screen: string) {
     await theme(page, brand, mode);
     if (screen === "contact-detail") await surfaces(page, `${brand}-${mode}`);
     if (screen === "appearance") {
-      // The selected theme tile's outline (the kit radio tile hides the radio itself) against the card it sits on.
-      const colors = await page.locator('[data-testid^="appearance-theme-"]:has([data-state="checked"]) > div').first().evaluate((frame) => ({
-        border: getComputedStyle(frame).borderTopColor,
-        background: getComputedStyle(frame.closest('[data-slot="card"]')!).backgroundColor,
-      }));
+      // The selected theme tile's outline (the radio itself is unseen) against the pop-up it sits on.
+      const colors = await page.locator('[data-testid^="appearance-theme-"]:has([data-state="checked"])').first().evaluate((tile) => {
+        let behind: Element | null = tile.parentElement;
+        while (behind && getComputedStyle(behind).backgroundColor === "rgba(0, 0, 0, 0)") behind = behind.parentElement;
+        return { border: getComputedStyle(tile).borderTopColor, background: getComputedStyle(behind!).backgroundColor };
+      });
       const luminance = (color: string) => {
         const channels = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map((value) => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
         return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
@@ -159,17 +175,19 @@ async function shellMatrix(page: Page) {
   expect(await current.locator('[data-workspace-name]').evaluate((label) => label.scrollWidth > label.clientWidth)).toBe(true);
   await page.keyboard.press("Escape");
   await page.mouse.move(1000, 0);
-  const trigger = footer.locator('[data-sidebar="trigger"]');
+  // The sidebar is collapsed from the top bar only (founder, 22 Dec 2026).
+  const trigger = page.locator('[data-shell-header] [data-sidebar="trigger"]');
+  await expect(footer.locator('[data-sidebar="trigger"]')).toHaveCount(0);
   await expect(sidebar).toHaveAttribute("data-state", "expanded");
-  await expect(inset).toHaveCSS("border-radius", "14px");
-  for (const edge of ["top", "right", "bottom"]) await expect(inset).toHaveCSS(`margin-${edge}`, "8px");
-  await expect(inset).toHaveCSS("border-top-width", "1px");
-  await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeVisible();
+  // The desktop frame's sheet (founder, 22 Dec 2026).
+  await expect(inset).toHaveCSS("border-radius", "20px");
+  for (const edge of ["top", "right", "bottom"]) await expect(inset).toHaveCSS(`margin-${edge}`, "10px");
+  await expect(inset).toHaveCSS("border-top-width", "0px");
   await expect(trigger).toBeVisible();
   await expect(footer.getByRole("button", { name: /^Switch to/ })).toBeVisible();
   const logo = sidebar.locator('img');
   await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  await expect(sidebar.getByRole("link", { name: "Harvest", exact: true })).toBeVisible();
+  await expect(sidebar.locator("[data-ministry-header]")).toBeVisible();
   // Keyboard access to the relocated brand radio group.
   for (const [name, slug] of [["Original", "original"], ["Terracotta", "terracotta"]] as const) {
     await openAppearance(page);
@@ -178,10 +196,11 @@ async function shellMatrix(page: Page) {
     await expect(page.locator("html")).toHaveAttribute("data-brand-theme", slug);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/[?&]settings=/);
   }
   for (const brand of ["original", "terracotta"] as const) for (const mode of ["light", "dark"] as const) {
     await theme(page, brand, mode);
-    await expect(sidebar.getByRole("link", { name: "Harvest", exact: true }).getByText("Harvest", { exact: true })).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
+    await expect(sidebar.locator("[data-ministry-header]")).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
     await expect(page.getByRole("heading", { name: /^People/ })).toHaveCSS("font-family", /-apple-system|Segoe UI|Roboto/);
     shellSurfaces.push(await surfaces(page, `${brand}-${mode}`));
     await capture(page, `shell-expanded-${brand}-${mode}`);
@@ -201,7 +220,7 @@ async function shellMatrix(page: Page) {
     // The rail shows section icons (founder, 4 Dec 2026); People is the People section's icon, its pages open in a flyout.
     await expect(sidebar.getByRole("button", { name: railSection, exact: true })).toBeVisible();
     await expect(footer.getByRole("button", { name: "Account menu" })).toBeVisible();
-    await expect(sidebar.getByRole("button", { name: /^Switch ministry/ })).toHaveCount(0);
+    await expect(sidebar.getByRole("button", { name: /Switch ministry$/ })).toHaveCount(1);
     if (brand === "terracotta" && mode === "dark") {
       await footer.getByRole("button", { name: "Account menu" }).click();
       await expect(current).toBeVisible();
@@ -232,7 +251,7 @@ async function shellMatrix(page: Page) {
     await expect(tabs).toBeVisible();
     await capture(page, `shell-mobile-${brand}-${mode}`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await tabs.getByRole("link", { name: unifiedNavOn ? "Connect" : "People", exact: true }).click();
+    await tabs.getByRole("link", { name: "People", exact: true }).click();
     await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 800 });
   }
@@ -284,12 +303,15 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await page.getByLabel("Notes", { exact: false }).fill("Synthetic browser seed for the contacts workflow.");
   await page.route(`**${api}`, (route) => route.request().method() === "POST" ? route.abort("failed") : route.continue());
   await page.getByRole("button", { name: "Save person", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Could not connect");
+  await expect(page.getByRole("alert")).toContainText("No answer came back, so this may already be saved.");
   await capture(page, "contact-create-error-terracotta-dark");
   await page.unroute(`**${api}`);
   await page.getByRole("button", { name: "Save person", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Synthetic Ada Rivers", exact: true })).toBeVisible();
   const detail = new URL(page.url()).pathname, contactId = detail.split("/").at(-1)!;
+  // Pressed twice around the lost answer: one person.
+  const saved = (await (await page.request.get(`${api}?q=${encodeURIComponent(`ada-${marker}@example.test`)}`)).json()) as { rows: unknown[] };
+  expect(saved.rows).toHaveLength(1);
   const consentData = { purpose: "marketing", noticeVersion: "notice-v1", channel: "email", status: "granted", source: "Test", evidence: "Test" };
   expect((await page.request.patch(`${api}/${contactId}`, { headers: { origin }, data: { name: "Injected", tenantId } })).status()).toBe(400);
   expect((await page.request.post(`${api}/${contactId}/consents`, { headers: { origin }, data: { ...consentData, tenantId } })).status()).toBe(400);
@@ -316,7 +338,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
   await expect(calendar).toHaveCount(0);
-  const chosenDate = await page.getByLabel("Consent date (UTC)", { exact: true }).getAttribute("data-date");
+  const chosenDate = await page.getByLabel("Consent date (UTC)", { exact: true }).getAttribute("data-date-field");
   await page.getByLabel("Time (UTC)", { exact: true }).fill("12:30");
   await capture(page, "consent-dialog-terracotta-dark");
   await page.getByRole("button", { name: "Save consent record", exact: true }).click();
@@ -362,11 +384,8 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await expect(page.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
   await expect(page.locator('[data-preview-brand="original"]').first()).toBeVisible();
   await expect(page.locator('[data-preview-brand="terracotta"]').first()).toBeVisible();
-  await page.getByRole("textbox", { name: "Find a theme" }).fill("honey");
-  await expect(page.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(2);
-  await page.getByRole("button", { name: "Clear theme search" }).click();
-  await expect(page.getByRole("combobox", { name: "Ministry theme" })).toHaveText("Original");
-  await expect(page.getByRole("button", { name: "Save appearance" })).toBeDisabled();
+  // Only each person's own theme is offered: there is no ministry theme control (founder decision, 13 Dec 2026).
+  await expect(page.getByRole("combobox", { name: "Ministry theme" })).toHaveCount(0);
   expect((await page.request.patch(`/api/workspaces/${tenantId}/appearance`, { headers: { origin }, data: { brandTheme: "studio" } })).status()).toBe(400);
   expect((await page.request.patch(`/api/workspaces/${tenantId}/appearance`, { headers: { origin }, data: { brandTheme: "terracotta" } })).status()).toBe(200);
   await page.getByTestId("appearance-theme-original").click();
@@ -374,12 +393,13 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "original");
   await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "terracotta");
-  await expect(page.getByRole("combobox", { name: "Ministry theme" })).toHaveText("Terracotta");
-  await page.getByRole("button", { name: "Ministry default" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "terracotta");
+  // With no choice of their own on this browser, a person gets the ministry's stored theme.
+  await page.evaluate(() => localStorage.removeItem("harvest-brand-theme"));
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "terracotta");
   await matrix(page, "appearance");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Account menu" }).click();
   await capture(page, "account-menu-terracotta-dark");
   await page.keyboard.press("Escape");
@@ -397,7 +417,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   expect((await page.request.put(`/api/workspaces/${tenantId}/members`, { headers: { origin }, data: { email: viewerEmail, role: "viewer" } })).status()).toBe(200);
   expect((await page.request.put(`/api/workspaces/${tenantId}/members`, { headers: { origin }, data: { email: viewerEmail, role: "collaborator", grants: { crm: "view" } } })).status()).toBe(200);
   await viewer.goto(base);
-  await expect(viewer.getByText("You have view-only access.", { exact: false })).toBeVisible();
+  await expect(viewer.getByText("You have view-only access.", { exact: false }).filter({ visible: true })).toBeVisible();
   await expect(viewer.getByRole("button", { name: "Add person", exact: true })).toHaveCount(0);
   expect((await viewer.request.post(api, { headers: { origin }, data: { name: "Forbidden" } })).status()).toBe(403);
   expect((await viewer.request.patch(`${api}/${contactId}`, { headers: { origin }, data: { name: "Forbidden", version: 1 } })).status()).toBe(403);
@@ -408,7 +428,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await startMinistry(viewer, "PR 01b isolated browser seed");
   const otherWorkspaces = await (await viewer.request.get("/api/workspaces")).json();
   const other = otherWorkspaces.find((workspace: { name: string }) => workspace.name === "PR 01b isolated browser seed");
-  await expect.poll(() => viewer.getByText("PR 01b isolated browser seed", { exact: true }).count()).toBe(1);
+  await expect.poll(() => viewer.getByText("PR 01b isolated browser seed", { exact: true }).count()).toBeGreaterThanOrEqual(1); // the header names the ministry too
   expect(other).toBeTruthy();
   const foreignApi = `/api/workspaces/${other.tenantId}/contacts`;
   expect((await page.request.get(foreignApi)).status()).toBe(403);
@@ -437,7 +457,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('[data-shell-header] [data-sidebar="trigger"]')).toBeHidden();
     await page.goto(base);
-    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: unifiedNavOn ? "Connect" : "People", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: /^People/ })).toBeVisible();
     await capture(page, `contacts-list-mobile-${brand}-${mode}`);
     await page.getByRole("link", { name: /^Synthetic Ada Rivers/ }).click();
@@ -458,7 +478,9 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await expect(page.getByRole("link", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
   await page.goto(detail);
   await page.getByRole("button", { name: "Erase contact", exact: true }).click();
+  await expect(page.getByText("Messages stay on the social platform.", { exact: false })).toBeVisible();
   await capture(page, "contact-erasure-dialog-terracotta-dark");
+  await page.screenshot({ path: "audit-shots/contact-erasure-dialog.png" });
   await page.getByRole("button", { name: "Erase personal data", exact: true }).click();
   await expect(page).toHaveURL(`${origin}${base}`);
   await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
@@ -470,7 +492,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await writeFile(`${evidence}/axe-results.json`, `${JSON.stringify(accessibility, null, 2)}\n`);
   await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await page.goto(detail); await expect(page).toHaveURL(/\/sign-in$/);
+  await page.goto(detail); await expect(page).toHaveURL(/\/sign-in(\?back=[^#]*)?$/);
   expect((await page.request.get(api)).status()).toBe(401);
   expect(pageErrors).toEqual([]);
 });

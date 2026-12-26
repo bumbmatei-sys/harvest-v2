@@ -8,7 +8,7 @@ import { fileKey, publicFilePath } from "../../src/lib/files";
 import { S3Storage } from "../../src/server/storage/s3";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
-import { confirmUpload, createUpload, fileDownload, listFiles, publicDownload } from "../../src/server/files/service";
+import { confirmUpload, createUpload, fileDownload, filePicture, listFiles, publicDownload } from "../../src/server/files/service";
 vi.mock("server-only", () => ({}));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let mock: Awaited<ReturnType<typeof storageMock>>;
@@ -64,6 +64,9 @@ describe("files: PostgreSQL forced RLS and membership authorization", () => {
     try {
       await expect(createUpload(fixture.db, storage, "alice", tenantB, input)).rejects.toMatchObject({ status: 403 });
       await expect(fileDownload(fixture.db, storage, "alice", tenantB, foreign.file.id)).rejects.toMatchObject({ status: 403 });
+      // The address that hands a picture's bytes to the page has the download's rights and serves ready pictures only.
+      await expect(filePicture(fixture.db, storage, "alice", tenantB, foreign.file.id)).rejects.toMatchObject({ status: 403 });
+      await expect(filePicture(fixture.db, storage, "alice", tenantA, foreign.file.id)).rejects.toMatchObject({ status: 404 });
       await expect(fileDownload(fixture.db, storage, "alice", tenantA, foreign.file.id)).rejects.toMatchObject({ status: 404 });
       await expect(confirmUpload(fixture.db, storage, "alice", tenantA, foreign.file.id)).rejects.toMatchObject({ status: 404 });
       await putMember(fixture.db, "bob", tenantB, "files-alice@example.test", "member");
@@ -240,5 +243,34 @@ describe("files: the catalogue's file list", () => {
     expect((await listFiles(fixture.db, "alice", tenantA, { catalog: true })).some((file) => file.mime.startsWith("video/"))).toBe(false);
     const all = (await listFiles(fixture.db, "alice", tenantA)).map((file) => file.id);
     for (const id of [guide, clip, movie, photo, scanning]) expect(all).toContain(id);
+  });
+});
+
+describe("files: the phone search by name", () => {
+  const insert = async (tenant: string, owner: string, name: string, status: string, createdAt = "now()") => (await fixture.admin.query(
+    `insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status,visibility,social_upload,created_at)
+     select g,$1::uuid,$2,'workspaces/'||$1||'/files/'||g,$3,'application/pdf',5,repeat('a',64),$4,'private',false,${createdAt}
+     from (select gen_random_uuid() g) x returning id`, [tenant, owner, name, status])).rows[0].id as string;
+  it("finds an old ready file beyond the newest 100, leaves out pending and other-ministry matches, and matches % and _ literally", async () => {
+    const old = await insert(tenantA, "alice", "needle-old-report.pdf", "ready", "now() - interval '400 days'");
+    // 105 newer files that do not match, so the old file is outside the newest 100.
+    await fixture.admin.query(
+      `insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status,visibility,social_upload,created_at)
+       select g,$1::uuid,'alice','workspaces/'||$1||'/files/'||g,'filler-'||n||'.pdf','application/pdf',5,repeat('a',64),'ready','private',false,now() - (n || ' minutes')::interval
+       from (select gen_random_uuid() g, n from generate_series(1,105) n) x`, [tenantA]);
+    const pending = await insert(tenantA, "alice", "needle-pending.pdf", "uploaded");
+    const foreign = await insert(tenantB, "bob", "needle-foreign.pdf", "ready");
+    expect((await listFiles(fixture.db, "alice", tenantA)).map((file) => file.id), "the plain list is the newest 100").not.toContain(old);
+    const found = (await listFiles(fixture.db, "alice", tenantA, { name: "needle" })).map((file) => file.id);
+    expect(found).toContain(old);
+    expect(found).not.toContain(pending);
+    expect(found).not.toContain(foreign);
+    // % and _ are text, not wildcards.
+    const percent = await insert(tenantA, "alice", "100%-done.pdf", "ready"), underscore = await insert(tenantA, "alice", "a_b-literal.pdf", "ready");
+    await insert(tenantA, "alice", "100x-done.pdf", "ready"); await insert(tenantA, "alice", "axb-literal.pdf", "ready");
+    expect((await listFiles(fixture.db, "alice", tenantA, { name: "100%" })).map((file) => file.id)).toEqual([percent]);
+    expect((await listFiles(fixture.db, "alice", tenantA, { name: "a_b" })).map((file) => file.id)).toEqual([underscore]);
+    // The limit applies to a name search only.
+    expect((await listFiles(fixture.db, "alice", tenantA, { name: "filler", limit: 3 }))).toHaveLength(3);
   });
 });

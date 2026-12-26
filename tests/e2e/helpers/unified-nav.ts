@@ -14,8 +14,16 @@ export async function openSection(page: Page, name: string) {
 }
 /** The page title's dropdown (a section's other pages), as shown on the screen in view; absent for a section with one page. */
 export const pageMenuTrigger = (page: Page) => page.locator("[data-section-page-menu]:visible");
+/** Phones (R1): the pages of the open app are the page picker under the title, links in a row; desktop keeps the breadcrumb dropdown. */
+const onPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 1024;
+/** The app's pages on a phone: the sheet the title opens (the header title's "People ▾"), drawn only while open. */
+export const phonePicker = (page: Page) => page.locator("[data-phone-page-sheet]");
 /** Opens the title dropdown when it is closed. */
 export async function openPageMenu(page: Page) {
+  if (onPhone(page)) {
+    if (!(await phonePicker(page).isVisible())) await page.locator("[data-phone-identity]").click();
+    await expect(phonePicker(page), "the app's page picker").toBeVisible(); return;
+  }
   const trigger = pageMenuTrigger(page).first();
   // The dropdown must be there: an absence check ("the menu does not list X") is only real when the menu is drawn, so a missing one fails here.
   await expect(trigger, "the section's title dropdown").toBeVisible();
@@ -26,31 +34,35 @@ export async function openPageMenu(page: Page) {
 }
 /** Closes the title dropdown when it is open. */
 export async function closePageMenu(page: Page) {
+  // On a phone the pages are a modal sheet: it must be closed before the page behind it is used again (the page drops out of the role tree while it is open).
+  if (onPhone(page)) { if (await phonePicker(page).isVisible()) { await page.keyboard.press("Escape"); await expect(phonePicker(page)).toBeHidden(); } return; }
   const trigger = pageMenuTrigger(page).first();
   if ((await trigger.count()) > 0 && (await trigger.getAttribute("aria-expanded")) === "true") { await page.keyboard.press("Escape"); await expect(page.getByRole("menu")).toHaveCount(0); }
 }
 /** A page of the open section: its entry in the title dropdown (People | Organizations | Pipelines ...), opened first. */
 export async function tabItem(page: Page, name: string) {
   await openPageMenu(page);
-  return page.getByRole("menuitem", { name, exact: true });
+  return onPhone(page) ? phonePicker(page).getByRole("link", { name, exact: true }) : page.getByRole("menuitem", { name, exact: true });
 }
 /** The names of the section's pages, in the dropdown's order. */
 export async function tabNames(page: Page) {
   await openPageMenu(page);
-  const names = (await page.getByRole("menuitem").allInnerTexts()).map((text) => text.trim());
+  const names = (await (onPhone(page) ? phonePicker(page).getByRole("link") : page.getByRole("menuitem")).allInnerTexts()).map((text) => text.trim());
   await closePageMenu(page);
   return names;
 }
 /** The links of the section's pages, in the dropdown's order. */
 export async function tabHrefs(page: Page) {
   await openPageMenu(page);
-  const hrefs = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => item.getAttribute("href")));
+  const hrefs = await (onPhone(page) ? phonePicker(page).getByRole("link") : page.getByRole("menuitem")).evaluateAll((items) => items.map((item) => item.getAttribute("href")));
   await closePageMenu(page);
   return hrefs;
 }
 export async function openTab(page: Page, name: string) {
   const item = await tabItem(page, name);
   await item.click();
+  // On a phone the entry is a row of the title's page sheet, which closes on the choice (the row is gone with it).
+  if (onPhone(page)) { await expect(phonePicker(page)).toBeHidden(); return; }
   await expect(pageMenuTrigger(page).first()).toHaveText(name);
   await expect(page.getByRole("menu")).toHaveCount(0); // the closing menu is gone before the next scroll or click
 }
@@ -70,14 +82,15 @@ export async function pageLink(page: Page, name: string, where: { section: strin
 }
 /** Phone: the bottom bar, the top row of sections, and the open section's other pages (the earlier floating page pill row, or with the unified menu the title dropdown of the screen). */
 export const phoneBar = (page: Page) => page.getByRole("navigation", { name: "Main menu" });
-export const phoneTopRow = (page: Page) => page.getByRole("navigation", { name: "Sections" });
+/** The phone page picker under the title (R1): the open app's pages, shown only when it has several. */
+export const phoneTopRow = (page: Page) => page.locator("[data-phone-page-sheet]");
 export const phonePages = (page: Page) => page.locator("[data-phone-dock]").getByRole("navigation", { name: "Pages" });
 /** One entry of the open section's other pages on a phone: the title dropdown's entry (opened first) with the unified menu, the dock's page pill before; the first one when no name is given. */
 export async function phonePageEntry(page: Page, name?: string) {
   if (!unifiedNavOn) { const links = phonePages(page).getByRole("link"); return name ? links.filter({ hasText: name }).first() : links.first(); }
   await openPageMenu(page);
-  const items = page.getByRole("menuitem");
-  return name ? page.getByRole("menuitem", { name, exact: true }) : items.first();
+  const items = onPhone(page) ? phonePicker(page).getByRole("link") : page.getByRole("menuitem");
+  return name ? (onPhone(page) ? phonePicker(page).getByRole("link", { name, exact: true }) : page.getByRole("menuitem", { name, exact: true })) : items.first();
 }
 
 /**
@@ -86,8 +99,6 @@ export async function phonePageEntry(page: Page, name?: string) {
  */
 export async function tapAdd(page: Page, scope: ReturnType<Page["locator"]> = page.locator("main")) {
   if (!unifiedNavOn) { await scope.locator("[data-list-add]:visible").first().click(); return; }
-  const fab = page.locator("[data-phone-fab]");
-  if (await fab.isVisible()) { await fab.click(); return; }
   await scope.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click());
 }
 
@@ -96,7 +107,32 @@ export async function moreFilters(page: Page) {
   const more = page.getByRole("button", { name: "More filters", exact: true });
   if (await more.isVisible({ timeout: 1_500 }).catch(() => false)) await more.click();
 }
+/**
+ * Opens a list's filter builder the way a person does. Desktop and the earlier phone menu: the Filters button. The unified phone (R4, the navigation reference) keeps the
+ * filter behind •••: the ••• button, its "Sort & filter" row, then "More filters" (a no-op where the builder opened directly).
+ */
+export async function openFilters(page: Page) {
+  // Decided by the screen size, not by what is drawn yet (the builder hydrates after the first paint): the unified phone has no filter button.
+  if (unifiedNavOn && onPhone(page)) {
+    await page.locator("main [data-phone-more]").click();
+    await page.getByRole("button", { name: "Sort & filter", exact: true }).click();
+  } else await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await moreFilters(page);
+}
 /** A control the unified phone hides behind its floating button (the list header's add): clicks it like the floating button does. */
 export async function pressHidden(locator: ReturnType<Page["locator"]>) {
   if (await locator.isVisible().catch(() => false)) await locator.click(); else await locator.evaluate((el) => (el as HTMLElement).click());
+}
+
+/** The phone dock (R1, founder's navigation reference): Home, Inbox, People, the tools button and the +. */
+export const phoneDock = (page: Page) => page.locator("[data-app-dock]");
+/** Opens an app from the dock's grid the way a person does: the tools button, then the app. */
+export async function openDockApp(page: Page, name: string) {
+  const tools = phoneDock(page).getByRole("button", { name: "Open applications" });
+  // A click before the page has hydrated does nothing on a slow (dev) server, so the open is retried.
+  await expect(async () => {
+    if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
+    await expect(page.locator("[data-app-grid]")).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await page.locator("[data-app-grid]").getByRole("link", { name, exact: true }).click();
 }

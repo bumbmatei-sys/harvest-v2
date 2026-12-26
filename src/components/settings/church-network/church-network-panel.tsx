@@ -2,13 +2,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Network, Plus } from "lucide-react";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import { groupChurchLinks, linkRole, type ChurchLink } from "@/lib/church-network-ui";
 import { notify } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,7 +21,7 @@ type Counts = Record<string, number | "error">;
  * (ConfirmDialog); every change goes through the routes and the database decides.
  */
 export function ChurchNetworkPanel({ tenantId }: { tenantId: string }) {
-  const t = useTranslations("ChurchNetworkSettings"), phone = useMediaQuery("(max-width: 1023.98px)"), request = useRequest();
+  const t = useTranslations("ChurchNetworkSettings"), request = useRequest();
   const [links, setLinks] = useState<ChurchLink[] | "error" | null>(null), [counts, setCounts] = useState<Counts>({}), [attempt, setAttempt] = useState(0);
   const [linking, setLinking] = useState(false), [pending, setPending] = useState<{ action: LinkAction; link: ChurchLink } | null>(null);
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
@@ -56,7 +53,7 @@ export function ChurchNetworkPanel({ tenantId }: { tenantId: string }) {
 
   const roleOf = (link: ChurchLink) => linkRole(link, tenantId);
   const name = (link: ChurchLink) => link.counterpartName ?? t("unnamed");
-  const open = <Button type="button" className="max-lg:min-h-11" onClick={() => setLinking(true)} data-link-church-open=""><Plus aria-hidden="true" />{t("linkChurch")}</Button>;
+  const open = <Button type="button" variant="outline" className="min-h-12 w-full rounded-xl" onClick={() => setLinking(true)} data-link-church-open=""><Plus aria-hidden="true" />{t("linkChurch")}</Button>;
   const confirm = pending && {
     accept: { title: t("confirm.acceptTitle", { name: name(pending.link) }), body: t("confirm.acceptBody", { name: name(pending.link) }), label: t("acceptShort"), tone: "neutral" as const },
     decline: { title: t("confirm.declineTitle"), body: t("confirm.declineBody", { name: name(pending.link) }), label: t("confirm.decline"), tone: "destructive" as const },
@@ -64,20 +61,18 @@ export function ChurchNetworkPanel({ tenantId }: { tenantId: string }) {
     unlink: { title: t("confirm.unlinkTitle", { name: name(pending.link) }), body: t("confirm.unlinkBody"), label: t("confirm.unlink"), tone: "destructive" as const },
   }[pending.action];
 
-  return <div className="space-y-6" data-church-network-panel="">
-    {links.length > 0 && <div className="flex items-center justify-end gap-2">
-      {phone ? <PhoneRoundButton label={t("linkChurch")} onClick={() => setLinking(true)} data-link-church-open=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton> : open}
-    </div>}
-    {links.length === 0 && <EmptyState icon={Network} size="compact" title={t("empty")} action={open} />}
+  return <div data-church-network-panel="">
+    {links.length === 0 && <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><Network aria-hidden="true" className="size-[22px]" /></span><h3>{t("empty")}</h3></div></div>}
     <ChurchLinkList id="church-requests-in" heading={t("groups.incoming")} links={grouped.incoming} roleOf={roleOf} onAction={(action, link) => setPending({ action, link })} />
-    {grouped.parentLinks.length > 0 && <section aria-labelledby="church-outreach" className="space-y-2" data-church-outreach-cards="">
-      <h3 id="church-outreach" className="text-sm font-semibold">{t("groups.outreach")}</h3>
-      <div className="grid gap-4 sm:grid-cols-2">
+    {grouped.parentLinks.length > 0 && <section aria-labelledby="church-outreach" className="st-group" data-church-outreach-cards="">
+      <h2 id="church-outreach" className="st-group-title">{t("groups.outreach")}</h2>
+      <div className="st-card">
         {grouped.parentLinks.map((link) => <ChurchOutreachCard key={link.id} name={name(link)} count={counts[link.id] ?? null} />)}
       </div>
     </section>}
     <ChurchLinkList id="church-linked" heading={t("groups.linked")} links={grouped.linked} roleOf={roleOf} onAction={(action, link) => setPending({ action, link })} />
     <ChurchLinkList id="church-requests-out" heading={t("groups.outgoing")} links={grouped.outgoing} roleOf={roleOf} onAction={(action, link) => setPending({ action, link })} />
+    <div className="st-stack">{open}</div>
     <LinkChurchDialog tenantId={tenantId} open={linking} links={links} onOpenChange={setLinking}
       onRequested={(church) => { notify.success(t("requested", { name: church }), { id: "church-link" }); reload(); }} />
     <ConfirmDialog open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} tone={confirm?.tone ?? "destructive"} title={confirm?.title ?? ""}

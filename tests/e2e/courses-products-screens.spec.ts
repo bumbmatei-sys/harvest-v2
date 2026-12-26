@@ -23,15 +23,6 @@ async function asRole(browser: Browser, owner: Page, tenant: string, role: "memb
   expect((await owner.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role } })).status()).toBe(200);
   return { page, context };
 }
-const step = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^(Step \\d+ )?${name}`) }).first();
-async function openStep(page: Page, name: string) {
-  const width = page.viewportSize()!.width;
-  if (width < 1024) {
-    // Phones (M8): the course and download editor's numbered rail.
-    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
-  } else await step(page, name).click();
-}
-
 test("owner flow: pick a type, build a course with ordered lessons, publish, shelve it; build and publish a download; members only read", async ({ page, browser }) => {
   test.setTimeout(420_000);
   const errors: string[] = [];
@@ -44,7 +35,9 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await expect(page.getByRole("heading", { name: "Products", level: 1 })).toBeVisible();
   await expect(page.getByText("No products yet")).toBeVisible();
   await page.getByRole("link", { name: "New product" }).first().click();
-  await expect(page.getByRole("heading", { name: "New product", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${root}/new/download$`));
+  await expect(page.locator("[data-course-builder]")).toBeVisible();
+  await page.goto(`${root}/new`);
   await expect(page.locator("[data-catalog-type]")).toHaveCount(2);
   await expect(page.locator('[data-catalog-type] [data-catalog-type-art][aria-hidden="true"]')).toHaveCount(2);
 
@@ -52,99 +45,81 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await page.locator('[data-catalog-type="course"]').click();
   await expect(page.getByRole("heading", { name: "New course", level: 1 })).toBeVisible();
   await hydrated(page);
-  await page.getByLabel("Title", { exact: true }).fill("Bible basics");
-  await expect(page.getByLabel("Address", { exact: true })).toHaveValue("bible-basics");
-  await page.getByRole("button", { name: "Create draft" }).click();
-  await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
-  await expect(page.getByRole("heading", { name: "Bible basics", level: 1 })).toBeVisible();
-  const itemId = page.url().split("/").pop()!;
-  await hydrated(page);
-  // Details (kit add-product layout): the details and images cards, and the status card whose Change opens the Access step.
-  const details = page.locator("[data-slot=catalog-details]");
-  await expect(details.getByRole("heading", { name: "Course details", level: 3 })).toBeVisible();
-  await expect(details.getByRole("heading", { name: "Images", level: 3 })).toBeVisible();
-  await expect(details.getByLabel("Summary (optional)")).toBeVisible();
-  await expect(details.locator("[data-details-access]")).toHaveText(/^(Public|Link only|Community members): /);
-  await details.getByRole("button", { name: "Change" }).click();
-  await expect(page.locator("[data-access-summary]")).toBeVisible();
-
-  // Lessons: add, write, reorder, publish one; Save keeps the order across a reload.
-  await openStep(page, "Lessons");
-  await page.getByRole("button", { name: "Add lesson" }).click();
-  await page.getByLabel("Title of lesson 1").fill("Welcome");
-  await page.getByRole("textbox", { name: "Content of lesson 1" }).click();
+  // A computer's course builder: the title and a first lesson make the draft, and the lesson opens.
+  await page.locator("#builder-title").fill("Bible basics");
+  await page.getByRole("button", { name: "Add text lesson" }).click();
+  await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}(\\?lesson=1)?$`));
+  const itemId = new URL(page.url()).pathname.split("/").pop()!;
+  const lesson = page.locator("[data-lesson-screen]"), rows = page.locator("[data-builder-block]");
+  const read = async () => await (await page.request.get(`/api/workspaces/${tenant}/catalog/${itemId}`)).json() as { slug: string; lessons: { title: string; published: boolean }[] };
+  const back = () => page.getByRole("button", { name: "Back", exact: true }).click();
+  await lesson.getByLabel("Lesson title").fill("Welcome");
+  await lesson.getByRole("textbox", { name: "Write the lesson" }).click();
   await page.keyboard.type("Start here.");
-  await page.getByRole("button", { name: "Add lesson" }).click();
-  await page.getByLabel("Title of lesson 2").fill("Prayer");
-  await page.getByRole("button", { name: "Move lesson 1 down" }).click();
-  await expect(page.getByLabel("Title of lesson 1")).toHaveValue("Prayer");
-  await expect(page.getByLabel("Title of lesson 2")).toHaveValue("Welcome");
-  await expect(page.getByRole("button", { name: "Move lesson 1 up" })).toBeDisabled();
-  await page.locator("[data-lesson]").nth(1).getByRole("switch", { name: "Published" }).click();
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  await page.reload();
-  await hydrated(page);
-  await openStep(page, "Lessons");
-  await expect(page.getByLabel("Title of lesson 1")).toHaveValue("Prayer");
-  await expect(page.getByLabel("Title of lesson 2")).toHaveValue("Welcome");
+  await back();
+  expect((await read()).slug).toBe("bible-basics");
 
-  // A lesson without a title is refused before any request.
-  await page.getByRole("button", { name: "Add lesson" }).click();
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Give every lesson a title." })).toBeVisible();
-  await page.getByRole("button", { name: "Remove lesson 3" }).click();
+  // Lessons: add, reorder from the lesson's menu, make one visible; the order stays across a reload.
+  await page.locator("[data-builder-add]").click();
+  await page.getByRole("menuitem", { name: "Text lesson" }).click();
+  await lesson.getByLabel("Lesson title").fill("Prayer");
+  await lesson.getByRole("switch", { name: "Visible to learners" }).click();
+  await page.getByRole("button", { name: "Lesson actions" }).click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
+  await expect.poll(async () => (await read()).lessons.map((row) => [row.title, row.published]), { timeout: 60_000 }).toEqual([["Prayer", true], ["Welcome", false]]);
+  await page.reload();
+  await expect(rows.first()).toContainText("Prayer");
+  await expect(rows.nth(1)).toContainText("Welcome");
 
   // Access: any visibility can be published (hidden then shows only on community shelves); the shelf waits for publication.
-  await openStep(page, "Access");
-  await page.getByRole("button", { name: "Change" }).click();
-  await expect(page.getByRole("dialog").getByText("Publish this item to choose communities.")).toBeVisible();
-  await page.getByRole("dialog").getByRole("combobox", { name: "Who can open it" }).click();
+  const access = page.locator('[data-builder-section="access"]'), panel = page.locator('[data-builder-panel="access"]');
+  await access.click();
+  await panel.getByRole("button", { name: "Change" }).click();
+  await expect(page.getByRole("dialog").filter({ hasText: "Publish this item to choose communities." })).toBeVisible();
+  await page.getByRole("combobox", { name: "Who can open it" }).click();
   await page.getByRole("option", { name: /Link only/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
-  await expect(page.getByText("Published", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-builder-publish]").click();
+  await page.locator("[data-builder-confirm]").click();
+  await expect(page.locator("[data-builder-publish]")).toHaveText("Published", { timeout: 90_000 });
 
   // Community shelf: one switch per community; the link confers no access (the learner content stays closed).
-  await openStep(page, "Access");
-  await page.getByRole("button", { name: "Change" }).click();
-  await page.getByRole("dialog").getByRole("option", { name: /Course community/ }).click();
+  await access.click();
+  await panel.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("option", { name: /Course community/ }).click();
   await expect.poll(async () => ((await (await page.request.get(`/api/workspaces/${tenant}/catalog/${itemId}`)).json()).communityIds as string[])).toEqual([community]);
-  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
   expect((await page.request.get("/api/catalog/bible-basics/content")).status()).toBe(404);
 
   // Download: files come from the private file service; only a ready file lets it publish.
   await page.goto(`${root}/new/download`);
-  await hydrated(page);
-  await page.getByLabel("Title", { exact: true }).fill("Study guide");
-  await page.getByRole("button", { name: "Create draft" }).click();
-  await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
-  await hydrated(page);
-  await openStep(page, "Files");
-  await expect(page.getByText("No files chosen")).toBeVisible();
+  const builder = page.locator("[data-course-builder]");
+  await expect(builder).toBeVisible();
+  await page.locator("#builder-title").fill("Study guide");
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(0);
   // The sign-in helper pins x-forwarded-for on the whole context; the storage stand-in's CORS preflight does not allow it, so the browser upload would be refused.
   await page.context().setExtraHTTPHeaders({});
-  await page.getByLabel("Choose a file to upload").setInputFiles({ name: "guide.txt", mimeType: "text/plain", buffer: Buffer.from("Study guide\n".repeat(200)) });
-  const chosen = page.getByRole("list", { name: "Files in this download" });
-  await expect(chosen.getByText("guide.txt")).toBeVisible();
-  await expect(chosen.getByText("Ready")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Move guide.txt up" })).toBeDisabled();
-  await openStep(page, "Access");
-  await page.getByRole("button", { name: "Change" }).click();
-  await page.getByRole("dialog").getByRole("combobox", { name: "Who can open it" }).click();
+  await builder.locator('input[type="file"]').last().setInputFiles({ name: "guide.txt", mimeType: "text/plain", buffer: Buffer.from("Study guide\n".repeat(200)) });
+  await expect(builder.locator("[data-builder-block]")).toContainText("guide.txt", { timeout: 90_000 });
+  await access.click();
+  await panel.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("combobox", { name: "Who can open it" }).click();
   await page.getByRole("option", { name: /Public/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Published." })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.keyboard.press("Escape");
+  await builder.locator("[data-builder-publish]").click();
+  await page.locator("[data-builder-confirm]").click();
+  await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
+  await expect(builder.locator("[data-builder-publish]")).toHaveText("Published", { timeout: 90_000 });
 
   // The lists: everything under Products, only courses under Courses; search and the type tab narrow the rows.
   await page.goto(root);
   await expect(page.getByRole("link", { name: "Bible basics", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Study guide", exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Courses" }).click();
+  await page.locator("[data-catalog-chips]").getByRole("button", { name: "Courses", exact: true }).click();
   await expect(page.getByRole("link", { name: "Study guide", exact: true })).toHaveCount(0);
-  await page.getByRole("tab", { name: "All" }).click();
+  await page.locator("[data-catalog-chips]").getByRole("button", { name: "All", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search by name" }).fill("guide");
   await expect(page.getByRole("link", { name: "Bible basics", exact: true })).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search by name" }).fill("zzz");
@@ -180,21 +155,23 @@ test("a taken address and a stale version are explained, not lost", async ({ pag
   expect((await page.request.post(`/api/workspaces/${tenant}/catalog`, { headers: { origin }, data: { kind: "course", slug: "taken-address", title: "First", visibility: "unlisted", lessons } })).status()).toBe(200);
   await page.goto(`${root}/new/course`);
   await hydrated(page);
-  await page.getByLabel("Title", { exact: true }).fill("Taken address");
-  await page.getByRole("button", { name: "Create draft" }).click();
+  const menu = async (name: string) => { await page.getByRole("button", { name: "More actions" }).click(); await page.getByRole("menuitem", { name }).click(); };
+  await page.locator("#builder-title").fill("Taken address");
+  await menu("Save draft");
   await expect(page.getByRole("alert").filter({ hasText: /\S/ }) /* not the empty route announcer */).toBeVisible();
   await expect(page).toHaveURL(new RegExp("/new/course$"));
-  // A change made elsewhere is a conflict with a reload action.
-  await page.getByLabel("Address", { exact: true }).fill("fresh-address");
-  await page.getByRole("button", { name: "Create draft" }).click();
+  // The address is in the course's details; a change made elsewhere is a conflict with a reload action.
+  await menu("Title and address");
+  await page.getByRole("dialog").getByLabel("Address", { exact: true }).fill("fresh-address");
+  await page.keyboard.press("Escape");
+  await menu("Save draft");
   await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
-  await hydrated(page);
   const id = page.url().split("/").pop()!;
+  await expect(page.locator("[data-course-builder]")).toBeVisible();
   const current = await (await page.request.get(`/api/workspaces/${tenant}/catalog/${id}`)).json();
   expect((await page.request.put(`/api/workspaces/${tenant}/catalog/${id}`, { headers: { origin }, data: { version: current.version, draft: { kind: "course", slug: "fresh-address", title: "Changed elsewhere", visibility: "hidden", lessons: [] } } })).status()).toBe(200);
-  await page.getByLabel("Title", { exact: true }).fill("My edit");
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("alert").getByRole("button", { name: "Reload" })).toBeVisible();
+  await page.locator("#builder-title").fill("My edit");
+  await expect(page.getByRole("alert").getByRole("button", { name: "Reload" })).toBeVisible({ timeout: 60_000 });
 });
 
 // Evidence and accessibility: the list, the type picker, the course editor (lessons), the download editor (files) and the access step at three widths in both schemes.
@@ -218,8 +195,9 @@ test("screens: axe, no sideways scroll and screenshots at 360, 768 and 1280 in l
         else if (name === "picker") await expect(page.locator("[data-catalog-type]")).toHaveCount(2);
         else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (name !== "list" && name !== "picker") await hydrated(page);
-        if (name === "course-lessons") { await openStep(page, "Lessons"); await expect(page.locator(width < 1024 ? "[data-lesson-row]" : "[data-lesson]")).toHaveCount(3); } // phones: lesson rows (M8)
-        if (name === "download-new") { await page.getByLabel("Title", { exact: true }).fill("Welcome guide files"); }
+        // A saved course is the builder with a row per lesson, on a phone and on a computer.
+        if (name === "course-lessons") await expect(page.locator("[data-builder-block]")).toHaveCount(3);
+        if (name === "download-new") { if (width < 1024) await expect(page.locator("[data-builder-publish]")).toBeVisible(); else await page.locator("#builder-title").fill("Welcome guide files"); }
         await page.mouse.move(0, 0);
         await settleForAxe(page);
         expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${scheme}`).toEqual([]);

@@ -1,12 +1,16 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- images are short signed redirects from the server */
+import { useAppBase } from "@/components/public-ministry/app-base";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Heart, MapPin, Share2, Sprout } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { formatDay } from "@/lib/event-view";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CopyButton } from "@/components/copy-button";
+import { FollowButton } from "@/components/public-ministry/follow-button";
 import { PublicRsvp } from "@/components/public-ministry/public-rsvp";
 import { eventMatches, eventParts, initialsOf, type EventFilter, type PublicEvent, type PublicMinistryModel } from "@/lib/public-ministry";
 import { cn } from "@/lib/utils";
@@ -17,8 +21,8 @@ const tabs = ["overview", "about", "events"] as const;
 type Tab = typeof tabs[number];
 
 /** The page frame shared by the ministry page and the give flow: header with back/leaf, share and Give, then the content, then the floating pill. */
-export function PublicFrame({ title, back, share, shareUrl, children, pill, giveHref, handle }: {
-  title: string; back?: string | (() => void); share: string; shareUrl: string; children: React.ReactNode; pill: React.ReactNode; giveHref?: string | null; handle: string;
+export function PublicFrame({ title, back, share, shareUrl, children, pill, giveHref, handle, centered = false }: {
+  /** The title sits in the middle on a phone (a detail screen, between Back and Share). */ centered?: boolean; title: string; back?: string | (() => void); share: string; shareUrl: string; children: React.ReactNode; pill: React.ReactNode; giveHref?: string | null; handle: string;
 }) {
   const t = useTranslations("PublicMinistry");
   const [open, setOpen] = useState(false);
@@ -29,7 +33,7 @@ export function PublicFrame({ title, back, share, shareUrl, children, pill, give
           ? <a href={back} aria-label={t("back")} className="flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><ChevronRight className="size-5 rotate-180" aria-hidden="true" /></a>
           : <button type="button" onClick={back} aria-label={t("back")} className="flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><ChevronRight className="size-5 rotate-180" aria-hidden="true" /></button>
           : <Sprout className="size-5" aria-hidden="true" />}
-        <strong className="min-w-0 flex-1 text-lg tracking-[-.7px]">{title}</strong>
+        <strong className={cn("min-w-0 flex-1 text-lg tracking-[-.7px]", centered && "max-sm:text-center")}>{title}</strong>
         <button type="button" aria-label={share} onClick={() => setOpen(true)} className="flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Share2 className="size-[21px]" aria-hidden="true" /></button>
         {giveHref && !back && <a href={giveHref} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{t("give")}</a>}
       </header>
@@ -59,8 +63,8 @@ function EventRow({ event, onOpen }: { event: PublicEvent; onOpen: () => void })
   </button>;
 }
 
-export function MinistryPage({ model }: { model: PublicMinistryModel }) {
-  const t = useTranslations("PublicMinistry"), locale = useLocale();
+export function MinistryPage({ model, followOpen = false }: { model: PublicMinistryModel; /** Whether following is switched on here. */ followOpen?: boolean }) {
+  const t = useTranslations("PublicMinistry"), locale = useLocale(), app = useAppBase();
   const [tab, setTab] = useState<Tab>("overview");
   const [filter, setFilter] = useState<EventFilter>("all");
   const [open, setOpen] = useState<PublicEvent | null>(null);
@@ -80,13 +84,14 @@ export function MinistryPage({ model }: { model: PublicMinistryModel }) {
           <h1 className="font-bold mt-2.5 mb-1 text-[clamp(23px,5vw,32px)] leading-tight tracking-[-1px]">{model.name}</h1>
           <small className="block text-xs text-muted-foreground">{t("handle", { handle: model.handle })}</small>
           {model.tagline && <p className="my-2.5 text-muted-foreground">{model.tagline}</p>}
+          {followOpen && <FollowButton handle={model.handle} signInHref={model.signedIn ? undefined : `${app}/sign-in?next=${encodeURIComponent(`/@${encodeURIComponent(model.handle)}/ministry`)}`} />}
           {model.location && <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-2 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1.5"><MapPin className="size-4" aria-hidden="true" />{model.location}</span></div>}
         </div>
       </div>
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-0">
         <div id="pm-tabs" className="sticky top-0 z-20 -mx-4 mt-1.5 border-b border-border bg-background px-4">
-          <TabsList variant="line" aria-label={t("tabsLabel")} className="h-11 w-full gap-6 p-0 max-lg:my-0">
-            {tabs.map((id) => <TabsTrigger key={id} value={id} className="my-0 h-11 min-w-11 text-[13px] font-semibold max-lg:my-0 [&_[data-slot=tabs-trigger-pill]]:px-0">{t(id)}</TabsTrigger>)}
+          <TabsList aria-label={t("tabsLabel")} className="w-full max-lg:my-0 max-lg:py-0">
+            {tabs.map((id) => <TabsTrigger key={id} value={id} className="min-w-11 max-lg:my-0">{t(id)}</TabsTrigger>)}
           </TabsList>
         </div>
         {tabs.map((id) => <TabsContent key={id} value={id} className="mt-1 outline-none">
@@ -116,13 +121,31 @@ export function MinistryPage({ model }: { model: PublicMinistryModel }) {
 }
 
 /** The event's description, counts and RSVP: the body of the sheet on the page and of the event page. */
+/** The other dates of a repeating event, under the answer: the next few, the rest on request. A cancelled date stays, struck through, without a page. */
+function OtherDates({ event, model }: { event: PublicEvent; model: PublicMinistryModel }) {
+  const t = useTranslations("PublicMinistry"), locale = useLocale(), [all, setAll] = useState(false);
+  const others = event.dates?.filter((date) => date.slug !== event.slug) ?? [];
+  if (!others.length) return null;
+  return <nav aria-label={t("otherDates")} className="flex flex-wrap gap-2">
+    {(all ? others : others.slice(0, 4)).map((date) => date.cancelled
+      ? <span key={date.slug} className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm text-muted-foreground line-through">
+        <span className="sr-only">{t("dateCancelled", { date: formatDay(date.startsAt, event.timeZone, locale) })}</span><span aria-hidden="true">{formatDay(date.startsAt, event.timeZone, locale)}</span></span>
+      : <Button key={date.slug} asChild variant="outline" className="min-h-11">
+        <a href={`/@${encodeURIComponent(model.handle)}/events/${encodeURIComponent(date.slug)}`}>{formatDay(date.startsAt, event.timeZone, locale)}</a></Button>)}
+    {!all && others.length > 4 && <Button type="button" variant="ghost" className="min-h-11" onClick={() => setAll(true)}>{t("showAllDates")}</Button>}
+  </nav>;
+}
+
 export function EventBody({ event, model, ended = false }: { event: PublicEvent; model: PublicMinistryModel; ended?: boolean }) {
-  const t = useTranslations("PublicMinistry");
+  const t = useTranslations("PublicMinistry"), app = useAppBase();
   const path = `/@${encodeURIComponent(model.handle)}/events/${encodeURIComponent(event.slug)}`;
   return <>
     {event.description && <p className="whitespace-pre-line text-muted-foreground">{event.description}</p>}
-    {(event.going !== null || event.capacity !== null) && <small className="block text-xs text-muted-foreground">{t("goingOf", { going: event.going ?? 0, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</small>}
-    {ended ? <p className="text-muted-foreground">{t("eventEnded")}</p> : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`} />}
+    {event.repeats && <p className="text-muted-foreground">{t("repeats", { frequency: event.repeats })}</p>}
+    {event.going !== null && <small className="block text-xs text-muted-foreground">{t("goingOf", { going: event.going ?? 0, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</small>}
+    {ended ? <p className="text-muted-foreground">{t("eventEnded")}</p> : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`${app}/sign-in?next=${encodeURIComponent(path)}`}
+      repeats={(event.dates?.filter((date) => !date.cancelled).length ?? 0) > 1} />}
+    <OtherDates event={event} model={model} />
   </>;
 }
 /** "December 20, 2026 at 10:00 AM EST" and the place, as the sheet and the page show them. */

@@ -17,7 +17,7 @@ import { chromeDuration, initialChrome, nextChrome, type ChromeState } from "@/l
  * The community shell's own bar (`CommunityDock`, `data-community-bar`) starts the same controller and hides the same way.
  *
  * Never hides while a dialog or sheet is open, while a field has focus (the virtual keyboard), or while keyboard focus (:focus-visible) is inside
- * the chrome; a tapped tab keeps focus without hiding being blocked. Always shows at the very top and bottom of the page and after a navigation.
+ * the chrome; a tapped tab keeps focus without hiding being blocked. Always shows at the very top of the page and after a navigation.
  */
 const phone = "(width < 64rem)";
 const chrome = "[data-phone-dock], [data-community-bar], [data-scroll-chrome]";
@@ -56,20 +56,25 @@ function attach() {
     if (!element) return;
     const y = element.scrollTop;
     // Another scroller than the last one (a page with its own) is measured from its own top.
-    if (event.target !== source) { if (source) state = { ...state, anchor: 0 }; source = event.target; }
-    apply(nextChrome(state, { y, max: element.scrollHeight - element.clientHeight, blocked: blocked() }));
+    if (event.target !== source) { if (source) state = { hidden: state.hidden, anchor: 0 }; source = event.target; }
+    apply(nextChrome(state, { y, max: element.scrollHeight - element.clientHeight, view: element.clientHeight, blocked: blocked() }));
   };
   const show = () => apply({ ...state, hidden: false });
+  // A finger, the wheel or a key after a reset: what follows is a person scrolling. (The position is not read here: the page may already have moved.)
+  const onInput = () => { if (state.fresh) state = { ...state, fresh: false }; };
+  const inputs = ["touchstart", "wheel", "keydown"] as const;
   const onFocus = (event: FocusEvent) => { const target = event.target; if (target instanceof Element && ((target.closest(chrome) && target.matches(":focus-visible")) || target.matches(editable))) show(); };
   const onMedia = () => { if (!media.matches) show(); };
   duration();
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   document.addEventListener("focusin", onFocus);
+  for (const type of inputs) document.addEventListener(type, onInput, { capture: true, passive: true });
   media.addEventListener("change", onMedia);
   motion.addEventListener("change", duration);
   return () => {
     document.removeEventListener("scroll", onScroll, { capture: true });
     document.removeEventListener("focusin", onFocus);
+    for (const type of inputs) document.removeEventListener(type, onInput, { capture: true });
     media.removeEventListener("change", onMedia);
     motion.removeEventListener("change", duration);
     root.removeAttribute("data-chrome-hidden");
@@ -77,10 +82,12 @@ function attach() {
     state = initialChrome; source = null;
   };
 }
-/** Shows the chrome again and measures from the current position (a new page). */
+/** Shows the chrome again and measures from where the page is: a scroll the browser makes itself (Back, a verse in the address) is only that start. */
 export function resetScrollChrome() {
   source = null;
-  apply({ hidden: false, anchor: 0 });
+  const main = document.getElementById("main-content");
+  const page = main && main.scrollHeight > main.clientHeight ? main : document.scrollingElement;
+  apply({ hidden: false, anchor: page?.scrollTop ?? 0, fresh: true });
 }
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 

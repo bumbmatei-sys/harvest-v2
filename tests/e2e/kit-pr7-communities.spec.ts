@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -84,27 +85,26 @@ test("community screens: member list, moderation queue, Discover and feed cards,
 
     await test.step("owner: the member list shows roles, status tabs, search and phone cards", async () => {
       await page.goto(editUrl);
-      await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click();
-      const list = page.getByRole("table", { name: "Members" });
-      await expect(list.getByRole("cell", { name: "Owner", exact: true })).toBeVisible();
-      await expect(list.getByRole("cell", { name: "Member", exact: true })).toHaveCount(2);
-      await expect(list.getByRole("cell", { name: "Active", exact: true })).toHaveCount(3);
+      await openPart(page, "members");
+      const list = page.getByRole("list", { name: "Members" }), people = list.locator("[data-member-row]");
+      await expect(list.getByText("Owner", { exact: true })).toBeVisible();
+      await expect(list.getByText("Member", { exact: true })).toHaveCount(2);
+      await expect(people).toHaveCount(3);
       await page.getByRole("searchbox", { name: "Search members" }).fill("rebecca");
-      await expect(list.getByRole("row")).toHaveCount(2);
+      await expect(people).toHaveCount(1);
       await page.getByRole("searchbox", { name: "Search members" }).fill("zzz");
       await expect(page.getByText("No members match")).toBeVisible();
       await page.getByRole("searchbox", { name: "Search members" }).fill("");
-      await audit(page, "owner-members", async () => { await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click(); });
+      await audit(page, "owner-members", async () => { await openPart(page, "members"); });
       await page.setViewportSize({ width: 390, height: 800 });
-      await expect(page.getByRole("list", { name: "Members" })).toBeVisible();
-      await expect(page.getByRole("table", { name: "Members" })).toHaveCount(0);
-      await tall(page.getByRole("main").getByRole("tab"));
+      await expect(people).toHaveCount(3);
+      await tall(list.getByRole("button"));
       await page.setViewportSize({ width: 1440, height: 1000 });
     });
 
     await test.step("owner: the community details form groups its fields", async () => {
       await page.goto(editUrl);
-      await expect(page.getByRole("heading", { name: "Community details" })).toBeVisible();
+      await expect(page.locator("[data-editor-row]").first()).toBeVisible();
       await audit(page, "settings");
     });
 
@@ -168,30 +168,31 @@ test("community screens: member list, moderation queue, Discover and feed cards,
     await test.step("Discover: cards with the initials band and the open filter", async () => {
       const p = outsider.page;
       await p.goto("/discover");
-      await expect(p.getByRole("heading", { name: "Kit Youth Group", level: 3 })).toBeVisible();
-      await expect(p.getByRole("link", { name: "Kit Youth Group", exact: true })).toBeVisible();
+      // With enough communities (other specs share this database) Discover also shows one on its shelves, above the grid.
+      await expect(p.getByRole("heading", { name: "Kit Youth Group", level: 3 }).first()).toBeVisible();
+      await expect(p.getByRole("link", { name: "Kit Youth Group", exact: true }).first()).toBeVisible();
       // The title link stretches over the whole card (after:inset-0), so the tap target is the card.
       await tall(p.locator("[data-slot=listing-card]").filter({ has: p.getByRole("link", { name: "Kit Youth Group", exact: true }) }));
       await audit(p, "discover");
       await p.goto("/discover?q=zzzz-none");
-      await expect(p.getByText("No results")).toBeVisible();
+      await expect(p.getByText("No results").filter({ visible: true })).toBeVisible();
     });
 
     await test.step("role matrix: each role sees only what the server allows", async () => {
       // admin: the member list (managers see the roster)
       await adminUser.page.goto(editUrl);
-      await adminUser.page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click();
-      await expect(adminUser.page.getByRole("table", { name: "Members" }).getByRole("cell", { name: "Owner", exact: true })).toBeVisible();
+      await openPart(adminUser.page, "members");
+      await expect(adminUser.page.getByRole("list", { name: "Members" }).getByText("Owner", { exact: true })).toBeVisible();
       // viewer: read only, no roster
       await viewerUser.page.goto(editUrl);
-      await viewerUser.page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click();
+      await openPart(viewerUser.page, "members");
       await expect(viewerUser.page.getByText("Only owners and admins can see members.", { exact: true })).toBeVisible();
-      await expect(viewerUser.page.getByRole("table", { name: "Members" })).toHaveCount(0);
+      await expect(viewerUser.page.getByRole("list", { name: "Members" })).toHaveCount(0);
       // another ministry's owner, a member and a non-member never reach the owner page or the roster API
       for (const who of [other, author, outsider]) {
         await who.page.goto(editUrl);
         await expect(who.page.getByRole("table", { name: "Members" })).toHaveCount(0);
-        await expect(who.page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
+        await expect(who.page.locator("[data-community-editor]")).toHaveCount(0);
         expect([403, 404], who.email).toContain((await who.page.request.get(`${api}/${community.id}/members`)).status());
         expect([403, 404], who.email).toContain((await who.page.request.get(`/api/communities/${slug}/moderation/reports`)).status());
       }

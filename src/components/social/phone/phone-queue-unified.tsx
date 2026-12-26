@@ -1,0 +1,304 @@
+/** Harvest-owned layout for unified phone Social posts/queue list (`title · search · chips · list · •••`); rows are the shared ToolRows. Notes in docs/ui-sources.md. */
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  Calendar,
+  CalendarClock,
+  ChartLine,
+  Clock3,
+  Link2,
+  Plus,
+  Search,
+  Settings2,
+} from "lucide-react";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/empty-state";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
+import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneMoreSheet, type PhoneAction } from "@/components/phone-nav/phone-more-sheet";
+import { cardWhen } from "@/components/social/phone/phone-post-card";
+import type { ConnectionView, DraftSummary, PlannerItem, Schedule } from "@/lib/social/api";
+import { platformLabels } from "@/lib/social/labels";
+import type { SocialPlatform } from "@/lib/social/platforms";
+
+type Show = "all" | "upcoming" | "drafts" | "sent" | "attention";
+
+type UnifiedRow =
+  | {
+      kind: "post";
+      bucket: "upcoming" | "attention" | "sent";
+      key: string;
+      entry: PlannerItem[];
+      first: PlannerItem;
+      title: string;
+      whenIso: string;
+      timeZone: string;
+      platforms: SocialPlatform[];
+      searchText: string;
+    }
+  | {
+      kind: "draft";
+      bucket: "drafts";
+      key: string;
+      draft: DraftSummary;
+      title: string;
+      whenIso: string;
+      timeZone: string;
+      platforms: SocialPlatform[];
+      searchText: string;
+    };
+
+/**
+ * Unified phone Social posts list (`title · search · chips · list · •••`): flat divided rows using shared shadcn & phone-nav components,
+ * preserving existing Social data, schedule switching, create action, post detail dialog, and draft composer links.
+ */
+export function PhoneQueueUnified({
+  tenantId,
+  zone,
+  schedules,
+  schedule,
+  onSchedule,
+  onManage,
+  connections,
+  drafts,
+  newPostHref,
+  items,
+  failed,
+  upcoming,
+  attention,
+  sent,
+  onOpenPost,
+}: {
+  tenantId: string;
+  zone: string;
+  schedules: readonly Schedule[];
+  schedule: string;
+  onSchedule: (id: string) => void;
+  onManage: () => void;
+  connections: readonly ConnectionView[];
+  drafts: readonly DraftSummary[];
+  newPostHref: string;
+  items: PlannerItem[] | null;
+  failed: boolean;
+  upcoming: readonly PlannerItem[][];
+  attention: readonly PlannerItem[][];
+  sent: readonly PlannerItem[][];
+  onOpenPost: (item: PlannerItem) => void;
+}) {
+  const t = useTranslations("SocialPhone.queue");
+  const u = useTranslations("SocialPhone.queue.unified");
+  const p = useTranslations("SocialPublish.planner");
+  const d = useTranslations("SocialPublish.drafts");
+  const s = useTranslations("SocialPublish.status");
+  const nav = useTranslations("SocialPublish.nav");
+  const locale = useLocale();
+  const router = useRouter();
+
+  const [query, setQuery] = useState("");
+  const [show, setShow] = useState<Show>("all"), [view, setView] = useState<ToolView>("all");
+
+  const days = useMemo(
+    () => ({ today: t("today"), yesterday: t("yesterday"), tomorrow: t("tomorrow") }),
+    [t],
+  );
+
+  const connectionMap = useMemo(
+    () => new Map(connections.map((entry) => [entry.id, entry])),
+    [connections],
+  );
+
+  const allRows = useMemo<UnifiedRow[]>(() => {
+    const postRow = (entry: PlannerItem[], bucket: "upcoming" | "attention" | "sent"): UnifiedRow => {
+      const first = entry[0];
+      const platforms = entry.flatMap((item) => (item.platform ? [item.platform] : []));
+      const names = entry.map((item) => {
+        const connection = item.connectionId ? connectionMap.get(item.connectionId) : undefined;
+        return [connection?.displayName, item.platform ? platformLabels[item.platform] : ""].filter(Boolean).join(" ");
+      });
+      const title = first.summary || p("noText");
+      return {
+        kind: "post",
+        bucket,
+        key: `${bucket}:${first.id}`,
+        entry,
+        first,
+        title,
+        whenIso: first.at,
+        timeZone: first.displayTimezone || zone,
+        platforms,
+        searchText: [title, ...names].join(" ").toLowerCase(),
+      };
+    };
+
+    const draftRows: UnifiedRow[] = drafts.map((draft) => {
+      const linked = draft.connectionIds.flatMap((id) => {
+        const connection = connectionMap.get(id);
+        return connection ? [connection] : [];
+      });
+      const title = draft.summary || d("untitled");
+      return {
+        kind: "draft",
+        bucket: "drafts",
+        key: `draft:${draft.id}`,
+        draft,
+        title,
+        whenIso: draft.updatedAt,
+        timeZone: zone,
+        platforms: linked.map((connection) => connection.platform),
+        searchText: [title, ...linked.map((c) => `${c.displayName ?? ""} ${platformLabels[c.platform]}`)].join(" ").toLowerCase(),
+      };
+    });
+
+    return [
+      ...attention.map((entry) => postRow(entry, "attention")),
+      ...upcoming.map((entry) => postRow(entry, "upcoming")),
+      ...draftRows,
+      ...sent.map((entry) => postRow(entry, "sent")),
+    ];
+  }, [attention, upcoming, drafts, sent, connectionMap, zone, p, d]);
+
+  const effectiveShow: Show = show === "attention" && attention.length === 0 ? "all" : show;
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return allRows.filter((row) => {
+      if (effectiveShow !== "all" && row.bucket !== effectiveShow) return false;
+      if (needle && !row.searchText.includes(needle)) return false;
+      return true;
+    });
+  }, [allRows, effectiveShow, query]);
+
+  // All and Recent chips (founder's navigation reference); the state is a ••• filter, with failed posts offered only while there are any.
+  const tool = useToolChips<Exclude<Show, "all">>({ view, onView: setView, filter: effectiveShow === "all" ? null : effectiveShow, onFilter: (value) => setShow(value ?? "all"),
+    filters: ([attention.length > 0 && "attention", "upcoming", "drafts", "sent"] as const).filter((id) => id !== false).map((id) => ({ id, label: u(`chips.${id}`) })) });
+  const shownRows = useMemo(() => toolView(filtered, view, (row) => row.kind === "draft" ? row.draft.updatedAt : row.whenIso), [filtered, view]);
+
+  const moreActions = useMemo<PhoneAction[]>(() => {
+    const actions: PhoneAction[] = [
+      { id: "posting-times", label: t("postingTimes"), icon: Settings2, onSelect: onManage },
+      { id: "calendar", label: nav("calendar"), icon: Calendar, href: `/workspaces/${tenantId}/social/planner?view=calendar` },
+      { id: "accounts", label: nav("accounts"), icon: Link2, href: `/workspaces/${tenantId}/social/accounts` },
+      { id: "analytics", label: u("analytics"), icon: ChartLine, href: `/workspaces/${tenantId}/social/analytics` },
+    ];
+    if (schedules.length > 0) {
+      actions.push(
+        { id: "schedule-all", label: u("allSchedules"), icon: Clock3, checked: !schedule, onSelect: () => onSchedule("") },
+        ...schedules.map((entry) => ({
+          id: `schedule-${entry.id}`,
+          label: entry.name,
+          icon: Clock3,
+          checked: schedule === entry.id,
+          onSelect: () => onSchedule(entry.id),
+        })),
+      );
+    }
+    return actions;
+  }, [t, u, nav, onManage, onSchedule, schedules, schedule, tenantId]);
+
+  const hasAny = allRows.length > 0;
+  const searchActive = query.trim().length > 0;
+
+  return (
+    <PhoneListHead className="min-w-0 space-y-4" data-testid="phone-queue">
+      <div {...phoneListFlat} data-density="compact">
+        <h1 className="sr-only">{t("title")}</h1>
+        <div {...phoneListSlot("lead")} className="relative min-w-0">
+          <Search
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={u("search")}
+            aria-label={u("search")}
+            className="min-h-11 rounded-[13px] ps-10"
+          />
+        </div>
+        <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+          <PhoneMoreSheet pin="social" title={nav("label")} label={u("more")} actions={[...tool.actions, ...moreActions]} />
+          <PhoneRoundButton
+            label={p("newPost")}
+            data-list-add=""
+            onClick={() => router.push(newPostHref)}
+          >
+            <Plus aria-hidden="true" className="size-5" />
+          </PhoneRoundButton>
+        </div>
+        <div {...phoneListSlot("chips")}>
+          <ChipRow label={u("show")} labelHidden className="mx-0 px-0" chips={tool.chips} />
+        </div>
+        <div {...phoneListSlot("count")}>
+          <p data-phone-count className="sr-only">
+            {u("count", { count: shownRows.length })}
+          </p>
+        </div>
+      </div>
+
+      {failed ? (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{p("loadFailed")}</AlertDescription>
+        </Alert>
+      ) : items === null ? (
+        <div className="space-y-3" aria-busy="true">
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+        </div>
+      ) : shownRows.length === 0 ? (
+        <EmptyState
+          illustration={searchActive ? undefined : "emptyEvents"}
+          icon={searchActive ? Search : CalendarClock}
+          size="compact"
+          title={searchActive ? u("noMatch") : t("emptyTitle")}
+          description={searchActive || hasAny ? undefined : t("emptyBody")}
+          action={
+            !searchActive ? (
+              <Button asChild className="min-h-11">
+                <Link href={newPostHref} prefetch={false}>
+                  <Plus aria-hidden="true" />
+                  {p("newPost")}
+                </Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <ToolRows
+          app="social"
+          label={p("queueLabel")}
+          data-testid="queue-list"
+          rows={shownRows.map((row): ToolRow => {
+            const status = row.kind === "draft" ? t("draft") : row.bucket === "sent" ? p("sent") : s(row.first.status);
+            const platforms = [...new Set(row.platforms)].map((platform) => platformLabels[platform]).join(", ");
+            return {
+              id: row.key,
+              title: row.title,
+              subtitle: [platforms, row.bucket === "attention" ? <span className="text-destructive">{status}</span> : status, cardWhen(row.whenIso, row.timeZone, locale, days)],
+              openLabel: u("openLabel", { action: row.kind === "draft" ? d("open") : p("postTitle"), title: row.title }),
+              ...(row.kind === "draft"
+                ? { href: `/workspaces/${tenantId}/social/compose?draft=${row.draft.id}` }
+                : { onOpen: () => onOpenPost(row.first) }),
+              data: {
+                "data-testid": row.kind === "draft" ? "draft-item" : row.bucket === "sent" ? "sent-item" : "queue-item",
+                "data-queue-kind": row.bucket === "upcoming" ? "scheduled" : row.bucket === "drafts" ? "draft" : row.bucket,
+              },
+            };
+          })}
+        />
+      )}
+    </PhoneListHead>
+  );
+}

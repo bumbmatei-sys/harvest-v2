@@ -14,6 +14,8 @@ type Options = {
   body?: object;
   headers?: Record<string, string>;
 };
+import { composed } from "./mail-compose";
+import { safeMailHtml } from "./mail-html";
 const api = "https://zernio.com/api/v1";
 const segment = encodeURIComponent;
 const httpsUrl = z.url({ protocol: /^https$/ }).refine(url => {
@@ -29,10 +31,16 @@ const envelope = <T>(schema: z.ZodType<T>) => z.object({ data: schema });
 const address = z.object({ email: z.string() });
 const addresses = address.array().default([]);
 const subject = z.string().nullish().transform(value => value ?? "");
-const summary = z.object({ id: ref, subject, snippet: z.string().optional(), latestMessageReceivedAt: z.string().nullish(), latestMessageSentAt: z.string().nullish() })
+const summary = z.object({ id: ref, subject, snippet: z.string().optional(), latestMessageReceivedAt: z.string().nullish(), latestMessageSentAt: z.string().nullish(),
+  unread: z.boolean().optional(), starred: z.boolean().optional(), hasAttachment: z.boolean().optional(), messageCount: z.number().int().nonnegative().optional() })
   .transform(({ id, ...rest }) => ({ ref: id, ...rest }));
-const message = z.object({ id: ref, subject, text: z.string().nullish(), html: z.string().nullish(), contentNotRetained: z.boolean().optional(), from: address.nullish(), to: addresses, date: z.string().optional() })
-  .transform(value => ({ ref: value.id, subject: value.subject, body: value.text ?? "", from: value.from?.email ?? "", to: value.to.map(v => v.email), date: value.date, ...((value.contentNotRetained || (value.text == null && value.html)) && { bodyUnavailable: true }) }));
+const attachment = z.object({ id: ref, filename: z.string().max(500).nullish(), mimeType: z.string().max(200).nullish(), size: z.number().nonnegative().nullish() })
+  .transform(value => ({ ref: value.id, name: value.filename ?? "", mimeType: value.mimeType ?? "application/octet-stream", size: value.size ?? 0 }));
+const named_ = z.object({ email: z.string(), name: z.string().nullish() });
+const message = z.object({ id: ref, subject, text: z.string().nullish(), html: z.string().nullish(), contentNotRetained: z.boolean().optional(), from: named_.nullish(), to: addresses, cc: addresses, date: z.string().optional(), attachments: attachment.array().nullish() })
+  .transform(value => ({ ref: value.id, subject: value.subject, body: value.text ?? "", from: value.from?.email ?? "", ...(value.from?.name && { fromName: value.from.name }), to: value.to.map(v => v.email),
+    ...(value.cc.length && { cc: value.cc.map(v => v.email) }), date: value.date, ...(value.html && safeMailHtml(value.html)), ...(value.attachments?.length && { attachments: value.attachments }),
+    ...((value.contentNotRetained || (value.text == null && value.html == null)) && { bodyUnavailable: true }) }));
 const thread = z.object({ id: ref, accountId: ref.optional(), subject,
   messages: z.array(z.object({ id: ref, accountId: ref.optional(), threadId: ref.optional() }).loose()) });
 const draft = z.object({ id: ref, version: ref, to: addresses, subject, text: z.string().nullish() })
@@ -104,31 +112,40 @@ export class ZernioOfficeAdapter implements OfficeProvider {
   }
 
   async startConnect(credential: Credential, request: Parameters<OfficeProvider["startConnect"]>[1]) {
-    const { existing, kind, platform, attemptId } = request;
+    const { existing, join, kind, platform, attemptId } = request;
     // The documented connect call takes one scope area per kind ("calendar"). No separate, incremental calendar write scope is documented, so a write grant is not requested.
     if (request.access === "write") throw new OfficeProviderError("UNAVAILABLE");
-    const profileRef = existing?.profileRef ?? parse(profilePayload, await this.call(credential, "/profiles", {
+    // One profile per person and platform in a ministry: a further use or a second attempt never opens another.
+    const profileRef = existing?.profileRef ?? join?.profileRef ?? request.profileRef ?? parse(profilePayload, await this.call(credential, "/profiles", {
       method: "POST", body: { name: "Harvest Office", externalId: attemptId },
       headers: { "Idempotency-Key": attemptId },
     })).profile._id;
     const handoff = parse(z.object({ handoff: z.object({ id: ref, url: httpsUrl, expiresAt: dateTime }) }), await this.call(credential, `/connect/${platform}`, {
-      query: { profileId: profileRef, scopes: providerScope[kind], handoff: true, brandName: "Harvest", reconnectAccountId: existing?.ref },
+      query: { profileId: profileRef, scopes: providerScope[kind], handoff: true, brandName: "Harvest", reconnectAccountId: existing?.ref ?? join?.ref },
     })).handoff;
     return { profileRef, handoffRef: handoff.id, url: handoff.url, expiresAt: new Date(handoff.expiresAt) };
   }
 
-  async finishConnect(credential: Credential, request: Parameters<OfficeProvider["finishConnect"]>[1]): ReturnType<OfficeProvider["finishConnect"]> {
-    const { profileRef, platform, kind, handoffRef, expectedRef } = request;
+  async handoffAccount(credential: Credential, request: Parameters<OfficeProvider["handoffAccount"]>[1]): ReturnType<OfficeProvider["handoffAccount"]> {
+    const { profileRef, platform, handoffRef } = request;
     const handoff = parse(z.object({
       id: ref, status: z.enum(["waiting", "opened", "connected", "failed", "expired"]), platform: z.string(),
       accounts: z.array(z.object({ id: ref, profileId: ref })).default([]),
     }), await this.call(credential, `/connect/handoffs/${segment(handoffRef)}`));
-    if (handoff.id !== handoffRef || handoff.platform !== platform) return { state: "failed" };
+    if (handoff.id !== handoffRef || handoff.platform !== platform) return { state: "none" };
     if (handoff.status === "waiting" || handoff.status === "opened") return { state: "pending" };
     const [account] = handoff.accounts;
-    if (handoff.status !== "connected" || handoff.accounts.length !== 1 || account.profileId !== profileRef || (expectedRef && account.id !== expectedRef)) return { state: "failed" };
-    const health = await this.health(credential, { ref: account.id, profileRef, kind, platform });
-    return { state: "connected", accountRef: account.id, health };
+    if (handoff.status !== "connected" || handoff.accounts.length !== 1 || account.profileId !== profileRef) return { state: "none" };
+    return { state: "connected", accountRef: account.id };
+  }
+
+  async finishConnect(credential: Credential, request: Parameters<OfficeProvider["finishConnect"]>[1]): ReturnType<OfficeProvider["finishConnect"]> {
+    const { profileRef, platform, kind, expectedRef } = request;
+    const found = await this.handoffAccount(credential, request);
+    if (found.state !== "connected") return { state: found.state === "pending" ? "pending" : "failed" };
+    if (expectedRef && found.accountRef !== expectedRef) return { state: "failed" };
+    const health = await this.health(credential, { ref: found.accountRef, profileRef, kind, platform });
+    return { state: "connected", accountRef: found.accountRef, health };
   }
 
   async health(credential: Credential, account: OfficeAccount): Promise<Health> {
@@ -190,8 +207,13 @@ export class ZernioOfficeAdapter implements OfficeProvider {
 
     switch (request.action) {
       case "threads": {
-        const { folderRef, search, cursor, limit } = request.input;
-        return list(summary, await get("/email/threads", { folder: folderRef, searchQueryNative: search, cursor, limit }));
+        const { folderRef, search, cursor, limit, unread, starred, files } = request.input;
+        return list(summary, await get("/email/threads", { folder: folderRef, searchQueryNative: search, cursor, limit, unread: unread === undefined ? undefined : String(unread), starred: starred === undefined ? undefined : String(starred), hasAttachment: files === undefined ? undefined : String(files) }));
+      }
+      case "updateThread": {
+        const { threadRef, folderRef: folder, ...change } = request.input;
+        await this.call(credential, `/email/threads/${segment(threadRef)}`, { method: "PATCH", body: { accountId, ...change, ...(folder && { folder }) } });
+        return available({ ref: threadRef });
       }
       case "thread": return available(await this.thread(credential, account, request.input.threadRef));
       case "folders": return list(named, await get("/email/folders"));
@@ -201,7 +223,11 @@ export class ZernioOfficeAdapter implements OfficeProvider {
       case "createDraft":
       case "updateDraft": {
         const { content } = request.input;
-        const body = { accountId, to: content.to.map(email => ({ email })), subject: content.subject, text: content.body };
+        // Files and the reply or forward link are not wired for the real provider yet: refuse rather than drop them.
+        if (content.attachments?.length || content.mode === "forward") return { state: "unavailable" };
+        const addresses = (list: string[] = []) => list.map(email => ({ email }));
+        const body = { accountId, to: addresses(content.to), ...(content.cc?.length && { cc: addresses(content.cc) }), ...(content.bcc?.length && { bcc: addresses(content.bcc) }),
+          subject: content.subject, text: composed(content).body };
         const payload = request.action === "createDraft"
           ? await this.call(credential, "/email/drafts", { body, method: "POST", headers: { "Idempotency-Key": request.input.requestId } })
           : await this.call(credential, `/email/drafts/${segment(request.input.draftRef)}`, { body, method: "PATCH", headers: { "If-Match": request.input.version } });

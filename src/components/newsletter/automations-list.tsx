@@ -1,4 +1,5 @@
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,18 +10,19 @@ import { Switch } from "@/components/ui/switch";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { phoneFormDialog, phoneRadioTap } from "@/lib/phone-form";
-import { cn } from "@/lib/utils";
+import { phoneRadioTap } from "@/lib/phone-form";
+import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
+import { SearchableSelect } from "@/components/searchable-select";
+import { NewListDialog } from "@/components/newsletter/new-list";
+import { NewSignupFormDialog } from "@/components/newsletter/new-signup-form";
 import { useCrmRequest } from "@/components/crm/request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -33,14 +35,15 @@ type Options = { lists: { id: string; name: string }[]; forms: { id: string; nam
 const tones: Record<string, StatusTone> = { draft: "neutral", active: "success", paused: "pending" };
 
 /**
- * The Automations list: a searchable table with enable and pause, and a small dialog to start a new one. Phones (prototype publish.js
+ * The Automations list: a searchable table with enable and pause, and a short drawer to start a new one. Phones (prototype publish.js
  * `workflows(false)`; switch-card1 cards with list-block30's numbered flow line): the search with the round add button, then one card per
  * automation (tile, name and trigger opening it, "trigger → steps", "Newsletter · status" and the on or off switch).
  */
 export function AutomationsList({ tenantId, automations, options, names }: { tenantId: string; automations: AutomationRow[]; options: Options; names: { lists: Record<string, string>; forms: Record<string, string> } }) {
   const t = useTranslations("NewsletterAutomations"), c = useTranslations("NewsletterAutomations.create"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList();
-  const [rows, setRows] = useState(automations), [query, setQuery] = useState(""), [error, setError] = useState(""), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState(automations), [query, setQuery] = useRemembered<string>("search", ""), [error, setError] = useState(""), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("automation", () => setOpen(true));
+  const [newList, setNewList] = useState<string | null>(null), [newForm, setNewForm] = useState(false);
   const [name, setName] = useState(c("nameDefault")), [kind, setKind] = useState<"form" | "list">(options.forms.length ? "form" : "list"), [formId, setFormId] = useState(options.forms[0]?.id ?? ""), [listId, setListId] = useState(options.lists[0]?.id ?? "");
   const base = `/workspaces/${tenantId}/newsletter/automations`;
   const shown = useMemo(() => { const needle = query.trim().toLowerCase(); return rows.filter((a) => !needle || a.name.toLowerCase().includes(needle)); }, [rows, query]);
@@ -97,12 +100,13 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
       <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-        <PhoneMoreSheet title={t("heading")} />
+        <PhoneMoreSheet pin="newsletter" title={t("heading")} />
         <PhoneRoundButton label={t("newAutomation")} data-list-add="" onClick={() => setOpen(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phone.count", { count: shown.length })}</p>
     </div>
     {phone && <div className="hidden phone-list:block">{error && <Alert variant="destructive" className="mb-3"><AlertDescription>{error}</AlertDescription></Alert>}
-      {rows.length === 0 ? phoneList && <EmptyState illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} /> : shown.length === 0 ? phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} /> : phoneCards}</div>}
+      {rows.length === 0 ? phoneList && <EmptyState illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")}
+        action={<Button type="button" className="min-h-11" onClick={() => setOpen(true)}><Plus aria-hidden="true" />{t("newAutomation")}</Button>} /> : shown.length === 0 ? phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} /> : phoneCards}</div>}
     <div className="min-w-0 space-y-6 phone-list:hidden">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
@@ -117,20 +121,21 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
         : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
     </section>
     </div>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className={cn("sm:max-w-md", phoneFormDialog)} data-phone-form="" aria-describedby={undefined}><DialogHeader><DialogTitle>{c("title")}</DialogTitle></DialogHeader>
-      <div className="space-y-4">
-        <div className="space-y-2"><Label htmlFor="auto-name">{c("name")}</Label><Input id="auto-name" className="min-h-11" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></div>
-        <div className="space-y-2"><Label htmlFor="auto-kind">{c("startsWhen")}</Label>
-          <NativeSelect id="auto-kind" className="h-11 w-full lg:h-9" value={kind} onChange={(e) => setKind(e.target.value as "form" | "list")}>
-            <NativeSelectOption value="form">{c("form")}</NativeSelectOption><NativeSelectOption value="list">{c("list")}</NativeSelectOption></NativeSelect></div>
-        {kind === "form" ? <div className="space-y-2"><Label htmlFor="auto-form">{c("pickForm")}</Label>
-          {options.forms.length ? <NativeSelect id="auto-form" className="h-11 w-full lg:h-9" value={formId} onChange={(e) => setFormId(e.target.value)}>{options.forms.map((f) => <NativeSelectOption key={f.id} value={f.id}>{f.name}</NativeSelectOption>)}</NativeSelect>
-            : <p className="text-sm text-muted-foreground">{c("noForms")}</p>}</div>
-          : <div className="space-y-2"><Label htmlFor="auto-list">{c("pickList")}</Label>
-          {options.lists.length ? <NativeSelect id="auto-list" className="h-11 w-full lg:h-9" value={listId} onChange={(e) => setListId(e.target.value)}>{options.lists.map((l) => <NativeSelectOption key={l.id} value={l.id}>{l.name}</NativeSelectOption>)}</NativeSelect>
-            : <p className="text-sm text-muted-foreground">{c("noLists")}</p>}</div>}
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={() => setOpen(false)}>{c("cancel")}</Button>
-          <Button type="button" className="min-h-11" disabled={!ready || busy} onClick={() => void create()}>{c("submit")}</Button></div>
-      </div></DialogContent></Dialog>
+    {open && <QuickSheet formId="automation" title={c("title")} submitLabel={c("submit")} busyLabel={c("submit")} busy={busy} submitDisabled={!ready} error={error}
+      onClose={() => setOpen(false)} onSubmit={() => { if (ready) void create(); }}>
+      <QuickField id="auto-name" label={c("name")}><Input id="auto-name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></QuickField>
+      <QuickField id="auto-kind" label={c("startsWhen")}>
+        <NativeSelect id="auto-kind" className="w-full" value={kind} onChange={(e) => setKind(e.target.value as "form" | "list")}>
+          <NativeSelectOption value="form">{c("form")}</NativeSelectOption><NativeSelectOption value="list">{c("list")}</NativeSelectOption></NativeSelect></QuickField>
+      {kind === "form" ? <QuickField id="auto-form" label={c("pickForm")}>
+        <SearchableSelect id="auto-form" className="w-full" value={formId || undefined} onChange={(value) => setFormId(value ?? "")} options={options.forms.map((f) => ({ value: f.id, label: f.name }))}
+          placeholder={c("chooseForm")} searchLabel={c("searchForms")} emptyLabel={c("noForms")} createNew={{ label: c("newForm"), onSelect: () => setNewForm(true) }} /></QuickField>
+        : <QuickField id="auto-list" label={c("pickList")}>
+        <SearchableSelect id="auto-list" className="w-full" value={listId || undefined} onChange={(value) => setListId(value ?? "")} options={options.lists.map((l) => ({ value: l.id, label: l.name }))}
+          placeholder={c("chooseList")} searchLabel={c("searchLists")} emptyLabel={c("noLists")} createNew={{ label: c("newList"), onSelect: (typed) => setNewList(typed) }} /></QuickField>}
+    </QuickSheet>}
+    {/* Made on the spot and chosen; what was typed in the dialog behind stays. */}
+    <NewListDialog tenantId={tenantId} open={newList !== null} onOpenChange={(value) => { if (!value) setNewList(null); }} initialName={newList ?? ""} onCreated={(id) => { setListId(id); router.refresh(); }} />
+    <NewSignupFormDialog tenantId={tenantId} lists={options.lists} open={newForm} onOpenChange={setNewForm} onCreated={(id) => { setFormId(id); router.refresh(); }} />
   </PhoneListHead>;
 }

@@ -1,0 +1,122 @@
+/*
+ * Settings screens, as in the founder's mockup docs/design/reference/settings/settings-reference.html (its CSS, class for class). Colours are the --st-* tokens
+ * (settingsChrome in src/lib/theme-registry.ts): the mockup's Original look, recoloured by every other theme. Sizes follow the mockup; the 39px round buttons sit in
+ * 44px buttons, and nothing is under 12px.
+ */
+.st-root { background: var(--st-bg); color: var(--st-text); }
+.st-root :focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; }
+.st-header { display: flex; align-items: center; gap: 12px; height: 65px; flex-shrink: 0; padding: 10px 17px; background: var(--st-bg); }
+.st-header h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; font-weight: 650; letter-spacing: -0.6px; line-height: 1.2; }
+.st-round { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; margin: -2px; padding: 0; border: 0; background: none; color: var(--st-text); cursor: pointer; }
+.st-round-face { display: grid; place-items: center; width: 39px; height: 39px; border-radius: 50%; background: var(--st-card); border: 1px solid var(--st-line); transition: background 0.15s; }
+.st-round:hover .st-round-face { background: var(--st-hover); }
+.st-main { padding: 0 16px 35px; }
+.st-group { display: flex; flex-direction: column; margin: 0 0 21px; }
+.st-group-title { margin: 0 0 8px 4px; font-size: 13px; font-weight: 550; letter-spacing: -0.1px; color: var(--st-muted); }
+.st-card { position: relative; overflow: hidden; border: 1px solid var(--st-line); border-radius: 16px; background: var(--st-card); }
+/* Cards lifted by the shared soft shadow in place of their outline. */
+.st-soft .st-card { border-color: transparent; box-shadow: var(--shadow-soft); }
+.st-item { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 57px; padding: 10px 13px; border: 0; background: none; color: inherit; text-align: start; text-decoration: none; cursor: pointer; transition: background 0.15s; }
+button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
+.st-card > * + *::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--st-line); }
+.st-card > .st-field + .st-field::before { left: 15px; }
+.st-tile { display: grid; place-items: center; flex-shrink: 0; width: 33px; height: 33px; border-radius: 9px; background: var(--st-tile); color: var(--st-text); }
+.st-grow { flex: 1; min-width: 0; }
+.st-title { display: block; font-size: 14px; font-weight: 500; line-height: 1.35; letter-spacing: -0.12px; }
+.st-detail { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--st-muted); }
+.st-value { max-width: 43%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 13px; color: var(--st-muted); }
+.st-chev { display: flex; flex-shrink: 0; color: var(--st-sub); }
+.st-danger, .st-danger .st-title, .st-danger .st-tile, .st-danger .st-chev { color: var(--st-red); }
+.st-danger .st-tile { background: color-mix(in srgb, var(--st-red) 8%, transparent); }
+.st-switch-row { cursor: pointer; }
+.st-switch-row [data-slot="switch"] { flex-shrink: 0; }
+.st-note { display: flex; align-items: flex-start; gap: 7px; margin: 12px 3px 19px; font-size: 12px; line-height: 1.5; color: var(--st-muted); }
+.st-note svg { flex-shrink: 0; margin-top: 1px; }
+/* A form card: the label above its value, rows divided inside one card. */
+.st-field { position: relative; display: block; padding: 13px 15px; }
+.st-field:focus-within { background: var(--st-hover); }
+.st-field > label { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 500; color: var(--st-muted); }
+.st-field > label::after { content: ""; position: absolute; inset: 0; }
+.st-field-control { position: relative; z-index: 1; }
+.st-field input, .st-field textarea, .st-field select { width: 100%; min-height: 28px; padding: 0; border: 0; border-radius: 0; outline: none; background: transparent; box-shadow: none; font-size: 16px; line-height: 1.5; color: var(--st-text); }
+.st-field select { height: 44px; margin-block: -4px; font-size: 15px; appearance: none; cursor: pointer; }
+.st-field textarea { display: block; min-height: 79px; resize: vertical; }
+@media (max-width: 1023.98px) { .st-field input { min-height: 44px; } }
+.st-field input::placeholder, .st-field textarea::placeholder { color: var(--st-sub); }
+.st-field :focus-visible { outline: none; }
+.st-field:has(:focus-visible) { outline: 2px solid var(--st-accent); outline-offset: -2px; border-radius: 4px; }
+/* Photo: round avatar with the text actions under it. */
+.st-upload { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 18px; }
+.st-textbtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 0; background: none; font-size: 14px; color: var(--st-accent); cursor: pointer; }
+.st-textbtn.st-danger { color: var(--st-red); }
+.st-textbtn:disabled { opacity: 0.42; cursor: default; }
+/* Autosave line. */
+.st-saved { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 25px; margin: 8px 0; font-size: 12px; color: var(--st-muted); }
+.st-saved svg { color: var(--st-green); }
+.st-saved[data-state="error"] { color: var(--st-red); }
+.st-saved[data-state="error"] svg { color: var(--st-red); }
+/* Appearance. */
+.st-modegrid, .st-themegrid { display: grid; grid-template-columns: repeat(3, 1fr); }
+.st-modegrid { gap: 9px; margin-bottom: 22px; }
+.st-themegrid { gap: 10px; }
+.st-mode { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 15px 5px; border: 1px solid var(--st-line); border-radius: 13px; background: var(--st-card); font-size: 13px; color: inherit; text-align: center; cursor: pointer; transition: background 0.15s; }
+.st-mode:hover, .st-theme:hover { background: var(--st-hover); }
+.st-mode:has([data-state="checked"]) { border-color: var(--st-accent); color: var(--st-accent); }
+.st-mode:has(:focus-visible), .st-theme:has(:focus-visible) { outline: 2px solid var(--st-accent); outline-offset: 2px; }
+.st-theme { position: relative; padding: 9px; border: 1px solid var(--st-line); border-radius: 13px; background: var(--st-card); font-size: 12px; color: inherit; text-align: center; cursor: pointer; transition: background 0.15s; }
+.st-theme:has([data-state="checked"]) { border-color: var(--st-accent); box-shadow: inset 0 0 0 1px var(--st-accent); }
+.st-preview { height: 57px; margin-bottom: 9px; padding: 9px; overflow: hidden; border-radius: 8px; background: var(--background); }
+.st-preview i { display: block; height: 5px; margin-bottom: 5px; border-radius: 3px; background: var(--primary); }
+.st-preview i:nth-child(2) { width: 65%; opacity: 0.5; }
+.st-preview i:last-child { width: 42%; height: 11px; margin-top: 9px; opacity: 1; }
+/* The radio covers its whole tile, unseen, so the tile is the tap area; the tile draws the checked and focus states. */
+.st-radio { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; border: 0; border-radius: inherit; opacity: 0; cursor: pointer; }
+.st-radio:disabled { cursor: default; }
+/* The identity card and the view tabs on the Settings home. */
+.st-identity { display: flex; align-items: center; gap: 13px; width: 100%; margin: 3px 0 15px; padding: 15px; border: 1px solid var(--st-line); border-radius: 17px; background: var(--st-card); }
+.st-identity h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.35px; }
+.st-identity p { margin: 3px 0 0; font-size: 13px; color: var(--st-muted); }
+.st-identity-title { display: block; font-size: 17px; font-weight: 600; letter-spacing: -0.35px; }
+.st-identity-sub { display: block; margin-top: 3px; font-size: 13px; color: var(--st-muted); }
+.st-role { flex-shrink: 0; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 550; background: color-mix(in srgb, var(--st-accent) 11%, transparent); color: var(--st-accent); }
+.st-role-personal { background: color-mix(in srgb, var(--st-green) 11%, transparent); color: color-mix(in srgb, var(--st-green) 70%, var(--st-text)); }
+@media (max-width: 350px) { .st-main { padding-inline: 12px; } .st-item { padding-inline: 11px; gap: 9px; } .st-title { font-size: 13px; } .st-value { max-width: 35%; } .st-tile { width: 30px; height: 30px; } }
+@media (prefers-reduced-motion: reduce) { .st-root * { animation: none !important; transition: none !important; } }
+/* Buttons and the empty card of the reference. */
+.st-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 11px 15px; border: 1px solid var(--st-line); border-radius: 12px; background: var(--st-card); color: var(--st-text); font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; transition: background 0.15s; }
+.st-button:hover { background: var(--st-hover); }
+.st-stack { display: flex; flex-direction: column; gap: 9px; margin: 15px 0; }
+.st-tag { display: inline-flex; align-items: center; align-self: flex-start; gap: 4px; padding: 5px 9px; border-radius: 6px; background: color-mix(in srgb, var(--st-green) 12%, transparent); color: color-mix(in srgb, var(--st-green) 72%, var(--foreground)); font-size: 12px; font-weight: 550; }
+.st-intro { margin: 1px 3px 20px; font-size: 14px; line-height: 1.55; color: var(--st-muted); }
+.st-empty { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 30px 19px; text-align: center; }
+.st-empty .st-tile { width: 50px; height: 50px; border-radius: 15px; margin-bottom: 5px; }
+.st-empty h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.st-empty p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--st-muted); }
+/* The organisation tile (the pixel wheat) and the page switch (42x25, accent when on), as in the reference. */
+.st-org { display: grid; place-items: center; flex-shrink: 0; overflow: hidden; border-radius: 14px; background: var(--st-org-tile); color: var(--st-org-fg); }
+.st-org img { width: 100%; height: 100%; object-fit: cover; }
+.st-org svg { width: 52%; height: 52%; }
+.st-linkbox { display: flex; align-items: center; gap: 8px; margin: 4px 13px 13px; padding: 12px; border: 1px solid var(--st-line); border-radius: 10px; background: var(--st-bg); }
+.st-linkbox span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.st-banner { height: 138px; margin-bottom: 10px; overflow: hidden; border-radius: 14px; background: linear-gradient(125deg, var(--st-tile), var(--st-card) 55%, var(--st-hover)); }
+.st-banner img { width: 100%; height: 100%; object-fit: cover; }
+.st-toolbar { display: flex; gap: 9px; margin-bottom: 20px; }
+.st-toolbar > * { flex: 1; }
+
+.st-card > .st-item.st-plain::before, .st-card > .st-footer::before { left: 15px; }
+.st-pad { position: relative; }
+.st-card > .st-pad::before { left: 15px; }
+.st-footer { padding: 4px 15px 15px; }
+.st-footer .st-linkbox { margin: 0; }
+.st-item.st-tight { gap: 8px; padding-right: 9px; }
+.st-item.st-tight .st-grow { flex: 1 0 auto; }
+.st-field [data-slot="native-select-wrapper"] { width: 100%; }
+/* The church profile's cards hold mostly fields and switches: every divider starts where the text does. */
+.st-flush .st-card > * { position: relative; }
+.st-flush .st-card > * + *::before { left: 15px; }
+/* The phone's header band (globals.css, `phone-header-curve`): it lies over the screen's top corners, reaches up through the safe area, and the screen starts just under it. */
+.st-header.phone-header-curve { position: relative; z-index: 10; }
+@media (width < 1024px) {
+  :root[data-phone-curve] .st-header.phone-header-curve::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: env(safe-area-inset-top); background: var(--hv-header); }
+  :root[data-phone-curve] .st-header.phone-header-curve + * { padding-top: 12px; }
+}

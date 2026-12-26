@@ -16,6 +16,7 @@ import { installSealedIdentifiers } from "./crm-identifiers";
 import { pgCode } from "./contacts";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { searchFold } from "../lib/search-fold";
 
 const missing = () => new AccessError(404, message("Errors.thisImportIsNotAvailable"));
 const stale = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { reason: "stale" });
@@ -51,7 +52,7 @@ export function createImport(db: Database, userId: string, workspace: string, da
   return withTenant(db, userId, uuidInput.parse(workspace), "crm:import", async (tx, tenantId) => {
     const [created] = await tx.insert(crmImports).values({
       tenantId, entity: input.entity, clientKey: input.clientKey, fileName: input.fileName, headers: parsed.headers,
-      mapping: suggestMapping(input.entity, parsed.headers), rowCount: parsed.rows.length, createdBy: userId,
+      mapping: suggestMapping(input.entity, parsed.headers), onMatch: input.onMatch ?? "skip", rowCount: parsed.rows.length, createdBy: userId,
     }).onConflictDoNothing({ target: [crmImports.tenantId, crmImports.clientKey] }).returning();
     if (!created) {
       const [existing] = await tx.select().from(crmImports).where(and(eq(crmImports.tenantId, tenantId), eq(crmImports.clientKey, input.clientKey)));
@@ -86,6 +87,10 @@ export function listImports(db: Database, userId: string, workspace: string) {
 
 export const rowOutcomes = ["all", "create", "update", "skip", "problem"] as const;
 export type RowOutcome = typeof rowOutcomes[number];
+export type ImportAdds = "email" | "phone" | "social" | "notes" | "kinds" | "company" | "description";
+const addedBy = (fill: CrmImportApplied | null): ImportAdds[] => !fill ? [] : [...((fill.identifiers ?? []) as ImportAdds[]),
+  ...(fill.notes ? ["notes" as const] : []), ...(fill.kinds ? ["kinds" as const] : []), ...(fill.linked ? ["company" as const] : []), ...(fill.description ? ["description" as const] : [])];
+
 /** One import with a page of rows. Before a preview the first rows are samples for the mapping step. */
 export function getImport(db: Database, userId: string, workspace: string, importId: string, options: { outcome?: RowOutcome; page?: number } = {}) {
   const id = uuidInput.parse(importId), outcome = options.outcome ?? "all", page = Math.max(1, Math.min(1000, Math.floor(options.page ?? 1)));
@@ -100,12 +105,17 @@ export function getImport(db: Database, userId: string, workspace: string, impor
       .where(where).orderBy(asc(crmImportRows.rowNumber)).limit(IMPORT_PREVIEW_PAGE).offset((page - 1) * IMPORT_PREVIEW_PAGE);
     const [creator] = await tx.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, row.createdBy));
     const [{ remaining }] = await tx.select({ remaining: count() }).from(crmImportRows).where(and(eq(crmImportRows.tenantId, tenantId), eq(crmImportRows.importId, id), eq(crmImportRows.status, "ready")));
+    // What a changed row adds to the record: stored once it is written, worked out again for a preview. Read only.
+    const pending = row.status === "preview" ? rows.filter(({ row: item }) => item.action === "update") : [];
+    const planned = pending.length ? await decideAll(tx, tenantId, row.entity, row.mapping, row.onMatch, pending.map(({ row: item }) => item.raw), false) : [];
+    const fills = new Map(pending.map(({ row: item }, index) => [item.rowNumber, planned[index]?.fill ?? null]));
     return {
       ...summary(row), creatorName: creator ? creator.name || creator.email : null, outcome, page, total, remaining,
       rows: rows.map(({ row: item, contactName, companyName }) => ({
         rowNumber: item.rowNumber, raw: item.raw, status: item.status, action: item.action, error: item.error, warning: item.warning, created: item.created,
         recordId: row.entity === "person" ? item.contactId : item.companyId, recordName: row.entity === "person" ? contactName : companyName,
         companyName: row.entity === "person" ? companyName : null,
+        adds: addedBy(item.applied ?? fills.get(item.rowNumber) ?? null),
       })),
     };
   });
@@ -128,7 +138,7 @@ export function updateImport(db: Database, userId: string, workspace: string, im
 }
 
 type PersonContext = {
-  byKey: Map<string, string>; names: Set<string>; records: Map<string, { notes: string; kinds: Set<string>; companies: Set<string> }>;
+  byKey: Map<string, string>; names: Set<string>; records: Map<string, { notes: string; labelled: boolean; kinds: Set<string>; companies: Set<string> }>;
   companyByDomain: Map<string, string>; companyByName: Map<string, string[]>;
 };
 /** Everything the person decisions need, read in a few set-based queries. */
@@ -143,14 +153,14 @@ async function personContext(tx: Transaction, tenantId: string, parsed: ReturnTy
     .where(and(eq(contactIdentifiers.tenantId, tenantId), inArray(contactIdentifiers.lookupHash, hashes))) : [];
   const byKey = new Map(identifiers.flatMap((item) => { const key = keyByHash.get(`${item.kind}:${item.hash}`); return key ? [[key, item.contactId] as const] : []; }));
   const ids = [...new Set(byKey.values())];
-  const records = new Map<string, { notes: string; kinds: Set<string>; companies: Set<string> }>();
+  const records = new Map<string, { notes: string; labelled: boolean; kinds: Set<string>; companies: Set<string> }>();
   if (ids.length) {
-    for (const row of await tx.select({ id: contacts.id, notes: contacts.notes }).from(contacts).where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, ids), isNull(contacts.erasedAt)))) records.set(row.id, { notes: row.notes, kinds: new Set(), companies: new Set() });
+    for (const row of await tx.select({ id: contacts.id, notes: contacts.notes, kinds: contacts.kinds }).from(contacts).where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, ids), isNull(contacts.erasedAt)))) records.set(row.id, { notes: row.notes, labelled: row.kinds.length > 0, kinds: new Set(), companies: new Set() });
     for (const row of await tx.select({ contactId: contactIdentifiers.contactId, kind: contactIdentifiers.kind }).from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), inArray(contactIdentifiers.contactId, ids)))) records.get(row.contactId)?.kinds.add(row.kind);
     for (const row of await tx.select({ contactId: contactCompanyLinks.contactId, companyId: contactCompanyLinks.companyId }).from(contactCompanyLinks).where(and(eq(contactCompanyLinks.tenantId, tenantId), inArray(contactCompanyLinks.contactId, ids)))) records.get(row.contactId)?.companies.add(row.companyId);
   }
   const names = [...new Set(parsed.flatMap((row) => (row.ok && row.value.normalizedName.length >= DUPLICATE_MIN_LENGTH ? [row.value.normalizedName] : [])))];
-  const nameRows = names.length ? await tx.selectDistinct({ name: contacts.normalizedName }).from(contacts).where(and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt), inArray(contacts.normalizedName, names))) : [];
+  const nameRows = names.length ? await tx.selectDistinct({ name: sql<string>`public.search_fold(${contacts.normalizedName})` }).from(contacts).where(and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt), inArray(sql`public.search_fold(${contacts.normalizedName})`, names.map(searchFold)))) : [];
   const refs = parsed.flatMap((row) => (row.ok ? [companyReference(row.value.company)] : [])).filter((ref): ref is NonNullable<typeof ref> => !!ref);
   const domains = [...new Set(refs.flatMap((ref) => ("domain" in ref ? [ref.domain] : [])))], companyNames = [...new Set(refs.flatMap((ref) => ("name" in ref ? [ref.name] : [])))];
   const companyByDomain = new Map((domains.length ? await tx.select({ id: companies.id, domain: companies.domain }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(companies.domain, domains))) : []).map((row) => [row.domain!, row.id]));
@@ -169,12 +179,12 @@ function decidePerson(row: ReturnType<typeof parsePersonRow>, context: PersonCon
   }
   const matched = [...new Set(row.keys.map((key) => context.byKey.get(key)).filter((id): id is string => !!id))];
   if (matched.length > 1) return { action: "conflict", error: "matches_several_records" };
-  if (matched.length === 0) return { action: "create", companyId, warning: warning ?? (context.names.has(value.normalizedName) ? "possible_duplicate_name" : undefined) };
+  if (matched.length === 0) return { action: "create", companyId, warning: warning ?? (context.names.has(searchFold(value.normalizedName)) ? "possible_duplicate_name" : undefined) };
   const recordId = matched[0], record = context.records.get(recordId);
   if (onMatch === "skip" || !record) return { action: "skip", recordId, companyId, warning };
   const identifiers = (["email", "phone", "social"] as const).filter((kind) => value[kind] && !record.kinds.has(kind));
   const fill: CrmImportApplied = {
-    ...(value.notes && !record.notes ? { notes: true } : {}), ...(identifiers.length ? { identifiers } : {}),
+    ...(value.notes && !record.notes ? { notes: true } : {}), ...(value.kinds.length && !record.labelled ? { kinds: true } : {}), ...(identifiers.length ? { identifiers } : {}),
     ...(companyId && !record.companies.has(companyId) ? { companyId, linked: true } : {}),
   };
   return Object.keys(fill).length ? { action: "update", recordId, companyId, warning, fill } : { action: "skip", recordId, companyId, warning };
@@ -186,13 +196,13 @@ async function companyContext(tx: Transaction, tenantId: string, parsed: ReturnT
   const byDomain = new Map((domains.length ? await tx.select({ id: companies.id, domain: companies.domain, description: companies.description }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(companies.domain, domains))) : [])
     .map((row) => [row.domain!, { id: row.id, description: row.description }]));
   const names = [...new Set(parsed.flatMap((row) => (row.ok && row.value.normalizedName.length >= DUPLICATE_MIN_LENGTH ? [row.value.normalizedName] : [])))];
-  const nameRows = names.length ? await tx.selectDistinct({ name: companies.normalizedName }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(companies.normalizedName, names))) : [];
+  const nameRows = names.length ? await tx.selectDistinct({ name: sql<string>`public.search_fold(${companies.normalizedName})` }).from(companies).where(and(eq(companies.tenantId, tenantId), inArray(sql`public.search_fold(${companies.normalizedName})`, names.map(searchFold)))) : [];
   return { byDomain, names: new Set(nameRows.map((row) => row.name)) };
 }
 function decideCompany(row: ReturnType<typeof parseCompanyRow>, context: CompanyContext, onMatch: "skip" | "fill"): Decision {
   if (!row.ok) return { action: "error", error: row.error };
   const existing = row.value.domain ? context.byDomain.get(row.value.domain) : undefined;
-  if (!existing) return { action: "create", warning: context.names.has(row.value.normalizedName) ? "possible_duplicate_name" : undefined };
+  if (!existing) return { action: "create", warning: context.names.has(searchFold(row.value.normalizedName)) ? "possible_duplicate_name" : undefined };
   if (onMatch === "fill" && row.value.description && !existing.description) return { action: "update", recordId: existing.id, fill: { description: true } };
   return { action: "skip", recordId: existing.id };
 }

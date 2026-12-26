@@ -3,6 +3,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import {
   auditLogs, bioMessages, bioPages, catalogItems, communities, files, givingStatementRows, jobs, officeBrowserSettings,
   workspaceInvitations,
+  ministryFirstSteps, planWishes,
 } from "@/db/schema";
 import type { Permission } from "@/lib/permissions";
 import { areaCases, managers, permit, readers, type MatrixCase, type MatrixFixture } from "./cases";
@@ -17,7 +18,7 @@ type Records = Awaited<ReturnType<typeof seedWorkspaceMisc>>;
 const ids = () => ({
   campaignId: randomUUID(), linkId: randomUUID(), draftId: randomUUID(), fileId: randomUUID(), itemId: randomUUID(), communityId: randomUUID(),
   docId: randomUUID(), pageId: randomUUID(), userId: "matrix-nobody", caseId: randomUUID(), fundraisingId: randomUUID(), invitationId: randomUUID(),
-  jobId: randomUUID(), messageId: randomUUID(), requestId: randomUUID(), conversationId: randomUUID(), runId: randomUUID(), referralId: randomUUID(),
+  id: randomUUID(), jobId: randomUUID(), messageId: randomUUID(), requestId: randomUUID(), conversationId: randomUUID(), runId: randomUUID(), referralId: randomUUID(),
 });
 type Access = ReturnType<typeof permit> | { staff: readonly ("owner" | "admin")[]; grants?: readonly ["communities"]; denied: 403 | 404 }
   | { staff: typeof readers; grants: readonly ["office" | "catalog", "manage"]; denied: 404 };
@@ -42,6 +43,9 @@ export const workspaceMiscCases = areaCases<Records>("", [
   row("/campaigns/drafts/[draftId]/cover/uploads/[fileId]/confirm", "POST", p("campaigns:write", 403), 404),
   // Catalog and community pictures and shelves.
   row("/catalog/[itemId]/cover", "GET", p("catalog:manage", 403), 404),
+  row("/catalog/[itemId]/look-inside", "GET", p("catalog:manage", 403), 404),
+  row("/catalog/[itemId]/look-inside", "POST", p("catalog:manage", 404), 404, { fileId: "11111111-1111-4111-8111-111111111111" }),
+  row("/catalog/[itemId]/next", "GET", p("catalog:manage", 403), 404),
   row("/communities/[communityId]/catalog", "PUT", p("catalog:manage", 404), 400, {}, [catalogItems, communities]),
   row("/communities/[communityId]/picture", "GET", p("communities:read", 403), 404),
   row("/communities/[communityId]/picture/cover", "GET", p("communities:read", 403), 404),
@@ -52,6 +56,8 @@ export const workspaceMiscCases = areaCases<Records>("", [
   // Connect privacy records and Discover listings.
   row("/connect/contact-decrypt-audit", "GET", p("connect:privacy", 404), 200),
   row("/connect/links", "GET", p("campaigns:read", 403), 200),
+  // Data and security's CSV files: each kind asks for its own screen's permission; the events file stands for the route here.
+  { ...row("/exports/[kind]", "GET", p("communities:manage", 403), 200), prepare: () => ({ params: { kind: "events" }, body: undefined }) } as MatrixCase<Records>,
   row("/connect/responses", "GET", p("connect:privacy", 403), 200),
   row("/discover/listings", "GET", p("catalog:manage", 404), 200),
   // Docs attachments and page shares, read through the doc's own visibility.
@@ -67,6 +73,26 @@ export const workspaceMiscCases = areaCases<Records>("", [
   { ...row("/files", "GET", { staff: readers, grants: ["catalog", "manage"], denied: 404 } as Access, 200),
     scenario: "the catalog picker list", prepare: () => ({ params: ids(), query: new URLSearchParams({ for: "catalog" }) }),
     deniedFor: (actor) => actor.label === "non-member" || actor.label === "other ministry" ? 403 : undefined },
+  // "First steps" on the ministry's Home: owners and admins only, to read whether it is hidden and to hide it.
+  row("/first-steps", "GET", { staff: managers, denied: 403 }, 200),
+  row("/first-steps", "PUT", { staff: managers, denied: 403 }, 200, { hidden: true }, [ministryFirstSteps]),
+  // Book a meeting: every member has their own settings and bookings (row security keeps them to their own); handing one on is for owners and admins.
+  row("/booking", "GET", p("workspace:read", 403), 200),
+  row("/booking/me", "PUT", p("workspace:read", 403), 400),
+  row("/booking/days-off", "POST", p("workspace:read", 403), 400),
+  row("/booking/days-off/[id]", "DELETE", p("workspace:read", 403), 404),
+  row("/booking/kinds", "POST", p("workspace:read", 403), 400),
+  row("/booking/kinds/[id]", "PATCH", p("workspace:read", 403), 400),
+  row("/booking/kinds/[id]", "DELETE", p("workspace:read", 403), 404),
+  row("/booking/bookings", "GET", p("workspace:read", 403), 200),
+  row("/booking/bookings/[id]", "GET", p("workspace:read", 403), 404),
+  row("/booking/bookings/[id]/slots", "GET", p("workspace:read", 403), 400),
+  row("/booking/bookings/[id]/move", "POST", p("workspace:read", 403), 400),
+  row("/booking/bookings/[id]/cancel", "POST", p("workspace:read", 403), 404),
+  row("/booking/bookings/[id]/host", "POST", { staff: managers, denied: 403 }, 404),
+  // "Tell me when it opens": the ministry's owner only.
+  row("/plan-wish", "GET", p("plan:manage", 403), 200),
+  row("/plan-wish", "PUT", p("plan:manage", 403), 200, { plan: "starter", interval: "year" }, [planWishes]),
   // Follow-up cases.
   row("/followup-cases", "GET", p("followup:work", 403), 200),
   row("/followup-cases/[caseId]", "GET", p("followup:manage", 403), 404),
@@ -84,6 +110,7 @@ export const workspaceMiscCases = areaCases<Records>("", [
   // Link in bio.
   row("/link-in-bio", "GET", p("bio:manage", 403), 200),
   row("/link-in-bio/choices", "GET", p("bio:manage", 403), 200),
+  row("/link-in-bio/articles", "GET", p("bio:manage", 403), 200),
   row("/link-in-bio/handle", "GET", p("bio:manage", 403), 200),
   row("/link-in-bio/messages", "GET", p("bio:manage", 403), 200),
   row("/link-in-bio/messages/[messageId]", "DELETE", p("bio:manage", 403), 404, undefined, [bioMessages, bioPages]),

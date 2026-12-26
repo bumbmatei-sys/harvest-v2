@@ -1,7 +1,9 @@
 /** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useNarrow } from "@/components/phone-nav/narrow";
+import type { ContactKind } from "@/lib/contact-kinds";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowDownUp, ArrowUp, Check, Search, Star, X } from "lucide-react";
 import { valuelessOperands, type Filter, type ObjectType, type SourceRule } from "@/lib/crm-fields";
 import { Badge } from "@/components/ui/badge";
@@ -16,24 +18,34 @@ import { ListTabs, PeopleChips, ViewChips, ViewMenu, type ViewSummary } from "./
 import { isChipFilter, peopleChips, type PeopleTag } from "@/lib/people-chips";
 import { PhoneSheetClose, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-import { usePhoneList } from "@/hooks/use-phone-list";
 
-export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags, phoneCount }: {
+export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags, peopleKinds, followUps, phoneCount }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
-  /** The People list (founder, 4 Dec 2026): the phone chip row shows All, these tags and Starred instead of the saved views. */ peopleTags?: readonly PeopleTag[];
+  /** The People list (founder, 4 Dec 2026): the phone chip row shows All, these tags and Starred instead of the saved views. */ peopleTags?: readonly PeopleTag[]; /** The kinds somebody has: each gets a chip. */ peopleKinds?: readonly ContactKind[]; /** R4: the People chips include Follow-ups (members who work follow-ups). */ followUps?: boolean;
   columns: { key: string; label: string }[]; visibleColumns: string[]; related: Record<string, string>;
   views: ViewSummary[]; currentView: ViewSummary; modified: boolean; writable: boolean; searchLabel: string; searchPlaceholder: string; /** A short placeholder for the phone list (founder, 3 Dec 2026). */ phoneSearchPlaceholder?: string;
   /** The phone count line ("40 people"), shown at the end of the chip row (People list, 17 Dec 2026). */ phoneCount?: React.ReactNode;
 }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
-  const phoneList = usePhoneList();
-  const [query, setQuery] = useState(state.q), [seen, setSeen] = useState(state.q);
+  const narrow = useNarrow();
+  const [query, setQuery] = useState(state.q), [seen, setSeen] = useState(state.q), [sent, setSent] = useState(state.q);
   // Phones (below md): the search starts as an icon in the toolbar row and opens as a full-width field on the line below (it never squeezes).
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchShown = searchOpen || query !== "";
-  if (state.q !== seen) { setSeen(state.q); setQuery(state.q); }
+  // An address that answers what was typed a moment ago must not take back what has been typed since.
+  if (state.q !== seen) { setSeen(state.q); if (state.q !== sent) { setQuery(state.q); setSent(state.q); } }
+  // On a phone the list follows the typing, as the other phone lists do; on a computer Enter searches.
+  const search = (value: string, replace?: boolean) => { setSent(value); navigate({ q: value }, { replace }); };
+  useEffect(() => {
+    const value = query.trim();
+    if (!narrow || value === sent) return;
+    const timer = window.setTimeout(() => search(value, true), 300);
+    return () => window.clearTimeout(timer);
+    // `search` is made anew each time; only the typed words start the wait.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, narrow, sent]);
   const [filterOpen, setFilterOpen] = useState(false), [editing, setEditing] = useState<FilterTarget>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   function chipText(filter: Filter, draftNames: Record<string, string> = {}) {
@@ -74,20 +86,20 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
     {leading ? <div className="flex flex-wrap items-center gap-2"><ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} /><div className="ml-auto flex flex-wrap items-center gap-2">{leading}</div></div> : null}
     <div {...phoneListFlat} className="flex flex-wrap items-center gap-1 lg:gap-2">
       {/* Desktop (17 Dec 2026): the saved lists as tabs, then the list menu that saves, updates and deletes them. */}
-      {!leading && <ListTabs views={views} current={currentView} modified={modified} peopleTags={peopleTags} />}
+      {!leading && <ListTabs views={views} current={currentView} modified={modified} peopleTags={peopleTags} peopleKinds={peopleKinds} />}
       {!leading && <ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} />}
       {/* Phone list: the search on top, then the views (or the People chips) and the filter button; sort sits in the More menu. */}
-      {!leading && <div {...phoneListSlot("chips")} className="hidden min-w-0 flex-1 phone-list:flex">{peopleTags ? <PeopleChips tags={peopleTags} className="mx-0 min-w-0 flex-1 px-0" />
+      {!leading && <div {...phoneListSlot("chips")} className="hidden min-w-0 flex-1 phone-list:flex">{peopleTags ? <PeopleChips tags={peopleTags} kinds={peopleKinds} followUps={followUps} className="mx-0 min-w-0 flex-1 px-0" />
         : <ViewChips views={views} current={currentView} className="mx-0 min-w-0 flex-1 px-0" />}</div>}
       <div {...phoneListFlat} className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
       {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-md:ms-auto md:hidden phone-list:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}
-      <form role="search" {...phoneListSlot("lead")} className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden", "phone-list:order-first phone-list:block phone-list:basis-full")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
+      <form role="search" {...phoneListSlot("lead")} className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden", "phone-list:order-first phone-list:block phone-list:basis-full")} onSubmit={(event) => { event.preventDefault(); search(query.trim()); }}>
         {/* The label is the 44px tap area on phones; the field itself draws at 32px (36px from lg). */}
         <label className="flex h-11 items-center lg:h-auto">
         <InputGroup className="h-8 border-transparent lg:h-9 bg-muted phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={phoneList && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs lg:text-sm phone-list:h-11" />
-          {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
+          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={narrow && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs lg:text-sm phone-list:h-11" />
+          {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); search(""); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
         </label>
       </form>
@@ -122,7 +134,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
           onClick={() => navigate(source ? { sources: state.sources.filter((_, item) => item !== chip.index) } : { filters: state.filters.filter((_, item) => item !== chip.index) })}><X aria-hidden="true" /></Button>
       </Badge></li>; })}
       {chips.length > 3 && <li><Button variant="ghost" size="responsive" onClick={() => { setEditing(null); setFilterOpen(true); }}>{t("moreFilters", { count: chips.length - 3 })}</Button></li>}
-      <li><Button variant="ghost" size="responsive" className="text-xs text-muted-foreground" onClick={() => navigate({ filters: [], sources: [], q: "" })}>{t("clearFilters")}</Button></li>
+      <li><Button variant="ghost" size="responsive" className="text-xs text-muted-foreground" onClick={() => { setQuery(""); setSent(""); navigate({ filters: [], sources: [], q: "" }); }}>{t("clearFilters")}</Button></li>
     </ul>}
   </div>;
 }

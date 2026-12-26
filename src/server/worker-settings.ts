@@ -2,11 +2,12 @@ import { readWorkerSiteAddresses, type SiteAddressEnvironment } from "../lib/sit
 import { sharedScope } from "../lib/shared-scope";
 import { runtimeConnectionString } from "../db/request";
 import type { FileBucket } from "./storage/r2";
+import type { MapTileBucket } from "../worker/map-tiles";
 import { hasQaSignInBindings, type QaSignInBindings } from "./qa-sign-in-gate";
 import { qaPreviewTokenBinding } from "./qa-preview-gate";
 import { crmKeyNames, type CrmKeyEnvironment } from "../lib/crm-key-names";
 import {
-  parseEmailAllowlist, parseSender, readEmailProvider, syntheticTestAddress,
+  parseEmailAllowlist, parseSender, replyAddress, readEmailProvider, syntheticTestAddress,
   type MailConfig, type SendEmailBinding, type StagingRealSignInMail,
 } from "./email-provider";
 
@@ -17,8 +18,13 @@ export interface WorkerBindings extends QaSignInBindings, SiteAddressEnvironment
   FILE_GRANT_SECRET?: string;
   CONTACT_KEK_V1?: string;
   CONTACT_KEK_V2?: string;
+  /** Harvest staff second check (platform/staff-crypto.ts). Without it the check cannot be set up or passed. */
+  HARVEST_STAFF_CHECK_KEY_V1?: string;
+  HARVEST_STAFF_CHECK_KEY_V2?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
+  /** Where replies go; unset means the sender. */
+  EMAIL_REPLY_TO?: string;
   /** "resend" (default when unset) or "cloudflare"; docs/runbooks/email-sending.md. */
   EMAIL_PROVIDER?: string;
   /** Cloudflare Email Service `send_email` binding; used only when EMAIL_PROVIDER is "cloudflare". */
@@ -30,6 +36,8 @@ export interface WorkerBindings extends QaSignInBindings, SiteAddressEnvironment
   APP_DATABASE_NAME?: string;
   APP_HYPERDRIVE?: { connectionString: string };
   FILES?: FileBucket;
+  /** The street map's tile file (src/worker/map-tiles.ts). Optional: without it the address answers 404. */
+  MAP_TILES?: MapTileBucket;
   HARVEST_COMMUNITIES?: string;
   HARVEST_EVENT_CHECKINS?: string;
   FILES_REQUIRE_SCAN_PRIVATE?: string;
@@ -58,6 +66,7 @@ export function readWorkerSettings(env: WorkerBindings) {
     if (provider === "cloudflare" && typeof env.SEND_EMAIL?.send !== "function") throw invalid();
     mail = provider === "cloudflare" ? { provider, binding: env.SEND_EMAIL!, from: EMAIL_FROM }
       : { provider, apiKey: RESEND_API_KEY, from: EMAIL_FROM };
+    mail.replyTo = replyAddress(env.EMAIL_REPLY_TO);
   } catch { throw invalid(); }
 
   // Staging only (founder approval, 12 Dec 2026): real sign-in codes for the allowlisted addresses. Ignored on every
@@ -69,7 +78,7 @@ export function readWorkerSettings(env: WorkerBindings) {
       const from = env.STAGING_REAL_EMAIL_FROM ?? "";
       if (!allowlist.length || allowlist.some(syntheticTestAddress) || /\.(?:invalid|test|example|localhost)$/i.test(parseSender(from).email) ||
           typeof env.SEND_EMAIL?.send !== "function") throw invalid();
-      stagingRealSignInMail = { allowlist, mail: { provider: "cloudflare", binding: env.SEND_EMAIL, from } };
+      stagingRealSignInMail = { allowlist, mail: { provider: "cloudflare", binding: env.SEND_EMAIL, from, replyTo: mail.replyTo } };
     } catch { throw invalid(); }
   }
 
@@ -88,6 +97,7 @@ export function readWorkerSettings(env: WorkerBindings) {
     stage, addresses, origin: addresses.app, qaPreviewToken, authSecret: BETTER_AUTH_SECRET, grantSecret: FILE_GRANT_SECRET,
     hyperdrive: APP_HYPERDRIVE, databaseName: env.APP_DATABASE_NAME, bucket: FILES, mail, stagingRealSignInMail,
     contactKeys: stage === "production" ? {} : { CONTACT_KEK_V1: env.CONTACT_KEK_V1, CONTACT_KEK_V2: env.CONTACT_KEK_V2 },
+    staffCheckKeys: { HARVEST_STAFF_CHECK_KEY_V1: env.HARVEST_STAFF_CHECK_KEY_V1, HARVEST_STAFF_CHECK_KEY_V2: env.HARVEST_STAFF_CHECK_KEY_V2 },
     // Hard-off in production until the Gate 5 activation (security review, recovery rehearsal) is approved.
     crmContactKeys: (stage === "production" ? {} : Object.fromEntries(crmKeyNames.map((name) => [name, env[name]]))) as CrmKeyEnvironment,
     features: { HARVEST_ENV: stage, NODE_ENV: stage === "production" ? "production" : "development", HARVEST_COMMUNITIES: env.HARVEST_COMMUNITIES,

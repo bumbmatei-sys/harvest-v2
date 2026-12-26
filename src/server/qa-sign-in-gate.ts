@@ -10,6 +10,7 @@ export function qaSignInMode(env: Env): "preview" | "local" | null {
   if (env.HARVEST_QA_SIGN_IN === "preview" && isQaPreviewEnvironment(env) &&
     qaDatabaseAllowed(env.DATABASE_URL, "preview")) return "preview";
   if (env.HARVEST_QA_SIGN_IN === "local" && env.NODE_ENV !== "production" && env.VERCEL_ENV === undefined &&
+    env.VERCEL_TARGET_ENV === undefined && env.HARVEST_ENV !== "production" &&
     qaDatabaseAllowed(env.DATABASE_URL, "local")) return "local";
   return null;
 }

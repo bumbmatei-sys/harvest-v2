@@ -59,14 +59,19 @@ it("skips creating community notices for an opted-out recipient", async () => {
   await f.admin.query("insert into community_memberships(tenant_id,community_id,user_id,status) values($1,$2,$3,'active')", [a, id, member]);
   await f.admin.query("insert into entitlements(tenant_id,user_id,resource_type,resource_id,source) values($1,$2,'community',$3,'admin_grant')", [a, member, id]);
   await updateNotificationAreaPreferences(f.db, member, a, { communities: false });
-  await withTenant(f.db, owner, a, "workspace:read", (tx) =>
-    notifyApplicant(tx, a, id, member, owner, randomUUID(), "approved"));
+  await f.admin.query(`insert into community_notifications(tenant_id,community_id,recipient_id,kind,target_type,target_id,actor_id)
+    values($1,$2,$3,'reply','post',$4,$5)`, [a, id, member, randomUUID(), owner]);
   expect(await listNotifications(f.db, member, slug)).toEqual({ items: [], unread: 0 });
   expect((await f.admin.query("select in_app from community_notifications where community_id=$1", [id])).rows)
     .toEqual([]);
   await f.workerPool.query("select public.community_email_enqueue(200)");
   expect((await f.admin.query("select count(*)::int n from community_email_deliveries where community_id=$1 and recipient_id=$2", [id, member])).rows)
     .toEqual([{ n: 0 }]);
+  // The answer to their own request to join is always told, whatever the switch says.
+  await withTenant(f.db, owner, a, "workspace:read", (tx) =>
+    notifyApplicant(tx, a, id, member, owner, randomUUID(), "approved"));
+  expect((await f.admin.query("select kind from community_notifications where community_id=$1", [id])).rows)
+    .toEqual([{ kind: "application" }]);
 
   const other = await createCommunity(f.db, owner, b, { slug: "synthetic-area-other", name: "Synthetic other club" });
   await f.admin.query("update communities set status='published' where id=$1", [other.id]);
@@ -76,7 +81,8 @@ it("skips creating community notices for an opted-out recipient", async () => {
   expect((await f.admin.query("select count(*)::int n from community_email_deliveries where community_id=$1 and recipient_id=$2",
     [other.id, member])).rows).toEqual([{ n: 1 }]);
   await updateNotificationAreaPreferences(f.db, member, a, { communities: true });
-  expect(await listNotifications(f.db, member, slug)).toEqual({ items: [], unread: 0 });
+  // Switching the area back on brings nothing back: only the answer that was told is there.
+  expect((await listNotifications(f.db, member, slug)).items.map((item) => item.kind)).toEqual(["application"]);
 });
 
 it("keeps the producer lookup private and lets account erasure remove the person's switches", async () => {

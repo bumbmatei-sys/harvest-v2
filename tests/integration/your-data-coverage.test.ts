@@ -8,11 +8,47 @@ afterAll(async () => { await fixture?.close(); });
 // These columns are covered by the subject's export, the Connect subject-rights
 // capability. The catalog also catches SQL-only tables.
 const exported = {
+    // Book a meeting (0410): the meetings a person booked, and a member's own settings, meetings and days off.
+    booking_days_off: "user_id",
+    booking_kinds: "host_user_id",
+    booking_members: "user_id",
+    bookings: "user_id",
+    blog_album_photos: "added_by",
+    blog_hearts: "user_id", blog_team_photos: "user_id",
     blog_posts: "created_by",
+    // The project links the account made (0295).
+    campaign_links: "created_by",
+    // Project reports the account started or finished (0331).
+    campaign_reports: "created_by finished_by",
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
     personal_notes: "user_id",
+    personal_bible_saved: "user_id",
+    personal_pins: "user_id",
+    legal_acceptances: "user_id",
+    // Help: the reports, their messages and "me too" go into the download; a staff answer's author is detached.
+    help_reports: "user_id",
+    help_issue_votes: "user_id",
+    help_messages: "author_id",
+    personal_reading_plans: "user_id",
+    personal_saved_plans: "user_id",
+    // The unfinished ministry questions of the account (deleted with it) and the "Tell me when it opens" it asked for (detached).
+    onboarding_resume: "user_id",
+    plan_wishes: "created_by",
+    minister_profiles: "user_id",
+    workspace_authors: "user_id",
+    public_addresses: "user_id",
+    minister_reports: "reporter_id",
+    inquiries: "sender_id",
+    inquiry_blocks: "blocker_user_id blocked_user_id",
+    personal_reminders: "user_id",
     note_folders: "user_id",
+    personal_prayers: "user_id",
+    church_follows: "user_id",
+    community_post_saves: "user_id",
+    activity_reads: "user_id",
+    church_listing_reports: "reporter_id",
+    home_churches: "user_id",
     catalog_progress: "user_id",
     catalog_reviews: "user_id",
     community_applications: "user_id",
@@ -34,6 +70,13 @@ const exported = {
     office_bookmarks: "user_id",
     office_browser_settings: "user_id",
     home_layouts: "user_id",
+    home_pins: "user_id",
+    event_notices: "recipient_user_id",
+    notification_mutes: "user_id",
+    // What ministries asked the person from a follow-up, and their answers (0352).
+    followup_offers: "user_id",
+    services: "created_by",
+    service_orders: "created_by",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
     community_support_threads: "assigned_to member_id",
@@ -51,16 +94,26 @@ const exported = {
     volunteer_assignments: "user_id",
     volunteer_availability: "user_id",
     volunteer_requests: "replacement_user_id user_id",
-    volunteers: "user_id",
+    // An invited person's records name their account; the invitations they accepted or are waiting on are in the download (0294).
+    volunteers: "account_id user_id",
+    volunteer_invitations: "accepted_by",
+    volunteer_invite_blocks: "account_id",
     workspace_members: "user_id",
     workspace_ownership_offers: "from_user_id to_user_id",
 };
 
 const reviewedNotExported = {
+  // Help's in-app notices say only that there is an answer or a new state; they leave with their report.
+    help_notices: "user_id",
   // Authentication, access controls and internal accountability records.
     account_deletions: "user_id",
+    // Which member is met (0410): the row is the visitor's booking; the member sees their meetings in the app.
+    bookings: "host_user_id",
     account_erase_grants: "user_id",
     account_export_requests: "user_id",
+    // Who sent an invitation is staff accountability.
+    volunteer_invitations: "created_by invited_member_id",
+    email_change_requests: "user_id",
     accounts: "user_id",
     ai_tool_approvals: "requested_by",
     audit_logs: "actor_id",
@@ -69,6 +122,17 @@ const reviewedNotExported = {
     platform_staff_audit: "actor_id",
     workspace_ownership_grants: "actor_id",
     platform_staff: "granted_by user_id",
+  // Harvest team security records, like sign-in accounts: the second check's methods and state, and who invited. Removed with the staff role.
+    platform_authenticators: "user_id",
+    platform_check_attempts: "user_id",
+    platform_invitations: "invited_by",
+    platform_passkeys: "user_id",
+    platform_recovery_codes: "user_id",
+    platform_second_checks: "user_id",
+    // A ministry's reading plan is the ministry's publishing record; the author reference is staff attribution.
+    reading_plans: "created_by",
+    // One-time keys of forms already saved: an id and a hash, no content, cleared after a day (done-twice).
+    request_repeats: "user_id",
     workspace_member_access: "granted_by user_id",
     // Replay receipts duplicate attendance data and are kept for idempotency.
     event_checkin_actions: "user_id",
@@ -76,6 +140,8 @@ const reviewedNotExported = {
     event_checkin_limits: "staff_id",
     // Staff attribution concerns another person's RSVP. The roster UUID is an internal routing identifier.
     event_rsvps: "checked_in_by checkin_user_id",
+  // Which team member asked a follow-up question: staff accountability, detached when that account is deleted.
+    followup_offers: "created_by",
   // Ministry social and advertising operations. Actor references record staff actions and grant no ownership of source records.
     ads_accounts: "created_by",
     ads_audience_uploads: "requested_by",
@@ -102,12 +168,15 @@ const reviewedNotExported = {
   // Ministry plan history. The actor is the owner who changed the plan (ministry admin audit, the same accountability record as the audit log). It is not
   // personal export data, and it grants no access to the owner's other records.
     ministry_plan_changes: "actor_id",
+  // Which team member shortlisted a minister for the ministry: a ministry record, detached (set to null) when the account is deleted.
+    minister_shortlists: "added_by",
   // Ministry publishing or collaboration records. Creator, editor and access references may identify staff or collaborators.
     bio_files: "uploader_id",
     bio_pages: "created_by",
     blog_posts: "scheduled_by updated_by",
     blog_settings: "created_by",
-    catalog_items: "created_by",
+    // author_user_id (0322) is which member an item shows; it means nothing without that person's own workspace_authors row, which is exported and deleted.
+    catalog_items: "author_user_id created_by",
     catalog_reviews: "hidden_by",
     doc_attachments: "attached_by",
     doc_comments: "assignee_id author_id resolved_by",
@@ -122,8 +191,14 @@ const reviewedNotExported = {
     doc_templates: "created_by updated_by",
     docs: "owner_id",
     files: "owner_id",
+    // Addresses that may sign up while sign-up is by invitation (0398): a staff list with the name of who added each, no account key.
+    signup_allowlist: "added_by",
+    // The virus check of a ministry's upload (0400): a check record; it keeps the account id and file name, as the file's own row does.
+    file_scans: "uploader_id",
   // Shared ministry records and operational actor references. Exporting the source row could disclose another person’s data.
     campaign_boards: "created_by",
+    // Who pressed delete on a ministry: the owner's act, kept until the ministry is erased.
+    ministry_closings: "closed_by",
     campaign_budget_lines: "created_by",
     campaign_checklist_items: "done_by",
     campaign_draft_assignments: "user_id",
@@ -151,6 +226,7 @@ const reviewedNotExported = {
     entitlements: "granted_by revoked_by",
     event_files: "uploader_id",
     community_picture_files: "uploader_id",
+    reading_plan_cover_files: "uploader_id",
     events: "created_by",
     form_versions: "created_by published_by",
     forms: "created_by",
@@ -163,6 +239,8 @@ const reviewedNotExported = {
     giving_methods: "created_by",
     // Operational bell state for ministry staff, erased with the recipient membership.
     giving_reminders: "recipient_user_id",
+    // The owner's Free plan notices (0404), deleted with the account.
+    ministry_intake_notices: "recipient_user_id",
     giving_reports: "resolved_by",
     giving_standing: "changed_by",
     privacy_notice_versions: "created_by",
@@ -239,6 +317,8 @@ const reviewedNotExported = {
     office_connect_attempts: "owner_user_id",
     office_connections: "owner_user_id",
     office_contact_references: "owner_user_id",
+    // Accounts still to be disconnected at the provider: internal and short-lived, holding only provider references.
+    office_releases: "owner_user_id",
     office_thread_markers: "owner_user_id",
 };
 
@@ -297,12 +377,28 @@ ORDER BY 1
 // Every current base table must have an explicit entry. Classifications refer
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
+  // Help: pictures belong to a report and leave with it; known issues and news are Harvest's own words.
+  "help_pictures",
+  "help_issues",
+  "help_news",
+  // Book a meeting (0410): what is to be sent for a booking and when; the addresses are read from the accounts at sending.
+  "booking_mails",
+    "ministry_first_steps",
+  // One month of the staff totals report (0374): counts already suppressed; no person or ministry.
+  "platform_first_week_months",
+  // The deletion record for restores (0305, policy pack section 4a). Its id columns have no foreign key and hold account ids for some kinds; it
+  // is used only to do a deletion again after a restore, never for reports, support or export, and leaves the database once exported.
+  "restore_journal",
+  // One row naming the current life of the database; no person.
+  "restore_epoch",
+  "public_address_holds",
   // Account, credentials and abuse-control metadata.
   "otp_cooldowns",
   "rate_limits",
   "verifications",
   // People, consent and ministry records.
   "ads_leads",
+  "campaign_report_money",
   "bio_messages",
   // The plan of a ministry: no person is named (the owner who last changed it is in ministry_plan_changes).
   "ministry_plans",
@@ -363,6 +459,8 @@ const tablesWithoutClassifiedUserColumns = [
   "social_auto_dm_jobs",
   "social_inbox_hours",
   "social_inbox_saved_replies",
+  // A removed ministry account still to be taken off the network: no person in it.
+  "social_releases",
   "social_webhook_events",
   "webhook_resource_states",
   // Licensed reference text and edition metadata have no account relationship.
@@ -381,6 +479,8 @@ const tablesWithoutClassifiedUserColumns = [
   "ads_results",
   "ads_rule_runs",
   "ads_webhook_events",
+  "automation_runs",
+  "automation_steps",
   "bio_clicks",
   "bio_gallery_cleanup_runs",
   "bio_page_views",
@@ -406,12 +506,17 @@ const tablesWithoutClassifiedUserColumns = [
   "church_referral_retention_status",
   "community_categories",
   "community_challenges",
+  "platform_challenges",
   "community_chat_purge_runs",
   "community_chat_state",
   "community_daily_counts",
   "community_email_feedback_grants",
   "community_event_links",
+  // Where a draft came from (record ids and a fingerprint); no person.
+  "linked_drafts",
   "event_public_pages",
+  // The rule of a repeating event (how often, until when); no person.
+  "event_series",
   "community_event_replays",
   "community_harvest_report_quotas",
   "community_live_donation_links",
@@ -447,6 +552,8 @@ const tablesWithoutClassifiedUserColumns = [
   "newsletter_templates",
   "retention_rule_runs",
   "retention_rule_status",
+  // The Free plan's one period per ministry (0404): dates and counts, no person.
+  "ministry_intake_grace",
   "roles",
   "social_analytics_accounts",
   "social_analytics_posts",
@@ -455,6 +562,7 @@ const tablesWithoutClassifiedUserColumns = [
   "social_inbox_item_labels",
   "social_inbox_labels",
   "social_post_media_grants",
+  "service_parts", "service_shared_parts",
   "volunteer_roles",
   "volunteer_roster_grants",
   "volunteer_slots",

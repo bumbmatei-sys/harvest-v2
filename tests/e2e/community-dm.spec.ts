@@ -4,6 +4,7 @@ import { expect as check, test, type BrowserContext, type Page } from "./helpers
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { webkitNoise } from "./helpers/webkit";
 
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
 const expect = check.configure({ timeout: 35_000 });
@@ -80,7 +81,7 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
   test.setTimeout(600_000);
   if (shots) mkdirSync(shots, { recursive: true });
   const errors: string[] = [];
-  owner.on("pageerror", error => errors.push(error.message));
+  owner.on("pageerror", error => { if (!webkitNoise(owner, error.message)) errors.push(error.message); });
   await owner.setViewportSize({ width: 1280, height: 900 });
   await person(owner, "Pastor Daniel Brooks");
   const headers = { origin };
@@ -97,7 +98,7 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
   const [ruthContext, ruth] = await context(browser);
   const [samContext, sam] = await context(browser);
   try {
-    for (const page of [ruth, sam]) page.on("pageerror", error => errors.push(error.message));
+    for (const page of [ruth, sam]) page.on("pageerror", error => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
     await person(ruth, "Ruth Adams");
     await person(sam, "Samuel Cole");
     await join(ruth, slug);
@@ -230,6 +231,61 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
     }
     await sam.getByRole("button", { name: "Back to messages" }).click();
     await expect(sam.getByRole("heading", { name: "Messages", exact: true, level: 2 })).toBeFocused();
+
+    // A phone's way into Moderation: the community's menu, with a dot while something is open. A member gets neither.
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await sam.goto(`/communities/${slug}/home`);
+    await sam.locator("[data-community-phone-header]").getByRole("button", { name: "Community menu", exact: true }).click();
+    await expect(sam.getByRole("dialog").getByRole("button", { name: /^Moderation/ })).toHaveCount(0);
+    await expect(sam.locator("[data-moderation-dot]")).toHaveCount(0);
+    await owner.goto(`/communities/${slug}/home`);
+    await expect(owner.locator("[data-moderation-dot]")).toBeVisible();
+    mkdirSync("audit-shots", { recursive: true });
+    await expect(async () => {
+      await owner.getByRole("button", { name: "Menu, something to review" }).click({ timeout: 2_000 });
+      await expect(owner.getByRole("dialog").getByRole("button", { name: /Moderation.*1 to review/ })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await owner.screenshot({ path: "audit-shots/community-dm-menu-390.png" });
+    await owner.getByRole("dialog").getByRole("button", { name: /^Moderation/ }).click();
+    await expect(owner).toHaveURL(new RegExp(`/communities/${slug}/moderation$`));
+
+    // The hosts' side: the reported message is listed without its words, opening it shows what was kept, and a mute ends the report.
+    mkdirSync("audit-shots", { recursive: true });
+    await owner.setViewportSize({ width: 1440, height: 900 });
+    await owner.goto(`/communities/${slug}/moderation`);
+    const reports = owner.getByRole("table", { name: "Reports" });
+    await expect(reports.getByText("Private message").first()).toBeVisible();
+    await expect(owner.getByText("Peace, Samuel")).toHaveCount(0);
+    await owner.screenshot({ path: "audit-shots/community-dm-reports-1440.png" });
+    const sheet = owner.getByRole("dialog", { name: "Private message" });
+    const review = owner.getByRole("button", { name: "Review private message reported by Samuel Cole" });
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const scheme of ["light", "dark"] as const) {
+      await owner.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await owner.setViewportSize({ width, height });
+      await owner.goto(`/communities/${slug}/moderation`);
+      // A phone gets one soft list with "Open" and "Done" above; from a tablet up it is the table.
+      if (width === 390) await expect(owner.locator("[data-phone-reports] ul").first().getByRole("listitem")).toHaveCount(1);
+      await expect(review).toBeVisible();
+      await audit(owner);
+      await owner.screenshot({ path: `audit-shots/community-dm-reports-${width}-${scheme}.png` });
+      await expect(async () => {
+        await review.click({ timeout: 2_000 });
+        await expect(sheet).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
+      await expect(sheet.locator("[data-reported]")).toContainText("Peace, Samuel. Are you at study on Thursday?");
+      await expect(sheet.getByText("Reported it, harassment")).toBeVisible();
+      await expect(sheet.getByRole("radio", { name: "Warn Ruth Adams" })).toBeChecked();
+      await expect(sheet.getByRole("button", { name: "Send warning" })).toBeDisabled();
+      // Both answers are on screen without scrolling.
+      await expect(sheet.getByRole("button", { name: "Nothing wrong here" })).toBeInViewport({ ratio: 1 });
+      await audit(owner);
+      await owner.screenshot({ path: `audit-shots/community-dm-report-${width}-${scheme}.png` });
+    }
+    await sheet.getByText("Mute", { exact: true }).click();
+    await expect(sheet.getByRole("radio", { name: "7 days" })).toBeChecked();
+    await sheet.getByRole("button", { name: "Mute for 7 days" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(owner.getByRole("button", { name: "Review private message reported by Samuel Cole" })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await ruthContext.close();

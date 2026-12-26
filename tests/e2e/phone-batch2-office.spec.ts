@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { pressHidden } from "./helpers/unified-nav";
+import { pressHidden, unifiedNavOn } from "./helpers/unified-nav";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -16,7 +16,7 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 const dir = process.env.B2_SHOTS ?? "audit-shots";
 const post = (page: Page, url: string, data: unknown) => page.request.post(url, { headers: { origin }, data, timeout: 120_000 });
 // A 2 x 2 PNG, enough for the file detail's picture preview.
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGNk+M/AwMDAxMDAwMDAAAAOAAEXu8jxAAAAAElFTkSuQmCC", "base64");
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGOUizrxn4GBgYGJAQoAIX4CQ8Tc1B8AAAAASUVORK5CYII=", "base64");
 
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
@@ -90,25 +90,49 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await page.setViewportSize({ width, height: 844 });
     const full = width === 390;
 
-    // Reports: the period button (a menu of the five periods), the scope badge and More with the CSV exports; the stat cards in pairs.
+    // Reports: on unified phone, flat summary rows, period chip row, and CSV exports in ••• sheet; legacy phone keeps period button, scope badge, More menu, and paired stat cards.
     await page.goto(`${root}/crm/reports`);
-    const bar = main.locator("[data-report-phone-bar]");
-    await expect(bar.getByRole("button", { name: "Reporting period: 30 days" })).toBeVisible();
-    await expect(main.getByRole("tablist", { name: "Reporting period" })).toBeHidden();
-    await expect(main.getByTestId("report-export-deals")).toBeHidden();
-    const cards = main.getByTestId("report-stat");
-    const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
-    expect(Math.abs(first.y - second.y)).toBeLessThan(1);
-    await checkScreen(page, "reports");
-    if (full) {
-      await bar.getByRole("button", { name: "More actions" }).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["Deals by outcome", "Open tasks now", "Contacts by first source", "Stage to stage"]);
-      await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
-      await page.keyboard.press("Escape");
-      await bar.getByRole("button", { name: "Reporting period: 30 days" }).click();
-      await page.getByRole("menuitemradio", { name: "7 days" }).click();
-      await expect(main.getByTestId("reports-page")).toHaveAttribute("data-period", "last7");
-      await expect(bar.getByRole("button", { name: "Reporting period: 7 days" })).toBeVisible();
+    if (unifiedNavOn) {
+      await main.locator('[data-report-row="overview"] button').click();
+      const unified = page.locator("[data-reports-unified]");
+      await expect(unified).toBeVisible();
+      const chips = unified.getByRole("navigation", { name: "Reporting period" });
+      await expect(chips.getByRole("button")).toHaveText(["7 days", "30 days", "90 days", "This month", "Last month"]);
+      await expect(main.getByRole("tablist", { name: "Reporting period" })).toBeHidden();
+      await expect(main.getByTestId("report-export-deals")).toBeHidden();
+      const cards = unified.getByTestId("report-stat");
+      const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+      expect(second.y).toBeGreaterThan(first.y);
+      await checkScreen(page, "reports");
+      if (full) {
+        await page.locator("[data-report-detail]").getByRole("button", { name: "More actions" }).click();
+        const dialog = page.getByRole("menu");
+        await expect(dialog.getByRole("menuitem")).toHaveText(["Journey cards by outcome", "Open tasks now", "People by first source", "Stage to stage"]);
+        await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
+        await page.keyboard.press("Escape");
+        await chips.getByRole("button", { name: "7 days" }).click();
+        await expect(unified).toHaveAttribute("data-period", "last7");
+        await expect(chips.getByRole("button", { name: "7 days" })).toHaveAttribute("aria-pressed", "true");
+      }
+    } else {
+      const bar = main.locator("[data-report-phone-bar]");
+      await expect(bar.getByRole("button", { name: "Reporting period: 30 days" })).toBeVisible();
+      await expect(main.getByRole("tablist", { name: "Reporting period" })).toBeHidden();
+      await expect(main.getByTestId("report-export-deals")).toBeHidden();
+      const cards = main.getByTestId("report-stat");
+      const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+      expect(Math.abs(first.y - second.y)).toBeLessThan(1);
+      await checkScreen(page, "reports");
+      if (full) {
+        await bar.getByRole("button", { name: "More actions" }).click();
+        await expect(page.getByRole("menuitem")).toHaveText(["Journey cards by outcome", "Open tasks now", "People by first source", "Stage to stage"]);
+        await checkScreen(page, "reports-more", { scope: "[role=menu]", axe: false });
+        await page.keyboard.press("Escape");
+        await bar.getByRole("button", { name: "Reporting period: 30 days" }).click();
+        await page.getByRole("menuitemradio", { name: "7 days" }).click();
+        await expect(main.getByTestId("reports-page")).toHaveAttribute("data-period", "last7");
+        await expect(bar.getByRole("button", { name: "Reporting period: 7 days" })).toBeVisible();
+      }
     }
 
     // Forms: the phone list header (search, More and +), All/Published/Draft pills, the count, then one card of rows with status and counts.
@@ -120,10 +144,14 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await expect(main.locator(`[data-form-row="${prayer}"]`)).toContainText("Published");
     await expect(main.locator(`[data-form-row="${prayer}"]`)).toContainText("0 responses");
     await checkScreen(page, "forms");
-    await main.getByRole("navigation", { name: "Show" }).getByRole("button", { name: "Draft" }).click();
+    if (unifiedNavOn) { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: "Filter: Draft" }).click(); }
+    else await main.getByRole("navigation", { name: "Show" }).getByRole("button", { name: "Draft" }).click();
     await expect(main.locator("[data-phone-count]")).toHaveText("1 form");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("Event registration");
+    // The list comes back as it was left: switch the filter off again, so the next width starts from the whole list.
+    await main.getByRole("navigation", { name: "Show" }).getByRole("button", { name: unifiedNavOn ? "Draft" : "All", exact: true }).click();
+    await expect(rows).toHaveCount(2);
 
     // New form: templates as compact cards, the shell's back button instead of the close button.
     await page.goto(`${root}/crm/forms/new`);
@@ -133,14 +161,52 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     // The form builder: no breadcrumb; More and the Publish pill in the top bar; the add-question menu in the bottom drawer.
     await page.goto(`${root}/crm/forms/${prayer}`);
     await expect(main.getByRole("navigation", { name: "Breadcrumb" })).toBeHidden();
-    await expect(page.locator("[data-phone-title]")).toHaveText("Form");
+    await expect(page.locator("[data-phone-title]")).toHaveText("");
     const formBar = page.locator("[data-form-phone-bar]");
     await expect(formBar.getByRole("button", { name: "More actions" })).toBeVisible();
     await expect(main.locator("[data-publish]")).toBeHidden();
+    // The founder's 13 Dec decisions: Saved, Undo and Redo in the top bar; the view pills; no response count or Draft label; the end screen in Settings.
+    await expect(formBar.locator("[data-phone-save-status]")).toHaveAttribute("data-phone-save-status", "saved");
+    for (const name of ["Undo", "Redo"]) await expect(formBar.getByRole("button", { name, exact: true })).toBeDisabled();
+    await expect(formBar.locator("[data-published-phone]")).toHaveText("Published");
+    const bar = (await formBar.boundingBox())!;
+    expect(bar.x, `top bar fits at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(bar.x + bar.width, `top bar fits at ${width}`).toBeLessThanOrEqual(width);
+    await expect(main.locator("[data-responses]")).toBeHidden();
+    await expect(main.locator("[data-publication-state]")).toBeHidden();
     await checkScreen(page, "form", { scope: "body" });
+    // The narrowest phone, live and then with unpublished changes (the last width: the edit stays unpublished): the whole top bar stays on screen.
+    if (!full) {
+      const fits = async (state: string) => {
+        const box = (await formBar.boundingBox())!;
+        expect(box.x + box.width, `${state} fits at 320`).toBeLessThanOrEqual(320);
+      };
+      await page.setViewportSize({ width: 320, height: 844 });
+      await fits("Published");
+      const description = main.getByRole("textbox", { name: "Form description" });
+      const before = await description.inputValue();
+      await description.fill(`${before} Updated.`);
+      await expect(formBar.locator("[data-publish-phone]")).toHaveText("Publish changes");
+      await fits("Publish changes");
+      await page.screenshot({ path: `${dir}/b2-form-320-changes.png` });
+      await description.fill(before);
+      await page.setViewportSize({ width, height: 844 });
+    }
+    const views = main.locator("[data-form-views]");
+    await views.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(main.locator('[data-settings-section="end"] input')).toBeVisible();
+    for (const name of ["Add", "Insert name"]) expect((await main.getByRole("button", { name, exact: true }).boundingBox())!.height, `${name} at ${width}`).toBeGreaterThanOrEqual(44);
+    await checkScreen(page, "form-settings", { scope: "body" });
+    await views.getByRole("button", { name: "Build", exact: true }).click();
+    // One row per question: handle, type, •••; no separate "Edit" word, the question itself opens it.
+    const card = main.locator("[data-question-list] > li").first();
+    await expect(card.getByText("Edit", { exact: true })).toHaveCount(0);
+    await card.getByRole("button", { name: /^Actions for/ }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Move up", "Move down", "Delete"]);
+    await page.keyboard.press("Escape");
     if (full) {
       await formBar.getByRole("button", { name: "More actions" }).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["Open form", "Copy link", "Unpublish"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["0 responses", "Add a task", "Open form", "Copy link", "Unpublish", "Pin to Home"]);
       await page.keyboard.press("Escape");
       await main.locator("[data-add-question]").click();
       const drawer = page.getByRole("dialog", { name: "Add question" });
@@ -167,18 +233,21 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await checkScreen(page, "import-new", { scope: "[role=dialog]" });
     await page.keyboard.press("Escape");
 
-    // One import: the status line kept, the compact "Step 1 of 4" stepper.
+    // One import: its own header, the rows checked, one docked Import button.
     await page.goto(`${root}/crm/imports/${imported}`);
-    await expect(main.locator('[data-slot="stepper-compact"]')).toContainText("Step 1 of 4");
-    await expect(main.getByText("Mapping", { exact: true })).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Import people" })).toHaveCount(1);
+    await expect(page.locator("[data-shell-header]")).toBeHidden();
+    await expect(page.locator("[data-screen-dock] button").filter({ visible: true })).toHaveText("Import 2 people");
     await checkScreen(page, "import");
 
     // Docs: the row menu in the bottom drawer, rename and move full screen, the page tools in the drawer frame.
     await page.goto(`${root}/docs`);
     await expect(page.locator('[data-hydrated="true"]')).toHaveCount(1);
-    await main.getByRole("button", { name: "Actions for Good Friday" }).click();
-    const menu = page.locator("[data-doc-row-menu]");
-    await expect(menu.getByRole("button")).toContainText(["Open", "Rename", "Duplicate", "Move to…", "Archive", "Move to trash"]);
+    const actions = main.getByRole("button", { name: "Actions for Good Friday" });
+    if (unifiedNavOn) await actions.press("Enter");
+    else await actions.click();
+    const menu = page.locator(unifiedNavOn ? "[data-row-options-sheet]" : "[data-doc-row-menu]");
+    await expect(menu.getByRole("button", { name: /^(Open|Rename|Duplicate|Move to…|Archive|Move to trash)$/ })).toContainText([...(unifiedNavOn ? [] : ["Open"]), "Rename", "Duplicate", "Move to…", "Archive", "Move to trash"]);
     await checkScreen(page, "docs-row-menu", { scope: "[role=dialog]" });
     await menu.getByRole("button", { name: "Rename" }).click();
     const rename = page.getByRole("dialog", { name: "Rename doc" });
@@ -195,12 +264,14 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await checkScreen(page, "doc-history", { scope: '[data-docs-panel-sheet="drawer"]' });
     await page.keyboard.press("Escape");
 
-    // Storage: the folder row scrolls sideways; the files as phone rows or a grid; a file opens full screen.
+    // Files: with the unified menu one flat list (folders first, no cards) with the list or grid choice behind •••; before it the folder row scrolls
+    // sideways and the list or grid switch sits above the rows. A file opens full screen either way.
     await page.goto(`${root}/files`);
-    const folders = main.getByTestId("folder-cards");
-    expect(await folders.evaluate((list) => getComputedStyle(list).overflowX)).toBe("auto");
     const recent = main.getByTestId("recent-files");
-    await expect(recent.locator("[data-phone-rows] li")).toHaveCount(2);
+    if (unifiedNavOn) await expect(main.getByTestId("folder-cards")).toHaveCount(0);
+    else expect(await main.getByTestId("folder-cards").evaluate((list) => getComputedStyle(list).overflowX)).toBe("auto");
+    const fileRows = recent.locator(unifiedNavOn ? '[data-file-row="file"]' : "[data-phone-rows] li");
+    await expect(fileRows).toHaveCount(2);
     await checkScreen(page, "files");
     await recent.getByRole("button", { name: "welcome.png" }).click();
     const detail = page.locator("[data-file-detail]");
@@ -209,10 +280,15 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await expect(detail.getByRole("button", { name: "Download welcome.png" })).toBeVisible();
     await checkScreen(page, "file-detail", { scope: "[data-file-detail]" });
     await detail.getByRole("button", { name: "Back" }).click();
-    await recent.getByRole("button", { name: "Grid view" }).click();
-    await expect(recent.locator("[data-phone-grid] li")).toHaveCount(2);
+    const chooseView = async (name: "Grid view" | "List view") => {
+      if (!unifiedNavOn) return recent.getByRole("button", { name }).click();
+      await main.locator("[data-phone-more]").click();
+      await page.getByRole("dialog").getByRole("button", { name }).click();
+    };
+    await chooseView("Grid view");
+    await expect(recent.locator("[data-phone-grid] li")).toHaveCount(unifiedNavOn ? 2 + await recent.locator('[data-file-tile="folder"]').count() : 2);
     await checkScreen(page, "files-grid");
-    await recent.getByRole("button", { name: "List view" }).click();
+    await chooseView("List view");
     await pressHidden(page.locator("[data-list-add], [data-testid=upload-open-phone], [data-testid=upload-open]").first());
     const upload = page.getByRole("dialog", { name: "Upload a file" });
     expect((await upload.boundingBox())!.width).toBeGreaterThanOrEqual(width - 1);

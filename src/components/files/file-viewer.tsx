@@ -40,7 +40,7 @@ export function FileView({ file, load }: { file: ViewerFile; load: () => Promise
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file.name, file.mime, attempt]);
 
-  if (!loaded) return <div className="space-y-3 p-4" aria-busy="true" aria-label={t("loading")} data-file-view="loading"><Skeleton className="h-6 w-2/3" /><Skeleton className="aspect-[3/4] w-full max-w-xl" /></div>;
+  if (!loaded) return <div className="space-y-3 p-4" role="status" aria-busy="true" aria-label={t("loading")} data-file-view="loading"><Skeleton className="h-6 w-2/3" /><Skeleton className="aspect-[3/4] w-full max-w-xl" /></div>;
   if (loaded.kind === "failed") return <div className="p-4" data-file-view="failed"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("failed")}
     <Button type="button" variant="outline" className="min-h-11 lg:min-h-8" onClick={() => { setLoaded(null); setAttempt(attempt + 1); }}>{t("retry")}</Button></AlertDescription></Alert></div>;
   if (loaded.kind === "pdf") return <PdfPages data={loaded.blob} name={file.name} />;
@@ -58,17 +58,18 @@ export function FileView({ file, load }: { file: ViewerFile; load: () => Promise
 
 /**
  * A course or product file opened inside Harvest (Harvest Mobile FA-9, founder decision 12 Dec 2026): full screen on phones with the round back
- * button, the same viewer in a wide side sheet on desktop. PDFs are drawn page by page, images open full screen with zoom, audio and video play in the
+ * button, the same viewer in a large centred dialog on desktop. PDFs are drawn page by page, images open full screen with zoom, audio and video play in the
  * in-app player, text shows as text, and anything else shows a card saying it opens in Harvest only. There is no download button anywhere in it.
  */
-export function FileViewer({ open, onOpenChange, file, load }: { open: boolean; onOpenChange: (open: boolean) => void; file: ViewerFile; load: () => Promise<Blob | null> }) {
+export function FileViewer({ open, onOpenChange, file, load, action }: { open: boolean; onOpenChange: (open: boolean) => void; file: ViewerFile; load: () => Promise<Blob | null>; /** One control on the right of the top bar. */ action?: React.ReactNode }) {
   const t = useTranslations("FileViewer");
   return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 overflow-y-auto pt-0 sm:max-w-3xl" data-file-viewer={viewerKind(file)}
+    {/* Phones: the whole screen. From 1024px: a large dialog in the middle, nearly the full height (founder, 25 Dec 2026), not a side panel. */}
+    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 overflow-hidden pt-0 sm:max-w-3xl lg:inset-0 lg:m-auto lg:h-[92dvh] lg:w-[calc(100vw-4rem)] lg:max-w-4xl lg:rounded-2xl lg:border lg:shadow-lg lg:data-[state=closed]:slide-out-to-right-0 lg:data-[state=open]:slide-in-from-right-0 lg:data-[state=closed]:fade-out-0 lg:data-[state=open]:fade-in-0" data-file-viewer={viewerKind(file)}
       onContextMenu={(event) => event.preventDefault()}>
       <SheetTitle className="sr-only">{file.name}</SheetTitle>
-      <PhoneDetailHeader title={file.name} backLabel={t("back")} onBack={() => onOpenChange(false)} testId="file-viewer-header" />
-      {open && <FileView file={file} load={load} />}
+      <div className="phone-header-curve relative z-10"><PhoneDetailHeader strong title={file.name} backLabel={t("back")} onBack={() => onOpenChange(false)} action={action} testId="file-viewer-header" /></div>
+      {open && <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><FileView file={file} load={load} /></div>}
     </SheetContent>
   </Sheet>;
 }

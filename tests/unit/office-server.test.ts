@@ -28,6 +28,8 @@ describe("Office activation boundary", () => {
     const deps = officeRouteDeps();
     expect(deps?.provider.id).toBe("fake");
     expect(deps?.testDelivery).toBeUndefined();
+    // The demo outbox is for `next dev` alone: not under tests, not on any production build, staging included.
+    expect(deps?.demoOutbox).toBeUndefined();
     vi.stubEnv("VERCEL_ENV", "production");
     expect(officeRouteDeps()).toBeNull();
   });
@@ -92,6 +94,27 @@ describe("Office provider contract", () => {
     for (const [, init] of transport.mock.calls) expect(new Headers(init.headers).get("Authorization")).toBe(`Bearer ${credential.secret}`);
     expect(await adapter.finishConnect(credential, attempt)).toEqual({ state: "failed" });
     expect(await adapter.finishConnect(credential, attempt)).toEqual({ state: "connected", accountRef: mail.ref, health: { health: "reconnect_needed", grants: 0 } });
+  });
+
+  it("adds a further use to the person's account and never opens a second profile", async () => {
+    const transport = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockImplementation(async () => json({ handoff: { id: "handoff", url: "https://provider.example.test/consent", expiresAt: "2026-12-24T12:00:00Z" } }));
+    const adapter = new ZernioOfficeAdapter(transport);
+    await adapter.startConnect(credential, { attemptId: "attempt-2", kind: "calendar", platform: "google", join: { ref: "held-account", profileRef: "held-profile" } });
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(Object.fromEntries(new URL(transport.mock.calls[0][0]).searchParams)).toMatchObject({ scopes: "calendar", profileId: "held-profile", reconnectAccountId: "held-account" });
+    await adapter.startConnect(credential, { attemptId: "attempt-3", kind: "files", platform: "google", profileRef: "open-profile" });
+    expect(new URL(transport.mock.calls[1][0]).searchParams.get("profileId")).toBe("open-profile");
+  });
+
+  it("reads a handoff's account without asking about the account, and passes on a forgotten handoff", async () => {
+    const transport = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockImplementationOnce(async () => json({ id: "handoff", platform: "google", status: "connected", accounts: [{ id: "held-account", profileId: "held-profile" }] }))
+      .mockImplementationOnce(async () => new Response(null, { status: 404 }));
+    const adapter = new ZernioOfficeAdapter(transport), asked = { platform: "google" as const, profileRef: "held-profile", handoffRef: "handoff" };
+    expect(await adapter.handoffAccount(credential, asked)).toEqual({ state: "connected", accountRef: "held-account" });
+    await expect(adapter.handoffAccount(credential, asked)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(transport).toHaveBeenCalledTimes(2);
   });
 
   it("treats empty, stale, unsupported and denied reads distinctly", async () => {

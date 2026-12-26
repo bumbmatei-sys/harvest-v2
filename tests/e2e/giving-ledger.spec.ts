@@ -66,7 +66,7 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
 
   // Desktop (1280): the CRM list header, the totals per currency (never mixed), the table with signed amounts.
   await page.goto(url);
-  await expect(page.getByRole("heading", { name: "Income and expenses", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Finance", level: 1 })).toBeVisible();
   await hydrated(page);
   // The charts open on the currency with the most money moved (USD); figures are never added across currencies.
   await expect(page.locator("[data-ledger-currency]")).toHaveCount(1);
@@ -149,14 +149,21 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await expect(bars).toContainText("Rent");
   await expect(usd).toContainText("$800.00");
   await expect(usd.locator("div").first()).toContainText("$0.00");
+  await page.locator("[data-ledger-more]").click();
   const href = await page.locator("[data-ledger-export]").getAttribute("href");
+  await page.keyboard.press("Escape");
   expect(href).toContain("type=expense");
   expect(href).toContain("category=Rent");
   const csv = await page.request.get(href!);
   expect(csv.status()).toBe(200);
   const text = await csv.text();
-  expect(text).toContain("id,type,kind,date,category");
+  const [header, row] = text.replace(/^\uFEFF/, "").trim().split("\n").map((line) => line.trim());
+  expect(header).toBe("Date,Type,Entry,Category,Project,Fundraiser,Amount,Currency,Note,Voided");
   expect(text.trim().split("\n")).toHaveLength(2);
+  // The amount is a plain decimal with its currency beside it, and the entry is not voided (the last column is empty).
+  expect(row).toContain(",Expense,");
+  expect(row).toContain(",Rent,");
+  expect(row).toMatch(/,800\.00,USD,[^,]*,$/);
   await page.getByRole("button", { name: "Remove filter Rent" }).click();
   await page.getByRole("tab", { name: "All" }).click();
   await expect(table.getByRole("row")).toHaveCount(7);
@@ -167,19 +174,29 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await expect(phone.locator("[data-ledger-phone-rows]")).toBeVisible();
   await expect(phone.locator("[data-phone-count]")).toHaveText("6 entries");
   // The h1 stays for screen readers only (visually hidden, 1px clip).
-  expect((await phone.getByRole("heading", { name: "Income and expenses", level: 1 }).boundingBox())!.width).toBeLessThanOrEqual(1);
+  expect((await phone.getByRole("heading", { name: "Finance", level: 1 }).boundingBox())!.width).toBeLessThanOrEqual(1);
   const order = await phone.evaluate(() => {
     const top = (selector: string) => [...document.querySelectorAll(selector)].find((element) => element.getClientRects().length)!.getBoundingClientRect();
     return { count: top("[data-phone-count]").bottom, totals: top("[data-ledger-totals]").top, totalsBottom: top("[data-ledger-totals]").bottom, rows: top("[data-ledger-phone-rows]").top };
   });
-  expect(order.count).toBeLessThanOrEqual(order.totals);
+  // With the unified menu the count line is for screen readers only (R4), so only the earlier phone keeps the count-above-totals order.
+  if (!unifiedNavOn) expect(order.count).toBeLessThanOrEqual(order.totals);
   expect(order.totalsBottom).toBeLessThanOrEqual(order.rows);
   // Phone: Income and Expenses side by side with their trend lines; no big chart.
-  await expect(phone.locator("[data-ledger-phone-stats] [data-testid=stat-card]")).toHaveCount(2);
-  await expect(phone.locator("[data-ledger-phone-stats] [data-sparkline] svg")).toHaveCount(2);
-  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$400");
-  await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$846");
-  await expect(phone.locator("[data-ledger-phone-stats]")).not.toContainText(".00");
+  if (unifiedNavOn) {
+    // R4 (navigation reference): one balance panel with income and expenses, no trend lines; the balance keeps its cents, income and expenses are whole amounts.
+    await expect(phone.locator("[data-ledger-balance]")).toContainText("Available balance · USD");
+    await expect(phone.locator("[data-ledger-balance]")).toContainText("$400");
+    await expect(phone.locator("[data-ledger-balance]")).toContainText("$846");
+    await expect(phone.locator("[data-ledger-phone-stats] [data-testid=stat-card]")).toHaveCount(0);
+    await expect(phone.getByRole("heading", { name: "Transactions", level: 2 })).toBeVisible();
+  } else {
+    await expect(phone.locator("[data-ledger-phone-stats] [data-testid=stat-card]")).toHaveCount(2);
+    await expect(phone.locator("[data-ledger-phone-stats] [data-sparkline] svg")).toHaveCount(2);
+    await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$400");
+    await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("$846");
+    await expect(phone.locator("[data-ledger-phone-stats]")).not.toContainText(".00");
+  }
   await expect(phone.locator("[data-ledger-charts]")).toBeHidden();
   await audit(phone, "ledger-390", true);
   // The phone's currency choice sits in the More menu.
@@ -188,7 +205,9 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await expect(phone.locator("[data-ledger-phone-stats]")).toContainText("€90");
   await phone.getByRole("navigation", { name: "Entry type" }).getByRole("button", { name: "Expenses" }).click();
   await expect(phone.locator("[data-phone-count]")).toHaveText("3 entries");
-  await phone.locator("[data-ledger-filters]").first().click();
+  // With the unified menu the filter is a row of the ••• sheet (no filter button beside the search).
+  if (unifiedNavOn) { await phone.getByRole("button", { name: "More actions" }).click(); await phone.getByRole("button", { name: "Filters", exact: true }).click(); }
+  else await phone.locator("[data-ledger-filters]").first().click();
   await expect(phone.locator("[data-ledger-filter-sheet]")).toBeVisible();
   await phone.screenshot({ path: `${dir}/ledger-390-filters-light.png` });
   await phone.keyboard.press("Escape");
@@ -198,10 +217,35 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   for (const mode of ["light", "dark"] as const) { await scheme(phone, mode); await phone.screenshot({ path: `${dir}/ledger-390-detail-${mode}.png` }); }
   await scheme(phone, "light");
   await phone.getByTestId("phone-detail-back").click();
-  // The phone + menu's Expense opens the Finance screen's Record expense sheet (the earlier ledger stays at ?view=all).
-  await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
-  await phone.getByRole("dialog", { name: "Record" }).getByRole("button", { name: "Record expense" }).click();
-  await expect(phone.getByRole("dialog", { name: "Record an expense" })).toBeVisible();
+  if (unifiedNavOn) {
+    // Finance on the unified phone always opens the reference's screen, also with a project; the project ledger is one step away in •••.
+    await phone.goto(`/workspaces/${tenant}/giving/ledger`);
+    await expect(phone.locator("[data-ledger-balance]")).toBeVisible();
+    await expect(phone.locator("[data-money-screen]")).toHaveCount(0);
+    await phone.getByRole("button", { name: "More actions" }).click();
+    // Record gift sits with Add expense at the top, before the export.
+    expect((await phone.getByRole("dialog").locator("a, button:not([data-slot=sheet-close])").allInnerTexts()).map((text) => text.trim()).filter(Boolean).slice(0, 2)).toEqual(["Add expense", "Record gift"]);
+    await phone.getByRole("link", { name: "Record gift" }).click();
+    await expect(phone.getByRole("dialog", { name: "Record gift" })).toBeVisible();
+    await phone.goto(`/workspaces/${tenant}/giving/ledger`);
+    await phone.getByRole("button", { name: "More actions" }).click();
+    await phone.getByRole("link", { name: "By project" }).click();
+    await expect(phone.locator("[data-money-screen]")).toBeVisible();
+    // The phone + menu's Expense opens the Add expense form on that screen.
+    await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
+    await expect(phone.getByRole("dialog", { name: "Add expense" })).toBeVisible();
+    // Add expense on the phone is the same drawer as from +; what it saves shows in the list at once.
+    await expect(phone.locator('[data-quick-create="expense"]')).toBeVisible();
+    await phone.getByRole("dialog").getByLabel("Amount").fill("12.50");
+    await phone.getByRole("dialog").getByLabel("Category").fill("Synthetic candles");
+    await phone.getByRole("dialog").getByRole("button", { name: "Add expense" }).click();
+    await expect(phone.locator('[data-quick-create="expense"]')).toHaveCount(0);
+    await expect(phone.locator("[data-ledger-phone]")).toContainText("Synthetic candles");
+  } else {
+    // With the earlier phone menu the project ledger opens its expense form itself: Create's row is "Expense".
+    await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
+    await expect(phone.getByRole("dialog", { name: "Record an expense" })).toBeVisible();
+  }
   await phone.screenshot({ path: `${dir}/ledger-390-add-light.png` });
   await phone.context().close();
 
@@ -217,13 +261,100 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   expect(errors).toEqual([]);
 });
 
+test("finance on a wide screen: income and no project still shows the balance and transactions first", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the earlier menu keeps the project screen");
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Hope Chapel", audience: "church" })).json()).tenantId as string;
+  const fund = await (await post(page, `/api/workspaces/${tenant}/fundraising`, { title: "General giving", goalCents: "500000", currency: "EUR" }, { "idempotency-key": randomUUID() })).json();
+  expect((await post(page, `/api/workspaces/${tenant}/fundraising/${fund.id}/gifts`, { amountCents: "257500", giftDate: "2026-11-21", confirmed: true }, { "idempotency-key": randomUUID() })).ok()).toBe(true);
+  await page.goto(`/workspaces/${tenant}/giving/ledger`);
+  await expect(page.locator("[data-ledger-totals]")).toContainText("€2,575");
+  await expect(page.getByRole("table", { name: "Transactions" }).or(page.locator("[data-slot=table-container]")).first()).toContainText("€2,575");
+  await expect(page.locator("[data-money-screen]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Record gift" })).toHaveAttribute("href", `/workspaces/${tenant}/giving/gifts?create=gift`);
+  await expect(page.locator("main [data-phone-more]")).toBeHidden();
+  // No project yet: nothing to view by project.
+  // Two buttons in the header; the rest sits under •••.
+  await page.locator("[data-ledger-more]").click();
+  await expect(page.locator("[data-ledger-projects]")).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "New project" })).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/new`);
+  await page.keyboard.press("Escape");
+  await audit(page, "finance-no-project-1440", false);
+  // A budget category reads by its name, never its code: the table, the chart, and the phone's rows.
+  expect((await post(page, `/api/workspaces/${tenant}/giving/ledger/expenses`, { amountCents: "4000", currency: "EUR", date: "2026-11-22", category: "travel_transport" }, { "Idempotency-Key": randomUUID() })).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("table", { name: "Income and expenses", exact: true })).toContainText("Travel and transport");
+  await expect(page.locator("#main-content")).not.toContainText("travel_transport");
+  // At 1024 the four figures are two by two and the category card is under the overview, whole.
+  await page.setViewportSize({ width: 1024, height: 900 });
+  const figures = page.locator("[data-ledger-figures] > div");
+  await expect.poll(async () => (await figures.evaluateAll((nodes) => new Set(nodes.map((node) => Math.round(node.getBoundingClientRect().top))).size))).toBe(2);
+  const [overview, categories] = await page.locator("[data-ledger-charts] > div").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect));
+  expect(categories.top).toBeGreaterThanOrEqual(overview.bottom);
+  await audit(page, "finance-1024", false);
+  // At 1200 and 1280 a long name and a five-figure amount are read whole: nothing sticks out of the categories card.
+  expect((await post(page, `/api/workspaces/${tenant}/giving/ledger/expenses`, { amountCents: "1234567", currency: "EUR", date: "2026-11-22", category: "Conference accommodation and volunteer equipment" }, { "Idempotency-Key": randomUUID() })).ok()).toBe(true);
+  for (const width of [1200, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.reload();
+    const card = page.getByTestId("report-card-ledger-categories");
+    await expect(card).toContainText("€12,345.67");
+    await expect.poll(() => card.evaluate((node) => { const box = node.getBoundingClientRect();
+      return [...node.querySelectorAll("th, td, svg text")].filter((part) => { const own = part.getBoundingClientRect(), edge = part.closest("svg")?.getBoundingClientRect() ?? box;
+        return own.width > 0 && (own.left < edge.left - 0.5 || own.right > edge.right + 0.5); }).length; })).toBe(0);
+    await audit(page, `finance-long-category-${width}`, false);
+  }
+  // The export and the search use the readable name too.
+  const ledger = `/api/workspaces/${tenant}/giving/ledger`;
+  expect(await (await page.request.get(`${ledger}/export`)).text()).toContain("Travel and transport");
+  expect((await (await page.request.get(`${ledger}?q=travel%20and`)).json()).count).toBe(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("[data-ledger-phone]")).toContainText("Travel and transport");
+  await expect(page.locator("#main-content")).not.toContainText("travel_transport");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The other giving pages use the width too, with no card around the page.
+  await page.goto(`/workspaces/${tenant}/giving/fundraising`);
+  await expect(page.locator("[data-fundraising-desktop]")).toHaveCSS("border-top-width", "0px");
+  await audit(page, "fundraising-1440", false);
+  await page.goto(`/workspaces/${tenant}/giving/recurring`);
+  await audit(page, "recurring-1440", false);
+  await page.goto(`/workspaces/${tenant}/giving/ways-to-give`);
+  await expect.poll(async () => (await page.locator("[data-ways-to-give-manager]").boundingBox())?.width ?? 0).toBeGreaterThan(900);
+  await audit(page, "ways-to-give-1440", false);
+  await page.goto(`/workspaces/${tenant}/giving/ledger`);
+  expect((await post(page, `/api/workspaces/${tenant}/campaigns`, { name: "Winter outreach", type: "conference" }, { "Idempotency-Key": randomUUID() })).status()).toBe(201);
+  await page.reload();
+  await page.locator("[data-ledger-more]").click();
+  await page.locator("[data-ledger-projects]").click();
+  await expect(page.locator("[data-money-screen]")).toBeVisible();
+});
+
+test("finance on a wide screen: an empty ministry shows its ledger, not a project prompt", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the earlier menu keeps the project screen");
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Hope Chapel", audience: "church" })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/giving/ledger`);
+  await expect(page.getByText("No entries yet").locator("visible=true")).toBeVisible();
+  await expect(page.locator("[data-money-screen]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Record gift" })).toBeVisible();
+  await page.locator("[data-ledger-more]").click();
+  await expect(page.getByRole("menuitem", { name: "New project" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await audit(page, "finance-empty-1280", false);
+});
+
 test("ledger: no entries shows the shared empty state and no charts", async ({ page }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   await signIn(page);
   const tenant = (await (await post(page, "/api/workspaces", { name: "Hope Chapel", audience: "church" })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/giving/ledger?view=all`);
-  await expect(page.getByRole("heading", { name: "Income and expenses", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Finance", level: 1 })).toBeVisible();
   await expect(page.getByText("No entries yet").locator("visible=true")).toBeVisible();
   await expect(page.locator("[data-ledger-charts], [data-ledger-phone-stats], [data-ledger-totals]")).toHaveCount(0);
   for (const mode of ["light", "dark"] as const) {

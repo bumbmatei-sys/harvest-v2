@@ -13,8 +13,9 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "../request";
 import { StaleBadge, StageDot } from "./stage-badge";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
-export type BoardStage = { id: string; name: string; kind: StageKind; probability: number | null; color: StageColor };
+export type BoardStage = { id: string; name: string; kind: StageKind; color: StageColor };
 export type BoardDeal = { id: string; name: string; stageId: string; amount: string | null; expectedCloseDate: string | null; companyName: string | null; contactName: string | null; version: number };
 
 /**
@@ -59,7 +60,7 @@ export function DealBoard({ tenantId, stages, deals, totals, writable, today }: 
         setItems((list) => list.map((item) => (item.id === dealId ? { ...item, stageId: from } : item)));
         setError(result.error); setAnnouncement(result.error);
         if (result.details?.reason === "stale") setStale(true);
-        router.refresh();
+        void readAgainIfReachable(() => router.refresh());
         return;
       }
       versions.current[dealId] = result.data.version;
@@ -69,9 +70,7 @@ export function DealBoard({ tenantId, stages, deals, totals, writable, today }: 
   const columns: KanbanColumn[] = stages.map((stage) => {
     const cards = items.filter((item) => item.stageId === stage.id), loaded = deals.filter((item) => item.stageId === stage.id);
     const count = (totals[stage.id]?.count ?? 0) + cards.length - loaded.length;
-    const sum = (totals[stage.id]?.amount ?? 0) + cards.reduce((value, item) => value + Number(item.amount ?? 0), 0) - loaded.reduce((value, item) => value + Number(item.amount ?? 0), 0);
-    return { id: stage.id, title: stage.name, count, label: t("stageColumn", { stage: stage.name, count }), empty: t("noDealsInStage"), marker: <StageDot color={stage.color} />,
-      meta: <>{sum > 0 ? money(sum) : null}{stage.probability !== null && <span>{t("probabilityValue", { value: stage.probability })}</span>}</> };
+    return { id: stage.id, title: stage.name, count, label: t("stageColumn", { stage: stage.name, count }), empty: t("noDealsInStage"), marker: <StageDot color={stage.color} /> };
   });
   const cards = items.map((deal) => ({ ...deal, column: deal.stageId, label: t("dealCardLabel", { deal: deal.name, stage: stageOf(deal.stageId)?.name ?? "" }) }));
   return <div className="space-y-2">
@@ -103,7 +102,7 @@ export function DealBoard({ tenantId, stages, deals, totals, writable, today }: 
 
 function DealCardBody({ deal, href, stale, amount, close, relation }: { deal: BoardDeal; href: string; stale: string | null; amount: string | null; close: string | null; relation: string }) {
   return <>
-    <Link href={href} tabIndex={-1} className="block truncate text-sm font-medium hover:underline phone-list:flex phone-list:min-h-11 phone-list:items-center">{deal.name}</Link>
+    <Link href={href} tabIndex={-1} className="block truncate text-sm font-medium hover:underline phone-list:flex phone-list:min-h-11 phone-list:items-center"><span className="truncate">{deal.name}</span></Link>
     <p className="truncate text-xs text-muted-foreground">{relation}</p>
     {(amount || close || stale) && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs">
       {amount && <span className="font-medium tabular-nums">{amount}</span>}

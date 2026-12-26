@@ -83,8 +83,8 @@ describe("report periods in a time zone", () => {
 
 const labels: ReportCsvLabels = {
   hidden: "Fewer than 5", periodStart: "Period start", periodEnd: "Period end", timeZone: "Time zone",
-  deals: { outcome: "Outcome", count: "Deals", won: "Won", open: "Open", lost: "Lost" }, tasks: { status: "Status", count: "Tasks", overdue: "Overdue", onTime: "On time" },
-  sources: { source: "Source", added: "Added", withDeal: "With a deal", manual: "Manual", csv_import: "CSV", connect: "Connect", form: "Forms", ad_lead: "Ad leads", unknown: "Unknown" },
+  deals: { outcome: "Outcome", count: "Journey cards", won: "Completed", open: "Open", lost: "Stopped" }, tasks: { status: "Status", count: "Tasks", overdue: "Overdue", onTime: "On time" },
+  sources: { source: "Source", added: "Added", withDeal: "With a deal", manual: "Manual", csv_import: "CSV", connect: "Connect", form: "Forms", ad_lead: "Ad leads", booking: "Booked a meeting", unknown: "Unknown" },
   stages: { pipeline: "Pipeline", from: "From", to: "To", moved: "Moved", medianDays: "Median days" },
 };
 const report: CrmReport = {
@@ -98,7 +98,7 @@ const report: CrmReport = {
 };
 describe("report CSV", () => {
   it("writes the figures as the screen shows them, withheld ones as the same words and zero as zero, with the ministry-local period", () => {
-    expect(reportTableCsv("deals", report, labels)).toBe("﻿Period start,Period end,Time zone,Outcome,Deals\r\n2026-10-25,2026-11-23,America/Los_Angeles,Won,12\r\n2026-10-25,2026-11-23,America/Los_Angeles,Open,Fewer than 5\r\n2026-10-25,2026-11-23,America/Los_Angeles,Lost,0\r\n");
+    expect(reportTableCsv("deals", report, labels)).toBe("﻿Period start,Period end,Time zone,Outcome,Journey cards\r\n2026-10-25,2026-11-23,America/Los_Angeles,Completed,12\r\n2026-10-25,2026-11-23,America/Los_Angeles,Open,Fewer than 5\r\n2026-10-25,2026-11-23,America/Los_Angeles,Stopped,0\r\n");
     expect(reportTableCsv("tasks", report, labels)).toContain("Overdue,Fewer than 5\r\n");
     const sources = reportTableCsv("sources", report, labels).split("\r\n");
     expect(sources).toContain("2026-10-25,2026-11-23,America/Los_Angeles,Manual,20,Fewer than 5");

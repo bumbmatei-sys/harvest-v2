@@ -23,7 +23,10 @@
   --sidebar-foreground: var(--text-body); --sidebar-accent-foreground: var(--text-strong);
   --sidebar-primary: var(--primary); --sidebar-primary-foreground: var(--primary-foreground); --sidebar-ring: var(--ring);
   --selected: color-mix(in srgb, var(--brand-color) 12%, transparent);
+  /* The grey ground of a segmented bar (a joined pill): one shade of the text colour, so it shows on the page as well as on a card. */
+  --segment-track: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
+:is([data-theme="dark"], .dark) { --segment-track: var(--muted); }
 @theme inline {
   --shadow-xs: 0 1px 2px color-mix(in srgb, var(--shadow-color) 5%, transparent);
   --shadow-sm: var(--ds-sh-md); --shadow-md: var(--ds-sh-md);
@@ -37,10 +40,10 @@
      where the founder chose a primary fill (PRIMARY_FILLS in scripts/themes/build-palettes.ts). */
   --color-primary: var(--primary); --text-color-primary: var(--brand-color); --color-primary-foreground: var(--primary-foreground); --color-action-hover: var(--action-hover); --color-action: var(--action-fill); --color-action-foreground: var(--action-fill-foreground);
   --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground); --color-segment-track: var(--segment-track);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-overlay: var(--overlay);
-  --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground); --color-selected: var(--selected);
+  --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground); --color-danger-fill: var(--danger-fill); --color-danger-fill-foreground: var(--danger-fill-foreground); --color-selected: var(--selected);
   --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3); --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
   --color-control: var(--control-surface); --color-control-border: var(--control-border); --color-control-selected: var(--control-selected);
   --color-control-ring: var(--control-ring); --color-control-foreground: var(--control-fg); --color-control-muted: var(--control-muted);
@@ -92,7 +95,7 @@
   .dark :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="outline"]::before { background: color-mix(in srgb, var(--input) 30%, transparent); border-color: var(--input); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *):is([data-variant="outline"], [data-variant="ghost"]):hover::before { background: var(--accent); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="secondary"]::before { background: var(--secondary); }
-  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="destructive"]::before { background: var(--destructive); }
+  :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-variant="destructive"]::before { background: var(--danger-fill); }
   :where([data-density="compact"]) [data-button]:is([data-size="default"], [data-size="responsive"], [data-size="lg"], [data-size="icon"], [data-size="icon-responsive"], [data-size="icon-lg"]):not([data-variant="link"], .h-auto, [data-round], :where([data-density="comfortable"]) *)[data-active="true"]::before { border-color: var(--primary); background: var(--accent); }
 }
 /* Phone header (founder, 3 Dec 2026), with the phone menu on, below lg. Founder decision of 4 Dec 2026 (replacing the page-name pill and the title
@@ -100,14 +103,15 @@
    The h1 stays for screen readers (visually hidden) on every page. Section list pages ("list") keep the count line (`data-phone-count`) and the
    page's round actions (More, add), ordered by the phone list header block below. On both, the
    descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden, except an element marked `data-phone-keep` (a consent or
-   privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced. */
+   privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced.
+   The newsletter editor's canvas is left alone: the headings in it are the email's own words. */
 @media (max-width: 1023.98px) {
-  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep]) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep], [data-email-canvas] *, [data-page-preview] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-email-canvas] *, [data-page-preview] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   /* The count line, under the filter pills: 14px, the prototype's count-line colour. */
   [data-phone-shell="list"] [data-shell-content] [data-phone-count] { margin-top: 0; font-size: 0.875rem; line-height: 1.25rem; }
-  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *),
-  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
+  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *, [data-email-canvas] *, [data-page-preview] *),
+  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *, [data-email-canvas] *, [data-page-preview] *) { display: none; }
 }
 /* Phone list header (founder rule, 5 Dec 2026; `PhoneListHead` in src/components/phone-nav/phone-list-head.tsx), section list pages below lg only:
    the search with the round add and More buttons on its right, then the filter pills (with the round filter button at their end), then the
@@ -119,7 +123,7 @@
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] { display: contents; }
   [data-phone-shell="list"] [data-phone-list-head] > *, [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] > * { grid-column: 1 / -1; min-width: 0; margin-block: 0; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; order: -6; }
-  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; order: -5; }
+  [data-phone-shell="list"] [data-phone-list-head] :is([data-phone-slot="actions"], [data-phone-slot="header-actions"]) { grid-column: 2; order: -5; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1; order: -4; }
   /* The round filter button sits at the row's right edge, under the + button (founder, 5 Dec 2026), not under More. */
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; justify-self: end; min-width: max-content; }
@@ -146,47 +150,184 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { grid-template-columns: minmax(0, 1fr) auto; column-gap: 7px; row-gap: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { margin-bottom: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; grid-row: 1; order: -6; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; grid-row: 1; order: -5; justify-self: end; margin: 0 -5px 0 -4px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-list-add] { display: none; }
-  /* An empty list hides the floating button; when its empty state has no action of its own the header add comes back, so a list can always be added to. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone]:has([data-slot="empty"]:not(:has(a, button))) [data-phone-list-head] [data-list-add] { display: inline-flex; }
+  /* A list with buttons and no search (Follow-up) has no row of its own for them: its ••• is in the top header (`HeaderMore`). */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="header-actions"] { display: none; }
+  /* The phone has one + (the dock's Create sheet, founder 20 Dec 2026): the list header's own add stays hidden on every list, empty or not; the page's create dialog opens from the sheet. */
+  /* A header with buttons and no search (Follow-up): the pinned band's curve takes taps, so the chips start below it and keep their 44px tap area. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):not(:has([data-phone-slot="lead"])):has([data-phone-slot="actions"]) [data-phone-slot="chips"] { margin-top: 12px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 1; grid-row: 1; order: -4; justify-self: end; align-self: center; z-index: 2; margin-right: 5px; min-width: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { padding-right: 46px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1 / -1; grid-row: 2; order: -3; margin: 14px 0 18px; padding-right: 76px; }
+  /* A screen whose chips slot opens with count cards (Tasks) keeps them full width: the right padding only reserves room for a count overlay. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-phone-quick]) { padding-right: 0; margin-top: 0; margin-bottom: 0; }
+  /* Finance: the chips close the slot, so they keep the same 16px above the Transactions line as under the band. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-ledger-balance]) { margin-bottom: 16px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { grid-column: 1 / -1; grid-row: 2; order: -3; justify-self: end; align-self: center; z-index: 2; pointer-events: none; margin: 14px 0 18px; padding-left: 28px; background: linear-gradient(to right, transparent, var(--background) 28px); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] [data-phone-count] { margin: 0; font-size: 12px; color: var(--hv-count); }
   /* The search is the reference's 45px field: radius 13, 1px border, white fill, 19px icon, 15px input. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before {
     inset: 0; border-radius: 13px; border-color: var(--hv-search-line); background: var(--hv-search); box-shadow: var(--hv-search-shadow); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:focus-visible)::before { border-color: var(--hv-search-focus); box-shadow: 0 0 0 3px var(--hv-search-ring); }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { border-radius: 13px; height: 45px; font-size: 15px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { border-radius: 13px; height: 45px; font-size: 16px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input::placeholder { color: var(--hv-search-ph); }
   /* The filter button inside the field and the ••• beside it are plain icons (no circle), 35px wide visually and 44px to tap. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round]::before { border-color: transparent; background: transparent; box-shadow: none; }
+  /* Header actions of a list (••• on Imports, the sources icon on Files) carry the same fill as every list's •••. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-round]::before { inset: 0; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
   /* The list as the reference's card: white, radius 15, the rows divided, a 40px tinted initial, 15px name and 12px caption. */
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] { background: var(--hv-search); border-radius: 15px; overflow: hidden; }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] > li { padding: 0 12px; border-color: var(--hv-row-line); }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar"] { width: 40px; height: 40px; border: 0; background: var(--hv-initial-bg); }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-initial); font-size: 14px; font-weight: 600; }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 15px; font-weight: 600; }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 4px; font-size: 12px; color: var(--hv-count); }
+  /* The People list's selection bar pins under the header band (the pinned search and its curve), never over it. */
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-selection-bar] { top: calc(var(--phone-list-top, 0px) + 73px); z-index: 4; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] { background: transparent; border-radius: 0; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] > li { padding: 0; border-color: var(--hv-row-line); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar"] { width: 32px; height: 32px; border: 0; background: var(--hv-initial-bg); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="1"] { background: var(--hv-avatar-1); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="2"] { background: var(--hv-avatar-2); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="3"] { background: var(--hv-avatar-3); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="4"] { background: var(--hv-avatar-4); }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 12px; font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 14px; font-weight: 500; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 2px; font-size: 12px; color: var(--hv-chip); }
+  /* Every phone header ends in a curve, like the Claude app (founder, 22 Dec 2026): the header is its own area in the theme's header colour, with no line under it,
+     and the content under it reads as a surface with a 20px top radius. The header draws the two inverse corners below itself, so content slides under them.
+     One rule for every phone header: a header opts in with `phone-header-curve` and positions itself (relative, sticky or fixed). */
+  @media (width < 1024px) {
+    :root[data-phone-curve] .phone-header-curve { background: var(--phone-header-bg, var(--hv-header)) !important; border-bottom-width: 0 !important; }
+    :root[data-phone-curve] .phone-header-curve::after { content: ""; position: absolute; top: 100%; inset-inline: 0; height: 20px; pointer-events: none;
+      background: radial-gradient(circle at 100% 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) left top / 20px 20px no-repeat,
+        radial-gradient(circle at 0 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) right top / 20px 20px no-repeat; }
+    /* Headers that stay while their page scrolls. Nothing here applies with the earlier menus: the root carries `data-phone-curve` only with the unified menu. */
+    :root[data-phone-curve] .phone-header-pin { position: sticky; top: 0; z-index: 20; }
+    :root[data-phone-curve] [data-book-picker] > .phone-header-curve { margin-bottom: 12px; }
+    :root[data-phone-curve] [data-reader-spacer] { height: 84px; }
+    /* Header buttons (founder, 22 Dec 2026, as in the Claude app): filled, no border, one shade off the header. Together they are one group of segments 2px apart with
+       fully round outer ends and 8px inner corners; alone, a circle. Each is 44px. */
+    :root[data-phone-curve] .phone-header-curve { --hv-segment: color-mix(in srgb, var(--foreground) 9%, var(--phone-header-bg, var(--hv-header))); }
+    :root[data-phone-curve]:not([data-theme="dark"]) .phone-header-curve { --hv-segment: var(--reading-surface, var(--card)); }
+    /* A reading theme's surface is close to its own header, so its segments are a shade of its text colour instead. */
+    :root[data-phone-curve][data-reading-theme]:not([data-reading-theme="app"]) [data-reader-top].phone-header-curve { --hv-segment: color-mix(in srgb, var(--reading-fg) 11%, var(--phone-header-bg)); }
+    :root[data-phone-curve] .phone-header-curve [data-round]::before { inset: 0 !important; border: 0 !important; border-radius: 9999px !important; background: var(--hv-segment) !important; box-shadow: none !important; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions { flex-shrink: 0; gap: 2px; --hv-seg: 44px; }
+    /* The outer ends take half the height, not 9999px: radii that add up to more than a side make the browser shrink every corner, which flattened the 8px inner ones. */
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > * { position: relative; display: flex; align-items: center; justify-content: center; min-width: var(--hv-seg); height: var(--hv-seg); margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: var(--hv-segment) !important; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > *::before { display: none; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > :first-child { border-start-start-radius: calc(var(--hv-seg) / 2) !important; border-end-start-radius: calc(var(--hv-seg) / 2) !important; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > :last-child { border-start-end-radius: calc(var(--hv-seg) / 2) !important; border-end-end-radius: calc(var(--hv-seg) / 2) !important; }
+    /* The Office browser's toolbar uses the header's joined buttons on the sheet. */
+    :root[data-phone-curve] [data-browser-bar] { --hv-segment: color-mix(in srgb, var(--foreground) 9%, var(--background)); }
+    :root[data-phone-curve]:not([data-theme="dark"]) [data-browser-bar] { --hv-segment: var(--card); }
+    [data-browser-bar] .phone-actions svg { width: 21px; height: 21px; stroke-width: 1.75; }
+    /* A header that ends at its title row keeps the same room above the curve as one that ends in a search; a list screen's search supplies it itself. */
+    :root[data-phone-curve] .phone-header-curve:has([data-phone-header-row]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-list-head] [data-phone-slot="lead"], ~ main [data-phone-list-head] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) { padding-bottom: 12px !important; }
+    /* A personal list without the band (Churches, Saved, Prayer: the frame is not a list shell) keeps the same 12px under its buttons. */
+    :root[data-phone-curve] .phone-header-curve:has([data-free-phone-header]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-shell="list"] [data-phone-list-head])) { padding-bottom: 12px !important; }
+    /* A list's search belongs to the header: the title row then has no curve of its own and the search band follows it with no gap, one piece with one curve (founder, 22 Dec 2026). */
+    /* Only where the band is drawn: the ministry shell marks itself, the free app's list marks its own wrapper. */
+    [data-phone-shell="list"][data-unified-phone] > .phone-header-curve:has(~ main [data-phone-list-head] [data-phone-slot="lead"], ~ main [data-phone-list-head] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::after,
+    :root[data-phone-curve] .phone-header-curve:has(~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"], ~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-slot="actions"], ~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::after { content: none; }
+    /* On the free app's pages the header is pinned over a scrolling document: the band pins right under it, and main keeps only the band's own 16px above the search. */
+    div:has(> header.phone-header-curve [data-free-phone-header]) > main:has([data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"], [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-slot="actions"], [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"]) { padding-top: 16px !important; --phone-list-top: calc(env(safe-area-inset-top) + 57px); }
+    /* A tool screen's own space under the band (pt-7) would be 44px; the ministry lists keep 16px. */
+    [data-phone-shell="list"][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"]) > .max-lg\:pt-7 { padding-top: 0; }
+    /* Under a pinned header or list search, keyboard focus still scrolls into view. */
+    :root[data-phone-curve]:has(.phone-header-curve):not(:has([data-bible-reader])) { scroll-padding-top: 80px; }
+    :root[data-phone-curve]:has(header.phone-header-curve ~ main [data-phone-list-head]) { scroll-padding-top: 160px; }
+    [data-unified-phone] > main:has([data-phone-list-head]) { scroll-padding-top: 104px; }
+  }
+  /* On a list screen the search stays in the header area: the band behind it carries the same curve (cut out of its last 20px by the mask, where only the opacity of a colour counts) and stays while the list scrolls under it. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"], > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px -4px; background: var(--hv-header); position: sticky; top: var(--phone-list-top, 0px); z-index: 5; pointer-events: auto;
+    mask: linear-gradient(var(--foreground) 0 0) top / 100% calc(100% - 20px) no-repeat, radial-gradient(circle at 100% 100%, transparent 19.5px, var(--foreground) 20px) left bottom / 20px 20px no-repeat,
+      radial-gradient(circle at 0 100%, transparent 19.5px, var(--foreground) 20px) right bottom / 20px 20px no-repeat;
+    /* A mask does not stop taps: clip away the see-through middle of the last 20px too, so the chips under it keep their whole 44px target. */
+    clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 20px) 100%, calc(100% - 20px) calc(100% - 20px), 20px calc(100% - 20px), 20px 100%, 0 100%); }
+  /* A header with neither keeps the empty first grid row the band holds, so its chips stay at the top and its content follows them. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; margin: -16px -16px 16px; pointer-events: none; }
+  /* What the list shows stays inside the header's box, so the pinned search lasts to the last row. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] > [data-phone-body] { padding-top: 16px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { margin-bottom: 32px; }
+  /* One pipeline has no title to show: its stage chips and filter sit on the header row beside the ••• (founder, U03-03). */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head][data-one-pipeline]:not(:has([data-phone-slot="lead"])) [data-phone-slot="chips"] { grid-column: 1; grid-row: 1; margin: 0 0 32px; padding-right: 0; position: sticky; top: calc(var(--phone-list-top, 0px) + 16px); z-index: 6; align-self: center; min-width: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { align-self: start; min-height: 45px; align-items: center; }
+  /* A search with no ••• beside it runs to the right gutter; actions nested in a screen's own row (Calendar's title row) are not beside it. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has(> [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { position: sticky; top: calc(var(--phone-list-top, 0px) + 16px); z-index: 6; }
+  /* One header band height (founder's mockup): a tool screen's search sits as close under its title as Home's does, 6px above where the lines above put it. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"]) :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { margin-top: -6px; top: calc(var(--phone-list-top, 0px) + 10px); }
+  /* Search fields on a phone: 16px text everywhere (under 16px an iPhone zooms the page in) and one gap between the icon and the words. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input[type="search"] { font-size: 16px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] [data-slot="input"][type="search"] { padding-left: 40px; }
+  :root:not([data-theme="dark"]) :is(.phone-header-curve, [data-unified-phone] [data-phone-list-head]) { --hv-search-fill: var(--card); }
+  /* The search: a filled field with no border and a 20px icon. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 45px; height: 45px; min-width: 45px; border-radius: 13px; background: var(--secondary); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more]::before { display: none; }
+  /* The ••• is a visible square now, so its right side lines up with the 16px gutter (no negative margin for a plain icon). */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { margin: 0 0 32px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] > :not([data-phone-flat]) > [data-phone-slot="actions"] { margin-bottom: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { margin-top: -3px; padding-right: 0; }
+  /* The count is for screen readers only on this phone, so it reserves no room beside the chips and draws no fade. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; background: none; margin: 0; }
   /* The chips: 31px, radius 20, 13px; the open one on a grey fill, the others with no border or fill. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before { display: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before, .compact-chips.compact-chips.compact-chips [data-chip]::before { display: none; }
   /* The chip row scrolls sideways (so it clips vertically): its padding holds the 44px tap area of the 31px chips. */
   [data-unified-phone] nav:has(> [data-chip]) { padding-block: 7px; margin-block: -7px; }
-  [data-unified-phone] [data-chip] { position: relative; }
-  [data-unified-phone] [data-chip]::after { content: ""; position: absolute; inset: -7px 0; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { height: 31px; border-radius: 20px; padding: 0 14px; font-size: 13px; font-weight: 500; border-color: transparent; background: transparent; color: var(--hv-chip); box-shadow: none; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); font-weight: 600; }
+  nav.compact-chips { padding-block: 7px; }
+  [data-unified-phone] [data-chip], .compact-chips [data-chip] { position: relative; }
+  /* -8px: the extension is measured inside the 1px border, so 31px + 14px would leave a 43px target. */
+  [data-unified-phone] [data-chip]::after, .compact-chips [data-chip]::after { content: ""; position: absolute; inset: -8px 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip], .compact-chips.compact-chips.compact-chips [data-chip] { height: 31px; border-radius: 30px; padding: 0 12px; font-size: 12px; font-weight: 500; border: 1px solid var(--hv-chip-line); background: transparent; color: var(--hv-chip); box-shadow: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"], .compact-chips.compact-chips.compact-chips [data-chip][aria-current="page"], .compact-chips.compact-chips.compact-chips [data-chip][aria-pressed="true"], .compact-chips.compact-chips.compact-chips [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); }
+  [data-unified-phone] nav:has(> [data-chip]), nav.compact-chips { column-gap: 7px; }
+  /* Discover's five chips fit at 390: a little narrower, never under 44px wide. */
+  [data-discover-phone][data-discover-phone][data-discover-phone] [data-phone-list-head] [data-chip] { min-width: 44px; padding-inline: 9px; }
+  [data-discover-phone][data-discover-phone] [data-phone-list-head] nav:has(> [data-chip]) { column-gap: 5px; }
+  /* One clear button in a list search: the field's own, not the browser's too. */
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 }
+/* The joined header buttons are a phone piece: where the reader's toolbar also shows on desktop, its buttons stay separate as before. */
+@media (width >= 1024px) {
+  [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
+  [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
+}
+/* Lists from 768px (drawn, missing screens "tnews": the pattern for every list on a tablet, and the rows of the newsletter list on a computer). The rows
+   sit in one card; below 1024px the search and the chips share a row. Phones keep their own rows and header. */
+@media (width >= 48rem) {
+  [data-phone-list-head] [data-tool-rows][data-tool-rows][data-tool-rows][data-tool-rows] { padding-inline: 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--card); box-shadow: var(--shadow-soft); }
+  [data-phone-list-head] [data-tool-rows] [data-slot="item"] { min-height: 72px; }
+}
+@media (48rem <= width < 64rem) {
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="lead"]):has([data-phone-slot="chips"]):not(:has([data-phone-slot="chips-end"])) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="lead"]):not(:has([data-phone-slot="chips-end"])) [data-phone-slot="chips"] { grid-column: 2; grid-row: 1; align-self: start; min-height: 45px; display: flex; align-items: center; margin: -6px 0 32px; padding-right: 0; position: sticky; top: calc(var(--phone-list-top, 0px) + 10px); z-index: 6; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):has([data-phone-slot="chips"]):not(:has([data-phone-slot="chips-end"])) [data-phone-slot="actions"] { grid-column: 3; }
+}
+/* With the earlier menus the reader's buttons stay separate on phones too. */
+:root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
+:root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
+/* Record pages (founder, 23 Dec 2026): every block is its own raised card with the title inside (the shared Card, shadow-soft), 16px apart on the sheet. */
+/* Rows: at least 52px, thin lines between them, none after the last. An empty block is one quiet row. */
+.dark [data-phone-shell="page"] [data-record-tab] [data-slot="card"]:not([data-slot="card"] *) { background: var(--secondary); }
+.dark [data-record-region] [data-slot="card-content"], .dark [data-person-actions] { --border: color-mix(in srgb, var(--foreground) 12%, transparent); --color-border: var(--border); }
+/* No card in a card: a boxed choice inside a section is a plain row. */
+[data-record-region] [data-slot="card-content"] [data-slot="permission-card"] { border-inline: 0; border-bottom: 0; border-radius: 0; background: transparent; padding: .75rem 0 .25rem; }
+[data-record-region] [data-slot="card-content"] li[data-slot="permission-card"]:first-child { border-top: 0; }
+[data-record-region] [data-record-row] { min-height: 3.25rem; align-content: center; }
+[data-record-region] [data-record-row] + [data-record-row], [data-record-region] [data-slot="card-content"] > ul > li + li { border-top: 1px solid var(--border); }
+/* The same distance from a heading to what is under it, whether that is a row or a line of text. */
+[data-record-region] [data-slot="card-content"] > [data-record-row]:first-child { margin-top: -.625rem; }
+[data-record-region] [data-slot="card-content"] > [data-record-row]:last-child { margin-bottom: -.625rem; }
+[data-record-region] [data-slot="card-content"] > p:only-child { display: flex; min-height: 1.5rem; align-items: center; flex-wrap: wrap; gap: .25rem; font-size: .875rem; }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
-   data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards
-   become plain sections (the prototype's label-left, value-right rows under a section title), so a record reads as one page, not a stack of boxes. */
+   data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. */
 @media (max-width: 1023.98px) {
   [data-phone-shell="page"] [data-record-tab="overview"] [data-record-region="history"],
   [data-phone-shell="page"] [data-record-tab]:not([data-record-tab="overview"]) :is([data-record-region="profile"], [data-record-region="context"], [data-record-overview]) { display: none; }
-  [data-phone-shell="page"] [data-record-tab] [data-record-region] [data-slot="card"]:not([data-slot="card"] *) { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-block: 0; gap: .25rem; --card-pad: 0px; }
+  /* Air above the picture and name, so they do not touch the edge of the sheet. */
+  [data-phone-shell="page"] [data-record-tab] { padding-top: 1rem; }
   /* Every link, field and button of a record at the 44px tap height (prototype .pm-kv rows are 45px); inline links become 44px rows. */
   [data-phone-shell="page"] [data-record-tab] :is(a[href], [data-slot="input"], [data-slot="native-select"], [data-slot="select-trigger"], [data-button]:not(.sr-only)) { min-height: 2.75rem; }
   [data-phone-shell="page"] [data-record-tab] a[href]:not(.block, .flex, .grid, .inline-flex, .inline-block, [data-button]) { display: inline-flex; align-items: center; }
@@ -199,11 +340,11 @@
   /* No helper paragraph under the title on a phone; it stays for screen readers. */
   [data-phone-form] [data-slot="dialog-description"] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 }
-/* EditorShell below lg (WCAG 2.4.11 Focus Not Obscured): the shared step bar (EditorStepBar: sticky at 0.5rem, about 3.75rem tall) and the
-   StickySaveBar (sticky at 0.5rem from the bottom, about 4.5rem tall) would cover a field that keyboard focus scrolls to an edge, so the scroll
-   container keeps that room clear. One rule for every editor, keyed to the shell's own bar; never per screen. */
+/* EditorShell below lg (WCAG 2.4.11 Focus Not Obscured): the StickySaveBar (sticky at 0.5rem from the bottom, about 4.5rem tall) would cover a field
+   that keyboard focus scrolls to the edge, so the scroll container keeps that room clear. One rule for every editor, keyed to the shell; never per screen.
+   The step circles at the top scroll away with the page. */
 @media (max-width: 1023.98px) {
-  :is(html, #main-content):has([data-editor-hosted] > [data-slot="editor-step-bar"]) { scroll-padding-top: 5rem; scroll-padding-bottom: 5.5rem; }
+  :is(html, #main-content):has([data-editor-hosted] > [data-editor-phone-steps]) { scroll-padding-bottom: 5.5rem; }
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
@@ -220,19 +361,31 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-slot="dialog-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="alert-dialog-content"] { box-shadow: var(--shadow-popover); }
 /* The open chip of a ChipRow inside the compact region draws its soft grey fill and hairline border on the ::before like every compact button. */
 :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); }
-/* Phone chips follow the prototype's .hx-segment (founder, 3 Dec 2026): a 32px pill (7px 11px, 12px text, radius 20px) on the control surface with a
-   1px control border; the open chip on the control selection fill with the control ring as border and a 1px inset ring. The ::before is the visible
-   pill and the button stays a 44px tap target, like every compact button. */
+:where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="outline"]::before { background: transparent; border-color: var(--border); }
+/* Phone chips keep the prototype's .hx-segment size (founder, 3 Dec 2026): a 32px pill (7px 11px, 12px text, radius 20px) in a 44px tap target. Since
+   22 Dec 2026 they share the one chip look (chip-look.ts): see-through with a hairline border, a grey fill on the chosen one, no darker edge. */
 @media (max-width: 1023.98px) {
   :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip] { padding-inline: 11px; color: var(--control-fg); }
-  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]::before { background: var(--control-surface); border-color: var(--control-border); border-radius: 20px; }
-  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: var(--control-selected); border-color: var(--control-ring); box-shadow: inset 0 0 0 1px var(--control-ring); }
-  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: var(--control-selected); }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]::before { background: transparent; border-color: var(--border); border-radius: 20px; }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); box-shadow: none; }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+}
+/* Keyboard focus on a phone: the compact buttons, filter chips, ••• and the People star draw their own box-shadow (or none), which takes the ring
+   away, so it is an outline on what is drawn. */
+@media (max-width: 1023.98px) {
+  :where([data-density="compact"]) [data-button]:focus-visible::before { outline: 2px solid var(--ring) !important; outline-offset: 1px; }
+  [data-phone-list-head] [data-chip]:focus-visible, [data-phone-more]:focus-visible { outline: 2px solid var(--ring) !important; outline-offset: 1px; }
 }
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
+[data-quiet-focus]:focus-visible { box-shadow: none !important; outline: none !important; }
+/* The ministry menu's highlights are a softer tone of the accent: the open page's row, and the switcher while hovered or open (founder, 22 Dec 2026). */
+[data-unified-nav] [data-slot="sidebar-menu-button"][data-active="true"], [data-unified-nav] [data-slot="sidebar-menu-sub-button"][data-active="true"],
+[data-ministry-header]:not([data-collapsible="icon"] *):is(:hover, :active, [data-state="open"]) { background: color-mix(in srgb, var(--sidebar-accent) 55%, transparent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 /* The phone dock without its pill row (a section with one page, founder 11 Dec 2026): the content keeps only the tab bar's height free. */
+/* Phones, writing: the keyboard row takes the bottom edge, so the Save and Discard bar waits until the keyboard is closed. */
+@media (max-width: 1023px) { body:has([data-docs-keyboard-bar]) [data-slot="sticky-save-bar"] { display: none; } }
 :root:has([data-phone-dock]:not([data-dock-row])) { --phone-dock-space: 6rem; }
 /* The unified dock's content space: the reference's main keeps 110px free at the bottom. */
 :root:has([data-phone-dock][data-unified-dock]) { --phone-dock-space: 110px; }
@@ -240,9 +393,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
    slides the tab bar out and moves the whole dock down by the tab bar's height plus the dock gap (--phone-tabs-space), so the pill row and the +
    land where the tab bar was, above the bottom safe area; scrolling up reverses it as one movement. A page's own bottom control marked
    data-scroll-chrome="bottom" moves with the pill row; data-scroll-chrome="top" controls slide up and fade out. The content keeps the shown dock's
-   bottom space: the tab bar always shows at the very end of the page, so the last row clears it there, and nothing jumps while scrolling.
+   bottom space at the end of the page, so the last row is clear whether the bar is shown or hidden, and nothing jumps while scrolling.
    Transform and opacity only, 200ms (--chrome-duration, 0 with reduced motion). */
 :root { --phone-tabs-space: 3.25rem; }
+/* The app dock is taller (15px inset and a 60px bar): a page's bottom control sits 8px above it, and moves down by as much while it is away. */
+:root:has([data-app-dock]) { --phone-tabs-space: 71px; }
 /* The community shell's floating bar (CommunityDock): 44px tall 12px above the bottom, so its own bottom buttons (16px to 32px above it) move down
    by the bar and its inset (3.5rem) and keep the same space from the screen edge that they had from the bar. */
 [data-community-dock] { --scroll-chrome-shift: 3.5rem; }
@@ -251,6 +406,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   html[data-chrome-hidden] [data-phone-dock] { transform: translateY(var(--phone-tabs-space)); }
   html[data-chrome-hidden] [data-scroll-chrome="bottom"] { transform: translateY(var(--scroll-chrome-shift, var(--phone-tabs-space))); }
   html[data-chrome-hidden] [data-community-bar] { transform: translateY(calc(100% + 0.5rem)); opacity: 0; pointer-events: none; }
+  /* The app dock (R1) has no pill row to keep: the whole dock slides off the bottom. */
+  html[data-chrome-hidden] [data-app-dock] { transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom))); }
+  /* The community's bar is the same dock: it leaves whole, and its + with it. */
+  html[data-chrome-hidden] :is([data-community-phone-bar], [data-dock-create]) { transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom))); }
   html[data-chrome-hidden] [data-phone-tabs-slot] { transform: translateY(calc(1.25rem + env(safe-area-inset-bottom))); opacity: 0; pointer-events: none; }
   html[data-chrome-hidden] [data-scroll-chrome="top"] { transform: translateY(calc(-100% - 1rem - env(safe-area-inset-top))); opacity: 0; pointer-events: none; }
 }
@@ -262,23 +421,22 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   body:has([data-print-document]) [data-print-document] { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; }
 }
 
-/* The founder's People empty state (18 Dec 2026): its two buttons are 40px tall with 15px text on the unified phone. */
-@media (max-width: 1023.98px) {
-  [data-unified-phone] [data-crm-empty] :is(a, button)[data-slot="button"] { min-height: 40px; font-size: 15px; }
-}
-
 /* Volunteers' four view pills fill the row (the count sits in the header block, not over them). */
 [data-unified-phone] [data-volunteers-tabs] { padding-right: 0 !important; }
 
 /* Instant tap feedback on the phone's navigation (U01-07): the pressed control dims and sinks on touch-down, before the page answers. Opacity and a 3% shrink
    only, 70 ms in; reduced motion keeps the dimming and drops the shrink (the transition rule above already removes the animation). */
 @media (max-width: 1023.98px) {
-  [data-phone-tab], [data-phone-section-segment], [data-phone-create], [data-phone-fab] { transition: opacity 70ms ease-out, transform 70ms ease-out; -webkit-tap-highlight-color: transparent; }
-  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active, [data-phone-fab]:active { opacity: 0.6; transform: scale(0.97); }
+  [data-phone-tab], [data-phone-section-segment], [data-phone-create] { transition: opacity 70ms ease-out, transform 70ms ease-out; -webkit-tap-highlight-color: transparent; }
+  /* `[data-phone-create]:active:active` repeats :active on purpose: it raises the rule's specificity above the dock + button's own utility classes (its resting opacity and transform), so the pressed + dims and sinks like the tabs. */
+  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active:active { opacity: 0.6; transform: scale(0.97); }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active, [data-phone-fab]:active { transform: none; }
+  [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active:active { transform: none; }
 }
+
+/* A toast keeps working over an open sheet or dialog, which switches pointer events off on the page behind it. */
+[data-sonner-toaster] { pointer-events: auto; }
 
 /* While the shell's skeleton stands in for a page change (src/components/route-skeleton.tsx), the old page's content is not drawn (kept mounted, not removed). */
 [data-shell-content][data-pending] > :not([data-route-skeleton]) { display: none; }
@@ -286,13 +444,242 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 /* Unified phone: every menu is the shared bottom sheet (ui/dropdown-menu.tsx, `data-sheet-menu`), drawn like PhoneSheet (founder, 19 Dec 2026): pinned to the bottom edge
    whatever Radix computed, 49px rows with a hairline between them, the check or dot at the end. The account menu keeps its own two-line rows under the sheet header. */
 @media (max-width: 1023.98px) {
-  [data-radix-popper-content-wrapper]:has(> [data-sheet-menu]) { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; min-width: 0 !important; width: 100% !important; z-index: 50 !important; }
+  [data-radix-popper-content-wrapper]:has(> [data-sheet-menu]) { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; will-change: auto !important; min-width: 0 !important; width: 100% !important; z-index: 50 !important; }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) { min-height: 49px; height: auto; gap: 13px; border-radius: 0; padding: 0; font-size: 15px; font-weight: 400; border-bottom: 1px solid var(--hv-line); background: transparent; }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):focus { background: var(--hv-menu-chosen); }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitemradio"], [role="menuitemcheckbox"]) > span:first-child { position: static; order: 2; margin-left: auto; width: 21px; height: 21px; }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitemradio"], [role="menuitemcheckbox"]) > span:first-child svg { width: 21px; height: 21px; color: var(--hv-blue); }
+  /* A group's name lines up with the rows under it, which have no side padding. */
+  [data-sheet-menu]:not([data-account-menu]) [data-slot="dropdown-menu-label"] { padding-inline: 0; }
   [data-sheet-menu] [role="separator"] { margin: 6px 0; background: var(--hv-line); }
+  /* Rows in cards (`cards`): every group is one soft card, its rows 52px with a line between them. */
+  [data-sheet-menu][data-cards] > div:last-child { max-height: 80dvh; }
+  [data-sheet-menu][data-cards] [data-slot="dropdown-menu-group"] { margin-bottom: 10px; padding-inline: 14px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow-soft); }
+  [data-sheet-menu][data-cards] [role="menuitem"][role="menuitem"] { min-height: 52px; }
+  [data-sheet-menu][data-cards] [data-slot="dropdown-menu-group"] > [role="menuitem"][role="menuitem"]:last-child { border-bottom-width: 0; }
+  /* The separator is the one line there: the row before it drops its own. */
+  [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):has(+ [role="separator"]) { border-bottom-width: 0; }
+  /* The Office browser's address error sits under its field, inside the header band: only the field is drawn as the search pill. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-browser-lead][data-phone-slot="lead"]::before { bottom: auto !important; height: 45px; }
   [data-sheet-menu][data-account-menu] [data-account-identity] { display: none; }
   [data-sheet-menu][data-account-menu] { padding-inline: 0; }
   [data-sheet-menu][data-account-menu] > [data-sheet-title] { padding-inline: 20px; }
+}
+
+/* Desktop frame (founder, 22 Dec 2026; kit layout dashboard-page-layout1): the sidebar has no box and sits straight on the frame colour, which is the
+   phone header's colour in every theme; the page is one sheet with 20px corners and a 10px gap; no line under the top bar or above the account row.
+   `data-app-frame="pane"`: the sheet scrolls inside itself (ministry shell). `="page"`: the document scrolls (personal and community shells), so a fixed
+   overlay keeps the sheet's gap and corners on screen. */
+@media (min-width: 1024px) {
+  [data-app-frame][data-app-frame] { background: var(--hv-header); }
+  [data-app-frame] [data-slot="sidebar-inner"] { background: transparent; box-shadow: none; }
+  [data-app-frame] [data-slot="sidebar-footer"] { border-top-width: 0; }
+  [data-app-frame] [data-shell-header], [data-app-frame] [data-community-header] { border-bottom-width: 0; }
+  /* The community's name gets the usual top spacing inside the sheet (the chat's height in chat-layout/dm-layout counts this header and the two gaps). */
+  [data-app-frame] [data-community-inset] { --header-height: 4.5rem; }
+  /* A community sheet is the page colour, as everywhere else, so it stays apart from the frame (the sunken grey is the frame's own in dark). */
+  [data-app-frame] [data-community-header], [data-app-frame] [data-community-inset] #community-main:has([data-surface=sunken]) { background: var(--background); }
+  [data-app-frame] [data-slot="sidebar-inset"] { margin: 10px 10px 10px 0; border: 0; border-radius: 20px; box-shadow: none; background: var(--background); }
+  [data-app-frame="page"] [data-slot="sidebar-inset"] { overflow: clip; min-height: calc(100dvh - 20px); }
+  /* A page wrapper that asks for the whole screen fills the sheet instead, so a short page has no scrollbar. */
+  [data-app-frame="page"] [data-slot="sidebar-inset"] > * { min-height: 0; }
+  [data-app-frame="page"] [data-slot="sidebar-inset"] > div:only-child { flex: 1 0 auto; }
+  [data-app-frame="page"]::after { content: ""; position: fixed; z-index: 30; top: 10px; right: 10px; bottom: 10px; left: var(--sidebar-width); border-radius: 20px;
+    box-shadow: 0 0 0 20px var(--hv-header); clip-path: inset(-20px -20px -20px 0); pointer-events: none; }
+}
+
+/* Page editor, Ministry details on phones: the step box already names the step, so the card's own heading stays for screen readers only. */
+@media (max-width: 1023.98px) {
+  [data-slot="card"]:has([data-ministry-details]) > [data-slot="card-header"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* The form look (founder, 23 Dec 2026): one rule for every drawer and dialog (`data-form-look` on ui/sheet's bottom and right panels and ui/dialog).
+   Soft filled fields with no line, 48px on the phone; choices as rows with a check in one soft card; rounded buttons; one round close button.
+   Focus keeps its ring and line, an error its red line, a disabled control stays dimmed. `data-form-plain` on an element keeps it and what it holds as
+   they were. Unlayered on purpose, so it wins over the parts' own classes. */
+/* The fill is mixed from the text colour, so it shows on every surface it sits on (a phone sheet, a desktop dialog) in every palette. */
+[data-form-look] { --form-field: color-mix(in srgb, var(--foreground) 6%, transparent); --form-line: color-mix(in srgb, var(--foreground) 22%, transparent); }
+:is([data-theme="dark"], .dark) [data-form-look] { --form-field: color-mix(in srgb, var(--foreground) 12%, transparent); }
+[data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], .sr-only, [data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), textarea:not([data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), select:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]),
+  [data-slot="select-trigger"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), button[role="combobox"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-slot="input-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-form-row]:not([data-form-plain], [data-form-plain] *), [data-date-field]:not([data-form-plain], [data-form-plain] *)) { border-radius: 12px; background-color: var(--form-field); }
+[data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], .sr-only, [data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), textarea:not([data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), select:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]),
+  [data-slot="select-trigger"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), button[role="combobox"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp])):not(:focus-visible, :focus, [aria-invalid="true"]) { border-color: transparent; box-shadow: none; }
+[data-form-look] [data-slot="input-group"]:not(:focus-within, :has([aria-invalid="true"]), [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { border-color: transparent; box-shadow: none; }
+[data-form-look] [data-slot="input-group-control"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { background-color: transparent; }
+[data-form-look] :is([data-form-row], [data-date-field]):not(:focus-visible, [aria-invalid="true"], [data-form-plain], [data-form-plain] *) { border-color: transparent; box-shadow: none; }
+/* Placeholders stay readable on the fill (4.5:1 in every palette, checked in form-look.spec.ts). */
+[data-form-look] :is(input, textarea):not([data-form-plain], [data-form-plain] *)::placeholder { color: color-mix(in srgb, var(--foreground) 45%, var(--muted-foreground)); }
+/* So does the line under a choice's name, which stands on the same fill. */
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) [data-slot="field-description"] { color: color-mix(in srgb, var(--foreground) 45%, var(--muted-foreground)); }
+@media (max-width: 1023.98px) {
+  [data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], .sr-only, [data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), textarea:not([data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), select:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]),
+  [data-slot="select-trigger"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), button[role="combobox"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-slot="input-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-form-row]:not([data-form-plain], [data-form-plain] *), [data-date-field]:not([data-form-plain], [data-form-plain] *)) { min-height: 48px; font-size: 16px; }
+  [data-form-look] textarea:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { min-height: 96px; }
+}
+
+/* Choices: one soft card of rows with a check, not a box around each. The radios stay radios (keys, names, state). */
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]):has(> label [role="radio"]) { display: flex; flex-direction: column; align-items: stretch; gap: 0; overflow: hidden; border-radius: 12px; background-color: var(--form-field); }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) > label:has([role="radio"]) { display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 14px; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) > label:first-of-type { border-top-left-radius: 12px; border-top-right-radius: 12px; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) > label:last-of-type { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) > label:has([role="radio"]) + label:has([role="radio"]) { border-top: 1px solid var(--form-line); }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) > label:has([role="radio"]:focus-visible) { background-color: color-mix(in oklab, var(--foreground) 9%, transparent); box-shadow: none; outline: none; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) [role="radio"]:focus-visible { box-shadow: none; outline: none; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) > label [role="radio"] { order: 2; align-self: center; margin-block: 0; margin-inline-start: auto; border: 0; background: transparent; box-shadow: none; }
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) > label [role="radio"] > * { display: none; }
+/* The check. The radios' own larger tap area also uses ::after, so it is taken back into the flow. */
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) > label [role="radio"][data-state="checked"]::before { content: ""; position: static; display: block; width: 7px; height: 13px; margin: 0 auto; border: solid var(--foreground); border-width: 0 2px 2px 0; rotate: 45deg; }
+
+/* Chips: soft grey, a check when chosen (the part draws it), 44px on the phone. */
+[data-form-look] [data-slot="toggle-group-item"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { border-color: transparent; background-color: var(--form-field); }
+[data-form-look] [data-slot="toggle-group-item"][data-state="on"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { background-color: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground); }
+/* The fill is the chip: the smaller pill a compact screen draws inside its buttons would be a second ring. */
+[data-form-look] [data-slot="toggle-group-item"]:not([data-form-plain], [data-form-plain] *)::before { display: none; }
+@media (max-width: 1023.98px) { [data-form-look] [data-slot="toggle-group-item"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { min-height: 44px; } }
+
+/* An error: a soft red fill with no outline, and its icon. */
+[data-form-look] [data-slot="alert"].text-destructive:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { border-color: transparent; border-radius: 12px; background-color: color-mix(in srgb, var(--destructive) 10%, transparent); }
+[data-form-look] [data-slot="alert"].text-destructive:not(:has(> svg), [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { grid-template-columns: 16px 1fr; column-gap: 12px; }
+[data-form-look] [data-slot="alert"].text-destructive:not(:has(> svg), [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp])::before { content: ""; grid-column: 1; grid-row: 1; width: 16px; height: 16px; translate: 0 2px; background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* One label and one field height in every drawer and dialog: a small grey label over the field, 44px on a computer as on a phone. */
+[data-form-look] [data-slot="field"]:not([data-orientation="horizontal"]) > [data-slot="field-label"]:not(:has(input, button), [data-form-plain], [data-form-plain] *) { font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--muted-foreground); }
+@media (min-width: 1024px) {
+  [data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], .sr-only, [data-slot="input-group-control"], [data-slot="command-input"]), select, [data-slot="select-trigger"], [data-date-field]):not([data-form-plain], [data-form-plain] *, table *) { min-height: 2.75rem; }
+}
+/* One close button: the phone sheet's round one, on dialogs, side panels and drawers too. */
+[data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]):has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { isolation: isolate; opacity: 1; background: transparent; border-radius: 9999px; }
+[data-form-look] [data-sheet-dismiss]:has(> svg.lucide-x):not(.absolute, [data-form-plain], [data-form-plain] *) { position: relative; }
+/* A full 44px target, also where the part drew a bare icon (a side panel). */
+[data-form-look] [data-sheet-dismiss]:has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *) { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+[data-form-look] > [data-sheet-dismiss].absolute:has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *) { top: calc(0.5rem + env(safe-area-inset-top)); right: calc(0.5rem + env(safe-area-inset-right)); }
+[data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]):has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp])::before { content: ""; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; translate: -50% -50%; border-radius: 9999px; background: var(--form-field); z-index: -1; }
+[data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]):not([data-form-plain], [data-form-plain] *, table *) > svg.lucide-x { width: 20px; height: 20px; }
+
+/* Buttons follow the fields' shape; on the phone the main ones are 48px (their widths stay as each screen set them). */
+[data-form-look] [data-button]:is([type="submit"], [data-variant="default"], [data-slot="dialog-close"], [data-form-button], [data-slot="dialog-footer"] *, [data-slot="sheet-footer"] *):not([data-size^="icon"], [data-round], [role="combobox"], [data-variant="link"], [data-variant="ghost"]:not([data-slot="dialog-close"]), [data-form-plain], [data-form-plain] *, table *) { border-radius: 9999px; }
+/* Full-screen dialogs on a phone: the X sits on the title's line. */
+@media (max-width: 1023.98px) {
+  [data-form-look] > [data-slot="dialog-close"].absolute:has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *) { top: calc(10px + env(safe-area-inset-top)); }
+}
+
+/* A long name in a choice ends with "…", never half a letter. */
+[data-form-look] select:not([data-form-plain], [data-form-plain] *) { text-overflow: ellipsis; }
+
+/* One main button in drawers and dialogs, as the mockup draws it: black on light, near-white on dark. The page
+   builder's drawers keep the blue the founder approved for that screen; data-accent-action keeps any other. */
+[data-form-look]:not([data-accent-action], [data-builder-drawer], [data-builder-add-drawer], [data-builder-choose], [data-builder-panel], [data-builder-publish-drawer]) [data-button][data-variant="default"]:not([data-accent-action], [data-accent-action] *, [data-form-plain], [data-form-plain] *) { background-color: var(--foreground); color: var(--background); }
+[data-form-look]:not([data-accent-action], [data-builder-drawer], [data-builder-add-drawer], [data-builder-choose], [data-builder-panel], [data-builder-publish-drawer]) [data-button][data-variant="default"]:not([data-accent-action], [data-accent-action] *, [data-form-plain], [data-form-plain] *):hover { background-color: color-mix(in oklab, var(--foreground) 86%, var(--background)); }
+@media (max-width: 1023.98px) {
+  [data-form-look] :is([data-button][type="submit"], [data-button].w-full[data-variant="default"], [data-button][data-form-button].w-full, [data-button][data-slot="dialog-close"], [data-slot="dialog-footer"] [data-button], [data-slot="sheet-footer"] [data-button]):not([data-size^="icon"], [role="combobox"], [data-variant="link"], [data-variant="ghost"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { min-height: 48px; }
+}
+@media (forced-colors: active) {
+  [data-form-look] :is(input, textarea, select, [data-slot="select-trigger"], [data-slot="input-group"], button[role="combobox"], [data-slot="radio-group"], [data-slot="toggle-group-item"], [data-slot="alert"], [data-form-row]:not([data-form-plain], [data-form-plain] *), [data-date-field]:not([data-form-plain], [data-form-plain] *)) { border: 1px solid CanvasText; }
+  [data-form-look] [data-slot="toggle-group-item"][data-state="on"]:not([data-form-plain], [data-form-plain] *) { outline: 2px solid Highlight; }
+  [data-form-look] [data-button]:not([data-variant="link"]):not([data-form-plain], [data-form-plain] *) { border: 1px solid ButtonText; }
+  [data-form-look] :is(input, textarea):not([data-form-plain], [data-form-plain] *)::placeholder { color: GrayText; }
+}
+
+/* The calm cover is a picture: the same in every palette, a little dimmed in the dark. */
+:is([data-theme="dark"], .dark) [data-calm-cover] { filter: brightness(0.84) saturate(0.92); }
+
+/* The visitor's form address: the landscape dims in the dark, a long answer grows with no drag corner, the consent is a plain row, and the send button
+   is 52px and round. */
+:is([data-theme="dark"], .dark) [data-visitor-cover] [data-calm-cover] { filter: brightness(0.62) saturate(0.9); }
+[data-visitor] textarea { field-sizing: content; resize: none; }
+[data-visitor] [data-block-type="consent"] { border: 0; background: transparent; padding: 4px 2px; }
+[data-visitor] [data-public-form] { background: transparent; }
+[data-visitor] [data-public-form] button[type="submit"] { min-height: 52px; border-radius: 9999px; font-size: 1rem; font-weight: 600; }
+
+/* The public page's tabs are one segmented bar (the public page drawings), not the app's row of chips; its panels have room for the cards' shadows. */
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-list"] { display: flex; width: 100%; height: 52px; margin: 0; padding: 4px; gap: 0; border-radius: 9999px; background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+@container (min-width: 768px) { [data-bio-page] [data-slot="tabs-list"] { max-width: 340px; } }
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-trigger"] { flex: 1 0 auto; height: 44px; margin: 0; padding: 0; font-size: 0.875rem; }
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-trigger-pill"] { border: 0; }
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: var(--card); box-shadow: var(--shadow-soft); }
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-list"] [data-glass-selection] { background: var(--card) !important; box-shadow: var(--shadow-soft); border-radius: 9999px; }
+:is([data-theme="dark"], .dark) :is([data-bio-page], [data-segmented]) :is([data-slot="tabs-list"] [data-glass-selection], [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"]) { background: color-mix(in srgb, var(--foreground) 18%, var(--card)) !important; }
+[data-bio-page] [data-swipe-tabs] { margin-inline: -16px; }
+[data-bio-page] [data-swipe-tab] { padding: 2px 16px 14px; }
+
+/* The public page's video and giving blocks, in the look of its other cards. */
+[data-bio-video] [data-lesson-video-facade] { border: 0; border-radius: 0; }
+[data-bio-video] [data-lesson-video-facade] > span:first-child { background: color-mix(in srgb, var(--foreground) 70%, transparent); color: var(--background); }
+[data-bio-video] [data-lesson-video-facade] ~ p, [data-bio-video] [data-lesson-video-frame] ~ p { padding: 4px 16px 12px; }
+[data-bio-video] h2:has(+ p) { padding-bottom: 0; }
+[data-bio-video] [data-lesson-video-frame] { border: 0; }
+[data-bio-video] :has(> [data-lesson-video-frame]) { border: 0; border-radius: 0; }
+[data-bio-giving] [data-ways-to-give] { border: 0; border-radius: 1rem; }
+[data-bio-giving] [data-giving-method] label { border-radius: 0.75rem; }
+[data-bio-giving] [data-button][data-variant="default"] { min-height: 48px; border-radius: 9999px; }
+
+/* A 44px touch height around the 26px switch (the library rounds to 43). */
+.lg-switch::before { top: -10px; bottom: -10px; }
+
+/* The phone page builder is its own screen: no app header and no bottom bar over it (founder, 23 Dec 2026). */
+@media (max-width: 767px) {
+  :root:has([data-builder-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
+}
+/* A screen with its own header below a computer's width (missing screens, tablet pattern): never a second header. Two kinds, one rule: a "list" keeps the
+   bottom bar on a tablet, with its own bottom button lifted above it; an "editor" (or one with no kind) hides the bar, as on a phone. */
+@media (max-width: 1023px) {
+  :root:has([data-tablet-screen]) [data-shell-header] { display: none; }
+  :root:has([data-tablet-screen]:not([data-tablet-screen="list"])) :is([data-phone-dock], [data-phone-dock-fade]) { display: none; }
+}
+@media (48rem <= width < 64rem) {
+  [data-tablet-screen="list"] .fixed.bottom-0 { bottom: calc(5.75rem + env(safe-area-inset-bottom)); padding-bottom: 12px; }
+  [data-tablet-screen="list"] { padding-bottom: 12rem; }
+  /* Such a screen keeps its column in the middle; its header band still reaches both edges. */
+  [data-tablet-screen] header.phone-header-curve { margin-inline: calc(50% - 50vw); }
+}
+/* The chosen tab of a switch stands clearly off its track in dark. */
+:is([data-theme="dark"], .dark) [data-slot="tabs-list"] :is([data-glass-selection], [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"]) { background: color-mix(in srgb, var(--foreground) 18%, var(--card)) !important; }
+/* The gliding glass selection (ui/glass-selection.tsx). While it is drawn (`data-glass-on`), it carries the chosen item's fill, so the item itself draws
+   none, and the items lie above it. */
+[data-glass-on] > :not([data-glass-selection], .absolute) { position: relative; z-index: 1; }
+[data-glass-on][data-glass-on] :is([data-chip], [data-slot="toggle-group-item"]):is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-checked="true"], [data-state="on"]),
+[data-glass-on][data-glass-on] :is([data-chip], [data-slot="toggle-group-item"]):is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-checked="true"], [data-state="on"])::before { background: transparent !important; }
+[data-glass-on] [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: transparent !important; }
+[data-glass-on] > [data-dock-chosen] { background-image: none !important; }
+/* Never the keyboard ring, which is a box-shadow. */
+[data-glass-on] > [data-dock-chosen]:not(:focus-visible) { box-shadow: none !important; }
+/* The ring on the chosen bar item takes the pill's own text colour: the theme's ring colour is too close to the pill (3:1 needed, dark above all). */
+[data-phone-tabs] > [data-dock-chosen]:focus-visible { --tw-ring-color: var(--hv-dock-active-fg); }
+/* In dark the material would lift the bar and the round + to grey: keep the lit edge and the gliding selection, and the mockup's near-black fill. */
+:is([data-theme="dark"], .dark) [data-glass-rim] .lg-glass { background-color: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-glass-on][data-glass-on] :is([aria-current]:not([aria-current="false"]), [data-state="on"]) [data-glass-target] { background: transparent !important; box-shadow: none !important; }
+/* While a tapped link's page loads, its item reads as chosen and the one being left reads as not. */
+[data-glass-moving][data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) { color: var(--hv-dock-icon) !important; }
+[data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) svg { filter: none !important; }
+[data-glass-moving][data-glass-moving] > [data-phone-tab][data-glass-pending] { color: var(--hv-dock-active-fg) !important; }
+[data-glass-moving] > [data-phone-tab][data-glass-pending] svg:first-child { filter: var(--hv-dock-icon-glow) !important; }
+[data-glass-moving][data-glass-moving] [data-community-tab]:not([data-glass-pending]) { color: var(--control-muted) !important; }
+[data-glass-moving][data-glass-moving] [data-community-tab][data-glass-pending] { color: var(--control-fg) !important; }
+
+/* Buttons as light glass (founder, 22 Dec 2026): each keeps its own colour and size; a lit top edge, and on the see-through ones a soft frost of what is
+   behind. Text links, ghost buttons and list rows stay plain. The real Glisse material is kept for the bars, switchers and round + (it costs more). 
+   The edge is a background image, never a box-shadow: these rules are unlayered and would take the focus ring and the buttons' own shadows with them. */
+@media (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) {
+  /* A compact button (44px target) draws its pill on ::before, so the glass goes there; elsewhere on the button itself. */
+  :where(:not([data-density="compact"] *)):where([data-button]:not([data-chip], .h-auto)):is([data-variant="default"], [data-variant="destructive"], [data-variant="secondary"], [data-variant="outline"]) { background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)); }
+  :where(:not([data-density="compact"] *)):where([data-button]:not([data-chip], .h-auto)):is([data-variant="secondary"], [data-variant="outline"]) { -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
+  [data-density="compact"] [data-button]:is([data-variant="default"], [data-variant="destructive"], [data-variant="secondary"], [data-variant="outline"]):not([data-chip], .h-auto, [data-round])::before { background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px); }
+  /* Joined header buttons: the light glass on each segment, both halves one piece with their thin gap. CSS, not the library's material: that one
+     bends what is inside a button (the avatar) and cannot follow the segments' two corner sizes. */
+  :root[data-phone-curve] .phone-header-curve .phone-actions > * { background: color-mix(in srgb, var(--hv-segment) 80%, transparent) !important; background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)) !important; outline: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); outline-offset: -1px; -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
+}
+
+/* Connect's Chats / Communities on phones: one header band with the title above and the search below, the same height on both (founder, 23 Dec 2026). */
+@media (max-width: 1023.98px) {
+  [data-phone-views] { position: relative; z-index: 6; margin: -16px -16px 0 !important; padding: 0 16px 8px; height: 60px; background: var(--hv-header); }
+  [data-phone-views] + * { margin-top: 0 !important; }
+  /* The same outline for the unselected chip on either view: the band is grey under both. */
+  [data-phone-views] .compact-chips.compact-chips.compact-chips [data-chip]:not([aria-current="page"]) { border-color: var(--border); }
+}
+
+/* A course or a free product opened inside the ministry app is the public page with its own bar (back, title, more): on phones the app's bar steps aside. */
+@media (max-width: 1023.98px) {
+  body:has([data-own-bar]) [data-shell-header] { display: none; }
+  /* The public frame's own top space, which the page's cover pulls itself up by. */
+  body:has([data-own-bar]) [data-shell-content] { padding-top: .25rem; }
 }

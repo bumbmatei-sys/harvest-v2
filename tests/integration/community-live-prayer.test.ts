@@ -83,11 +83,22 @@ it("limits submission to members and audited review to the correct community's s
   expect((await listLivePrayers(db, reader, slug, event.id, null, false)).requests).toEqual([]);
   await expect(updateLivePrayer(db, reader, slug, event.id, id, { action: "publish" })).rejects.toMatchObject({ status: 404 });
   await updateLivePrayer(db, mod, slug, event.id, id, { action: "publish" });
+  // G7: 90 days from sending, 180 on the wall, and 30 from closing but never past the 90.
+  const kept = async () => (await f.admin.query("select (extract(epoch from expires_at - created_at) / 86400)::float8 as sent, (extract(epoch from expires_at - clock_timestamp()) / 86400)::float8 as ahead from community_live_prayers where id=$1", [id])).rows[0];
+  expect((await kept()).sent).toBeCloseTo(180, 3);
+  await updateLivePrayer(db, mod, slug, event.id, id, { action: "unpublish" });
+  expect((await kept()).sent).toBeCloseTo(90, 3);
+  await updateLivePrayer(db, mod, slug, event.id, id, { action: "publish" });
   expect((await listLivePrayers(db, reader, slug, event.id, null, false)).requests)
     .toEqual([{ id, displayName: null, body: input.body }]);
   await expect(updateLivePrayer(db, mod, slug, event.id, id, { action: "pray" }))
     .resolves.toMatchObject({ state: "in_prayer", onWall: true });
   await updateLivePrayer(db, mod, slug, event.id, id, { action: "archive" });
+  expect((await kept()).ahead).toBeCloseTo(30, 2);
+  // Closing it again later does not give it another 30 days.
+  await f.admin.query("update community_live_prayers set expires_at = clock_timestamp() + interval '2 days' where id=$1", [id]);
+  await updateLivePrayer(db, mod, slug, event.id, id, { action: "archive" });
+  expect((await kept()).ahead).toBeCloseTo(2, 2);
   expect((await listLivePrayers(db, reader, slug, event.id, null, false)).requests).toEqual([]);
   expect((await listLivePrayers(db, mod, slug, event.id, null, true)).requests).toEqual([]);
 });

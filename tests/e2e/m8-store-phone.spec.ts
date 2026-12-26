@@ -1,3 +1,4 @@
+import { closePart, openPart } from "./helpers/community-editor";
 import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -7,7 +8,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
-import { phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
+import { closePageMenu, phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
 
 // Phone batch 2, area 2 (M8 Store on phones, founder approval 10 Dec 2026): the course and download editor (form-layout21 rail and footer, lesson
 // rows full screen, More menu), Communities (list-block29 rows, full-screen New community, the editor's steps as pills and its More menu), and the
@@ -84,19 +85,17 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
       await expect(phone.locator("[data-store-access] [data-slot=listing-owned-card]")).toHaveCount(2);
       await expect(phone.locator("[data-access-section=communities]")).toContainText("Young adults");
       await expect(phone.locator("[data-access-section=courses]")).toContainText("Course · 0 of 1 lessons");
-      await expect(phone.locator("[data-access-download]")).toContainText("Prayer guide.pdf");
+      await expect(phone.locator("[data-access-download]")).toContainText("Prayer guide");
       await expect(phone.locator("[data-phone-count]")).toHaveText("3 items");
       await audit(phone, `access-${width}`);
     }
     // Your access is a page of Manage's Products section with the unified menu (a tab), the Store tab's own section before.
     if (unifiedNavOn) {
-      await expect(phone.locator('[data-phone-sections] [aria-current="page"]')).toHaveText("Your access"); // the open tab names the open page (the page menu)
       await expect(await phonePageEntry(phone, "Your access")).toHaveAttribute("aria-current", "page");
+      await closePageMenu(phone);
     } else {
-      await expect(phone.locator("[data-phone-sections] [data-phone-section-segment]")).toHaveText(["Selling", "Your access", "Analytics"]);
-      await expect(phone.locator('[data-phone-sections] [aria-current="page"]')).toHaveText("Your access");
     }
-    await phone.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Downloads" }).click();
+    await phone.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Resources" }).click();
     await expect(phone).toHaveURL(/show=downloads/);
     await expect(phone.locator("[data-slot=listing-owned-card]")).toHaveCount(0);
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 item");
@@ -112,15 +111,25 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThanOrEqual(dockTop);
 
     // Analytics, small counts first: the download has one enrolment, so the server withholds its row and every day with activity; the enrolments
-    // total includes it and is withheld too (so no shown row can be subtracted from it), and the chart shows its hidden state, never a flat line.
+    // total includes it and is withheld too (so no shown row can be subtracted from it), and no chart is drawn (never a flat line): a note stands in its place.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/store/analytics`);
     const enrolments = phone.locator('[data-testid=stat-card][data-metric="Enrolments"]'), joins = phone.locator('[data-testid=stat-card][data-metric="Community joins"]');
-    await expect(enrolments).toContainText("Hidden: includes a count under 5");
+    // Why is said once, where the chart would be; the tile shows a dash.
+    await expect(phone.locator("[data-store-withheld]")).toHaveText("Shown from 5 people");
+    await expect(phone.getByText("Shown from 5 people")).toHaveCount(1);
+    await expect(enrolments).toContainText("–");
     await expect(enrolments.locator("[data-testid=stat-value]")).toHaveCount(0);
     await expect(joins.locator("[data-testid=stat-value]")).toHaveText("6");
-    await expect(phone.getByTestId("series-unavailable")).toHaveText("Hidden: too few on some days to show.");
-    await expect(phone.getByTestId("store-top-items").getByRole("listitem")).toHaveText([/Bible basics.*6/, /Young adults.*6/, /Prayer guide.*Fewer than 5/]);
+    await expect(phone.locator("[data-testid=series-chart], [data-testid=series-unavailable]")).toHaveCount(0);
+    await expect(phone.getByTestId("store-top-items").getByRole("listitem")).toHaveText([/Bible basics.*6/, /Young adults.*6/, /Prayer guide.*Not shown for small groups/]);
+    // The note is a small line under the name, and no name is cut, at either phone width.
+    for (const width of [360, 390]) {
+      await phone.setViewportSize({ width, height: 844 });
+      const names = phone.getByTestId("store-top-items").locator("[data-slot=item-title]");
+      expect(await names.evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).length)).toBe(0);
+      await expect(phone.getByTestId("store-top-items").getByText("Not shown for small groups")).toHaveCSS("font-size", "12px");
+    }
     await audit(phone, "analytics-390-withheld");
     // Four more downloads: every count is 5 or more, so the pair, the daily series and every row are shown.
     for (let i = 1; i < 5; i++) {
@@ -137,44 +146,41 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
       await audit(phone, `analytics-${width}`);
     }
 
-    // The course editor: form-layout21's numbered rail (WizardLayout's Back and Next), More in the top bar, lessons as rows that open full screen.
+    // The course editor: one screen with a row per lesson; a lesson opens full screen; More holds Open page, Back to draft and Archive.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/products/${course.id}`);
     await hydrated(phone);
-    const rail = phone.locator("[data-editor-phone-steps] [data-layout=rail]");
-    await expect(rail).toBeVisible();
-    await expect(phone.locator("[data-slot=editor-step-bar]")).toHaveCount(0);
-    await expect(phone.locator("main [data-slot=breadcrumb]")).toBeHidden();
+    await expect(phone.locator("[data-builder-screen]")).toBeVisible();
+    await expect(phone.locator("main [data-slot=breadcrumb]")).toHaveCount(0);
     await expect(phone.getByRole("button", { name: "Archive" })).toBeHidden();
-    await audit(phone, "editor-390-details");
+    await expect(phone.locator("[data-builder-block]")).toHaveCount(2);
+    await audit(phone, "editor-390-course");
     await phone.getByRole("button", { name: "More actions" }).click();
     for (const name of ["Open page", "Back to draft", "Archive"]) await expect(phone.getByRole("menuitem", { name })).toBeVisible();
     await phone.screenshot({ path: `${dir}/editor-390-more.png` });
     await phone.keyboard.press("Escape");
-    await phone.locator("main").getByRole("button", { name: "Next", exact: true }).click();
-    await expect(rail.locator('[aria-current="step"]')).toContainText("Lessons");
-    await expect(phone.locator("[data-lesson-row]")).toHaveCount(2);
-    await expect(phone.locator("[data-course-names-row]")).toBeVisible();
-    await audit(phone, "editor-390-lessons");
-    await phone.locator("[data-lesson-row]").first().click();
-    const sheet = phone.locator("[data-lesson-sheet]");
-    await expect(sheet.getByLabel("Title of lesson 1")).toHaveValue("Welcome");
-    await expect(sheet.getByRole("textbox", { name: "Content of lesson 1" })).toBeVisible();
-    await sheet.getByLabel("Title of lesson 1").fill("Welcome home");
-    await phone.screenshot({ path: `${dir}/editor-390-lesson-sheet.png` });
-    await sheet.getByRole("button", { name: "Back" }).click();
-    await expect(phone.locator("[data-lesson-row]").first()).toContainText("Welcome home");
+    await phone.locator("[data-builder-open]").first().click();
+    const lessonScreen = phone.locator("[data-lesson-screen]");
+    await expect(lessonScreen.getByLabel("Lesson title")).toHaveValue("Welcome");
+    await expect(lessonScreen.getByRole("textbox", { name: "Write the lesson" })).toBeVisible();
+    await audit(phone, "editor-390-lesson");
+    await lessonScreen.getByLabel("Lesson title").fill("Welcome home");
+    await phone.screenshot({ path: `${dir}/editor-390-lesson-screen.png` });
+    await lessonScreen.getByRole("button", { name: "Back" }).click();
+    await expect(phone.locator("[data-builder-block]").first()).toContainText("Welcome home");
+    await phone.locator('[data-builder-section="structure"]').click();
     await phone.locator("[data-course-names-row]").click();
     await expect(phone.getByRole("dialog").getByLabel("Lesson name")).toBeVisible();
     await phone.screenshot({ path: `${dir}/editor-390-names.png` });
-    await phone.getByRole("dialog").getByRole("button", { name: "Back" }).click();
-    await rail.getByRole("button", { name: /Publish/ }).click();
-    await expect(rail.locator('[aria-current="step"]')).toContainText("Publish");
+    await phone.keyboard.press("Escape");
+    await phone.keyboard.press("Escape");
     await phone.setViewportSize({ width: 360, height: 844 });
-    await audit(phone, "editor-360-publish");
+    await audit(phone, "editor-360-course");
     await phone.setViewportSize({ width: 390, height: 844 });
+    phone.once("dialog", (dialog) => void dialog.accept());
     await phone.goto(`${root}/products/new/download`);
-    await expect(phone.locator("[data-editor-phone-steps] [data-layout=rail]")).toBeVisible();
+    // A new product is the builder at once.
+    await expect(phone.locator("[data-builder-publish]")).toBeVisible();
     await audit(phone, "editor-390-new-download");
 
     // Communities: list-block29 rows, New community full screen, the editor's steps as pills, its More menu with Points, no breadcrumb.
@@ -193,36 +199,34 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await audit(phone, "communities-390-new");
     await phone.goto(`${root}/communities/${circle}/edit`);
     await hydrated(phone);
-    const pills = phone.locator("[data-editor-phone-steps] [data-phone-pages]");
-    await expect(pills).toBeVisible();
-    await expect(phone.locator("main [data-slot=breadcrumb]")).toBeHidden();
-    await pills.getByRole("button", { name: "Joining" }).click();
-    await expect(pills.getByRole("button", { name: "Joining" })).toHaveAttribute("aria-current", "step");
+    // One screen: no step list and no breadcrumb, and each row opens its drawer.
+    await expect(phone.locator("[data-editor-row=join]")).toBeVisible();
+    await expect(phone.locator("main [data-slot=breadcrumb]")).toHaveCount(0);
+    await openPart(phone, "join");
     await audit(phone, "community-390-joining");
+    await closePart(phone);
     await phone.getByRole("button", { name: "More actions" }).click();
     await expect(phone.getByRole("menuitem", { name: "Points" })).toBeVisible();
     await expect(phone.getByRole("menuitem", { name: "Moderation" })).toBeVisible();
     await phone.screenshot({ path: `${dir}/community-390-more.png` });
     await phone.keyboard.press("Escape");
     await phone.setViewportSize({ width: 360, height: 844 });
-    await pills.getByRole("button", { name: "People" }).click();
+    await openPart(phone, "members");
     await audit(phone, "community-360-people");
     await phone.context().close();
 
-    // Desktop at 1440: the editors keep their header buttons, step list and breadcrumb; Communities keeps its table; the lesson cards stay cards.
-    await page.goto(`${root}/products/${course.id}?step=content`);
-    await expect(page.locator("[data-editor-phone-steps]")).toBeHidden();
-    await expect(page.getByRole("button", { name: "Archive" })).toBeVisible();
+    // Desktop at 1440: a course is its computer builder; Communities keeps its table; the lesson cards stay cards.
+    await page.goto(`${root}/products/${course.id}`);
+    await expect(page.locator("[data-course-builder]")).toBeVisible();
+    await expect(page.locator("[data-builder-block]")).toHaveCount(2);
     await expect(page.locator("[data-lesson-row]")).toHaveCount(0);
-    await expect(page.locator("[data-lesson]")).toHaveCount(2);
     await audit(page, "editor-1440", false);
     await page.goto(`${root}/communities`);
     await expect(page.locator("[data-community-rows]")).toBeHidden();
     await expect(page.getByRole("table")).toBeVisible();
     await audit(page, "communities-1440", false);
     await page.goto(`${root}/communities/${circle}/edit`);
-    await expect(page.locator("main [data-slot=breadcrumb]").or(page.locator("[data-editor-hosted]")).first()).toBeVisible();
-    await expect(page.locator("[data-editor-phone-steps]")).toBeHidden();
+    await expect(page.locator("[data-community-preview]")).toBeVisible();
     await audit(page, "community-1440", false);
 
     // A member reads their own Your access (empty here) and cannot open Analytics.

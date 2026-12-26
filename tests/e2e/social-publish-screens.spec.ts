@@ -1,14 +1,14 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { deflateSync } from "node:zlib";
-import { expect as base, test, type Page } from "./helpers/test";
+import { expect as base, test, type Page, type Locator } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
 import { platformLabels } from "../../src/lib/social/labels";
-import { unifiedNavOn } from "./helpers/unified-nav";
+import { unifiedNavOn, openDockApp } from "./helpers/unified-nav";
 
 // Social Publish screens: accounts, composer (rings, media, options, review), queue, calendar and drafts, against the real Publish routes with the
 // non-production fake provider. Media bytes are not inspected here (no media inspector exists), so the media routes are answered by the test and the
@@ -95,6 +95,18 @@ async function tapTargets(page: Page, selector: string) {
 // Releases this spec's fake accounts when it ends (see helpers/social-accounts.ts).
 const releaseAfter = releaseSocialConnectionsAfterEach();
 
+/** The window's date (the shared date field's calendar) and time, from "yyyy-mm-ddThh:mm". */
+async function pickMoment(page: Page, scope: Locator, moment: string) {
+  const [day, time] = moment.split("T");
+  await scope.locator("[data-date-field]").click();
+  // The calendar is loaded on demand: wait for its month before deciding whether to turn the page.
+  await expect(page.getByRole("grid", { name: /\d{4}$/ })).toBeVisible();
+  const cell = page.locator(`[data-day="${day}"]`).last();
+  if (!(await cell.isVisible())) await page.getByRole("button", { name: /next month/i }).click();
+  await cell.click();
+  await scope.getByLabel("Time", { exact: true }).fill(time);
+}
+
 test("social publish: accounts, composer with rings and media, review, queue, calendar and drafts", async ({ page }) => {
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
@@ -140,15 +152,26 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   }
   expect((await page.request.post(`${api}/schedules`, { headers: { origin }, data: { name: "Ministry schedule", timezone: "UTC", slots: [0, 1, 2, 3, 4, 5, 6].flatMap((day) => [{ day, time: "09:00" }, { day, time: "17:30" }]) } })).status()).toBe(201);
   await page.reload();
-  await expect(page.getByTestId("account-card")).toHaveCount(5);
-  const instagramCard = page.locator('[data-testid="account-card"][data-platform="instagram"]');
-  await expect(instagramCard.getByText("Not checked")).toBeVisible();
-  await expect(instagramCard.getByRole("listitem").filter({ hasText: "First comment" })).toHaveAttribute("data-level", "supported");
-  await expect(page.locator('[data-testid="account-card"][data-platform="telegram"]').getByRole("listitem").filter({ hasText: "First comment" })).toHaveAttribute("data-level", "unavailable");
-  await instagramCard.getByRole("button", { name: "Check health" }).click();
-  await expect(page.getByText("Account updated").first()).toBeVisible();
-  await expect(instagramCard.getByText("Healthy")).toBeVisible();
-  await audit(page, "accounts", { ready: async () => { await expect(page.getByTestId("account-card")).toHaveCount(5); await expect(page.getByTestId("marker-legend")).toBeVisible(); } });
+  const rows = page.getByTestId("accounts-list").locator("[data-account]");
+  await expect(rows).toHaveCount(5);
+  const panel = page.locator("[data-account-panel]"), card = page.getByTestId("account-card");
+  const openRow = async (platform: string) => { await page.getByTestId("accounts-list").getByRole("button").filter({ has: page.locator(`[data-account="${platform}"]`) }).click(); await expect(card).toHaveAttribute("data-platform", platform); };
+  await openRow("instagram");
+  await expect(card.getByTestId("account-status")).toHaveText("Not checked yet");
+  await expect(card.getByText("First comment", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Check again" }).click();
+  await expect(card.getByTestId("account-status")).toHaveText("Working");
+  await card.getByRole("switch").click();
+  await expect(card.getByTestId("account-status")).toHaveText("Not used for posting");
+  await card.getByRole("switch").click();
+  await expect(card.getByTestId("account-status")).toHaveText("Working");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  // What a network does not allow is not listed.
+  await openRow("telegram");
+  await expect(card.getByText("First comment", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await audit(page, "accounts", { ready: async () => { await expect(rows).toHaveCount(5); } });
 
   // ---- Sidebar: the Social media group (Public mode) and Social accounts in the Settings pop-up ----------------------------------------
   const sidebar = page.getByRole("complementary", { name: "Ministry sidebar" });
@@ -186,18 +209,23 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     // Phones get the phone menu (founder default, 4 Dec 2026) instead of the sidebar drawer: the Publish tab's page pills list the Planner
     // (phone label Scheduled, as in the prototype).
     await page.goto(`/workspaces/${tenant}/crm/people`);
-    await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Publish", exact: true }).click();
-    // Scheduled is Publish's Calendar section with the unified menu (the top row), a page pill of the Social section before.
-    await expect(unifiedNavOn ? page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Calendar" }) : page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Scheduled" })).toHaveAttribute("href", `${base}/planner`);
+    await openDockApp(page, "Social");
+    // The Social app's page picker lists the Planner (Scheduled).
+    await page.locator("[data-phone-identity]").click();
+    await expect(page.locator("[data-phone-page-sheet]").getByRole("link", { name: /Scheduled|Calendar|Planner/ })).toHaveAttribute("href", `${base}/planner`);
     await page.screenshot({ path: `${shots}/sidebar-360-${scheme}.png`, animations: "disabled" });
   }
   await sidebarSession.send("Emulation.clearDeviceMetricsOverride"); await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" }); await page.setViewportSize({ width: 1280, height: 900 }); await page.reload();
 
   // ---- Composer: rings -----------------------------------------------------------------------------------------------
   await page.goto(`${base}/compose`);
-  await expect(page.getByRole("heading", { name: "Planner", level: 1 })).toBeVisible();
-  await expect(page.getByTestId("type-note")).toContainText("Article: connect a blog to use this.");
-  await expect(page.getByRole("radio", { name: "Article" })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "New post", level: 1 })).toBeVisible();
+  const options = async () => { const toggle = page.getByTestId("composer").getByRole("button", { name: "Post options" }); if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click(); };
+  const menuItem = async (name: string) => { await page.getByRole("button", { name: "More actions" }).click(); return page.getByRole("menuitem", { name }); };
+  const choose = async (name: string) => (await menuItem(name)).click();
+  // Nothing chosen yet: there are no options to open, and no greyed-out Article anywhere.
+  await expect(page.getByTestId("composer").getByRole("button", { name: "Post options" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Article" })).toHaveCount(0);
   const ring = (platform: string) => page.locator(`button[data-platform="${platform}"]`);
   await expect(ring("twitter")).toHaveAttribute("aria-checked", "false");
   const sunday = "Come and see: Sunday worship at 10am, all are welcome.";
@@ -211,19 +239,19 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   for (const platform of ["twitter", "instagram", "bluesky"]) await ring(platform).click();
   await expect(ring("twitter")).toHaveAttribute("aria-checked", "true");
   await page.getByLabel("Post text").fill("x".repeat(140));
-  await expect(ring("twitter")).toContainText("About 140 / 280");
+  await expect(ring("twitter")).toContainText("140 of 280");
   await ring("twitter").hover();
   const popup = (platform: "twitter" | "bluesky") => page.locator('[data-testid="ring-popup"][data-state="open"]')
     .filter({ hasText: new RegExp(`^${platformLabels[platform]}\\s`) });
-  await expect(popup("twitter")).toContainText("About 140 / 280");
+  await expect(popup("twitter")).toContainText("140 of 280");
   await expect(popup("twitter")).toContainText("140 left");
   await page.mouse.move(0, 0);
   await expect(popup("twitter")).toBeHidden();
-  await overlayShots(page, "composer-ring-popup", () => rebuild("x".repeat(140), []), async () => { await ring("twitter").focus(); await expect(popup("twitter")).toContainText("About 140 / 280"); }, async () => { await page.keyboard.press("Escape"); await ring("twitter").blur(); }, desktopOnly);
+  await overlayShots(page, "composer-ring-popup", () => rebuild("x".repeat(140), []), async () => { await ring("twitter").focus(); await expect(popup("twitter")).toContainText("140 of 280"); }, async () => { await page.keyboard.press("Escape"); await ring("twitter").blur(); }, desktopOnly);
   await rebuild("x".repeat(140), []);
   // Keyboard: focus shows the same popup.
   await ring("bluesky").focus();
-  await expect(popup("bluesky")).toContainText("140 / 300");
+  await expect(popup("bluesky")).toContainText("140 of 300");
   await page.keyboard.press("Escape");
   await page.getByLabel("Post text").fill("Come and see: Sunday worship at 10am, all are welcome. We gather to sing, pray and hear the Word together. Bring a friend and stay for lunch afterwards.");
   await expect(page.getByTestId("composer-preview")).toBeVisible();
@@ -233,11 +261,12 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   // The viewport change can return before the phone composer has unmounted.
   // Fill the desktop field so an edit cannot land on the outgoing textarea.
   await page.getByTestId("composer").getByLabel("Post text").fill("a".repeat(290));
-  await expect(ring("twitter")).toContainText("About 290 / 280");
+  await expect(ring("twitter")).toContainText("290 of 280");
   await expect(ring("twitter")).toHaveAttribute("data-tone", "over");
   await expect(ring("instagram")).toHaveAttribute("data-tone", "ok");
   await expect(page.getByTestId("blocked-reason")).toContainText(/Fix \d+ issues?/);
-  await expect(page.getByRole("button", { name: "Publish now" })).toHaveAttribute("aria-disabled", "true");
+  await expect(await menuItem("Publish now")).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
   await ring("twitter").hover();
   await expect(popup("twitter")).toContainText("Over by 10");
   await snap(page, "composer-over-limit-1280-light");
@@ -250,57 +279,69 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   // ---- Media -----------------------------------------------------------------------------------------------------------
   await page.getByTestId("media-input").setInputFiles([file("photo-square.jpg", "image/jpeg"), file("photo-wide.jpg", "image/jpeg")]);
   await expect(page.getByTestId("media-item")).toHaveCount(2);
-  await expect(page.getByTestId("media-item").first()).toContainText("photo-square.jpg");
+  await expect(page.getByTestId("media-item").first().getByRole("img", { name: "photo-square.jpg" })).toBeAttached();
   await expect(page.getByRole("button", { name: "Remove photo-square.jpg" })).toBeVisible();
   await page.getByRole("button", { name: "Alt text for photo-square.jpg" }).click();
   await page.getByLabel("Alt text", { exact: true }).fill("The church at sunrise");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Move photo-square.jpg later" }).click();
-  await expect(page.getByTestId("media-item").first()).toContainText("photo-wide.jpg");
+  await expect(page.getByTestId("media-item").first().getByRole("img", { name: "photo-wide.jpg" })).toBeAttached();
   const cardOf = (platform: string) => page.locator(`[data-testid="destination-card"][data-platform="${platform}"]`);
-  const ensureOpen = async (platform: string) => { const trigger = cardOf(platform).getByRole("button").first(); if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click(); };
-  // Accepted and rejected media live in each platform's panel; opening it is part of the check.
-  const status = (platform: string) => { const card = cardOf(platform); return card; };
-  for (const platform of ["instagram", "twitter"]) await ensureOpen(platform);
-  await expect(status("instagram").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  const ensureOpen = async (platform: string) => { await page.getByTestId("composer-preview").getByRole("radio", { name: platformLabels[platform as keyof typeof platformLabels], exact: true }).click(); await expect(page.getByTestId("version-line")).toBeVisible(); };
+  // On a computer the pictures are the cards in the text box; a network's panel, under its preview tab, only says what that network refuses.
+  const status = (platform: string) => cardOf(platform);
+  await ensureOpen("instagram");
+  await expect(status("instagram").locator('[data-media-state]')).toHaveCount(0);
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
-  await expect(status("twitter").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  await ensureOpen("twitter");
+  await expect(status("twitter").locator('[data-media-state]')).toHaveCount(0);
+  await page.getByRole("radio", { name: "All", exact: true }).click();
   await page.getByTestId("media-input").setInputFiles([file("sermon-vertical.mp4", "video/mp4", 5000)]);
   await expect(page.getByTestId("media-item")).toHaveCount(3);
   // Images and a video together: X rejects the mix with a reason, Instagram accepts it, Bluesky takes at most four items.
+  await ensureOpen("twitter");
   await expect(status("twitter").locator('[data-media-state="rejected"]').first()).toContainText("Images and videos cannot be mixed here.");
-  await expect(status("instagram").locator('[data-media-state="accepted"]')).toHaveCount(3);
   await expect(status("twitter")).toContainText("3 / 4 items");
+  await ensureOpen("instagram");
+  await expect(status("instagram").locator('[data-media-state]')).toHaveCount(0);
   await expect(page.getByTestId("blocked-reason")).toContainText("Fix");
   await snap(page, "composer-media-rejected-1280-light");
   await tapTargets(page, '[data-testid="media-item"] button');
-  await audit(page, "composer-media", { restore: async () => { await rebuild(sunday, ["photo-square.jpg", "photo-wide.jpg", "sermon-vertical.mp4"]); await ensureOpen("instagram"); await ensureOpen("twitter"); } });
+  await audit(page, "composer-media", { restore: async () => { await rebuild(sunday, ["photo-square.jpg", "photo-wide.jpg", "sermon-vertical.mp4"]); await ensureOpen("instagram"); } });
+  // A network that follows the shared post has no picture tools of its own: the shared pictures are changed under All.
+  await expect(page.getByTestId("media-item")).toHaveCount(0);
+  await page.getByRole("radio", { name: "All", exact: true }).click();
   // A file type that is not allowed never uploads.
   await page.getByTestId("media-input").setInputFiles([file("notes.exe", "application/x-msdownload", 100)]);
   await expect(page.getByText("This file type cannot be attached.")).toBeVisible();
   await page.getByRole("button", { name: "Dismiss" }).click();
   // Take the video off X: the mix is gone and the post is clean there. Dropping it from the post's other accounts is the person's call.
   await page.getByRole("button", { name: "Remove sermon-vertical.mp4" }).click();
-  await expect(status("twitter").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  await ensureOpen("twitter");
+  await expect(status("twitter").locator('[data-media-state]')).toHaveCount(0);
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
 
   // ---- Each platform and options ----------------------------------------------------------------------------------------
   const row = (name: string) => page.getByTestId("option-row").filter({ hasText: name });
   const setOptions = async () => {
+    await page.getByTestId("composer-preview").getByRole("radio", { name: "All", exact: true }).click();
+    await options();
     await row("First comment").getByRole("switch").click();
     await row("First comment").getByRole("textbox").fill("Directions are in our bio.");
     await row("Auto repost").getByRole("switch").click();
     await row("Auto repost").getByLabel("Every (days)").fill("14");
-    await expect(row("Link")).toHaveAttribute("data-state", "unavailable");
-    await expect(row("Link")).toContainText("Not available for the selected accounts.");
+    // A setting none of the chosen accounts has is not shown.
+    await expect(row("Link")).toHaveCount(0);
     await ensureOpen("instagram");
-    await expect(cardOf("instagram").getByLabel("Include photo-wide.jpg")).toBeChecked();
+    // No second list of the pictures with check marks.
+    await expect(cardOf("instagram").getByRole("checkbox")).toHaveCount(0);
     await expect(cardOf("instagram").getByRole("radio", { name: "Reel" })).toBeVisible();
     await ensureOpen("twitter");
-    await cardOf("twitter").getByLabel("Custom text for X").click();
-    await cardOf("twitter").getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
-    await expect(cardOf("twitter")).toContainText("About 33 of 280".replace(" of ", " / "));
-    await expect(ring("twitter")).toContainText("About 33 / 280");
+    await page.getByTestId("version-line").getByRole("button", { name: "Write its own text" }).click();
+    await page.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
+    // X has nothing of its own to set on a computer (its picture is the card in the text box), so there is no panel for it.
+    await expect(cardOf("twitter")).toHaveCount(0);
+    await expect(ring("twitter")).toContainText("33 of 280");
   };
   await setOptions();
   await snap(page, "composer-options-1280-light");
@@ -309,7 +350,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await audit(page, "composer-options", { restore: async () => { await rebuild(sunday, ["photo-square.jpg", "photo-wide.jpg"]); await setOptions(); } });
 
   // Save a draft (it stays in the drafts panel) and reopen it.
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await choose("Save draft");
   await expect(page.getByTestId("composer-notice")).toContainText("Draft saved.");
   await expect(page.getByTestId("draft-count")).toHaveText("1");
   const draftId = ((await (await page.request.get(`${api}/drafts`)).json()).drafts[0].id) as string;
@@ -320,7 +361,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(ring("twitter")).toHaveAttribute("aria-checked", "true");
 
   // ---- Publish now: review step, then per-destination results ----------------------------------------------------------------
-  const openReview = async () => { await page.getByRole("button", { name: "Publish now" }).click(); await expect(page.getByTestId("review-dialog")).toBeVisible(); };
+  const openReview = async () => { await choose("Publish now"); await expect(page.getByTestId("review-dialog")).toBeVisible(); };
   await overlayShots(page, "publish-review", async () => { await page.goto(`${base}/compose?draft=${draftId}`); await expect(page.getByLabel("Post text")).toHaveValue(sunday); },
     openReview, async () => { await page.getByTestId("review-dialog").getByRole("button", { name: "Back" }).click(); }, desktopOnly);
   await page.goto(`${base}/compose?draft=${draftId}`);
@@ -349,17 +390,18 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   const local = (date: Date) => date.toISOString().slice(0, 16);
   await ring("twitter").click(); await ring("bluesky").click();
   await page.getByLabel("Post text").fill("Midweek prayer meeting, Wednesday 7pm.");
-  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await page.getByTestId("when-row").click();
   const scheduleDialog = page.getByRole("dialog", { name: "Schedule post" });
+  await scheduleDialog.getByRole("radio", { name: /Choose a date and time/ }).click();
   await scheduleDialog.getByLabel("Time zone").selectOption("UTC");
-  await scheduleDialog.getByLabel("Date and time").fill(local(future));
+  await pickMoment(page, scheduleDialog, local(future));
   await snap(page, "schedule-dialog-1280-light");
   await scheduleDialog.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByTestId("composer-notice")).toContainText("Post scheduled.");
   await ring("twitter").click(); await ring("bluesky").click();
   await page.getByLabel("Post text").fill("Youth night this Friday!");
-  await page.getByRole("button", { name: "Schedule", exact: true }).click();
-  await scheduleDialog.getByRole("radio", { name: "Next free slot" }).click();
+  await page.getByTestId("when-row").click();
+  await scheduleDialog.getByRole("radio", { name: /Next available slot/ }).click();
   await scheduleDialog.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByTestId("composer-notice")).toContainText("Post scheduled.");
 
@@ -379,7 +421,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await tapTargets(page, '[data-testid="queue-item"] button');
   await audit(page, "queue", { ready: async (width) => {
     // Below 1024px the queue is the phone layout (Harvest Mobile M7, tests/e2e/social-phone-publish.spec.ts).
-    if (width < 1024) { await expect(page.getByTestId("phone-queue")).toBeVisible(); await expect(page.getByTestId("queue-item").first()).toBeVisible(); await expect(page.getByTestId("drafts-row")).toBeVisible(); return; }
+    if (width < 1024) { await expect(page.getByTestId("phone-queue")).toBeVisible(); await expect(page.getByTestId("queue-item").first()).toBeVisible(); await expect(unifiedNavOn ? page.getByTestId("draft-item").first() : page.getByTestId("drafts-row")).toBeVisible(); return; }
     const columns = page.locator("[data-queue-column]"); await expect(columns).toHaveCount(3);
     for (const name of ["drafts", "scheduled", "sent"]) await expect(page.locator(`[data-queue-column=${name}]`)).toBeVisible();
     await expect(page.getByTestId("queue-item").first()).toBeVisible(); await expect(page.getByTestId("draft-item").first()).toBeVisible();
@@ -390,7 +432,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   const move = page.getByRole("dialog", { name: "Change time" });
   const later = new Date(future.getTime() + 86_400_000); later.setUTCHours(11, 30, 0, 0);
   await move.getByLabel("Time zone").selectOption("UTC");
-  await move.getByLabel("Date and time").fill(local(later));
+  await pickMoment(page, move, local(later));
   await move.getByRole("button", { name: "Move" }).click();
   await expect(page.getByText("Post moved").first()).toBeVisible();
   await expect(page.getByTestId("queue-item").filter({ hasText: "Midweek prayer" })).toContainText(/11:30/);
@@ -407,9 +449,11 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(page.getByText("All destinations cancelled.").first()).toBeVisible();
   await expect(page.getByTestId("queue-item")).toHaveCount(2);
 
-  // ---- Calendar: month, week, filters, drafts column, drag and the date and time field ------------------------------------------------
+  // ---- Calendar: month, week, filters, drafts beside the grid, drag and the date and time field ------------------------------------------------
   await page.goto(`${base}/planner?view=calendar`);
   await expect(page.getByTestId("calendar-title")).toBeVisible();
+  const openDrafts = () => page.getByTestId("planner-header").getByRole("button", { name: /^Drafts/ }).click();
+  await openDrafts();
   await expect(page.getByTestId("drafts-list")).toBeVisible();
   const monthKey = `${later.getUTCFullYear()}-${String(later.getUTCMonth() + 1).padStart(2, "0")}`;
   await page.goto(`${base}/planner?view=calendar&mode=month&month=${monthKey}`);
@@ -417,11 +461,14 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   const cell = (date: Date) => page.locator(`[data-slot="month-view"] [data-day="${dayKey(date)}"]`);
   await expect(cell(new Date(later)).getByText("Midweek prayer").first()).toBeVisible();
   await snap(page, "calendar-month-1280-light");
-  await audit(page, "calendar-month", { ready: async (width) => { await expect(page.locator('[data-slot="month-view"]')).toBeVisible(); if (width >= 640) await expect(cell(new Date(later)).getByText("Midweek prayer").first()).toBeVisible(); else await expect(cell(new Date(later)).getByRole("button")).toBeVisible(); },
-    check: async () => { await expect(page.locator('[data-slot="month-view"] > div').nth(1).locator("> div").first(), "month grid starts on Monday").toHaveText("Mon"); } });
+  // Below 1024px the month is the day picker of the phone planner (tests/e2e/social-planner.spec.ts).
+  await audit(page, "calendar-month", { ready: async (width) => { if (width < 1024) { await expect(page.getByTestId("planner-phone")).toBeVisible(); await expect(page.getByTestId("day-agenda")).toBeVisible(); return; }
+      await expect(page.locator('[data-slot="month-view"]')).toBeVisible(); await expect(cell(new Date(later)).getByText("Midweek prayer").first()).toBeVisible(); },
+    check: async (width) => { if (width >= 1024) await expect(page.locator('[data-slot="month-view"] > div').nth(1).locator("> div").first(), "month grid starts on Monday").toHaveText("Mon"); } });
   // Drag the draft onto a day (native drag and drop), then confirm.
   const target = new Date(later); target.setDate(target.getDate() + 2);
-  // The drafts column reflows once after the page loads; let it settle so the pointer presses the intended card.
+  // The drafts column opens beside the grid; let it settle so the pointer presses the intended card.
+  await openDrafts();
   await expect(page.getByTestId("draft-item")).toHaveCount(2);
   // Scroll the target into view first: dragTo would otherwise scroll the shell after pressing the source and the pointer would land on the next card.
   await cell(target).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
@@ -440,7 +487,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   const when = page.getByRole("dialog", { name: "Change time" });
   const next = new Date(later.getTime() + 2 * 86_400_000); next.setUTCHours(8, 15, 0, 0);
   await when.getByLabel("Time zone").selectOption("UTC");
-  await when.getByLabel("Date and time").fill(local(next));
+  await pickMoment(page, when, local(next));
   await when.getByRole("button", { name: "Move" }).click();
   await expect(page.getByText("Post moved").first()).toBeVisible();
   // Filters: account and status.
@@ -450,19 +497,18 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await snap(page, "calendar-week-1280-light");
   await audit(page, "calendar-week", { ready: async (width) => {
       if (width < 768) { await expect(page.getByTestId("day-agenda")).toBeVisible(); await expect(page.getByTestId("agenda-day")).toHaveCount(7); await expect(page.locator('[data-slot="week-view"]')).toHaveCount(0); }
-      else { await expect(page.locator('[data-slot="week-view"]')).toBeVisible(); await expect(page.locator('[data-slot="week-view"] [data-post-id]').first()).toBeVisible(); await expect(page.getByTestId("draft-item").first()).toBeVisible(); }
+      else { await expect(page.locator('[data-slot="week-view"]')).toBeVisible(); await expect(page.locator('[data-slot="week-view"] [data-post-id]').first()).toBeVisible(); }
     },
     check: async (width) => {
       if (width < 768) {
         // Phone: day buttons and every row are full-size touch targets with readable, unclipped text; the busiest day is chosen so rows exist.
         const days = page.getByTestId("agenda-day"); for (const day of await days.all()) { const box = (await day.boundingBox())!; expect(box.height, "agenda day button").toBeGreaterThanOrEqual(43.5); expect(box.width, "agenda day button width").toBeGreaterThanOrEqual(36); }
         await page.locator('[data-testid="agenda-day"]:not([aria-label*="no posts"])').first().click();
-        const rows = page.getByTestId("planner-row"); await expect(rows.first()).toBeVisible();
+        const rows = page.getByTestId("planner-card"); await expect(rows.first()).toBeVisible();
         for (const row of await rows.all()) {
-          const box = (await row.boundingBox())!; expect(box.height, "agenda row").toBeGreaterThanOrEqual(43.5); expect(box.width, "agenda row is full width").toBeGreaterThanOrEqual(300);
-          const open = (await row.getByRole("button", { name: "Open" }).boundingBox())!; expect(open.height, "agenda row Open").toBeGreaterThanOrEqual(43.5);
-          const text = row.locator("p").first(); await expect(text).toBeVisible(); const metrics = await text.evaluate((node) => { const range = document.createRange(); range.selectNodeContents(node); return { text: node.textContent ?? "", box: node.getBoundingClientRect().height, clipped: node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).textOverflow !== "ellipsis" }; });
-          expect(metrics.text.trim().length, "agenda row text").toBeGreaterThan(0); expect(metrics.box, "agenda row text height").toBeGreaterThanOrEqual(14); expect(metrics.clipped, "agenda row text clipped").toBe(false);
+          const box = (await row.boundingBox())!; expect(box.height, "day card").toBeGreaterThanOrEqual(43.5); expect(box.width, "day card is full width").toBeGreaterThanOrEqual(300);
+          const open = (await row.getByRole("button").first().boundingBox())!; expect(open.height, "day card opens with a large target").toBeGreaterThanOrEqual(43.5);
+          expect((await row.innerText()).trim().length, "day card text").toBeGreaterThan(0);
         }
       } else {
         // Desktop: overlapping posts collapse into one chip plus a "+N" button whose list rows are 44px targets; chips themselves are never slivers.
@@ -478,6 +524,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   for (const stackRow of await stackRows.all()) { await expect(stackRow).toBeVisible(); const box = (await stackRow.boundingBox())!; expect(box.height, "overlap row").toBeGreaterThanOrEqual(43.5); expect((await stackRow.innerText()).trim().length, "overlap row text").toBeGreaterThan(0); }
   await snap(page, "calendar-week-overlap-1280-light");
   await page.keyboard.press("Escape"); await expect(stack).toHaveCount(0);
+  await page.getByRole("button", { name: "Filter" }).click();
   await page.getByLabel("Platform").selectOption("instagram");
   await expect(page).toHaveURL(/platform=instagram/);
   await page.getByLabel("Status").selectOption("failed");

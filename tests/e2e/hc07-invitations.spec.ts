@@ -37,7 +37,7 @@ for(const scheme of ["light","dark"] as const){
    const choices=visitor.locator("#response-form").getByRole("checkbox");await expect(choices).toHaveCount(3);for(const choice of await choices.all())await expect(choice).not.toBeChecked();
    await visitor.getByRole("checkbox",{name:"Send me an invitation to a personal Harvest account",exact:true}).focus();await visitor.keyboard.press("Space");await visitor.getByLabel("Email",{exact:true}).fill(email);
    metrics.push(await capture(visitor,`invitation-form-mobile-${scheme}`));
-   const submitting=visitor.waitForResponse(r=>r.url().endsWith("/responses")&&r.request().method()==="POST");await visitor.getByRole("button",{name:"Save test request",exact:true}).click();const saved=await submitting;expect(saved.status()).toBe(201);
+   const submitting=visitor.waitForResponse(r=>r.url().endsWith("/responses")&&r.request().method()==="POST");await visitor.getByRole("button",{name:"Send my choices",exact:true}).click();const saved=await submitting;expect(saved.status()).toBe(201);
    await expect(visitor.getByText(/delivery is queued; it has not been confirmed/)).toBeVisible();metrics.push(await capture(visitor,`pending-mobile-${scheme}`));
    // This operator command can only write a local mock mailbox; no live transport is invoked.
    const config=JSON.parse(await readFile(`${process.env.HARVEST_E2E_MAILBOX}.connect-worker`,"utf8"));
@@ -50,18 +50,18 @@ for(const scheme of ["light","dark"] as const){
    metrics.push(await capture(visitor,`prepare-mobile-${scheme}`));await visitor.getByRole("button",{name:"Continue securely",exact:true}).click();
    await visitor.getByRole("link",{name:"Verify my email or sign in",exact:true}).click();await expect(visitor).toHaveURL(/\/sign-in\?connect=1$/);
    metrics.push(await capture(visitor,`sign-in-mobile-${scheme}`));
-   await visitor.getByLabel("Email address",{exact:true}).fill(email);await visitor.getByRole("button",{name:"Send sign-in code",exact:true}).click();
+   await visitor.getByLabel("Email address",{exact:true}).fill(email);await visitor.getByRole("button",{name:"Continue",exact:true}).click();
    await expect(visitor.getByLabel("Six-digit code",{exact:true})).toBeVisible();metrics.push(await capture(visitor,`verification-mobile-${scheme}`));let code="";
    await expect.poll(async()=>{code=(await mailbox()).filter(m=>m.to===email&&!m.idempotencyKey).at(-1)?.text.match(/\b\d{6}\b/)?.[0]??"";return code.length;}).toBe(6);
    await visitor.getByLabel("Six-digit code",{exact:true}).fill(code); // the sixth digit signs in by itself (decision G8)
    await expect(visitor.getByRole("button",{name:"Confirm this request for my account",exact:true})).toBeVisible();await expect(visitor.getByText(`You are signed in as ${email}.`,{exact:false})).toBeVisible();
    metrics.push(await capture(visitor,`confirm-mobile-${scheme}`));await visitor.getByRole("button",{name:"Confirm this request for my account",exact:true}).click();
-   await visitor.getByRole("button",{name:"Skip for now",exact:true}).click();
-   await expect(visitor.getByRole("heading",{name:"Welcome to Harvest",exact:true})).toBeVisible();expect(visitor.url()).toContain("/account/welcome");
+   await visitor.getByRole("button", { name: "Skip", exact: true }).click(); await expect(visitor).toHaveURL(/\/account\/welcome\?from=%2Fc%2F/);
+   await expect(visitor.getByRole("heading",{name:"Home",exact:true,level:1})).toBeVisible();expect(visitor.url()).toContain("/account/welcome");
    await expect(visitor.getByRole("link",{name:"Return to the outreach page",exact:true})).toHaveAttribute("href",`/c/${link.publicCode}`);
    expect((await visitor.request.get("/api/workspaces")).ok()).toBe(true);const workspaces=await (await visitor.request.get("/api/workspaces")).json();expect(workspaces).toEqual([]);
    metrics.push(await capture(visitor,`welcome-mobile-${scheme}`));await visitor.setViewportSize({width:768,height:1024});metrics.push(await capture(visitor,`welcome-tablet-${scheme}`));
-   await (await openAccountMenu(visitor)).getByRole("link",{name:"Profile",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Your personal profile",exact:true})).toBeVisible();metrics.push(await capture(visitor,`profile-tablet-${scheme}`));
+   await (await openAccountMenu(visitor)).getByRole("button",{name:/^Settings/}).click();await expect(visitor.getByRole("dialog",{name:"Settings",exact:true})).toBeVisible();await visitor.goto("/account/profile");await expect(visitor.getByRole("heading",{name:"Profile",exact:true,level:1})).toBeVisible();metrics.push(await capture(visitor,`profile-tablet-${scheme}`));
    await visitor.goto(url);await visitor.getByRole("button",{name:"Continue securely",exact:true}).click();await expect(visitor.getByText("This invitation is unavailable, expired or already used. Free resources are still available.",{exact:true})).toBeVisible();metrics.push(await capture(visitor,`replay-tablet-${scheme}`));
    await writeFile(join(evidence,`metrics-${scheme}.json`),JSON.stringify(metrics,null,2)+"\n");
   }finally{await context.close();}
@@ -79,7 +79,7 @@ test("HC-07 existing personal account, mismatch, switch and decline stay indepen
  try{
   const recipientPage=await recipient.newPage(),email=await signIn(recipientPage);const own=await recipientPage.request.post("/api/workspaces",{headers:{origin},data:{audience:"church",name:"Existing own Organization"}});const ownTenant=(await own.json()).tenantId;
   await recipientPage.goto(`/c/${link.publicCode}`);await recipientPage.getByRole("checkbox",{name:"Send me an invitation to a personal Harvest account",exact:true}).check();await recipientPage.getByLabel("Email",{exact:true}).fill(email);
-  await recipientPage.getByRole("button",{name:"Save test request",exact:true}).click();await expect(recipientPage.getByRole("heading",{name:"Test request saved",exact:true})).toBeVisible();
+  await recipientPage.getByRole("button",{name:"Send my choices",exact:true}).click();await expect(recipientPage.getByRole("heading",{name:"Your choices are saved",exact:true})).toBeVisible();
   const config=JSON.parse(await readFile(`${process.env.HARVEST_E2E_MAILBOX}.connect-worker`,"utf8"));await promisify(execFile)(process.execPath,["node_modules/tsx/dist/cli.mjs","scripts/drain-connect-invitations.ts"],{env:{...process.env,...config,NODE_ENV:"test",HARVEST_CONNECT_INTAKE:"synthetic",HARVEST_CONNECT_TEST_MAILBOX:process.env.HARVEST_E2E_MAILBOX,BETTER_AUTH_URL:origin},timeout:20000});
   const mail=(await mailbox()).find(m=>m.to===email&&m.idempotencyKey),url=mail.text.match(/http:\/\/127\.0\.0\.1:3100\/connect\/claim#token=[a-f0-9]{64}/)[0];
   const wrongPage=await wrong.newPage();await signIn(wrongPage);await wrongPage.goto(url);await wrongPage.getByRole("button",{name:"Continue securely",exact:true}).click();await wrongPage.getByRole("button",{name:"Confirm this request for my account",exact:true}).click();
@@ -96,12 +96,12 @@ test("HC-07 existing personal account, mismatch, switch and decline stay indepen
   if(testUrl.hostname!=="127.0.0.1"||!testUrl.pathname.startsWith("/harvest_test_"))throw new Error("LOCAL_FIXTURE_REQUIRED");
   const clock=new Pool({connectionString:config.DATABASE_URL,max:1});
   try{await clock.query("update otp_cooldowns set sent_at=now()-interval '61 seconds' where email=$1",[email]);}finally{await clock.end();}
-  await wrongPage.getByLabel("Email address",{exact:true}).fill(email);await wrongPage.getByRole("button",{name:"Send sign-in code",exact:true}).click();await expect(wrongPage.getByLabel("Six-digit code",{exact:true})).toBeVisible();
+  await wrongPage.getByLabel("Email address",{exact:true}).fill(email);await wrongPage.getByRole("button",{name:"Continue",exact:true}).click();await expect(wrongPage.getByLabel("Six-digit code",{exact:true})).toBeVisible();
   let code="";await expect.poll(async()=>{code=(await mailbox()).filter(m=>m.to===email&&!m.idempotencyKey).at(-1)?.text.match(/\b\d{6}\b/)?.[0]??"";return code.length;}).toBe(6);
   await wrongPage.getByLabel("Six-digit code",{exact:true}).fill(code); // the sixth digit signs in by itself (decision G8)
-  await expect(wrongPage.getByRole("button",{name:"Continue without linking",exact:true})).toBeVisible();await wrongPage.getByRole("button",{name:"Continue without linking",exact:true}).click();await wrongPage.getByRole("button",{name:"Skip for now",exact:true}).click();await expect(wrongPage.getByRole("heading",{name:"Welcome to Harvest",exact:true})).toBeVisible();
+  await expect(wrongPage.getByRole("button",{name:"Continue without linking",exact:true})).toBeVisible();await wrongPage.getByRole("button",{name:"Continue without linking",exact:true}).click();await wrongPage.getByRole("button", { name: "Skip", exact: true }).click(); await expect(wrongPage).toHaveURL(/\/account\/welcome\?from=%2Fc%2F/);await expect(wrongPage.getByRole("heading",{name:"Home",exact:true,level:1})).toBeVisible();
   // Decline does not consume the invitation. A subsequent verified confirmation can still accept it.
-  await wrongPage.goto(url);await wrongPage.getByRole("button",{name:"Continue securely",exact:true}).click();await wrongPage.getByRole("button",{name:"Confirm this request for my account",exact:true}).click();await expect(wrongPage.getByRole("heading",{name:"Welcome to Harvest",exact:true})).toBeVisible();
+  await wrongPage.goto(url);await wrongPage.getByRole("button",{name:"Continue securely",exact:true}).click();await wrongPage.getByRole("button",{name:"Confirm this request for my account",exact:true}).click();await expect(wrongPage.getByRole("heading",{name:"Home",exact:true,level:1})).toBeVisible();
   const organizations=await (await wrongPage.request.get("/api/workspaces")).json();expect(organizations.map((w:{tenantId:string})=>w.tenantId)).toEqual([ownTenant]);
   await (await openAccountMenu(wrongPage)).getByRole("button",{name:"Sign out",exact:true}).click();await expect(wrongPage).toHaveURL(/\/discover$/);
  }finally{await recipient.close();await wrong.close();}

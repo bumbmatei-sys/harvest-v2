@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // FA-8 (founder approval 11-12 Dec 2026): the free app Home on phones in the prototype's order (communities, greeting with the bell, continue learning,
 // notifications, your space as pills, coming up) and Home > Overview > Activity with category chips. Desktop keeps the welcome page. Synthetic data only.
@@ -73,17 +74,26 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   member.on("console", (message) => { if (message.type() === "error") errors.push(message.text().slice(0, 160)); });
   await signIn(member);
   expect((await member.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
+  // This person has closed the one-time welcome card (welcome-card.spec.ts covers it), so Home shows its ordinary rows.
+  expect((await member.request.put("/api/account/home-prefs", { headers: { origin }, data: { welcomeClosed: true } })).ok()).toBe(true);
 
   // Before anything: every block shows, empty; the bell has no dot; Home > Overview has Dashboard and Activity pills.
   await member.goto("/account/welcome");
   const home = member.locator("[data-personal-home]");
-  await expect(home.locator("[data-home-greeting]")).toContainText("Good to see you, Ruth.");
-  await expect(home.locator("[data-home-bell]")).toHaveAccessibleName("Notifications");
-  await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeHidden();
-  await expect(home.locator("[data-home-empty=events]")).toHaveText("Nothing coming up");
-  const pills = member.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" });
-  await expect(pills.getByRole("link")).toHaveText(["Dashboard", "Activity", "Communities"]);
-  await expect(pills.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+  // The unified Home body starts with the verse card (greeting and bell are the shell's, UI rework R2); the earlier Home keeps its greeting and bell.
+  if (unifiedNavOn) await expect(home.locator("[data-home-verse]")).toBeVisible();
+  else {
+    await expect(home.locator("[data-home-greeting]")).toContainText("Good to see you, Ruth.");
+    await expect(home.locator("[data-home-bell]")).toHaveAccessibleName("Notifications");
+    await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeHidden();
+  }
+  await expect(home.locator("[data-home-empty=events]")).toContainText("Nothing coming up");
+  await expect(home.locator("[data-home-empty=events]").getByRole("link", { name: "Discover events" })).toBeVisible();
+  // Home has no page picker (founder's navigation reference): its other pages are reached from the grid and search.
+  await member.locator("[data-phone-identity]").click();
+  await expect(member.locator("[data-phone-account-sheet]")).toBeVisible();
+  await expect(member.locator("[data-phone-page-sheet]")).toHaveCount(0);
+  await member.keyboard.press("Escape");
   await audit(member, "home-empty");
 
   // Join, enrol, finish one lesson and keep a note; the host posts an announcement.
@@ -101,61 +111,68 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
     videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
 
   await member.goto("/account/welcome");
-  // The prototype's order, with the verse of the day (picked by date from the reader's own content) and no Purchases block.
-  expect(await home.locator("[data-home-block]").evaluateAll((blocks) => blocks.map((block) => block.getAttribute("data-home-block"))))
-    .toEqual(["greeting", "communities", "learning", "verse", "notifications", "quick", "events"]);
-  await expect(home.getByRole("heading", { name: "For your day" })).toBeVisible();
-  await expect(home.locator("[data-home-verse] a")).toHaveAttribute("href", /^\/bible\?v=KJV&ref=(JHN\.1|PSA\.23)&verse=\d+$/);
-  await expect(home.locator("[data-home-communities] [data-home-join]")).toHaveAttribute("href", "/discover?type=community");
-  await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toHaveAttribute("href", `/communities/${slug}/forum`);
-  // The bell: a dot and the unread count in its name; it opens the notifications on the page.
-  await expect(home.locator("[data-home-bell]")).toHaveAccessibleName(/^Notifications, \d+ unread$/);
-  await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeVisible();
-  await expect(home.locator("[data-home-bell]")).toHaveAttribute("href", "/account/notifications");
-  const bell = (await home.locator("[data-home-bell]").boundingBox())!;
-  expect([bell.width, bell.height]).toEqual([44, 44]);
-  // Continue learning: one card for the course, opening the next lesson.
-  const learning = home.locator("[data-home-continue]");
-  await expect(learning).toContainText("Pick up where you left off");
-  await expect(learning.getByRole("link", { name: "Walking with God" })).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
-  await expect(learning.getByText("1 of 3 lessons completed")).toBeVisible();
-  // No cover: the course initial on a tile tinted in the series colours, never a grey box.
-  const tile = learning.locator("[data-continue-tile]");
-  await expect(tile).toHaveText("W");
-  await expect(tile).toHaveClass(/bg-accent-(sage|blue|violet|sand)-soft/);
-  await expect(home.locator("[data-home-block=learning]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/learning");
-  // Notifications: the announcement.
-  await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Youth Group");
-  // Who it is from: the poster's initials, tinted (the bell's line already names them; pictures wait for server work).
-  await expect(home.locator("[data-personal-notifications] a").first().locator("[data-notice-avatar]")).toHaveText("GO");
-  await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Grace Owner");
-  // Your space: the same four actions as 44px pills, two to a row.
-  const quick = home.locator("[data-personal-quick] a");
-  await expect(home.getByRole("heading", { name: "Your space" })).toBeVisible();
-  await expect(quick).toHaveText(["Notes", "Saved", "Learning", "Discover"]);
-  const boxes = await quick.evaluateAll((links) => links.map((link) => { const box = link.getBoundingClientRect(); return { top: Math.round(box.top), height: box.height, radius: getComputedStyle(link).borderTopLeftRadius }; }));
-  expect(boxes.map((box) => box.height)).toEqual([44, 44, 44, 44]);
-  expect([boxes[0].top === boxes[1].top, boxes[2].top === boxes[3].top, boxes[0].top < boxes[2].top]).toEqual([true, true, true]);
-  expect(parseFloat(boxes[0].radius)).toBeGreaterThanOrEqual(22);
-  // Coming up: the community's next event, opening it in the community.
-  const event = home.locator("[data-home-event] a");
-  await expect(event).toContainText("Sunday gathering");
-  await expect(event).toHaveAttribute("href", `/communities/${slug}/events/${eventId}`);
-  // The calendar tile: the month on the red band over the day number (founder, 12 Dec 2026).
-  const start = new Date(now + 3 * day);
-  const calendar = event.locator("[data-calendar-tile]");
-  await expect(calendar.locator("span").first()).toHaveText(new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(start), { ignoreCase: true });
-  await expect(calendar.locator("span").first()).toHaveClass(/bg-destructive/);
-  await expect(calendar.locator("span").nth(1)).toHaveText(String(start.getUTCDate()));
+  // The unified menu's Home is the new body (UI rework R2, covered in r2-personal-home.spec.ts): the greeting and bell stay, the sections change.
+  if (unifiedNavOn) {
+    await expect(home.locator("[data-personal-home-body]").getByRole("heading", { level: 2 })).toHaveText(["Favorites", "Continue learning", "My communities", "Upcoming events", "Recently saved"]);
+    await expect(home.locator("[data-home-continue]")).toContainText("Walking with God");
+    await expect(home.locator('[data-home-group="myCommunities"]').getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
+    await expect(home.locator("[data-home-event] a")).toHaveAttribute("href", `/communities/${slug}/events/${eventId}`);
+  } else {
+    // The prototype's order, with the verse of the day (picked by date from the reader's own content) and no Purchases block.
+    expect(await home.locator("[data-home-block]").evaluateAll((blocks) => blocks.map((block) => block.getAttribute("data-home-block"))))
+      .toEqual(["greeting", "communities", "learning", "verse", "notifications", "quick", "events"]);
+    await expect(home.getByRole("heading", { name: "For your day" })).toBeVisible();
+    await expect(home.locator("[data-home-verse] a")).toHaveAttribute("href", /^\/bible\?v=KJV&ref=(JHN\.1|PSA\.23)&verse=\d+$/);
+    await expect(home.locator("[data-home-communities] [data-home-join]")).toHaveAttribute("href", "/discover?type=community");
+    await expect(home.locator("[data-home-communities] a:not([data-home-join])")).toHaveAttribute("href", `/communities/${slug}/forum`);
+    // The community row's "N new" badge counts that community's unread notices (the bell's own source).
+    await expect(home.locator("[data-home-communities] [data-community-new]")).toHaveText(/^\d+ new$/);
+    // The bell: a dot and the unread count in its name; it opens the notifications on the page.
+    await expect(home.locator("[data-home-bell]")).toHaveAccessibleName(/^Notifications, \d+ unread$/);
+    await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeVisible();
+    await expect(home.locator("[data-home-bell]")).toHaveAttribute("href", "/account/notifications");
+    const bell = (await home.locator("[data-home-bell]").boundingBox())!;
+    expect([bell.width, bell.height]).toEqual([44, 44]);
+    // Continue learning: one card for the course, opening the next lesson.
+    const learning = home.locator("[data-home-continue]");
+    await expect(learning).toContainText("Pick up where you left off");
+    await expect(learning.getByRole("link", { name: "Walking with God" })).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
+    await expect(learning.getByText("1 of 3 lessons completed")).toBeVisible();
+    // No cover: the shared calm landscape, as everywhere else.
+    await expect(learning.locator("[data-calm-cover]")).toHaveCount(1);
+    await expect(home.locator("[data-home-block=learning]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/learning");
+    // Notifications: the announcement.
+    await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Youth Group");
+    // Who it is from: the poster's initials, tinted (the bell's line already names them; pictures wait for server work).
+    await expect(home.locator("[data-personal-notifications] a").first().locator("[data-notice-avatar]")).toHaveText("GO");
+    await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Grace Owner");
+    // Your space: the same four actions as 44px pills, two to a row.
+    const quick = home.locator("[data-personal-quick] a");
+    await expect(home.getByRole("heading", { name: "Your space" })).toBeVisible();
+    await expect(quick).toHaveText(["Notes", "Saved", "Learning", "Discover"]);
+    const boxes = await quick.evaluateAll((links) => links.map((link) => { const box = link.getBoundingClientRect(); return { top: Math.round(box.top), height: box.height, radius: getComputedStyle(link).borderTopLeftRadius }; }));
+    expect(boxes.map((box) => box.height)).toEqual([44, 44, 44, 44]);
+    expect([boxes[0].top === boxes[1].top, boxes[2].top === boxes[3].top, boxes[0].top < boxes[2].top]).toEqual([true, true, true]);
+    expect(parseFloat(boxes[0].radius)).toBeGreaterThanOrEqual(22);
+    // Coming up: the community's next event, opening it in the community.
+    const event = home.locator("[data-home-event] a");
+    await expect(event).toContainText("Sunday gathering");
+    await expect(event).toHaveAttribute("href", `/communities/${slug}/events/${eventId}`);
+    // The calendar tile: the month on the red band over the day number (founder, 12 Dec 2026).
+    const start = new Date(now + 3 * day);
+    const calendar = event.locator("[data-calendar-tile]");
+    await expect(calendar.locator("span").first()).toHaveText(new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(start), { ignoreCase: true });
+    await expect(calendar.locator("span").first()).toHaveClass(/bg-destructive/);
+    await expect(calendar.locator("span").nth(1)).toHaveText(String(start.getUTCDate()));
+  }
   await audit(member, "home");
 
-  // Activity: the note, the course progress and the membership, with category chips.
-  await pills.getByRole("link", { name: "Activity" }).click();
+  // Activity: the note, the course progress and the membership, with All, Ministries and Communities chips.
+  await member.goto("/account/activity"); // Home has no page picker: Activity is reached from the grid and Home's cards
   await expect(member).toHaveURL(/\/account\/activity$/);
-  await expect(pills.getByRole("link", { name: "Activity" })).toHaveAttribute("aria-current", "page");
-  await expect(member.getByRole("heading", { name: "Your activity", level: 1 })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "Activity", level: 1 })).toBeVisible();
   const chips = member.getByRole("navigation", { name: "Show" });
-  await expect(chips.getByRole("link")).toHaveText(["All", "Learning", "Community", "Notes"]);
+  await expect(chips.getByRole("link")).toHaveText(["All", "Ministries", "Communities"]);
   const rows = member.locator("[data-activity-row]");
   expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-activity-row")))).toEqual(["note", "course", "community"]);
   await expect(rows.nth(0)).toContainText("Prayer");
@@ -164,21 +181,64 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   await expect(rows.nth(2)).toContainText("A community you belong to");
   await expect(rows.nth(2).getByRole("link")).toHaveAttribute("href", `/communities/${slug}/forum`);
   await audit(member, "activity");
-  await chips.getByRole("link", { name: "Notes" }).click();
-  await expect(member).toHaveURL(/\/account\/activity\?kind=notes$/);
-  await expect(chips.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
-  expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-activity-row")))).toEqual(["note"]);
-  await chips.getByRole("link", { name: "Community" }).click();
-  await expect(member).toHaveURL(/\/account\/activity\?kind=community$/);
-  await expect(chips.getByRole("link", { name: "Community" })).toHaveAttribute("aria-current", "page");
+  await chips.getByRole("link", { name: "Ministries" }).click();
+  await expect(member).toHaveURL(/\/account\/activity\?kind=ministries$/);
+  await expect(chips.getByRole("link", { name: "Ministries" })).toHaveAttribute("aria-current", "page");
+  await expect(rows).toHaveCount(0);
+  await chips.getByRole("link", { name: "Communities" }).click();
+  await expect(member).toHaveURL(/\/account\/activity\?kind=communities$/);
+  await expect(chips.getByRole("link", { name: "Communities" })).toHaveAttribute("aria-current", "page");
   expect(await member.locator("[data-activity-row]").evaluateAll((items) => items.map((item) => item.getAttribute("data-activity-row")))).toEqual(["community"]);
 
-  // Desktop 1440 is unchanged: the welcome page with its buttons; no phone Home.
+  // Save a post from its menu; the menu then offers to remove it.
+  await member.goto(`/communities/${slug}/forum`);
+  const more = () => member.locator("button:visible").and(member.getByRole("button", { name: /Camp registration is open/ })).first();
+  await more().click();
+  await member.getByRole("menuitem", { name: "Save", exact: true }).click();
+  await expect(member.getByText("Saved", { exact: true }).first()).toBeVisible();
+  await more().click();
+  await expect(member.getByRole("menuitem", { name: "Remove from saved" })).toBeVisible();
+  await member.screenshot({ path: `${shots}/post-saved-menu-390.png` });
+  await member.keyboard.press("Escape");
+  expect((await (await member.request.get("/api/account/saved-posts")).json()).items).toMatchObject([{ available: true, title: "Camp registration is open" }]);
+
+  // Saved has a "Posts" chip; after losing access the row says so and carries none of the words.
+  const savedShots = async (name: string) => {
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+      await member.setViewportSize({ width, height });
+      await settleForAxe(member);
+      expect((await new AxeBuilder({ page: member }).withTags(axeTags).analyze()).violations, `${name} ${width}`).toEqual([]);
+      await member.screenshot({ path: `${shots}/${name}-${width}.png` });
+    }
+    await member.setViewportSize({ width: 390, height: 844 });
+  };
+  await member.goto("/account/saved");
+  await member.getByRole("navigation", { name: "Saved filters" }).getByRole("button", { name: "Posts", exact: true }).click();
+  const postRow = member.locator('[data-saved-row="post"]:visible');
+  await expect(postRow).toContainText("Camp registration is open");
+  await savedShots("saved-posts");
+  const ban = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await ban.connect();
+  try { await ban.query("update community_memberships set status = 'banned' where community_id = $1 and role = 'member'", [community.id]); } finally { await ban.end(); }
+  await member.reload();
+  await expect(postRow).toContainText("No longer available");
+  await expect(member.locator("body")).not.toContainText("Camp registration is open");
+  await savedShots("saved-post-unavailable");
+  await postRow.click();
+  await member.getByRole("dialog").getByRole("button", { name: "Remove from Saved" }).click();
+  await expect(member.locator('[data-saved-row="post"]')).toHaveCount(0);
+
+  // Desktop 1440 (founder, 22 Dec 2026): the same Home inside the member shell, with the sidebar; no page of buttons.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/welcome");
-  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toBeVisible();
-  await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
-  await expect(member.locator("[data-personal-home]")).toBeHidden();
+  await expect(member.getByRole("heading", { name: "Home", exact: true, level: 1 })).toHaveCount(1);
+  if (unifiedNavOn) {
+    await expect(member.locator("[data-personal-home-body]")).toBeVisible();
+    await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toBeVisible();
+  } else {
+    await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
+    await expect(member.locator("[data-personal-home]")).toBeHidden();
+  }
   await member.screenshot({ path: `${shots}/desktop-1440.png`, fullPage: true });
   expect(errors).toEqual([]);
   await context.close();

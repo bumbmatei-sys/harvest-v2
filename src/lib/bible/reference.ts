@@ -35,7 +35,8 @@ export function parseReference(input: string): (ChapterRef & { verse?: number; e
 
 /** "John 1", "John 1:5", "John 1:1–14" (en dash). Unknown codes print as given. */
 export function formatReference(ref: ChapterRef & { verse?: number; endVerse?: number }): string {
-  const name = bookByCode(ref.book)?.name ?? ref.book;
+  // One chapter of the book of Psalms is a psalm ("Psalm 117"); the book itself stays "Psalms".
+  const name = ref.book === "PSA" ? "Psalm" : bookByCode(ref.book)?.name ?? ref.book;
   if (ref.verse === undefined) return `${name} ${ref.chapter}`;
   return `${name} ${ref.chapter}:${ref.verse}${ref.endVerse && ref.endVerse !== ref.verse ? `–${ref.endVerse}` : ""}`;
 }

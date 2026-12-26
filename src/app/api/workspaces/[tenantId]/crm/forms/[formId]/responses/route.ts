@@ -1,5 +1,5 @@
 import { getDb } from "@/db/client";
-import { listCrmFormResponses } from "@/server/crm-form-publication";
+import { exportCrmFormAnswers, listCrmFormResponses } from "@/server/crm-form-publication";
 import { errorResponse, searchParamsRecord, verifiedUser } from "@/server/http";
 
 export const runtime = "nodejs";
@@ -8,7 +8,11 @@ export async function GET(request: Request, context: { params: Promise<{ tenantI
   try {
     const user = await verifiedUser(request);
     const { tenantId, formId } = await context.params;
-    const result = await listCrmFormResponses(getDb(), user, tenantId, formId, searchParamsRecord(request.url));
+    const params = searchParamsRecord(request.url);
+    // The same read and permission, as a file.
+    if (params.format === "csv") return new Response(await exportCrmFormAnswers(getDb(), user, tenantId, formId),
+      { headers: { "Cache-Control": "private, no-store", "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="answers.csv"` } });
+    const result = await listCrmFormResponses(getDb(), user, tenantId, formId, params);
     return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return errorResponse(error); }
 }

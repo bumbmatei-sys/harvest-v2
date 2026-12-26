@@ -1,6 +1,10 @@
 # Ministry plan enforcement
 
-Ministry plans (Free, Starter, Professional, Organization) set how many records a ministry may hold and which paid features it includes. The catalog is
+> **New numbers approved on 24 December 2026, not yet in the code:** names Pro and Max, storage 25 and 50 GB, newsletter 10,000 and 11,000, one shared pool of
+> external connections (0 / 2 / 4 / 8) in place of social accounts, and notification emails. See the [pricing PRD](../prd/freemium-pricing-business-model.md) and the
+> [roadmap](../plans/plans-and-addons-roadmap.md), steps 1 and 4. The text below describes what the code does today.
+
+Ministry plans (Free, Starter, Pro, Max; the stored id of Max is `organization`) set how many records a ministry may hold and which paid features it includes. The catalog is
 `src/lib/plan-catalog.ts`; the usage and capacity service is `src/server/plans.ts`; the data is migration `0244_ministry_plans` (`ministry_plans` and
 `ministry_plan_changes`). The catalog follows `docs/prd/freemium-pricing-business-model.md` section 3 (PR #589).
 
@@ -11,9 +15,8 @@ Ministry plans (Free, Starter, Professional, Organization) set how many records 
 | `HARVEST_PLAN_ENFORCEMENT` | unset (default), or any value other than `enforced` | Nothing is refused. Usage is still readable and the plan data is still written. |
 | `HARVEST_PLAN_ENFORCEMENT` | `enforced` | Each create and activate path listed below refuses a change that would pass its meter's limit, and each paid-only feature is refused on a plan that does not include it. |
 
-- Off is the default everywhere, so production behaves as it did before this change. Production is hard-off in code: with `HARVEST_ENV=production`,
-  enforcement is refused whatever `HARVEST_PLAN_ENFORCEMENT` says, until the founder approves a production activation (a code change, not a variable).
-- Staging may set `enforced` to test the Free, Starter, Professional and Organization limits end to end.
+- Off is the default everywhere. The setting works the same in production; the founder approved that on 26 December 2026. Nothing sets it: it stays off until it is set in a deployment.
+- Staging may set `enforced` to test the Free, Starter, Pro and Max limits end to end.
 - The switch never switches on a feature that is hard-off elsewhere (for example `HARVEST_COMMUNITIES`, the newsletter automation flag or
   `OFFICE_INTEGRATION_ENABLED`). A plan only adds a refusal; it cannot enable anything.
 
@@ -38,6 +41,13 @@ deletion and the data export. A downgrade leaves records over the cap readable; 
 `ministry_plans.staff_override = 'all_features'` makes every meter and feature unlimited for that ministry. It is set by an operator with database access
 (for example a staging or test ministry). No application route writes it, and the owner's plan change does not clear it.
 
+## Harvest's own ministries
+
+A ministry whose current owner is on the staff list with the role owner has no plan limits, and the storage safety limits do not apply to it (migration
+`0452_owner_plan_exempt`). The database decides it from the staff list and the ministry's membership; no address, setting or request value does. It ends when
+the role is lowered or taken away or the ministry changes owner. Admins and helpers on the staff list get nothing. The plan page says "No limits", as it does
+for the operator's override. Limits against misuse stay.
+
 ## Plan changes
 
 Owners change the plan (`plan:manage`, owner only); owners and admins read usage (`plan:read`). Each change writes a `ministry_plan_changes` row and an
@@ -56,14 +66,15 @@ definer flags, so a scope change cannot leave it set.
 Each capacity check takes a per-ministry, per-meter transaction advisory lock (`ministry_plan_meter`) and counts the canonical records after the lock.
 Two creates in one ministry therefore cannot both take the last slot, and the lock ends with the transaction that took it.
 
+## Public ways in (30 days or 100 extra people)
+
+See `docs/decisions/free-plan-public-intake.md`. The counting is the database's (migration 0404); the server sets `app.plan_intake` only when
+enforcement is on, so with it off no period ever starts and nothing closes. A new public way in must call `markPublicIntake` in the transaction that may
+add a person and `intakeClosed` before it shows or takes a form (`src/server/plan-intake.ts`).
+
 ## Not enforced yet (TODO)
 
-- **Public intake** (newsletter sign-up, the hosted CRM form submission, campaign response claims, church referrals) creates contacts inside SQL definers.
-  It is not refused yet. The outreach grace question in PR #589 (section 6, "Outreach grace") decides how an active intake behaves at 100 contacts. Do not
-  add a grace path without that decision, and never claim a response was stored when it was not.
-- **Community self-join** (`community_enter`) activates a membership inside a SQL definer. Not refused yet.
-- **Ownership transfer** changes the owner seat inside a SQL definer. Not refused yet.
-- **Ads lead conversion** creates a contact inside a SQL definer. Not refused yet.
+- **Church referrals** create the person inside a SQL definer. Accepting one is a staff action and is not refused yet.
 - **Website builder and custom domain** have no create path in the application yet; their gate exists in the catalog and `requireFeature`.
 - **AI assistant level** is not gated: the AI trial and credit budget wait for cost measurement (PR #589, section 3).
 - **Tasks**: a repeating task's completion needs room for its next occurrence; a full ministry refuses that completion.

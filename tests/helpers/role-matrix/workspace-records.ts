@@ -1,13 +1,22 @@
+import { expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
-  auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls,
-  discoverListings, officeBookmarks, workspaceInvitations,
+  auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls, events,
+  discoverListings, ministryClosings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists, inquiries, inquiryBlocks,
 } from "@/db/schema";
-import type { Permission } from "@/lib/permissions";
+import { permissionArea, roleToken, type AccessLevel } from "@/lib/access-areas";
+import { can, type Permission } from "@/lib/permissions";
+import { defaultBrand } from "@/lib/email/blocks";
+import { templateDocument } from "@/lib/email/templates";
+import { contentSources, type ContentPage, type ContentSource } from "@/lib/content-list";
+import { writeCampaign } from "@/server/newsletter-campaigns/campaigns";
+import { saveDraft } from "@/server/social/drafts";
+import { socialRouteDeps } from "@/server/social-publish-gate";
 import { managers, permit, writers, type MatrixCase, type MatrixFixture } from "./cases";
 import type { Actor } from "./fixture";
 import { coverIntent, eventStorage } from "./event-storage";
+import { seedMinister } from "./ministers";
 import { getBioPage } from "@/server/link-in-bio";
 import { confirmBioPhotoUpload, createBioPhotoUpload, setBioPhoto, type BioImageKind } from "@/server/link-in-bio-photo";
 import { createCatalogItem, setCatalogState, setCommunityProductLink } from "@/server/free-catalog";
@@ -22,6 +31,7 @@ import { requestChurchLink } from "@/server/church-network";
 import { createCommunity } from "@/server/communities";
 import { saveMinistryProfile } from "@/server/ministry-profile";
 import { addBookmark } from "@/server/office-browser";
+import { createService, saveServiceOrder } from "@/server/services";
 
 const bioStorage = () => eventStorage();
 /** A bio page with a photo, banner and gallery picture, and a listed course for Discover. */
@@ -60,6 +70,9 @@ export async function seedWorkspaceRecords({ admin, db, people }: MatrixFixture)
   const { rows: [destination] } = await admin.query(`INSERT INTO blog_external_destinations (tenant_id, connection_id, blog_ref, title, platform, health, "authorization")
     VALUES ($1, $2, 'matrix', 'Synthetic blog', 'wordpress', 'healthy', 'authorized') RETURNING id`, [people.tenant, blogConnection]);
   const article = await createBlogPost(db, people.owner, people.tenant);
+  // One item of each kind for Publish's list.
+  await saveDraft(db, people.owner, people.tenant, { type: "post", content: "Synthetic matrix draft", connectionIds: [] }, socialRouteDeps());
+  await writeCampaign(db, people.owner, people.tenant, { name: "Synthetic matrix email", subject: "Synthetic", selection: { listIds: [] }, content: templateDocument("welcome", { ...defaultBrand, address: "1 Synthetic Street" }) });
   return { tenant: people.tenant, photo, banner, gallery, course: course.id, community: community.id, neighbour, neighbourOwner,
     blogConnection, destination: String(destination.id), article: article.id };
 }
@@ -106,6 +119,12 @@ function bookmark(body?: unknown) {
     return { params: { bookmarkId: row.id }, body };
   };
 }
+const seedService = async ({ db, people }: MatrixFixture) =>
+  (await createService(db, people.owner, people.tenant, { title: "Synthetic matrix service", startsAt: "2027-01-03T09:00:00.000Z", from: null })).id;
+/** A fresh service for each caller, owned by the ministry's owner. */
+function service(body?: unknown) {
+  return async (fixture: MatrixFixture) => ({ params: { serviceId: await seedService(fixture) }, body });
+}
 function bioRow(path: string, method: MatrixCase<Records>["method"], status: number,
   prepare: (fixture: MatrixFixture, records: Records, actor: Actor) => Promise<{ params?: Record<string, string>; body?: unknown }>): MatrixCase<Records> {
   return { ...row(path, method, bio, status, undefined, [bioPages, bioFiles]), prepare } as MatrixCase<Records>;
@@ -118,17 +137,86 @@ const upload = (kind: BioImageKind) => async ({ db, people }: MatrixFixture, _: 
 };
 const version = { fileId: null, version: 1 };
 
+/**
+ * Publish's list answers every signed-in caller and holds only what they may read: nothing for a caller with no publishing right, a non-member or
+ * another ministry's owner; one kind for someone granted only that kind.
+ */
+const contentPermission: Record<ContentSource, Permission> = { post: "social:schedule", email: "newsletter:campaigns", article: "blog:manage" };
+function contentList(scenario: string, permission: Permission): MatrixCase<Records> {
+  const verify = (response: string, _: Records, actor: Actor) => {
+    const page = JSON.parse(response) as ContentPage;
+    const may = (source: ContentSource) => actor.area ? can(roleToken("collaborator", { [actor.area]: actor.level as AccessLevel }), contentPermission[source])
+      : ["owner", "admin", "member", "viewer"].includes(actor.label) && can(actor.label as "owner", contentPermission[source]);
+    const expected = contentSources.filter(may);
+    expect([...page.readable].sort(), actor.label).toEqual([...expected].sort());
+    expect([...new Set(page.items.map((item) => item.source))].sort(), actor.label).toEqual([...expected].sort());
+  };
+  const levels = permit(permission, 404).grants!.slice(1) as AccessLevel[];
+  return { path: "/api/workspaces/[tenantId]/content", method: "GET", scenario, staff: [], allSignedIn: true, grants: [permissionArea[permission] as "social", ...levels], denied: 404, status: 200, verify };
+}
+
 export const workspaceRecordCases: MatrixCase<Records>[] = [
+  // Closing and keeping the ministry, and putting an event back (U10-10): the owner alone, grants give nothing. The owner types a wrong name, keeps
+  // a ministry that is open and asks for an event that is not there, so nothing changes for the other rows.
+  { path: "/api/workspaces/[tenantId]/closing", method: "GET", staff: ["owner"], denied: 403,
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ events: [] }) },
+  { path: "/api/workspaces/[tenantId]/closing", method: "POST", staff: ["owner"], denied: 403, status: 400, tables: [ministryClosings],
+    prepare: () => ({ body: { name: "Not the ministry’s name" } }) },
+  { path: "/api/workspaces/[tenantId]/closing", method: "DELETE", staff: ["owner"], denied: 403, tables: [ministryClosings] },
+  { path: "/api/workspaces/[tenantId]/closing/events/[eventId]", method: "POST", staff: ["owner"], denied: 403, status: 404, tables: [events],
+    prepare: () => ({ params: { eventId: randomUUID() } }) },
+  // Publish
+  contentList("social grant only", "social:schedule"),
+  contentList("newsletter grant only", "newsletter:campaigns"),
+  contentList("blog grant only", "blog:manage"),
+  // The ministers directory, as a ministry reads it (U06). Which profiles each ministry sees is in minister-directory.test.ts.
+  { path: "/api/workspaces/[tenantId]/ministers", method: "GET", ...p("contacts:read", 403),
+    verify: (text) => expect(JSON.parse(text)).toHaveProperty("items") },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]", method: "GET", ...p("contacts:read", 403),
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }),
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ displayName: "Synthetic listed minister" }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/photo", method: "GET", ...p("contacts:read", 403),
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }),
+    verify: (text) => expect(text).toBe("synthetic") },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/report", method: "POST", ...p("contacts:read", 403), tables: [ministerProfiles],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
+    verify: (text) => expect(JSON.parse(text)).toEqual({ reported: true }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/shortlist", method: "PUT", ...p("contacts:write", 403), tables: [ministerShortlists],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { shortlisted: true } }),
+    verify: (text) => expect(JSON.parse(text)).toEqual({ shortlisted: true }) },
+  // Invitations and contact requests (0287): the matrix ministry is not a verified church, so an allowed role is told there is nothing.
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "GET", ...p("contacts:read", 403), status: 404,
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "POST", ...p("contacts:read", 403), status: 404, tables: [inquiries],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { message: "Come and serve" } }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "DELETE", ...p("contacts:read", 403), status: 404, tables: [inquiries],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }) },
+  { path: "/api/workspaces/[tenantId]/inquiries", method: "GET", ...p("contacts:read", 403), status: 404 },
+  { path: "/api/workspaces/[tenantId]/inquiries/[inquiryId]", method: "POST", ...p("contacts:read", 403), status: 404, tables: [inquiries, inquiryBlocks],
+    prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" }, body: { action: "accept" } }) },
   // Account
   row("/api/account/delete", "POST", { allSignedIn: true }, 400, { confirm: "wrong" }),
   off("/api/account/donation-receipts", "GET"),
   off("/api/account/donation-receipts/[receiptId]/manage", "POST"),
   off("/api/church-referrals", "POST"),
   // Blog
-  row("/blog/destinations", "POST", p("social:connect", 404), 404, { action: "start", platform: "wordpress" }),
+  // Outside production a sign-in starts against the synthetic provider. Like the refresh below: owners and admins only.
+  row("/blog/destinations", "POST", { staff: managers, denied: 404 }, 200, { action: "start", platform: "wordpress" }),
   // Refreshing a connected blog follows the social connection policy: the ministry's owners and admins.
   { ...row("/blog/destinations/[connectionId]", "POST", { staff: managers, denied: 404 }, 200, undefined, [blogExternalDestinations]),
     prepare: (_: MatrixFixture, records: Records) => ({ params: { connectionId: records.blogConnection }, body: {} }) } as MatrixCase<Records>,
+  // Whether the article names its writer: read by the blog's managers; saying no is open to them too (saying yes is the writer's own, tested with the page).
+  ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/author", method, p("blog:manage", 404), 200, method === "PUT" ? { shown: false } : undefined),
+    prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article } }) }) as MatrixCase<Records>),
+  // Photos from the trip team, as staff choose them: the blog's managers; everyone else receives the neutral 404.
+  ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/team-photos", method, p("blog:manage", 404), 200),
+    prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article }, body: method === "PUT" ? { chosen: [], rev: "4f53cda18c2baa0c0354bb5f9a3ecbe5" } : undefined }) }) as MatrixCase<Records>),
+  // A photo that is not this report's trip's: managers reach the lookup and find nothing.
+  ...(["GET", "DELETE"] as const).map((method) => ({ ...row("/blog/posts/[postId]/team-photos/[photoId]", method, p("blog:manage", 404), 404),
+    prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article, photoId: "00000000-0000-4000-8000-000000000000" } }) }) as MatrixCase<Records>),
+  // A mission report's album: the blog's managers read and keep it; everyone else receives the neutral 404.
+  ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/album", method, p("blog:manage", 404), 200),
+    prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article }, /* `rev` names the empty list. */ body: method === "PUT" ? { photos: [], rev: "4f53cda18c2baa0c0354bb5f9a3ecbe5" } : undefined }) }) as MatrixCase<Records>),
   // A stale article version: a Website manager reaches the version check (409) and everyone else receives the neutral 404.
   { ...row("/blog/posts/[postId]/destinations", "POST", p("blog:manage", 404), 409, undefined, [blogExternalDeliveries, blogExternalJobs]),
     prepare: async ({ admin }: MatrixFixture, records: Records) => {
@@ -149,7 +237,9 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   row("/campaigns/drafts/[draftId]/cover", "PUT", p("campaigns:write", 403), 404, version),
   row("/campaigns/drafts/[draftId]/cover/uploads", "POST", p("campaigns:write", 403), 404, cover),
   // Church directory and network
+  row("/church-directory", "GET", { staff: ["owner", "admin"], denied: 404 }, 200),
   row("/church-directory", "PUT", { staff: ["owner"], denied: 404 }, 200, { optedIn: false }),
+  row("/church-directory", "POST", { staff: ["owner"], denied: 404 }, 200),
   row("/church-network", "GET", { staff: ["owner"], denied: 404 }, 200),
   { ...row("/church-network", "POST", { staff: ["owner"], denied: 404 }, 200, undefined, [churchNetworkLinks]),
     prepare: async ({ admin, people }: MatrixFixture, records: Records) => {
@@ -161,6 +251,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { ...row("/church-network/[linkId]", "PATCH", { staff: ["owner"], denied: 404 }, 200, undefined, [churchNetworkLinks]), prepare: churchLink("child", false, { accept: true }) } as MatrixCase<Records>,
   { ...row("/church-network/[linkId]", "DELETE", { staff: ["owner"], denied: 404 }, 200, undefined, [churchNetworkLinks]), prepare: churchLink("child", true) } as MatrixCase<Records>,
   // Community shelves, pictures, points and review
+  row("/catalog/[itemId]/next", "PUT", p("catalog:manage", 403), 404, { nextId: null }),
   { ...row("/communities/[communityId]/catalog/[itemId]", "PUT", p("catalog:manage", 404), 200, undefined, [communityProductLinks]),
     prepare: (_: MatrixFixture, records: Records) => ({ params: { communityId: records.community, itemId: records.course }, body: { position: 0 } }) } as MatrixCase<Records>,
   { ...row("/communities/[communityId]/catalog/[itemId]", "DELETE", p("catalog:manage", 404), 200, undefined, [communityProductLinks]),
@@ -205,11 +296,15 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   // Files
   // Uploads are for owners, admins and members; every collaborator and viewer receives the route's 403.
   row("/files", "POST", { staff: writers, denied: 403 }, 201, { name: "matrix.png", mime: "image/png", size: 12, checksum: "a".repeat(64) }),
+  row("/files/[fileId]", "GET", p("workspace:read", 403), 404),
+  row("/files/[fileId]", "DELETE", p("workspace:read", 403), 404),
   row("/files/[fileId]/confirm", "POST", { staff: writers, denied: 403 }, 404),
   row("/files/[fileId]/download", "GET", p("workspace:read", 403), 404),
+  row("/files/[fileId]/picture", "GET", p("workspace:read", 403), 404),
   // Follow-up
   row("/followup-cases", "POST", p("followup:manage", 403), 200, {}),
   row("/followup-cases/[caseId]", "PATCH", p("followup:manage", 403), 404, { assigneeId: null, version: 1 }),
+  row("/followup-cases/[caseId]/offers", "POST", p("followup:manage", 403), 404, { kind: "community", targetId: "00000000-0000-4000-8000-000000000001" }),
   // Fundraising and giving
   row("/fundraising/[fundraisingId]/page/cover", "PUT", p("fundraising:publish", 403), 404, version),
   row("/fundraising/[fundraisingId]/page/cover/uploads", "POST", p("fundraising:publish", 403), 404, cover),
@@ -227,10 +322,14 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
       return { body: { version: page.version, definition: page.draft } };
     } } as MatrixCase<Records>,
   bioRow("/link-in-bio/photo/cover", "GET", 200, async () => ({})),
+  // With no picture the permitted answer is "not found": the bytes of one come from storage, which this matrix does not call (page-builder browser spec).
+  bioRow("/link-in-bio/photo/picture", "GET", 404, async (fixture) => { await fixture.admin.query("update bio_pages set photo_file_id = null"); return {}; }),
   bioRow("/link-in-bio/photo/cover", "PUT", 200, async (fixture, records) => ({ body: { fileId: records.photo, version: await bioVersion(fixture) } })),
   bioRow("/link-in-bio/photo/cover/uploads", "POST", 200, async () => ({ body: cover })),
   bioRow("/link-in-bio/photo/cover/uploads/[fileId]/confirm", "POST", 200, upload("photo")),
   bioRow("/link-in-bio/banner/cover", "GET", 200, async () => ({})),
+  // With no picture the permitted answer is "not found": the bytes of one come from storage, which this matrix does not call (page-builder browser spec).
+  bioRow("/link-in-bio/banner/picture", "GET", 404, async (fixture) => { await fixture.admin.query("update bio_pages set cover_file_id = null"); return {}; }),
   bioRow("/link-in-bio/banner/cover", "PUT", 200, async (fixture, records) => ({ body: { fileId: records.banner, version: await bioVersion(fixture) } })),
   bioRow("/link-in-bio/banner/cover/uploads", "POST", 200, async () => ({ body: cover })),
   bioRow("/link-in-bio/banner/cover/uploads/[fileId]/confirm", "POST", 200, upload("cover")),
@@ -243,6 +342,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { ...row("/profile/images/[field]", "GET", { staff: writers, denied: 404 }, 302), prepare: () => ({ params: { field: "logo" } }) } as MatrixCase<Records>,
   { ...row("/link-in-bio/publication", "POST", p("bio:manage", 403), 200, undefined, [bioPages]),
     prepare: async (fixture: MatrixFixture) => ({ body: { action: "unpublish", version: await bioVersion(fixture) } }) } as MatrixCase<Records>,
+  row("/link-in-bio/visibility", "PUT", p("bio:manage", 403), 200, { visibility: "unlisted" }, [bioPages]),
   // Newsletter
   row("/newsletter/images", "POST", p("newsletter:campaigns", 404), 200, { name: "matrix.png", mime: "image/png", size: 12, checksum: "a".repeat(64) }),
   row("/newsletter/images/suggest", "POST", p("newsletter:campaigns", 404), 400, { videoUrl: "https://video.example.invalid/x" }),
@@ -255,6 +355,22 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   // Rights requests
   row("/rights-requests", "PATCH", p("connect:privacy", 403), 404, { id: randomUUID(), version: 1, verification: "pending", outcome: null }),
   // Volunteers
-  row("/volunteers", "GET", p("volunteers:read", 404), 200, undefined, [auditLogs], new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" })),
+  // Founder decision 22 Dec 2026: the roster and serving invitations are for the people who assign others (volunteers:manage).
+  row("/volunteers/invitations", "GET", p("volunteers:manage", 404), 200, undefined, [auditLogs], new URLSearchParams({ roleId: "00000000-0000-4000-8000-000000000001" })),
+  row("/volunteers/invitations", "POST", p("volunteers:manage", 404), 400),
+  row("/volunteers/invitations", "PUT", p("volunteers:manage", 404), 400),
+  row("/volunteers", "GET", p("volunteers:manage", 404), 200, undefined, [auditLogs], new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" })),
   row("/volunteers", "POST", p("volunteers:participate", 404), 200, { action: "availability", date: "2026-12-20", unavailable: true }),
+  // Service planning (U03-15): owners and admins.
+  row("/services", "GET", p("members:write", 403), 200),
+  row("/services", "POST", p("members:write", 403), 200, { title: "Synthetic matrix service", startsAt: "2027-01-03T09:00:00.000Z", from: null }),
+  { ...row("/services/[serviceId]", "GET", p("members:write", 403), 200), prepare: service() } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]", "PUT", p("members:write", 403), 409), prepare: service({ title: "Synthetic", startsAt: "2027-01-03T09:00:00.000Z", arriveMinutes: 45, version: 999, parts: [] }) } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]/event", "GET", p("members:write", 403), 200), prepare: service() } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]/event", "PUT", p("members:write", 403), 200), prepare: service({ eventId: null }) } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]/share", "POST", p("members:write", 403), 409), prepare: service({ version: 999 }) } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]", "DELETE", p("members:write", 403), 200), prepare: service() } as MatrixCase<Records>,
+  { ...row("/service-orders", "POST", p("members:write", 403), 200), prepare: async (fixture: MatrixFixture) => ({ body: { name: "Synthetic order", serviceId: await seedService(fixture) } }) } as MatrixCase<Records>,
+  { ...row("/service-orders/[orderId]", "DELETE", p("members:write", 403), 200), prepare: async (fixture: MatrixFixture) => ({ params: {
+    orderId: (await saveServiceOrder(fixture.db, fixture.people.owner, fixture.people.tenant, { name: "Synthetic order", serviceId: await seedService(fixture) })).id } }) } as MatrixCase<Records>,
 ];

@@ -22,10 +22,13 @@ type Slot = { day: number; time: string };
 const postable = socialPlatforms.filter((platform) => platformCapabilities[platform].postTypes.post !== "unavailable");
 
 /** Create, change or archive posting schedules: the ministry default, or one per platform, each a set of weekly slots in one time zone. */
-export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onChanged, startNew = false }: {
+export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onChanged, startNew = false, closeOnSave = false, onCreated }: {
   tenantId: string; open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; onChanged: () => void;
   /** Open straight on the new schedule form (the phone schedule menu's "New schedule"); remount with a key to apply. */
   startNew?: boolean;
+  /** Close after saving, for a manager opened from a picker that is waiting for the new schedule. */
+  closeOnSave?: boolean;
+  onCreated?: (id: string) => void;
 }) {
   const t = useTranslations("SocialPublish.schedules"), api = socialApi(tenantId), phone = useIsMobile();
   const days = [0, 1, 2, 3, 4, 5, 6], taken = new Set(schedules.map((item) => item.platform ?? ""));
@@ -46,8 +49,9 @@ export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onCha
     event.preventDefault(); setBusy(true); setError("");
     try {
       const body = { name, timezone: zone, slots: phone ? rowsToSlots(rows) : slots, natural };
-      if (editing === "new") await api.createSchedule({ ...body, platform: platform || null }); else if (editing) await api.updateSchedule(editing.id, { ...body, version: editing.version });
+      if (editing === "new") onCreated?.((await api.createSchedule({ ...body, platform: platform || null })).schedule.id); else if (editing) await api.updateSchedule(editing.id, { ...body, version: editing.version });
       setEditing(null); onChanged();
+      if (closeOnSave) onOpenChange(false);
     } catch (cause) { setError(explain(cause)); } finally { setBusy(false); }
   }
   async function archive(item: Schedule) {
@@ -91,13 +95,13 @@ export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onCha
   // Phones: a bottom sheet with the Eden 02 slot rows; 1024px and up: the dialog as before.
   if (phone) return <Sheet open={open} onOpenChange={close}>
     <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-[25px] px-4 pb-[max(1rem,env(safe-area-inset-bottom))]" data-testid="phone-schedule-sheet">
-      <SheetHeader className="px-0"><SheetTitle className="text-[17px]">{editing === "new" ? t("new") : t("title")}</SheetTitle><SheetDescription className="sr-only">{t("title")}</SheetDescription></SheetHeader>
+      <SheetHeader className="px-10 text-center"><SheetTitle className="text-[17px]">{editing === "new" ? t("new") : t("title")}</SheetTitle><SheetDescription className="sr-only">{t("title")}</SheetDescription></SheetHeader>
       <div className="space-y-4">{content}</div>
     </SheetContent>
   </Sheet>;
   return <Dialog open={open} onOpenChange={close}>
     <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
-      <DialogHeader><DialogTitle>{t("title")}</DialogTitle><DialogDescription className="sr-only">{t("title")}</DialogDescription></DialogHeader>
+      <DialogHeader className="px-8 sm:text-center"><DialogTitle>{t("title")}</DialogTitle><DialogDescription className="sr-only">{t("title")}</DialogDescription></DialogHeader>
       {content}
     </DialogContent>
   </Dialog>;

@@ -8,6 +8,8 @@ import { uuidInput } from "../lib/contact-input";
 import { loadLiveContact } from "./contacts";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { identifierSearch } from "./crm-identifiers";
+import { countedDay } from "./giving-day";
 
 export function requireGivingContactAccess(access: string) {
   if (!can(access, "contacts:read")) throw new AccessError(403, message("Errors.workspaceAccessDenied"));
@@ -26,6 +28,29 @@ export const giftWasReversed = sql`exists (
   where (r.tenant_id, r.correction_of) = (g.tenant_id, g.id) and r.kind = 'reversal'
 )`;
 
+/**
+ * A ledger search condition on who gave: the donor's name, or their whole email address or its domain (addresses are sealed, so no part of one can
+ * match). Only for a reader of donors and contacts: for anyone else a gift is never found by its donor.
+ */
+export async function giftDonorSearch(tenant: string, q: string) {
+  const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+  const address = q.includes("@") ? await identifierSearch(tenant, sql`c.id`, q) : undefined;
+  return sql`id in (select g.id from public.giving_ledger_entries g ${giftAttribution}
+    left join public.contacts c on c.tenant_id = g.tenant_id and c.id = ${giftContact} and c.erased_at is null
+    where g.tenant_id = ${tenant} and (public.search_fold(coalesce(c.name, ${supporterName})) like public.search_fold(${like}) ${address ? sql`or ${address}` : sql.empty()}))`;
+}
+
+/** The giver of each of these entries, for a reader of donors: the contact's name (for a reader of contacts), else the name typed on the gift. */
+export async function giftDonorNames(tx: Transaction, tenant: string, ids: string[], contacts: boolean) {
+  if (!ids.length) return new Map<string, string | null>();
+  const { rows } = await tx.execute<{ id: string; name: string | null }>(sql`
+    select g.id::text as id, ${contacts ? sql`coalesce(c.name, ${supporterName})` : supporterName} as name
+    from public.giving_ledger_entries g ${giftAttribution}
+    ${contacts ? sql`left join public.contacts c on (c.tenant_id, c.id) = (g.tenant_id, ${giftContact}) and c.erased_at is null` : sql.empty()}
+    where g.tenant_id = ${tenant} and g.id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
 export type GivingEntry = {
   id: string;
   kind: "gift" | "reversal";
@@ -40,12 +65,18 @@ export type GivingEntry = {
   correctionOf: string | null;
   reason: string | null;
   reversed: boolean;
+  /** For a refund or correction: the day of the gift it takes back. */
+  originalDate?: string | null;
+  /** For a gift that was refunded: the day the refund was made. */
+  refundedOn?: string | null;
 };
 
-const giftIdentityColumns = sql`g.id, g.kind, g.gift_date::text as date, g.currency, g.amount_cents::text as "amountCents",
+const giftIdentityColumns = sql`g.id, g.kind, ${countedDay}::text as date, g.currency, g.amount_cents::text as "amountCents",
   coalesce(g.campaign_id, f.campaign_id) as "campaignId", g.fundraising_id as "fundraisingId",
   g.fund_name as "fundName", g.correction_of as "correctionOf"`;
-const giftColumns = sql`${giftIdentityColumns}, g.method_label as "methodLabel", g.reference, g.reason, ${giftWasReversed} as reversed`;
+const giftColumns = sql`${giftIdentityColumns}, g.method_label as "methodLabel", g.reference, g.reason, ${giftWasReversed} as reversed,
+  (select o.gift_date::text from public.giving_ledger_entries o where o.tenant_id = g.tenant_id and o.id = g.correction_of and g.kind = 'reversal') as "originalDate",
+  (select r.gift_date::text from public.giving_ledger_entries r where (r.tenant_id, r.correction_of) = (g.tenant_id, g.id) and r.kind = 'reversal' and r.reason = 'refunded') as "refundedOn"`;
 const fundraisingCampaignJoin = sql`left join public.fundraising_campaigns f on (f.tenant_id, f.id) = (g.tenant_id, g.fundraising_id)`;
 
 const giftPageInput = z.object({
@@ -67,9 +98,9 @@ export function listGifts(db: Database, user: string, workspace: string, raw: un
     const donorName = canReadContacts ? sql`coalesce(c.name, ${supporterName})` : canReadDonors ? supporterName : sql`null::text`;
     const { rows: [page] } = await tx.execute<GiftListPage>(sql`
       with page as (
-        select * from public.giving_ledger_entries
-        where tenant_id = ${tenant}
-        order by gift_date desc, id limit ${limit} offset ${offset}
+        select g.* from public.giving_ledger_entries g
+        where g.tenant_id = ${tenant}
+        order by ${countedDay} desc, g.id limit ${limit} offset ${offset}
       ),
       entries as (
         select ${giftIdentityColumns}, ${donorName} as "donorName",
@@ -101,8 +132,8 @@ export async function personGivingEntries(tx: Transaction, tenant: string, perso
     ${giftAttribution}
     ${fundraisingCampaignJoin}
     where g.tenant_id = ${tenant} and ${giftContact} = ${person}
-      ${year === undefined ? sql.empty() : sql`and g.gift_date >= make_date(${year}, 1, 1) and g.gift_date < make_date(${year + 1}, 1, 1)`}
-    order by g.gift_date, g.confirmed_at, g.id
+      ${year === undefined ? sql.empty() : sql`and ${countedDay} >= make_date(${year}, 1, 1) and ${countedDay} < make_date(${year + 1}, 1, 1)`}
+    order by ${countedDay}, g.confirmed_at, g.id
     ${limit === undefined ? sql.empty() : sql`limit ${limit}`}
   `)).rows;
 }

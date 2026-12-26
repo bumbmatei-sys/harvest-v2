@@ -20,7 +20,7 @@ type Load = { status: "loading" } | { status: "error" } | { status: "unavailable
  * (none, reconnect needed, needs attention, healthy) and shows the calendar only for a healthy connection. Creating, editing and deleting events are available only where the server says so (never in production) and shown disabled otherwise;
  * the workspace asks for write access the first time.
  */
-export function OfficeCalendar({ tenantId, socialOverlay }: { tenantId: string; socialOverlay: boolean }) {
+export function OfficeCalendar({ tenantId, socialOverlay, unconnected }: { tenantId: string; socialOverlay: boolean; /** From 1024px, shown instead of the connect step while the person has connected no calendar (the ministry's own calendar). */ unconnected?: React.ReactNode }) {
   const t = useTranslations("OfficeCalendar");
   const notice = useTranslations("Office");
   const api = useMemo(() => calendarApi(tenantId), [tenantId]);
@@ -50,6 +50,10 @@ export function OfficeCalendar({ tenantId, socialOverlay }: { tenantId: string; 
     <Button type="button" variant="outline" size="responsive" onClick={() => { setLoad({ status: "loading" }); void refresh(); }}><RotateCw aria-hidden="true" />{t("retry")}</Button></AlertDescription></Alert></div>;
 
   const { overview } = load, healthy = connection?.health === "healthy" && connection.platform !== null && (connection.grants & 2) === 2;
-  if (!connection || !healthy) return <div className="space-y-4">{header}<CalendarConnect api={api} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} connection={connection} onConnected={() => void refresh(true)} onRefresh={reconnect} disconnect={disconnect} /></div>;
+  if (!connection || !healthy) {
+    const connect = <div className="space-y-4">{header}<CalendarConnect api={api} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} connection={connection} onConnected={() => void refresh(true)} onRefresh={reconnect} disconnect={disconnect} /></div>;
+    // A broken connection always shows its own repair step; only "never connected" gives way to the ministry's calendar, and only on wide screens.
+    return connection || !unconnected ? connect : <><div className="max-lg:hidden">{unconnected}</div><div className="lg:hidden">{connect}</div></>;
+  }
   return <div className="space-y-4">{header}<CalendarWorkspace key={connection.id} tenantId={tenantId} api={api} connection={connection} noticeVersion={overview.notice.version} socialOverlay={socialOverlay} onGranted={() => void refresh(true)} disconnect={disconnect} onReconnect={reconnect} /></div>;
 }

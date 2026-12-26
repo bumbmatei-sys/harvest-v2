@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { commentPage, memberPage } from "../lib/community-lists";
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -17,7 +18,7 @@ import { harvestDeleteOwn } from "./community-takedown";
 // PR 4b (C09/C10): the member forum. Reads run in withUser through community_can_read (RLS); every write goes
 // through a definer in migration 0038, which re-checks membership, roles, hosts-only categories and switches.
 export type ForumContext = { id: string; tenantId: string; slug: string; name: string; description: string | null; rulesList: string[]; role: string;
-  canModerate: boolean; forumPosting: "everyone" | "hosts"; canCreatePost: boolean; chatEnabled: boolean; /** M20: the owners turned member invite links on (and invitations are an admission path), so members can get their own link. */ memberInvites: boolean; mutedUntil: Date | null; prefs: NotificationPrefs; notificationsSince: Date;
+  canModerate: boolean; forumPosting: "everyone" | "hosts"; canCreatePost: boolean; chatEnabled: boolean; /** M20: the owners turned member invite links on (and invitations are an admission path), so members can get their own link. */ memberInvites: boolean; mutedUntil: Date | null; /** Read-only: the owner archived it. */ archived: boolean; prefs: NotificationPrefs; notificationsSince: Date;
   welcome: { message: string | null; introCategoryId: string | null; dismissed: boolean }; categories: { id: string; name: string; emoji: string | null; hostsOnly: boolean }[] };
 
 const notFound = () => new AccessError(404, message("Errors.communityNotFound"));
@@ -47,7 +48,7 @@ async function readContext(tx: Transaction, userId: string, slug: string): Promi
   // communities_member: visible only through the caller's active membership.
   const [row] = await tx.select({ id: communities.id, tenantId: communities.tenantId, slug: communities.slug, name: communities.name, description: communities.description,
     rulesList: communities.rulesList, forumPosting: communities.forumPosting, chatEnabled: communities.chatEnabled, allowInvite: communities.allowInvite, memberInvitesEnabled: communities.memberInvitesEnabled, status: communities.status, role: communityMemberships.role, mutedUntil: communityMemberships.mutedUntil,
-    welcomeMessage: communities.welcomeMessage, introCategoryId: communities.introCategoryId, joinedAt: communityMemberships.joinedAt, rowCreatedAt: communityMemberships.createdAt,
+    welcomeMessage: communities.welcomeMessage, archivedAt: communities.archivedAt, introCategoryId: communities.introCategoryId, joinedAt: communityMemberships.joinedAt, rowCreatedAt: communityMemberships.createdAt,
     notifyReplies: communityMemberships.notifyReplies, notifyLikes: communityMemberships.notifyLikes, notifyAnnouncements: communityMemberships.notifyAnnouncements,
     notificationsMuted: communityMemberships.notificationsMuted, emailFrequency: communityMemberships.emailFrequency, seenAt: communityMemberships.notificationsSeenAt, welcomeDismissedAt: communityMemberships.welcomeDismissedAt })
     .from(communities).innerJoin(communityMemberships, and(eq(communityMemberships.tenantId, communities.tenantId), eq(communityMemberships.communityId, communities.id)))
@@ -58,8 +59,8 @@ async function readContext(tx: Transaction, userId: string, slug: string): Promi
   const canModerate = communityCan(row.role, "community:moderate");
   const mutedUntil = row.mutedUntil && row.mutedUntil > new Date() ? row.mutedUntil : null;
   return { id: row.id, tenantId: row.tenantId, slug: row.slug, name: row.name, description: row.description, rulesList: row.rulesList, role: row.role,
-    canModerate, forumPosting: row.forumPosting, canCreatePost: !mutedUntil && (canModerate || (row.forumPosting === "everyone" && categories.some((c) => !c.hostsOnly))),
-    chatEnabled: row.chatEnabled, memberInvites: row.allowInvite && row.memberInvitesEnabled, mutedUntil,
+    canModerate, forumPosting: row.forumPosting, canCreatePost: !mutedUntil && !row.archivedAt && (canModerate || (row.forumPosting === "everyone" && categories.some((c) => !c.hostsOnly))),
+    chatEnabled: row.chatEnabled, memberInvites: row.allowInvite && row.memberInvitesEnabled, mutedUntil, archived: row.archivedAt !== null,
     prefs: { ...defaultPrefs, replies: row.notifyReplies, likes: row.notifyLikes, announcements: row.notifyAnnouncements, muted: row.notificationsMuted, email: row.emailFrequency },
     notificationsSince: row.seenAt ?? row.joinedAt ?? row.rowCreatedAt,
     welcome: { message: row.welcomeMessage, introCategoryId: row.introCategoryId, dismissed: row.welcomeDismissedAt !== null }, categories };
@@ -138,7 +139,7 @@ export async function listPosts(db: Database, userId: string, slug: string, raw:
   });
 }
 
-export async function getPost(db: Database, userId: string, slug: string, postId: string) {
+export async function getPost(db: Database, userId: string, slug: string, postId: string, shown: number = commentPage) {
   const id = z.uuid().safeParse(postId);
   if (!id.success) throw notFound();
   return withUser(db, userId, async (tx) => {
@@ -164,7 +165,14 @@ export async function getPost(db: Database, userId: string, slug: string, postId
       .from(communityComments).leftJoin(users, eq(users.id, communityComments.authorId))
       .where(and(eq(communityComments.postId, post.id), isNull(communityComments.removedAt),
         ctx.canModerate ? undefined : or(isNull(communityComments.heldAt), eq(communityComments.authorId, userId))))
-      .orderBy(asc(communityComments.createdAt)).limit(500);
+      // The newest are read, so a long thread never stops showing what was just written; one more tells whether earlier ones are left.
+      .orderBy(desc(communityComments.createdAt), desc(communityComments.id)).limit(shown + 1);
+    const earlier = comments.length > shown;
+    // The number shown beside the post is of all of them, also those not read yet.
+    const [{ total }] = earlier ? await tx.select({ total: sql<number>`count(*)::int` }).from(communityComments).where(and(eq(communityComments.postId, post.id), isNull(communityComments.removedAt),
+      ctx.canModerate ? undefined : or(isNull(communityComments.heldAt), eq(communityComments.authorId, userId)))) : [{ total: comments.length }];
+    comments.splice(shown);
+    comments.reverse();
     // Rendered content is re-sanitized on every read: stored JSON is never trusted as markup.
     const body: RichDoc = sanitizeRichText(post.body) ?? { type: "doc", content: [{ type: "paragraph" }] };
     const detail = (await loadPostDetails(tx, ctx.slug, [post.id])).get(post.id);
@@ -172,8 +180,18 @@ export async function getPost(db: Database, userId: string, slug: string, postId
     const photos = new Set(postDetails.photos.map((photo) => photo.id));
     return { context: ctx, post: { ...post, ...(detail?.former_member ? { authorId: null, authorName: null } : {}),
       body, video: post.videoUrl ? videoEmbed(post.videoUrl) : null, postDetails },
-      attachments: attachments.filter((attachment) => !photos.has(attachment.id)), comments };
+      attachments: attachments.filter((attachment) => !photos.has(attachment.id)), comments, earlier, total };
   });
+}
+
+/** One post's title and first words for someone who may read it now, under the same rules as `getPost`; null for anyone else. */
+export async function readablePost(tx: Transaction, userId: string, slug: string, postId: string): Promise<{ title: string; excerpt: string; communityName: string } | null> {
+  const ctx = await context(tx, userId, slug);
+  if (!ctx) return null;
+  const [post] = await tx.select({ title: communityPosts.title, bodyText: communityPosts.bodyText }).from(communityPosts)
+    .where(and(eq(communityPosts.communityId, ctx.id), eq(communityPosts.id, postId), isNull(communityPosts.removedAt),
+      ctx.canModerate ? undefined : or(isNull(communityPosts.heldAt), eq(communityPosts.authorId, userId))));
+  return post ? { title: post.title, excerpt: post.bodyText.replace(/\s+/g, " ").slice(0, 220), communityName: ctx.name } : null;
 }
 
 type Outcome = { outcome: string; id: string | null };
@@ -248,11 +266,13 @@ export function moderate(db: Database, userId: string, slug: string, raw: unknow
 }
 
 export type DirectoryMember = { userId: string; name: string; role: string; joinedAt: string | null };
-export async function memberDirectory(db: Database, userId: string, slug: string) {
+export async function memberDirectory(db: Database, userId: string, slug: string, search: { query?: string; limit?: number } = {}) {
+  const limit = search.limit ?? memberPage;
   return withUser(db, userId, async (tx) => {
     const ctx = await context(tx, userId, slug);
     if (!ctx) throw notFound();
-    const members = (await tx.execute<{ v: DirectoryMember }>(sql`select public.community_member_directory(${ctx.slug}) as v`)).rows.map((r) => r.v);
-    return { context: ctx, members };
+    // One row more than asked tells whether there are others.
+    const rows = (await tx.execute<{ v: DirectoryMember }>(sql`select public.community_member_directory_page(${ctx.slug}, ${search.query ?? null}, ${limit + 1}) as v`)).rows.map((r) => r.v);
+    return { context: ctx, members: rows.slice(0, limit), more: rows.length > limit };
   });
 }

@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { initials as nameInitials } from "@/lib/initials";
 
 export type KanbanAction = { label: string; icon?: LucideIcon; onSelect: () => void; destructive?: boolean; separatorBefore?: boolean };
 export type KanbanColumn = {
@@ -148,7 +149,7 @@ function ActionsMenu({ label, actions }: { label: string; actions: KanbanAction[
 function Column({ column, index, empty, children }: { column: KanbanColumn; index: number; empty: boolean; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   return <div ref={setNodeRef} data-board-column={index} role="group" aria-label={column.label}
-    className={cn("flex w-72 shrink-0 snap-start max-sm:w-[85%] flex-col rounded-xl bg-muted/50 text-sm ring-1 transition-colors", isOver ? "ring-primary/20" : "ring-transparent")}>
+    className={cn("flex w-72 shrink-0 snap-start max-sm:w-[85%] flex-col rounded-xl bg-foreground/[0.07] text-sm ring-1 dark:bg-muted/50 transition-colors", isOver ? "ring-primary/20" : "ring-transparent")}>
     <div className="flex items-center gap-2 px-3 pt-3 pb-1 font-medium">
       {column.marker}
       <h2 className="min-w-0 truncate text-sm font-medium">{column.title}</h2>
@@ -177,7 +178,7 @@ function SortableCard({ item, attribute, writable, reorder, hintId, menu, onKeyD
 
 /** The person a card belongs to: initials avatar and name (no remote image). */
 export function BoardPerson({ name }: { name: string }) {
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
+  const initials = nameInitials(name, 2, "?");
   return <span className="flex min-w-0 items-center gap-1.5">
     <Avatar size="sm"><AvatarFallback>{initials}</AvatarFallback></Avatar>
     <span className="line-clamp-1">{name}</span>

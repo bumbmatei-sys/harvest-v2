@@ -111,7 +111,7 @@ export function DataTable({ label, note, columns, rows, groups, totals, state = 
   const body = state === "loading"
     ? <div role="status" aria-label={loadingLabel ?? t("loading")} data-slot="data-table-loading" className="divide-y">{[0, 1, 2, 3].map((index) => <div key={index} className="flex items-center gap-4 p-4"><Skeleton className="h-4 w-1/3" /><Skeleton className="h-4 w-1/4" /><Skeleton className="ms-auto h-4 w-16" /></div>)}</div>
     : state === "error" ? <div data-slot="data-table-error" className="p-4">{error}</div>
-    : rows.length === 0 ? <div data-slot="data-table-empty" className="p-2">{empty}</div>
+    : rows.length === 0 ? <div data-slot="data-table-empty" className={cn("p-2", bordered && "[&_[data-slot=empty]]:border-0")}>{empty}</div>
     : mode === "table" ? <Table aria-label={label} aria-rowcount={rows.length} className={fixed ? "table-fixed" : undefined}>
       <TableHeader><TableRow>
         {selection && <TableHead className="w-16"><SelectBox checked={state_ === "all" ? true : state_ === "some" ? "indeterminate" : false} label={t("selectAll")} onChange={() => selection.onChange(toggleAll(ids, picked))} /></TableHead>}
@@ -174,7 +174,7 @@ export function DataTable({ label, note, columns, rows, groups, totals, state = 
       ? <Tabs value={tabs.value} onValueChange={tabs.onValueChange} className="gap-3">
         {/* Phones: the same chips as People's All and Starred (founder, 18 Dec 2026), not a tab row; from 1024px the line tabs below. */}
         <div className="lg:hidden"><ChipRow label={tabs.label} labelHidden className="mx-0 px-0" chips={tabs.items.map((item) => ({ id: item.value, label: item.label, count: typeof item.count === "number" ? item.count : undefined, active: item.value === tabs.value, onSelect: () => tabs.onValueChange(item.value) }))} /></div>
-        <div className="overflow-x-auto [scrollbar-width:none] max-lg:hidden"><TabsList variant="line" aria-label={tabs.label} className="gap-1">{tabs.items.map((item) => <TabsTrigger key={item.value} value={item.value} className="flex-none gap-1.5">{item.label}{item.count !== undefined && <StatusBadge tone={item.value === tabs.value ? "info" : "neutral"} label={String(item.count)} className="tabular-nums" />}</TabsTrigger>)}</TabsList></div>
+        <div className="overflow-x-auto [scrollbar-width:none] max-lg:hidden"><TabsList aria-label={tabs.label}>{tabs.items.map((item) => <TabsTrigger key={item.value} value={item.value} className="flex-none gap-1.5">{item.label}{item.count !== undefined && <StatusBadge tone={item.value === tabs.value ? "info" : "neutral"} label={String(item.count)} className="tabular-nums" />}</TabsTrigger>)}</TabsList></div>
         {bulk && selectedCount > 0 && <BulkBar bulk={bulk} count={selectedCount} onClear={() => selection?.onChange(picked.filter((id) => !ids.includes(id)))} />}
         <TabsContent value={tabs.value} className="space-y-3">{results}{pagination}</TabsContent>
       </Tabs>

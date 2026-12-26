@@ -7,7 +7,6 @@ import { Building2, MoreHorizontal, Plus, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { RecordPicker } from "./record-picker";
@@ -55,10 +54,10 @@ export function CompanyLinks({ tenantId, contactId, links, writable }: { tenantI
     {links.length ? <ItemGroup className="gap-1">{links.map((item) => <Item role="listitem" key={item.companyId} size="sm" className="items-start rounded-lg px-2 hover:bg-muted/60">
       <ItemMedia variant="icon" className="mt-0.5 size-8 rounded-md border bg-card"><Building2 aria-hidden="true" /></ItemMedia>
       <ItemContent className="min-w-0">
-        <ItemTitle className="flex flex-wrap items-center gap-1.5"><Link href={`/workspaces/${tenantId}/crm/companies/${item.companyId}`} className="truncate rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">{item.name}</Link>
+        <ItemTitle className="flex flex-wrap items-center gap-1.5"><Link href={`/workspaces/${tenantId}/crm/companies/${item.companyId}`} className="truncate rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><span className="truncate">{item.name}</span></Link>
           {item.isPrimary && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-xs font-normal">{t("primary")}</Badge>}</ItemTitle>
         {writable ? <TitleEditor label={t("roleAtCompany", { company: item.name })} value={item.title} onSave={(title) => mutate(`${base}/${item.companyId}`, "PATCH", { title })} />
-          : <ItemDescription className="text-xs">{item.title || item.domain || t("noRoleRecorded")}</ItemDescription>}
+          : (item.title || item.domain) && <ItemDescription className="text-xs">{item.title || item.domain}</ItemDescription>}
       </ItemContent>
       {writable && <ItemActions><DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={t("companyActions", { company: item.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
@@ -69,7 +68,7 @@ export function CompanyLinks({ tenantId, contactId, links, writable }: { tenantI
           <DropdownMenuItem variant="destructive" onSelect={() => void act(mutate(`${base}/${item.companyId}`, "DELETE"))}>{t("unlinkCompany")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu></ItemActions>}
-    </Item>)}</ItemGroup> : <Empty className="p-3 md:p-3"><EmptyHeader><EmptyTitle className="text-sm">{t("noCompanyYet")}</EmptyTitle><EmptyDescription>{writable ? t("linkACompanyToSeeWhereThisPersonWorks") : t("noCompanyHasBeenLinked")}</EmptyDescription></EmptyHeader></Empty>}
+    </Item>)}</ItemGroup> : <p className="flex min-h-13 items-center text-sm text-muted-foreground">{t("noCompanyYet")}</p>}
     {writable && <RecordPicker endpoint={`/api/workspaces/${tenantId}/companies`} exclude={links.map((item) => item.companyId)}
       toItem={(row) => ({ id: String(row.id), label: String(row.name), hint: row.domain ? String(row.domain) : null })}
       trigger={<Button variant="outline" size="sm" className="w-full justify-start text-muted-foreground"><Plus aria-hidden="true" />{t("linkCompany")}</Button>}

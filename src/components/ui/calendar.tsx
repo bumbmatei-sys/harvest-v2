@@ -1,6 +1,7 @@
 "use client"
 
 import { useFormatter, useTranslations } from "next-intl"
+import { localDayKey, printableDay } from "@/lib/calendar-day"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import {
@@ -12,9 +13,28 @@ import {
   DayPicker,
   getDefaultClassNames,
   type DayButton,
+  type CustomComponents as CalendarComponents,
 } from "react-day-picker"
 
 import { Button, buttonVariants } from "@/components/ui/button"
+
+// Each part is defined once, outside the calendar: a part defined inside it is a new component on every redraw, which rebuilds the whole calendar and can lose a tap.
+function CalendarRoot({ className, rootRef, ...props }: React.ComponentProps<NonNullable<CalendarComponents["Root"]>>) {
+  return <div data-slot="calendar" ref={rootRef} className={cn(className)} {...props} />
+}
+
+function CalendarChevron({ className, orientation, ...props }: React.ComponentProps<NonNullable<CalendarComponents["Chevron"]>>) {
+  const Icon = orientation === "left" ? ChevronLeftIcon : orientation === "right" ? ChevronRightIcon : ChevronDownIcon
+  return <Icon className={cn("size-4", className)} {...props} />
+}
+
+function CalendarWeekNumber({ children, ...props }: React.ComponentProps<NonNullable<CalendarComponents["WeekNumber"]>>) {
+  return (
+    <td {...props}>
+      <div className="flex size-(--cell-size) items-center justify-center text-center">{children}</div>
+    </td>
+  )
+}
 
 function Calendar({
   className,
@@ -30,6 +50,8 @@ function Calendar({
   buttonVariant?: React.ComponentProps<typeof Button>["variant"]
 }) {
   const t = useTranslations("Calendar"), format = useFormatter()
+  // Every word and number on the calendar is of a local day: printed as that day, whatever zone the person or the app is in.
+  const say = (date: Date, name: "shortMonth" | "month" | "day" | "weekday" | "year" | "dayLabel" | "longWeekday") => format.dateTime(printableDay(date), name, { timeZone: "UTC" })
   const defaultClassNames = getDefaultClassNames()
 
   return (
@@ -44,11 +66,11 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: (date) =>
-          format.dateTime(date, "shortMonth"),
-        formatCaption: (date) => format.dateTime(date, "month"),
-        formatDay: (date) => format.dateTime(date, "day"),
-        formatWeekdayName: (date) => format.dateTime(date, "weekday"),
-        formatYearDropdown: (date) => format.dateTime(date, "year"),
+          say(date, "shortMonth"),
+        formatCaption: (date) => say(date, "month"),
+        formatDay: (date) => say(date, "day"),
+        formatWeekdayName: (date) => say(date, "weekday"),
+        formatYearDropdown: (date) => say(date, "year"),
         formatWeekNumber: (number) => format.number(number, "integer"),
         ...formatters,
       }}
@@ -57,10 +79,10 @@ function Calendar({
         labelMonthDropdown: () => t("chooseMonth"), labelYearDropdown: () => t("chooseYear"),
         labelNav: () => t("navigation"), labelWeekNumberHeader: () => t("weekHeader"),
         labelWeekNumber: (number) => t("week", { number: format.number(number, "integer") }),
-        labelGrid: (date) => format.dateTime(date, "month"),
-        labelGridcell: (date) => format.dateTime(date, "dayLabel"),
-        labelWeekday: (date) => format.dateTime(date, "longWeekday"),
-        labelDayButton: (date, modifiers) => t("dayState", { date: format.dateTime(date, "dayLabel"), today: String(!!modifiers.today), selected: String(!!modifiers.selected) }),
+        labelGrid: (date) => say(date, "month"),
+        labelGridcell: (date) => say(date, "dayLabel"),
+        labelWeekday: (date) => say(date, "longWeekday"),
+        labelDayButton: (date, modifiers) => t("dayState", { date: say(date, "dayLabel"), today: String(!!modifiers.today), selected: String(!!modifiers.selected) }),
         ...labels,
       }}
       classNames={{
@@ -150,49 +172,7 @@ function Calendar({
         hidden: cn("invisible", defaultClassNames.hidden),
         ...classNames,
       }}
-      components={{
-        Root: ({ className, rootRef, ...props }) => {
-          return (
-            <div
-              data-slot="calendar"
-              ref={rootRef}
-              className={cn(className)}
-              {...props}
-            />
-          )
-        },
-        Chevron: ({ className, orientation, ...props }) => {
-          if (orientation === "left") {
-            return (
-              <ChevronLeftIcon className={cn("size-4", className)} {...props} />
-            )
-          }
-
-          if (orientation === "right") {
-            return (
-              <ChevronRightIcon
-                className={cn("size-4", className)}
-                {...props}
-              />
-            )
-          }
-
-          return (
-            <ChevronDownIcon className={cn("size-4", className)} {...props} />
-          )
-        },
-        DayButton: CalendarDayButton,
-        WeekNumber: ({ children, ...props }) => {
-          return (
-            <td {...props}>
-              <div className="flex size-(--cell-size) items-center justify-center text-center">
-                {children}
-              </div>
-            </td>
-          )
-        },
-        ...components,
-      }}
+      components={{ Root: CalendarRoot, Chevron: CalendarChevron, DayButton: CalendarDayButton, WeekNumber: CalendarWeekNumber, ...components }}
       {...props}
     />
   )
@@ -216,7 +196,7 @@ function CalendarDayButton({
       ref={ref}
       variant="ghost"
       size="icon"
-      data-day={day.date.toISOString().slice(0, 10)}
+      data-day={localDayKey(day.date)}
       data-selected-single={
         modifiers.selected &&
         !modifiers.range_start &&

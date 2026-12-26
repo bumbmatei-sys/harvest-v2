@@ -4,16 +4,17 @@ import { useTranslations } from "next-intl";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import type { BioView } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
+import { initials as nameInitials } from "@/lib/initials";
 
-const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase() || "·";
+const initials = (name: string) => nameInitials(name, 2, "·");
 
 /**
  * The top of a link in bio page (founder decision 27 Nov): the round profile photo (left or centre, overlapping the cover band `BioCover` when there is one),
  * the name, a one-line short bio and one row of social and website icons in a single style. Nothing else sits in the header; everything else is a block.
  * Sizes by its container, so the editor's phone preview and a phone match.
  */
-export function BioCover({ cover }: { cover: string | null }) {
-  return <div className="relative h-32 w-full overflow-hidden border-b bg-gradient-to-br from-primary/70 via-primary/40 to-secondary @md:h-40" data-bio-cover={cover ? "image" : "gradient"} aria-hidden="true">
+export function BioCover({ cover, className }: { cover: string | null; /** A taller cover (the church profile). */ className?: string }) {
+  return <div className={cn("relative h-32 w-full overflow-hidden border-b bg-gradient-to-br from-primary/70 via-primary/40 to-secondary @md:h-40", className)} data-bio-cover={cover ? "image" : "gradient"} aria-hidden="true">
     {/* eslint-disable-next-line @next/next/no-img-element -- a signed redirect from the server, not optimisable */}
     {cover && <img src={cover} alt="" className="size-full object-cover" />}
   </div>;

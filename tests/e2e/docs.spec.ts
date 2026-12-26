@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { tabItem, tabNames, unifiedNavOn } from "./helpers/unified-nav";
+import { webkitNoise } from "./helpers/webkit";
 
 const expect = baseExpect.configure({ timeout: 20000 });
 // Docs slice 1: the list (folders, search, rules) and the editor (toolbar, slash menu, autosave, pages, styles, settings menu).
@@ -44,7 +45,7 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   test.setTimeout(420000);
   await mkdir(evidence, { recursive: true });
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
   await page.setViewportSize({ width: 1280, height: 900 });
   const tenant = await workspace(page);
   const api = `/api/workspaces/${tenant}/docs`;
@@ -56,12 +57,12 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
     if (unifiedNavOn) {
-      // Unified menu: Docs is a tab of Manage's Files section, between Storage and Browser.
-      expect(await tabNames(page)).toEqual(["Storage", "Docs", "Browser"]);
+      // Unified menu: Docs is a tab of Manage's Files section, after Storage; Browser has its own desktop sidebar row.
+      expect(await tabNames(page)).toEqual(["Files", "Docs"]);
       await expect(await tabItem(page, "Docs")).toHaveAttribute("aria-current", "page");
     } else {
     const office = await sidebar.getByRole("link").evaluateAll((links) => links.map((l) => l.textContent?.trim()));
-    expect(office.slice(office.indexOf("Email"), office.indexOf("Email") + 6)).toEqual(["Email", "Calendar", "Browser", "Tasks", "Docs", "Storage"]);
+    expect(office.slice(office.indexOf("Email"), office.indexOf("Email") + 6)).toEqual(["Email", "Calendar", "Browser", "Tasks", "Docs", "Files"]);
     await expect(sidebar.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("data-active", "true");
     }
   }
@@ -75,7 +76,9 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   await page.getByLabel("Folder name").fill("  sermons ");
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "A folder with this name already exists here." })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  // The shared drawer asks before throwing away what was typed.
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
   await page.getByRole("link", { name: "Sermons" }).click();
   await expect(page).toHaveURL(/folder=/);
   await expect(page.getByRole("navigation", { name: "Location" }).getByText("Sermons")).toBeVisible();
@@ -197,8 +200,9 @@ test("editor: title, autosave, formatting toolbar, slash menu, handles, pages tr
   test.setTimeout(540000);
   await mkdir(evidence, { recursive: true });
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+  page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
+  // Only Chromium has these permissions by name; WebKit fails the next new page over an unknown one.
+  if (context.browser()?.browserType().name() === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
   await page.setViewportSize({ width: 1280, height: 900 });
   const tenant = await workspace(page);
   const api = `/api/workspaces/${tenant}/docs`;
@@ -298,9 +302,13 @@ test("editor: title, autosave, formatting toolbar, slash menu, handles, pages tr
   await tool(page, "Link").click();
   await linkAddress.fill("javascript:alert(1)");
   await addLink.click();
+  // A refused address keeps the box open with the reason, so nothing typed is lost.
+  await expect(linkAddress).toHaveValue("javascript:alert(1)");
+  await expect(page.getByText("This link can't be used")).toBeVisible();
+  await expect(editor.locator("a")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(linkAddress).toBeHidden();
   await expect(editor).toBeFocused();
-  await expect(editor.locator("a")).toHaveCount(0);
   await page.keyboard.press("Control+a");
   await tool(page, "Link").click();
   await expect(linkAddress).toBeVisible();
@@ -447,6 +455,10 @@ test("editor: title, autosave, formatting toolbar, slash menu, handles, pages tr
   await editor.click(); await page.keyboard.type(" more");
   await expect(page.locator('[data-save-state="conflict"]:visible')).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "This record changed since you opened it" })).toBeVisible();
+  // The typed words are only here now: leaving asks first.
+  await page.locator('a[href$="/docs"]:visible').first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Keep editing" }).click();
+  await expect(editor).toContainText("more");
   await page.getByRole("button", { name: "Reload" }).click();
   await expect(page.getByLabel("Page title")).toHaveValue("Changed elsewhere");
 
@@ -533,6 +545,113 @@ test("editor: a style changed while the previous style save is still on the serv
     await expect(after.getByRole("radio", { name: "Large" })).toBeChecked({ timeout: 2_000 });
     await expect(after.getByRole("switch", { name: "Outline" })).toBeChecked({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
+});
+
+// The exit save and the save still on its way can reach the server either way round (a busy machine reorders them), and nothing typed may be lost in
+// either. Each order is forced, so the test never depends on which request happens to be quicker.
+for (const [order, expected] of [["before", [200, 409]], ["after", [200, 200]]] as const) test(`editor: the change sent on leaving is not lost when the server handles it ${order} the save still on its way`, async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await workspace(page);
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "" })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
+  await expect(body(page)).toBeVisible();
+  await page.getByRole("button", { name: "Page styles" }).click();
+  const panel = page.getByRole("complementary", { name: "Page styles" });
+  // One of the two saves is held until the server has answered the other. The page's exit is signalled without closing it, so both answers can be
+  // seen and the order does not depend on how fast a reload is.
+  const answers: number[] = [];
+  let first = true, answered = () => {};
+  const other = new Promise<void>((resolve) => { answered = resolve; });
+  await page.route("**/pages/*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.continue();
+    const queued = first;
+    first = false;
+    const held = order === "before" ? queued : !queued;
+    if (held) await other;
+    const response = await route.fetch();
+    answers.push(response.status());
+    if (!held) answered();
+    await route.fulfill({ response });
+  });
+  // The older save carries the earlier words; the last ones are typed while it is still on its way.
+  await body(page).click();
+  await page.keyboard.type("Earlier words.");
+  await panel.getByRole("radio", { name: "Large" }).click();
+  await page.waitForTimeout(100);
+  await body(page).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" The last words.");
+  await panel.getByRole("switch", { name: "Outline" }).click();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect.poll(() => answers.length).toBeGreaterThanOrEqual(2);
+  // Before: the exit save is taken and the held one, whose changes it carried, is stale. After: both are taken, the exit save over the person's own.
+  expect(answers.slice(0, 2)).toEqual([...expected]);
+  await page.unrouteAll({ behavior: "wait" });
+  await page.reload();
+  // The older save never wins over the newer one: the server holds the last typed words.
+  await expect(body(page)).toContainText("Earlier words. The last words.");
+  await page.getByRole("button", { name: "Page styles" }).click();
+  const after = page.getByRole("complementary", { name: "Page styles" });
+  await expect(after.getByRole("radio", { name: "Large" })).toBeChecked();
+  await expect(after.getByRole("switch", { name: "Outline" })).toBeChecked();
+});
+
+test("editor: an icon picked while a save is on its way goes with the exit save", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await workspace(page);
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "" })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
+  await expect(body(page)).toBeVisible();
+  await page.getByRole("button", { name: "Page styles" }).click();
+  // The page stays alive here, so a queued write would still run: what counts is that the exit save itself carries the icon.
+  const answers: number[] = [], sent: Record<string, unknown>[] = [];
+  let first = true;
+  await page.route("**/pages/*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.continue();
+    sent.push(route.request().postDataJSON() as Record<string, unknown>);
+    const late = first;
+    first = false;
+    if (late) await new Promise((resolve) => setTimeout(resolve, 2_000));
+    const response = await route.fetch();
+    answers.push(response.status());
+    await route.fulfill({ response });
+  });
+  await page.getByRole("complementary", { name: "Page styles" }).getByRole("radio", { name: "Large" }).click();
+  await page.getByRole("button", { name: "Page icon" }).click();
+  const choice = page.locator('[data-slot="popover-content"] button').first(), icon = (await choice.getAttribute("aria-label"))!;
+  await choice.click();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  await expect.poll(() => sent.length).toBeGreaterThanOrEqual(2);
+  expect(sent[1]).toMatchObject({ icon, overtakes: 1 });
+  await expect.poll(() => answers.length).toBeGreaterThanOrEqual(2);
+  await page.unrouteAll({ behavior: "wait" });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Page icon" })).toHaveText(icon);
+});
+
+test("editor: closing with a change too large to send while leaving asks first, and nothing is asked once it is saved", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await workspace(page);
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "" })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
+  await expect(body(page)).toBeVisible();
+  // What the browser would ask when the page is closed: the handler's own answer, read without leaving.
+  const asks = () => page.evaluate(() => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; });
+  await body(page).click();
+  await page.keyboard.insertText("Short and saved.");
+  await saved(page);
+  expect(await asks()).toBe(false);
+  // Larger than what can go with a closing page (32 KiB), in paragraphs under the 20,000 characters one may hold.
+  for (let paragraph = 0; paragraph < 3; paragraph++) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("Grace and peace. ".repeat(1000));
+  }
+  expect(await asks()).toBe(true);
+  await saved(page);
+  expect(await asks()).toBe(false);
 });
 
 test("editor on a phone: top bar, pages drawer, keyboard toolbar and menu drawer with 44px targets", async ({ page }) => {

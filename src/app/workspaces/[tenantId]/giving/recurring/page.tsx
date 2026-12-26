@@ -5,9 +5,10 @@ import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { fundraisingEnabled } from "@/server/fundraising";
 import { listGivingRecurrences } from "@/server/giving-recurrences";
-import { givingNames, givingPeopleNames } from "@/server/giving-page-data";
+import { givingPeopleNames } from "@/server/giving-page-data";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
+import { timeZoneOrDefault, zonedIsoDate } from "@/lib/time-zone";
 import type { RecurrenceList } from "@/lib/manual-giving";
 import { AccessState } from "@/components/access-state";
 import { RecurringGivers } from "@/components/giving/recurring-givers";
@@ -26,7 +27,6 @@ export default async function RecurringGiftsPage({ params }: { params: Promise<{
   const now = new Date();
   const list = await listGivingRecurrences(db, user, tenantId, now).catch(denied) as RecurrenceList | null;
   if (!list) return <AccessState />;
-  const [people, names] = await Promise.all([givingPeopleNames(db, user, tenantId, list.schedules.flatMap((schedule) => schedule.contactId ? [schedule.contactId] : [])),
-    givingNames(db, user, tenantId, workspace.role)]);
-  return <RecurringGivers tenantId={tenantId} list={list} names={people} campaigns={names.campaignList} today={now.toISOString().slice(0, 10)} />;
+  const people = await givingPeopleNames(db, user, tenantId, list.schedules.flatMap((schedule) => schedule.contactId ? [schedule.contactId] : []));
+  return <RecurringGivers tenantId={tenantId} list={list} names={people} today={zonedIsoDate(now, timeZoneOrDefault(workspace.timeZone))} />;
 }

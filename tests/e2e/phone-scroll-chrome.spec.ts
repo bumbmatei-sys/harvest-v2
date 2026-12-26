@@ -27,6 +27,8 @@ const settled = (page: Page) => page.waitForFunction(() => new Promise<boolean>(
   const read = () => getComputedStyle(document.querySelector("[data-phone-dock]")!).transform + getComputedStyle(document.querySelector("[data-phone-tabs-slot]")!).opacity;
   const first = read(); requestAnimationFrame(() => requestAnimationFrame(() => resolve(read() === first && document.getAnimations().length === 0)));
 }));
+/** React has taken over the element: scrolls made before that are not heard by anyone. */
+const interactive = (page: Page, selector: string) => page.waitForFunction((at) => Object.keys(document.querySelector(at) ?? {}).some((key) => key.startsWith("__reactProps")), selector);
 const bottom = async (page: Page) => (await pills(page).boundingBox())!.y + (await pills(page).boundingBox())!.height;
 
 /** The shared down-then-up check: tab bar away and back, pill row down by the tab bar's height and back, the top bar in place throughout. */
@@ -67,7 +69,7 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   await page.setViewportSize({ width: 390, height: 844 });
   const email = await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  for (let index = 0; index < 30; index++) {
+  for (let index = 0; index < 45; index++) {
     expect((await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers: { origin }, data: { name: `Synthetic Person ${String(index).padStart(2, "0")}`, email: `scroll-${index}@example.test`, notes: "" } })).status()).toBe(201);
   }
   // Screenshots at deviceScaleFactor 2 in a second context with the same sign-in; the checks run in it too.
@@ -80,13 +82,16 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   await phone.goto(`/workspaces/${tenant}/crm/people`);
   await expect(phone.getByRole("list", { name: "People" }).getByRole("listitem")).toHaveCount(20);
   expect(await phone.locator("[data-phone-dock]").evaluate((dock) => getComputedStyle(dock).transitionDuration)).toContain("0.2s");
+  await interactive(phone, "[data-phone-dock]");
   await downAndUp(phone, "[data-shell-header]", "ministry-people-390", true);
 
-  // The last row is reachable at the end of the list: the tab bar shows at the very bottom and the last row clears the dock.
-  await phone.locator("#main-content").evaluate((main) => main.scrollTo(0, main.scrollHeight));
-  await shown(phone);
-  await settled(phone);
+  // The last row is reachable at the end of the list. The bar stays away there (founder, 22 Dec), and the content still keeps the dock's space
+  // free, so the last row is clear of the bar when a scroll up brings it back.
   const dockTop = (await phone.locator("[data-phone-dock]").boundingBox())!.y;
+  await wheel(phone, 20000);
+  await expect.poll(() => phone.locator("#main-content").evaluate((main) => Math.round(main.scrollHeight - main.clientHeight - main.scrollTop))).toBe(0);
+  await hidden(phone);
+  await settled(phone);
   const last = await phone.getByRole("list", { name: "People" }).getByRole("listitem").last().boundingBox();
   expect(last!.y + last!.height).toBeLessThanOrEqual(dockTop);
 
@@ -136,6 +141,7 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   // Free app: Your learning scrolls the window.
   await phone.goto("/account/learning");
   await expect(phone.locator("[data-phone-dock]")).toBeVisible();
+  await interactive(phone, "[data-phone-dock]"); // also before the spacer: changing the page before React takes over is a hydration error
   // Make the page long enough to scroll (a synthetic spacer at the end of the content; nothing is saved).
   await phone.locator("main").evaluate((main) => { const spacer = document.createElement("div"); spacer.style.height = "1600px"; spacer.dataset.testSpacer = ""; main.append(spacer); });
   await downAndUp(phone, "[data-free-phone-header]", "free-learning-390", false, 160);
@@ -156,12 +162,15 @@ test("phones hide the tab bar on scroll down and show it on scroll up; desktop u
   await phone.goto(`/communities/${slug}/forum`);
   const bar = phone.locator("[data-community-phone-bar]");
   await expect(bar).toBeInViewport();
+  await interactive(phone, "#community-main");
   await phone.locator("#community-main").evaluate((main) => { const spacer = document.createElement("div"); spacer.style.height = "1600px"; spacer.dataset.testSpacer = ""; main.append(spacer); });
   const headerTop = (await phone.locator("[data-community-phone-header]").boundingBox())!.y;
   if (shots) await phone.screenshot({ path: `${shots}/community-forum-390-1-top.png` });
   await wheel(phone, 160);
   await hidden(phone);
   await expect(bar).not.toBeInViewport();
+  // Its + leaves with it (a member who may post has one).
+  if (await phone.locator("[data-dock-create]").count()) await expect(phone.locator("[data-dock-create]")).not.toBeInViewport();
   expect(await phone.locator("[data-community-phone-header]").evaluate((node) => getComputedStyle(node).transform)).toBe("none");
   if (shots) await phone.screenshot({ path: `${shots}/community-forum-390-2-scrolled-down.png` });
   await wheel(phone, -80);

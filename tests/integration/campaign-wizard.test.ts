@@ -5,13 +5,13 @@ import { testDatabase } from "../database";
 import { auditLogs, campaignChecklistItems, campaignDraftAssignments, campaignDrafts, campaignFiles, campaigns, users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { withTenant, withUser } from "../../src/server/tenancy";
-import { createDraft, discardDraft, finishDraft, getDraft, listDrafts, saveDraftStep, setCampaignStatus } from "../../src/server/campaign-wizard";
-import { listCampaigns } from "../../src/server/campaigns";
+import { createDraft, discardDraft, finishDraft, getDraft, listDrafts, saveDraftStep, setCampaignStatus, setCampaignTools } from "../../src/server/campaign-wizard";
+import { createCampaign, getCampaign, listCampaigns } from "../../src/server/campaigns";
 import { acceptInvitation, inviteToDraft, revokeInvitation, type InvitationMail } from "../../src/server/campaign-wizard-invitations";
 import { confirmDraftCoverUpload, createDraftCoverUpload, getCampaignCoverUrl, getDraftCoverUrl, setDraftCover } from "../../src/server/campaign-wizard-cover";
 import { getCampaignOverview } from "../../src/server/campaign-overview";
 import { getChecklist, setChecklistItem } from "../../src/server/campaign-checklist";
-import { defaultBudget, defaultOutreach } from "../../src/lib/campaign-wizard";
+import { campaignTemplates, defaultBudget, defaultOutreach } from "../../src/lib/campaign-wizard";
 
 vi.mock("server-only", () => ({}));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
@@ -35,7 +35,8 @@ const status = async (promise: Promise<unknown>) => promise.then(() => 200, (err
 
 beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_URL", "https://app.example.invalid");
-  fixture = await testDatabase();
+  // The restricted migration owner, as on staging and production: a superuser owner bypasses row security and hid that no invitation could be accepted.
+  fixture = await testDatabase({ migrationOwner: true });
   await fixture.db.insert(users).values(["owner-a", "owner-b", "member-a", "member-a2", "admin-a", "viewer-a", "outsider", "temp-a"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Wizard A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Wizard B")).tenantId;
@@ -44,7 +45,7 @@ beforeAll(async () => {
 afterAll(async () => { await fixture?.close(); });
 
 describe("campaign wizard database shape", () => {
-  it("forces RLS, grants no delete or whole-table update, and limits the wizard SECURITY DEFINER to accepting an invitation", async () => {
+  it("forces RLS, grants no delete or whole-table update, and limits the wizard SECURITY DEFINER to accepting and previewing an invitation", async () => {
     const rls = await fixture.admin.query("select relname, relrowsecurity, relforcerowsecurity from pg_class where relname in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') order by relname");
     expect(rls.rows).toEqual([{ relname: "campaign_draft_assignments", relrowsecurity: true, relforcerowsecurity: true }, { relname: "campaign_draft_invitations", relrowsecurity: true, relforcerowsecurity: true }, { relname: "campaign_drafts", relrowsecurity: true, relforcerowsecurity: true },
       { relname: "campaign_files", relrowsecurity: true, relforcerowsecurity: true }]);
@@ -53,16 +54,23 @@ describe("campaign wizard database shape", () => {
       has_table_privilege('public','campaign_drafts','SELECT') as public_read`);
     expect(grants.rows).toEqual([{ draft_delete: false, draft_update: false, assignment_update: false, campaign_update: false, public_read: false }]);
     const columns = await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaigns' and privilege_type='UPDATE' order by 1");
-    expect(columns.rows.map((r) => r.column_name)).toEqual(["status", "updated_at"]);
+    expect(columns.rows.map((r) => r.column_name)).toEqual(["archived_at", "status", "tools", "updated_at"]); // archived_at: 0284; tools: 0325
     expect((await fixture.admin.query("select has_table_privilege('harvest_app','campaign_files','DELETE') as d, has_table_privilege('harvest_app','campaign_files','UPDATE') as u, has_table_privilege('public','campaign_files','SELECT') as p")).rows)
       .toEqual([{ d: false, u: false, p: false }]);
     expect((await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaign_files' and privilege_type='UPDATE' order by 1")).rows.map((r) => r.column_name)).toEqual(["retired_at", "status"]);
     expect((await fixture.admin.query("select proname, proconfig, has_function_privilege('harvest_app', oid, 'EXECUTE') as app, has_function_privilege('public', oid, 'EXECUTE') as pub from pg_proc where prosecdef and proname <> 'campaign_list_progress' and (prosrc ilike '%campaign_draft%' or prosrc ilike '%campaign_files%') order by proname")).rows)
-      .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_team_sync", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false }]);
+      .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_invitation_preview", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_team_sync", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false },
+        // 0398: reviewed; reads whether one address has an open project-team invitation, returns yes or no.
+        { proname: "signup_allowed", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false },
+        // 0397: the storage limit trigger; it only reads whether a cover being changed has one at least as large. Not callable by the app.
+        { proname: "storage_guard", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false }]);
     const summary = await fixture.admin.query(`select roles, cmd, qual from pg_policies where tablename='campaign_drafts'
-      and policyname='budget_summary' and roles = array[current_user]::name[]`);
+      and policyname='budget_summary' and roles = array[(select tableowner from pg_tables where tablename='campaign_drafts')]::name[]`);
     expect(summary.rows).toEqual([expect.objectContaining({ cmd: "SELECT", qual: expect.stringMatching(/app.campaign_budget_tenant.*app.tenant_id/) })]);
-    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') and policyname not in ('campaign_list_progress_read','budget_summary') order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
+    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') and policyname not in ('campaign_list_progress_read','budget_summary','campaign_invitations_definer_drafts_lock','storage_count_read','signup_check_read','file_scan_read','file_scan_decide') order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
+    // The invitation definer may lock the draft it reads, never write it (0269).
+    expect((await fixture.admin.query("select cmd, with_check, roles::text like '%harvest_app%' as app from pg_policies where policyname='campaign_invitations_definer_drafts_lock'")).rows)
+      .toEqual([{ cmd: "UPDATE", with_check: "false", app: false }]);
   });
   it("references no CRM contact, so erasing or merging a contact has nothing to re-key", async () => {
     const refs = await fixture.admin.query(`select conrelid::regclass::text as t, confrelid::regclass::text as target from pg_constraint
@@ -667,5 +675,28 @@ describe("step 7: the draft registration form", () => {
     expect((await formsOf(done.draft.id))).toHaveLength(1);
     const open = await draftFor("member-a");
     await expect(withTenant(fixture.db, "member-a", tenantA, "campaigns:write", (tx) => tx.update(campaignDrafts).set({ registrationFormId: "00000000-0000-4000-8000-000000000000" }).where(eq(campaignDrafts.id, open.id)))).rejects.toThrow();
+  });
+});
+
+describe("project types and tools", () => {
+  it.each(["fundraiser", "church_planting", "course_launch"] as const)("finishes a %s project with its template's tools", async (type) => {
+    const draft = await draftFor("owner-a", tenantA, type);
+    expect(draft.departments).toEqual([...campaignTemplates[type].departments]);
+    const version = await complete("owner-a", draft.id, draft.version);
+    const { campaignId } = await finishDraft(fixture.db, "owner-a", tenantA, draft.id, { version });
+    expect(await getCampaign(fixture.db, "owner-a", tenantA, campaignId)).toMatchObject({ type, tools: [...campaignTemplates[type].modules] });
+  });
+  it("lets owners and admins change the tools of their own ministry's project only", async () => {
+    const made = await createCampaign(fixture.db, "member-a", tenantA, { type: "fundraiser", name: "Synthetic tools" }, key());
+    expect((await getCampaign(fixture.db, "owner-a", tenantA, made.id)).tools).toBeNull();
+    const set = (user: string, tenant: string, modules: string[]) => status(setCampaignTools(fixture.db, user, tenant, made.id, { modules }));
+    expect(await set("member-a", tenantA, ["tasks_boards"])).toBe(403);
+    expect(await set("viewer-a", tenantA, ["tasks_boards"])).toBe(403);
+    expect(await set("owner-b", tenantA, ["tasks_boards"])).toBe(403);
+    expect(await set("owner-b", tenantB, ["tasks_boards"])).toBe(404);
+    expect(await set("owner-a", tenantA, ["no_such_tool"])).toBe(400);
+    expect((await getCampaign(fixture.db, "owner-a", tenantA, made.id)).tools).toBeNull();
+    expect(await set("admin-a", tenantA, ["budget_expenses"])).toBe(200);
+    expect((await getCampaign(fixture.db, "member-a", tenantA, made.id)).tools).toEqual(["budget_expenses"]);
   });
 });

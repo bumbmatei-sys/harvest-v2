@@ -1,20 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { FakeMailProvider } from "../mail/fake-provider";
+import type { MailAttachment } from "../mail/port";
 import { FakeStore } from "./fake-store";
+import { demoAddress, demoMailbox } from "./demo-mailbox";
+import { safeMailHtml } from "./mail-html";
+import { composed, escapeText } from "./mail-compose";
 import {
   available, calendarWriteGrant, grant, type EventDetail, type FileDetail, type FileExport, type Health, type OfficeAccount, type OfficeProvider,
   type OfficeResult, type ProviderRequest, type SendContent,
 } from "./port";
-import { OfficeProviderError, type Credential } from "./types";
+import { OfficeProviderError, type Credential, type ConnectionKind } from "./types";
 import { driveMime } from "../../lib/docs-drive-import";
 
 const testCredential = { secret: "fake-credential" };
 type Window = { start: string; end: string };
-type Draft = { ref: string; version: string; subject: string; to: string[]; body: string };
+/** A draft keeps everything the composer needs to reopen it, including which conversation it belongs to. */
+type Draft = Omit<SendContent, "sendAt"> & { ref: string; version: string; threadRef?: string };
 export type FakeCalendar = { ref: string; name: string; primary?: boolean; readOnly?: boolean; timezone?: string | null };
 const defaultCalendars: FakeCalendar[] = [{ ref: "primary", name: "Personal calendar", primary: true, timezone: "America/New_York" }];
-type FakeAccount = OfficeAccount & {
-  health: Health;
+type FakeAccount = Omit<OfficeAccount, "kind"> & {
+  /** What the account is used for, each with its own health and permission. */ uses: Map<ConnectionKind, Health>;
   calendars: FakeCalendar[];
   events: EventDetail[];
   files: FileDetail[];
@@ -22,7 +27,7 @@ type FakeAccount = OfficeAccount & {
   exports: Map<string, Omit<FileExport, "name" | "mimeType">>;
   drafts: Map<string, Draft>;
 };
-type Attempt = { account: FakeAccount; expiresAt: Date; access?: "write" };
+type Attempt = { account: FakeAccount; kind: ConnectionKind; expiresAt: Date; access?: "write" };
 const missing = () => new OfficeProviderError("NOT_FOUND");
 const conflict = () => new OfficeProviderError("CONFLICT");
 
@@ -65,7 +70,7 @@ export class FakeOfficeProvider implements OfficeProvider {
   private getAccount(credential: Credential, account: OfficeAccount) {
     this.store.authorize(credential);
     const known = this.connected.get(account.ref);
-    if (!known || known.profileRef !== account.profileRef || known.kind !== account.kind || known.platform !== account.platform) throw missing();
+    if (!known || known.profileRef !== account.profileRef || !known.uses.has(account.kind) || known.platform !== account.platform) throw missing();
     return known;
   }
 
@@ -73,14 +78,15 @@ export class FakeOfficeProvider implements OfficeProvider {
     this.store.authorize(credential);
     const now = this.now();
     for (const [ref, attempt] of this.attempts) if (attempt.expiresAt <= now) this.attempts.delete(ref);
-    const known = request.existing ? this.connected.get(request.existing.ref) : undefined;
-    const account: FakeAccount = known ? this.getAccount(credential, request.existing!) : {
-      ref: randomUUID(), profileRef: randomUUID(), platform: request.platform, kind: request.kind,
-      health: { health: "healthy", grants: grant[request.kind] }, calendars: structuredClone(defaultCalendars), events: [], files: [], exports: new Map(), drafts: new Map(),
-      ...request.existing,
+    const held = request.existing ?? request.join;
+    const known = held ? this.connected.get(held.ref) : undefined;
+    if (request.existing && known) this.getAccount(credential, request.existing);
+    const account: FakeAccount = known ?? {
+      ref: held?.ref ?? randomUUID(), profileRef: held?.profileRef ?? request.profileRef ?? randomUUID(), platform: request.platform, uses: new Map(),
+      calendars: structuredClone(defaultCalendars), events: [], files: [], exports: new Map(), drafts: new Map(),
     };
     const expiresAt = new Date(now.getTime() + 30 * 60_000);
-    this.attempts.set(request.attemptId, { account, expiresAt, access: request.access });
+    this.attempts.set(request.attemptId, { account, kind: request.kind, expiresAt, access: request.access });
     return { profileRef: account.profileRef, handoffRef: request.attemptId, expiresAt, url: null };
   }
 
@@ -89,17 +95,38 @@ export class FakeOfficeProvider implements OfficeProvider {
     const attempt = this.attempts.get(request.handoffRef);
     const account = attempt?.account;
     if (!attempt || !account || attempt.expiresAt <= this.now() || account.profileRef !== request.profileRef ||
-      account.platform !== request.platform || account.kind !== request.kind || (request.expectedRef && account.ref !== request.expectedRef)) return { state: "failed" };
-    account.health = { health: "healthy", grants: grant[account.kind] | (attempt.access === "write" ? calendarWriteGrant : 0) };
-    const firstConnection = !this.connected.has(account.ref);
+      account.platform !== request.platform || attempt.kind !== request.kind || (request.expectedRef && account.ref !== request.expectedRef)) return { state: "failed" };
+    const health: Health = { health: "healthy", grants: grant[attempt.kind] | (attempt.access === "write" ? calendarWriteGrant : 0) };
+    const firstUse = !this.connected.get(account.ref)?.uses.has(attempt.kind);
+    account.uses.set(attempt.kind, health);
     this.connected.set(account.ref, account);
-    if (account.kind === "mail" && !this.mailbox.has(account.ref)) this.mailbox.set(account.ref, new FakeMailProvider([account.ref]));
-    if (firstConnection && this.demo) this.seedDemo(credential, account);
-    return { state: "connected", accountRef: account.ref, health: structuredClone(account.health) };
+    if (attempt.kind === "mail" && !this.mailbox.has(account.ref)) this.mailbox.set(account.ref, new FakeMailProvider([account.ref], 100, this.now));
+    if (firstUse && this.demo) this.seedDemo(credential, { ref: account.ref, profileRef: account.profileRef, platform: account.platform, kind: attempt.kind });
+    return { state: "connected", accountRef: account.ref, health: structuredClone(health) };
+  }
+
+  /** An open handoff counts as consented: the account is at the provider, whether or not anyone came back to Harvest. */
+  async handoffAccount(credential: Credential, request: Parameters<OfficeProvider["handoffAccount"]>[1]): ReturnType<OfficeProvider["handoffAccount"]> {
+    this.store.authorize(credential);
+    const attempt = this.attempts.get(request.handoffRef);
+    if (!attempt) throw missing();
+    if (attempt.expiresAt <= this.now() || attempt.account.profileRef !== request.profileRef || attempt.account.platform !== request.platform) return { state: "none" };
+    const health: Health = { health: "healthy", grants: grant[attempt.kind] };
+    if (!attempt.account.uses.has(attempt.kind)) attempt.account.uses.set(attempt.kind, health);
+    this.connected.set(attempt.account.ref, attempt.account);
+    return { state: "connected", accountRef: attempt.account.ref };
+  }
+
+  /** How many accounts the provider holds (and would bill). */
+  accountCount() { return this.connected.size; }
+  /** Test hook: at the provider the person picks another account than the one asked for. */
+  chooseAnotherAccount(handoffRef: string) {
+    const attempt = this.attempts.get(handoffRef);
+    if (attempt) attempt.account = { ...attempt.account, ref: randomUUID(), uses: new Map(), files: [], events: [], exports: new Map(), drafts: new Map(), calendars: structuredClone(defaultCalendars) };
   }
 
   async health(credential: Credential, account: OfficeAccount) {
-    return structuredClone(this.getAccount(credential, account).health);
+    return structuredClone(this.getAccount(credential, account).uses.get(account.kind)!);
   }
 
   async disconnect(credential: Credential, account: OfficeAccount) {
@@ -115,7 +142,8 @@ export class FakeOfficeProvider implements OfficeProvider {
     if (!provider) throw missing();
     const { items } = await provider.listMessages(testCredential, { accountRef: account.ref, threadRef, limit: 100 });
     if (!items.length) throw missing();
-    return { ref: threadRef, subject: items[0].subject, messages: items.map(({ ref, subject, body, from, to }) => ({ ref, subject, body, from, to })) };
+    return { ref: threadRef, self: demoAddress, subject: items[0].subject, unread: items.some((m) => m.unread), starred: items.some((m) => m.starred),
+      messages: items.map(({ ref, subject, body, from, fromName, to, cc, date, html, attachments }) => ({ ref, subject, body, from, ...(fromName && { fromName }), to, ...(cc && { cc }), ...(date && { date }), ...(html && safeMailHtml(html)), ...(attachments?.length && { attachments }) })) };
   }
 
   async event(credential: Credential, account: OfficeAccount, eventRef: string, calendarRef?: string) {
@@ -148,15 +176,18 @@ export class FakeOfficeProvider implements OfficeProvider {
       if (version && result.version !== version) throw conflict();
       return result;
     };
-    const putDraft = (content: Omit<Draft, "ref" | "version">, ref: string = randomUUID()) => {
-      const result = { ...structuredClone(content), ref, version: randomUUID() };
-      stored.drafts.set(ref, result);
-      return available(structuredClone(result));
-    };
+    const putDraft = (content: Omit<Draft, "ref" | "version" | "threadRef">, ref?: string) => available(this.putDraft(credential, account, content, ref));
     switch (action) {
       case "threads": return available(await mailbox!.listThreads(testCredential, { ...input, accountRef: account.ref }));
       case "thread": return available(await this.thread(credential, account, input.threadRef));
-      case "folders": return available({ items: [{ ref: "inbox", name: "Inbox" }, { ref: "archive", name: "Archive" }] });
+      case "updateThread":
+        mailbox!.updateThread(testCredential, account.ref, input.threadRef, { unread: input.unread, starred: input.starred, folderRef: input.folderRef });
+        return available({ ref: input.threadRef });
+      case "folders": return available({
+        account: { name: "Grace Community Church", address: demoAddress },
+        items: [{ ref: "inbox", name: "Inbox", count: mailbox!.unreadCount(testCredential, account.ref, "inbox") }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive", count: mailbox!.unreadCount(testCredential, account.ref, "archive") }, { ref: "spam", name: "Spam", count: mailbox!.unreadCount(testCredential, account.ref, "spam") }, { ref: "trash", name: "Trash", count: mailbox!.unreadCount(testCredential, account.ref, "trash") }],
+        draftCount: stored.drafts.size,
+      });
       case "labels": return available({ items: [{ ref: "important", name: "Important" }] });
       case "drafts": return paged([...stored.drafts.values()].reverse(), input);
       case "draft": return available(structuredClone(getDraft(input.draftRef)));
@@ -234,16 +265,54 @@ export class FakeOfficeProvider implements OfficeProvider {
   }
 
 
+  private putDraft(credential: Credential, account: OfficeAccount, content: Omit<Draft, "ref" | "version" | "threadRef">, ref: string = randomUUID()): Draft {
+    const stored = this.getAccount(credential, account), mailbox = this.mailbox.get(account.ref);
+    const threadRef = content.messageRef && content.mode !== "forward" ? mailbox?.findMessage(testCredential, account.ref, content.messageRef).threadRef : undefined;
+    const result = { ...structuredClone(content), ref, version: randomUUID(), ...(threadRef && { threadRef }) };
+    stored.drafts.set(ref, result);
+    return structuredClone(result);
+  }
+
+  /** Scheduled messages that can still be taken back, with what was written, so taking one back gives the draft again. */
+  private readonly pending = new Map<string, Omit<SendContent, "sendAt">>();
+
+  /** Delivers into the demo mailbox only. Nothing leaves this process. */
   async simulateDelivery(credential: Credential, account: OfficeAccount, content: SendContent, idempotencyKey: string) {
     this.getAccount(credential, account);
     const mailbox = this.mailbox.get(account.ref);
     if (!mailbox) throw missing();
-    const input = { ...content, accountRef: account.ref, idempotencyKey };
-    if (!content.messageRef) return mailbox.send(testCredential, input);
-    const source = mailbox.findMessage(testCredential, account.ref, content.messageRef);
-    return mailbox.reply(testCredential, { ...input, messageRef: source.ref,
-      to: content.to.length ? content.to : [source.from], subject: content.subject || `Re: ${source.subject}`,
+    const { sendAt, ...written } = content;
+    const source = content.messageRef ? mailbox.findMessage(testCredential, account.ref, content.messageRef) : undefined;
+    const forward = content.mode === "forward", own = composed(content);
+    const files: MailAttachment[] = (content.attachments ?? []).map((item) => {
+      if ("data" in item) return { ref: randomUUID(), name: item.name, mimeType: item.mimeType, size: Math.floor(item.data.length * 3 / 4) - (item.data.endsWith("==") ? 2 : item.data.endsWith("=") ? 1 : 0) };
+      const kept = source?.attachments?.find((file) => file.ref === item.sourceRef);
+      if (!kept) throw new OfficeProviderError("INVALID_REQUEST");
+      return kept;
     });
+    const to = content.to.length ? content.to : source && !forward ? [source.from] : [];
+    const subject = content.subject || (source ? `${forward ? "Fwd" : "Re"}: ${source.subject}` : "");
+    if (!to.length || !subject) throw new OfficeProviderError("INVALID_REQUEST");
+    // The earlier message travels quoted underneath, as in any mail app.
+    const quote = source && { body: source.body.split("\n").map((line) => `> ${line}`).join("\n"), html: `<blockquote>${source.html ?? `<p>${escapeText(source.body)}</p>`}</blockquote>` };
+    const result = mailbox.deliver(testCredential, account.ref, {
+      from: demoAddress, fromName: "You", to, subject, body: quote ? `${own.body}\n\n${quote.body}` : own.body,
+      ...((own.html || source?.html) && { html: `${own.html ?? `<p>${escapeText(own.body)}</p>`}${quote?.html ?? ""}` }),
+      ...(content.cc?.length && { cc: content.cc }), ...(content.bcc?.length && { bcc: content.bcc }), ...(files.length && { attachments: files }),
+      ...(source && !forward && { threadRef: source.threadRef }),
+    }, idempotencyKey, sendAt ? new Date(sendAt) : undefined);
+    if (result.pending) this.pending.set(result.ref, structuredClone(written));
+    return result;
+  }
+
+  /** Undo send: the message is withdrawn and becomes a draft again. */
+  async cancelDelivery(credential: Credential, account: OfficeAccount, scheduledRef: string) {
+    this.getAccount(credential, account);
+    const written = this.pending.get(scheduledRef), mailbox = this.mailbox.get(account.ref);
+    if (!written || !mailbox) throw missing();
+    mailbox.withdraw(testCredential, account.ref, scheduledRef);
+    this.pending.delete(scheduledRef);
+    return { draftRef: this.putDraft(credential, account, written).ref };
   }
 
   /** Test and demo helper: the provider changes an event on its side, so its version moves. */
@@ -264,10 +333,7 @@ export class FakeOfficeProvider implements OfficeProvider {
   }
 
   private seedDemo(credential: Credential, account: OfficeAccount) {
-    if (account.kind === "mail") this.seed(credential, account, { messages: [{
-      ref: "sample-message", threadRef: "sample-thread", subject: "Planning tomorrow’s meeting",
-      body: "Could we review the agenda before the meeting?", from: "sender@example.test", to: ["recipient@example.test"], labelRefs: ["inbox"],
-    }] });
+    if (account.kind === "mail") this.seed(credential, account, { messages: demoMailbox(this.now()) });
     if (account.kind === "calendar") {
       const window = sampleEventWindow(this.now());
       this.seed(credential, account, { events: [{
@@ -290,6 +356,6 @@ export class FakeOfficeProvider implements OfficeProvider {
   }
 
   setHealth(credential: Credential, account: OfficeAccount, value: Health) {
-    this.getAccount(credential, account).health = structuredClone(value);
+    this.getAccount(credential, account).uses.set(account.kind, structuredClone(value));
   }
 }

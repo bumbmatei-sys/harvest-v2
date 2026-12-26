@@ -68,7 +68,7 @@ test("editor, public page, click counts, Message me and messages", async ({ page
 
   // Navigation: the entry sits in Public > Website for owners (shell modes on) and the editor opens with a draft.
   await page.goto(editor);
-  await expect(page.getByRole("heading", { name: "Link in bio", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your page", exact: true })).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Grace Community Church");
   await expect(page.locator("[data-bio-preview]")).toBeVisible();
 
@@ -97,13 +97,13 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.locator("[data-bio-preview] [data-bio-photo]")).toBeVisible();
   await page.getByRole("radio", { name: "Left" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "left");
-  await page.getByRole("radio", { name: "Centre" }).click();
+  await page.getByRole("radio", { name: "Center" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "center");
   await expect(page.locator("[data-bio-preview]")).toContainText("Sundays at 10:00");
   // Social and website icons: one style for the page.
   await page.getByRole("button", { name: "Add social icon" }).click();
   await page.getByLabel("Profile link (https)").fill("https://example.org/grace");
-  await page.getByRole("radio", { name: "Colour" }).click();
+  await page.getByRole("radio", { name: "Color" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-socials]")).toHaveAttribute("data-bio-icon-style", "color");
   await expect(page.locator("[data-bio-preview] [data-bio-socials] [data-colored]")).toHaveCount(1);
 
@@ -167,6 +167,14 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.getByTestId("bio-prefix")).toHaveText(/\/@$/);
   await expect(page.getByLabel("Address name")).toBeDisabled();
   await expect(page.getByText("Your address is permanent once published.")).toBeVisible();
+  // Beside the link: the share sheet, with a QR code to download.
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.locator("[data-bio-share-dialog] img, [data-bio-share-dialog] a[download]").first()).toBeVisible();
+  await expect.poll(() => page.locator("[data-bio-share-qr]").evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
+  await mkdir("audit-shots", { recursive: true });
+  await page.screenshot({ caret: "initial", path: "audit-shots/page-share-qr.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-bio-share-dialog]")).toHaveCount(0);
 
   // Public page: anonymous visitor, noindex-free published page, light and dark, three widths.
   // A unique visitor address: the per-visitor message limits must not be shared with other specs on the same server.
@@ -237,9 +245,11 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.locator("[data-bio-message]")).toContainText("Could someone call me about baptism?", { timeout: 90_000 });
   await expect(page.locator("[data-bio-message]")).toContainText("ana@example.test");
   await audit(page, "messages", "[data-bio-messages]");
-  await page.getByRole("button", { name: "Mark handled" }).click();
+  await page.getByRole("button", { name: /^More actions for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Mark handled" }).click();
   await expect(page.getByText("Handled", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: /^More actions for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("No messages yet")).toBeVisible();
 
@@ -260,6 +270,33 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(flat.locator("form[data-bio-message-form]")).toBeVisible();
   await audit(flat, "public-single", "[data-bio-page]");
   await single.close();
+
+  // Unlisted: the page still opens by its link, search engines are told to leave it out, and there is no sitemap that could carry it.
+  const origins = { headers: { origin } };
+  const tenantId = new URL(editor, origin).pathname.split("/")[2];
+  const setVisibility = async (visibility: "public" | "unlisted") => expect((await page.request.put(`/api/workspaces/${tenantId}/link-in-bio/visibility`, { ...origins, data: { visibility } })).ok()).toBe(true);
+  await setVisibility("unlisted");
+  const unlisted = await browser.newContext({ baseURL: origin });
+  const hidden = await unlisted.newPage();
+  expect((await hidden.goto(`/l/${handle}`))?.status()).toBe(200);
+  await expect(hidden.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  expect((await hidden.request.get("/sitemap.xml")).status()).toBe(404);
+  await unlisted.close();
+  await setVisibility("public");
+
+  // On a phone, Share is in the header menu of a published page and opens as a drawer from the bottom.
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(editor);
+  await page.locator("[data-bio-more]").click();
+  await page.screenshot({ caret: "initial", path: "audit-shots/page-published-390.png" });
+  await page.getByRole("menuitem", { name: "Share" }).click();
+  await expect(page.locator('[data-slot="phone-sheet"][data-bio-share-dialog]')).toBeVisible();
+  await expect.poll(() => page.locator("[data-bio-share-qr]").evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
+  await page.screenshot({ caret: "initial", path: "audit-shots/page-share-drawer-390.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-bio-share-dialog]")).toHaveCount(0);
+  await page.setViewportSize(desktop);
 
   // Unpublish: the public address is an honest 404 and the draft is kept.
   await page.goto(editor);

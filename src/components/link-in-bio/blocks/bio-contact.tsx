@@ -3,8 +3,9 @@
 import { useTranslations } from "next-intl";
 import { Mail, MessageCircle, Phone, type LucideIcon } from "lucide-react";
 import { telHref, whatsappHref } from "@/lib/link-in-bio";
+import { CardRow, CardRows, RowIcon } from "@/components/cards/rows";
 
-/** Contact: email, phone and WhatsApp as tappable cards (one per channel the owner filled in), each with a round icon, the channel name and the value. */
+/** Contact: email, phone and WhatsApp as rows of the page's card (one per channel the owner filled in). */
 export function BioContact({ email, phone, whatsapp, onOpen, inert }: { email: string; phone: string; whatsapp: string; onOpen?: (event: React.MouseEvent) => void; inert?: { tabIndex?: number } }) {
   const t = useTranslations("LinkInBio.public");
   const channels: { key: string; Icon: LucideIcon; label: string; value: string; href: string; external: boolean }[] = [
@@ -12,11 +13,8 @@ export function BioContact({ email, phone, whatsapp, onOpen, inert }: { email: s
     ...(phone ? [{ key: "phone", Icon: Phone, label: t("contactPhone"), value: phone, href: telHref(phone), external: false }] : []),
     ...(whatsapp ? [{ key: "whatsapp", Icon: MessageCircle, label: t("contactWhatsapp"), value: whatsapp, href: whatsappHref(whatsapp), external: true }] : []),
   ];
-  return <section aria-label={t("contactLabel")} className="grid gap-3 @md:grid-cols-3" data-bio-contact>
-    {channels.map(({ key, Icon, label, value, href, external }) => <a key={key} href={href} {...inert} onClick={onOpen} {...(external ? { target: "_blank", rel: "nofollow noopener noreferrer ugc" } : {})}
-      className="flex min-h-11 flex-row items-center gap-3 rounded-xl border bg-card p-4 text-card-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 @md:flex-col @md:text-center" data-bio-contact-channel={key}>
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10" aria-hidden="true"><Icon className="size-5 text-primary" /></span>
-      <span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className="block break-all text-sm text-muted-foreground">{value}</span></span>
-    </a>)}
+  return <section aria-label={t("contactLabel")} data-bio-contact>
+    <CardRows>{channels.map(({ key, Icon, label, value, href, external }) => <CardRow key={key} level={3} lead={<RowIcon icon={Icon} tone={key === "email" ? "blue" : "green"} />} title={label} line={value}
+      link={{ href, ...inert, onClick: onOpen, ...(external ? { target: "_blank", rel: "nofollow noopener noreferrer ugc" } : {}), ...{ "data-bio-contact-channel": key } }} />)}</CardRows>
   </section>;
 }

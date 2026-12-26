@@ -10,12 +10,12 @@ import { LandingEditor } from "@/components/connect-admin/landing-editor";
 import { communitiesEnabled } from "@/server/communities-mode";
 export const dynamic = "force-dynamic";
 export async function generateMetadata() { return { title: (await getTranslations("LandingEditor"))("title"), robots: { index: false, follow: false } }; }
-export default async function LandingEditorPage({ params }: { params: Promise<{ tenantId: string; campaignId: string; linkId: string }> }) {
+export default async function LandingEditorPage({ params, searchParams }: { params: Promise<{ tenantId: string; campaignId: string; linkId: string }>; searchParams: Promise<{ from?: string }> }) {
   const session = await pageSession(), { tenantId, campaignId, linkId } = await params;
   if (![tenantId, campaignId, linkId].every(id => uuidInput.safeParse(id).success)) notFound();
   const initial = await getLanding(getDb(), session.user.id, tenantId, campaignId, linkId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!initial) notFound();
   const manifest = await landingPreviewForm(getDb(), session.user.id, tenantId, campaignId, linkId);
-  return <LandingEditor initial={initial} manifest={manifest} communityPicker={communitiesEnabled()} backHref={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`}
+  return <LandingEditor initial={initial} manifest={manifest} communityPicker={communitiesEnabled()} backHref={(await searchParams).from === "link" ? `/workspaces/${tenantId}/connect/links/${linkId}` : `/workspaces/${tenantId}/campaigns/${campaignId}/connect`}
     endpoint={`/api/workspaces/${tenantId}/campaigns/${campaignId}/connect/links/${linkId}/landing`} />;
 }

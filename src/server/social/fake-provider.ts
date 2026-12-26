@@ -19,6 +19,8 @@ export type FakeOptions = {
   validSecret?: string;
   /** Accept any credential and any account. Used only by the test-mode worker script, never by the contract suite. */
   permissive?: boolean;
+  /** A blog sign-in comes straight back and counts as completed, with one blog. Only the non-production screens use this. */
+  blogSignIn?: boolean;
   accounts?: SocialAccount[];
   conversations?: Conversation[];
   messages?: Message[];
@@ -54,18 +56,22 @@ export class FakeProvider implements SocialProvider, SocialSender {
   private readonly blogKeys = new Map<string, string>();
 
   blogConnectProfiles = new Map<string, SocialAccount>();
-  async startBlogConnect(cred: SocialCredential, request: { attemptId: string; platform: ExternalBlogPlatform }) {
+  async startBlogConnect(cred: SocialCredential, request: { attemptId: string; platform: ExternalBlogPlatform; callback?: string }) {
     this.enter("startBlogConnect", cred, request.attemptId);
-    return { profileRef: request.attemptId, url: `https://sign-in.example.invalid/${request.attemptId}` };
+    return { profileRef: request.attemptId, url: this.options.blogSignIn && request.callback ? request.callback : `https://sign-in.example.invalid/${request.attemptId}` };
   }
   async findBlogConnection(cred: SocialCredential, profileRef: string, platform: ExternalBlogPlatform) {
     this.enter("findBlogConnection", cred);
     const account = this.blogConnectProfiles.get(profileRef);
+    if (!account && this.options.blogSignIn) return { accountRef: `test-blog-${platform}-${profileRef}`, platform, displayName: `Test ${platform}` };
     return account?.platform === platform ? account : null;
   }
 
   async listBlogs(_cred: SocialCredential, accountRef: string) {
     this.enter("listBlogs", _cred);
+    // Answered from the reference alone: the screens may be served by more than one process.
+    const platform = this.options.blogSignIn ? /^test-blog-([a-z]+)-/.exec(accountRef)?.[1] : undefined;
+    if (platform && !this.blogs.has(accountRef)) return [{ id: `${accountRef}-blog`, title: `Test ${platform} blog` }];
     return structuredClone(this.blogs.get(accountRef) ?? []);
   }
   private blogKey(target: ExternalBlogTarget, id: string) {
@@ -142,6 +148,9 @@ export class FakeProvider implements SocialProvider, SocialSender {
     if (!this.accounts.some((a) => a.accountRef === accountRef)) throw new SocialProviderError("NOT_FOUND");
     return this.health.get(accountRef) ?? { accountRef, health: "healthy", code: null };
   }
+  /** The removals asked for. The account stays listed, as at a real provider where the person can sign in with it again. */
+  readonly removed: string[] = [];
+  async removeAccount(cred: SocialCredential, accountRef: string) { this.enter("removeAccount", cred); this.removed.push(accountRef); }
   async publishPost(cred: SocialCredential, request: PublishRequest): Promise<PublishResult> {
     this.enter("publishPost", cred, request.idempotencyKey);
     const existing = this.byKey.get(request.idempotencyKey);

@@ -25,7 +25,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
  * Channel information: name and description, the member's own notification choice, who is in the channel, pinned messages,
  * links from the loaded history, and placeholders for photos and files (attachments wait for the malware scanner).
  */
-export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, members, pins, messages, setting, onMute, onJump, onEdit, onArchive, onDelete, onProfile }: {
+export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, members, memberCount, pins, messages, setting, onMute, onJump, onEdit, onArchive, onDelete, onProfile }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Where focus goes when the panel closes: the channel name that opened it. */
@@ -33,6 +33,7 @@ export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, me
   channel: ChatChannel;
   slug: string;
   members: DirectoryMember[];
+  memberCount: number;
   pins: ChatMessage[];
   messages: ChatMessage[];
   /** Full settings, present only for roles that manage channels (the invite list is not readable by others). */
@@ -62,7 +63,7 @@ export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, me
         {channel.emoji ? <UserAvatar name={channel.name} emoji={channel.emoji} className="mb-4 size-24 text-3xl" />
           : <span className="mb-4 flex size-24 items-center justify-center rounded-full bg-muted text-muted-foreground">{channel.accessMode === "all" ? <Hash className="size-10" aria-hidden="true" /> : <Lock className="size-10" aria-hidden="true" />}</span>}
         <p className="min-w-0 text-lg font-semibold break-words">{channel.name}</p>
-        {channel.accessMode === "all" && <p className="mt-0.5 text-sm text-muted-foreground">{t("memberCount", { count: members.length })}</p>}
+        {channel.accessMode === "all" && <p className="mt-0.5 text-sm text-muted-foreground">{t("memberCount", { count: memberCount })}</p>}
         {channel.description ? <SheetDescription className="mt-2">{channel.description}</SheetDescription> : <SheetDescription className="sr-only">{channel.name}</SheetDescription>}
         {onEdit && <Button variant="secondary" className="mt-4 min-h-11" onClick={onEdit}>{t("editChannel")}</Button>}
         {(onArchive || onDelete) && <div className="mt-2 flex flex-wrap justify-center gap-2 lg:hidden">
@@ -80,7 +81,7 @@ export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, me
       <Section title={t("membersHeading")}>
         {list === null
           ? channel.accessMode === "all"
-            ? <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm">{t("everyoneCount", { count: members.length })}</p>
+            ? <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm">{t("everyoneCount", { count: memberCount })}</p>
               <Button asChild variant="outline" className="min-h-11"><Link href={`/communities/${slug}/members`} prefetch={false}>{t("viewMembers")}</Link></Button></div>
             : <p className="text-sm text-muted-foreground">{t("invitedOnly")}</p>
           : <>
@@ -111,8 +112,6 @@ export function ChannelInfo({ open, onOpenChange, returnFocus, channel, slug, me
           : <p className="text-sm text-muted-foreground">{t("noLinks")}</p>}
         <p className="text-xs text-muted-foreground">{t("linksLoadedOnly")}</p>
       </Section>
-      <Section title={t("sharedMedia")}><p className="text-sm text-muted-foreground">{t("filesSoon")}</p></Section>
-      <Section title={t("documents")}><p className="text-sm text-muted-foreground">{t("filesSoon")}</p></Section>
     </SheetContent>
   </Sheet>;
 }

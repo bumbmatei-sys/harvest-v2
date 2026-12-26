@@ -65,7 +65,7 @@ export function StartMinistryWizard({ goalPaths }: { goalPaths: GoalPathsByType 
     if (!validName()) { if (step !== "name") go(1); return; }
     setBusy(true); setFailure("");
     try {
-      const response = await fetch("/api/workspaces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), audience, timeZone: browserTimeZone() }) });
+      const response = await fetch("/api/workspaces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), audience, timeZone: browserTimeZone(), goal: null }) });
       if (response.status === 401) { router.replace("/sign-in"); return; }
       if (!response.ok) { setFailure(requestError((await response.json().catch(() => ({}))).error)); setBusy(false); return; }
       // The page for the chosen goal opens (Home when skipped); the ministry shell then remembers the ministry as the one last opened.

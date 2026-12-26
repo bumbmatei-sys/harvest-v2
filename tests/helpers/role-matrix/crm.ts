@@ -105,6 +105,12 @@ export const crmCases = areaCases<Records>("", [
       return { ...params(fixture, records), params: { contactId: row.id }, body: { version: row.version, name: "Synthetic contact edit" } };
     },
   },
+  // The person's projects need both people and Projects, so no single grant passes.
+  {
+    path: "/linked-projects/[kind]/[targetId]", method: "GET", ...personRead, grants: ["crm"],
+    foreign: (records) => ({ foreign: { kind: "person", targetId: records.other.contact.id }, missing: { kind: "person", targetId: randomUUID() } }),
+    prepare: (_, records) => ({ params: { kind: "person", targetId: records.own.contact.id }, excluded: [foreign, records.other.contact.id] }),
+  },
   { path: contactPath + "/activity", method: "GET", ...personRead, prepare: params, verify: showsActivity("contact.create") },
   { path: contactPath + "/timeline", method: "GET", ...personRead, prepare: params, foreign: foreignContact, verify: showsActivity("contact.create") },
   {
@@ -126,6 +132,10 @@ export const crmCases = areaCases<Records>("", [
   {
     path: contactPath + "/consents", method: "POST", scenario: "record withdrawal", ...write, status: 201,
     tables: [contactConsents, outboxEvents], prepare: (fixture, records) => ({ ...params(fixture, records), body: { ...consent, status: "withdrawn" } }),
+  },
+  {
+    path: "/contacts/kinds", method: "POST", ...write, tables: [contacts],
+    prepare: async (fixture, records) => ({ ...params(fixture, records), body: { ids: [(await newContact(fixture)).id], add: ["donor"] } }),
   },
   {
     path: contactPath + "/fields", method: "PATCH", ...write, tables: [contacts, crmFieldValues],

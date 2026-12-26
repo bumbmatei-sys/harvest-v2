@@ -2,7 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Archive, AtSign, CheckCheck, ChevronDown, CircleDot, Inbox, MailOpen, MessageCircle, MessagesSquare, Star, Tag, UserCheck } from "lucide-react";
+import { Archive, AtSign, CheckCheck, ChevronDown, CircleDot, Inbox, MailOpen, MessageCircle, MessagesSquare, Star, Tag, UserCheck, UserX } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,10 @@ const folders: { id: InboxFolder; icon: typeof Inbox }[] = [
   { id: "all", icon: Inbox }, { id: "unread", icon: MailOpen }, { id: "assigned", icon: UserCheck }, { id: "open", icon: Archive }, { id: "done", icon: CheckCheck }, { id: "starred", icon: Star },
 ];
 
-/** On phones these folders are the list's status chips, so the sheet lists only the others. */
-const phoneChipFolders: readonly InboxFolder[] = ["all", "unread", "unassigned", "done"];
+/** On phones only these folders are the list's chips (the rest are networks), so the sheet lists the others, Unassigned and Resolved among them. */
+const phoneChipFolders: readonly InboxFolder[] = ["all", "unread"];
+/** Unassigned was a phone chip before the chips became networks; the phone sheet keeps it as a folder so the filter is not lost. */
+const phoneOnlyFolders: { id: InboxFolder; icon: typeof Inbox }[] = [{ id: "unassigned", icon: UserX }];
 
 const kindIcons = { all: Inbox, dm: MessageCircle, comment: MessagesSquare, mention: AtSign, story: CircleDot } as const;
 
@@ -48,7 +50,7 @@ export function InboxFilters({ tenantId, view, filters, onFilters, onRetry, kind
           {data.platforms.flatMap((group) => group.accounts).map((account) => { const problem = accountProblem(account), on = filters.account === account.id; return <li key={account.id}>
             <button type="button" className={cn(item, on && "bg-accent font-medium")} aria-current={on ? "true" : undefined}
               onClick={() => onFilters({ ...filters, platform: undefined, account: account.id })} data-testid={`channel-${account.id}`} data-platform={account.platform}>
-              <PlatformLogo platform={account.platform} colored className="size-5 shrink-0" /><span className="min-w-0 flex-1 truncate">{account.displayName ?? platformLabels[account.platform]}</span>
+              <PlatformLogo colored platform={account.platform} className="size-5 shrink-0" /><span className="min-w-0 flex-1 truncate">{account.displayName ?? platformLabels[account.platform]}</span>
               {problem && <StatusBadge tone="danger" label={t(`accounts.problem.${problem}`)} />}</button></li>; })}
         </ul>}
     </section>}
@@ -64,7 +66,7 @@ export function InboxFilters({ tenantId, view, filters, onFilters, onRetry, kind
     </section>}
     <section aria-labelledby="folders-heading">
       <h3 id="folders-heading" className="mb-1 px-2.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("folders.label")}</h3>
-      <ul className="space-y-0.5">{(kinds ? folders.filter(({ id }) => !phoneChipFolders.includes(id)) : folders).map(({ id, icon: Icon }) => <li key={id}>
+      <ul className="space-y-0.5">{(kinds ? [...folders.filter(({ id }) => !phoneChipFolders.includes(id)), ...phoneOnlyFolders] : folders).map(({ id, icon: Icon }) => <li key={id}>
         <button type="button" className={cn(item, filters.folder === id && "bg-accent font-medium")} aria-current={filters.folder === id ? "true" : undefined} onClick={() => onFilters({ ...filters, folder: id })} data-testid={`folder-${id}`}>
           <Icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{t(`folders.${id}`)}</span>
           {data ? <span className="text-xs tabular-nums text-muted-foreground" data-testid={`count-${id}`}>{data.folders[id]}</span> : view.status === "loading" ? <Skeleton className="h-4 w-5" /> : null}</button></li>)}</ul>
@@ -80,7 +82,7 @@ export function InboxFilters({ tenantId, view, filters, onFilters, onRetry, kind
             <div className="flex items-center gap-0.5">
               <button type="button" className={cn(item, "flex-1", filters.platform === group.platform && !filters.account && "bg-accent font-medium")} aria-current={filters.platform === group.platform && !filters.account ? "true" : undefined}
                 onClick={() => onFilters({ ...filters, platform: filters.platform === group.platform && !filters.account ? undefined : group.platform, account: undefined })} data-testid={`platform-${group.platform}`}>
-                <PlatformLogo platform={group.platform} colored className="size-5 shrink-0" /><span className="min-w-0 flex-1 truncate">{platformLabels[group.platform]}</span>
+                <PlatformLogo colored platform={group.platform} className="size-5 shrink-0" /><span className="min-w-0 flex-1 truncate">{platformLabels[group.platform]}</span>
                 <span className="text-xs tabular-nums text-muted-foreground">{group.counts.all}</span></button>
               {group.accounts.length > 0 && <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:size-9" aria-expanded={open} aria-controls={listId}
                 aria-label={t("accounts.toggle", { platform: platformLabels[group.platform] })} onClick={() => toggle(group.platform)} data-testid={`toggle-${group.platform}`}><ChevronDown className={cn("size-4 transition-transform", !open && "-rotate-90")} aria-hidden="true" /></button>}

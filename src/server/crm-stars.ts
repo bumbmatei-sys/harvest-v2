@@ -44,6 +44,16 @@ export function starredCondition(tenantId: string, value: string) {
 }
 
 /**
+ * The People filter `followUp is true/false`: people with an open follow-up case (requested, awaiting assignment, assigned or attempted). The cases' own row policy
+ * decides which the caller sees: owners and admins every open case, a member only the ones assigned to them; anyone else sees none, so the filter matches nobody.
+ */
+export function followUpCondition(tenantId: string, value: string) {
+  const open = sql`exists (select 1 from public.followup_cases f where f.tenant_id = ${tenantId} and f.contact_id = contacts.id
+    and f.state in ('requested', 'awaiting_assignment', 'assigned', 'attempted'))`;
+  return value === "false" ? sql`not ${open}` : open;
+}
+
+/**
  * The ministry's person tags: Harvest has no built-in tags, so a "tag" is an option of a person select or multi-select field the ministry
  * defined (for instance a Relationship field with Partner, Volunteer and Leader). Returns the most used options, most used first, ties by the
  * field's position and then the option's order, each with the filter that lists the people carrying it.

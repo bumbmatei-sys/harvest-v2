@@ -42,7 +42,7 @@ export function InboxSettings({ tenantId, api, accounts, loading, failed, onRetr
 
   if (loading) return <div className="space-y-3" aria-busy="true" role="status" aria-label={t("loading")}><Skeleton className="h-10 w-64" /><Skeleton className="h-64 w-full" /></div>;
   if (failed) return <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("failed")}<Button type="button" variant="outline" size="responsive" onClick={onRetry}><RotateCw aria-hidden="true" />{t("retry")}</Button></AlertDescription></Alert>;
-  if (!current) return <EmptyState icon={ShieldAlert} title={t("noAccountsTitle")} solid action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("connect")}</Link></Button>} />;
+  if (!current) return <EmptyState illustration="emptyConnect" icon={ShieldAlert} title={t("noAccountsTitle")} solid action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("connect")}</Link></Button>} />;
 
   const byDay = hoursByDay(slots), problem = slotsProblem(slots);
   const dayName = (day: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, day)));
@@ -64,7 +64,7 @@ export function InboxSettings({ tenantId, api, accounts, loading, failed, onRetr
         <label className="grid gap-1.5 text-sm font-medium"><span>{t("account")}</span>
           <NativeSelect value={current.id} className="min-h-11 lg:min-h-9" onChange={(event) => choose(event.target.value)}>
             {accounts.map((account) => <NativeSelectOption key={account.id} value={account.id}>{t("accountOption", { platform: platformLabels[account.platform], name: account.displayName ?? platformLabels[account.platform] })}</NativeSelectOption>)}</NativeSelect></label>
-        <span className="flex h-11 items-center gap-2 text-sm text-muted-foreground lg:h-9"><PlatformLogo platform={current.platform} colored className="size-5" />{platformLabels[current.platform]}</span>
+        <span className="flex h-11 items-center gap-2 text-sm text-muted-foreground lg:h-9"><PlatformLogo colored platform={current.platform} className="size-5" />{platformLabels[current.platform]}</span>
       </div>
       {load.status === "loading" && <div className="space-y-3" aria-busy="true" role="status" aria-label={t("loading")}>{weekdays.map((day) => <Skeleton key={day} className="h-11 w-full" />)}</div>}
       {load.status === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("failed")}<Button type="button" variant="outline" size="responsive" onClick={() => { setLoad({ status: "loading" }); void read(current.id); }}>{t("retry")}</Button></AlertDescription></Alert>}

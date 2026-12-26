@@ -1,3 +1,4 @@
+import { openDockApp } from "./helpers/unified-nav";
 import { mkdir } from "node:fs/promises";
 import { expect as playwrightExpect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -95,26 +96,35 @@ test("mode switcher: tabs, choosing a mode does not navigate, owning mode, persi
   await nav(page).getByRole("link", { name: "Communities", exact: true }).click();
   await expect(page).toHaveURL(/\/communities$/);
   await expect(tab(page, "Public")).toHaveAttribute("aria-selected", "true");
-  await page.goto(`/workspaces/${id}/settings`);
+  // CRM fields is an Operations page with no sidebar row of its own (the Settings pop-up links to it); its breadcrumb still names it.
+  await page.goto(`/workspaces/${id}/crm/settings/fields`);
   await expect(tab(page, "Operations")).toHaveAttribute("aria-selected", "true");
-  // Ministry settings is no sidebar row any more (the Settings pop-up links to it); its breadcrumb still names the page.
-  await expect(nav(page).getByRole("link", { name: "Ministry settings", exact: true })).toHaveCount(0);
+  await expect(nav(page).getByRole("link", { name: "CRM fields", exact: true })).toHaveCount(0);
   // On such a page the switcher only previews the other sidebar: the page stays and the owning mode returns on the next navigation.
   await tab(page, "Public").click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/crm\/settings\/fields$/);
   await expect(nav(page).getByRole("link", { name: "Communities", exact: true })).toBeVisible();
-  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText("Ministry settings", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText("CRM fields", { exact: true })).toBeVisible();
   // Back to the page the preview was made on does not bring the preview back.
   await nav(page).getByRole("link", { name: "Communities", exact: true }).click();
   await expect(page).toHaveURL(/\/communities$/);
   await page.goBack();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/crm\/settings\/fields$/);
   await expect(tab(page, "Operations")).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText("Ministry settings", { exact: true })).toBeVisible();
-  await page.goto(`/workspaces/${id}/appearance`);
-  await expect(tab(page, "Operations")).toHaveAttribute("aria-selected", "true");
-  await page.goto(`/workspaces/${id}/crm/settings/fields`);
-  await expect(tab(page, "Operations")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[data-shell-header]").getByRole("navigation", { name: "breadcrumb" }).getByText("CRM fields", { exact: true })).toBeVisible();
+  // The old settings and appearance addresses open the Settings pop-up for an owner; closed, the switcher works as before.
+  for (const [address, section] of [["settings", "ministry"], ["appearance", "appearance"]]) {
+    await page.goto(`/workspaces/${id}/${address}`);
+    const popup = page.getByRole("dialog", { name: "Settings", exact: true });
+    await expect(popup).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/home\\?settings=${section}$`));
+    await page.keyboard.press("Escape");
+    await expect(popup).toHaveCount(0);
+    await expect(tab(page, "Operations")).toHaveAttribute("aria-selected", "true");
+    await tab(page, "Public").click();
+    await expect(tab(page, "Public")).toHaveAttribute("aria-selected", "true");
+    await tab(page, "Operations").click();
+  }
 
   // Every ministry page today owns its path, so the remembered choice (read for neutral pages only) has no visible effect yet; it is stored for the ministry home.
   await page.goto(`/workspaces/${id}/crm/people`);
@@ -226,8 +236,7 @@ test("five widths, light and dark: axe, no overflow, 44px targets below 1024px, 
       }
       await axe(page);
       if (width === 360) await page.screenshot({ path: `${evidence}/phone-360-menu-people-${mode}.png` });
-      await tabs.getByRole("link", { name: "Store", exact: true }).click();
-      await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Communities", exact: true }).click();
+      await openDockApp(page, "Communities");
       await expect(page).toHaveURL(/\/communities$/);
       await axe(page);
       if (width === 360) await page.screenshot({ path: `${evidence}/phone-360-menu-store-${mode}.png` });

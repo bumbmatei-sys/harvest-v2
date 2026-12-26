@@ -6,7 +6,7 @@ import { can } from "../../src/lib/permissions";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
 const root = `/workspaces/${tenantId}`;
-const features: NavFeature[] = ["communities", "catalog", "events", "social", "office", "newsletter", "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising"];
+const features: NavFeature[] = ["communities", "catalog", "events", "social", "ads", "office", "newsletter", "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising"];
 const phone = (role: string | undefined, pathname = `${root}/crm/people`, on: readonly NavFeature[] = features) => resolvePhoneNavigation({ tenantId, role, pathname, features: on });
 const ids = (role: string | undefined, on?: readonly NavFeature[]) => phone(role, undefined, on).tabs.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.id))).sort();
 
@@ -46,6 +46,9 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(social.section?.items.find((item) => item.active)?.id).toBe("socialPublish");
     expect(social.dock).toBe(true);
     expect(phone("owner", `${root}/social/planner`).section?.items.find((item) => item.active)?.id).toBe("planner");
+    // Ads are hidden until after launch: the switches a ministry screen gets carry no "ads", and nothing of it is left.
+    const hidden = phone("owner", `${root}/social/publish`, features.filter((feature) => feature !== "ads"));
+    expect(hidden.section?.items.map((item) => item.id)).not.toContain("ads");
   });
   it("puts every section's Dashboard pill first (founder, 11 Dec 2026)", () => {
     for (const tab of phone("owner").tabs) for (const section of tab.sections) {
@@ -85,7 +88,9 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(nav.tab?.sections.find((section) => section.id === "crm")?.href).toBe(`${root}/crm/people`);
   });
   it("keeps Campaigns as the phone Ministry section's landing page, with the Ministry page last", () => {
-    const ministry = phone("owner", `${root}/campaigns`).tab?.sections.find((section) => section.id === "ministry");
+    // The Ministry page is there only where "Your page" is off; where it is on, it has taken that entry's place.
+    expect(phone("owner", `${root}/campaigns`).tab?.sections.find((section) => section.id === "ministry")?.items.some((item) => item.id === "churchProfile")).toBe(false);
+    const ministry = phone("owner", `${root}/campaigns`, features.filter((feature) => feature !== "linkInBio")).tab?.sections.find((section) => section.id === "ministry");
     expect(ministry?.href).toBe(`${root}/campaigns`);
     expect(ministry?.items.at(-1)?.id).toBe("churchProfile");
   });

@@ -4,7 +4,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
-import { phonePageEntry, tapAdd, unifiedNavOn } from "./helpers/unified-nav";
+import { tapAdd, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M7b part 2 (founder approval of 10 Dec 2026, phone batch 2 area 5, no new kit items): the Newsletter dashboard, campaigns and
 // automations, Link in bio and Articles on phones, from the founder's harvest-mobile prototype (publish.js dashboard('Newsletter'), newsletterMain,
@@ -40,6 +40,9 @@ async function checkPhone(page: Page, name: string, ready: () => Promise<void>, 
 async function shot(page: Page, name: string) { await settleForAxe(page); await page.screenshot({ path: `${dir}/m7b-${name}.png`, animations: "disabled" }); }
 const ministry = async (page: Page) => (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
 
+// The unified menu keeps the state behind ••• (a chip while it is on); the earlier menu has it as chips.
+const filterWith = async (page: Page, name: string) => { if (!unifiedNavOn) return page.getByRole("button", { name, exact: true }).click(); await page.locator("[data-phone-more]:visible").click(); await page.getByRole("button", { name: `Filter: ${name}` }).click(); };
+
 test("phone Newsletter: dashboard, campaigns and automations follow the prototype; desktop unchanged", async ({ page }) => {
   test.setTimeout(1_200_000);
   await mkdir(dir, { recursive: true });
@@ -61,9 +64,6 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(unifiedNavOn ? `${root}/newsletter/analytics` : `${root}/newsletter/campaigns`);
   // The Newsletter Dashboard is a page of Publish's Analytics section with the unified menu, the Newsletter section's first pill before.
-  const dashboardPill = await phonePageEntry(page, unifiedNavOn ? "Newsletter dashboard" : undefined);
-  await expect(dashboardPill).toHaveText(unifiedNavOn ? "Newsletter dashboard" : "Dashboard");
-  await expect(dashboardPill).toHaveAttribute("href", `${root}/newsletter/dashboard`);
   await page.goto(`${root}/newsletter/dashboard`);
   const dashboard = page.getByTestId("phone-newsletter-dashboard");
   const dashboardReady = async () => { await expect(dashboard).toBeVisible(); await expect(dashboard.getByTestId("stat-card")).toHaveCount(2); };
@@ -78,13 +78,15 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   const rows = page.locator("[data-campaign-row]");
   const campaignsReady = async () => { await expect(rows).toHaveCount(2); };
   await campaignsReady();
-  await expect(page.locator("[data-phone-count]")).toHaveText("2 campaigns");
+  await expect(page.locator("[data-phone-count]")).toHaveText("2 newsletters");
   await expect(page.locator("#nl-templates")).toBeHidden();
   await checkPhone(page, "newsletter-campaigns", campaignsReady);
-  await page.getByRole("button", { name: "Sent", exact: true }).click();
+  await filterWith(page, "Sent");
   await expect(rows).toHaveCount(0);
-  await page.getByRole("button", { name: "Draft", exact: true }).click();
+  if (unifiedNavOn) await page.getByTestId("tool-filter").click();
+  await filterWith(page, "Draft");
   await expect(rows).toHaveCount(2);
+  if (unifiedNavOn) await page.getByTestId("tool-filter").click();
   await page.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-campaigns-more]").click();
   await expect(page.getByRole(unifiedNavOn ? "button" : "menuitemradio", { name: /status/i })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -98,7 +100,9 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   // ---- Campaign editor: no breadcrumb on the phone (shell back arrow and title pill) ----------------------------------------------------------
   await rows.first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
-  await expect(page.locator("[data-phone-back]")).toBeVisible();
+  // The editor is the builder screen: its own header with Back, and the shell's header and dock are away.
+  await expect(page.locator("[data-builder-screen] header").getByRole("link", { name: "Back" })).toBeVisible();
+  await expect(page.locator("[data-shell-header]")).toBeHidden();
   await expect(page.locator("main nav[aria-label=breadcrumb]:visible")).toHaveCount(0);
   await shot(page, "newsletter-editor-390-light");
 
@@ -123,8 +127,9 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${root}/newsletter/campaigns`);
   await expect(page.locator("#nl-templates")).toBeVisible();
-  await expect(page.getByRole("table")).toBeVisible();
-  await expect(rows.first()).toBeHidden();
+  // The computer list is one card of rows (drawn, missing screens "news"); the phone's own rows stay out of sight.
+  await expect(page.locator("[data-newsletter-rows]")).toBeVisible();
+  await expect(page.locator("[data-newsletter-phone-rows]")).toBeHidden();
   await shot(page, "newsletter-campaigns-1440-light");
   await page.goto(`${root}/newsletter/dashboard`);
   await expect(page.getByTestId("phone-newsletter-dashboard")).toHaveCount(0);
@@ -145,36 +150,38 @@ test("phone Link in bio and Articles follow the prototype; desktop unchanged", a
   await signIn(page);
   const tenant = await ministry(page), root = `/workspaces/${tenant}`;
 
-  // ---- Link in bio: the summary card, Edit opens the four steps (no breadcrumb), Done returns, Preview in the drawer -------------------------
+  // ---- Link in bio: the one-screen builder (no breadcrumb, no bottom bar), Preview in the drawer, Back returns to it -------------------------
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/link-in-bio`);
-  const summary = page.locator("[data-bio-summary]");
-  const bioReady = async () => { await expect(summary).toBeVisible(); };
+  const builder = page.locator("[data-builder-screen]");
+  const bioReady = async () => { await expect(builder).toBeVisible(); };
   await bioReady();
-  await expect(summary).toContainText("Grace Community Church");
+  await expect(builder).toContainText("Grace Community Church");
+  await expect(page.locator("main nav[aria-label=breadcrumb]:visible")).toHaveCount(0);
+  await expect(page.locator("[data-phone-dock]")).toBeHidden();
+  await checkPhone(page, "bio-builder", bioReady);
   // Page views and link clicks from the owner view (aggregate, last 30 days).
-  await expect(summary.getByTestId("stat-card")).toHaveCount(2);
-  await expect(summary.getByTestId("stat-card").first()).toHaveAttribute("data-metric", "Page views");
-  await checkPhone(page, "bio-summary", bioReady);
-  await page.locator("[data-bio-preview-open]").click();
+  await builder.locator('[data-builder-section="numbers"]').click();
+  const numbers = page.locator('[data-builder-panel="numbers"]');
+  await expect(numbers.getByTestId("stat-card")).toHaveCount(2);
+  await expect(numbers.getByTestId("stat-card").first()).toHaveAttribute("data-metric", "Page views");
+  await page.keyboard.press("Escape");
+  await expect(numbers).toHaveCount(0);
   const previewDrawer = page.locator("[data-bio-preview-drawer]");
+  await page.locator("[data-bio-preview-open]").click();
   await expect(previewDrawer).toBeVisible();
   // Truly full screen: the public page edge to edge, no phone frame, under a 44px back arrow.
   await expect(previewDrawer.locator("[data-bio-preview]")).toHaveCount(0);
   expect((await previewDrawer.locator("[data-bio-preview-page]").boundingBox())!.width).toBeGreaterThanOrEqual(389);
   expect((await previewDrawer.getByRole("button", { name: "Back" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await shot(page, "bio-preview-390-light");
-  await page.keyboard.press("Escape");
-  await page.locator("[data-bio-edit]").click();
-  await expect(summary).toHaveCount(0);
-  await expect(page.locator("main nav[aria-label=breadcrumb]:visible")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Messages" })).toHaveCount(0);
-  await checkPhone(page, "bio-editor", async () => { await expect(page.locator("[data-bio-done]")).toBeVisible(); }, { widths: [390] });
+  // The arrow returns to the builder. (The device's own Back closes drawers only with the app-wide change in #866.)
+  await previewDrawer.getByRole("button", { name: "Back" }).click();
+  await expect(previewDrawer).toHaveCount(0);
+  await bioReady();
   await page.locator("[data-bio-more]").click();
   await expect(page.getByRole("menuitem", { name: /Messages/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator("[data-bio-done]").click();
-  await expect(summary).toBeVisible();
 
   // ---- Articles: search with More and +, the All / Published / Draft / Scheduled chips, count, rows ---------------------------------------------
   for (let n = 0; n < 2; n++) expect((await post(page, `/api${root}/blog/posts`, {})).ok()).toBe(true);
@@ -184,9 +191,10 @@ test("phone Link in bio and Articles follow the prototype; desktop unchanged", a
   await blogReady();
   await expect(page.locator("[data-phone-count]")).toHaveText("2 articles");
   await checkPhone(page, "articles", blogReady);
-  await page.getByRole("button", { name: "Published", exact: true }).click();
+  await filterWith(page, "Published");
   await expect(articles).toHaveCount(0);
-  await page.getByRole("button", { name: "All", exact: true }).click();
+  if (unifiedNavOn) await page.getByTestId("tool-filter").click();
+  else await page.getByRole("button", { name: "All", exact: true }).click();
   if (unifiedNavOn) { await page.locator("[data-phone-more]:visible").click(); await page.getByRole("button", { name: "Blog settings" }).click(); }
   else { await page.locator("[data-blog-more]").click(); await page.getByRole("menuitem", { name: "Blog settings" }).click(); }
   const settings = page.getByRole("dialog");
@@ -207,7 +215,7 @@ test("phone Link in bio and Articles follow the prototype; desktop unchanged", a
   await expect(page.getByRole("button", { name: "Blog settings" })).toBeVisible();
   await shot(page, "articles-1440-light");
   await page.goto(`${root}/link-in-bio`);
-  await expect(page.locator("[data-bio-summary]")).toHaveCount(0);
+  await expect(page.locator("[data-builder-screen]")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Messages" })).toBeVisible();
   await shot(page, "bio-1440-light");
   expect(errors).toEqual([]);

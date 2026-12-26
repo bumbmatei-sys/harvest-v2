@@ -339,15 +339,15 @@ describe("export", () => {
     }
     const member = await exportRecords(fixture.db, "member-a", tenant, "person");
     const memberLines = parseCsvRecords(member.body.replace(/^﻿/, "")) as string[][];
-    expect(memberLines[0]).toEqual(["Name", "Email", "Phone", "Social handle", "Organization", "Job title", "Email marketing", "Created", "Updated", "Ministry"]);
+    expect(memberLines[0]).toEqual(["Name", "Email", "Phone", "Social handle", "Organization", "Job title", "Kind of person", "Email marketing", "Created", "Updated", "Ministry"]);
     expect(member.body).toContain("'=SUM(A1:A9)");
     expect(member.body).toContain("'+4915177777777");
     expect(member.body).not.toContain("Private pastoral note");
     expect(member.body).not.toMatch(/erased-export|Erased contact|Synthetic Erased Export/);
     const linkedLine = memberLines.find((line) => line[0] === "Synthetic Linked")!;
-    expect(linkedLine.slice(4, 7)).toEqual(["Synthetic Export Chapel", "Deacon", "No decision"]);
-    expect(linkedLine[9]).toBe("Youth");
-    expect(memberLines.find((line) => line[0] === "Synthetic Unsubscribed")![6]).toBe("Unsubscribed");
+    expect(linkedLine.slice(4, 8)).toEqual(["Synthetic Export Chapel", "Deacon", "", "No decision"]);
+    expect(linkedLine[10]).toBe("Youth");
+    expect(memberLines.find((line) => line[0] === "Synthetic Unsubscribed")![7]).toBe("Unsubscribed");
     const owner = await exportRecords(fixture.db, "owner-a", tenant, "person");
     expect(owner.body).toContain("Private pastoral note");
     const companiesFile = await exportRecords(fixture.db, "member-a", tenant, "company", { q: "export" });
@@ -436,7 +436,7 @@ describe("merge", () => {
 describe("definers without superuser or BYPASSRLS", () => {
   it("merge and rollback work when owned by a restricted role under FORCE RLS (as on Neon)", async () => {
     const role = "harvest_test_crm06", tables = ["contacts", "contact_identifiers", "contact_identifiers_unsealed", "contact_company_links", "contact_consents", "crm_tasks", "crm_notes", "opportunities",
-      "crm_field_values", "crm_field_definitions", "crm_import_rows", "crm_imports", "crm_associations", "companies", "audit_logs", "workspace_members", "contact_source_events", "campaign_responses", "crm_form_responses", "ads_leads", "contact_form_sources", "contact_first_sources", "doc_links", "bio_messages", "fundraising_pledges", "giving_contact_links"];
+      "crm_field_values", "crm_field_definitions", "crm_import_rows", "crm_imports", "crm_associations", "companies", "audit_logs", "workspace_members", "contact_source_events", "campaign_responses", "crm_form_responses", "ads_leads", "contact_form_sources", "contact_first_sources", "doc_links", "bio_messages", "fundraising_pledges", "giving_contact_links", "bookings"];
     const mergeFunctions = ["merge_contacts", "merge_contacts_scoped", "merge_contacts_before_crm_forms",
       "merge_contacts_before_newsletter_sending", "merge_contacts_before_nl02"];
     await fixture.admin.query(`create role ${role} nologin nosuperuser nobypassrls noinherit`);
@@ -458,6 +458,8 @@ describe("definers without superuser or BYPASSRLS", () => {
       // The merge carries a restriction and a rights-request link to the survivor (0176); same owner pattern.
       await fixture.admin.query(`grant execute on function public.crm_rights_move_contact(uuid,uuid,uuid) to ${role}`);
       await fixture.admin.query(`grant select, insert, update on crm_contact_restrictions, crm_rights_requests to ${role}`);
+      // The merge moves team membership and linked conversations to the survivor (0293); a definer of its own, so it needs only the call.
+      await fixture.admin.query(`grant execute on function public.contact_links_move(uuid,uuid,uuid) to ${role}`);
       // Rollback keeps a restricted or request-linked person (0176); its helper reads both tables through the restriction-read flag.
       await fixture.admin.query(`grant execute on function public.crm_contact_rights_hold(uuid,uuid) to ${role}`);
       for (const table of ["crm_contact_restrictions", "crm_rights_requests"]) await fixture.admin.query(`create policy test_crm06_rights on ${table} to ${role}
@@ -477,6 +479,11 @@ describe("definers without superuser or BYPASSRLS", () => {
       for (const table of ["giving_recurrences", "giving_receipt_numbers"]) await fixture.admin.query(`create policy test_crm06_manual_giving on ${table} to ${role}
         using (tenant_id = nullif(current_setting('app.manual_giving_contact_tenant',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.manual_giving_contact_tenant',true),'')::uuid)`);
       for (const table of tables) await fixture.admin.query(`create policy test_crm06_definer on ${table} to ${role} using (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid)`);
+      // A merge keeps the survivor on the projects the merged person was linked to (0295); its helper runs under the same owner, as on Neon.
+      await fixture.admin.query(`grant execute on function public.campaign_links_move_contact(uuid,uuid,uuid) to ${role}`);
+      await fixture.admin.query(`grant select, update, delete on campaign_links to ${role}`);
+      await fixture.admin.query(`create policy test_crm06_campaign_links on campaign_links to ${role}
+        using (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid) with check (tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid)`);
       // This fixture reassigns the merge definer without reassigning the stars table.
       await fixture.admin.query(`grant select, insert on crm_contact_stars to ${role}`);
       await fixture.admin.query(`create policy test_crm06_star_read on crm_contact_stars for select to ${role}

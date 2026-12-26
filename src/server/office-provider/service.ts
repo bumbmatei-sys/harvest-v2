@@ -6,6 +6,7 @@ import { contacts, officeCalendarEvents, officeConnections, officeContactReferen
 import { message } from "../../i18n/messages";
 import { AccessError } from "../permissions";
 import { officeEvidence, operationAvailable } from "./capabilities";
+import { releaseOfficeAccounts } from "./release";
 import { FakeOfficeProvider } from "./fake-provider";
 import {
   auditOffice, calendarWritesOn, connectionAccount, officeConnection, officeLifecycle, OFFICE_MAIL_SEND_ENABLED,
@@ -35,6 +36,7 @@ function actionKind(request: OfficeRequest): ConnectionKind | undefined {
   switch (request.action) {
     case "marker":
     case "reviewMail":
+    case "cancelSend":
     case "sendMail": return "mail";
     case "fileLink": return "files";
     case "eventLink": return "calendar";
@@ -67,7 +69,10 @@ export function runOffice(db: Database, actor: string, workspace: string, data: 
   return withOffice(db, actor, workspace, "office:connect", deps, async (_tx, _tenant, current) => current).then(async current => {
     const request = parseRequest(typeof data === "function" ? await data() : data);
     if (request.action === "startConnect" || request.action === "finishConnect" || request.action === "health" || request.action === "disconnect") {
-      return officeLifecycle(db, actor, workspace, request, current);
+      const done = await officeLifecycle(db, actor, workspace, request, current);
+      // Best effort here: what the provider does not confirm now stays noted.
+      if (request.action !== "health") await releaseOfficeAccounts(db, current).catch(() => undefined);
+      return done;
     }
     const result = await runConnectionAction(db, actor, workspace, request, current);
     if ("conflict" in result) throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
@@ -78,7 +83,7 @@ export function runOffice(db: Database, actor: string, workspace: string, data: 
 type ConnectionAction = Exclude<OfficeRequest, { action: "startConnect" | "finishConnect" | "health" | "disconnect" }>;
 function runConnectionAction(db: Database, actor: string, workspace: string, request: ConnectionAction, deps: OfficeDeps): Promise<OfficeResult | typeof changedElsewhere> {
   const kind = actionKind(request);
-  return withOffice(db, actor, workspace, kind ? `office:${kind}` : "office:connect", deps, async (tx, tenant, { provider, credential, review, testDelivery }) => {
+  return withOffice(db, actor, workspace, kind ? `office:${kind}` : "office:connect", deps, async (tx, tenant, { provider, credential, review, testDelivery, demoOutbox }) => {
     const { action, input } = request;
     const row = await officeConnection(tx, tenant, actor, request.connectionId, false);
     if (kind && row.kind !== kind) throw unavailable();
@@ -108,9 +113,10 @@ function runConnectionAction(db: Database, actor: string, workspace: string, req
       }).from(officeContactReferences).where(condition).orderBy(officeContactReferences.itemRef) }));
     }
 
-    const sender = testDelivery && provider instanceof FakeOfficeProvider ? provider : null;
+    // Tests and local development deliver into the in-memory demo mailbox only; a real provider is never a sender here.
+    const sender = (testDelivery || demoOutbox) && provider instanceof FakeOfficeProvider ? provider : null;
     if (calendarWrites.has(action) && !calendarWritesOn(deps)) return finish({ state: "disabled" }, writeEventRef);
-    if ((action === "reviewMail" || action === "sendMail") && !OFFICE_MAIL_SEND_ENABLED && !sender) {
+    if ((action === "reviewMail" || action === "sendMail" || action === "cancelSend") && !OFFICE_MAIL_SEND_ENABLED && !sender) {
       return finish({ state: "disabled" });
     }
     if (!account || row.provider !== provider.id || row.health === "reconnect_needed") return finish({ state: "reconnect_needed" });
@@ -129,6 +135,10 @@ function runConnectionAction(db: Database, actor: string, workspace: string, req
           throw new AccessError(409, message("Office.reviewRequired"));
         }
         return finish(available(await sender.simulateDelivery(credential, account, input.content, input.reviewToken)));
+      }
+      if (action === "cancelSend") {
+        if (!sender) return finish({ state: "disabled" });
+        return finish(available(await sender.cancelDelivery(credential, account, input.scheduledRef)));
       }
       if (action === "marker") {
         await provider.thread(credential, account, input.threadRef);

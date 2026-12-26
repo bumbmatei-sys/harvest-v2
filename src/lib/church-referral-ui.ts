@@ -49,8 +49,9 @@ export function fillWording(wording: string, { sendingName, receivingName, conta
   return wording.replace("[Sending church]", sendingName).replace("[Receiving church]", receivingName).replace("[email or phone]", contact);
 }
 
-/** Today's date as the server compares a verbal consent date (UTC), so the date field never offers tomorrow. */
-export const utcToday = (now = new Date()) => now.toISOString().slice(0, 10);
+/** The latest day that is already "today" somewhere (UTC+14). The send request does not name the sending ministry, so the server refuses only days no
+ * ministry has reached; the screen offers no day after the ministry's own today. */
+export const latestToday = (now = new Date()) => new Date(now.getTime() + 14 * 3_600_000).toISOString().slice(0, 10);
 
 /** The trimmed payload to send, or null while a required part is missing. A blank note is left out. */
 export function referralPayload(form: { firstName: string; kind: ContactKind; contact: string; note: string }): ReferralPayload | null {

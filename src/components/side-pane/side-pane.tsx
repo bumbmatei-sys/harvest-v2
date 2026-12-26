@@ -71,7 +71,7 @@ export function SidePane() {
         </header>
         : <header className="flex min-h-10 shrink-0 items-center gap-[9px] px-3.5 pt-2 pb-3">
           {close}
-          <div className="flex min-w-0 flex-1 justify-center"><span className="inline-flex h-8 min-w-0 max-w-full items-center rounded-full bg-muted px-3 text-xs font-medium"><span className="truncate">{label}</span></span></div>
+          <div className="flex min-w-0 flex-1 justify-center"><span className="inline-flex h-8 min-w-0 max-w-full items-center text-[15px] font-medium"><span className="truncate">{label}</span></span></div>
           {page ? <PhoneRoundButton asChild label={t("openFullPage")}><Link href={page} data-side-pane-full-page><Maximize2 aria-hidden="true" className="size-[18px]" /></Link></PhoneRoundButton>
             : <span aria-hidden="true" className="size-11 shrink-0" />}
         </header>}
@@ -88,7 +88,7 @@ export function SidePane() {
     className="my-2 mr-2 flex w-80 shrink-0 flex-col overflow-hidden rounded-xl border bg-background xl:w-96 2xl:w-md">
     {body}
   </aside>;
-  return <Sheet open onOpenChange={(open) => { if (!open) pane.close(); }}>
+  return <Sheet open backCloses={false} onOpenChange={(open) => { if (!open) pane.close(); }}>
     <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} data-side-pane data-side-pane-view={target.view}
       onCloseAutoFocus={(event) => { const opener = pane.opener.current; if (opener?.isConnected) { event.preventDefault(); opener.focus(); } }}
       className={cn("h-dvh w-full gap-0 bg-background p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] sm:max-w-full")}>

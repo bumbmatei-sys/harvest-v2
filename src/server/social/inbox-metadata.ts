@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
-import { auditLogs, socialConnections, socialInboxHours, socialInboxItemLabels, socialInboxItems, socialInboxLabels, socialInboxNotes,
+import { auditLogs, campaigns, socialConnections, socialInboxHours, socialInboxItemLabels, socialInboxItems, socialInboxLabels, socialInboxNotes,
   socialInboxReads, socialInboxSavedReplies, workspaceMembers } from "../../db/schema";
-import { taskInput } from "../../lib/crm-tasks";
+import { taskInputIn } from "../../lib/crm-tasks";
+import { ministryTimeZone } from "../ministry-time-zone";
 import { loadLiveContact } from "../contacts";
 import { createTaskInTenant } from "../crm-tasks";
 import { AccessError, requirePermission } from "../permissions";
@@ -19,7 +20,8 @@ const bulkAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("star"), value: z.boolean() }).strict(),
 ]);
 const itemAction = z.union([bulkAction, z.object({ action: z.literal("snooze"), until: z.iso.datetime({ offset: true }).nullable() }).strict(),
-  z.object({ action: z.literal("linkContact"), contactId: z.uuid().nullable() }).strict()]);
+  z.object({ action: z.literal("linkContact"), contactId: z.uuid().nullable() }).strict(),
+  z.object({ action: z.literal("linkProject"), campaignId: z.uuid().nullable() }).strict()]);
 type ItemAction = z.infer<typeof itemAction>;
 const itemVersion = z.object({ id: z.uuid(), version: versionInput }).strict();
 
@@ -66,6 +68,16 @@ async function changeItem(tx: Transaction, tenant: string, user: string, role: s
       if (action.contactId) await loadLiveContact(tx, tenant, action.contactId, "share");
       values.contactId = action.contactId;
       break;
+    case "linkProject":
+      requirePermission(role, "campaigns:read");
+      if (action.campaignId) {
+        // A project of this ministry that is not archived.
+        const [project] = await tx.select({ id: campaigns.id }).from(campaigns)
+          .where(and(eq(campaigns.tenantId, tenant), eq(campaigns.id, action.campaignId), isNull(campaigns.archivedAt)));
+        if (!project) throw unavailable();
+      }
+      values.campaignId = action.campaignId;
+      break;
     case "label": {
       const [label] = await tx.select({ id: socialInboxLabels.id }).from(socialInboxLabels).where(and(
         eq(socialInboxLabels.tenantId, tenant), eq(socialInboxLabels.id, action.labelId), eq(socialInboxLabels.archived, false))).for("share");
@@ -85,6 +97,41 @@ export function mutateInboxItem(db: Database, user: string, workspace: string, i
   const { version, change } = z.object({ version: versionInput, change: itemAction }).strict().parse(body);
   return withInbox(db, user, workspace, deps, (tx, tenant, role) =>
     changeItem(tx, tenant, user, role, deps.now(), id, version, change));
+}
+
+// "Mark all read": every conversation this person has not read, however many there are, and their undo. Only their own read marks are written,
+// so no item's version moves and nothing anyone else sees changes.
+const readEverything = z.object({ all: z.literal(true), change: z.object({ action: z.literal("read"), value: z.literal(true) }).strict() }).strict();
+const unreadThese = z.object({ ids: z.array(z.uuid()).min(1).max(10_000), change: z.object({ action: z.literal("read"), value: z.literal(false) }).strict() }).strict();
+
+function markAllRead(db: Database, user: string, workspace: string, deps: ReturnType<typeof defaultSocialDeps>) {
+  return withInbox(db, user, workspace, deps, async (tx, tenant) => {
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      insert into public.social_inbox_reads (tenant_id, item_id, reader_id, read_through)
+      select i.tenant_id, i.id, ${user}, coalesce(i.activity_at, ${deps.now().toISOString()}::timestamptz)
+      from public.social_inbox_items i
+      left join public.social_inbox_reads r on r.tenant_id = i.tenant_id and r.item_id = i.id and r.reader_id = ${user}
+      where i.tenant_id = ${tenant} and (r.reader_id is null or i.activity_at > r.read_through)
+      on conflict (tenant_id, item_id, reader_id) do update set read_through = excluded.read_through
+      returning item_id as id`);
+    if (rows.length) await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "social.inbox.read_all", targetId: tenant, metadata: { count: String(rows.length) } });
+    return { ids: rows.map((row) => row.id) };
+  });
+}
+
+function markUnread(db: Database, user: string, workspace: string, ids: string[], deps: ReturnType<typeof defaultSocialDeps>) {
+  return withInbox(db, user, workspace, deps, async (tx, tenant) => {
+    const removed = await tx.delete(socialInboxReads).where(and(eq(socialInboxReads.tenantId, tenant), eq(socialInboxReads.readerId, user), inArray(socialInboxReads.itemId, ids))).returning({ id: socialInboxReads.itemId });
+    return { ids: removed.map((row) => row.id) };
+  });
+}
+
+/** The bulk route: "mark all read" and its undo, or one change for the items named. */
+export function inboxBulk(db: Database, user: string, workspace: string, body: unknown, deps = defaultSocialDeps()) {
+  if (readEverything.safeParse(body).success) return markAllRead(db, user, workspace, deps);
+  const undo = unreadThese.safeParse(body);
+  if (undo.success) return markUnread(db, user, workspace, undo.data.ids, deps);
+  return bulkInboxItems(db, user, workspace, body, deps);
 }
 
 export function bulkInboxItems(db: Database, user: string, workspace: string, body: unknown, deps = defaultSocialDeps()) {
@@ -242,10 +289,12 @@ export function saveInboxHours(db: Database, user: string, workspace: string, co
 }
 
 export function createInboxFollowUp(db: Database, user: string, workspace: string, id: string, body: unknown, deps = defaultSocialDeps()) {
-  const input = z.object({ version: versionInput, task: taskInput.omit({ contactId: true, companyId: true, opportunityId: true }) }).strict().parse(body);
+  const schema = (timeZone: string) => z.object({ version: versionInput, task: taskInputIn(timeZone).omit({ contactId: true, companyId: true, opportunityId: true }) }).strict();
+  schema("UTC").parse(body);
   return withInbox(db, user, workspace, deps, async (tx, tenant, _role, access) => {
     // The role token, not the inbox's effective role: a collaborator with Social at manage writes tasks only with the Tasks grant.
     requirePermission(access, "tasks:write");
+    const input = schema(await ministryTimeZone(tx, tenant)).parse(body);
     const item = await checkVersion(tx, tenant, id, input.version);
     // The task is authored explicitly. No participant identity or live message content enters CRM.
     const result = await createTaskInTenant(tx, user, tenant, { ...input.task, contactId: item.contactId }, access);

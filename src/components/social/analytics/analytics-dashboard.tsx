@@ -1,5 +1,6 @@
 "use client";
-import Link from "next/link";
+import { useAccountsChanged } from "@/components/social/accounts-changed";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { useState } from "react";
 import { ChartNoAxesCombined, RotateCw, UserCog } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -51,6 +52,7 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   const [range, setRange] = useState(() => presetRange(28, today)), [scope, setScope] = useState<Scope>({ kind: "all" });
   const [metric, setMetric] = useState<SeriesMetric>("engagement"), [opened, setOpened] = useState<PostRow | null>(null);
   const data = useAnalytics(tenantId, range, timezone, scope), mobile = useIsMobile(), phoneText = useTranslations("SocialPhone.analytics");
+  useAccountsChanged(data.retry);
   const entrance = useEntrance(data.status === "ready");
   const report = data.report, accountsHref = `/workspaces/${tenantId}/social/accounts`;
   const busy = data.status === "loading" || data.reloading;
@@ -82,9 +84,9 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
     <div className="-my-1.5 flex items-center gap-2">
       <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
         {data.accounts.length > 1 ? <ToggleGroup type="single" spacing={1} value={scopeValue(scope)} onValueChange={(value) => { if (value) setScope(parseScope(value)); }} aria-label={t("scope.label")} className="w-max" data-testid="scope-chips">
-          <ToggleGroupItem value="all" className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent"><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background">{phoneText("all")}</span></ToggleGroupItem>
-          {platforms.length > 1 && platforms.map((platform) => <ToggleGroupItem key={platform} value={`platform:${platform}`} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent"><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background"><PlatformLogo platform={platform} className="size-3.5" />{platformLabels[platform]}</span></ToggleGroupItem>)}
-          {data.accounts.map((account) => <ToggleGroupItem key={account.id} value={`account:${account.id}`} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent" aria-label={t("scope.account", { name: account.displayName, platform: platformLabels[account.platform] })}><span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background"><PlatformLogo platform={account.platform} className="size-3.5" />{account.displayName}</span></ToggleGroupItem>)}
+          <ToggleGroupItem value="all" className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none before:hidden"><span data-glass-target="" className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:bg-foreground/10 group-data-[state=on]:text-foreground">{phoneText("all")}</span></ToggleGroupItem>
+          {platforms.length > 1 && platforms.map((platform) => <ToggleGroupItem key={platform} value={`platform:${platform}`} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none before:hidden"><span data-glass-target="" className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:bg-foreground/10 group-data-[state=on]:text-foreground"><PlatformLogo colored platform={platform} className="size-3.5" />{platformLabels[platform]}</span></ToggleGroupItem>)}
+          {data.accounts.map((account) => <ToggleGroupItem key={account.id} value={`account:${account.id}`} className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none before:hidden" aria-label={t("scope.account", { name: account.displayName, platform: platformLabels[account.platform] })}><span data-glass-target="" className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:bg-foreground/10 group-data-[state=on]:text-foreground"><PlatformLogo colored platform={account.platform} className="size-3.5" />{account.displayName}</span></ToggleGroupItem>)}
         </ToggleGroup> : null}
       </div>
       <div className="shrink-0"><RangePicker compact range={range} today={today} onChange={setRange} /></div>
@@ -98,12 +100,12 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   else if (data.status === "unavailable") body = <EmptyState icon={ChartNoAxesCombined} title={t("states.unavailableTitle")} description={t("states.unavailable")} solid />;
   else if (data.status === "error" || !report) body = <Alert variant="destructive" data-testid="analytics-error"><AlertDescription className="flex flex-wrap items-center gap-3">{t("states.error")}
     <Button type="button" variant="outline" size="responsive" onClick={data.retry}><RotateCw aria-hidden="true" />{t("states.retry")}</Button></AlertDescription></Alert>;
-  else if (data.accounts.length === 0 && report.accounts.length === 0) body = <EmptyState icon={UserCog} title={t("states.noAccountsTitle")} description={t("states.noAccounts")} solid
-    action={<Button asChild size="responsive"><Link href={accountsHref}>{t("states.connect")}</Link></Button>} />;
+  else if (data.accounts.length === 0 && report.accounts.length === 0) body = <EmptyState icon={UserCog} illustration="emptyConnect" title={t("states.noAccountsTitle")} description={t("states.noAccounts")} solid
+    action={<Button asChild size="responsive"><SettingsLink section="connections" href={accountsHref}>{t("states.connect")}</SettingsLink></Button>} />;
   else body = <div className="flex flex-col gap-4 lg:gap-6" data-testid="analytics-content">
     {!mobile && <div className="flex flex-wrap items-center justify-between gap-2"><Freshness at={report.lastRefreshedAt} timezone={timezone} /></div>}
     <PartialBanners accounts={report.accounts} truncated={report.truncated} accountsHref={accountsHref} />
-    {hasNoData(report) ? <EmptyState icon={ChartNoAxesCombined} title={t("states.noDataTitle")} description={t("states.noData")} solid className="min-h-[200px]" /> : mobile ? <>
+    {hasNoData(report) ? <EmptyState illustration="emptyChart" icon={ChartNoAxesCombined} title={t("states.noDataTitle")} description={t("states.noData")} solid className="min-h-[200px]" /> : mobile ? <>
       <PhoneStatPair format={format} periodLabel={period} stats={[phoneStat("followerChange", report.summary.followerChange, data.previous?.followerChange, "var(--chart-2)", true), phoneStat(exposure, report.summary.exposure.reading, data.previous?.[exposure], "var(--chart-1)")]} />
       <PhoneViewsChart title={phoneText("perDay", { metric: labelOf(exposure) })} points={data.series[exposure] ?? []} timezone={report.range.timezone} />
       <PhonePostLists top={report.topPosts} bottom={report.bottomPosts} timezone={report.range.timezone} onOpen={setOpened} />

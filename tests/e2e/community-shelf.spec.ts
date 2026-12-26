@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
@@ -62,7 +63,7 @@ test("owner shows a course and a product; a member enrols from the Classroom and
 
   // Owner: the Classroom and products step lists the published items; each switch saves the shelf link at once.
   await owner.goto(`/workspaces/${tenant}/communities/${community.id}/edit`);
-  await owner.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Classroom and products/ }).click();
+  await openPart(owner, "products");
   const classroom = owner.getByRole("list", { name: "Classroom" }), products = owner.getByRole("list", { name: "Products" });
   await expect(classroom.getByRole("listitem")).toHaveCount(2);
   await expect(products.getByRole("listitem")).toHaveCount(1);
@@ -83,7 +84,7 @@ test("owner shows a course and a product; a member enrols from the Classroom and
   await expect(owner.getByRole("button", { name: "Move Foundations down" })).toBeDisabled();
   await expect(owner.getByRole("button", { name: "Move Leaders track up" })).toBeDisabled();
   await owner.reload();
-  await owner.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Classroom and products/ }).click();
+  await openPart(owner, "products");
   await expect(owner.getByRole("switch", { name: "Foundations" })).toBeChecked();
   await check(owner, "editor-shelf");
 
@@ -124,7 +125,7 @@ test("owner shows a course and a product; a member enrols from the Classroom and
     expect(Math.min(box.w, box.h)).toBeGreaterThanOrEqual(44);
   await member.setViewportSize({ width: 1440, height: 1000 });
   await hydrated(member);
-  await member.getByRole("button", { name: "Enrol for free: Foundations" }).click();
+  await member.getByRole("button", { name: "Start for free: Foundations" }).click();
   await member.waitForURL(`**/courses/${courseSlug}/learn`);
   await visit(member, `/communities/${slug}/classroom`);
   await expect(member.getByRole("link", { name: "Continue Foundations" })).toHaveAttribute("href", `/courses/${courseSlug}/learn`);

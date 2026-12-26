@@ -1,14 +1,22 @@
 import { spawn, type SpawnOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { testDatabase } from "../tests/database";
 import { storageMock } from "../tests/storage-mock";
+import { readFile, writeFile } from "node:fs/promises";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "../src/db/schema";
+import { importBible, readBibleSource } from "./import-bible";
 const productionBuild = process.env.E2E_SERVER === "production";
 if (productionBuild && (process.env.VERCEL_ENV !== undefined || process.env.VERCEL_TARGET_ENV !== undefined)) {
   throw new Error("The E2E production runner requires a local test environment.");
 }
+// The offline screen's script and PDF worker are built, never committed; the service worker cannot install without them.
+await import("./generate-offline");
 const database = await testDatabase();
+// The reader and the Home verse read the committed King James text, as a preview does.
+process.env.HARVEST_ENV ??= "test";
+await importBible(drizzle(database.admin, { schema }), JSON.parse(await readFile("data/bible/kjv.manifest.json", "utf8")), await readBibleSource("data/bible/kjv.json.gz"), "preview");
 const storage = await storageMock();
 // Browser tests may simulate a slow database (for loading states) on this disposable DB only.
 if (process.env.HARVEST_E2E_MAILBOX) await writeFile(`${process.env.HARVEST_E2E_MAILBOX}.database`, database.appURL, { mode: 0o600 });
@@ -41,19 +49,29 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_CRM_FORMS: "synthetic", HARVEST_CRM_FORMS_TEST_KEY: formsKey,
   // Link in bio "Message me": synthetic mode against this disposable database only; nothing is ever sent.
   HARVEST_LINK_IN_BIO_MESSAGES: "synthetic", HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY: bioKey,
-  HARVEST_ENV: "test", QA_PREVIEW_TOKEN: qaPreviewToken,
+  // Book a meeting: synthetic mode on this disposable database, with a throwaway key; no mail is ever sent.
+  HARVEST_BOOKING: "synthetic", HARVEST_BOOKING_TEST_KEY: randomBytes(32).toString("hex"),
+  HARVEST_ENV: "test", QA_PREVIEW_TOKEN: qaPreviewToken, SUPPORT_EMAIL: "support@example.test",
+  // The street map's tile file: the browser test answers this address from tests/fixtures/map/city.pmtiles; nothing is served otherwise.
+  NEXT_PUBLIC_MAP_TILES: "/map-dev/city.pmtiles",
   DATABASE_URL: database.appURL, DATABASE_URL_UNPOOLED: "", BETTER_AUTH_SECRET: authSecret,
   BETTER_AUTH_URL: `http://127.0.0.1:${port}`, RESEND_API_KEY: "re_e2e_mock_only", EMAIL_FROM: "Harvest <test@example.invalid>",
   // Hosted newsletter sign-ups sign their confirmation links with this key; the message goes to the in-memory fake sink only.
   HARVEST_NEWSLETTER_TOKEN_KEY: newsletterTokenKey,
   HARVEST_NEWSLETTER_SUPPRESSION_KEYS: JSON.stringify([randomBytes(32).toString("hex")]),
   // CRM contact details are stored only sealed (HC-DEC5): random, test-only encryption and fingerprint keys for this run.
-  CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey,
+  CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey, HARVEST_STAFF_CHECK_KEY_V1: randomBytes(32).toString("hex"),
   HARVEST_E2E_MOCK_EMAIL: "1", NEXT_TELEMETRY_DISABLED: "1",
   // The dev server compiles routes on demand and holds them in memory for the whole run; give it room so a long shard is not killed or starved (ECONNRESET, "destination stream errored").
   NODE_OPTIONS: productionBuild ? process.env.NODE_OPTIONS : `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=3072`.trim(),
   FILE_GRANT_SECRET: process.env.CI ? process.env.FILE_GRANT_SECRET || randomBytes(32).toString("hex") : randomBytes(32).toString("hex"),
   FILES_REQUIRE_SCAN_PRIVATE: "false",
+  // The first week totals page is off everywhere until the privacy review; the browser test server opens it on its throwaway database.
+  HARVEST_TOTALS_REPORT: "enabled",
+  // The public PDFs block is offered only where uploads are checked; browser tests mark their files as checked themselves.
+  HARVEST_PUBLIC_FILE_SCAN: "enabled",
+  // The virus check with its pretend scanner: a test file's own content says what it answers, anything else is clean at once.
+  HARVEST_FILE_SCAN: "test",
   // Newsletter automations are hard-off by default; the browser tests turn them on (entering and stopping only; nothing is sent).
   HARVEST_NEWSLETTER_AUTOMATIONS: "1",
   // Event check-in (screens and, once merged, the server routes of PR #479) is off by default; the browser tests turn it on. The check-in spec stubs the three routes.
@@ -67,6 +85,8 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   S3_ENDPOINT: storage.config.endpoint, S3_BUCKET: storage.config.bucket, S3_REGION: storage.config.region,
   S3_ACCESS_KEY_ID: storage.config.accessKeyId, S3_SECRET_ACCESS_KEY: storage.config.secretAccessKey,
 };
+// A spec that needs a second server of the same build (the website address: website-address.spec.ts) reads what this run set. Only the values set here, never inherited ones.
+if (process.env.HARVEST_E2E_MAILBOX) await writeFile(`${process.env.HARVEST_E2E_MAILBOX}.server-env`, JSON.stringify(Object.fromEntries(Object.entries(env).filter(([key, value]) => process.env[key] !== value || key === "HARVEST_ENV" || key === "NODE_ENV" || key === "E2E_SERVER"))), { mode: 0o600 });
 if (productionBuild) {
   const build = spawn("npm", ["run", "build"], { env, stdio: "inherit" });
   await new Promise<void>((resolve, reject) => {
@@ -96,7 +116,7 @@ let stopping = false;
 if (!productionBuild) void (async () => {
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 120; i++) { try { if ((await fetch(`${base}/sign-in`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 1000)); }
-  for (const path of ["/sign-in", "/workspaces", "/api/workspaces", "/l/warm-up", "/f/warm-up", "/subscribe/warm-up", "/communities/warm-up", "/discover"]) {
+  for (const path of ["/sign-in", "/workspaces", "/api/workspaces", "/l/warm-up", "/f/warm-up", "/api/f/warm-up", "/subscribe/warm-up", "/communities/warm-up", "/discover"]) {
     try { await fetch(`${base}${path}`, { redirect: "manual" }); } catch { /* warm-up only */ }
   }
 })();

@@ -62,7 +62,7 @@ export function exportRecords(db: Database, userId: string, workspace: string, e
     if (entity === "person") {
       const { where, order } = await peopleQuery(tx, tenantId, state, definitions, sources.access);
       lines.push(csvLine([message("Exports.columns.name"), message("Exports.columns.email"), message("Exports.columns.phone"), message("Exports.columns.social"),
-        message("Exports.columns.company"), message("Exports.columns.title"), message("Exports.columns.emailMarketing"), message("Exports.columns.created"), message("Exports.columns.updated"),
+        message("Exports.columns.company"), message("Exports.columns.title"), message("Exports.columns.kinds"), message("Exports.columns.emailMarketing"), message("Exports.columns.created"), message("Exports.columns.updated"),
         ...(sensitive ? [message("Exports.columns.notes")] : []), ...(sources.column ? [message("Exports.columns.sources")] : []), ...active.map((field) => field.label)]));
       for (let offset = 0; ; offset += PAGE) {
         const rows = await tx.select({ ...getTableColumns(contacts), marketing: marketingEmailState(tenantId) }).from(contacts).where(where).orderBy(...order).limit(PAGE).offset(offset);
@@ -82,13 +82,13 @@ export function exportRecords(db: Database, userId: string, workspace: string, e
         if (sources.column) for (const tag of await tx.selectDistinct({ contactId: contactFormSources.contactId }).from(contactFormSources)
           .where(and(eq(contactFormSources.tenantId, tenantId), inArray(contactFormSources.contactId, ids)))) events.push({ contactId: tag.contactId, kind: "form" });
         const sourceText = (id: string) => {
-          const kinds = (["connect", "manual", "csv_import", "form", "ad_lead"] as const).filter((kind) => events.some((event) => event.contactId === id && event.kind === kind));
+          const kinds = (["connect", "manual", "csv_import", "form", "ad_lead", "booking"] as const).filter((kind) => events.some((event) => event.contactId === id && event.kind === kind));
           return kinds.length ? kinds.map((kind) => message(`Crm.sourceHistory.${kind}`)).join("; ") : message("Crm.sourceHistory.unknown");
         };
         for (const row of rows) {
           const value = (kind: string) => identifiers.find((item) => item.contactId === row.id && item.kind === kind)?.value ?? "";
           const link = links.find((item) => item.contactId === row.id);
-          lines.push(csvLine([row.name, value("email"), value("phone"), value("social"), link?.name ?? "", link?.title ?? "",
+          lines.push(csvLine([row.name, value("email"), value("phone"), value("social"), link?.name ?? "", link?.title ?? "", row.kinds.map((kind) => message(`Crm.kinds.${kind}`)).join(", "),
             message(`Crm.marketing.${row.marketing as "granted" | "withdrawn" | "none"}`), row.createdAt.toISOString(), row.updatedAt.toISOString(),
             ...(sensitive ? [row.notes] : []), ...(sources.column ? [sourceText(row.id)] : []), ...active.map((field) => formatValue(field, values.get(row.id)?.[field.key], related))]));
         }

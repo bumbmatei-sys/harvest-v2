@@ -30,11 +30,11 @@ describe("unified navigation: the five destinations", () => {
     const names = (id: string, screen: NavScreen) => destinationDefs.find((destination) => destination.id === id)!.sections.filter((section) => !section.screen || section.screen === screen).map((section) => label(section.label));
     expect(names("home", "phone")).toEqual(["Today", "Calendar", "Activity"]);
     expect(names("home", "desktop")).toEqual(["Today", "My tasks", "Calendar", "Activity"]);
-    expect(names("connect", "phone")).toEqual(["People", "Projects", "Communities", "Connections"]);
-    expect(names("inbox", "phone")).toEqual(["All", "Email", "Social", "Team"]);
+    expect(names("connect", "phone")).toEqual(["People", "Projects", "Services", "Communities", "Connections"]);
+    expect(names("inbox", "phone")).toEqual(["All", "Email", "Social", "Team", "Requests"]);
     expect(names("publish", "phone")).toEqual(["Content", "Calendar", "Pages", "Analytics"]);
     expect(names("manage", "phone")).toEqual(["Finance", "Products", "Files", "Automations"]);
-    expect(names("manage", "desktop")).toEqual(["Finance", "Products", "Files", "Automations", "Reports"]);
+    expect(names("manage", "desktop")).toEqual(["Finance", "Products", "Files", "Browser", "Automations", "Reports"]);
   });
   it("has no AI destination: the assistant stays global", () => {
     expect(destinationDefs.map((destination) => destination.id)).toEqual(["home", "connect", "inbox", "publish", "manage"]);
@@ -102,7 +102,8 @@ describe("unified navigation: coverage (a page reachable in the old menu has a p
   it.each(screens)("shows nothing the earlier %s menu hid (role, area, audience and switch rules are the registry's own)", (screen) => {
     // The Home activity feed was phone-only; the desktop now lists it under Home (founder direction).
     // The phone also lists the Volunteers views (teams, requests, availability) as pages of the Volunteers dropdown.
-    const added = screen === "desktop" ? ["homeActivity"] : ["volunteersTeams", "volunteersRequests", "volunteersAvailability"];
+    // Publish's Content list is new in the unified menu on both screens (founder's U03-06); it shows nothing its sources' own pages would not.
+    const added = screen === "desktop" ? ["homeActivity", "content"] : ["volunteersTeams", "volunteersRequests", "volunteersAvailability", "content"];
     for (const role of roles) for (const features of featureSets) {
       const before = new Set(oldIds(role, features, screen));
       const extra = newIds(role, features, screen).filter((id) => !before.has(id) && !added.includes(id));
@@ -223,7 +224,7 @@ describe("unified phone shell (bottom bar and top row, no page pill row)", () =>
     const nav = phone();
     expect(nav.tabs.map((tab) => label(tab.label))).toEqual(["Home", "Connect", "Inbox", "Publish", "Manage"]);
     expect(nav.tab?.id).toBe("connect");
-    expect(nav.tab?.sections.map((section) => label(section.label))).toEqual(["People", "Projects", "Communities", "Connections"]);
+    expect(nav.tab?.sections.map((section) => label(section.label))).toEqual(["People", "Projects", "Services", "Communities", "Connections"]);
     expect(nav.section?.id).toBe("people");
     expect(phone("owner", `${root}/home`).tab?.sections.map((section) => label(section.label))).toEqual(["Today", "Calendar", "Activity"]);
     expect(phone("owner", `${root}/giving/ledger`).tab?.sections.map((section) => label(section.label))).toEqual(["Finance", "Products", "Files", "Automations"]);
@@ -262,5 +263,14 @@ describe("unified phone shell (bottom bar and top row, no page pill row)", () =>
     expect(phone("owner", `${root}/giving/ledger`).create[0]?.id).toBe("store");
     expect(phone("owner", `${root}/home`).create[0]?.id).toBe("office");
     expect(phone("viewer", `${root}/home`).create).toEqual([]);
+  });
+});
+
+describe("Store screens on the desktop", () => {
+  it("mark Manage and Products, though their entries are the phone's", () => {
+    for (const path of [`${root}/store`, `${root}/store/access`, `${root}/store/analytics`]) {
+      const nav = resolveUnifiedNavigation({ tenantId, role: "owner", pathname: path, features: allFeatures, screen: "desktop" });
+      expect([nav.destination?.id, nav.section?.id], path).toEqual(["manage", "products"]);
+    }
   });
 });

@@ -17,14 +17,20 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { useBibleClient } from "@/lib/bible/client";
+import { BibleListLoading, BibleLoadError } from "./load-error";
 import { DEFAULT_CHAPTER, parseChapterKey, readerHref } from "@/lib/bible/reference";
 import type { BibleLanguageGroup } from "@/lib/bible/types";
 import { commandList, containsFilter } from "./book-picker";
 
 function useVersions() {
   const client = useBibleClient(), [groups, setGroups] = useState<readonly BibleLanguageGroup[] | null>(null);
-  useEffect(() => { let live = true; void client.listVersions().then((items) => { if (live) setGroups(items); }); return () => { live = false; }; }, [client]);
-  return groups;
+  const [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void client.listVersions().then((items) => { if (live) { setFailed(false); setGroups(items); } }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [client, attempt]);
+  return { groups, failed, retry: () => { setFailed(false); setAttempt((value) => value + 1); } };
 }
 const keep = (params: URLSearchParams, extra: Record<string, string>) => {
   const next = new URLSearchParams();
@@ -39,15 +45,16 @@ const keep = (params: URLSearchParams, extra: Record<string, string>) => {
  * saves it and returns to the same chapter.
  */
 export function VersionPicker() {
-  const t = useTranslations("Bible"), client = useBibleClient(), router = useRouter(), params = useSearchParams(), groups = useVersions();
+  const t = useTranslations("Bible"), client = useBibleClient(), router = useRouter(), params = useSearchParams(), { groups, failed, retry } = useVersions();
   const current = params.get("v") ?? "KJV", ref = parseChapterKey(params.get("ref")) ?? DEFAULT_CHAPTER;
   const group = groups?.find((item) => item.code === params.get("lang")) ?? groups?.find((item) => item.versions.some((version) => version.code === current)) ?? groups?.[0];
   async function choose(code: string) {
-    await client.personal.saveSettings({ version: code });
+    // The address carries the version, so a device that will not keep it still opens it.
+    await client.personal.saveSettings({ version: code }).catch(() => undefined);
     router.push(readerHref(code, ref));
   }
   return <div className="mx-auto w-full max-w-2xl" data-version-picker="">
-    <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={t("versions")} backLabel={t("back")} onBack={() => router.push(readerHref(current, ref))} /></div>
+    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("versions")} backLabel={t("back")} onBack={() => router.push(readerHref(current, ref))} /></div>
     <h1 className="max-lg:sr-only mb-6 text-page-title font-semibold tracking-tight">{t("versions")}</h1>
     <Link href={`/bible/versions/languages?${keep(params, { lang: group?.code ?? "en" })}`} prefetch={false} data-language-row=""
       className="flex min-h-14 items-center gap-3 rounded-full border bg-card px-5 shadow-soft outline-none hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -56,7 +63,7 @@ export function VersionPicker() {
       <span className="ms-auto text-sm text-muted-foreground">{group?.localName ?? ""}</span>
       <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
     </Link>
-    <Command className={`${commandList} mt-4`} filter={containsFilter} loop>
+    {failed ? <BibleLoadError onRetry={retry} /> : !groups ? <BibleListLoading /> : <Command className={`${commandList} mt-4`} filter={containsFilter} loop>
       <CommandInput className="h-11" placeholder={t("searchVersions")} aria-label={t("searchVersions")} />
       <CommandList className="max-h-none pb-6">
         <CommandEmpty>{t("noVersions")}</CommandEmpty>
@@ -71,13 +78,13 @@ export function VersionPicker() {
           </CommandItem>)}
         </CommandGroup>
       </CommandList>
-    </Command>
+    </Command>}
   </div>;
 }
 
 /** Select a language (reference layout): Suggested and All tabs, each the kit's command list; a row is the language's own name and its name in English. */
 export function LanguagePicker() {
-  const t = useTranslations("Bible"), router = useRouter(), params = useSearchParams(), groups = useVersions();
+  const t = useTranslations("Bible"), router = useRouter(), params = useSearchParams(), { groups, failed, retry } = useVersions();
   const browser = typeof navigator === "undefined" ? [] : navigator.languages.map((code) => code.split("-")[0]);
   const suggested = (groups ?? []).filter((group) => group.code === params.get("lang") || browser.includes(group.code));
   const list = (items: readonly BibleLanguageGroup[], id: string) => <Command className={commandList} filter={containsFilter} loop>
@@ -94,15 +101,15 @@ export function LanguagePicker() {
     </CommandList>
   </Command>;
   return <div className="mx-auto w-full max-w-2xl" data-language-picker="">
-    <div className="-mx-4 lg:hidden"><PhoneDetailHeader title={t("selectLanguage")} backLabel={t("back")} onBack={() => router.back()} /></div>
+    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("selectLanguage")} backLabel={t("back")} onBack={() => router.back()} /></div>
     <h1 className="max-lg:sr-only mb-6 text-page-title font-semibold tracking-tight">{t("selectLanguage")}</h1>
-    <Tabs defaultValue="suggested">
+    {failed ? <BibleLoadError onRetry={retry} /> : !groups ? <BibleListLoading /> : <Tabs defaultValue="suggested">
       <TabsList className="grid w-full grid-cols-2">
         <TabsTrigger value="suggested">{t("suggested")}</TabsTrigger>
         <TabsTrigger value="all">{t("all")}</TabsTrigger>
       </TabsList>
       <TabsContent value="suggested">{list(suggested.length ? suggested : groups ?? [], "suggested")}</TabsContent>
       <TabsContent value="all">{list(groups ?? [], "all")}</TabsContent>
-    </Tabs>
+    </Tabs>}
   </div>;
 }

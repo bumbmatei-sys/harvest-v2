@@ -80,6 +80,10 @@ test("ministry Discover for every member, Your listings for owners, items under 
     [file, tenant, ownerId, `workspaces/${tenant}/files/${file}`]);
   const product = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "download", slug: productSlug, title: "Prayer Guide", summary: "A printable guide.", visibility: "listed", fileIds: [file] });
   await send("put", `/api/workspaces/${tenant}/catalog/${product.id}/state`, { version: product.version, state: "published" });
+  // A second course the member has not started: the page offers it with one button.
+  const unstarted = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "course", slug: `rest-${stamp}`, title: "Learning to Rest", summary: "Two weeks on the Sabbath.", visibility: "listed",
+    lessons: [{ title: "One", body: lesson, published: true }] });
+  await send("put", `/api/workspaces/${tenant}/catalog/${unstarted.id}/state`, { version: unstarted.version, state: "published" });
   await list("course", course.id);
   await list("product", product.id);
   await list("community", community.id);
@@ -122,30 +126,71 @@ test("ministry Discover for every member, Your listings for owners, items under 
   await expect(member.getByRole("heading", { name: "Foundations of Prayer", level: 1 })).toBeVisible();
   await expect(member.locator('[data-sidebar="sidebar"]').getByRole("link", { name: "Discover", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(member.locator("[data-catalog-ministry]")).toBeVisible();
-  // Compact hero (founder edit): the title block leads, beside a cover capped in width.
-  await expect(member.locator('[data-landing-hero="compact"]')).toBeVisible();
-  const titleBox = (await member.getByRole("heading", { name: "Foundations of Prayer", level: 1 }).boundingBox())!;
-  const coverBox = (await member.locator('[data-landing-hero="compact"] > div > :last-child').boundingBox())!;
-  expect(coverBox.width).toBeLessThanOrEqual(24 * 16 + 1);
-  expect(titleBox.x).toBeLessThan(coverBox.x);
+  // The same course page as the public address, with one main button: this member has the course, so it goes on with it.
+  await expect(member.locator("[data-landing-hero]")).toHaveCount(0);
+  await expect(member.getByRole("link", { name: "Continue" }).locator("visible=true")).toHaveCount(1);
+  await expect(member.getByRole("link", { name: "Get it now" }).or(member.getByRole("button", { name: "Start for free" })).locator("visible=true")).toHaveCount(0);
   await audit(member, "member-course-page");
+  // A course not yet started: one "Start for free", on a computer and on a phone, where nothing lies over it.
+  for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+    await member.setViewportSize({ width, height });
+    await member.goto(`${root}/discover/courses/rest-${stamp}`);
+    await hydrated(member);
+    const start = member.getByRole("button", { name: "Start for free" }).locator("visible=true");
+    await expect(start).toHaveCount(1);
+    await start.click({ trial: true });
+    if (width < 1024) {
+      // One bar, the page's own: nothing above the cover, one way back, and a way back still after scrolling to the end.
+      await expect(member.locator("[data-shell-header]")).toBeHidden();
+      const back = member.locator("[data-testid=phone-detail-back]").locator("visible=true");
+      await expect(back).toHaveCount(1);
+      expect((await member.locator("[data-course-page] > div").first().boundingBox())!.y).toBeLessThanOrEqual(0.5);
+      expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+      // The course says its name and whose it is (a clipped title still counts as visible, so its width is checked).
+      for (const line of [member.getByRole("heading", { level: 1, name: "Learning to Rest" }), member.locator("[data-course-by]")]) expect((await line.boundingBox())!.width).toBeGreaterThan(100);
+      await member.screenshot({ path: `docs/screenshots/ministry-discover/member-course-start-phone.png` });
+      // A short screen, scrolled to the end, whatever scrolls (the ministry app scrolls its own box, not the window).
+      await member.setViewportSize({ width, height: 500 });
+      const moved = await member.locator("[data-course-page]").evaluate((page) => {
+        for (let box = page.parentElement; box; box = box.parentElement) box.scrollTop = box.scrollHeight;
+        window.scrollTo(0, document.body.scrollHeight);
+        return -page.getBoundingClientRect().top;
+      });
+      expect(moved).toBeGreaterThan(232);
+      await expect(back.locator("nth=0")).toBeInViewport();
+      await member.screenshot({ path: `docs/screenshots/ministry-discover/member-course-scrolled-phone.png` });
+      await member.setViewportSize({ width, height });
+    }
+    await expect(member.getByRole("link", { name: "Get it now" }).locator("visible=true")).toHaveCount(0);
+    await audit(member, `member-course-start-${width}`);
+  }
+  await member.setViewportSize({ width: 1280, height: 900 });
   await member.goto(`${root}/discover/products/${productSlug}`);
   await expect(member.getByRole("heading", { name: "Prayer Guide", level: 1 })).toBeVisible();
-  await expect(member.getByText("prayer-guide.pdf")).toBeVisible();
+  await expect(member.getByRole("list", { name: "Files" }).getByText("Prayer Guide", { exact: true })).toBeVisible();
+  await member.setViewportSize({ width: 390, height: 844 });
+  await expect(member.locator("[data-shell-header]")).toBeHidden();
+  await expect(member.locator("[data-testid=phone-detail-back]").locator("visible=true")).toHaveCount(1);
+  await member.screenshot({ path: `docs/screenshots/ministry-discover/member-product-phone.png` });
+  await member.setViewportSize({ width: 1280, height: 900 });
   // The wrong type redirects to the right address under the ministry.
   await member.goto(`${root}/discover/products/${courseSlug}`);
   await expect(member).toHaveURL(new RegExp(`${root}/discover/courses/${courseSlug}$`));
 
   // Purchased: Courses lists the course; Products lists the course and the guide, which opens under the ministry address.
   await member.goto(`${root}/courses`);
-  const courseViews = member.getByRole("navigation", { name: "Show" });
-  await expect(courseViews.getByRole("link", { name: "Created" })).toHaveAttribute("aria-current", "page");
-  await courseViews.getByRole("link", { name: "Purchased" }).click();
+  // Created | Purchased sit in the page header's menu on a computer.
+  const menu = member.locator("[data-store-menu]").getByRole("button", { name: "Products" });
+  await menu.click();
+  await expect(member.getByRole("menuitem", { name: "Created" })).toHaveAttribute("aria-current", "page");
+  await member.getByRole("menuitem", { name: "Purchased" }).click();
   await expect(member).toHaveURL(new RegExp(`${root}/courses\\?view=purchased$`));
   await expect(member.locator('[data-slot="my-courses"]')).toContainText("Foundations of Prayer");
   await expect(member.locator('[data-slot="my-purchases"]')).toHaveCount(0);
   await member.goto(`${root}/products?view=purchased`);
-  await expect(member.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Purchased" })).toHaveAttribute("aria-current", "page");
+  await member.locator("[data-store-menu]").getByRole("button", { name: "Products" }).click();
+  await expect(member.getByRole("menuitem", { name: "Purchased" })).toHaveAttribute("aria-current", "page");
+  await member.keyboard.press("Escape");
   // Products: cards, two to a row (founder edit).
   const purchases = member.locator('[data-slot="my-purchases"]');
   await expect(purchases.locator('[data-slot="listing-card"]')).toHaveCount(2);

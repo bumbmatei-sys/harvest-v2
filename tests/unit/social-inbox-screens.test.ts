@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { accountProblem, mergeItems, mergeMessages, patchItem, replyReasonKey, slotsProblem, type InboxItem, type ThreadMessage } from "../../src/lib/social/inbox";
 
-const item = (id: string, at: string | null): InboxItem => ({ id, connectionId: "c", kind: "dm", activityAt: at, status: "open", assigneeId: null, starred: false, snoozedUntil: null, version: 1, contactId: null, labelIds: [], readInHarvest: false,
+const item = (id: string, at: string | null): InboxItem => ({ id, connectionId: "c", kind: "dm", activityAt: at, status: "open", assigneeId: null, starred: false, snoozedUntil: null, version: 1, contactId: null, campaignId: null, labelIds: [], readInHarvest: false,
   account: { id: "c", platform: "instagram", displayName: null, state: "available", health: "healthy", capabilityVersion: "v", capabilities: {} as never } });
 const msg = (ref: string, at: string | null): ThreadMessage => ({ ref, direction: "incoming", text: ref, at, attachments: [] });
 

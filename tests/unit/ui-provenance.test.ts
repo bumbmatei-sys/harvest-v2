@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { adminDashboardHeader, adminDashboardHeaderSource, adminDashboardProvenance, adminDashboardReferences, chatAppHeaderSource, chatAppProvenance, kitChatAppReferences, kitHeaderItem, modelledHeaderSource, kitProvenance, validateKitRecord, type KitItemRecord } from "../../src/lib/ui-provenance";
+import { shadcnComposition, adminDashboardHeader, adminDashboardHeaderSource, adminDashboardProvenance, adminDashboardReferences, chatAppHeaderSource, chatAppProvenance, kitChatAppReferences, kitHeaderItem, modelledHeaderSource, kitProvenance, validateKitRecord, type KitItemRecord } from "../../src/lib/ui-provenance";
 import { scanForSecrets } from "../../src/lib/secret-scan";
 
 const root = resolve(__dirname, "../..");
@@ -30,6 +30,9 @@ describe("kit provenance record", () => {
     expect(kitHeaderItem(header("stat-card1") + "export {};")).toBe("stat-card1");
     expect(kitHeaderItem("export {};\n" + header("stat-card1"))).toBeNull();
     expect(kitHeaderItem("// plain file")).toBeNull();
+  });
+  it("lists the shadcn-composed pieces with files that exist", () => {
+    for (const piece of shadcnComposition) { expect(piece.shadcn.length, piece.piece).toBeGreaterThan(0); for (const file of piece.files) expect(existsSync(join(root, file)), file).toBe(true); }
   });
   it("lists only files that exist and carry the header for their item", () => {
     for (const record of kitProvenance) for (const file of record.files) {

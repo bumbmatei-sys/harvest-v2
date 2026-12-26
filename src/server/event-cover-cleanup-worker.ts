@@ -41,6 +41,29 @@ async function pending(pool: Pool) {
   return row.pending;
 }
 
+/** A reading plan cover no plan names any more (replaced, abandoned, plan deleted): the object goes first, then its row, under the row's lock. */
+async function cleanPlanCovers(pool: Pool, storage: Storage) {
+  let deleted = 0, failed = 0;
+  const skipped: string[] = [];
+  for (let i = 0; i < batchSize; i++) {
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      const { rows: [job] } = await client.query<CleanupRecord>("select * from public.reading_plan_cover_unused($1::uuid[])", [skipped]);
+      if (!job?.object_key) { await client.query("commit"); break; }
+      try { await storage.deleteObject(job.object_key); }
+      catch { await client.query("rollback"); skipped.push(job.file_id); failed++; continue; }
+      await client.query("select public.reading_plan_cover_removed($1::uuid)", [job.file_id]);
+      await client.query("commit");
+      deleted++;
+    } catch (error) {
+      await client.query("rollback").catch(() => undefined);
+      throw error;
+    } finally { client.release(); }
+  }
+  return { deleted, failed };
+}
+
 export async function sweepEventCovers(pool: Pool, storage: Storage) {
   const { rows: [row] } = await pool.query<{ retired: number }>(
     "select public.events_cover_retire_abandoned($1) as retired", [batchSize]);
@@ -54,7 +77,8 @@ export async function sweepEventCovers(pool: Pool, storage: Storage) {
     else skipped.push(result.id);
     if (result.outcome === "failed") failed++;
   }
-  return { retired: row.retired, deleted, failed, backlog: await pending(pool) };
+  const plan = await cleanPlanCovers(pool, storage);
+  return { retired: row.retired, deleted: deleted + plan.deleted, failed: failed + plan.failed, backlog: await pending(pool) };
 }
 
 export async function runEventCoverCleanupWorker(

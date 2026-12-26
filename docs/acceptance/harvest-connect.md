@@ -63,7 +63,7 @@ The supplied worktree's Git metadata is read-only. Implementation, checks and sc
 ### Checklist
 
 - [x] Mobile guest landing `/c/9f4c2a71d8e64b30a6f9c1057b2d8e43`, outside AppShell, with welcome and immediate resource access.
-- [x] Three next-step cards; connection/account actions disabled and marked coming soon. No compulsory form, identification, sign-in, claim or invitation.
+- [x] Next-step cards: guests see only what works; the connection and account cards are left off until they can (changed 23 Dec 2026 by `docs/plans/connect-qr-links.md`, founder 13 Dec; before, they were shown disabled as coming soon). Staff Preview marks them "Off until launch". No compulsory form, identification, sign-in, claim or invitation.
 - [x] `/resources/start` and three individual original text guides: introductory readings, common questions and next steps; no external media/download prerequisite.
 - [x] Exact opaque-code lookup exposes only the static public preview; unknown codes/resource IDs receive a safe general-resource fallback. Forged workspace hints are stripped.
 - [x] English next-intl copy/metadata, existing unsupported-language fallback, English label. Existing app supports only English; additional reviewed catalogues remain future work.

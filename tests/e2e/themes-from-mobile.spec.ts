@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 import { BRAND_THEMES, themeRegistry, type BrandTheme } from "../../src/lib/theme-registry";
 
 // Themes from Harvest Mobile (founder decision, 3 Dec 2026): the Appearance picker (Day/Night/System and 13 themes), the move of a saved dropped
@@ -14,7 +15,9 @@ test.use({ reducedMotion: "reduce" });
 async function look(page: Page, brand: BrandTheme | null, mode: "light" | "dark" | "system") {
   await page.evaluate(([b, m]) => { if (b) localStorage.setItem("harvest-brand-theme", b); else localStorage.removeItem("harvest-brand-theme"); localStorage.setItem("harvest-color-mode", m!); }, [brand, mode]);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  // /appearance is now the Settings pop-up over Home. Once it is up it hides the page's own heading from roles, so wait for the pop-up there.
+  const scope = new URL(page.url()).searchParams.has("settings") ? page.getByRole("dialog") : page;
+  await expect(scope.getByRole("heading").first()).toBeVisible();
   await settleForAxe(page);
 }
 async function axe(page: Page, name: string) {
@@ -60,7 +63,8 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   await page.getByTestId("appearance-theme-meridian-blue").click();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "meridian-blue");
   await expect(page.locator("body")).toHaveCSS("background-color", rgb(themeRegistry["meridian-blue"].light["--surface"]));
-  await page.getByRole("button", { name: "Ministry default" }).click();
+  // There is no ministry-wide default theme to go back to (founder decision, 13 Dec 2026): picking Original returns to it.
+  await page.getByTestId("appearance-theme-original").click();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "original");
 
   // Section accent utilities resolve to the active theme's tokens.
@@ -109,7 +113,8 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
     await expect(dialog.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
     await expect(dialog.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(13);
     await expect(dialog.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
-    await expect(dialog.getByRole("combobox", { name: "Ministry theme" })).toBeVisible();
+    // There is no ministry theme control (founder decision, 13 Dec 2026); /appearance opens this same section.
+    await expect(dialog.getByRole("combobox", { name: "Ministry theme" })).toHaveCount(0);
     await settleForAxe(page);
     await axe(page, `settings appearance ${mode}`);
     await page.screenshot({ path: `${evidence}/settings-appearance-1440-${mode}.png`, animations: "disabled" });
@@ -126,17 +131,23 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   for (const mode of ["light", "dark"] as const) {
     await look(page, null, mode);
     await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
-    const icons = await page.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("class")!.match(/text-accent-(\w+)/)![1]));
-    expect(icons.slice(0, 4).length, "accent-coloured pill icons").toBeGreaterThan(1);
-    expect(icons.slice(0, 2)).toEqual(["sage", "blue"]);
+    if (unifiedNavOn) {
+      // The unified Home body paints its app tiles with the shared tile tones (`--hv-tile-*`) instead of the section accents.
+      expect(await page.locator('[data-ministry-home-body] [class*="--hv-tile-"]').count(), "app tiles").toBeGreaterThan(1);
+    } else {
+      const icons = await page.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("class")!.match(/text-accent-(\w+)/)![1]));
+      expect(icons.slice(0, 4).length, "accent-coloured pill icons").toBeGreaterThan(1);
+      expect(icons.slice(0, 2)).toEqual(["sage", "blue"]);
+    }
     await page.screenshot({ path: `${evidence}/phone-menu-original-${mode}-390.png`, animations: "disabled" });
     await page.getByRole("button", { name: "Create" }).click();
     const sheet = page.getByRole("dialog", { name: "Create" });
     await expect(sheet).toBeVisible();
-    const tones = await sheet.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).color));
-    const palette = themeRegistry.original[mode] as Record<string, string>;
-    // Each kind keeps its prototype tone, so the first four pills show the four accents in the order their kinds dictate.
-    expect([...new Set(tones)].sort()).toEqual(["sage", "blue", "violet", "sand"].map((name) => rgb(palette[`--accent-${name}`])).sort());
+    // The Create sheet's rows wear the shared app-tile tones (`--hv-tile-*`, the same tiles as the dock grid), painted with the theme's own values.
+    const tiles = await sheet.locator('[data-create-kind] > span[aria-hidden="true"]').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
+    expect(tiles.length, "create tiles").toBeGreaterThan(3);
+    expect(new Set(tiles).size, "more than one tile tone").toBeGreaterThan(1);
+    for (const colour of tiles) expect(colour, "an opaque theme colour").not.toBe("rgba(0, 0, 0, 0)");
     await settleForAxe(page);
     await page.screenshot({ path: `${evidence}/phone-create-menu-original-${mode}-390.png`, animations: "disabled" });
     await page.keyboard.press("Escape");

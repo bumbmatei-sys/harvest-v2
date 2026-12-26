@@ -18,13 +18,15 @@ export interface SendEmailBinding {
     to: string;
     subject: string;
     text: string;
+    html?: string;
     replyTo?: string | { name: string; email: string };
   }): Promise<{ messageId: string }>;
 }
 
-export type MailConfig =
+export type MailConfig = (
   | { provider?: "resend"; apiKey: string; from: string }
-  | { provider: "cloudflare"; binding: SendEmailBinding; from: string };
+  | { provider: "cloudflare"; binding: SendEmailBinding; from: string }
+) & { /** Where replies go (EMAIL_REPLY_TO). Unset: the sender. */ replyTo?: string };
 
 const address = /^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 /** `Name <address>` or a bare address, as EMAIL_FROM holds it. */
@@ -33,6 +35,12 @@ export function parseSender(value: string) {
   const email = match?.[2] ?? match?.[3];
   if (!email || !address.test(email)) throw new Error("EMAIL_FROM_INVALID");
   return { name: match?.[1]?.trim() ?? "", email };
+}
+
+/** EMAIL_REPLY_TO, its own setting beside the sender. Empty means replies go to the sender; anything that is not one address refuses the setting. */
+export function replyAddress(value: string | undefined): string | undefined {
+  if (!value?.trim()) return undefined;
+  try { return parseSender(value).email; } catch { throw new Error("EMAIL_REPLY_TO_INVALID"); }
 }
 
 /**

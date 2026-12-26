@@ -5,7 +5,8 @@ import { origin, signIn } from "./helpers/session";
 import { ministryOwnedBy } from "./helpers/ministry";
 import { expectFullWidthShell } from "./helpers/layout";
 import { settleForAxe } from "./helpers/settle";
-import { openPage } from "./helpers/unified-nav";
+import { smallTouchTargets } from "./helpers/touch-targets";
+import { openPage, unifiedNavOn } from "./helpers/unified-nav";
 
 // CRM reports browser proof: figures from seeded data, role scopes, period switching by keyboard, the "fewer than 5" display, access denial,
 // and axe plus overflow checks at 360, 768 and 1280 in light and dark. Run it with and without HARVEST_SHELL_MODES=disabled.
@@ -20,13 +21,31 @@ async function setMode(page: Page, mode: "light" | "dark") {
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
 }
+// Below 1024px the unified phone shows the report list first; the report is the opened row. Only the hydrated phone screens count here: the server's
+// first paint still draws the wider report until the screen size is known, and a check made on it would not be checking the phone.
+const overviewRow = (page: Page) => page.locator('main [data-report-row="overview"] button');
+const onPhoneList = (page: Page) => unifiedNavOn && page.viewportSize()!.width < 1024;
+// The open report is kept in the address, so it is still open after a reload; the list is photographed with it closed.
+async function closeReport(page: Page) {
+  const opened = page.locator("[data-reports-unified]");
+  await expect(overviewRow(page).or(opened).first()).toBeVisible();
+  if (new URL(page.url()).searchParams.get("report")) { await expect(opened).toBeVisible(); await page.getByTestId("phone-detail-back").click(); }
+  await expect(opened).toBeHidden();
+}
+async function openReport(page: Page) {
+  if (!onPhoneList(page)) return;
+  const opened = page.locator("[data-reports-unified]");
+  await expect(overviewRow(page).or(opened).first()).toBeVisible();
+  if (!(await opened.isVisible())) await overviewRow(page).click();
+  await expect(opened).toBeVisible();
+}
 async function settled(page: Page) {
   await expect(page.getByTestId("reports-page")).toHaveAttribute("data-ready", "true");
   await page.evaluate(() => document.fonts.ready);
   await settleForAxe(page);
 }
-async function capture(page: Page, name: string) {
-  await settled(page);
+async function capture(page: Page, name: string, ready: () => Promise<void> = async () => { await openReport(page); await settled(page); }) {
+  await ready();
   expect(await page.locator("body").innerText()).not.toContain("MISSING_MESSAGE");
   await expectFullWidthShell(page);
   await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true, animations: "disabled" });
@@ -78,7 +97,7 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   await expect(page).toHaveURL(`${root}/crm/reports`);
   await settled(page);
   await expect(page.getByRole("heading", { level: 1, name: /Reports/ })).toBeVisible();
-  await expect(page.getByTestId("report-scope")).toHaveText("Ministry totals");
+  await expect(page.getByTestId("report-scope")).toHaveCount(0);
   await expect(page.getByTestId("reports-page")).toHaveAttribute("data-period", "last30");
   await expect(stat(page, "deals").getByTestId("report-value")).toHaveText("6");
   await expect(stat(page, "completed").getByTestId("report-value")).toHaveText("5");
@@ -86,7 +105,13 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   await expect(stat(page, "contacts").getByTestId("report-value")).toHaveText("6");
   await expect(page.getByTestId("report-table-sources")).toContainText("Added by hand");
   await expect(page.getByTestId("report-footer")).toContainText("UTC");
-  await expect(page.getByTestId("report-footer")).toContainText("Connect follow-up cases");
+  // The long small print is behind the "i" by the title.
+  await page.getByRole("button", { name: "About these figures" }).click();
+  await expect(page.getByTestId("report-about")).toContainText("Connect follow-up cases");
+  await page.keyboard.press("Escape");
+  // The box gives the focus back to its button as it closes; wait for that before moving on by keyboard.
+  await expect(page.getByTestId("report-about")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "About these figures" })).toBeFocused();
   // Unknown, CSV, Connect and Forms sources have no contacts: zero is shown as zero.
   await expect(page.getByTestId("report-table-sources").getByRole("row", { name: /Forms/ })).toContainText("0");
 
@@ -111,22 +136,49 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   expect(reads.every((read) => read.startsWith("GET ?period="))).toBe(true);
   expect(reads).toHaveLength(3);
 
+  // The first HTML on a phone (scripts off, so nothing hydrates): never the wider report the list replaces.
+  if (unifiedNavOn) {
+    const still = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, javaScriptEnabled: false, storageState: await page.context().storageState() });
+    const first = await still.newPage();
+    await first.goto(`${root}/crm/reports`);
+    await expect(first.locator("[data-reports-loading]")).toBeVisible();
+    await expect(first.getByTestId("reports-page")).toBeHidden();
+    await still.close();
+  }
+
   // Layout, axe and overflow: three widths, light and dark.
   for (const [width, height] of [[1280, 900], [768, 1024], [360, 800]] as const) {
     await page.setViewportSize({ width, height });
-    for (const mode of ["light", "dark"] as const) { await setMode(page, mode); await capture(page, `owner-${width}-${mode}`); }
+    for (const mode of ["light", "dark"] as const) {
+      await setMode(page, mode);
+      if (onPhoneList(page)) await closeReport(page);
+      if (onPhoneList(page)) await capture(page, `list-owner-${width}-${mode}`, async () => { await expect(overviewRow(page)).toBeVisible(); await settleForAxe(page); });
+      await capture(page, `owner-${width}-${mode}`);
+    }
   }
   await setMode(page, "light");
   await page.setViewportSize({ width: 360, height: 800 });
-  // Phones (phone batch 2, 10 Dec 2026): one period button opens the five periods as 44px menu items.
-  const periodButton = page.locator("[data-report-period-button]");
-  expect((await periodButton.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-  await periodButton.click();
-  for (const period of ["last7", "last30", "last90", "thisMonth", "lastMonth"]) {
-    const box = await page.getByTestId(`phone-period-${period}`).boundingBox();
-    expect(box!.height, period).toBeGreaterThanOrEqual(43.5);
+  if (unifiedNavOn) {
+    // R4 unified phone: the five periods are horizontal chips, each a 44px target (31px chip plus its ::after hit extension, counted by the shared check).
+    await openReport(page);
+    const chips = page.locator("[data-reports-unified]").getByRole("navigation", { name: "Reporting period" });
+    await expect(chips.getByRole("button")).toHaveText(["7 days", "30 days", "90 days", "This month", "Last month"]);
+    for (const label of ["7 days", "30 days", "90 days", "This month", "Last month"]) {
+      await chips.getByRole("button", { name: label }).scrollIntoViewIfNeeded();
+      expect(await smallTouchTargets(page, { scope: '[data-reports-unified] nav[aria-label="Reporting period"]', heightOnly: true }), label).toEqual([]);
+    }
+    await page.getByTestId("phone-detail-back").click();
+  } else {
+    // Phones (phone batch 2, 10 Dec 2026): one period button opens the five periods as 44px menu items.
+    const periodButton = page.locator("[data-report-period-button]");
+    expect((await periodButton.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    await periodButton.click();
+    for (const period of ["last7", "last30", "last90", "thisMonth", "lastMonth"]) {
+      const box = await page.getByTestId(`phone-period-${period}`).boundingBox();
+      expect(box!.height, period).toBeGreaterThanOrEqual(43.5);
+    }
+    await page.keyboard.press("Escape");
   }
-  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // Member: own work only, no contact sections, and three of six deals read "Fewer than 5".

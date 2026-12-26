@@ -27,8 +27,11 @@ async function join(page: Page, slug: string, communityName: string) {
   await page.getByRole("button", { name: "Join", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `Join ${communityName}` });
   await dialog.getByLabel("I confirm I am 18 or older").click();
+  const answered = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname === `/api/communities/${slug}/join`);
   await dialog.getByRole("button", { name: "Join", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/communities/${slug}/forum$`));
+  expect((await answered).ok()).toBe(true);
+  // The forum page is compiled on its first visit by the dev server, which can outlast the usual wait on a busy machine.
+  await expect(page).toHaveURL(new RegExp(`/communities/${slug}/forum$`), { timeout: 120_000 });
 }
 /** Axe and no sideways scroll in both colour schemes and at 1280 and 360; one screenshot per scheme and width (360 at device scale 2). */
 async function audit(page: Page, name: string) {
@@ -87,41 +90,54 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
   const at = (ms: number) => new Date(ms).toISOString();
   try {
     await join(m1.page, slug, name); await join(m2.page, slug, name);
-    const now = Date.now(), notFoundText = "This page could not be found";
+    const now = Date.now(), notFoundText = "Page not found";
 
     // 1. Owner creates the main event in the form, then publishes it.
     let mainId = "";
     await test.step("owner: create, save and publish in the event form", async () => {
       await owner.goto(`/workspaces/${tenant}/events`);
-      await expect(owner.getByText("No events in the next 14 weeks.")).toBeVisible();
+      await expect(owner.getByText("No upcoming events")).toBeVisible();
       await owner.getByRole("link", { name: "New event" }).first().click();
       await expect(owner).toHaveURL(/\/events\/new$/);
       await owner.getByLabel("Title").fill("Sunday gathering");
       await owner.getByLabel("Description").fill("Worship, a short message and tea afterwards.");
-      await owner.getByRole("button", { name: /Schedule/ }).first().click();
-      await owner.getByLabel("Starts").fill(local(now + 3 * day));
-      await owner.getByLabel("Ends").fill(local(now + 3 * day + 2 * hour));
-      await owner.getByRole("button", { name: /Access/ }).first().click();
+      await expect(owner).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/);
+      mainId = owner.url().split("/").at(-2)!;
+      const drawer = owner.locator("[data-event-drawer]"), done = () => drawer.getByRole("button", { name: "Done" }).click();
+      const moment = async (which: "start" | "end", value: string) => {
+        await owner.locator(`#event-${which}-day`).click();
+        const calendar = owner.locator("[data-slot=popover-content]"), wanted = value.slice(0, 10);
+        await expect(calendar.locator("[data-day]").first()).toBeAttached();
+        for (let n = 0; n < 3 && !(await calendar.locator(`[data-day="${wanted}"]`).count()); n++) await calendar.getByRole("button", { name: /next month/i }).click();
+        await calendar.locator(`[data-day="${wanted}"] button, button[data-day="${wanted}"]`).first().click();
+        await owner.locator(`#event-${which}-time`).fill(value.slice(11));
+      };
+      await owner.locator("[data-event-row=when]").click();
+      await moment("start", local(now + 3 * day));
+      await moment("end", local(now + 3 * day + 2 * hour));
+      await done();
+      await owner.locator("[data-event-row=place]").click();
       await owner.getByLabel("Join link").fill("https://meet.example.test/sunday");
-      await owner.getByLabel("Capacity").fill("1");
-      await owner.getByLabel("Reminder").selectOption("60");
+      await done();
+      await owner.locator("[data-event-row=who]").click();
       await owner.getByLabel("Capacity").fill("0");
-      await owner.getByRole("button", { name: "Save", exact: true }).click();
       await expect(owner.getByText("Enter a whole number above zero.")).toBeVisible();
       await owner.getByLabel("Capacity").fill("1");
-      await owner.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(owner).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
-      mainId = owner.url().split("/").pop()!;
-      await expect(owner.getByRole("heading", { name: "Sunday gathering" })).toBeVisible();
-      await expect(owner.getByLabel("Join link")).toHaveCount(0);
-      await owner.getByRole("button", { name: /Access/ }).first().click();
+      await done();
+      await expect(owner.getByText("Draft, saved").filter({ visible: true })).toBeVisible();
+      await owner.reload();
+      await expect(owner.getByLabel("Title")).toHaveValue("Sunday gathering");
+      await owner.locator("[data-event-row=place]").click();
       await expect(owner.getByLabel("Join link")).toHaveValue("https://meet.example.test/sunday");
+      await done();
+      await owner.locator("[data-event-row=who]").click();
       await expect(owner.getByLabel("Capacity")).toHaveValue("1");
+      await done();
       await audit(owner, "owner-form");
       await place(mainId);
-      await owner.getByRole("button", { name: "Publish", exact: true }).click();
-      await expect(owner.getByText("Published.")).toBeVisible();
-      // The public-page switches keep their drawn size and carry a 44px invisible tap area (tapArea.switch).
+      await owner.reload();
+      await owner.locator("[data-event-primary]").filter({ visible: true }).click();
+      await expect(owner.locator("[data-event-team]").getByText("Published")).toBeVisible();
       await tall(owner.getByRole("main").locator("button:not([role=switch])"));
     });
 
@@ -169,8 +185,8 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
       await expect(m2.page.getByText("Full", { exact: true })).toBeVisible();
       await expect(m2.page.getByRole("button", { name: "Going", exact: true })).toHaveCount(0);
       await audit(m2.page, "event-full");
-      await m2.page.getByRole("button", { name: "Join waitlist" }).click();
-      await expect(m2.page.getByText("You are on the waitlist.")).toBeVisible();
+      await m2.page.getByRole("button", { name: "Join waiting list" }).click();
+      await expect(m2.page.getByText("You are on the waiting list.")).toBeVisible();
       await expect(m2.page.getByRole("button", { name: "Claim seat" })).toHaveCount(0);
       await audit(m2.page, "event-waitlist");
 
@@ -188,11 +204,15 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
       await expect(m1.page.getByRole("button", { name: "Join online" })).toHaveCount(0);
       await expect(m1.page.content()).resolves.not.toContain("meet.example.test");
       await m1.page.goto(`/communities/${slug}/events/${soon}`);
+      // No answer, no join button: the link is for people who are going.
+      await expect(m1.page.getByRole("button", { name: "Join online" })).toHaveCount(0);
+      await m1.page.getByRole("button", { name: "Going", exact: true }).click();
       await m1.page.getByRole("button", { name: "Join online" }).click();
       await expect(m1.page.getByText("The join link is not available right now.")).toBeVisible();
       await expect(m1.page.content()).resolves.not.toContain("meet.example.test");
       await m1.page.goto(`/communities/${slug}/events/${live}`);
       await expect(m1.page.getByText("Happening now")).toBeVisible();
+      await m1.page.getByRole("button", { name: "Going", exact: true }).click();
       await m1.page.getByRole("button", { name: "Join online" }).click();
       await expect(m1.page.getByRole("link", { name: "Open meeting" })).toHaveAttribute("href", "https://meet.example.test/youth");
     });
@@ -226,8 +246,8 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
       await expect(owner.getByText("Draft", { exact: true }).first()).toBeVisible();
       await audit(owner, "owner-list");
       await owner.goto(`/workspaces/${tenant}/events/${mainId}`);
-      await owner.getByRole("link", { name: "Roster" }).click();
-      const table = owner.getByRole("table", { name: "Roster" });
+      await owner.getByRole("link", { name: "Guests" }).click();
+      const table = owner.getByRole("table", { name: "Guests" });
       await expect(table.getByRole("cell", { name: "Andrew Member" })).toBeVisible();
       await expect(table.getByRole("cell", { name: "Rebecca Member" })).toBeVisible();
       await expect(table.getByText("Going", { exact: true })).toBeVisible();
@@ -240,12 +260,13 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
 
     await test.step("owner: cancelling asks first, then locks the form and shows members the cancelled state", async () => {
       await owner.goto(`/workspaces/${tenant}/events/${mainId}`);
-      await owner.getByRole("button", { name: /Access/ }).first().click();
-      await owner.getByRole("button", { name: "Cancel event" }).click();
+      await owner.locator("[data-event-menu]").filter({ visible: true }).click();
+      await owner.getByRole("menuitem", { name: "Cancel event" }).click();
       const dialog = owner.getByRole("alertdialog");
       await expect(dialog).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel event" }).click();
       await expect(owner.getByText("A cancelled event cannot be changed.")).toBeVisible();
+      await owner.locator("[data-event-row=who]").click();
       await expect(owner.getByLabel("Capacity")).toBeDisabled();
       await m2.page.goto(`/communities/${slug}/events/${mainId}`);
       await expect(m2.page.getByText("This event was cancelled.")).toBeVisible();

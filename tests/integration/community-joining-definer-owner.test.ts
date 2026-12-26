@@ -32,14 +32,15 @@ const definers = ["public.community_definer_reset()", "public.community_public(t
   "public.community_notice_actor(uuid,uuid,text,text,boolean,text)",
   // C15b (0042)
   "public.community_email_enqueue(integer)", "public.community_email_claim(integer)", "public.community_email_complete(uuid,text,text)",
-  "public.community_email_prefs_save(text,text)", "public.community_email_unsubscribe(uuid,uuid,text)"];
+  "public.community_email_prefs_save(text,text)", "public.community_email_unsubscribe(uuid,uuid,text)",
+  "public.community_is_archived(uuid,uuid)", "public.community_archived_notice()"];
 const tables = ["communities", "community_memberships", "entitlements", "community_member_profiles", "community_invites", "community_member_invite_links", "community_member_invite_referrals", "community_support_threads", "audit_logs", "workspaces", "discover_listings", "community_applications", "community_categories", "community_files", "community_posts", "community_comments", "community_likes", "community_reports", "community_moderation_actions", "community_warnings", "community_appeals", "community_post_revisions", "community_comment_revisions", "community_notifications", "community_email_deliveries", "workspace_members", "community_channels", "community_channel_members", "community_messages", "community_message_reactions", "community_channel_reads", "community_chat_state", "community_chat_purge_runs", "community_dm_conversations", "community_dm_participants", "community_dm_messages", "community_dm_blocks", "community_dm_report_evidence", "notification_area_preferences"];
 let fixture: Awaited<ReturnType<typeof testDatabase>>, tenant: string, open: string, hidden: string;
 let roleCreated = false;
 const copied: { table: string; name: string }[] = [];
 
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(["o-owner", "o-joiner", "o-invited"].map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(fixture.db, "o-owner", "Owner test", "church")).tenantId;
   open = (await createCommunity(fixture.db, "o-owner", tenant, { name: "Open", slug: "owner-open" })).id;
@@ -76,6 +77,8 @@ beforeAll(async () => {
   await fixture.admin.query(`grant execute on function public.blog_scope_clear(), public.blog_scope_restore(jsonb),
     public.notification_community_email_since(uuid,text), public.notification_area_lookup(uuid,text,text),
     public.account_erase_active() to ${role}`);
+  // 0272: the account row lock stays with the real owner, so this role needs no UPDATE on users.
+  await fixture.admin.query(`grant execute on function public.account_lock_present(text) to ${role}`);
 
   await fixture.admin.query(`grant select on public.workspace_member_access, public.account_erase_grants to ${role}`);
   for (const definer of definers) await fixture.admin.query(`alter function ${definer} owner to ${role}`);

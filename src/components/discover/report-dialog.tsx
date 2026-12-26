@@ -19,7 +19,7 @@ import type { ListingCardItem } from "./listing-card";
 export function ReportListingDialog({ item, signedIn, returnTo, onOpenChange }: { item: ListingCardItem | null; signedIn: boolean; returnTo: string; onOpenChange: (open: boolean) => void }) {
   const t = useTranslations("DiscoverScreens");
   return <Dialog open={item !== null} onOpenChange={onOpenChange}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+    <DialogContent data-discard-guard="" className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader><DialogTitle className="break-words">{t("report.title")}</DialogTitle></DialogHeader>
       {item && <ReportBody key={`${item.type}:${item.id}`} item={item} signedIn={signedIn} returnTo={returnTo} close={() => onOpenChange(false)} />}
     </DialogContent>

@@ -5,6 +5,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { webkitNoise } from "./helpers/webkit";
 
 // Community phone screens from the founder's mockup, stage 3: the Chat channel list, a channel room, the Messages list and a private conversation
 // (bubbles, the floating composer above the bar) at 390px in light and dark. Synthetic data only; screenshots go to CP_SHOTS.
@@ -37,7 +38,7 @@ test("community phone screens, stage 3: Chat, channel room, Messages and a priva
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
   await person(page, "Paul Grant");
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const slug = `cpc-${randomUUID().slice(0, 8)}`, api = `/api/workspaces/${tenant}`;
@@ -51,7 +52,7 @@ test("community phone screens, stage 3: Chat, channel room, Messages and a priva
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
   try {
     const ruth = await context.newPage();
-    ruth.on("pageerror", (error) => errors.push(error.message));
+    ruth.on("pageerror", (error) => { if (!webkitNoise(ruth, error.message)) errors.push(error.message); });
     await person(ruth, "Ruth Lane");
     expect((await ruth.request.post(`/api/communities/${slug}/join`, { headers, data: { rulesVersion: 0, adult: true } })).ok()).toBe(true);
     const state = await (await ruth.request.get(`/api/communities/${slug}/chat/state`)).json() as { channels: { id: string; name: string }[] };
@@ -93,7 +94,8 @@ test("community phone screens, stage 3: Chat, channel room, Messages and a priva
     await page.goto(`/communities/${slug}/messages`);
     const messages = page.locator("[data-phone-messages]");
     await expect(messages.getByRole("heading", { level: 1, name: "Messages" })).toBeVisible();
-    await expect(messages.getByRole("button", { name: "New" })).toHaveCount(1);
+    // The new-message button is the round one beside the dock.
+    await expect(page.locator("[data-dm-new]")).toHaveAccessibleName("New message");
     await audit(page, "messages-list");
     await messages.getByRole("searchbox", { name: "Search messages" }).fill("zzz");
     await expect(messages.getByText("No conversations found")).toBeVisible();

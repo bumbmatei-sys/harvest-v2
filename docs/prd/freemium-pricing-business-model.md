@@ -1,7 +1,7 @@
 # Harvest V2 — Freemium Pricing & Business Model
 
-**Status:** Founder-endorsed pricing direction; proposed commercial specification for review and unit-economics validation. Not an authorization to charge, launch payments, enable providers or deploy.  
-**Date:** 15 December 2026  
+**Status:** Founder-approved plans, prices, allowances, add-on direction and the six answers in section 12. Not activated: no buying, billing or real provider. Not an authorization to charge, launch payments, enable providers or deploy.  
+**Date:** 15 December 2026, revised 24 December 2026 ([founder decision](../decisions/2026-12-24-pricing-and-provider-strategy.md): names, yearly discount, allowances, add-ons, providers)  
 **Scope:** Ministry workspace subscriptions (mobile and desktop), permanently free personal experience, usage add-ons, future creator-commerce fees, sponsorship and enterprise.  
 **Companions:** [Mobile ministry #586](https://github.com/bumbmatei-sys/harvest-v2/pull/586), [Desktop ministry #587](https://github.com/bumbmatei-sys/harvest-v2/pull/587), [Personal app and directories #588](https://github.com/bumbmatei-sys/harvest-v2/pull/588).
 
@@ -11,29 +11,33 @@ Harvest should be affordable, unified and sustainable. Freemium is the acquisiti
 
 - Personal account is permanently free: Bible/reading plans, participating in communities, messaging within allowed policies, personal notes/journal, church and ministers directories, personal minister profile, and access to free courses/resources. Paid third-party offers may still have a price; free access is not a guarantee of unlimited video, storage or abuse-prone usage. Fair-use/security controls and accessibility/privacy are not premium features.
 - Free ministry is a separate workspace entitlement, not a personal account restriction. Core systems available in limited capacity; no permanently bundled external social connection, bulk newsletter, paid AI entitlement or professional integrations.
-- One affordable subscription rather than a separate subscription for every tool. Hybrid pricing: predominantly capacity-based, with meaningful premium capability gates. Starter is the biggest value jump; Pro and Organization support growing complexity.
+- One affordable subscription rather than a separate subscription for every tool. Hybrid pricing: predominantly capacity-based, with meaningful premium capability gates. Starter is the biggest value jump; Pro and Max support growing complexity. We charge for what uses resources rather than restrict ministry work.
 - Personal identity, records, permissions, routes and workflows are the same across devices and survive upgrades/downgrades. Never manufacture duplicate records to meter them.
 - No ads in the personal app as part of this proposal; no sale of private personal data. No spiritual/discipleship leaderboard tied to pricing.
 - Existing legal/payment decision remains in force: [Professional V1 launch scope](professional-v1-launch-scope.md) and [founder decisions, November 2026](../decisions/founder-decisions-2026-11.md) record Dodo Payments for Harvest SaaS subscriptions; creator commerce and donations providers undecided; paid features deferred until founder opens LLC and explicitly approves activation. No live payments, migrations, provider connections or deployments authorized here. Reconcile this proposal with current release scope/flags, do not claim planned features have shipped.
 
-## 2. Pricing plans (latest agreed direction)
+## 2. Pricing plans
 
-All amounts USD before applicable tax, per ministry workspace/month, not per believer. Annual option: pay for ten months, receive twelve months of subscription (2 months free, effective 16.67% discount). Prices and limits are hypotheses pending measured cost validation, exact founder approval before public offers, legal/tax review and provider eligibility. The revised restricted Free plan supersedes the earlier generous free allowance (unlimited contacts/projects, 2 admins and 500 newsletter sends). The latest 8/4/2/0% commercial fee schedule supersedes earlier lower proposals.
+US dollars before tax, per ministry, not per believer. On a yearly plan the month costs whole dollars: $17, $44 and $89, a little over 10% less, shown as "10% off". The yearly price is that month times twelve and is stored, never calculated from a percentage. The discount is for the plan only, not for add-ons.
 
-| Plan | Monthly | Annual total | Effective monthly on annual | Purpose |
+Every place that offers the plans starts on **yearly**; monthly is a manual switch. **Pro is marked "Recommended"**. Free stays the chosen plan until someone picks another. The prices are approved for the pricing screens; buying stays closed ("Coming soon") until billing is approved.
+
+| Plan | Month | Year | Per month on a year | Purpose |
 |---|---:|---:|---:|---|
 | Personal | $0 | $0 | $0 | Every believer; independent account |
-| Free ministry | $0 | $0 | $0 | Explore Harvest; acquisition |
-| Starter | $19 | $190 | $15.83 | Run ministry; primary paid conversion |
-| Professional | $49 | $490 | $40.83 | Grow ministry; primary recurring revenue |
-| Organization | $99 | $990 | $82.50 | Scale international/larger ministries |
-| Enterprise | Custom | Custom | Custom | Networks, denominations and complex organizations |
+| Free | $0 | $0 | $0 | Explore Harvest |
+| Starter | $19 | $204 | $17 | Run a ministry; main step to paid |
+| Pro | $49 | $528 | $44 | Grow a ministry |
+| Max | $99 | $1,068 | $89 | Large and multi-location ministries |
+| Enterprise | Custom | Custom | Custom | Networks, denominations, complex organizations |
+
+People always see Free, Starter, Pro and Max. The stored ids are `free`, `starter`, `pro` and `organization` and do not change, so existing records, limits and interfaces keep working.
 
 Do not advertise unimplemented features or unsupported country/payment capabilities as purchasable. Personal remains free even if all associated ministry memberships are paid, cancelled or changed. Enterprise includes proposed centralized multi-workspace/network administration, organization-wide authorized reporting, custom integrations, SSO, migration assistance, negotiated allowances and dedicated support; separate commercial contract and security review. No automatic enterprise access to another tenant's private data.
 
 ## 3. Complete ministry entitlement matrix
 
-| Entitlement | Free | Starter | Professional | Organization |
+| Entitlement | Free | Starter | Pro | Max |
 |---|---:|---:|---:|---:|
 | Admin seats | 1 | 3 | 15 | 50 |
 | CRM contacts | 100 | Unlimited | Unlimited | Unlimited |
@@ -48,11 +52,16 @@ Do not advertise unimplemented features or unsupported country/payment capabilit
 | Active forms | 1 | 10 | Unlimited | Unlimited |
 | QR codes | 1 | 10 | Unlimited | Unlimited |
 | Active fundraisers | 1 | 5 | Unlimited | Unlimited |
-| File storage | 500 MB | 10 GB | 50 GB | 150 GB |
-| Connected social accounts | 0 | 1 | 3 | 6 |
-| Newsletter emails/month | 0 | 5,000 | 20,000 | 50,000 |
-| Automations | 0 | 5 | 25 | 100 |
-| AI assistant | Finite trial only | Limited | Standard | Extended |
+| File storage | 500 MB | 10 GB | 25 GB | 50 GB |
+| External connections, one shared pool | 0 | 2 | 4 | 8 |
+| Office requests (mail, calendar, files) | Not included | Fair use | Fair use | Fair use |
+| Newsletter emails/month | 0 | 5,000 | 10,000 | 11,000 |
+| Nonessential notification emails/month | 0 | 1,000 | 2,000 | 3,000 |
+| Social messages and sent Office mail/month | 0 | 1,000 | 2,500 | 5,000 |
+| Auto-DM runs/month | 0 | 100 | 250 | 500 |
+| Managed ads | 0 | 10 | 25 | 50 |
+| Automations switched on | 0 | 5 | 25 | 100 |
+| AI assistant (internal cost ceiling a month, never shown) | None | $0.55 | $1.25 | $1.50 |
 | Analytics | Basic | Standard | Advanced | Advanced |
 | Public ministry page | Basic | Full | Full | Full |
 | Website builder | No | Yes | Yes | Yes |
@@ -67,7 +76,7 @@ Do not advertise unimplemented features or unsupported country/payment capabilit
 | Ministers directory / eligible service inquiries | Yes | Yes | Yes | Yes |
 | Authorized data export | Yes | Yes | Yes | Yes |
 
-All tiers include basic role enforcement, security, privacy, follow-up, shared task views, CRM, giving records, and discipleship within limits. Core project/people/content records are shared across screens. No different limit for each duplicate view. Basic templates and basic public page should remain useful. Starter unlocks newsletters, social publishing, website builder, domains and Office integrations, all subject to readiness and included usage. Standard/advanced analytics and automations refer to separately specified functionality; do not build vague tier-only variants before cataloging exact feature IDs. AI trial duration/credit budget and paid AI allowances must be decided after cost measurement; trial is one-time capped, not recurring free credits. No implied unlimited video or paid provider services.
+All tiers include basic role enforcement, security, privacy, follow-up, shared task views, CRM, giving records, and discipleship within limits. Core project/people/content records are shared across screens. No different limit for each duplicate view. Basic templates and basic public page should remain useful. No own video hosting or streaming: a livestream is an embedded YouTube Live, and no plan promises video. Starter unlocks newsletters, social publishing, website builder, domains and Office integrations, all subject to readiness and included usage. Standard/advanced analytics and automations refer to separately specified functionality; do not build vague tier-only variants before cataloging exact feature IDs. The AI ceiling covers the models and the assistant's outside tools together. Free has no AI budget; a one-time trial would need its own decision.
 
 **Metering definitions proposed for builder review (not previously settled):**
 - Admin seats count distinct accepted workspace identities with privileged operational access (including owner); pending invitations reserve seat or recheck at acceptance; ordinary community members, students and personal users are not admin seats. No billing per congregation member. Prevent seat rotation abuse and retain least-privilege roles even on Free.
@@ -76,27 +85,59 @@ All tiers include basic role enforcement, security, privacy, follow-up, shared t
 - Tasks, courses, products, communities and QR codes count canonical non-deleted records or published/active records as specified in a versioned contract before implementation. Define exact counting for subtasks, archived tasks, multiple form links and drafts; avoid surprise limits and loopholes. One QR code linked from multiple views counts once. No surprise billing for existing old records.
 - Community members count unique active accepted members across the workspace, not per community; person in multiple communities counts once. Define inactive/paused and pending admission; handle membership and purchased entitlement fairly; do not cap personal participation globally.
 - Storage measured by owned retained bytes, including uploaded media and versions as defined; shared link to same file does not create another charge. Use consistent decimal GB/MB display or documented binary conversion. Separate video transcoding/delivery, egress, external data and fair-use protections; file quota is not a promise of unlimited streaming.
-- Social accounts are actual billable active connections, across platforms and shared views; multiple admins using a connection do not multiply count. Track disconnect lifecycle and vendor billing lag. Newsletter quota counts actual billable outbound sends/recipients including retries according to agreed meter semantics; reset at billing month, define period timezone and annual-plan monthly replenishment. Transactional security/account emails excluded from customer marketing quota. No double-counting idempotent retry.
-- Automations count enabled workflow definitions, with separate run/action quotas and expensive external actions; active count alone does not bound cost. Define AI credits by measurable usage, with intelligible user allowance and no unknown token liabilities. Clear fair-use/abuse rate limits for every tier; "unlimited" means no ordinary record count cap, not infinite capacity or unlimited third-party spend.
+- **External connections** are what the provider bills, once each, in one pool for the ministry: social accounts, personal Office mailboxes, external blogs, ad accounts and other billable connections, in any mix. One Google or Microsoft account is one connection for mail, calendar and files together. A Facebook Page and its Instagram account are two, their ad account a third. Administrators bring no connection of their own. Design: [shared connections](../superpowers/specs/2026-12-24-external-connections-entitlement-design.md).
+- **Office has no monthly request limit.** Provider limits, fair use, abuse protection and the message allowance still apply.
+- **Notification emails:** only nonessential ones count. Sign-in, security, receipts and other essential mail is never counted or blocked, and a notice in the app always arrives.
+- Newsletter quota counts actual billable outbound sends/recipients including retries according to agreed meter semantics; it returns every calendar month (UTC), also on a yearly plan, and does not carry over. Transactional security/account emails excluded from customer marketing quota. No double-counting idempotent retry.
+- Automations count enabled workflow definitions, with separate run/action quotas and expensive external actions; active count alone does not bound cost. People see AI use as a simple share used, not as dollars or tokens. Clear fair-use/abuse rate limits for every tier; "unlimited" means no ordinary record count cap, not infinite capacity or unlimited third-party spend.
 
 ## 4. Add-ons and consumption revenue
 
-| Add-on | Proposed price | Notes |
-|---|---:|---|
-| Additional social account | $8/month initially | Recurring vendor cost; paid tiers only |
-| Additional 10,000 newsletter sends | $4 | Usage pack; define expiry/reset and delivery costs |
-| Additional 10 GB storage | $2/month | Video/transcoding/delivery separately metered |
-| Additional administrator | $3/month | Paid tiers; preserve upgrade differentiation |
-| Additional AI credits | From $5 | Model mix, credits and hard cost cap TBD |
-| SMS / phone / WhatsApp | Usage-based | Only approved providers and explicit recipient consent |
-| Additional video hosting | Usage-based | Storage, transcoding and delivery cost |
-| Advertising | Customer pays ad network directly | Harvest not ad-funds intermediary |
+Paid plans only. Monthly for what stays, packs for what is used up. Costs, margins and the effect of card fees: [unit economics](../design/freemium-pricing/unit-economics.md). Catalog, balances and billing: [design](../superpowers/specs/2026-12-24-addons-consumption-billing-design.md).
 
-Proposal: Free does not buy single add-ons to bypass its intended limits; upgrade first. Paid add-ons permit modest overflow but do not grant advanced features/permissions of higher tiers. Confirm seat add-on ceiling and pack eligibility with founder before launch. Never automatically incur overage or upgrade. Show allowance, actual usage, reset date and projected next invoice; explicit quantity, price, currency, recurring vs one-time, confirmation, cancel and spending cap. One consolidated Harvest SaaS bill for plan and approved add-ons where provider supports it; not one invoice combining unrelated donations/creator transactions or ad spend. If paid entitlement ends, gracefully restrict further consumption; existing records retained under policy.
+| Add-on | Price | Kind | Direct provider cost | Direct margin |
+|---|---:|---|---:|---:|
+| One administrator | $3/month | Monthly | Varies | To measure |
+| 25 GB storage | $2/month | Monthly | $0.46 | 77% |
+| 50 GB storage | $4/month | Monthly | $0.93 | 77% |
+| 100 GB storage | $8/month | Monthly | $1.85 | 77% |
+| One external connection | $8/month | Monthly | $1.00 at scale | 87.5% |
+| 100 managed ads | $4/month | Monthly | $1.00 | 75% |
+| 10,000 newsletter emails | $4 | Pack | $1.60 | 60% |
+| 25,000 newsletter emails | $10 | Pack | $4.00 | 60% |
+| 50,000 newsletter emails | $20 | Pack | $8.00 | 60% |
+| 1,000 outside actions by the assistant | $8 | Pack | $2.00, by weight | 75% |
+| 5,000 nonessential notification emails | $7 | Pack | $1.75 | 75% |
+| 10,000 social messages | $4 | Pack | $1.00 | 75% |
+| 1,000 Auto-DM runs | $8 | Pack | $2.00 | 75% |
+| AI credits | $5 | Pack | $1.25 | 75% |
+
+- **Open, before the packs are built (after the merge into `main`):** at the confirmed $0.16 per 1,000 the three newsletter packs earn 60% before card fees, and 45.5%, 51.5% and 53.5% when bought on their own, below the 65% floor. The founder's yes of 24 December covers the plans, not the packs. Choose then: a higher pack price, fewer emails, or accept it.
+- There is no Office request add-on. The assistant's actions are weighted, because some apps cost five times as much; see the [assistant tools PRD](assistant-external-tools.md). With our own verified sign-in apps the pack may grow to 5,000 for the same price.
+- An extra administrator brings no connection, AI, newsletter emails or storage.
+- Advertising money is paid by the ministry straight to the ad network.
+- Free does not buy add-ons. An add-on adds amounts and never opens a feature of a higher plan, such as several locations.
+- Never an automatic extra charge or upgrade. The screen shows what is used, what is left, when it returns and the next invoice, and recommends the next plan when that is the better deal.
+- Recurring add-ons are on the plan's invoice. When a plan or add-on ends, records stay readable and exportable; only new use waits.
+- The 10% yearly discount does not apply to add-ons.
+
+## 4b. Later: texts, WhatsApp and phone calls
+
+Recorded only. Not built and not switched on without a separate founder yes. US prices; every country has its own, so a price list per country is needed and the final price is shown before anything is activated.
+
+| Later add-on | US provider cost | US price | Direct margin |
+|---|---:|---:|---:|
+| Local phone number | $3/month | $10/month (founder's choice) | 70% |
+| Texts | from $0.008 a segment | from $0.04 a segment | 80% at the lowest cost |
+| Calls | from $0.01 a minute | from $0.04 a minute | 75% at the lowest cost |
+| 10,000 WhatsApp messages | $1.00 | $4 + Meta's fees | 75% without Meta's fees |
+| US text campaign registration | $20/month | Passed on | None |
+
+One-time registration, carrier and setup fees come on top. A WhatsApp number also uses an external connection. Meta bills its fees straight to the ministry's own WhatsApp business account. Never promise unlimited use. The provider lists calls from $0.010 only over a customer's own phone trunk and from $0.014 through its interface, so the 75% needs checking.
 
 ## 5. Separate financial flows and commissions
 
-| Harvest platform fee | Free | Starter | Professional | Organization |
+| Harvest platform fee | Free | Starter | Pro | Max |
 |---|---:|---:|---:|---:|
 | Commercial sales | 8% | 4% | 2% | 0% |
 | Donations | 0% | 0% | 0% | 0% |
@@ -104,14 +145,14 @@ Proposal: Free does not buy single add-ons to bypass its intended limits; upgrad
 
 Payment processing fees, taxes, currency conversion, refunds and chargebacks are separate. No claim of fee-free payments. SaaS subscriptions via Dodo (confirmed prior decision, still gated). Commercial creator courses, coaching, paid membership, workshop and digital-product sales via separately approved provider; donations via separately approved fundraising/provider model or existing external payment links and recorded gifts. Do not treat donations as commercial revenue or commercial sales as donations. Existing Giving ledger is recording/pledge functionality, not a claim that Harvest processes donations. All paid commerce remains deferred until LLC and separate legal/provider approval.
 
-Illustrative total monthly Harvest fees = subscription + eligible gross commercial volume × platform rate, before processing/tax and subject to eventual fee-base/refund rules. At $1,000 sales: Free $80; Starter $59; Professional $69; Organization $99. Pairwise thresholds on monthly billing: Free/Starter $475; Starter/Pro $1,500; Pro/Organization $2,500. Actual cheapest envelope: Free up to $475, Starter until $1,500, Pro until $2,500, Organization thereafter (ties at boundaries; only if capacities/features sufficient). Annual effective pricing, regional discounts, add-ons and tax change thresholds. Define eligible base (tax, discount, refund, currency, dispute, settlement, fee recognition) and provider fee reconciliation in commercial PRD before activation. Never mix provider processing fees with Harvest revenue. Show seller transparent checkout and settlement breakdown; no hidden fee.
+Illustrative total monthly Harvest fees = subscription + eligible gross commercial volume × platform rate, before processing/tax and subject to eventual fee-base/refund rules. At $1,000 sales: Free $80; Starter $59; Pro $69; Max $99. Pairwise thresholds on monthly billing: Free/Starter $475; Starter/Pro $1,500; Pro/Max $2,500. Actual cheapest envelope: Free up to $475, Starter until $1,500, Pro until $2,500, Max thereafter (ties at boundaries; only if capacities/features sufficient). Annual effective pricing, regional discounts, add-ons and tax change thresholds. Define eligible base (tax, discount, refund, currency, dispute, settlement, fee recognition) and provider fee reconciliation in commercial PRD before activation. Never mix provider processing fees with Harvest revenue. Show seller transparent checkout and settlement breakdown; no hidden fee.
 
 ## 6. Upgrade experience and lifecycle
 
-Free demonstrates the integrated product: one admin, 100 contacts, one project/community/course and limited records. Upgrade naturally to Starter for unlimited core contacts/projects/tasks, more content and members, newsletter, social connection and professional page/domain. Pro for team scale, advanced analytics/automation, custom roles and capacity. Organization for multi-campus, larger teams and resources. Enterprise for networks.
+Free demonstrates the integrated product: one admin, 100 contacts, one project/community/course and limited records. Upgrade naturally to Starter for unlimited core contacts/projects/tasks, more content and members, newsletter, social connection and professional page/domain. Pro for team scale, advanced analytics/automation, custom roles and capacity. Max for multi-campus, larger teams and resources. Enterprise for networks.
 
 - Pricing page monthly/yearly toggle, Personal free vs ministry plans clearly distinguished, comparison table, transparent tax/currency/add-ons/fees, feature availability, fair use and no misleading "unlimited". Use existing theme and approved shared components on desktop/mobile.
-- Contextual upgrade prompt near limit: example "Your CRM is growing — 95 of 100 contacts used. Upgrade to Starter: unlimited contacts and projects, social publishing, newsletters and more — $19/month." Show meter, reset (where applicable), CTA to plans, dismiss and continue authorized work. Propose warnings at 80%, 95% and limit, dedupe notifications, owner/billing admin targeted. Avoid interstitials on Bible, prayer, course or sensitive follow-up. Explain gate reason (permission vs plan vs provider vs feature not yet available).
+- Contextual upgrade prompt near limit: example "Your CRM is growing — 95 of 100 contacts used. Upgrade to Starter: unlimited contacts and projects, social publishing, newsletters and more — $19/month." Show meter, reset (where applicable), the add-on when there is one, CTA to plans, dismiss and continue authorized work. Propose warnings at 80%, 95% and limit, dedupe notifications, owner/billing admin targeted. Avoid interstitials on Bible, prayer, course or sensitive follow-up. Explain gate reason (permission vs plan vs provider vs feature not yet available).
 - Hard limits at creation/activation or consumption; existing read, edit within allowance where safe, export, delete and manage billing always available to authorized users; never delete data simply for exceeding plan. Do not arbitrarily remove purchased personal access or existing member participation on downgrade. Reconcile grandfathered records and excess admin seats with owner, prevent new allocation, preserve read/export and least-privilege security. Define retention/archival independently of billing, with notice and export; no indefinite retention guarantee.
 - **Outreach grace:** do not abruptly disable an active salvation/outreach response form at 100 contacts. Propose bounded, explicitly disclosed grace intake/overflow queue for already active outreach forms, consent/privacy maintained, owner warnings and follow-up/export permitted; no automatic charges. Set time/volume cap, secure retention and honest fallback when exhausted before launch. Ordinary manual CRM creation follows cap. Never lose submitted responses silently or claim accepted submissions that were not stored.
 - Free signup no credit card required (proposal). Paid plan selection/checkout explicit; plan changes show prorated or next-period treatment, renewal, annual discount and final total before payment. Cancel/renewal, failure/dunning, grace window, downgrade, restore, refunds/chargeback and tax invoice rules approved separately. No accidental plan change or live test charge. Keep personal app available regardless of workspace billing.
@@ -120,19 +161,23 @@ Free demonstrates the integrated product: one admin, 100 contacts, one project/c
 
 ## 7. Unit economics and sustainability
 
-Track actual vendor cost at platform/account level, not fictitious free allocation per workspace. Candidate cost inputs from previous discussion (illustrative, re-verify current public pricing and signed terms before decisions):
-- Zernio: graduated marginal connected-account tiers; earlier discussion cited first two provider-account connections free, then $6/$3/$1 per account by volume. Never assume each Harvest tenant receives two free connections. Review [Zernio pricing](https://zernio.com/pricing), actual bracket thresholds, quotas, media/ads/add-on costs and billing lag. No zero-cost social forever on Free.
-- Amazon SES: earlier example $0.10/1,000 outbound emails base before extras; [pricing](https://aws.amazon.com/ses/pricing/). Include deliverability, bounce/complaint handling, dedicated IP if required, attachments, retries, suppression and region.
-- Cloudflare R2: earlier estimate $0.0185/GB-month for a prospective 2027 rate; [pricing](https://developers.cloudflare.com/r2/pricing/). Treat as scenario, not confirmed contracted rate. Include operations, transcoding, video delivery, backups and retention.
-- Dodo: earlier illustrative 4.5% + $0.40 US card charge; [pricing](https://dodopayments.com/pricing). Verify actual country, payment type, taxes, international/FX, chargebacks, subscription add-ons, fees and payout terms. Separate gross billings, tax, refunds, net receipts and COGS.
-- Also database/compute/CDN, auth, notifications, maps/geocoding, AI, observability, support/moderation/safeguarding, free personal accounts and maintenance. Model usage distribution and peak/full allowance, not just average. Review contracted prices and cost alerts before public promise.
+Goal: at least 70% gross margin, monthly and yearly. The founder's estimate, with connections at $1:
 
-Example monthly paid mix: 70% Starter, 25% Professional, 5% Organization → weighted ARPA $30.50 before discount (19×.70 + 49×.25 + 99×.05). 10,000 active workspaces, 5% paid (500), 9,500 free, assumed free direct cost $0.50/month, paid direct cost $8/month, fixed overhead $2,000/month:
-- Subscription revenue $15,250/month, free cost $4,750, paid cost $4,000, fixed $2,000; illustrative contribution after these costs $4,500/month.
-- Break-even conversion c = (free cost + fixed overhead / N) / (ARPA − paid direct cost + free cost) = 0.70 / 23 ≈ 3.04% at these assumptions, or 305 paying workspaces after rounding up. This is a simplified model, not a forecast.
-- Direct cost includes billing fees and reasonable allocation for personal free users or model those users separately; never count twice. Fixed overhead must include salaries/development/support where relevant; acquisition, taxes, churn, annual/region discounts and transaction/add-on revenue excluded unless separately modeled. No claim of profitability.
-- Model scenarios at 1k/10k/100k active workspaces, conversion 1–20%, paid mix, annual adoption, free cohort activity, resource usage and vendor marginal tiers. Track MRR/ARR, paid conversion by cohort, time-to-value, churn/retention, ARPA, gross/contribution margin, CAC/payback, support cost, personal/free monthly active cost, quota saturation, failed payments, refunds, abuse. Avoid monetizing sensitive religious data; aggregate operational metrics only, permission/retention controlled.
-- Before final pricing: validate actual usage in pilots, worst-case max usage and gross-margin target per tier, discounted annual plans and sponsored/regional economics; choose numerical caps/credit packs based on measured costs. Revisit allowances as provider economies improve; no retroactive unexpected increase. Set transparent contract/notice/grandfathering policy.
+| Plan | Month | Cost | Margin | Year | Cost | Margin |
+|---|---:|---:|---:|---:|---:|---:|
+| Starter | $19 | $5.53 | 70.9% | $204 | $60.83 | 70.2% |
+| Pro | $49 | $12.83 | 73.8% | $528 | $146.90 | 72.2% |
+| Max | $99 | $27.04 | 72.7% | $1,068 | $314.71 | 70.5% |
+
+These are estimates, not measured costs or guarantees. The full check, with early prices, cards from abroad, tax, free ministries and full use, is in [unit economics](../design/freemium-pricing/unit-economics.md). In short:
+
+- The table is right on its own assumptions, without the included social messages, runs and ads. With them, at half use every plan is between 76 and 80%.
+- With every allowance used up and a yearly plan paid from Europe, plans land at 65 to 67%. That is at $0.10 per 1,000 newsletter emails. Our own account pays $0.16, which makes it 63.3 to 66%, just under the 65% floor for Starter and Max. The founder accepted this on 24 December 2026; prices and email amounts stay.
+- While Harvest is small, connections cost up to $6 each, but that extra is never more than $218 a month in total. The 70% goal for Harvest as a whole is reached between 100 and 200 paying ministries at 60% use.
+- The real cost of a free ministry decides the result. Measure it in the pilot.
+- X, and one Google account billed three times by today's code are not in the estimate.
+
+Also track database, hosting, sign-in, maps, support, safeguarding, refunds, payout fees and free personal accounts. Before buying opens: measure in a pilot, confirm the prices and contracts, and set ceilings per provider. No retroactive unexpected increase; notice and grandfathering first. Never use sensitive religious data to sell; only totals about operation.
 
 ## 8. Global affordability and enterprise
 
@@ -142,7 +187,7 @@ Sponsored workspace: church/ministry/partner funds another ministry's software a
 
 ## 9. Technical and UX implementation requirements
 
-One versioned product/entitlement catalog (typed plan ID, price IDs by interval/currency, limits, feature flags, additive allowances, billing period, fees, effective date). Separate domain permissions, entitlements and readiness flags; all three must pass server side, not UI-only. Billing provider adapter remains provider-neutral; idempotent signed webhook verification, event reconciliation, delayed/out-of-order updates, auditable entitlement changes and admin recovery. No secrets in clients, no trust in return URL to activate plan. Protect workspace scope/RLS, prevent payment webhook cross-tenant assignment.
+One versioned product/entitlement catalog (typed plan ID, price IDs by interval/currency, limits, feature flags, additive allowances, billing period, fees, effective date), with add-on versions, grants and a usage ledger as in the [billing design](../superpowers/specs/2026-12-24-addons-consumption-billing-design.md). Separate domain permissions, entitlements and readiness flags; all three must pass server side, not UI-only. Billing provider adapter remains provider-neutral; idempotent signed webhook verification, event reconciliation, delayed/out-of-order updates, auditable entitlement changes and admin recovery. No secrets in clients, no trust in return URL to activate plan. Protect workspace scope/RLS, prevent payment webhook cross-tenant assignment.
 
 Quota service checks canonical record create/activate/consume atomically and concurrency-safe; idempotent metering ledger for usage, reservation/commit/release where needed, retry/refund semantics and source attribution. Plan upgrades/downgrades apply consistently across mobile/desktop/API, caches invalidated promptly, durable notification and no stale permission bypass. Version limits so changes can be rolled out and grandfathered. Existing records backfill and reconcile safely; no destructive migration. Plan status separate from subscription invoice status and provider failures. No gating of account security, deletion, privacy requests, data export or safety/reporting.
 
@@ -150,9 +195,11 @@ Shared UI: public pricing page, billing settings, plan comparison, usage dashboa
 
 ## 10. Delivery sequence and acceptance
 
+The order of the work, with its dependencies, is in the [plans and add-ons roadmap](../plans/plans-and-addons-roadmap.md). In outline:
+
 1. Confirm legal entity, provider gates, unit economics, exact entitlement definitions and commercial approval; no live billing now. Reconcile existing PRs #586–588 and launch scope; avoid duplicate plan models.
 2. Build versioned catalog, entitlement/usage services in synthetic mode, permission/feature-gate matrix and quota counting; feature-flagged billing UI and public pricing preview.
-3. Validate full workflow with Free → Starter → Pro → Organization, downgrade and expiry, billing provider sandbox only under separate approval, audit reconciliation and failure cases. Add-ons and sponsor pilots after exact definitions.
+3. Validate full workflow with Free → Starter → Pro → Max, downgrade and expiry, billing provider sandbox only under separate approval, audit reconciliation and failure cases. Add-ons and sponsor pilots after exact definitions.
 4. Paid activation after LLC, explicit founder and provider/legal approval, independent review, green exact-head CI and operational readiness. Creator commerce/donation handling remains separate gated projects. No launch or charge authorized by this PRD.
 
 Acceptance:
@@ -165,3 +212,20 @@ Acceptance:
 
 ## 11. Reference
 [Typed pricing reference and calculators](../design/freemium-pricing/pricing-reference.ts) are illustrative catalog and arithmetic, not production billing or finalized provider terms. All implementation choices not explicitly agreed (meter definitions, trial budget, warning thresholds, add-on caps, grace duration, regional tiers, legal terms) require review before commitment.
+
+[Unit economics](../design/freemium-pricing/unit-economics.md) holds the calculation and the sources.
+
+## 12. Founder answers, 24 December 2026
+
+The founder approved the order of work and these six points:
+
+| # | Subject | Decided |
+|---|---|---|
+| 1 | X charges per post ($0.015, or $0.20 with a link) | X stays off at launch. A prepaid X balance may come later |
+| 2 | The 70% goal | 70% at normal use, never under 65%, with one accepted exception: our account pays $0.16 per 1,000 newsletter emails, so the rarest worst case (everything used, paid yearly, from Europe) may be up to 1.7 points under it. Prices and email amounts stay |
+| 3 | Included each month, Starter / Pro / Max | Social messages 1,000 / 2,500 / 5,000; Auto-DM runs 100 / 250 / 500; managed ads 10 / 25 / 50 |
+| 4 | Packs | Valid for 12 months |
+| 5 | Failed payment or a smaller plan | 14 days to sort things out |
+| 6 | Add-ons on a yearly plan | Charged for the rest of that year, on one invoice |
+
+Unchanged from the founder's document, and worth another look after the pilot: Max includes only 1,000 more newsletter emails than Pro, and Free has no AI.

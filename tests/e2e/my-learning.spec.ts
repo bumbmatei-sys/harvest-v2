@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
 
 // My learning (0211): Library > Learning lists the signed-in person's own courses with real counts; an empty state when there are none.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -18,9 +19,8 @@ async function check(page: Page, name: string, width: number, scheme: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${scheme} scrolls sideways`).toBe(true);
   if (width < 1024) {
     // Every link and button in the page body is at least 44px tall on a phone.
-    const small = await page.locator("main a:visible, main button:visible").evaluateAll((nodes) =>
-      nodes.map((node) => [node.textContent?.trim(), node.getBoundingClientRect().height] as const).filter(([, height]) => height < 44));
-    expect(small, `${name} ${width} ${scheme} small targets`).toEqual([]);
+    // The shared check, which counts the tap area a chip extends with its ::after.
+    expect(await smallTouchTargets(page, { scope: "main", heightOnly: true }), `${name} ${width} ${scheme} small targets`).toEqual([]);
   }
 }
 
@@ -46,7 +46,8 @@ test("Library > Learning lists the person's own courses with real counts, and an
   await signIn(learner);
   // Before any enrolment: the empty state, with a way to find courses.
   await learner.goto("/account/learning");
-  await expect(learner.getByRole("heading", { name: "Your learning", level: 1 })).toBeVisible();
+  // Desktop: the page is titled by its rail entry (founder, 23 Dec 2026).
+  await expect(learner.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
   await expect(learner.getByRole("heading", { name: "No courses yet" })).toBeVisible();
   await expect(learner.getByRole("link", { name: "Explore courses" })).toHaveAttribute("href", "/discover?type=course");
 
@@ -81,8 +82,7 @@ test("Library > Learning lists the person's own courses with real counts, and an
   await learner.setViewportSize({ width: 390, height: 844 });
   await learner.reload();
   const dock = learner.locator("[data-phone-dock]");
-  await expect(dock.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Library" })).toHaveAttribute("aria-current", "page");
-  await expect(learner.locator("[data-free-phone-header]").getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "My learning" })).toHaveAttribute("aria-current", "page");
+  await expect(dock.getByRole("button", { name: "Open applications" })).toBeVisible(); // Library is a tool of the personal grid
   await expect(learner.locator("[data-learning-course]")).toHaveCount(3);
   await expect(learner.locator(`[data-learning-course="${walk}"]`)).toContainText("2 of 3 lessons · In progress");
   await expect(table).toBeHidden();

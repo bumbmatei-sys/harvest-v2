@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
-import { HeartHandshake } from "lucide-react";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { ZodError } from "zod";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { campaignFollowUpTeam, listFollowUpCases } from "@/server/follow-up-cases";
+import { campaignFollowUpTeam, followUpContactNames, followUpTimeZone, followUpPlans, listFollowUpCases } from "@/server/follow-up-cases";
 import { listAssignableMembers } from "@/server/follow-up-members";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
-import { canManageFollowUp, canOpenFollowUp, parseQueueQuery, queueTabs } from "@/lib/follow-up-ui";
+import { canManageFollowUp, canOpenFollowUp, parseQueueQuery, queueTabs, queueViews } from "@/lib/follow-up-ui";
+import type { FollowUpPlanned } from "@/lib/follow-up-cases";
+import { serverNow } from "@/server/event-page";
 import { AccessState } from "@/components/access-state";
-import { FollowUpOpenButton } from "@/components/connect-admin/follow-up-open-button";
 import { FollowUpQueue } from "@/components/connect-admin/follow-up-queue";
-import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("FollowUp");
@@ -32,7 +31,7 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   const workspace = await getWorkspace(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !canOpenFollowUp(workspace.role)) return <AccessState />;
   const query = parseQueueQuery(await searchParams, workspace.role);
-  const ask = (cursor?: string) => listFollowUpCases(db, session.user.id, tenantId, { state: query.state === "all" ? undefined : query.state, cursor, campaignId: query.campaign });
+  const ask = (cursor?: string) => listFollowUpCases(db, session.user.id, tenantId, { state: query.state === "all" ? undefined : query.state, view: query.view, q: query.q, cursor, campaignId: query.campaign });
   const listing = await ask(query.cursor).then((page) => ({ page, cursor: query.cursor }), (error: unknown) => {
     if (error instanceof ZodError) return ask().then((page) => ({ page, cursor: undefined })); // a malformed cursor starts over
     throw error;
@@ -43,16 +42,17 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   const team = query.campaign ? await campaignFollowUpTeam(db, session.user.id, tenantId, query.campaign).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; }) : [];
   const members = [...allMembers.filter((member) => team.includes(member.id)), ...allMembers.filter((member) => !team.includes(member.id))];
   const manage = canManageFollowUp(workspace.role);
-  // Phone list (founder, 5 Dec 2026): no search here, so PhoneListHead puts the state chips with the round add button at their end, then the count line; desktop is unchanged.
-  return <PhoneListHead className="space-y-4">
-    <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3">
-      <div {...phoneListFlat}><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HeartHandshake className="size-3.5" aria-hidden="true" />{t("area")}</div>
-        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
-      {manage && <div {...phoneListSlot("chips-end")} data-list-actions className="flex shrink-0 items-center"><span className="phone-list:hidden"><FollowUpOpenButton tenantId={tenantId} /></span>
-        <span className="hidden phone-list:inline-flex"><FollowUpOpenButton tenantId={tenantId} round /></span></div>}
-    </div>
-    <FollowUpQueue tenantId={tenantId} currentUserId={session.user.id} members={members} manage={manage} tabs={queueTabs(workspace.role)} state={query.state} campaign={query.campaign}
-      nextCursor={listing.page.nextCursor} hasCursor={listing.cursor !== undefined}
-      rows={listing.page.items.map((item) => ({ id: item.id, state: item.state, contactId: item.contactId, assigneeId: item.assigneeId, stateChangedAt: item.stateChangedAt.toISOString() }))} />
-  </PhoneListHead>;
+  const names = await followUpContactNames(db, session.user.id, tenantId, listing.page.items.map((item) => item.contactId));
+  const plans = await followUpPlans(db, session.user.id, tenantId, listing.page.items.map((item) => item.id));
+  const format = await getFormatter(), now = serverNow();
+  const timeZone = await followUpTimeZone(db, session.user.id, tenantId);
+  const names_ = new Map(members.map((member) => [member.id, member.name]));
+  const who = (id: string | null) => id === null ? "" : id === session.user.id ? t("you") : names_.get(id) ?? t("anotherMember");
+  // "2 hours ago" today, "Yesterday", then the day: how long someone has been waiting, or since their case last moved.
+  const when = (at: Date) => now - at.getTime() < 60_000 ? t("justNow") : now - at.getTime() < 24 * 3_600_000 ? format.relativeTime(at, now) : format.dateTime(at, { month: "long", day: "numeric", timeZone });
+  // "Call, Dec 28": a plain day, so it is printed as that day wherever the reader is.
+  const planned = (plan: FollowUpPlanned | undefined) => [plan?.nextAction ? t(`plan.actions.${plan.nextAction}`) : "", plan?.dueOn ? format.dateTime(new Date(`${plan.dueOn}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }) : ""].filter(Boolean).join(", ");
+  return <FollowUpQueue tenantId={tenantId} manage={manage} query={{ ...query, cursor: listing.cursor }} nextCursor={listing.page.nextCursor} hasCursor={listing.cursor !== undefined}
+    views={manage ? [...queueViews] : ["done"]} states={queueTabs(workspace.role)}
+    rows={listing.page.items.map((item) => ({ id: item.id, state: item.state, name: names.get(item.contactId) ?? null, who: who(item.assigneeId), when: when(item.assigneeId ? item.stateChangedAt : item.createdAt), planned: planned(plans.get(item.id)), asked: t("askedOn", { date: format.dateTime(item.createdAt, { month: "long", day: "numeric", timeZone }) }) }))} />;
 }

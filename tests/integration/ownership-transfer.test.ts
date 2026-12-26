@@ -12,6 +12,10 @@ vi.mock("../../src/server/http", async importOriginal => ({
   verifiedUser: async () => requestActor,
   verifyOrigin: () => {},
 }));
+vi.mock("../../src/server/auth-instance", async importOriginal => ({
+  ...await importOriginal<typeof import("../../src/server/auth-instance")>(),
+  getAuth: () => ({ api: { getSession: async () => ({ session: { createdAt: signedInAt() } }) } }),
+}));
 import { POST } from "../../src/app/api/workspaces/[tenantId]/ownership-transfer/route";
 import { testDatabase } from "../database";
 import * as schema from "../../src/db/schema";
@@ -23,6 +27,9 @@ import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const owner = "transfer-owner", admin = "transfer-admin", member = "transfer-member", outsider = "transfer-outsider";
 let requestActor = owner;
+/** How long ago the request's session signed in, in minutes. */
+let sessionAge = 0;
+const signedInAt = () => new Date(Date.now() - sessionAge * 60_000);
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, other: string;
 const offer = () => ownershipTransfer(f.db, owner, tenant, { action: "offer", recipientUserId: admin });
 
@@ -133,4 +140,34 @@ it("commits one concurrent acceptance, audits and notifies both people, and unlo
   expect((await listOwnershipNotifications(f.db, member, tenant)).unread).toBe(0);
   expect((await accountDeletionBlockers(f.db, owner)).ownershipTransfers).toEqual([]);
   await expect(deleteMyAccount(f.db, owner, now, { confirm: "DELETE" }, null, now)).resolves.toHaveProperty("reference");
+});
+
+it("asks for a fresh sign-in to offer and to accept, and not to decline or cancel", async () => {
+  const { tenantId: workspace } = await createLegacyWorkspace(f.db, outsider, "Fresh Ministry", "church");
+  await f.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values ($1,$2,'admin')", [workspace, member]);
+  const post = async (actor: string, age: number, input: unknown) => {
+    requestActor = actor; sessionAge = age;
+    const response = await POST(new Request("https://app.example.invalid", { method: "POST", body: JSON.stringify(input) }), { params: Promise.resolve({ tenantId: workspace }) });
+    return { status: response.status, body: await response.json() };
+  };
+  const stored = async () => (await f.admin.query(`select (select count(*)::int from workspace_ownership_offers where tenant_id=$1) as offers,
+    (select string_agg(user_id || ':' || role_id, ',' order by user_id) from workspace_members where tenant_id=$1) as roles,
+    (select count(*)::int from audit_logs where tenant_id=$1 and action='ministry.ownership_transfer') as audits`, [workspace])).rows[0];
+  const stale = { status: 401, body: { details: { code: "REAUTH_REQUIRED" } } };
+  try {
+    const before = await stored();
+    expect(await post(outsider, 16, { action: "offer", recipientUserId: member })).toMatchObject(stale);
+    expect(await stored()).toEqual(before);
+    const offered = await post(outsider, 14, { action: "offer", recipientUserId: member });
+    expect(offered.status).toBe(201);
+    const pending = await stored();
+    expect(await post(member, 16, { action: "accept", offerId: offered.body.id })).toMatchObject(stale);
+    expect(await stored()).toEqual(pending);
+    expect((await post(member, 60, { action: "decline", offerId: offered.body.id })).status).toBe(200);
+    const again = await post(outsider, 0, { action: "offer", recipientUserId: member });
+    expect((await post(outsider, 60, { action: "cancel", offerId: again.body.id })).status).toBe(200);
+    const last = await post(outsider, 0, { action: "offer", recipientUserId: member });
+    expect((await post(member, 1, { action: "accept", offerId: last.body.id })).status).toBe(200);
+    expect((await stored()).roles).toContain(`${member}:owner`);
+  } finally { requestActor = owner; sessionAge = 0; }
 });

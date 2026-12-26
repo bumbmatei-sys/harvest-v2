@@ -80,14 +80,15 @@ test("phone Discover rows, filters sheet, compact product page and creator page;
   await signIn(phone);
   await phone.goto("/discover");
   await hydrated(phone);
-  const rows = phone.locator("[data-discover-phone]");
-  await expect(rows.getByRole("heading", { name: "Find your people" })).toBeVisible();
-  await expect(rows.getByRole("heading", { name: "Made for your growth" })).toBeVisible();
+  const rows = phone.locator("[data-discover-phone]:visible");
+  await expect(rows.getByRole("heading", { name: "Courses" })).toBeVisible();
+  await expect(rows.getByRole("heading", { name: "Communities" })).toBeVisible();
   await expect(phone.locator("[data-discover-desktop]")).toBeHidden();
   const save = rows.getByRole("button", { name: "Save Foundations of faith" });
   await save.click();
   await expect(save).toHaveAttribute("aria-pressed", "true");
   await phoneAudit(phone, "discover");
+  await rows.locator("[data-phone-more]").click();
   await phone.getByRole("button", { name: "Filter discoveries" }).click();
   const sheet = phone.locator("[data-discover-filter-sheet]");
   await expect(sheet.getByRole("heading", { name: "Find your next thing" })).toBeVisible();
@@ -101,46 +102,40 @@ test("phone Discover rows, filters sheet, compact product page and creator page;
   await hydrated(phone);
   await expect(rows.getByRole("heading", { name: "Courses" })).toBeVisible();
 
-  // The free course: a full-screen detail with back, tabs and the sticky access footer; no dock and no landing hero.
+  // The free course: a full-screen page with back, the lessons and one sticky action; no dock and no landing hero.
   await rows.getByRole("link", { name: "Foundations of faith" }).click();
   await expect(phone).toHaveURL(new RegExp(`/courses/faith-${stamp}$`));
-  const product = phone.locator("[data-catalog-phone]");
+  const product = phone.locator("[data-course-page]");
   await expect(product.getByRole("heading", { name: "Foundations of faith", level: 1 })).toBeVisible();
   await hydrated(phone);
-  await expect(phone.locator("[data-viewport=desktop]")).toBeEmpty();
   await expect(phone.locator("[data-slot=landing-buy-box]")).toHaveCount(0);
   await expect(phone.locator("[data-phone-dock]")).toHaveCount(0);
   await expect(phone.locator("[data-free-phone-header]")).toHaveCount(0);
   await expect(product.getByText("Start your walk with clear, short lessons")).toBeVisible();
-  await expect(product.getByRole("heading", { name: "What's inside" })).toBeVisible();
-  const footer = phone.locator("[data-catalog-phone-footer]");
-  await expect(footer.getByText("Free", { exact: true })).toBeVisible();
-  await expect(footer.getByRole("button", { name: "Enrol for free" })).toBeVisible();
-  // The creator row opens the creator page (the author has an approved listing, so the course names them).
-  await expect(product.locator("[data-catalog-phone-creator]")).toHaveAttribute("href", `/creators/${tenant}`);
+  await expect(product.getByRole("heading", { name: "What's included" })).toBeVisible();
+  await expect(product.getByText("A certificate")).toBeVisible();
+  const footer = phone.locator("[data-course-footer]");
+  await expect(footer.getByRole("button", { name: "Start for free" })).toBeVisible();
+  // Nobody has said yes to being named as its author, so the course names the ministry, as plain words.
+  await expect(product.locator("[data-course-by]")).toHaveText("Course by Grace Community Church");
+  await expect(product.locator("[data-course-by] a")).toHaveCount(0);
   await phoneAudit(phone, "product-overview");
-  await product.getByRole("button", { name: "Included" }).click();
-  await expect(product.locator("[data-catalog-phone-tab=included]").getByText("A certificate")).toBeVisible();
-  await phoneAudit(phone, "product-included");
-  // No reviews yet: the Reviews tab is for people who have it; enrol, then review.
-  await expect(product.getByRole("button", { name: "Reviews" })).toHaveCount(0);
-  await footer.getByRole("button", { name: "Enrol for free" }).click();
+  await footer.getByRole("button", { name: "Start for free" }).click();
   await expect(phone).toHaveURL(new RegExp(`/courses/faith-${stamp}/learn`));
   expect((await phone.request.put(`/api/catalog/faith-${stamp}/review`, { headers: { origin }, data: { rating: 5, body: "Gentle and clear." } })).status()).toBe(200);
   await phone.goto(`/courses/faith-${stamp}`);
   await hydrated(phone);
-  await expect(footer.getByRole("link", { name: "Open lessons" })).toBeVisible();
-  await expect(footer.getByText("0% complete")).toBeVisible();
-  await product.getByRole("button", { name: "Reviews" }).click();
-  await expect(product.locator("[data-catalog-phone-tab=reviews]").getByText("Gentle and clear.")).toBeVisible();
+  await expect(footer.getByRole("link", { name: "Continue", exact: true })).toBeVisible();
+  await expect(product.locator("[data-course-progress]")).toContainText("0%");
+  await expect(product.getByText("Gentle and clear.")).toBeVisible();
   await phoneAudit(phone, "product-reviews");
 
-  // The priced course keeps checkout off: the price and the turned-off Buy now.
+  // The priced course keeps checkout off: no price and no buy button, one line that it is not open.
   await phone.goto(`/courses/circle-${stamp}`);
   await hydrated(phone);
-  await expect(footer.getByText("€9")).toBeVisible();
-  await expect(footer.getByText("Checkout opens soon.")).toBeVisible();
-  await expect(footer.getByRole("button", { name: "Buy now" })).toBeDisabled();
+  await expect(footer.getByRole("note")).toHaveText("Paid courses are not open yet.");
+  await expect(product).not.toContainText("€9");
+  await expect(phone.getByRole("button", { name: "Buy now" })).toHaveCount(0);
   expect((await phone.request.post(`/api/catalog/circle-${stamp}/enrolment`, { headers: { origin } })).status()).toBe(404);
   await phoneAudit(phone, "product-paid");
   // Back returns to where the person came from.
@@ -161,14 +156,14 @@ test("phone Discover rows, filters sheet, compact product page and creator page;
   await expect(creator.getByRole("button", { name: "Save Foundations of faith" })).toHaveAttribute("aria-pressed", "true");
   await phoneAudit(phone, "creator");
 
-  // Desktop is unchanged: the card grid on Discover and the landing page with its buy box.
+  // On a computer: the card grid on Discover and the course page with its card.
   await phone.setViewportSize({ width: 1440, height: 900 });
   await phone.goto("/discover");
   await expect(phone.locator("[data-discover-desktop]")).toBeVisible();
   await phone.goto(`/courses/circle-${stamp}`);
   await hydrated(phone);
-  await expect(phone.locator("[data-slot=landing-buy-box]")).toBeVisible();
-  await expect(phone.locator("[data-catalog-phone]")).toHaveCount(0);
+  await expect(phone.locator("[data-course-card]")).toBeVisible();
+  await expect(phone.locator("[data-course-footer]")).toBeHidden();
   await expect(phone.getByRole("heading", { name: "The growth circle", level: 1 })).toBeVisible();
   await phone.screenshot({ path: `${evidence}/product-paid-1440-light.png` });
   await context.close();

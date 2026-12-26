@@ -1,9 +1,15 @@
 "use client";
 import { useId, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PhoneDrawer } from "@/components/phone-drawer";
+import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { useFormLayout } from "@/hooks/use-form-layout";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { budgetCategories, type BudgetCategory } from "@/lib/campaign-budget";
@@ -11,18 +17,27 @@ import { centsText, parseCents } from "@/lib/fundraising";
 import { giftMethods, wholeMoney, raisedAfterGift, remainingAfterExpense, type MoneyTransaction } from "@/lib/money-screen";
 import { dayDate } from "@/lib/ministry-ledger";
 
-/** The mockup's sheet: a bottom sheet on a phone, a dialog beside the desktop shell. */
-export function MoneySheet({ open, onOpenChange, title, children, onCloseAutoFocus }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode; onCloseAutoFocus: (event: Event) => void }) {
-  const phone = useMediaQuery("(max-width: 1023.98px)");
-  if (phone) return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={title} onCloseAutoFocus={onCloseAutoFocus} data-money-sheet="">{<div className="px-4 pb-6 pt-1">{children}</div>}</PhoneDrawer>;
+/** The mockup's sheet: a bottom sheet on a phone, a dialog beside the desktop shell. With `backLabel` (gift and expense details) the phone shows a full-screen
+ * detail view instead, with the curved header band and the round back button of the other detail pages. */
+export function MoneySheet({ open, onOpenChange, title, children, onCloseAutoFocus, busy, backLabel }: { /** A save is running. */ busy?: boolean; open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode; onCloseAutoFocus: (event: Event) => void; backLabel?: string }) {
+  const phone = useFormLayout(open, useMediaQuery("(max-width: 1023.98px)"));
+  if (phone && backLabel) return <Sheet open={open} onOpenChange={onOpenChange}>
+    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus} data-money-sheet=""
+      className="bg-background w-full gap-0 sm:max-w-md [color:var(--money-text)]">
+      <SheetTitle className="sr-only">{title}</SheetTitle>
+      <div className="phone-header-curve relative z-10"><PhoneDetailHeader title={title} backLabel={backLabel} onBack={() => onOpenChange(false)} /></div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4">{children}</div>
+    </SheetContent>
+  </Sheet>;
+  if (phone) return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={title} onCloseAutoFocus={onCloseAutoFocus} busy={busy} data-money-sheet="">{<div className="px-4 pb-6 pt-1 [&_[data-slot=native-select-wrapper]]:w-full">{children}</div>}</PhoneDrawer>;
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent data-money-sheet="" onCloseAutoFocus={onCloseAutoFocus} className="max-h-[92dvh] max-w-[430px] overflow-y-auto rounded-[22px] border-0 p-5 [background:var(--money-card)] [color:var(--money-text)]">
+    <DialogContent data-money-sheet="" onCloseAutoFocus={onCloseAutoFocus} className="max-h-[92dvh] max-w-[430px] [&_[data-slot=native-select-wrapper]]:w-full overflow-y-auto rounded-[22px] border-0 p-5 [background:var(--money-card)] [color:var(--money-text)]">
       <DialogHeader><DialogTitle className="text-xl tracking-tight">{title}</DialogTitle></DialogHeader>{children}
     </DialogContent>
   </Dialog>;
 }
 
-export const fieldClass = "min-h-11 w-full min-w-0 rounded-xl border border-[var(--money-input)] bg-[var(--money-card)] px-3 py-2.5 text-base text-[var(--money-text)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--money-blue)] disabled:opacity-60";
+export const fieldClass = "h-11 w-full min-w-0 rounded-xl text-base";
 export const sheetButton = "mt-3.5 min-h-11 w-full rounded-xl text-[13px] font-semibold";
 const labelClass = "mb-1.5 mt-3.5 block text-[13px] font-semibold";
 
@@ -58,20 +73,20 @@ export function MoneyForm({ mode, currency, projectName, raisedCents, remainingC
   }
   return <form onSubmit={(event) => void submit(event)} noValidate>
     <label htmlFor={`${id}a`} className={labelClass}>{currency ? t("amount", { currency }) : t("amountPlain")}</label>
-    <input id={`${id}a`} className={cn(fieldClass, "text-[26px] font-semibold")} inputMode="decimal" placeholder={t("amountPlaceholder")} required autoComplete="off" value={amount} onChange={(event) => setAmount(event.target.value)} />
+    <Input id={`${id}a`} className={cn(fieldClass, "text-[26px] font-semibold")} inputMode="decimal" placeholder={t("amountPlaceholder")} required autoComplete="off" value={amount} onChange={(event) => setAmount(event.target.value)} />
     <label htmlFor={`${id}p`} className={labelClass}>{t("project")}</label>
-    <select id={`${id}p`} className={fieldClass} disabled><option>{projectName}</option></select>
+    <NativeSelect id={`${id}p`} className={fieldClass} disabled><NativeSelectOption>{projectName}</NativeSelectOption></NativeSelect>
     <label htmlFor={`${id}n`} className={labelClass}>{gift ? t("donor") : t("description")}</label>
-    <input id={`${id}n`} className={fieldClass} maxLength={gift ? 90 : 200} placeholder={gift ? t("anonymous") : t("descriptionPlaceholder")} value={name} onChange={(event) => setName(event.target.value)} />
+    <Input id={`${id}n`} className={fieldClass} maxLength={gift ? 90 : 200} placeholder={gift ? t("anonymous") : t("descriptionPlaceholder")} value={name} onChange={(event) => setName(event.target.value)} />
     <label htmlFor={`${id}k`} className={labelClass}>{gift ? t("method") : t("category")}</label>
-    <select id={`${id}k`} className={fieldClass} value={kind} onChange={(event) => setKind(event.target.value)}>
-      {gift ? giftMethods.map((value) => <option key={value} value={value}>{t(`methods.${value}`)}</option>) : budgetCategories.map((value) => <option key={value} value={value}>{t(`categories.${value}`)}</option>)}
-    </select>
+    <NativeSelect id={`${id}k`} className={fieldClass} value={kind} onChange={(event) => setKind(event.target.value)}>
+      {gift ? giftMethods.map((value) => <NativeSelectOption key={value} value={value}>{t(`methods.${value}`)}</NativeSelectOption>) : budgetCategories.map((value) => <NativeSelectOption key={value} value={value}>{t(`categories.${value}`)}</NativeSelectOption>)}
+    </NativeSelect>
     <label htmlFor={`${id}d`} className={labelClass}>{t("date")}</label>
-    <input id={`${id}d`} type="date" className={fieldClass} required value={date} onChange={(event) => setDate(event.target.value)} />
+    <Input id={`${id}d`} type="date" className={fieldClass} required value={date} onChange={(event) => setDate(event.target.value)} />
     <div className="my-3 rounded-xl bg-[var(--money-hint-bg)] p-3 text-[13px] text-[var(--money-hint)]" aria-live="polite" data-money-hint="">{hint}</div>
     {error && <p role="alert" className="text-xs text-[var(--money-red)]">{error}</p>}
-    <Button type="submit" disabled={busy} className={cn(sheetButton, "mt-0 bg-[var(--money-blue)] text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90")}>{busy ? t("saving") : expense ? t("saveChanges") : gift ? t("saveGift") : t("saveExpense")}</Button>
+    <Button type="submit" disabled={busy} className={cn(sheetButton, "mt-0")}>{busy ? t("saving") : expense ? t("saveChanges") : gift ? t("saveGift") : t("saveExpense")}</Button>
   </form>;
 }
 
@@ -95,33 +110,33 @@ export function PlanForm({ currency, planned, onSubmit }: { currency: string | n
     setBusy(false);
     if (failed) setError(failed);
   }
-  return <div>
+  return <div data-discard-guard="">
     {budgetCategories.map((category) => <div key={category}>
       <label htmlFor={`${id}${category}`} className={labelClass}>{currency ? t("plan.field", { category: t(`categories.${category}`), currency }) : t("plan.fieldPlain", { category: t(`categories.${category}`) })}</label>
-      <input id={`${id}${category}`} className={fieldClass} inputMode="decimal" placeholder={t("amountPlaceholder")} autoComplete="off" value={values.get(category) ?? ""}
+      <Input id={`${id}${category}`} className={fieldClass} inputMode="decimal" placeholder={t("amountPlaceholder")} autoComplete="off" value={values.get(category) ?? ""}
         onChange={(event) => setValues((current) => new Map(current).set(category, event.target.value))} />
     </div>)}
     {error && <p role="alert" className="mt-3 text-xs text-[var(--money-red)]">{error}</p>}
-    <Button type="button" disabled={busy} onClick={() => void save()} className={cn(sheetButton, "bg-[var(--money-blue)] text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90")}>{busy ? t("saving") : t("plan.save")}</Button>
+    <Button type="button" disabled={busy} onClick={() => void save()} className={sheetButton}>{busy ? t("saving") : t("plan.save")}</Button>
   </div>;
 }
 
 /** A gift or expense in full, with Edit and Void for expenses (owners and admins only reach it), and the other view's link. */
-export function TransactionDetail({ row, projectName, currency, other, onEdit, onVoid, onOther }: {
-  row: MoneyTransaction; projectName: string; currency: string | null; other: string; onEdit: () => void; onVoid: () => void; onOther: () => void;
+export function TransactionDetail({ row, projectName, editable, other, onEdit, onVoid, onOther }: {
+  row: MoneyTransaction; projectName: string; /** An expense is edited only in the project's own currency; any can be voided. */ editable: boolean; other: string; onEdit: () => void; onVoid: () => void; onOther: () => void;
 }) {
   const t = useTranslations("Money"), format = useFormatter(), locale = useLocale(), expense = row.kind === "expense";
   return <div>
     {row.reference && <Line label={t("detail.reference")} value={row.reference} />}
     <Line label={t("detail.project")} value={projectName} />
     <Line label={expense ? t("detail.description") : t("detail.donor")} value={row.name || (expense ? t("symbols.empty") : t("anonymous"))} />
-    <Line label={t("detail.date")} value={format.dateTime(dayDate(row.date), { dateStyle: "long" })} />
+    <Line label={t("detail.date")} value={format.dateTime(printableDay(dayDate(row.date)), { timeZone: "UTC", dateStyle: "long" })} />
     <Line label={expense ? t("detail.category") : t("detail.method")} value={(expense ? t(`categories.${row.detail}`) : row.detail) || t("symbols.empty")} />
-    <Line label={t("detail.amount")} value={wholeMoney(row.amountCents, currency, locale)} />
+    <Line label={t("detail.amount")} value={wholeMoney(row.amountCents, row.currency, locale)} />
     {expense && <>
-      <Button type="button" variant="outline" className={sheetButton} onClick={onEdit}>{t("detail.edit")}</Button>
+      {editable && <Button type="button" variant="outline" className={sheetButton} onClick={onEdit}>{t("detail.edit")}</Button>}
       <Button type="button" variant="outline" className={cn(sheetButton, "text-[var(--money-red)]")} onClick={onVoid}>{t("detail.void")}</Button>
     </>}
-    <Button type="button" className={cn(sheetButton, "bg-[var(--money-blue)] text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90")} onClick={onOther}>{other}</Button>
+    <Button type="button" className={sheetButton} onClick={onOther}>{other}</Button>
   </div>;
 }

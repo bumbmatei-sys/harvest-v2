@@ -11,7 +11,7 @@ export type InboxAccount = {
 };
 export type InboxItem = {
   id: string; connectionId: string; kind: InboxKind; activityAt: string | null; status: "open" | "done"; assigneeId: string | null; starred: boolean;
-  snoozedUntil: string | null; version: number; contactId: string | null; labelIds: string[]; readInHarvest: boolean; account: InboxAccount;
+  snoozedUntil: string | null; version: number; contactId: string | null; campaignId: string | null; labelIds: string[]; readInHarvest: boolean; account: InboxAccount;
   /** Live from the provider; absent in local metadata search results. */
   title?: string | null; preview?: string | null;
 };
@@ -34,6 +34,15 @@ export type Conversation = {
   title?: string | null; messages?: ThreadMessage[]; eligibility?: Partial<Record<ReplyMode, Eligibility>>; nextCursor?: string | null; retryAfter: number | null;
 };
 export type ItemChange = { action: "read"; value: boolean } | { action: "assign"; assigneeId: string | null } | { action: "status"; value: "open" | "done" } | { action: "star"; value: boolean };
+/** A change the single-item route takes and the bulk route does not. */
+export type LinkContactChange = { action: "linkContact"; contactId: string | null };
+export type LinkProjectChange = { action: "linkProject"; campaignId: string | null };
+export type LabelChange = { action: "label"; labelId: string; value: boolean };
+/** A note only the team reads. */
+export type InboxNote = { id: string; authorId: string; note: string; version: number };
+export type SavedReply = { id: string; name: string; template: string; version: number; variables: string[] };
+export type NoteEdit = { action: "create"; itemVersion: number; note: string } | { action: "update"; itemVersion: number; id: string; version: number; note: string } | { action: "delete"; itemVersion: number; id: string; version: number };
+export type SavedReplyEdit = { action: "create"; name: string; template: string } | { action: "update"; id: string; version: number; name: string; template: string } | { action: "archive"; id: string; version: number };
 export type Hours = { connectionId: string; version: number; timezone: string; hours: { day: number; start: string; end: string }[]; awayTemplate: string | null };
 export type Receipt = { id: string; itemId: string; mode: ReplyMode; state: string; version: number; retryAt: string | null; firstAttemptAt: string | null };
 export type Filters = { folder: InboxFolder; platform?: SocialPlatform; account?: string; kind?: InboxKind; label?: string };
@@ -44,7 +53,19 @@ export const inboxApi = (tenantId: string) => ({
   conversation: (id: string, cursor?: string, signal?: AbortSignal) => cursor
     ? socialRequest<Conversation>(tenantId, `/inbox/items/${id}/conversation`, { method: "POST", body: { cursor }, signal })
     : socialRequest<Conversation>(tenantId, `/inbox/items/${id}/conversation`, { signal }),
-  change: (id: string, version: number, change: ItemChange) => socialRequest<{ id: string; version: number }>(tenantId, `/inbox/items/${id}`, { method: "PATCH", body: { version, change } }),
+  change: (id: string, version: number, change: ItemChange | LinkContactChange | LinkProjectChange | LabelChange) => socialRequest<{ id: string; version: number }>(tenantId, `/inbox/items/${id}`, { method: "PATCH", body: { version, change } }),
+  /** Marks everything this person has not read, and says what that was; `unread` takes those marks off again. */
+  readAll: () => socialRequest<{ ids: string[] }>(tenantId, "/inbox/bulk", { method: "POST", body: { all: true, change: { action: "read", value: true } } }),
+  unread: (ids: string[]) => socialRequest<{ ids: string[] }>(tenantId, "/inbox/bulk", { method: "POST", body: { ids, change: { action: "read", value: false } } }),
+  /** One change for up to 25 items; each result says whether it applied. */
+  bulk: (items: { id: string; version: number }[], change: ItemChange) => socialRequest<{ results: { id: string; version?: number; status: "updated" | "unavailable" | "stale" }[] }>(tenantId, "/inbox/bulk", { method: "POST", body: { items, change } }),
+  /** A task made from the conversation; the server links the conversation's person to it. */
+  followUp: (id: string, version: number, task: { title: string; dueAt?: string; assigneeUserId: string | null }) => socialRequest<{ task: { id: string }; itemVersion: number }>(tenantId, `/inbox/items/${id}/follow-up`, { method: "POST", body: { version, task } }),
+  notes: (id: string, signal?: AbortSignal) => socialRequest<{ notes: InboxNote[] }>(tenantId, `/inbox/items/${id}/notes`, { signal }),
+  saveNote: (id: string, body: NoteEdit) => socialRequest<{ id: string; itemVersion: number }>(tenantId, `/inbox/items/${id}/notes`, { method: "POST", body }),
+  createLabel: (name: string) => socialRequest<{ label: InboxLabel }>(tenantId, "/inbox/labels", { method: "POST", body: { action: "create", name } }),
+  savedReplies: (signal?: AbortSignal) => socialRequest<{ replies: SavedReply[] }>(tenantId, "/inbox/saved-replies", { signal }),
+  saveReply: (body: SavedReplyEdit) => socialRequest<{ reply: SavedReply }>(tenantId, "/inbox/saved-replies", { method: "POST", body }),
   eligibility: (id: string, mode: ReplyMode, targetRef: string | null, signal?: AbortSignal) => socialRequest<{ eligibility: Eligibility }>(tenantId, `/inbox/items/${id}/reply-eligibility`, { method: "POST", body: { mode, targetRef }, signal }),
   reply: (id: string, body: { id: string; mode: ReplyMode; targetRef: string | null; text: string }) => socialRequest<{ reply: Receipt }>(tenantId, `/inbox/items/${id}/replies`, { method: "POST", body }),
   receipt: (id: string, replyId: string, signal?: AbortSignal) => socialRequest<{ reply: Receipt }>(tenantId, `/inbox/items/${id}/replies/${replyId}`, { signal }),

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { withoutAmounts } from "../lib/discover-ui";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
@@ -70,7 +71,7 @@ export async function publicCreatorPage(db: Database, rawTenant: string, query: 
     select public.creator_listings(${parsedTenant.data}::uuid, ${type ?? null}, ${after?.at ?? null}::timestamptz, ${after?.id ?? null}::uuid, ${limit}) as data`);
   const profile = await profileOrNull(db, parsedTenant.data);
   if (!data && !profile) throw missing();
-  const items = data ? await withCatalogCovers(db, await withCommunityPictures(db, data.items)) : [];
+  const items = data ? withoutAmounts(await withCatalogCovers(db, await withCommunityPictures(db, data.items))) : [];
   return {
     name: profileName(profile) ?? data?.hostName ?? null,
     profile,
@@ -123,5 +124,26 @@ export async function moreFromCreator(db: Database, rawSlug: string, query: unkn
   const { rows: [{ data }] } = await db.execute<{ data: { items: DiscoverCard[] } | null }>(sql`
     select public.catalog_more_from_creator(${slug.data}, ${parsed.data.limit}) as data`);
   if (!data) throw missing();
-  return data;
+  return { ...data, items: withoutAmounts(await withCatalogCovers(db, await withCommunityPictures(db, data.items))) };
+}
+
+/** The address of the item's ministry's public page, or null where that page shows nothing (the ministry is then named, not linked). */
+export async function ministryPageHref(db: Database, rawSlug: string): Promise<string | null> {
+  const slug = slugShape.safeParse(rawSlug);
+  if (!freeCatalogEnabled() || !slug.success) return null;
+  const { rows: [row] } = await db.execute<{ id: string | null }>(sql`select public.catalog_ministry(${slug.data}) as id`);
+  if (!row?.id) return null;
+  try { await publicCreatorPage(db, row.id, { limit: "1" }); } catch (error) {
+    if (error instanceof AccessError && error.status === 404) return null;
+    throw error;
+  }
+  return `/creators/${row.id}`;
+}
+
+/** The id Discover lists a course or product under, or null while it does not list it: what Save on the item's own page needs. */
+export async function discoverListingId(db: Database, rawSlug: string): Promise<string | null> {
+  const slug = slugShape.safeParse(rawSlug);
+  if (!freeCatalogEnabled() || !slug.success) return null;
+  const { rows: [row] } = await db.execute<{ id: string | null }>(sql`select public.catalog_discover_id(${slug.data}) as id`);
+  return row?.id ?? null;
 }

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { users } from "../../src/db/schema";
 import { archivePage, createDoc, createFolder, createPage, deleteFolder, deletePage, duplicateDoc, duplicatePage, getDoc, getPage, listDocs, movePage, setDocFavorite, updateDoc, updateFolder, updatePage } from "../../src/server/docs";
-import { setAccess } from "../../src/server/docs-sharing";
+import { setAccess, setShare } from "../../src/server/docs-sharing";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
@@ -133,6 +133,56 @@ describe("docs", () => {
     // A page title matches too.
     await createPage(db(), owner, tenant, atTop.id, { title: "Quokka appendix" });
     expect((await listDocs(db(), owner, tenant, { q: "quokka" })).docs.map((d) => d.id)).toEqual([atTop.id]);
+  });
+
+  it("narrows by whose docs they are, across folders, without showing anything the person could not already read", async () => {
+    const folder = await createFolder(db(), member, tenant, { name: "Scope folder" });
+    const mine = await createDoc(db(), member, tenant, { title: "Scope mine", folderId: folder.id });
+    const shared = await createDoc(db(), owner, tenant, { title: "Scope shared" });
+    await setAccess(db(), owner, tenant, shared.id, { visibility: "ministry", ministryAccess: "view" });
+    const hidden = await createDoc(db(), owner, tenant, { title: "Scope hidden", folderId: folder.id });
+    const ids = async (scope: "mine" | "shared" | "private") => (await listDocs(db(), member, tenant, { scope })).docs.map((doc) => doc.id);
+    expect(await ids("mine")).toContain(mine.id);
+    expect(await ids("mine")).not.toContain(shared.id);
+    expect(await ids("shared")).toContain(shared.id);
+    expect(await ids("shared")).not.toContain(mine.id);
+    expect(await ids("private")).toContain(mine.id);
+    expect(await ids("private")).not.toContain(shared.id);
+    for (const scope of ["mine", "shared", "private"] as const) expect(await ids(scope)).not.toContain(hidden.id);
+    // A scope reaches across folders, so the open folder does not narrow it.
+    expect((await listDocs(db(), member, tenant, { folderId: folder.id, scope: "shared" })).docs.map((doc) => doc.id)).toContain(shared.id);
+    // An owner can open a colleague's unshared private doc, but it is in neither list until it is shared with them.
+    const theirs = await createDoc(db(), member, tenant, { title: "Scope unshared", folderId: folder.id });
+    const asOwner = async (scope: "shared" | "private") => (await listDocs(db(), owner, tenant, { scope })).docs.map((doc) => doc.id);
+    expect(await asOwner("shared")).not.toContain(theirs.id);
+    expect(await asOwner("private")).not.toContain(theirs.id);
+    await setShare(db(), member, tenant, theirs.id, { userId: owner, role: "view" });
+    expect(await asOwner("shared")).toContain(theirs.id);
+    expect(await asOwner("private")).toContain(theirs.id);
+  });
+
+  it("takes the save sent while leaving whether it arrives before or after the one still on its way, and never over someone else", async () => {
+    const d = await createDoc(db(), member, tenant, { title: "Overtaken" });
+    await setAccess(db(), member, tenant, d.id, { visibility: "ministry", ministryAccess: "edit" });
+    const read = () => getPage(db(), member, tenant, d.id, d.pageId);
+    const save = (user: string, version: number, subtitle: string, overtakes?: 0 | 1) => updatePage(db(), user, tenant, d.id, d.pageId, { version, subtitle, ...(overtakes === undefined ? {} : { overtakes }) });
+    // The exit save first: it lands, and the older one is refused.
+    let at = (await read()).version;
+    await save(member, at, "both changes", 1);
+    expect(await status(save(member, at, "first change"))).toBe(409);
+    expect((await read()).subtitle).toBe("both changes");
+    // The one on its way first: the exit save follows it, one version on.
+    at = (await read()).version;
+    await save(member, at, "first change");
+    await expect(save(member, at, "both changes again", 1)).resolves.toMatchObject({ version: at + 2 });
+    // Without saying so, or two versions on, it is stale.
+    expect(await status(save(member, at + 1, "stale"))).toBe(409);
+    expect(await status(save(member, at, "too old", 1))).toBe(409);
+    // Another editor saved in between: refused, and their text is still there.
+    at = (await read()).version;
+    await save(owner, at, "their text");
+    expect(await status(save(member, at, "mine", 1))).toBe(409);
+    expect((await read()).subtitle).toBe("their text");
   });
 
   it("archives, trashes and restores; favourites are private to each person", async () => {

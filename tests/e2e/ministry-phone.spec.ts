@@ -72,8 +72,12 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await admin.query("update events set starts_at = now() - interval '9 days', ends_at = now() - interval '9 days' + interval '2 hours' where id = $1", [pastId]);
     const phone = await phoneOf(browser, page);
     await phone.goto(`${root}/events`);
-    await expect(phone.locator("[data-events-phone-empty]")).toContainText("No events coming up");
-    await expect(phone.locator("[data-events-phone-empty]")).toContainText("Harvest supper");
+    // The unified phone's All shows the past event as a row; the earlier menu shows Upcoming, empty, with the past under it.
+    if (unifiedNavOn) await expect(phone.locator('[data-events-phone-rows] [data-event-row="Harvest supper"]')).toBeVisible();
+    else {
+      await expect(phone.locator("[data-events-phone-empty]")).toContainText("No events coming up");
+      await expect(phone.locator("[data-events-phone-empty]")).toContainText("Harvest supper");
+    }
     await audit(phone, "events-390-empty", true);
 
     await event("Sunday gathering", now + 3 * day, true);
@@ -83,18 +87,24 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await phone.goto(`${root}/events`);
       await expect(phone.locator("main").getByText("Sunday gathering")).toBeVisible();
       expect(await phoneListOrderProblems(phone), `events ${width} header order`).toEqual([]);
-      await expect(phone.locator("[data-phone-count]")).toHaveText("2 events");
+      await expect(phone.locator("[data-phone-count]")).toHaveText(unifiedNavOn ? "3 events" : "2 events");
       await expect(phone.getByRole("navigation", { name: "Event view" })).toBeHidden();
       await audit(phone, `events-${width}-list`, true);
     }
     await phone.getByRole("searchbox", { name: "Search events" }).fill("youth");
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 event");
     await phone.getByRole("searchbox", { name: "Search events" }).fill("");
-    await phone.getByRole("navigation", { name: "Show events" }).getByRole("link", { name: "Drafts" }).click();
+    // The unified phone keeps All / Recent as chips and the filters in •••.
+    const pick = async (name: string) => {
+      if (!unifiedNavOn) { await phone.getByRole("navigation", { name: "Show events" }).getByRole("link", { name }).click(); return; }
+      await phone.locator("[data-phone-more]:visible").click(); await phone.getByRole("dialog").getByRole("link", { name }).click();
+      await expect(phone.getByRole("dialog")).toBeHidden();
+    };
+    await pick("Drafts");
     await expect(phone).toHaveURL(/filter=drafts/);
     await expect(phone.locator("main").getByText("Youth night")).toBeVisible();
     await expect(phone.locator("main").getByText("Sunday gathering")).toHaveCount(0);
-    await phone.getByRole("navigation", { name: "Show events" }).getByRole("link", { name: "Past" }).click();
+    await pick("Past");
     await expect(phone).toHaveURL(/filter=past/);
     await expect(phone.locator("main").getByText("Harvest supper")).toBeVisible();
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 event");
@@ -105,11 +115,13 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await phone.getByRole(unifiedNavOn ? "link" : "menuitem", { name: "Month" }).click();
     await expect(phone).toHaveURL(/view=calendar/);
 
-    // Event detail: the top bar's More (Attendees, Cancel event), the Eden 22 date tile and title, Publish at the bottom; no breadcrumb.
+    // Event detail: the top bar's More (Attendees, Cancel event), the title and rows, Publish at the bottom; no breadcrumb.
     await phone.goto(`${root}/events?filter=drafts`);
+    // The unified phone swaps in its rows once hydrated; a click before that would land on the list being replaced.
+    if (unifiedNavOn) await expect(phone.locator("[data-events-phone-rows]")).toBeVisible();
     await phone.locator("main").getByRole("link", { name: /Youth night/ }).click();
     await expect(phone).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
-    await expect(phone.locator("[data-event-phone-publish]")).toBeVisible();
+    await expect(phone.locator("[data-event-primary]").filter({ visible: true })).toHaveText("Publish");
     await expect(phone.locator("main [data-slot=breadcrumb]")).toBeHidden();
     await phone.getByRole("button", { name: "Event actions" }).click();
     await expect(phone.getByRole("menuitem", { name: "Attendees" })).toBeVisible();
@@ -117,9 +129,8 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await phone.screenshot({ path: `${dir}/event-390-menu.png` });
     await phone.keyboard.press("Escape");
     await audit(phone, "event-390-detail", true);
-    await phone.locator("[data-event-phone-publish]").click();
-    await expect(phone.getByText("Published.")).toBeVisible();
-    await expect(phone.locator("[data-event-phone-publish]")).toHaveCount(0);
+    await phone.locator("[data-event-primary]").filter({ visible: true }).click();
+    await expect(phone.locator("[data-event-team]").getByText("Published")).toBeVisible();
 
     // Campaigns: cards with status and end date; More holds Drafts; each card shows its checklist progress bar from the list read.
     const campaignsApi = `/api${root}/campaigns`;
@@ -130,16 +141,16 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await phone.goto(`${root}/campaigns`);
       await expect(phone.locator('[data-campaign-card="Autumn Welcome"]')).toBeVisible();
       expect(await phoneListOrderProblems(phone), `campaigns ${width} header order`).toEqual([]);
-      await expect(phone.locator("[data-phone-count]")).toHaveText("2 campaigns");
+      await expect(phone.locator("[data-phone-count]")).toHaveText("2 projects");
       for (const name of ["Autumn Welcome", "City outreach"]) await expect(phone.locator(`[data-campaign-card="${name}"]`)).toContainText(/ · /);
       await audit(phone, `campaigns-${width}`, true);
     }
-    await phone.getByRole("searchbox", { name: "Search campaigns" }).fill("city");
+    await phone.getByRole("searchbox", { name: "Search projects…" }).fill("city");
     await expect(phone.locator("[data-campaign-card]")).toHaveCount(1);
-    await phone.getByRole("searchbox", { name: "Search campaigns" }).fill("");
-    await phone.getByRole("navigation", { name: "Show campaigns" }).getByRole("button", { name: "Active" }).click();
+    await phone.getByRole("searchbox", { name: "Search projects…" }).fill("");
+    await phone.getByRole("navigation", { name: "Show projects" }).getByRole("button", { name: "Active" }).click();
     await expect(phone.locator("[data-campaign-card]")).toHaveCount(0);
-    await phone.getByRole("navigation", { name: "Show campaigns" }).getByRole("button", { name: "All" }).click();
+    await phone.getByRole("navigation", { name: "Show projects" }).getByRole("button", { name: "All" }).click();
     await phone.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-campaigns-more]").click();
     await expect(phone.getByRole(unifiedNavOn ? "link" : "menuitem", { name: "Drafts" })).toBeVisible();
     await phone.keyboard.press("Escape");
@@ -150,14 +161,16 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await audit(phone, "campaign-390-detail", true);
 
     // Volunteers: a team with an upcoming shift, the Next serving row in the full-screen team detail; a member's can't-serve request as a phone card.
-    // The shift starts 30 minutes from now, whatever the time of day (signup refuses a shift that has started; a fixed clock time broke late runs).
+    // The shift starts 30 minutes from now, whatever the time of day ("can't serve" refuses a shift that has started; a fixed clock time broke late runs).
     const api = `/api/workspaces/${tenant}/volunteers`;
     const shiftStart = new Date(Date.now() + 30 * 60_000), shiftEnd = new Date(shiftStart.getTime() + 20 * 60_000);
     const ana = await member(browser, page, tenant, "Ana Pop");
     const roleId = (await (await page.request.post(api, { headers: { origin }, data: { action: "role", name: "Welcome team" } })).json()).id as string;
     const slotId = (await (await page.request.post(api, { headers: { origin }, data: { action: "slot", roleId, title: "Evening welcome", needed: 2, open: true,
       startsAt: shiftStart.toISOString(), endsAt: shiftEnd.toISOString() } })).json()).id as string;
-    expect((await ana.request.post(api, { headers: { origin }, data: { action: "signup", slotId } })).ok()).toBe(true);
+    // Only a leader assigns (founder, 22 Dec 2026).
+    const anaId = (await (await ana.request.get("/api/auth/get-session")).json()).user.id as string;
+    expect((await page.request.post(api, { headers: { origin }, data: { action: "assign", slotId, userId: anaId } })).ok()).toBe(true);
     expect((await ana.request.post(api, { headers: { origin }, data: { action: "decline", slotId } })).ok()).toBe(true);
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/volunteers?tab=teams`);
@@ -175,25 +188,43 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await audit(phone, `volunteers-${width}-requests`, true);
     }
 
-    // Ministry page: the preview opens in the full-screen phone drawer with a back arrow.
+    // The old Ministry page address opens "Your page" (the earlier editor's phone preview is in ministry-page.spec.ts, where that editor still is).
     await phone.goto(`${root}/church-profile`);
-    await phone.locator("[data-ministry-phone-actions]").getByRole("button", { name: "Preview" }).click();
-    const preview = phone.locator("[data-ministry-preview]");
-    await expect(preview).toBeVisible();
-    expect((await preview.boundingBox())!.width).toBeGreaterThanOrEqual(phone.viewportSize()!.width - 1);
-    await audit(phone, "ministry-390-preview", true);
-    await preview.getByRole("button", { name: "Back" }).click();
-    await expect(preview).toHaveCount(0);
+    await expect(phone).toHaveURL(`${root}/link-in-bio`);
     await phone.context().close();
 
     // Desktop (1440) keeps its screens: the event view switcher and New event, the campaign list with Drafts and New campaign, no phone lists.
     await page.goto(`${root}/events`);
     await expect(page.getByRole("navigation", { name: "Event view" })).toBeVisible();
     await expect(page.getByRole("link", { name: "New event" })).toBeVisible();
-    await expect(page.getByRole("searchbox", { name: "Search events" })).toBeHidden();
+    // Desktop lists have the same search and filters as the phone.
+    await expect(page.getByRole("searchbox", { name: "Search events" })).toBeVisible();
     await audit(page, "events-1440", false);
     await page.goto(`${root}/campaigns`);
-    await expect(page.locator("[data-campaigns-phone]")).toBeHidden();
+    // The same filters as the phone, and rows or cards.
+    const projects = page.locator("[data-campaigns-list]");
+    // Projects still in planning are under Drafts now, not behind their own chip.
+    await expect(projects.getByRole("navigation", { name: "Show projects" }).getByRole("link", { name: "Planning" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Drafts", exact: true }).click();
+    await expect(page.locator('[data-planning-project="Autumn Welcome"]')).toBeVisible();
+    await page.goBack();
+    await expect(projects.locator('[data-campaign-row="Autumn Welcome"]')).toBeVisible();
+    await projects.getByRole("radio", { name: "Cards" }).click();
+    await expect(projects.locator('[data-campaign-card="Autumn Welcome"]')).toBeVisible();
+    await expect(projects.locator("[data-campaign-row]")).toHaveCount(0);
+    await audit(page, "campaigns-1440-cards", false);
+    await projects.getByRole("radio", { name: "List" }).click();
+    // The narrowest wide screen keeps every chip on one line; an empty Completed says what is empty.
+    await page.setViewportSize({ width: 1024, height: 800 });
+    const chipRow = projects.getByRole("navigation", { name: "Show projects" });
+    const tops = await chipRow.locator("a, button").evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    await expect(chipRow.getByRole("link", { name: "Completed" })).toBeInViewport({ ratio: 1 });
+    await audit(page, "campaigns-1024", false);
+    await chipRow.getByRole("link", { name: "Completed" }).click();
+    await expect(projects.getByText("No completed projects")).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goBack();
     await expect(page.getByRole("link", { name: "Drafts" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Autumn Welcome/ })).toBeVisible();
     await audit(page, "campaigns-1440", false);

@@ -1,3 +1,4 @@
+import { contactKinds, type ContactKind } from "./contact-kinds";
 import { serializeFilter, type FieldDefinition, type Filter, type ViewState } from "./crm-fields";
 
 /**
@@ -7,10 +8,14 @@ import { serializeFilter, type FieldDefinition, type Filter, type ViewState } fr
  * filters stay in the filter popover.
  */
 export type PeopleTag = { field: string; value: string; label: string };
-export type PeopleChip = { id: string; kind: "all" | "tag" | "starred"; label: string; filter: Filter | null; active: boolean };
+export type PeopleChip = { id: string; kind: "all" | "tag" | "personKind" | "followUp" | "starred"; label: string; filter: Filter | null; active: boolean };
 
 export const starredFilter: Filter = { field: "starred", op: "is", value: "true" };
+/** The Follow-ups chip (R4): people with an open follow-up case the caller can see (server: `followUpCondition`). */
+export const followUpFilter: Filter = { field: "follow_up", op: "is", value: "true" };
 export const tagFilter = (tag: PeopleTag): Filter => ({ field: tag.field, op: "any_of", value: [tag.value] });
+
+export const kindFilter = (kind: ContactKind): Filter => ({ field: "kind", op: "any_of", value: [kind] });
 
 const same = (a: Filter, b: Filter) => serializeFilter(a) === serializeFilter(b);
 /** The one chip filter the state carries, when the state is exactly one chip's preset (no other condition, no source rule). */
@@ -18,17 +23,19 @@ function onlyFilter(state: Pick<ViewState, "filters" | "sources">) {
   return state.sources.length === 0 && state.filters.length === 1 ? state.filters[0] : null;
 }
 
-export function peopleChips(tags: readonly PeopleTag[], state: Pick<ViewState, "filters" | "sources">, labels: { all: string; starred: string }): PeopleChip[] {
+/** `labels.kinds` present adds Members, Visitors and Donors (the kinds staff set by hand). `labels.followUps` present adds the Follow-ups chip after the tags (the page passes it only to members who work follow-ups). */
+export function peopleChips(tags: readonly PeopleTag[], state: Pick<ViewState, "filters" | "sources">, labels: { all: string; starred: string; followUps?: string; kinds?: Partial<Record<ContactKind, string>> }): PeopleChip[] {
   const only = onlyFilter(state);
   const chip = (id: string, kind: PeopleChip["kind"], label: string, filter: Filter | null): PeopleChip =>
     ({ id, kind, label, filter, active: filter === null ? state.filters.length === 0 && state.sources.length === 0 : !!only && same(only, filter) });
   return [chip("all", "all", labels.all, null), ...tags.map((tag) => chip(`tag:${tag.field}:${tag.value}`, "tag", tag.label, tagFilter(tag))),
-    chip("starred", "starred", labels.starred, starredFilter)];
+    ...contactKinds.flatMap((kind) => (labels.kinds?.[kind] ? [chip(`kind:${kind}`, "personKind", labels.kinds[kind], kindFilter(kind))] : [])),
+    ...(labels.followUps ? [chip("followUp", "followUp", labels.followUps, followUpFilter)] : []), chip("starred", "starred", labels.starred, starredFilter)];
 }
 
 /** True when `filter` is one of the chips' presets (the phone hides its removable chip, since the chip row already shows it). */
 export function isChipFilter(filter: Filter, tags: readonly PeopleTag[]) {
-  return same(filter, starredFilter) || tags.some((tag) => same(filter, tagFilter(tag)));
+  return same(filter, starredFilter) || same(filter, followUpFilter) || contactKinds.some((kind) => same(filter, kindFilter(kind))) || tags.some((tag) => same(filter, tagFilter(tag)));
 }
 
 /** The phone People row's caption (prototype: "Partner · Hope Church"): the person's first tag and primary organization; null when neither. */

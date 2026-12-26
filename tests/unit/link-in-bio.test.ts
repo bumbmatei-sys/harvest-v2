@@ -1,8 +1,9 @@
+import { factBlock } from "../../src/lib/link-in-bio";
 import { vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bioBlockSchema, bioHandleLocked, bioDefinitionSchema, bioLimits, bioReservedHandles, blockShown, emptyBioDefinition, fieldIssues, handleProblem, isLegacyTabId, messageNotice, moveItem, newBlockId,
+import { bioBlockSchema, bioHandleLocked, bioDefinitionSchema, bioLimits, bioReservedHandles, blockShown, emptyBioDefinition, fieldIssues, handleProblem, isLegacyTabId, messageNotice, moveItem, newBlockId, suggestedBlockTypes,
   publishIssues, shownTabs, oneLine, bioClickTypes, mapsHref, telHref, whatsappHref, safeHttpsUrl, suggestHandle, bioMessageSchema } from "../../src/lib/link-in-bio";
 import { BIO_MESSAGES_PRODUCTION_ENABLED, bioMessagesKey, linkInBioEnabled } from "../../src/server/link-in-bio-mode";
 import { bioVisitorKey } from "../../src/server/link-in-bio-public";
@@ -182,8 +183,12 @@ describe("new block types (rework PR 2)", () => {
   });
   it("keeps the database's click list and catalog rule in step", () => {
     const sql = readFileSync("drizzle/0140_bio_blocks.sql", "utf8");
-    const listed = sql.match(/b->>'type' IN \(([^)]*)\)\n\s*AND \(b->>'type' <> 'live'/)![1].match(/'([^']+)'/g)!.map((w) => w.slice(1, -1));
-    expect(listed.sort()).toEqual([...bioClickTypes].sort());
+    const made = sql.match(/b->>'type' IN \(([^)]*)\)\n\s*AND \(b->>'type' <> 'live'/)![1];
+    // 0286 rewrites that list in place; its new text is the one in force.
+    const rewritten = readFileSync("drizzle/0286_public_addresses.sql", "utf8").match(/EXECUTE replace\(definition, listed, \$c\$(.*)\$c\$\);/)![1];
+    expect(rewritten.startsWith("'contact','location','live'")).toBe(true);
+    const listed = `${made},${rewritten}`.match(/'([^']+)'/g)!.map((w) => w.slice(1, -1));
+    expect([...new Set(listed)].sort()).toEqual([...bioClickTypes].sort());
     expect(sql).toMatch(/c\.state = 'published' AND c\.visibility <> 'hidden'/);
     expect(sql).toMatch(/'app\.catalog_slug','app\.catalog_tenant'\]/);
   });
@@ -273,5 +278,46 @@ describe("the permanent address lock", () => {
     expect(text).toContain("Your address is permanent once published.");
     expect(text).not.toContain("Unpublish to change the address.");
     expect(text).not.toContain("/l/");
+  });
+});
+
+describe("suggested sections and the text block", () => {
+  const all = { catalog: true, community: true, signup: true }, none = { catalog: false, community: false, signup: false };
+  it("offers each kind of ministry its own starting blocks, and only what exists", () => {
+    expect(suggestedBlockTypes("church", all)).toEqual(["about", "services"]);
+    expect(suggestedBlockTypes("ministry_nonprofit", none)).toEqual(["about", "contacts", "giving", "message"]);
+    expect(suggestedBlockTypes("evangelist_missionary", none)).toEqual(["about", "message", "giving", "contacts", "share"]);
+    expect(suggestedBlockTypes("creator", all)).toEqual(["about", "catalog", "community", "newsletter"]);
+    expect(suggestedBlockTypes("creator", none)).toEqual(["about"]);
+    // A place is never added for anyone: the owner chooses that.
+    for (const audience of ["church", "ministry_nonprofit", "evangelist_missionary", "creator", null]) expect(suggestedBlockTypes(audience, all).join()).not.toContain("location");
+  });
+  it("keeps a text block plain and short", () => {
+    const text = { type: "text", id: "text0001", hidden: false, tab: "home", title: "", body: "Line one\nLine two" };
+    expect(bioDefinitionSchema.parse({ ...emptyBioDefinition("Grace"), blocks: [text] }).blocks[0]).toEqual(text);
+    expect(bioDefinitionSchema.safeParse({ ...emptyBioDefinition("Grace"), blocks: [{ ...text, body: "x".repeat(601) }] }).success).toBe(false);
+  });
+});
+
+describe("Service times block (review of #949)", () => {
+  it("lists every location's planned services and typed lines, naming the location where there are several", () => {
+    const [block] = factBlock({ type: "services", id: "block001", title: "" }, { locations: [
+      { name: "North", services: [{ day: 7, time: "10:00", name: "Sunday service" }] },
+      { name: "South", serviceTimes: ["Sundays 6pm"] },
+    ] });
+    expect(block).toMatchObject({ type: "services", groups: [
+      { place: "North", times: [], services: [{ day: 7, time: "10:00", name: "Sunday service" }] },
+      { place: "South", times: ["Sundays 6pm"], services: [] },
+    ] });
+  });
+});
+
+describe("Articles block (founder drawings, 24 Dec 2026)", () => {
+  const block = { type: "articles", id: "block001", hidden: false, tab: "home", title: "Articles", mode: "chosen", slugs: ["first-one", "second-one"], seeAll: true };
+  it("keeps the latest or up to three chosen articles", () => {
+    expect(bioBlockSchema.safeParse(block).success).toBe(true);
+    expect(bioBlockSchema.safeParse({ ...block, slugs: ["a1", "b2", "c3", "d4"] }).success).toBe(false);
+    expect(bioBlockSchema.safeParse({ ...block, slugs: ["Not A Slug"] }).success).toBe(false);
+    expect(bioBlockSchema.safeParse({ ...block, mode: "all" }).success).toBe(false);
   });
 });

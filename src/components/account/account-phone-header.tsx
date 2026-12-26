@@ -15,7 +15,7 @@ export function AccountPhoneHeader({ title, backHref, backLabel, action }: { tit
     const inside = document.referrer.startsWith(`${window.location.protocol}//${window.location.host}/`) && window.history.length > 1;
     if (inside) router.back(); else router.push(backHref);
   }
-  return <div className="-mx-4 lg:hidden" data-account-phone-header="">
+  return <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden" data-account-phone-header="">
     <PhoneDetailHeader title={title} backLabel={backLabel} onBack={back} action={action} testId="account-phone-header" />
   </div>;
 }

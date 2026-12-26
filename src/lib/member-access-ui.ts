@@ -3,11 +3,11 @@
 import { accessAreaParent, accessAreas, type AccessArea, type AccessGrants, type AccessLevel } from "./access-areas";
 
 export type MemberAccess = { userId: string; role: string; canManageAdmins: boolean; name: string | null; email: string; grants: AccessGrants };
-export type Invitation = { id: string; email: string; role: string; canManageAdmins: boolean; grants?: AccessGrants; status: "pending" | "accepted" | "revoked"; expiresAt: string };
+export type Invitation = { id: string; email: string; role: string; canManageAdmins: boolean; grants?: AccessGrants; status: "pending" | "accepted" | "revoked" | "declined"; expiresAt: string };
 /** Roles the screen offers. Owner is never chosen here (ownership transfer has its own flow); guest is a shared-items role, not offered for a new choice. */
 export const assignableRoles = ["admin", "member", "viewer", "collaborator"] as const;
 export type AssignableRole = typeof assignableRoles[number];
-export const roleFilters = ["all", "owner", "admin", "member", "viewer", "collaborator"] as const;
+export const roleFilters = ["all", "owner", "admin", "member", "collaborator", "viewer"] as const;
 export type RoleFilter = typeof roleFilters[number];
 export type GrantChoice = AccessLevel | "none";
 
@@ -45,6 +45,12 @@ export function filterMembers(members: readonly MemberAccess[], query: string, r
 /** Open invitations only (accepted ones are members now, revoked ones are gone); an open one past its date shows as expired. */
 export function openInvitations(invitations: readonly Invitation[], now: Date): (Invitation & { expired: boolean })[] {
   return invitations.filter((invitation) => invitation.status === "pending").map((invitation) => ({ ...invitation, expired: new Date(invitation.expiresAt).getTime() <= now.getTime() }));
+}
+
+/** People who said no and were not asked again since (the list is newest first). */
+export function declinedInvitations(invitations: readonly Invitation[]): Invitation[] {
+  const seen = new Set<string>();
+  return invitations.filter((invitation) => { const first = !seen.has(invitation.email); seen.add(invitation.email); return first && invitation.status === "declined"; });
 }
 
 /**

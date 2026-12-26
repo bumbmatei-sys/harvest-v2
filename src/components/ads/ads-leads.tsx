@@ -88,7 +88,8 @@ export function AdsLeads({ tenantId, initialTab }: { tenantId: string; initialTa
     <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
       {accounts.length > 1 && <NativeSelect value={account?.id ?? ""} onChange={(event) => { select(event.target.value); setLoaded(false); }} className="min-h-11 w-auto min-w-44 max-sm:w-full lg:min-h-9" aria-label={l("account.label")}>
         {accounts.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</NativeSelect>}
-      {tab === "forms" ? <Button type="button" size="responsive" onClick={() => setCreating(true)} data-ads-new-form><Plus aria-hidden="true" />{t("forms.new")}</Button> : <>
+      {/* Nothing here can work without an ad account: the empty state below says what to do first. */}
+      {status === "ready" && !account ? null : tab === "forms" ? <Button type="button" size="responsive" onClick={() => setCreating(true)} data-ads-new-form><Plus aria-hidden="true" />{t("forms.new")}</Button> : <>
         <Button type="button" variant="outline" size="responsive" disabled={!accountId || busy === "sync"} onClick={() => void run("sync", () => api.syncLeads(accountId!), t("leads.refreshed"))}><RotateCw aria-hidden="true" />{t("leads.refresh")}</Button>
         <Button type="button" size="responsive" disabled={!accountId || unconverted === 0 || busy === "all"} onClick={() => void run("all", () => api.convertNewLeads(accountId!), t("leads.addedAll"))} data-ads-convert-all><UserPlus aria-hidden="true" />{t("leads.addAll", { count: unconverted })}</Button></>}
     </div>
@@ -98,9 +99,9 @@ export function AdsLeads({ tenantId, initialTab }: { tenantId: string; initialTa
   if (status === "loading") body = <p role="status" className="text-sm text-muted-foreground">{t("loading")}</p>;
   else if (status === "unavailable") body = <EmptyState icon={ClipboardList} title={l("states.unavailableTitle")} description={l("states.unavailable")} solid />;
   else if (status === "error") body = <Alert variant="destructive" role="alert"><AlertDescription>{l("states.error")}</AlertDescription></Alert>;
-  else if (!account) body = <EmptyState icon={ClipboardList} title={l("empty.noAccountsTitle")} description={l("empty.noAccounts")} solid action={<Button asChild size="responsive"><Link href={base}>{t("toAds")}</Link></Button>} />;
+  else if (!account) body = <EmptyState illustration="emptyAds" icon={ClipboardList} title={l("empty.noAccountsTitle")} description={l("empty.noAccounts")} solid action={<Button asChild size="responsive"><Link href={base}>{t("toAds")}</Link></Button>} />;
   else body = <div className="flex flex-col gap-4" data-ads-leads-ready={loaded ? "true" : undefined}>
-    <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4"><div className="overflow-x-auto [scrollbar-width:none]"><TabsList variant="line" aria-label={t("tabs")} className="h-auto gap-1">
+    <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4"><div className="overflow-x-auto [scrollbar-width:none]"><TabsList aria-label={t("tabs")}>
       <TabsTrigger value="forms" className="min-h-11 flex-none lg:min-h-9">{t("tabForms")}</TabsTrigger><TabsTrigger value="leads" className="min-h-11 flex-none lg:min-h-9">{t("tabLeads", { count: leads.length })}</TabsTrigger></TabsList></div>
       <TabsContent value="forms"><DataTable label={t("forms.label")} columns={formColumns} rows={formRows} state={loaded ? "ready" : "loading"} empty={<EmptyState icon={ClipboardList} size="compact" title={t("forms.emptyTitle")} description={t("forms.empty")} />} /></TabsContent>
       <TabsContent value="leads"><DataTable label={t("leads.label")} columns={leadColumns} rows={leadRows} state={loaded ? "ready" : "loading"} selection={{ selected: picked, onChange: setPicked }}

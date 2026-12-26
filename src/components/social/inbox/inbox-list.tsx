@@ -1,9 +1,13 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/dashboard/(auth)/apps/mail/components/mail-list.tsx and mail.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { SettingsLink } from "@/components/settings/settings-link";
+import { ChipRow } from "@/components/discover/discover-chips";
 import Link from "next/link";
 import { useState } from "react";
-import { Inbox as InboxIcon, ListFilter, PanelLeftClose, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { Inbox as InboxIcon, ListFilter, RotateCw, Search, Settings2, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { dayKey } from "@/lib/event-view";
+import { useMoment, useReaderZone } from "@/components/reader-zone";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -23,13 +27,15 @@ export type ListView = {
 };
 
 /** The conversation list: tabs, type and search controls, honest partial and error states, and one row per conversation. */
-export function InboxList({ tenantId, view, filters, search, selected, me, accountCount, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane, hosted, onCollapse, collapseRef }: {
+export function InboxList({ tenantId, view, filters, search, selected, me, accountCount, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane, hosted, settingsHref, onMarkAllRead, unreadTotal }: {
   tenantId: string; view: ListView; filters: Filters; search: string; selected: string | null; me: string; accountCount: number | null;
   onFilters: (filters: Filters) => void; onSearch: (value: string) => void; onSelect: (id: string) => void; onLoadMore: () => void; onRetry: () => void; onFilterPane: () => void;
   /** True when the filters live in the shell's sidebar: the button only opens that drawer on phones, and the list can collapse. */
-  hosted: boolean; onCollapse: () => void; collapseRef: React.Ref<HTMLButtonElement>;
+  hosted: boolean; /** The inbox settings screen. */ settingsHref: string;
+  /** "Mark all read": every unread conversation. Absent while the list is filtered or searched. */ onMarkAllRead?: () => void; unreadTotal: number;
 }) {
   const t = useTranslations("SocialInbox"), [draft, setDraft] = useState(search);
+  const phone = useTranslations("SocialPhone.inbox");
   const searching = search.trim().length > 0;
   const problems = view.channels.filter((channel) => accountProblem(channel) !== null);
   const filtered = filters.folder !== "all" || !!filters.platform || !!filters.account || !!filters.kind || !!filters.label || searching;
@@ -38,17 +44,15 @@ export function InboxList({ tenantId, view, filters, search, selected, me, accou
     <div className="space-y-3 border-b p-3">
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="icon-responsive" className={hosted ? "md:hidden" : "xl:hidden"} aria-label={t("filters")} onClick={onFilterPane}><ListFilter aria-hidden="true" /></Button>
-        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{searching ? t("search.results") : t("title")}</h2>
-        {hosted && <Button ref={collapseRef} type="button" variant="ghost" size="icon-responsive" className="max-md:hidden" aria-expanded={true} aria-controls="inbox-list-pane" aria-label={t("list.collapse")} onClick={onCollapse} data-testid="list-collapse"><PanelLeftClose aria-hidden="true" /></Button>}
+        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{searching ? t("search.results") : t("title")}</h1>
+        <Button asChild variant="ghost" size="icon-responsive"><Link href={settingsHref} prefetch={false} aria-label={t("settings.open")}><Settings2 aria-hidden="true" /></Link></Button>
         <NativeSelect value={filters.kind ?? "all"} className="min-h-11 lg:min-h-9" aria-label={t("type.label")} onChange={(event) => { const value = event.target.value as InboxKind | "all"; onFilters({ ...filters, kind: value === "all" ? undefined : value }); }}>
           {typeFilters.map((kind) => <NativeSelectOption key={kind} value={kind}>{kind === "all" ? t("type.all") : t(`type.${kind}`)}</NativeSelectOption>)}
         </NativeSelect>
       </div>
       {/* Quick folders only while the folder list is out of view (it sits in the sidebar or filter pane from md or xl up). */}
-      <div role="group" aria-label={t("tabs.label")} className={cn("flex w-full overflow-x-auto rounded-lg bg-muted p-[3px] [scrollbar-width:none]", hosted ? "md:hidden" : "xl:hidden")}>
-        {tabFolders.map((folder) => <button key={folder} type="button" aria-pressed={filters.folder === folder} onClick={() => onFilters({ ...filters, folder })}
-          className={cn("inline-flex min-h-11 flex-1 shrink-0 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8", filters.folder === folder ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(`tabs.${folder}`)}</button>)}
-      </div>
+      <ChipRow label={t("tabs.label")} labelHidden className={cn("mx-0 px-0 lg:flex-nowrap", hosted ? "md:hidden" : "xl:hidden")}
+        chips={tabFolders.map((folder) => ({ id: folder, label: t(`tabs.${folder}`), active: filters.folder === folder, onSelect: () => onFilters({ ...filters, folder }) }))} />
       <form role="search" onSubmit={(event) => { event.preventDefault(); onSearch(draft.trim()); }}>
         <InputGroup className="min-h-11 lg:min-h-9">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
@@ -56,6 +60,9 @@ export function InboxList({ tenantId, view, filters, search, selected, me, accou
           {(draft || searching) && <InputGroupAddon align="inline-end"><Button type="button" variant="ghost" size="icon-responsive" className="-mr-2" aria-label={t("search.clear")} onClick={() => { setDraft(""); onSearch(""); }}><X aria-hidden="true" /></Button></InputGroupAddon>}
         </InputGroup>
       </form>
+      {onMarkAllRead && <div className="-mb-2 flex justify-end">
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 text-muted-foreground lg:min-h-8" disabled={view.status !== "ready" || unreadTotal === 0} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>
+      </div>}
     </div>
 
     <ListNotices tenantId={tenantId} view={view} onRetry={onRetry} />
@@ -100,8 +107,8 @@ function summarize(view: ListView) {
 }
 
 export function emptyState({ t, tenantId, accountCount, problems, filtered, searching, pending, onClear }: { t: ReturnType<typeof useTranslations>; tenantId: string; accountCount: number | null; problems: number; filtered: boolean; searching: boolean; pending: boolean; onClear: () => void }) {
-  if (accountCount === 0) return <EmptyState icon={InboxIcon} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
-    action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("empty.connect")}</Link></Button>} />;
+  if (accountCount === 0) return <EmptyState illustration="emptyConnect" icon={InboxIcon} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
+    action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("empty.connect")}</SettingsLink></Button>} />;
   if (filtered) return <EmptyState illustration="emptySearch" title={searching ? t("empty.noNotesTitle") : t("empty.noMatchTitle")} solid
     action={<Button type="button" variant="outline" size="responsive" onClick={onClear}>{t("empty.clear")}</Button>} />;
   if (problems > 0) return <EmptyState icon={TriangleAlert} title={t("empty.problemTitle")} description={t("empty.problem")} solid
@@ -110,14 +117,14 @@ export function emptyState({ t, tenantId, accountCount, problems, filtered, sear
 }
 
 function Row({ item, selected, me, local, onSelect }: { item: InboxItem; selected: boolean; me: string; local: boolean; onSelect: () => void }) {
-  const t = useTranslations("SocialInbox"), format = useFormatter();
-  const when = item.activityAt ? (() => { const date = new Date(item.activityAt), today = new Date().toDateString() === date.toDateString(); return format.dateTime(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }); })() : null;
+  const t = useTranslations("SocialInbox"), moment = useMoment(), readerZone = useReaderZone();
+  const when = item.activityAt ? (() => { const date = new Date(item.activityAt), today = dayKey(new Date().toISOString(), readerZone) === dayKey(date.toISOString(), readerZone); return moment(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }); })() : null;
   const platform = platformLabels[item.account.platform], accountName = item.account.displayName ?? platform;
   const title = item.title ?? (local ? t(`kind.${item.kind}`) : t("row.untitled", { kind: t(`kind.${item.kind}`) }));
   const unread = !item.readInHarvest, mine = item.assigneeId === me;
   return <button type="button" onClick={onSelect} aria-current={selected ? "true" : undefined} data-testid="row" data-unread={unread} data-selected={selected} data-platform={item.account.platform} data-kind={item.kind}
     className={cn("flex min-h-11 w-full gap-3 p-3 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50", selected && "bg-accent/70")}>
-    <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo platform={item.account.platform} colored className="size-5" /></span>
+    <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo colored platform={item.account.platform} className="size-5" /></span>
     <span className="min-w-0 flex-1 space-y-1">
       <span className="flex items-center gap-2"><span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "font-medium")}><span className="sr-only">{t("row.label", { platform, kind: t(`kind.${item.kind}`), unread: unread ? "yes" : "no" })} </span>{title}</span>
         {unread && <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" data-testid="unread-dot" />}

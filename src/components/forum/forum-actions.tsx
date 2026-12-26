@@ -1,10 +1,13 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/post-item.tsx. Harvest changes: the kit card's client parts (the "..." menu, the like and comment actions with the like count, the comment input) wired to the existing forum routes in place of local state; the menu holds copy link, edit, pin, delete, remove and report; save, share, hide and unfollow are dropped; replies stay plain text with the forum's length limit. Notes: docs/ui-sources.md. */
 "use client";
+import { useFailure } from "@/hooks/use-failure";
+import { MemberInitials } from "@/components/communities/member-initials";
+import { LeaveGuard } from "@/components/leave-guard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Flag, Heart, Link2, MessageCircle, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Flag, Heart, Link2, MessageCircle, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -21,7 +24,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "@/components/crm/request";
 import { PostComposer, type ComposerCategory, type ComposerInitial, type ComposerPerson } from "@/components/forum/post-composer";
 import { ReportDialog } from "@/components/communities/report-dialog";
-import { memberInitials } from "@/lib/community-members";
 import { forumLimits } from "@/lib/forum";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -44,13 +46,14 @@ function useAction() {
 export function PostEngagement({ slug, postId, title, likes, liked, likesOff, likeDisabled, replies, repliesHref, replyTarget, className }: { slug: string; postId: string; title: string;
   likes: number; liked: boolean; likesOff: boolean; likeDisabled: boolean; replies: number; repliesHref?: string; replyTarget?: string; /** Replaces the row's divider and spacing. */ className?: string }) {
   const t = useTranslations("CommunityForum"), request = useCrmRequest();
-  const [state, setState] = useState({ likes, liked }), [busy, setBusy] = useState(false);
+  const [state, setState] = useState({ likes, liked }), [busy, setBusy] = useState(false), failure = useFailure();
 
   const toggleLike = async () => {
     setBusy(true);
     const result = await request<{ liked: boolean }>(`/api/communities/${slug}/likes`, { method: "POST", body: { targetType: "post", targetId: postId } });
     setBusy(false);
     if (result.ok) setState((s) => ({ liked: result.data.liked, likes: s.likes + (result.data.liked ? 1 : -1) }));
+    else failure("like", () => void toggleLike());
   };
 
   const canLike = !likesOff && !likeDisabled;
@@ -87,9 +90,10 @@ export function PostEngagement({ slug, postId, title, likes, liked, likesOff, li
 }
 
 /** The kit's "..." menu on a post: copy link for everyone, edit and delete for the author, pin and remove for hosts, report for other members. */
-export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, detail = false }: { slug: string; copyHref: string; post: { id: string; title: string; pinned: boolean; held: boolean; harvestHidden?: boolean };
+export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, detail = false, saved }: { slug: string; copyHref: string; post: { id: string; title: string; pinned: boolean; held: boolean; harvestHidden?: boolean };
   isAuthor: boolean; canModerate: boolean; /** Author edit, offered on the post page only. */ edit?: { categories: ComposerCategory[]; initial: ComposerInitial; author: string; people?: ComposerPerson[] };
-  /** On the post page: deleting or removing the post returns to the forum. */ detail?: boolean }) {
+  /** On the post page: deleting or removing the post returns to the forum. */ detail?: boolean;
+  /** Whether the viewer saved this post; left out, the menu has no save item. */ saved?: boolean }) {
   const t = useTranslations("CommunityForum"), tr = useTranslations("Report"), { busy, run, router } = useAction();
   const [dialog, setDialog] = useState<"edit" | "report" | null>(null), trigger = useRef<HTMLButtonElement>(null);
   // The report and edit windows open from the menu with no trigger of their own: return focus to the menu button when they close.
@@ -112,6 +116,11 @@ export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, de
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {saved !== undefined && <DropdownMenuItem className="min-h-11 lg:min-h-0"
+          onSelect={() => void act((r) => r("/api/account/saved-posts", { method: "PUT", body: { community: slug, postId: post.id, saved: !saved } }), () => { notify.success(t(saved ? "postUnsaved" : "postSaved")); router.refresh(); })}>
+          {saved ? <BookmarkCheck /> : <Bookmark />}
+          {t(saved ? "unsavePost" : "savePost")}
+        </DropdownMenuItem>}
         <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void copyLink()}>
           <Link2 />
           {t("copyLink")}
@@ -164,13 +173,14 @@ export function ReplyForm({ slug, postId, me }: { slug: string; postId: string; 
   const handleAddComment = () => {
     const commentText = body.trim();
     if (!commentText || busy) return;
-    void run((r) => r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", body: { body: commentText } }), () => { setBody(""); router.refresh(); });
+    void run((r) => r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", body: { body: commentText } }), () => { setBody((current) => current.trim() === commentText ? "" : current); router.refresh(); });
   };
   return <form className="flex w-full flex-col gap-2" onSubmit={(e) => { e.preventDefault(); handleAddComment(); }}>
+    <LeaveGuard dirty={Boolean(body.trim())} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex items-center gap-2">
       <Avatar className="size-7">
-        <AvatarFallback aria-hidden="true">{memberInitials(me)}</AvatarFallback>
+        <AvatarFallback aria-hidden="true"><MemberInitials name={me} /></AvatarFallback>
       </Avatar>
       <Label htmlFor="reply-body" className="sr-only">{t("reply")}</Label>
       <Textarea

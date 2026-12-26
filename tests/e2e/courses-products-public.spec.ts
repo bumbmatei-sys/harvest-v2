@@ -38,13 +38,14 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   // A signed-out visitor sees only the public metadata and a sign-in action; no lesson, file or learner appears.
   const visitor = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" })).newPage();
   await visitor.goto(`/courses/${courseSlug}`);
-  // The page ships a phone and a desktop tree (each carries the title, the summary and the sign-in link) until hydration, so check the desktop tree this 1280px visitor sees.
-  const desktop = visitor.locator("[data-viewport=desktop]");
+  // The course page is one tree for both widths.
+  const desktop = visitor.locator("[data-course-page]");
   await expect(desktop.getByRole("heading", { name: "Discipleship basics", level: 1 })).toBeVisible();
   await expect(desktop.getByText("Six lessons for new believers.")).toBeVisible();
   await expect(visitor.getByText("Free", { exact: true }).first()).toBeVisible();
-  await expect(desktop.getByRole("link", { name: "Sign in to enrol" })).toHaveAttribute("href", `/sign-in?personal=1&next=${encodeURIComponent(`/courses/${courseSlug}`)}`);
-  await expect(visitor.getByText("Welcome", { exact: true })).toHaveCount(0);
+  await expect(desktop.locator("[data-course-card]").getByRole("link", { name: "Start for free" })).toHaveAttribute("href", `/sign-in?personal=1&next=${encodeURIComponent(`/courses/${courseSlug}`)}`);
+  // The lesson list is part of the page (titles only); what is inside a lesson is not.
+  await expect(visitor.locator("[data-course-lessons]")).toContainText("Welcome");
   await expect(visitor.getByText(/\$|price|checkout/i)).toHaveCount(0);
   expect((await visitor.request.get(`/api/catalog/${courseSlug}/content`)).status()).toBe(401);
   // The lessons page sends a signed-out visitor to sign-in, with a way back; a download slug on the course route moves to its own page; an unknown address is not found.
@@ -59,7 +60,7 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   await signIn(learner);
   await learner.goto(`/courses/${courseSlug}`);
   await hydrated(learner);
-  await learner.getByRole("button", { name: "Enrol for free" }).click();
+  await learner.getByRole("button", { name: "Start for free" }).filter({ visible: true }).click();
   await learner.waitForURL(`**/courses/${courseSlug}/learn`);
   await expect(learner.getByRole("heading", { name: "Discipleship basics", level: 1 })).toBeVisible();
   await expect(learner.getByRole("heading", { name: "Welcome", level: 2 }).first()).toBeVisible();
@@ -74,9 +75,8 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   // Enrolling again is the same result; the public page now offers the lessons instead.
   expect((await learner.request.post(`/api/catalog/${courseSlug}/enrolment`, { headers: { origin } })).status()).toBe(200);
   await learner.goto(`/courses/${courseSlug}`);
-  // Both trees link to the lessons before hydration; this 1280px learner sees the desktop tree's link.
-  await expect(learner.locator("[data-viewport=desktop]").getByRole("link", { name: "Open lessons" })).toBeVisible();
-  await expect(learner.getByText("You are enrolled.")).toBeVisible();
+  await expect(learner.locator("[data-course-card]").getByRole("link", { name: "Continue", exact: true })).toBeVisible();
+  await expect(learner.locator("[data-course-progress]")).toContainText("0 of 2 lessons");
 
   // The download lists its files after enrolment and opens the authorised same-origin stream.
   await learner.goto(`/products/${downloadSlug}`);
@@ -86,21 +86,27 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   const inlineUrl = new URL(`${fileRoute}/inline`, origin).href;
   expect((await learner.request.get(fileRoute)).status()).toBe(404);
   expect((await learner.request.get(inlineUrl)).status()).toBe(404);
-  await learner.getByRole("button", { name: "Get for free" }).click();
+  await learner.getByRole("button", { name: "Get it for free" }).filter({ visible: true }).click();
+  // It opens at once in Harvest's reader; closing it leaves the page with the file.
+  await expect(learner.getByRole("dialog")).toContainText("Welcome guide");
+  await learner.getByRole("dialog").getByRole("button", { name: "Back", exact: true }).click();
+  await expect(learner.getByRole("dialog")).toHaveCount(0);
   const list = learner.getByRole("list", { name: "Files" });
-  await expect(list.getByText("welcome-guide.txt")).toBeVisible();
+  await expect(list.getByText("Welcome guide", { exact: true })).toBeVisible();
 
   const link = await learner.request.get(fileRoute);
   expect(link.status()).toBe(200);
   expect(await link.json()).toEqual({ url: inlineUrl });
+  // It opens in Harvest's reader from the same authorised stream: never a page of its own and never a named file.
   const [response] = await Promise.all([
-    learner.waitForResponse((candidate) => candidate.url() === inlineUrl && candidate.request().isNavigationRequest()),
-    list.getByRole("button", { name: "Download welcome-guide.txt" }).click(),
+    learner.waitForResponse((candidate) => candidate.url() === inlineUrl),
+    list.getByRole("button", { name: "Open Welcome guide" }).click(),
   ]);
   expect(response.status()).toBe(200);
+  expect(response.request().isNavigationRequest()).toBe(false);
   expect(response.headers()["content-disposition"]).toBe("inline");
   expect(response.headers()["content-type"]).toBe("text/plain");
-  await expect(learner.locator("body")).toContainText("Welcome guide");
+  await expect(learner.getByRole("dialog")).toContainText("Welcome guide");
 });
 
 test("public and learner screens: axe, no sideways scroll and screenshots at 360, 768 and 1280 in light and dark", async ({ page: owner, browser }) => {
@@ -111,17 +117,15 @@ test("public and learner screens: axe, no sideways scroll and screenshots at 360
   const learner = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" })).newPage();
   await signIn(learner);
   for (const slug of [courseSlug, downloadSlug]) expect((await learner.request.post(`/api/catalog/${slug}/enrolment`, { headers: { origin } })).status()).toBe(200);
-  // The public pages ship a phone and a desktop tree until hydration; at each width only one tree is visible, so scope to it.
-  const tree = (page: Page) => page.locator(`[data-viewport=${(page.viewportSize()?.width ?? 1280) >= 1024 ? "desktop" : "phone"}]`);
   const screens: [string, Page, string, () => Promise<void>][] = [
-    ["public-course", visitor, `/courses/${courseSlug}`, async () => { await expect(tree(visitor).getByRole("link", { name: "Sign in to enrol" })).toBeVisible(); }],
-    ["public-download", visitor, `/products/${downloadSlug}`, async () => { await expect(tree(visitor).getByRole("link", { name: "Sign in to get it" })).toBeVisible(); }],
+    ["public-course", visitor, `/courses/${courseSlug}`, async () => { await expect(visitor.getByRole("link", { name: "Start for free" }).filter({ visible: true })).toBeVisible(); }],
+    ["public-download", visitor, `/products/${downloadSlug}`, async () => { await expect(visitor.getByRole("link", { name: "Sign in to get it" }).filter({ visible: true })).toBeVisible(); }],
     ["learner-lessons", learner, `/courses/${courseSlug}/learn`, async () => {
       // Phones (FA-6): /learn is the course screen; the first lesson opens from its row, full screen with "Lesson 1 of 2" in its top bar.
       if (learner.viewportSize()!.width < 1024) await expect(async () => { await learner.locator("[data-phone-course] [data-lesson-row]").first().click({ timeout: 3_000 }); await learner.waitForURL(/lesson=/, { timeout: 3_000 }); }).toPass({ timeout: 30_000 });
       await expect(learner.locator("p:visible", { hasText: "Lesson 1 of 2" }).first()).toBeVisible();
     }],
-    ["learner-download", learner, `/products/${downloadSlug}`, async () => { await expect(tree(learner).getByText("welcome-guide.txt")).toBeVisible(); }],
+    ["learner-download", learner, `/products/${downloadSlug}`, async () => { await expect(learner.getByRole("list", { name: "Files" }).getByText("Welcome guide", { exact: true })).toBeVisible(); }],
     ["discover-courses", visitor, "/discover?type=course", async () => { await expect(visitor.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible(); }],
   ];
   for (const scheme of ["light", "dark"] as const) {

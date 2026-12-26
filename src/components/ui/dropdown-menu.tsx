@@ -1,16 +1,24 @@
 "use client"
 
 import * as React from "react"
+import { useBackLayer } from "@/hooks/use-back-layer"
 import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon, CircleIcon, MinusIcon } from "lucide-react"
 import { X } from "lucide-react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
+/** On the unified phone a menu is a bottom sheet, so Back closes it like one; a desktop dropdown is left to Escape and outside clicks. */
+const isMenuSheet = () => window.matchMedia("(max-width: 1023.98px)").matches && document.querySelector("[data-unified-phone]") !== null
+
 function DropdownMenu({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses: isMenuSheet })
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} {...layer} />
 }
 
 function DropdownMenuPortal({
@@ -21,12 +29,20 @@ function DropdownMenuPortal({
   )
 }
 
+/** The name of the control last pressed to open a menu: iPhones do not focus a tapped button, so the focused element cannot title the phone sheet. */
+let pressed = ""
+
 function DropdownMenuTrigger({
+  onPointerDown,
+  onKeyDown,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  const remember = (element: Element) => { pressed = element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "" }
   return (
     <DropdownMenuPrimitive.Trigger
       data-slot="dropdown-menu-trigger"
+      onPointerDown={(event) => { remember(event.currentTarget); onPointerDown?.(event) }}
+      onKeyDown={(event) => { remember(event.currentTarget); onKeyDown?.(event) }}
       {...props}
     />
   )
@@ -52,6 +68,7 @@ function DropdownMenuContent({
   sheet = true,
   sheetTitle,
   sheetSubtitle,
+  cards = false,
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
@@ -59,19 +76,27 @@ function DropdownMenuContent({
   sheet?: boolean
   sheetTitle?: string
   sheetSubtitle?: string
+  /** Phone sheet: each `DropdownMenuGroup` is a soft card of 52px rows with lines between. */
+  cards?: boolean
 }) {
   const asSheet = useMenuSheet(sheet)
   const pressedInside = React.useRef(false)
+  // The sheet (and its shaded backdrop) appears under the finger that opened it. The browser makes a click from that same touch on whatever is there now:
+  // only a press that began on the sheet or its backdrop may click them. A click with no pointer behind it (keyboard, Radix's own) has detail 0.
+  const armed = React.useRef(false)
+  // Each time the sheet appears it starts unarmed: this component stays mounted between openings.
+  const opened = React.useCallback((node: HTMLDivElement | null) => { if (node) armed.current = false }, [])
   const t = useTranslations("ComponentsAppShell")
   // The opener is still focused when the content first renders: its name titles the sheet.
-  const [opener] = React.useState(() => (typeof document === "undefined" ? "" : document.activeElement?.getAttribute("aria-label") ?? ""))
+  const [opener] = React.useState(() => (typeof document === "undefined" ? "" : document.activeElement?.getAttribute("aria-label") || pressed))
   if (asSheet) {
-    const title = sheetTitle ?? opener
+    const title = sheetTitle || opener || t("phoneMoreActions")
     return (
       <DropdownMenuPrimitive.Portal container={container}>
         <DropdownMenuPrimitive.Content
           data-slot="dropdown-menu-content"
           data-sheet-menu=""
+          data-cards={cards ? "" : undefined}
           sideOffset={sideOffset}
           collisionPadding={0}
           role="presentation"
@@ -79,21 +104,25 @@ function DropdownMenuContent({
           className="z-50 w-full border-0 bg-transparent p-0 shadow-none outline-none" // the popover sizing passed for the dropdown does not apply to the sheet
           {...props}
         >
+          <div ref={opened} className="contents" onPointerDownCapture={() => { armed.current = true }}
+            onClickCapture={(event) => { if (!armed.current && event.detail !== 0) { event.preventDefault(); event.stopPropagation() } }}>
           {/* The shaded backdrop is a fixed child behind the sheet: it exists only while the menu is open, and a tap on it closes the sheet without reaching the page underneath. */}
-          <div aria-hidden="true" data-slot="phone-sheet-overlay" onClick={closeSheet} className="fixed inset-0 -z-10 bg-[var(--hv-shade)]" />
+          <div aria-hidden="true" data-slot="phone-sheet-overlay" onClick={closeSheet} className="fixed inset-0 -z-10 bg-[var(--hv-shade)] backdrop-blur-[3px]" />
           <div
             // The sheet appears under the finger that opened it: releasing that press (one that began outside the sheet) must not choose the row beneath it.
             onPointerDownCapture={() => { pressedInside.current = true }}
             onPointerUpCapture={(event) => { if (!pressedInside.current) event.stopPropagation(); pressedInside.current = false }}
-            className="max-h-[88dvh] overflow-x-hidden overflow-y-auto rounded-t-[23px] bg-[var(--hv-menu)] px-5 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground">
-            <div aria-hidden="true" className="mx-auto mb-[15px] h-1 w-[38px] rounded-[5px] bg-[var(--hv-handle)]" />
-            <div data-sheet-title="" className="mb-3.5 flex items-center justify-between gap-3">
-              <div className="min-w-0"><p className="truncate text-xl font-[650] tracking-[-0.55px]">{title}</p>{sheetSubtitle && <p className="text-muted-foreground truncate text-xs">{sheetSubtitle}</p>}</div>
+            className="relative z-0 max-h-[88dvh] overflow-x-hidden overflow-y-auto rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-2.5 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground">
+            <div aria-hidden="true" className="mx-auto mb-[13px] h-1 w-[34px] rounded-[5px] bg-[var(--hv-handle)]" />
+            <div data-sheet-title="" className="mb-3.5 grid grid-cols-[44px_1fr_44px] items-center gap-2">
+              <span aria-hidden="true" />
+              <div className="min-w-0 text-center"><p className="truncate text-xl font-[650] tracking-[-0.55px]">{title}</p>{sheetSubtitle && <p className="text-muted-foreground truncate text-xs">{sheetSubtitle}</p>}</div>
               <button type="button" aria-label={t("phoneBack")} onClick={closeSheet}
-                className="relative flex size-11 shrink-0 items-center justify-center rounded-[12px] outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50"><X aria-hidden="true" className="size-5" /></button>
+                className="relative flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className="grid size-[34px] place-items-center rounded-full bg-[var(--hv-close)] hover:bg-[var(--hv-icon-hover)]"><X aria-hidden="true" className="size-5" /></span></button>
             </div>
             {/* Only the rows are the menu: the title and close button sit beside it, so the menu's children stay menu items. */}
             <div role="menu" aria-orientation="vertical" aria-label={title} data-sheet-items="">{children}</div>
+          </div>
           </div>
         </DropdownMenuPrimitive.Content>
       </DropdownMenuPrimitive.Portal>
@@ -165,7 +194,8 @@ function DropdownMenuCheckboxItem({
     >
       <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
+          {/* Mixed (some of what is chosen): a dash, not a tick. */}
+          {checked === "indeterminate" ? <MinusIcon className="size-4" /> : <CheckIcon className="size-4" />}
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

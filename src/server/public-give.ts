@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { handleProblem } from "../lib/link-in-bio";
 import { givePageEnabled } from "./give-page-mode";
-import { bioGivingMethods } from "./ways-to-give";
+import { ministryGivingMethods } from "./ways-to-give";
 import type { GivingPublicMethod } from "../lib/ways-to-give";
 
 /** A published fundraising page of the ministry, as the "Direct my gift to" choice. `currency` is known only when the owner shows the amount on that page. */
@@ -15,7 +15,7 @@ export type PublicGiveData = { funds: PublicGiveFund[]; methods: GivingPublicMet
  */
 export async function publicGiveData(db: Database, handle: string, env: Record<string, string | undefined> = process.env): Promise<PublicGiveData> {
   if (handleProblem(handle) !== null) return { funds: [], methods: [] };
-  const methods = await bioGivingMethods(db, handle, env);
+  const methods = await ministryGivingMethods(db, handle, env);
   if (!givePageEnabled(env)) return { funds: [], methods };
   const { rows: [row] } = await db.execute<{ pages: PublicGiveFund[] | null }>(sql`select public.ministry_public_give_pages(${handle}) as pages`);
   return { funds: (row?.pages ?? []).map(({ slug, title, description, currency }) => ({ slug, title, description, currency })), methods };

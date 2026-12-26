@@ -1,6 +1,9 @@
 "use client";
+import { NewListRow } from "@/components/newsletter/new-list";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { SearchableSelect } from "@/components/searchable-select";
+import { InviteDialog } from "@/components/settings/members/invite-dialog";
 import { ChevronDown, Columns2, Moon, Rows3, Square, Sun, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
+import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { cn } from "@/lib/utils";
 import { backgroundClass, buttonClass } from "@/components/forms/public-form";
 import { backgroundIds, buttonColorIds, formLimits, layouts, type FormDefinition, type FormLayout, type FormSettings } from "@/lib/crm-forms";
@@ -22,7 +26,7 @@ export type Member = { id: string; name: string };
 type Update = (fn: (settings: FormSettings) => FormSettings, key?: string) => void;
 
 function Section({ id, title, open, onOpen, children }: { id: string; title: string; open: boolean; onOpen: (open: boolean) => void; children: React.ReactNode }) {
-  return <Collapsible open={open} onOpenChange={onOpen} className="rounded-xl border bg-card" data-settings-section={id}>
+  return <Collapsible open={open} onOpenChange={onOpen} className="rounded-xl border bg-card max-lg:shadow-soft" data-settings-section={id}>
     <CollapsibleTrigger className="flex min-h-12 w-full items-center justify-between gap-2 px-4 text-left text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {title}<ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" /></CollapsibleTrigger>
     <CollapsibleContent><div className="space-y-4 px-4 pb-4">{children}</div></CollapsibleContent>
@@ -31,37 +35,41 @@ function Section({ id, title, open, onOpen, children }: { id: string; title: str
 const Row = ({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) =>
   <div className="grid gap-2 sm:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] sm:items-center"><Label htmlFor={htmlFor} className="text-sm font-normal text-muted-foreground">{label}</Label><div className="min-w-0">{children}</div></div>;
 const Toggle = ({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (value: boolean) => void }) =>
-  <Label htmlFor={id} className="flex min-h-11 items-center justify-between gap-3 font-normal">{label}<Switch id={id} checked={checked} onCheckedChange={onChange} /></Label>;
-/** Two or three options in a row, one chosen (a radio group drawn as a segmented control). */
+  <Label htmlFor={id} className="flex min-h-11 items-center justify-between gap-3 font-normal">{label}<Switch id={id} checked={checked} onCheckedChange={onChange} className="max-lg:relative max-lg:after:absolute max-lg:after:-inset-x-1.5 max-lg:after:-inset-y-[13px]" /></Label>;
+/** Two or three options in a row, one chosen (a radio group drawn as separate chips). */
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; icon?: React.ReactNode }[]; onChange: (value: T) => void }) {
-  return <div role="radiogroup" aria-label={label} className="grid w-full auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1">
+  return <div role="radiogroup" aria-label={label} className="grid w-full auto-cols-fr grid-flow-col gap-1.5">
     {options.map((option) => <button key={option.value} type="button" role="radio" aria-checked={value === option.value} onClick={() => onChange(option.value)}
-      className={cn("inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", value === option.value ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{option.icon}{option.label}</button>)}
+      className={cn("inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", chipLook, value === option.value && chipLookOn)}>{option.icon}{option.label}</button>)}
   </div>;
 }
 const layoutIcon = { one: Rows3, two: Columns2, paged: Square } as const;
 
 /** The Settings sidebar: collapsible sections for what happens after submitting, submission options, layout, colours and the default view. */
-export function FormSettingsPanel({ form, destinations, members, onSettings, onDestination, newsletter }: {
-  form: FormDefinition; destinations: Destination[]; members: Member[]; onSettings: Update; onDestination: (value: string) => void;
+export function FormSettingsPanel({ form, destinations, members, invite, onSettings, onDestination, newsletter, endPage }: {
+  form: FormDefinition; destinations: Destination[]; members: Member[];
+  /** Set for someone who may invite staff. */ invite?: { tenantId: string; owner: boolean } | null; onSettings: Update; onDestination: (value: string) => void;
+  /** Phones: the end screen is edited here; desktop keeps it on Build. */
+  endPage?: { title: string; fields: React.ReactNode };
   /** A newsletter sign-up form: its lists, wording and name questions replace the CRM destination, owner, labels and hidden-field settings. */
-  newsletter?: { lists: ListChoice[]; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
+  newsletter?: { tenantId: string; lists: ListChoice[]; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
 }) {
   const t = useTranslations("CrmForms.settings"), s = form.settings;
-  const [open, setOpen] = useState<Record<string, boolean>>({ after: true, submission: true, layout: true, colors: true, view: true, lists: true, names: true, consent: true });
+  const [inviting, setInviting] = useState(false);
+  const [open, setOpen] = useState<Record<string, boolean>>({ after: true, submission: true, layout: true, colors: true, view: true, end: true, lists: true, names: true, consent: true });
   const tn = useTranslations("CrmForms.newsletter");
   const [label, setLabel] = useState("");
   const set = (id: string) => (value: boolean) => setOpen((current) => ({ ...current, [id]: value }));
   const addLabel = () => { const value = label.trim(); if (!value || s.labels.includes(value) || s.labels.length >= formLimits.labels) return; onSettings((x) => ({ ...x, labels: [...x.labels, value] })); setLabel(""); };
   const urlInvalid = s.redirectUrl !== "" && !/^https:\/\/\S+$/.test(s.redirectUrl);
   const destValue = form.destination ? (form.destination.type === "pipeline" ? `pipeline:${form.destination.pipelineId}` : form.destination.type) : "";
-  const config = form.newsletter;
+  const config = form.newsletter, tenantId = newsletter?.tenantId ?? "";
   const toggleList = (id: string, on: boolean) => newsletter?.onChange((f) => f.newsletter ? { ...f, newsletter: { ...f.newsletter, listIds: on ? [...f.newsletter.listIds, id] : f.newsletter.listIds.filter((x) => x !== id) } } : f);
   return <div className="space-y-3" data-form-settings>
     {newsletter && config && <>
       <Section id="lists" title={tn("lists")} open={open.lists} onOpen={set("lists")}>
-        {newsletter.lists.length === 0 ? <p className="text-sm text-muted-foreground">{tn("noLists")}</p>
-          : <fieldset className="space-y-1" data-signup-lists><legend className="sr-only">{tn("lists")}</legend>
+        <NewListRow tenantId={tenantId} onCreated={(id) => toggleList(id, true)} />
+        {newsletter.lists.length > 0 && <fieldset className="space-y-1" data-signup-lists><legend className="sr-only">{tn("lists")}</legend>
             {newsletter.lists.map((list) => <Label key={list.id} htmlFor={`signup-list-${list.id}`} className="flex min-h-11 items-center gap-3 font-normal">
               <Checkbox id={`signup-list-${list.id}`} checked={config.listIds.includes(list.id)} onCheckedChange={(value) => toggleList(list.id, value === true)} />
               <span className="min-w-0 truncate">{list.name}</span><span className="ms-auto truncate text-xs text-muted-foreground">{list.audience}</span></Label>)}</fieldset>}
@@ -77,17 +85,23 @@ export function FormSettingsPanel({ form, destinations, members, onSettings, onD
       </Section></>}
     {!newsletter && <Section id="after" title={t("after.title")} open={open.after} onOpen={set("after")}>
       <Row label={t("after.saveTo")} htmlFor="set-destination">
-        <NativeSelect id="set-destination" className="w-full" value={destValue} onChange={(e) => onDestination(e.target.value)}>
+        <NativeSelect id="set-destination" className="w-full max-lg:min-h-11" value={destValue} onChange={(e) => onDestination(e.target.value)}>
           <NativeSelectOption value="">{t("after.notSet")}</NativeSelectOption>{destinations.map((d) => <NativeSelectOption key={d.value} value={d.value}>{d.label}</NativeSelectOption>)}</NativeSelect></Row>
       <Row label={t("after.owner")} htmlFor="set-owner">
-        <NativeSelect id="set-owner" className="w-full" value={s.ownerId ?? ""} onChange={(e) => onSettings((x) => ({ ...x, ownerId: e.target.value || null }))}>
-          <NativeSelectOption value="">{t("after.noOwner")}</NativeSelectOption>{members.map((m) => <NativeSelectOption key={m.id} value={m.id}>{m.name}</NativeSelectOption>)}</NativeSelect></Row>
+        <div className="min-w-0 space-y-1">
+          <SearchableSelect id="set-owner" ariaLabel={t("after.owner")} className="w-full" value={s.ownerId ?? undefined} onChange={(value) => onSettings((x) => ({ ...x, ownerId: value ?? null }))}
+            options={members.map((m) => ({ value: m.id, label: m.name }))} allLabel={t("after.noOwner")} placeholder={t("after.noOwner")} searchLabel={t("after.searchOwner")} emptyLabel={t("after.noOwnerMatch")}
+            createNew={invite ? { label: t("after.invite"), onSelect: () => setInviting(true) } : undefined} />
+          <p className="text-xs text-muted-foreground">{t(invite ? "after.inviteHint" : "after.staffOnly")}</p>
+          {invite && <InviteDialog tenantId={invite.tenantId} open={inviting} owner={invite.owner} onOpenChange={setInviting} onInvited={() => setInviting(false)} />}
+        </div></Row>
       <Row label={t("after.labels")} htmlFor="set-label">
         <div className="space-y-2"><div className="flex gap-2"><Input id="set-label" className="min-h-11" value={label} maxLength={formLimits.labelLength} placeholder={t("after.labelPlaceholder")} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLabel(); } }} />
           <Button type="button" variant="outline" className="min-h-11" onClick={addLabel}>{t("after.addLabel")}</Button></div>
           {s.labels.length > 0 && <ul className="flex flex-wrap gap-2" aria-label={t("after.labels")}>{s.labels.map((l) => <li key={l}><Badge variant="secondary" className="gap-1 ps-2 pe-0">{l}
             <button type="button" aria-label={t("after.removeLabel", { label: l })} className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 -my-3" onClick={() => onSettings((x) => ({ ...x, labels: x.labels.filter((y) => y !== l) }))}><X className="size-3" aria-hidden="true" /></button></Badge></li>)}</ul>}</div></Row>
     </Section>}
+    {endPage && <Section id="end" title={endPage.title} open={open.end} onOpen={set("end")}>{endPage.fields}</Section>}
     <Section id="submission" title={t("submission.title")} open={open.submission} onOpen={set("submission")}>
       <Row label={t("submission.redirect")} htmlFor="set-redirect">
         <Input id="set-redirect" className="min-h-11" inputMode="url" placeholder={t("submission.redirectPlaceholder")} value={s.redirectUrl} maxLength={formLimits.url} aria-invalid={urlInvalid || undefined}
@@ -107,11 +121,12 @@ export function FormSettingsPanel({ form, destinations, members, onSettings, onD
       {s.layout === "paged" && <Row label={t("layout.startLabel")} htmlFor="set-start"><Input id="set-start" className="min-h-11" value={s.startLabel} maxLength={formLimits.button} onChange={(e) => onSettings((x) => ({ ...x, startLabel: e.target.value }), "start")} /></Row>}
     </Section>
     <Section id="colors" title={t("colors.title")} open={open.colors} onOpen={set("colors")}>
-      <Segmented label={t("colors.title")} value={s.theme} onChange={(theme) => onSettings((x) => ({ ...x, theme }))}
+      {/* The form's own page follows the visitor's device and draws its background; only a sign-up's separate address still uses these two. */}
+      {newsletter && <><Segmented label={t("colors.title")} value={s.theme} onChange={(theme) => onSettings((x) => ({ ...x, theme }))}
         options={[{ value: "light", label: t("colors.light"), icon: <Sun className="size-4" aria-hidden="true" /> }, { value: "dark", label: t("colors.dark"), icon: <Moon className="size-4" aria-hidden="true" /> }]} />
       <div role="radiogroup" aria-label={t("colors.background")} className="space-y-2"><p className="text-sm text-muted-foreground">{t("colors.background")}</p>
         <div className="flex flex-wrap gap-1">{backgroundIds.map((id) => <button key={id} type="button" role="radio" aria-checked={s.background === id} aria-label={t(`colors.backgrounds.${id}`)} onClick={() => onSettings((x) => ({ ...x, background: id }))}
-          className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className={cn("size-8 rounded-full border", backgroundClass[id], s.background === id && "ring-2 ring-primary ring-offset-2 ring-offset-card")} /></button>)}</div></div>
+          className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className={cn("size-8 rounded-full border", backgroundClass[id], s.background === id && "ring-2 ring-primary ring-offset-2 ring-offset-card")} /></button>)}</div></div></>}
       <div role="radiogroup" aria-label={t("colors.button")} className="space-y-2"><p className="text-sm text-muted-foreground">{t("colors.button")}</p>
         <div className="flex flex-wrap gap-1">{buttonColorIds.map((id) => <button key={id} type="button" role="radio" aria-checked={s.buttonColor === id} aria-label={t(`colors.buttons.${id}`)} onClick={() => onSettings((x) => ({ ...x, buttonColor: id }))}
           className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className={cn("size-8 rounded-full border", buttonClass[id].split(" ")[0], s.buttonColor === id && "ring-2 ring-primary ring-offset-2 ring-offset-card")} /></button>)}</div></div>

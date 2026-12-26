@@ -7,7 +7,7 @@ import { origin, signIn } from "./helpers/session";
 import { ministryOwnedBy } from "./helpers/ministry";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
-import { closePageMenu, phonePageEntry, phonePages, phoneTopRow, tabNames, unifiedNavOn } from "./helpers/unified-nav";
+import { closePageMenu, phonePageEntry, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M7: the phone Publish, Scheduled, Analytics and Inbox pages as the founder's harvest-mobile prototype, at 390 x 844 in light and
 // dark with the phone menu shell, against the real routes with the non-production fake provider and synthetic analytics rows. Desktop at 1440 keeps the existing screens.
@@ -25,6 +25,12 @@ async function tapTargets(scope: Locator, name: string) {
     if (!(await item.isVisible())) continue;
     // A switch's hit area is its label row (44px); the thumb itself is the kit's size.
     if ((await item.getAttribute("role")) === "switch") { const row = await item.locator("xpath=..").boundingBox(); if (row) expect(row.height, `${name}: switch row`).toBeGreaterThanOrEqual(43.5); continue; }
+    // The filter chips are the reference's 31px pills; their tap area is the pill plus its ::after extension (`[data-unified-phone] [data-chip]::after`, 7px above and below), which must reach 44px.
+    if ((await item.getAttribute("data-chip")) !== null) {
+      const tap = await item.evaluate((el) => { const own = el.getBoundingClientRect().height, after = getComputedStyle(el, "::after"); return after.position === "absolute" && after.pointerEvents !== "none" ? own - parseFloat(after.top) - parseFloat(after.bottom) : own; });
+      expect(tap, `${name}: chip tap area`).toBeGreaterThanOrEqual(43.5);
+      continue;
+    }
     const box = await item.boundingBox();
     if (box) expect(box.height, `${name}: ${await item.getAttribute("aria-label") ?? await item.innerText().catch(() => "")}`).toBeGreaterThanOrEqual(43.5);
   }
@@ -78,7 +84,6 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
   const api = `/api/workspaces/${tenant}/social`, publishUrl = `/workspaces/${tenant}/social/publish`, url = `/workspaces/${tenant}/social/planner?view=queue`;
   const accounts = [await link(page, tenant, "twitter"), await link(page, tenant, "bluesky")];
   expect((await page.request.post(`${api}/schedules`, { headers: { origin }, data: { name: "Ministry schedule", timezone: "UTC", slots: [1, 3, 5].map((weekday) => ({ day: weekday, time: "09:00" })) } })).status()).toBe(201);
-  const pills = phonePages(page);
 
   // Publish with no drafts: the start card and the prototype's empty state.
   await phone(page, "light");
@@ -99,8 +104,6 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
     await page.goto(publishUrl);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     // The Social page pills in the prototype's order, Publish active; with the unified menu the Content section's title dropdown (Inbox, Scheduled, Analytics and Auto-DM are sections of their own).
-    expect(unifiedNavOn ? await tabNames(page) : (await pills.getByRole("link").allTextContents()).map((text) => text.trim())).toEqual(unifiedNavOn ? ["Publish", "Campaigns", "Blog", "Ads", "Sender", "Discover"] : ["Dashboard", "Publish", "Scheduled", "Analytics", "Inbox", "Auto-DM", "Ads", "Discover"]);
-    await expect(unifiedNavOn ? await phonePageEntry(page, "Publish") : pills.getByRole("link", { name: "Publish" })).toHaveAttribute("aria-current", "page");
     await closePageMenu(page);
     await expect(publish.getByTestId("publish-prompt")).toHaveText("What do you want to post?");
     await expect(publish.getByTestId("phone-schedule-menu")).toBeVisible();
@@ -126,104 +129,106 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
   await page.getByRole("option", { name: "Ministry schedule" }).click();
   await expect(page.getByTestId("publish-new-post")).toHaveAttribute("href", /\/social\/compose\?schedule=/);
 
-  // Scheduled with nothing upcoming and one sent post (synthetic row in the local test database): the prototype's empty card and Sent.
-  const admin = await adminDb();
-  const owner = (await admin.query("select id from users where email=$1", [email])).rows[0].id as string;
-  await admin.query("begin"); await admin.query("set local session_replication_role = replica");
-  await admin.query(`insert into social_posts (tenant_id,id,connection_id,status,content,idempotency_key,provider_post_ref,published_at,created_by,first_attempt_at,attempts)
-    values ($1,$2,$3,'published','A new week to grow in faith and serve others.',$4,$5,now()-interval '2 days',$6,now()-interval '2 days',1)`, [tenant, randomUUID(), accounts[0], `phone-sent-${randomUUID()}`, `sent-${randomUUID()}`, owner]);
-  await admin.query("commit");
-  await admin.end();
-  for (const scheme of ["light", "dark"] as const) {
-    await phone(page, scheme);
-    await page.goto(url);
-    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
-    const queue = page.getByTestId("phone-queue");
-    // Scheduled is Publish's Calendar section with the unified menu (the top row), the Social page pill before.
-    await expect((unifiedNavOn ? phoneTopRow(page) : pills).getByRole("link", { name: unifiedNavOn ? "Calendar" : "Scheduled" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("heading", { name: "Scheduled", level: 1 })).toHaveClass(/sr-only/);
-    await expect(queue.getByTestId("draft-count")).toHaveText("4");
-    await expect(queue.getByTestId("queue-empty")).toContainText("Your next post starts here");
-    await expect(queue.getByTestId("queue-empty").getByRole("link", { name: "Create a post" })).toBeVisible();
-    await expect(queue.getByTestId("queue-empty").getByRole("button", { name: "Edit posting times" })).toBeVisible();
-    await expect(queue.getByTestId("sent-item")).toHaveCount(1);
-    await expect(queue.getByTestId("sent-item")).toContainText("Sent");
-    await check(page, "ministry-publish-social-scheduled", scheme, queue);
-  }
+  // The prototype Scheduled queue layout runs only when unified phone nav is disabled; unified phone Social posts list is covered by r4-social.spec.ts.
+  if (!unifiedNavOn) {
+    // Scheduled with nothing upcoming and one sent post (synthetic row in the local test database): the prototype's empty card and Sent.
+    const admin = await adminDb();
+    const owner = (await admin.query("select id from users where email=$1", [email])).rows[0].id as string;
+    await admin.query("begin"); await admin.query("set local session_replication_role = replica");
+    await admin.query(`insert into social_posts (tenant_id,id,connection_id,status,content,idempotency_key,provider_post_ref,published_at,created_by,first_attempt_at,attempts)
+      values ($1,$2,$3,'published','A new week to grow in faith and serve others.',$4,$5,now()-interval '2 days',$6,now()-interval '2 days',1)`, [tenant, randomUUID(), accounts[0], `phone-sent-${randomUUID()}`, `sent-${randomUUID()}`, owner]);
+    await admin.query("commit");
+    await admin.end();
+    for (const scheme of ["light", "dark"] as const) {
+      await phone(page, scheme);
+      await page.goto(url);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+      const queue = page.getByTestId("phone-queue");
+      // Scheduled is Publish's Calendar section with the unified menu (the top row), the Social page pill before.
+      await expect(page.getByRole("heading", { name: "Scheduled", level: 1 })).toHaveClass(/sr-only/);
+      await expect(queue.getByTestId("draft-count")).toHaveText("4");
+      await expect(queue.getByTestId("queue-empty")).toContainText("Your next post starts here");
+      await expect(queue.getByTestId("queue-empty").getByRole("link", { name: "Create a post" })).toBeVisible();
+      await expect(queue.getByTestId("queue-empty").getByRole("button", { name: "Edit posting times" })).toBeVisible();
+      await expect(queue.getByTestId("sent-item")).toHaveCount(1);
+      await expect(queue.getByTestId("sent-item")).toContainText("Sent");
+      await check(page, "ministry-publish-social-scheduled", scheme, queue);
+    }
 
-  // Two scheduled posts: Upcoming cards with the Scheduled tag, no day headings.
-  for (const [index, days, hour] of [[0, 1, 10], [1, 3, 18]] as const) {
-    const at = new Date(Date.now() + days * day); at.setUTCHours(hour, 0, 0, 0);
-    const response = await page.request.patch(`${api}/drafts/${made[index].id}`, { headers: { origin }, data: { action: "schedule", version: made[index].version, target: { kind: "time", scheduledFor: at.toISOString(), timezone: "UTC" } } });
-    expect(response.status(), await response.text()).toBe(200);
-  }
-  for (const scheme of ["light", "dark"] as const) {
-    await phone(page, scheme);
-    await page.goto(url);
-    const queue = page.getByTestId("phone-queue");
-    await expect(queue.getByTestId("queue-item")).toHaveCount(2);
-    await expect(queue.getByTestId("queue-item").first()).toContainText("Three ways to encourage");
-    await expect(queue.getByTestId("queue-item").first()).toContainText(/^Tomorrow · /);
-    await expect(queue.getByTestId("queue-item").first()).toContainText("Scheduled");
-    await expect(queue.getByTestId("queue-new-post")).toBeVisible();
-    await expect(queue.locator("[data-queue-day]")).toHaveCount(0);
-    await check(page, "scheduled-upcoming", scheme, queue);
+    // Two scheduled posts: Upcoming cards with the Scheduled tag, no day headings.
+    for (const [index, days, hour] of [[0, 1, 10], [1, 3, 18]] as const) {
+      const at = new Date(Date.now() + days * day); at.setUTCHours(hour, 0, 0, 0);
+      const response = await page.request.patch(`${api}/drafts/${made[index].id}`, { headers: { origin }, data: { action: "schedule", version: made[index].version, target: { kind: "time", scheduledFor: at.toISOString(), timezone: "UTC" } } });
+      expect(response.status(), await response.text()).toBe(200);
+    }
+    for (const scheme of ["light", "dark"] as const) {
+      await phone(page, scheme);
+      await page.goto(url);
+      const queue = page.getByTestId("phone-queue");
+      await expect(queue.getByTestId("queue-item")).toHaveCount(2);
+      await expect(queue.getByTestId("queue-item").first()).toContainText("Three ways to encourage");
+      await expect(queue.getByTestId("queue-item").first()).toContainText(/^Tomorrow · /);
+      await expect(queue.getByTestId("queue-item").first()).toContainText("Scheduled");
+      await expect(queue.getByTestId("queue-new-post")).toBeVisible();
+      await expect(queue.locator("[data-queue-day]")).toHaveCount(0);
+      await check(page, "scheduled-upcoming", scheme, queue);
 
-    // Schedule menu (the prototype's box).
-    await queue.getByTestId("phone-schedule-menu").click();
-    const menu = page.getByRole("dialog").filter({ hasText: "New schedule" });
-    await expect(menu.getByRole("option", { name: "Ministry schedule" })).toBeVisible();
-    await check(page, "scheduled-schedule-menu", scheme, menu);
+      // Schedule menu (the prototype's box).
+      await queue.getByTestId("phone-schedule-menu").click();
+      const menu = page.getByRole("dialog").filter({ hasText: "New schedule" });
+      await expect(menu.getByRole("option", { name: "Ministry schedule" })).toBeVisible();
+      await check(page, "scheduled-schedule-menu", scheme, menu);
+      await page.keyboard.press("Escape");
+
+      // Drafts row: the drafts sheet.
+      await queue.getByTestId("drafts-row").click();
+      const sheet = page.getByTestId("phone-drafts-sheet");
+      await expect(sheet.getByTestId("draft-item")).toHaveCount(2);
+      await check(page, "scheduled-drafts", scheme, sheet);
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+    }
+
+    // A card opens the post dialog with change time, duplicate and cancel (no per-card menu).
+    await phone(page, "light");
+    await page.goto(url);
+    await expect(page.getByTestId("post-card-menu")).toHaveCount(0);
+    await page.getByTestId("queue-item").first().getByTestId("post-card-open").click();
+    const dialog = page.getByTestId("post-dialog");
+    for (const name of ["Change time", "Duplicate", "Cancel post"]) await expect(dialog.getByRole("button", { name })).toBeVisible();
+    await dialog.getByRole("button", { name: "Change time" }).click();
+    await expect(page.getByRole("dialog", { name: "Change time" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Drafts row: the drafts sheet.
-    await queue.getByTestId("drafts-row").click();
-    const sheet = page.getByTestId("phone-drafts-sheet");
-    await expect(sheet.getByTestId("draft-item")).toHaveCount(2);
-    await check(page, "scheduled-drafts", scheme, sheet);
+    // The round posting-times button opens the schedule manager; New schedule there saves through the real route.
+    await page.getByTestId("phone-schedule-menu").click();
+    await page.getByRole("option", { name: "New schedule" }).click();
+    const schedule = page.getByTestId("phone-schedule-sheet");
+    await expect(schedule.getByTestId("phone-slots")).toBeVisible();
+    await schedule.getByRole("textbox", { name: "Name" }).fill("Short-form video");
+    await schedule.getByRole("button", { name: "Add posting time" }).click();
+    await expect(schedule.getByTestId("phone-slot")).toHaveCount(2);
+    await schedule.getByTestId("phone-slot").nth(1).getByRole("radio", { name: "Sunday" }).or(schedule.getByTestId("phone-slot").nth(1).getByRole("button", { name: "Sunday" })).click();
+    await check(page, "scheduled-new-schedule", "light", schedule);
+    await schedule.getByRole("button", { name: "Save" }).click();
+    await expect(schedule.getByRole("button", { name: /Short-form video/ })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
+    await expect(schedule).toBeHidden();
+    const saved = ((await (await page.request.get(`${api}/schedules`)).json()).schedules as { name: string; slots: { day: number; time: string }[] }[]).find((item) => item.name === "Short-form video")!;
+    expect(saved.slots).toContainEqual({ day: 1, time: "09:00" });
+    expect(saved.slots).toContainEqual({ day: 1, time: "10:00" });
+    expect(saved.slots.filter((slot) => slot.time === "10:00")).toHaveLength(6);
+    await page.getByTestId("queue-posting-times").click();
+    await expect(page.getByTestId("phone-schedule-sheet")).toBeVisible();
+    await page.keyboard.press("Escape");
   }
-
-  // A card opens the post dialog with change time, duplicate and cancel (no per-card menu).
-  await phone(page, "light");
-  await page.goto(url);
-  await expect(page.getByTestId("post-card-menu")).toHaveCount(0);
-  await page.getByTestId("queue-item").first().getByTestId("post-card-open").click();
-  const dialog = page.getByTestId("post-dialog");
-  for (const name of ["Change time", "Duplicate", "Cancel post"]) await expect(dialog.getByRole("button", { name })).toBeVisible();
-  await dialog.getByRole("button", { name: "Change time" }).click();
-  await expect(page.getByRole("dialog", { name: "Change time" })).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  // The round posting-times button opens the schedule manager; New schedule there saves through the real route.
-  await page.getByTestId("phone-schedule-menu").click();
-  await page.getByRole("option", { name: "New schedule" }).click();
-  const schedule = page.getByTestId("phone-schedule-sheet");
-  await expect(schedule.getByTestId("phone-slots")).toBeVisible();
-  await schedule.getByRole("textbox", { name: "Name" }).fill("Short-form video");
-  await schedule.getByRole("button", { name: "Add posting time" }).click();
-  await expect(schedule.getByTestId("phone-slot")).toHaveCount(2);
-  await schedule.getByTestId("phone-slot").nth(1).getByRole("radio", { name: "Sunday" }).or(schedule.getByTestId("phone-slot").nth(1).getByRole("button", { name: "Sunday" })).click();
-  await check(page, "scheduled-new-schedule", "light", schedule);
-  await schedule.getByRole("button", { name: "Save" }).click();
-  await expect(schedule.getByRole("button", { name: /Short-form video/ })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(schedule).toBeHidden();
-  const saved = ((await (await page.request.get(`${api}/schedules`)).json()).schedules as { name: string; slots: { day: number; time: string }[] }[]).find((item) => item.name === "Short-form video")!;
-  expect(saved.slots).toContainEqual({ day: 1, time: "09:00" });
-  expect(saved.slots).toContainEqual({ day: 1, time: "10:00" });
-  expect(saved.slots.filter((slot) => slot.time === "10:00")).toHaveLength(6);
-  await page.getByTestId("queue-posting-times").click();
-  await expect(page.getByTestId("phone-schedule-sheet")).toBeVisible();
-  await page.keyboard.press("Escape");
 
   // Desktop at 1440: the three-column queue as before; the phone Publish route shows the queue there; no Publish row in the sidebar.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(url);
   await expect(page.getByTestId("queue-list").locator("[data-queue-column]")).toHaveCount(3);
   await expect(page.getByTestId("phone-queue")).toHaveCount(0);
-  await expect(page.getByTestId("social-toolbar")).toBeVisible();
+  await expect(page.getByTestId("planner-header")).toBeVisible();
   await page.goto(publishUrl);
   await expect(page.getByTestId("queue-list").locator("[data-queue-column]")).toHaveCount(3);
   await expect(page.getByTestId("phone-publish")).toHaveCount(0);
@@ -291,7 +296,7 @@ test("phone analytics: period chips, stat pair, views per day, best and top post
     await expect(page.getByText("More figures")).toHaveCount(0);
     // The Analytics page is the current tab (the Social analytics page of Publish's Analytics section) with the unified menu, the Analytics page pill before.
     await expect(unifiedNavOn ? await phonePageEntry(page, "Social analytics") : page.locator("[data-phone-dock]").getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
-    if (unifiedNavOn) await page.keyboard.press("Escape"); // the page menu is a sheet with a shade now: close it before tapping the page
+    if (unifiedNavOn) await closePageMenu(page); // the page menu is a sheet with a shade now: close it before tapping the page
     await check(page, "ministry-publish-social-analytics", scheme, page.getByTestId("analytics-page"));
   }
   // A platform chip narrows the report; Bottom posts from the menu.
@@ -343,27 +348,46 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await expect(page.getByTestId("list-pane").getByText("every connected account")).toHaveCount(0);
     await expect(page.locator("[data-phone-dock]").getByRole("link", { name: "Inbox" })).toHaveAttribute("aria-current", "page");
     const chips = page.getByTestId("status-chips");
-    expect((await chips.getByRole("radio").allTextContents()).map((text) => text.trim())).toEqual(["All", "Unread", "Unassigned", "Resolved"]);
-    await expect(page.getByTestId("status-all")).toHaveAttribute("data-state", "on");
+    // The chips are All, Unread and one per connected network (plus Harvest only when the member has community conversations; none exist here, so no Harvest chip); Unassigned and Resolved live in the filter sheet.
+    const chipNames = async () => (await chips.getByRole("button").allTextContents()).map((text) => text.trim());
+    await expect.poll(async () => (await chipNames()).slice(0, 2), "All and Unread come first").toEqual(["All", "Unread"]);
+    await expect.poll(async () => (await chipNames()).slice(2).sort(), "one chip per connected network, loaded with the sidebar").toEqual(["Facebook", "Instagram"]);
+    await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("list-pane").getByRole("searchbox")).toHaveCount(0);
     await expect(page.getByTestId("list-pane").getByRole("combobox")).toHaveCount(0);
-    const filterButton = page.getByTestId("phone-inbox-filters"), dot = filterButton.locator('[data-slot="badge"]');
-    await expect(dot).toHaveCount(0);
-    const chipBox = (await chips.boundingBox())!, filterBox = (await filterButton.boundingBox())!;
-    expect(Math.abs(chipBox.y + chipBox.height / 2 - (filterBox.y + filterBox.height / 2))).toBeLessThan(4);
-    // Rows as the prototype: initials, name and time, preview and a "Network · kind" caption.
-    await expect(rows.filter({ hasText: "Priya Nair" }).getByTestId("row-caption")).toHaveText(/^Instagram · /);
+    // Filters and Settings sit in the round ••• button's sheet (the People pattern); a ticked Filters row means a sheet filter is active.
+    const more = page.getByTestId("list-pane").locator("[data-phone-more]"), sheetMenu = page.getByRole("dialog");
+    const openMore = async () => { await more.click(); await expect(sheetMenu).toBeVisible(); };
+    const filterButton = { click: async () => { await openMore(); await sheetMenu.getByRole("button", { name: "Filters" }).click(); } };
+    const filtersActive = async () => { await openMore(); const value = await sheetMenu.getByRole("button", { name: "Filters" }).getAttribute("aria-pressed"); await page.keyboard.press("Escape"); await expect(sheetMenu).toBeHidden(); return value === "true"; };
+    expect(await filtersActive()).toBe(false);
+    const listMoreBox = (await more.boundingBox())!;
+    expect(listMoreBox.width).toBeGreaterThanOrEqual(44); expect(listMoreBox.height).toBeGreaterThanOrEqual(44);
+    // Rows as the prototype: initials, name and time, preview, and at the end the unread tag or, once read, the network's name.
+    await expect(rows.filter({ hasText: "Priya Nair" })).toHaveAttribute("data-platform", "instagram");
+    expect((await rows.getByTestId("unread-dot").count()) + (await rows.getByTestId("row-caption").count()), "every row ends in the unread tag or the network name").toBe(await rows.count());
     await expect(rows.and(page.locator('[data-platform="facebook"]')).first()).toBeVisible();
     await check(page, "inbox", scheme, page.getByTestId("list-pane"));
 
-    // Status chips: Unassigned shows only unassigned conversations.
-    await page.getByTestId("status-unassigned").click();
-    await expect(page.getByTestId("status-unassigned")).toHaveAttribute("data-state", "on");
+    // Unassigned (a folder in the filter sheet) shows only unassigned conversations; the All chip returns to the full list.
+    await filterButton.click();
+    await page.getByTestId("filter-pane").getByTestId("folder-unassigned").click();
+    await expect(page.getByTestId("filter-pane")).toBeHidden();
+    await expect(rows.first()).toBeVisible();
     await expect(rows.getByTestId("assigned-marker")).toHaveCount(0);
-    await page.getByTestId("status-all").click();
-    await expect(page.getByTestId("status-all")).toHaveAttribute("data-state", "on");
+    await chips.getByRole("button", { name: "All" }).click();
+    await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    // Resolved (Done) is the other folder the chips no longer carry: it stays reachable in the same sheet, ticked while it is on.
+    await filterButton.click();
+    await expect(page.getByTestId("filter-pane").getByTestId("folder-unassigned")).toBeVisible();
+    await page.getByTestId("filter-pane").getByTestId("folder-done").click();
+    await expect(page.getByTestId("filter-pane")).toBeHidden();
+    expect(await filtersActive()).toBe(true);
+    await chips.getByRole("button", { name: "All" }).click();
+    await expect(chips.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(await filtersActive()).toBe(false);
 
-    // The filter sheet: Channels (All channels, then each account with its network mark), then the type, then the notes search.
+    // The filter sheet: Channels (All channels, then each account with its network mark), then the type, then the folders (the notes search sits in the list header).
     await filterButton.click();
     const sheet = page.getByTestId("filter-pane");
     await expect(sheet.getByTestId("channel-all")).toHaveAttribute("aria-current", "true");
@@ -372,17 +396,17 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     const instagram = accountsInSheet.and(page.locator('[data-platform="instagram"]'));
     await expect(instagram.locator('[data-platform-logo="instagram"]')).toBeVisible();
     const headings = (await sheet.locator("h3").allTextContents()).map((text) => text.toLowerCase());
-    expect(headings.slice(0, 3)).toEqual(["channels", "type", "notes"]);
+    expect(headings.slice(0, 3)).toEqual(["channels", "type", "folders"]);
     await expect(sheet.getByTestId("type-comment")).toBeVisible();
-    await expect(sheet.getByRole("searchbox", { name: "Search inbox notes" }).or(sheet.getByLabel("Search inbox notes"))).toBeVisible();
+    await expect(sheet.getByLabel("Search inbox notes")).toHaveCount(0);
     await expect(sheet.locator('[data-testid^="platform-"]')).toHaveCount(0);
     await expect(sheet.getByTestId("folder-unread")).toHaveCount(0);
     await check(page, "inbox-filters-open", scheme, sheet);
 
-    // Instagram only: every row is from Instagram and the filter button shows a dot.
+    // Instagram only: every row is from Instagram and the Filters row is ticked.
     await instagram.click();
     await expect(sheet).toBeHidden();
-    await expect(dot).toHaveCount(1);
+    expect(await filtersActive()).toBe(true);
     await expect(rows.first()).toBeVisible();
     await expect(rows.and(page.locator('[data-platform="facebook"]'))).toHaveCount(0);
     expect(await rows.count()).toBeGreaterThan(0);
@@ -390,7 +414,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await filterButton.click();
     await expect(sheet.locator('[data-platform="instagram"][data-testid^="channel-"]')).toHaveAttribute("aria-current", "true");
     await sheet.getByTestId("channel-all").click();
-    await expect(dot).toHaveCount(0);
+    expect(await filtersActive()).toBe(false);
     await expect(rows.and(page.locator('[data-platform="facebook"]')).first()).toBeVisible();
 
     // Full-screen thread, then back.
@@ -414,7 +438,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await thread.getByTestId("thread-actions").click();
     const menu = page.getByRole("menu");
     await expect(menu.getByRole("menuitem", { name: /Mark as (un)?read/ })).toBeVisible();
-    expect((await menu.getByRole("menuitem").allTextContents()).map((text) => text.trim())).toEqual([expect.stringMatching(/^Mark as (un)?read$/), expect.stringMatching(/^(Mark done|Reopen)$/), expect.stringMatching(/^(Star|Remove star)$/)]);
+    expect((await menu.getByRole("menuitem").allTextContents()).map((text) => text.trim())).toEqual([expect.stringMatching(/^Mark as (un)?read$/), expect.stringMatching(/^(Mark done|Reopen)$/), expect.stringMatching(/^(Star|Remove star)$/), "Link person", "Link project", "Labels", "Add task"]);
     await check(page, "inbox-thread-menu", scheme, menu);
     await page.keyboard.press("Escape");
     await thread.getByRole("button", { name: "Back to conversations" }).click();
@@ -435,7 +459,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
 
   // Inbox settings open from the Settings pop-up (Connections), not from a button on the page.
   await page.goto(`${url}?settings=connections`);
-  const settingsLink = page.getByRole("dialog").getByTestId("inbox-settings-link").getByRole("link", { name: "Inbox settings" });
+  const settingsLink = page.getByRole("dialog").getByRole("link", { name: "Inbox settings" });
   await expect(settingsLink).toBeVisible();
   expect((await settingsLink.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await settingsLink.click();

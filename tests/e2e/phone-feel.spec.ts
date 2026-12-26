@@ -4,11 +4,12 @@ import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
-// U01-07, measured, synthetic data and the disposable test database only.
-//  - Phone (390): the shell stays mounted across a section change, and the tapped control answers at touch-down.
+// U01-07, measured, synthetic data and the disposable test database only (rewritten for the app dock and the new header, R1 B).
+//  - Phone (390): the shell stays mounted across a page change, and the tapped dock control answers at touch-down.
 //  - Desktop: a page change whose query is slow shows the shell's skeleton (drawn by the shell on in-app navigation, never a loading boundary), and a quick
 //    one never flashes it. The slow page is real: a lock on the table the Projects page reads holds its query.
-// U01_MEASURE_ONLY=1 prints the numbers and skips the expectations (used to take the "before" numbers on the code without the change).
+//  - Desktop: a tap the unsaved-changes guard stops never hides the editor behind the skeleton.
+// U01_MEASURE_ONLY=1 prints the numbers and skips the expectations.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000 });
 const measureOnly = process.env.U01_MEASURE_ONLY === "1";
@@ -27,29 +28,32 @@ async function ministry(page: import("@playwright/test").Page) {
 
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  test("the shell stays mounted across a section change and the tapped control answers at touch-down", async ({ page }) => {
+  test("the shell stays mounted across a page change and the tapped dock control answers at touch-down", async ({ page }) => {
     test.skip(!unifiedNavOn, "measured on the unified menu");
     test.setTimeout(240_000);
-    await ministry(page);
-    const projects = page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" });
+    const tenant = await ministry(page);
+    await page.goto(`/workspaces/${tenant}/home`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    const people = page.locator("[data-phone-tabs] [data-phone-tab='people']");
     // The elements of the shell, marked now and looked up again after the change: the same nodes mean the shell was kept, not rebuilt.
-    await page.evaluate(() => { Object.assign(window, { __hv: { dock: document.querySelector("[data-phone-dock]"), main: document.querySelector("#main-content"), bar: document.querySelector("[data-phone-tabs]") } }); });
-    const rest = await projects.evaluate((element) => getComputedStyle(element).opacity);
-    await projects.hover();
+    await page.evaluate(() => { Object.assign(window, { __hv: { dock: document.querySelector("[data-phone-dock]"), main: document.querySelector("#main-content"), bar: document.querySelector("[data-phone-tabs]"), header: document.querySelector("[data-phone-header-row]") } }); });
+    const rest = await people.evaluate((element) => getComputedStyle(element).opacity);
+    await people.hover();
     await page.mouse.down();
     await page.waitForTimeout(150);
-    const pressed = await projects.evaluate((element) => getComputedStyle(element).opacity);
+    const pressed = await people.evaluate((element) => getComputedStyle(element).opacity);
     await page.mouse.move(5, 5);
     await page.mouse.up();
-    await projects.click();
-    await expect(page.getByRole("heading", { name: /Projects|Campaigns/ }).first()).toBeVisible();
+    await people.click();
+    await expect(page).toHaveURL(/\/crm\/people/);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
     const kept = await page.evaluate(() => {
       const mark = (window as unknown as { __hv: Record<string, Element | null> }).__hv;
-      return { dock: document.querySelector("[data-phone-dock]") === mark.dock, main: document.querySelector("#main-content") === mark.main, bar: document.querySelector("[data-phone-tabs]") === mark.bar };
+      return { dock: document.querySelector("[data-phone-dock]") === mark.dock, main: document.querySelector("#main-content") === mark.main, bar: document.querySelector("[data-phone-tabs]") === mark.bar, header: document.querySelector("[data-phone-header-row]") === mark.header };
     });
     console.log("U01-07 PHONE METRICS " + JSON.stringify({ restOpacity: rest, pressedOpacity: pressed, shellKept: kept }));
     if (measureOnly) return;
-    expect(kept).toEqual({ dock: true, main: true, bar: true });
+    expect(kept).toEqual({ dock: true, main: true, bar: true, header: true });
     expect(Number(pressed)).toBeLessThan(Number(rest));
   });
 });
@@ -67,13 +71,48 @@ test.describe("desktop", () => {
       new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
     });
     // A quick change first (production only: a development server compiles on the way): the skeleton never shows.
+    // "Quick" is pinned, not hoped for: the shell's links prefetch only the loading part of a dynamic page on hover, so the tap still waits for the server,
+    // and on a busy runner that can pass the 120 ms skeleton delay. The server's real Projects page data, read once by the same tap from the same page, is
+    // answered at once on the measured tap, so the server's speed does not decide the result. Prefetches pass through untouched.
     let flashed: number | null = null;
     if (production) {
-      await page.evaluate(() => { (window as unknown as { __tap: number }).__tap = performance.now(); });
+      const projects = (url: URL) => url.pathname === `/workspaces/${tenant}/campaigns`;
+      let captured: { status: number; headers: Record<string, string>; body: Buffer } | null = null, served = 0;
+      await page.route(projects, async (route) => {
+        const headers = route.request().headers();
+        if (headers.rsc !== "1" || headers["next-router-prefetch"]) return route.continue();
+        if (!captured) {
+          const response = await route.fetch();
+          const { "content-encoding": _encoding, "content-length": _length, ...kept } = response.headers();
+          void _encoding; void _length;
+          captured = { status: response.status(), headers: kept, body: await response.body() };
+          return route.fulfill({ status: captured.status, headers: captured.headers, body: captured.body });
+        }
+        served++;
+        return route.fulfill({ status: captured.status, headers: captured.headers, body: captured.body });
+      });
+      // The real read: the same tap, from the same page, waiting on the server's response.
+      const read = page.waitForResponse((response) => projects(new URL(response.url())) && response.request().headers().rsc === "1" && !response.request().headers()["next-router-prefetch"]);
+      await link("Projects").click();
+      expect((await read).status()).toBe(200);
+      await expect(page).toHaveURL(/\/campaigns/);
+      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+      await page.goto(`/workspaces/${tenant}/crm/people`);
+      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+      await page.evaluate(() => {
+        const w = window as unknown as { __skel: number[]; __tap: number };
+        w.__skel = [];
+        new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
+        w.__tap = performance.now();
+      });
       await link("Projects").click();
       await expect(page).toHaveURL(/\/campaigns/);
+      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
       await page.waitForTimeout(300);
+      expect(captured, "the Projects page data was read from the server once").not.toBeNull();
+      expect(served, "the measured tap was answered with that data").toBeGreaterThanOrEqual(1);
       flashed = await page.evaluate(() => (window as unknown as { __skel: number[] }).__skel.length);
+      await page.unroute(projects);
       await page.goto(`/workspaces/${tenant}/crm/people`);
       await expect(page.locator("[data-hydrated=true]")).toBeVisible();
       await page.evaluate(() => { const w = window as unknown as { __skel: number[] }; w.__skel = []; });

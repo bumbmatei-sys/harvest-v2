@@ -76,7 +76,8 @@ it('denies forged completion/rollback and derives the target from immutable CSV 
  expect((await getContact(f.db,'source-owner',tenant,untouched.id)).sourceHistory?.map(x=>x.kind)).toEqual(['manual']);
 });
 it('rejects invalid ready rows inside the controlled database writer',async()=>{
- for(const [header,bad] of [['Email','invalid'],['Phone','123'],['Social','bad handle'],['Title','x'.repeat(101)]] as const){
+ // A job title counts only beside an organization column: alone it is left out of the mapping.
+ for(const [header,bad] of [['Email','invalid'],['Phone','123'],['Social','bad handle'],['Title,Organization',`${'x'.repeat(101)},Fixture Church`]] as const){
  const item=await createImport(f.db,'source-owner',tenant,{entity:'person',clientKey:randomUUID(),fileName:'invalid.csv',csv:`Name,${header}\nInvalid,${bad}`});
  await expect(withTenant(f.db,'source-owner',tenant,'crm:import',async tx=>{
   await tx.execute(`update crm_imports set status='running' where id='${item.id}'`);
@@ -84,6 +85,17 @@ it('rejects invalid ready rows inside the controlled database writer',async()=>{
   await tx.execute(`select public.apply_person_import_row('${tenant}','${item.id}',1,null)`);
  })).rejects.toThrow();
  }
+});
+it('leaves a job title with no organization column out, and stores nothing of it',async()=>{
+ const long='x'.repeat(101);
+ const item=await createImport(f.db,'source-owner',tenant,{entity:'person',clientKey:randomUUID(),fileName:'role.csv',csv:`Name,Email,Title\nRole Only,role-only@example.test,${long}`});
+ await previewImport(f.db,'source-owner',tenant,item.id,{version:item.version});
+ await commitImport(f.db,'source-owner',tenant,item.id);
+ const person=(await listContacts(f.db,'source-owner',tenant,{q:'role-only@example.test'})).rows[0];
+ expect(person.name).toBe('Role Only');
+ const stored=(await f.admin.query('select row_to_json(c)::text as contact,(select count(*)::int from contact_company_links l where l.contact_id=c.id) as links from contacts c where c.id=$1',[person.id])).rows[0];
+ expect(stored.contact).not.toContain(long);
+ expect(stored.links).toBe(0);
 });
 it('trims surrounding whitespace without inventing old origins',async()=>{
  const id=await imported('trim-source@example.test');

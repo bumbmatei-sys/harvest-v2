@@ -1,14 +1,17 @@
 /** Derived from Shadcn UI Kit item dashboard-shell4 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Community screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { AboutIcon, ConnectIcon, CoursesIcon, EventsIcon, ForumIcon, InboxMark, LiveIcon, ModerationIcon, PeopleIcon, PointsIcon, StoreIcon, ProfileIcon } from "@/lib/phone-icons";
+import { AppFrame } from "@/components/shell/app-frame";
 import * as React from "react";
+import { GlassSelection } from "@/components/ui/glass-selection";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CalendarDays, Ellipsis, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, RadioTower, ShieldCheck, Trophy, Users } from "lucide-react";
+import { CalendarDays, Ellipsis, GraduationCap, Info, LayoutList, MessageCircle, MessagesSquare, Package, RadioTower, ShieldCheck, Trophy, Users, type LucideIcon } from "lucide-react";
 
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarInset } from "@/components/ui/sidebar";
 import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
 import { NotificationBell } from "@/components/communities/notification-bell";
 import { CommunityMenu } from "@/components/communities/community-menu";
@@ -31,6 +34,8 @@ import { HarvestLogo } from "@/components/brand/harvest-logo";
 const ChatUnreadContext = createContext<(count: number) => void>(() => {});
 export function useChatUnreadBadge() { return useContext(ChatUnreadContext); }
 
+/** The rail's icons: the phone's rounded set, so no entry keeps the old pointed one. */
+const railIcons: Partial<Record<string, RailItem["icon"]>> = { chat: ConnectIcon, live: LiveIcon, forum: ForumIcon, classroom: CoursesIcon, events: EventsIcon, products: StoreIcon, members: PeopleIcon, points: PointsIcon, messages: InboxMark, about: AboutIcon, moderation: ModerationIcon };
 type Item = RailItem & { match?: string[] };
 /** Inside the ministry app (founder, 6 Dec 2026): the community's address under the ministry, where its member screens open in the ministry shell. */
 export type CommunityEmbed = { base: string };
@@ -42,7 +47,7 @@ export type CommunityEmbed = { base: string };
  * `chatView` makes the chat full screen on phones, like a messaging app: no header and no bottom bar (the chat supplies its own back control), except while the
  * page marks `data-community-chrome` (the channel list, Eden 30): then the community header and the dock show, and an open conversation is full screen again.
  */
-export function CommunityShell({ phone = null, canManage = false, slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, link, canLeave = false, invite = false, children }: { /** M20: members can copy their own invite link (the owners turned member links on). */ invite?: boolean; slug: string; name: string; /** Phones: Leave community in the community menu (active members other than the owner). */ canLeave?: boolean; /** Phones (founder mockup): the member bundle the header, bar, sheets and Overview read; without it phones keep the earlier header and dock. */ phone?: CommunityPhone | null; /** Hosts: Manage products in the phone menu. */ canManage?: boolean; /** M20: the community page address the community menu copies; leave it out while the community is not published. */ link?: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
+export function CommunityShell({ notes = false, phone = null, canManage = false, canSetUp = false, slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, link, canLeave = false, invite = false, account, children }: { /** The signed-in person and the menu style, for the account button. */ account: { name: string; unified: boolean }; /** The Notes screen is open here (the account menu). */ notes?: boolean; /** M20: members can copy their own invite link (the owners turned member links on). */ invite?: boolean; slug: string; name: string; /** Phones: Leave community in the community menu (active members other than the owner). */ canLeave?: boolean; /** Phones (founder mockup): the member bundle the header, bar, sheets and Overview read; without it phones keep the earlier header and dock. */ phone?: CommunityPhone | null; /** Hosts: Manage products in the phone menu. */ canManage?: boolean; /** Phones: "Manage community" in the menu, for who may set it up in its ministry. */ canSetUp?: boolean; /** M20: the community page address the community menu copies; leave it out while the community is not published. */ link?: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
   /** Desktop inside the ministry app: no rail, header or phone bar of its own; the community's name, its sections as pills and the screen, in the ministry shell. */
   embed?: CommunityEmbed; children: React.ReactNode }) {
   const t = useTranslations("CommunityShell"), pathname = usePathname(), own = `/communities/${slug}`, base = embed?.base ?? own;
@@ -85,7 +90,7 @@ export function CommunityShell({ phone = null, canManage = false, slug, name, ch
 
   if (embed) {
     // Chat and messages open in the community's own full-screen shell; the other sections are pills under the community's name.
-    const pills = items.filter((item) => item.href && !item.soon).map((item) => ({ id: item.id, href: item.href!, icon: item.icon, active: isActive(item),
+    const pills = items.filter((item) => item.href && !item.soon).map((item) => ({ id: item.id, href: item.href!, icon: item.icon as LucideIcon, active: isActive(item),
       label: item.badge && item.id !== "chat" ? `${label(item)} ${item.badge > 99 ? t("manyItems") : item.badge}` : label(item) }));
     return <CommunityEmbedScope slug={slug} base={embed.base}>
       <div className="space-y-4" data-community-embed-header="">
@@ -94,39 +99,45 @@ export function CommunityShell({ phone = null, canManage = false, slug, name, ch
             <h1 className="text-page-title truncate font-semibold tracking-tight">{name}</h1>
             {section && <p className="text-muted-foreground truncate text-sm">{label(section)}</p>}
           </div>
-          {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
+          {/* The ministry shell already has its bell above: the community's own list opens from words, not a second bell. */}
+          {notifications && <NotificationBell words slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
         </div>
         <PillRow id={`community-${slug}`} label={t("navigation")} items={pills} className="w-fit max-w-full" />
       </div>
-      <div id="community-main" tabIndex={-1} className="mt-6 min-w-0 outline-none has-[[data-surface=sunken]]:bg-muted">
+      <div id="community-main" tabIndex={-1} className="mt-6 min-w-0 outline-none">
         <ChatUnreadContext.Provider value={setBadge}>{children}</ChatUnreadContext.Provider>
       </div>
     </CommunityEmbedScope>;
   }
 
   // Phones (founder mockup): the header, tabs, bar and sheets of docs/design/communities-phone; the rest of this file is the desktop shell and the fallback without the member bundle.
-  const config: PhoneConfig | null = phone ? { ...phone, slug, name, base, chat, events, link, invite, canLeave, canManage, back: { href: back.href, label: backLabel }, chatBadge: badge, messagesBadge: dmBadge, notifications } : null;
+  const config: PhoneConfig | null = phone ? { ...phone, slug, name, base, chat, events, link, invite, canLeave, canManage, canSetUp, back: { href: back.href, label: backLabel }, chatBadge: badge, messagesBadge: dmBadge, moderation, classroom: shelf, live, points, notifications } : null;
   const sectionId = pathname.split("/")[3] ?? null;
+  // One event is a full screen on a phone (drawn): its cover and round buttons stand in for the community's header and bar.
+  const fullScreen = sectionId === "events" && Boolean(pathname.split("/")[4]);
+  // Moderation and Points are drawn without the community's bar; their header has Back.
+  const noBar = fullScreen || sectionId === "moderation" || sectionId === "points";
   return (
     <CommunityPhoneProvider config={config}>
-    <SidebarProvider
+    <AppFrame
+      scroll={chatView ? "pane" : "page"}
       open
       persist={false}
       data-community-dock=""
       className={cn("min-h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] max-lg:[&:has([data-phone-fullscreen])_[data-community-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-phone-header]]:hidden [&:has([data-phone-fullscreen])_[data-community-phone-bar]]:hidden max-lg:[&:has([data-phone-fullscreen])_[data-community-inset]]:pb-0", chatView && "max-lg:[&:not(:has([data-community-chrome]))_[data-community-header]]:hidden [&:not(:has([data-community-chrome]))_[data-community-bar]]:hidden max-lg:[&:not(:has([data-community-chrome]))_[data-community-phone-header]]:hidden [&:not(:has([data-community-chrome]))_[data-community-phone-bar]]:hidden max-lg:[&:not(:has([data-community-chrome]))_[data-community-inset]]:pb-0")}
       style={
         {
-          "--sidebar-width": "calc(var(--spacing) * 20)",
+          "--sidebar-width": "calc(var(--spacing) * 24)",
           "--header-height": "calc(var(--spacing) * 14)",
         } as React.CSSProperties
       }
     >
       <a href="#community-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{t("skip")}</a>
       {/* The chat sizes itself to the screen under the header, so it keeps the plain rail without the inset margins. */}
-      <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: back.href, label: backLabel }}
-        labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
-      <SidebarInset data-community-inset="" className="min-w-0 overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-surface=sunken]]:bg-muted lg:pb-0">
-        {config && <PhoneHeader section={sectionId} />}
+      <IconRailSidebar roomy variant="inset" items={items.map((item) => ({ ...item, icon: railIcons[item.id] ?? item.icon }))} isActive={isActive} label={label} home={{ href: back.href, label: backLabel }} endItems={[{ id: "profile", href: "/account/profile", icon: ProfileIcon }]}
+        labels={{ navigation: t("navigation"), endNavigation: t("items.profile"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
+      <SidebarInset data-community-inset="" className="min-w-0 max-lg:overflow-x-clip lg:overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-surface=sunken]]:bg-muted lg:pb-0">
+        {config && !fullScreen && <PhoneHeader section={sectionId} />}
         <SiteHeader data-community-header="" className={config ? "max-lg:hidden" : undefined} title={name} subtitle={section ? label(section) : undefined}
           phone={<>
             <PhoneRoundButton asChild label={backLabel} className="-ms-1.5"><Link href={back.href} prefetch={false}><HarvestLogo className="size-[18px] text-primary" /></Link></PhoneRoundButton>
@@ -134,7 +145,7 @@ export function CommunityShell({ phone = null, canManage = false, slug, name, ch
           </>}
           actions={<>
             {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
-            <div className="lg:hidden"><FreeAccountMenu signedIn returnTo={pathname} /></div>
+            <div className="lg:hidden"><FreeAccountMenu signedIn returnTo={pathname} name={account.name} initial={account.unified} notes={notes} /></div>
           </>} />
         <div className="flex flex-1 flex-col">
           <div className="@container/main flex flex-1 flex-col gap-2">
@@ -145,8 +156,8 @@ export function CommunityShell({ phone = null, canManage = false, slug, name, ch
         </div>
       </SidebarInset>
       {/* Phones (Eden 25; founder 11 Dec 2026, small like Instagram): a floating icon-only dock, Chat, Forum, Events, Messages and More for the other sections. */}
-      {config ? <PhoneBar section={sectionId} /> : <CommunityDock items={items} isActive={isActive} label={label} />}
-    </SidebarProvider>
+      {noBar && config ? null : fullScreen ? null : config ? <PhoneBar section={sectionId} /> : <CommunityDock items={items} isActive={isActive} label={label} />}
+    </AppFrame>
     </CommunityPhoneProvider>
   );
 }
@@ -189,17 +200,18 @@ function CommunityDock({ items, isActive, label }: { items: Item[]; isActive: (i
   const pathname = usePathname();
   useEffect(() => { resetScrollChrome(); }, [pathname]);
   return <nav data-community-bar="" aria-label={t("navigation")} className="fixed inset-x-0 bottom-0 z-40 px-[calc(0.75rem+env(safe-area-inset-right))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] lg:hidden">
-    <ul className="mx-auto flex h-11 max-w-sm items-center rounded-full border border-control-border bg-control/95 px-[5px] shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
+    <ul className="relative mx-auto flex h-11 max-w-sm items-center rounded-full border border-control-border bg-control/95 px-[5px] shadow-md backdrop-blur supports-[backdrop-filter]:bg-control/80">
+      <GlassSelection as="li" items='[data-state="on"][data-community-tab]' className="bg-control-selected shadow-[inset_0_0_0_1px_var(--control-ring)]" />
       {tabs.map((item) => { const active = isActive(item); return <li key={item.id} className="min-w-0 flex-1">
         <Link href={item.href!} prefetch={false} aria-current={active ? "page" : undefined} data-state={active ? "on" : "off"} data-community-tab={item.id} className={tab}>
-          <span className={pill}><item.icon className="size-[18px]" aria-hidden="true" />
+          <span data-glass-target="" className={pill}><item.icon className="size-[18px]" aria-hidden="true" />
             {item.badge ? <span className="absolute -top-2 right-0.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-xs leading-[18px] font-medium text-primary-foreground" aria-hidden="true">{count(item.badge)}</span> : null}</span>
           <span className="sr-only">{label(item)}</span>
           {item.badge ? <span className="sr-only">{t(item.id === "chat" ? "unread" : "toReview", { count: item.badge })}</span> : null}
         </Link></li>; })}
       {more.length > 0 && <li className="min-w-0 flex-1"><DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><button type="button" data-state={moreActive ? "on" : "off"} data-community-tab="more" className={tab}>
-          <span className={pill}><Ellipsis className="size-[18px]" aria-hidden="true" />
+          <span data-glass-target="" className={pill}><Ellipsis className="size-[18px]" aria-hidden="true" />
             {moreBadge > 0 && <span className="absolute top-0.5 right-3 size-2 rounded-full bg-primary" aria-hidden="true" />}</span>
           <span className="sr-only">{t("more")}</span>
           {moreBadge > 0 && <span className="sr-only">{t("toReview", { count: moreBadge })}</span>}

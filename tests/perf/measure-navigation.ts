@@ -14,54 +14,19 @@
 // another, so the query count is the number of database round trips there; this machine's database is local, so its times show server work
 // and query count, not the network distance staging adds per round trip. Output: .next/analyze/navigation.json and navigation.md.
 // Nothing here touches staging, production or any real account.
-import { spawn } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { testDatabase } from "../database";
-import { storageMock } from "../storage-mock";
-import { seedDemoMinistry } from "../../scripts/demo-ministry-data";
+import { startLocalApp } from "./local-app";
 import { resolveNavigation, resolvePhoneNavigation, type NavFeature } from "../../src/lib/navigation";
 
 const port = Number(process.env.HARVEST_PERF_PORT ?? 3190), probe = Number(process.env.HARVEST_PERF_PROBE_PORT ?? 3191);
 const runs = Number(process.env.HARVEST_PERF_RUNS ?? 5);
-const base = `http://127.0.0.1:${port}`;
 const out = join(process.cwd(), ".next", "analyze");
 type Query = { start: number; end: number; sql: string };
 
-// Without TEST_DATABASE_URL this starts the browser tests' embedded Postgres; with it (a local harvest_test* admin URL), that server is used.
-const database = await testDatabase();
-const storage = await storageMock();
-const authSecret = randomBytes(48).toString("base64url"), qaToken = randomBytes(32).toString("hex");
-// The same module switches the browser tests turn on, so every section the registry offers is reachable.
-const flags = {
-  HARVEST_CONNECT_INTAKE: "synthetic", HARVEST_CONNECT_TEST_KEY: randomBytes(32).toString("hex"),
-  HARVEST_CRM_FORMS: "synthetic", HARVEST_CRM_FORMS_TEST_KEY: randomBytes(32).toString("hex"),
-  HARVEST_LINK_IN_BIO_MESSAGES: "synthetic", HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY: randomBytes(32).toString("hex"),
-  HARVEST_NEWSLETTER_AUTOMATIONS: "1", HARVEST_EVENT_CHECKINS: "1", HARVEST_CHURCH_REFERRALS: "synthetic",
-  HARVEST_NEWSLETTER_TOKEN_KEY: randomBytes(32).toString("hex"),
-  // CRM contact details are stored only sealed: random, local-only keys shared by the seed (this process) and the server.
-  CRM_CONTACT_KEK_V1: randomBytes(32).toString("hex"), CRM_LOOKUP_KEY_V1: randomBytes(32).toString("hex"), HARVEST_NEWSLETTER_SUPPRESSION_KEYS: JSON.stringify([randomBytes(32).toString("hex")]),
-};
-// Built from an allowlist, so no provider key or other secret from the developer's shell reaches this local server.
-const passThrough = Object.fromEntries(["PATH", "HOME", "TMPDIR", "LANG", "TZ"].flatMap((key) => process.env[key] === undefined ? [] : [[key, process.env[key]]]));
-// NODE_ENV=test is what the local test sign-in shortcut requires; it serves the same optimized build (as the browser tests' production mode does).
-const env: NodeJS.ProcessEnv = {
-  ...passThrough, ...flags, NODE_ENV: "test", HARVEST_ENV: "test", NEXT_TELEMETRY_DISABLED: "1",
-  DATABASE_URL: database.appURL, DATABASE_URL_UNPOOLED: "", BETTER_AUTH_SECRET: authSecret, BETTER_AUTH_URL: base, QA_PREVIEW_TOKEN: qaToken,
-  RESEND_API_KEY: "re_perf_mock_only", EMAIL_FROM: "Harvest <test@example.invalid>",
-  LIVE_PRAYER_KEK_V1: randomBytes(32).toString("hex"),
-  FILE_GRANT_SECRET: randomBytes(32).toString("hex"), FILES_REQUIRE_SCAN_PRIVATE: "false",
-  S3_ENDPOINT: storage.config.endpoint, S3_BUCKET: storage.config.bucket, S3_REGION: storage.config.region,
-  S3_ACCESS_KEY_ID: storage.config.accessKeyId, S3_SECRET_ACCESS_KEY: storage.config.secretAccessKey,
-  HARVEST_PERF_PROBE_PORT: String(probe), NODE_OPTIONS: "--import ./tests/perf/pg-timeline.mjs",
-};
-for (const [key, value] of Object.entries(flags)) process.env[key] = value;
-
-const email = `perf-${randomUUID()}@example.invalid`, ownerId = randomUUID();
-await database.admin.query("insert into users (id, name, email, email_verified) values ($1, 'Perf Sample 01', $2, true)", [ownerId, email]);
-const seeded = await seedDemoMinistry(database.db, ownerId, { admin: database.admin });
-const tenantId = seeded.tenantId;
+const app = await startLocalApp(port, { HARVEST_PERF_PROBE_PORT: String(probe), NODE_OPTIONS: "--import ./tests/perf/pg-timeline.mjs" });
+const { base, database, qaToken, email, ownerId, seeded, tenantId } = app;
 // The editors the founder opens from a list (not in the sidebar): a community's editor, an article's editor and a new course.
 const [community] = (await database.admin.query<{ id: string; slug: string }>("select id, slug from communities where tenant_id=$1 order by created_at, id limit 1", [tenantId])).rows;
 const { createBlogPost } = await import("../../src/server/blog");
@@ -76,23 +41,13 @@ const outside = [...(community ? [...["forum", "chat", "events", "members", "mes
   `/workspaces/${tenantId}/communities/joined/${community.slug}/forum`] : []),
   "/account/welcome", "/account/communities", "/account/learning", "/discover", "/coming-soon/events"];
 
-const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], { env, stdio: ["ignore", "pipe", "pipe"] });
-let serverLog = "";
-server.stdout?.on("data", (chunk: Buffer) => { serverLog += chunk; });
-server.stderr?.on("data", (chunk: Buffer) => { serverLog += chunk; });
 async function stop(code: number) {
-  server.kill("SIGTERM");
-  await storage.close(); await database.close();
+  await app.close();
   process.exit(code);
 }
 try {
-  for (let i = 0; ; i++) {
-    try { if ((await fetch(`${base}/sign-in`)).ok) break; } catch { /* not up yet */ }
-    if (i > 120) throw new Error(`server did not start:\n${serverLog.slice(-2000)}`);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
   const signed = await fetch(`${base}/api/qa/sign-in`, { method: "POST", headers: { origin: base, "content-type": "application/json", "x-qa-preview-token": qaToken }, body: JSON.stringify({ email }) });
-  if (signed.status !== 204) throw new Error(`sign-in failed: ${signed.status}\n${serverLog.slice(-2000)}`);
+  if (signed.status !== 204) throw new Error(`sign-in failed: ${signed.status}\n${app.log()}`);
   const cookie = signed.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
 
   const features = (process.env.HARVEST_PERF_FEATURES ?? "communities,catalog,events,social,office,newsletter,newsletterAutomations,docs,linkInBio,blog,giving,fundraising,discover").split(",") as NavFeature[];

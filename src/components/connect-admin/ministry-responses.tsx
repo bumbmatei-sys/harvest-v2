@@ -1,9 +1,11 @@
 /** Harvest-owned composition of approved kit-derived parts (M4b, approved 10 Dec 2026): response rows in the list-block16 layout (avatar, title, caption, status), StatusBadge (badge1), PhoneListHead (tables12 search, product-list5 ChipRow), the shared DataTable on desktop, and the response detail as a full-screen phone sheet (dashboard-modal19 through phoneFormDialog) with a profile-block2 header and list-block4 rows. No new kit code. Notes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { ChevronRight, ClipboardList, Lock, Search, UserRound } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -28,9 +30,9 @@ export type MinistryResponseRow = { id: string; campaignId: string; campaignName
  * method or answer here: the server never returns them, so the rows name the form and the campaign. The detail opens full screen on a phone.
  */
 export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { tenantId: string; chip: ResponseChip; initial: MinistryResponseRow[]; nextCursor: string | null }) {
-  const t = useTranslations("ConnectMinistry"), format = useFormatter(), request = useRequest();
+  const t = useTranslations("ConnectMinistry"), format = useFormatter(), moment = useMoment(), request = useRequest();
   const [rows, setRows] = useState(initial), [cursor, setCursor] = useState(nextCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
-  const [query, setQuery] = useState(""), [open, setOpen] = useState<MinistryResponseRow | null>(null);
+  const [query, setQuery] = useRemembered<string>("search", ""), [open, setOpen] = useState<MinistryResponseRow | null>(null);
   const base = `/workspaces/${tenantId}/connect/responses`;
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -49,7 +51,7 @@ export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { ten
   }
 
   const form = (row: MinistryResponseRow) => row.formName ?? t("responseForm");
-  const date = (value: string) => format.dateTime(new Date(value), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const date = (value: string) => moment(new Date(value), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const status = (row: MinistryResponseRow) => <StatusBadge tone={responseTone(row.status)} label={t(`responseStatuses.${row.status}`)} dot />;
   const purpose = (value: string) => t.has(`purposeNames.${value}`) ? t(`purposeNames.${value}` as "purposeNames.newsletter") : value;
   const chips = responseChips.map((value) => ({ id: value, label: t(`responseChips.${value}`), active: chip === value, href: value === "all" ? base : `${base}?status=${value}` }));
@@ -57,7 +59,7 @@ export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { ten
   const searchBox = (phone: boolean) => <div className="relative" {...(phone ? phoneListSlot("lead") : {})}>
     <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
     <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchResponses")} placeholder={t("searchResponses")}
-      className={phone ? "min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" : "min-h-11 ps-9 lg:min-h-9 lg:w-64"} /></div>;
+      className={phone ? "min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" : "min-h-11 ps-9 lg:min-h-9"} /></div>;
   const more = cursor ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>
     {loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined;
   const phoneList = usePhoneList();
@@ -111,7 +113,7 @@ export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { ten
           <DialogHeader className="items-center text-center">
             {avatar("size-16")}
             <DialogTitle>{t("responseTitle")}</DialogTitle>
-            <DialogDescription><time dateTime={open.submittedAt}>{format.dateTime(new Date(open.submittedAt), { dateStyle: "medium", timeStyle: "short" })}</time></DialogDescription>
+            <DialogDescription><time dateTime={open.submittedAt}>{moment(new Date(open.submittedAt), { dateStyle: "medium", timeStyle: "short" })}</time></DialogDescription>
             {status(open)}
           </DialogHeader>
           <dl className="divide-y rounded-2xl border bg-card px-4 shadow-soft">

@@ -1,13 +1,14 @@
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { once } from "./once";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { docFavorites, docPageVersions, docShares, docFolders, docPages, docs, users } from "../db/schema";
-import { docLimits, docRights, DocContentError, docTitleSchema, emptyContent, folderNameKey, folderNameSchema, pageStyleSchema, pageTitleSchema, reorder, sanitizeDocContent, subtreeIds, type DocContent, type DocRights, type PageStyle } from "../lib/docs";
+import { docLimits, docRights, DocContentError, docTitleSchema, emptyContent, paragraphs, folderNameKey, folderNameSchema, pageStyleSchema, pageTitleSchema, reorder, sanitizeDocContent, subtreeIds, type DocContent, type DocRights, type PageStyle } from "../lib/docs";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
-import { audit, bad, denied, id, loadDoc, needManage, needWrite, requireDocsEnabled, stale } from "./docs-access";
+import { audit, bad, denied, id, loadDoc, needManage, needWrite, privateDocRole, requireDocsEnabled, stale } from "./docs-access";
 import { snapshotPage } from "./docs-history";
 export { docsEnabled, requireDocsEnabled } from "./docs-access";
 /** People who signed in with a code may have no name yet: the start of the email before the @ stands in (never a long id). */
@@ -134,6 +135,9 @@ export async function deleteFolder(db: Database, user: string, workspace: string
 const listQuery = z.object({
   folderId: z.uuid().optional(), q: z.string().trim().max(100).optional(), status: z.enum(["active", "archived", "trash"]).default("active"),
   sort: z.enum(["updated", "title"]).default("updated"), favorites: z.enum(["1"]).optional(),
+  // Whose docs, across folders: mine; other people's that are open to the ministry or shared with me (the doc or a page); or the private
+  // ones that are mine or shared with me. An owner or admin can read more than that, so reading a doc is not enough to list it here.
+  scope: z.enum(["mine", "shared", "private"]).optional(),
 }).strict();
 export type DocsList = { folders: FolderRow[]; docs: DocRow[]; role: string; userId: string; pinned: FavoriteLink[] };
 export type FavoriteLink = { id: string; title: string };
@@ -141,6 +145,11 @@ export type FavoriteLink = { id: string; title: string };
 async function favoriteLinks(tx: Transaction, tenantId: string, user: string, placement: "top" | "sidebar"): Promise<FavoriteLink[]> {
   return tx.select({ id: docs.id, title: docs.title }).from(docFavorites).innerJoin(docs, eq(docs.id, docFavorites.docId))
     .where(and(eq(docFavorites.tenantId, tenantId), eq(docFavorites.userId, user), eq(docFavorites.placement, placement), isNull(docs.deletedAt), isNull(docs.archivedAt))).orderBy(desc(docFavorites.createdAt)).limit(12);
+}
+/** The person's top-of-list favorites, for the Home "Pinned" group (docs they can still read). */
+export async function listPinnedDocs(db: Database, user: string, workspace: string): Promise<FavoriteLink[]> {
+  requireDocsEnabled();
+  return withTenant(db, user, id(workspace), "docs:read", (tx, tenantId) => favoriteLinks(tx, tenantId, user, "top"));
 }
 export async function listDocs(db: Database, user: string, workspace: string, raw: unknown): Promise<DocsList> {
   requireDocsEnabled();
@@ -153,19 +162,25 @@ export async function listDocs(db: Database, user: string, workspace: string, ra
     if (query.q) {
       const like = `%${likeEscape(query.q)}%`;
       where.push(or(ilike(docs.title, like), sql`exists(select 1 from ${docPages} p where p.doc_id=${docs.id} and p.tenant_id=${docs.tenantId} and p.title ilike ${like})`)!);
-    } else if (status === "active" && !query.favorites) where.push(query.folderId ? eq(docs.folderId, query.folderId) : isNull(docs.folderId));
+    } else if (status === "active" && !query.favorites && !query.scope) where.push(query.folderId ? eq(docs.folderId, query.folderId) : isNull(docs.folderId));
+    if (query.scope) {
+      const sharedWithMe = sql`(exists(select 1 from ${docShares} s where s.doc_id=${docs.id} and s.user_id=${user}) or public.docs_has_page_share(${docs.id}))`;
+      where.push(query.scope === "mine" ? eq(docs.ownerId, user)
+        : query.scope === "shared" ? and(ne(docs.ownerId, user), or(eq(docs.visibility, "ministry"), sharedWithMe))!
+          : and(eq(docs.visibility, "private"), or(eq(docs.ownerId, user), sharedWithMe))!);
+    }
     if (query.favorites) where.push(sql`exists(select 1 from ${docFavorites} f where f.doc_id=${docs.id} and f.user_id=${user})`);
     const rows = await tx.select({ doc: docs, ownerName: ownerName, favorite: sql<boolean>`exists(select 1 from ${docFavorites} f where f.doc_id=${docs.id} and f.user_id=${user})`, favoritePlacement: sql<"top" | "sidebar" | null>`(select f.placement from ${docFavorites} f where f.doc_id=${docs.id} and f.user_id=${user})` })
       .from(docs).innerJoin(users, eq(users.id, docs.ownerId)).where(and(...where))
       .orderBy(query.sort === "title" ? sql`lower(${docs.title})` : sql`${docs.updatedAt} desc`, asc(docs.id)).limit(500);
     const mine = rows.length ? await tx.select({ docId: docShares.docId, role: docShares.role }).from(docShares).where(and(eq(docShares.userId, user), inArray(docShares.docId, rows.map((r) => r.doc.id)))) : [];
-    const shareOf = new Map(mine.map((m) => [m.docId, m.role]));
+    const shareOf = new Map(mine.map((m) => [m.docId, m.role])), privately = await privateDocRole(tx, tenantId, user, role);
     const folders = await tx.select({ id: docFolders.id, parentId: docFolders.parentId, name: docFolders.name, ownerId: docFolders.ownerId,
       docCount: sql<number>`(select count(*) from ${docs} d where d.folder_id=doc_folders.id and d.tenant_id=doc_folders.tenant_id and d.deleted_at is null and d.archived_at is null)`,
       docTotal: sql<number>`(select count(*) from ${docs} d where d.folder_id=doc_folders.id and d.tenant_id=doc_folders.tenant_id)` })
       .from(docFolders).where(and(eq(docFolders.tenantId, tenantId), isNull(docFolders.archivedAt))).orderBy(sql`lower(${docFolders.name})`).limit(docLimits.foldersPerMinistry);
     return { role, userId: user, pinned: await favoriteLinks(tx, tenantId, user, "top"), folders: folders.map((f) => ({ ...f, docCount: Number(f.docCount), docTotal: Number(f.docTotal) })),
-      docs: rows.map((r) => ({ id: r.doc.id, kind: r.doc.kind, visibility: r.doc.visibility, title: r.doc.title, ownerId: r.doc.ownerId, ownerName: r.ownerName, folderId: r.doc.folderId, updatedAt: r.doc.updatedAt.toISOString(), archivedAt: iso(r.doc.archivedAt), deletedAt: iso(r.doc.deletedAt), favorite: r.favorite, favoritePlacement: r.favoritePlacement, rights: docRights(role, r.doc.ownerId, user, { visibility: r.doc.visibility, ministryAccess: r.doc.ministryAccess, share: shareOf.get(r.doc.id) ?? null }) })) };
+      docs: rows.map((r) => ({ id: r.doc.id, kind: r.doc.kind, visibility: r.doc.visibility, title: r.doc.title, ownerId: r.doc.ownerId, ownerName: r.ownerName, folderId: r.doc.folderId, updatedAt: r.doc.updatedAt.toISOString(), archivedAt: iso(r.doc.archivedAt), deletedAt: iso(r.doc.deletedAt), favorite: r.favorite, favoritePlacement: r.favoritePlacement, rights: docRights(r.doc.visibility === "private" ? privately : role, r.doc.ownerId, user, { visibility: r.doc.visibility, ministryAccess: r.doc.ministryAccess, share: shareOf.get(r.doc.id) ?? null }) })) };
   });
 }
 
@@ -185,18 +200,21 @@ async function pageDepth(tx: Transaction, docId: string, pageId: string | null) 
 }
 const touch = (tx: Transaction, tenantId: string, docId: string) => tx.update(docs).set({ updatedAt: new Date(), version: sql`${docs.version}+1` }).where(and(eq(docs.tenantId, tenantId), eq(docs.id, docId)));
 
-export async function createDoc(db: Database, user: string, workspace: string, raw: unknown) {
+export async function createDoc(db: Database, user: string, workspace: string, raw: unknown, key?: unknown) {
   requireDocsEnabled();
-  const input = z.object({ title: docTitleSchema.default(""), folderId: z.uuid().nullable().optional(), wiki: z.boolean().optional() }).strict().parse(raw ?? {});
-  return withTenant(db, user, id(workspace), "docs:write", async (tx, tenantId) => {
-    if (input.folderId) await ensureFolder(tx, tenantId, input.folderId);
-    const [count] = await tx.select({ n: sql<number>`count(*)` }).from(docs).where(eq(docs.tenantId, tenantId));
-    if (Number(count.n) >= docLimits.docsPerMinistry) throw bad("Errors.docsLimitReached");
-    const [row] = await tx.insert(docs).values({ tenantId, kind: "document", folderId: input.folderId ?? null, title: input.title, ownerId: user, wiki: input.wiki === true }).returning();
-    const page = await insertPage(tx, tenantId, row.id, user, { parentId: null, title: input.title, content: emptyContent() });
-    await audit(tx, tenantId, user, "docs.doc.create", row.id);
-    return { id: row.id, pageId: page.id };
-  });
+  const input = z.object({ title: docTitleSchema.default(""), folderId: z.uuid().nullable().optional(), wiki: z.boolean().optional(), details: z.string().trim().max(5000).optional() }).strict().parse(raw ?? {});
+  return withTenant(db, user, id(workspace), "docs:write", (tx, tenantId) => once(tx, { tenantId, userId: user, kind: "docs.doc", key, input }, () => createDocInTenant(tx, user, tenantId, input)));
+}
+
+/** Called with an authorized tenant transaction and docs:write permission. */
+export async function createDocInTenant(tx: Transaction, user: string, tenantId: string, input: { title: string; folderId?: string | null; wiki?: boolean; details?: string; content?: DocContent }) {
+  if (input.folderId) await ensureFolder(tx, tenantId, input.folderId);
+  const [count] = await tx.select({ n: sql<number>`count(*)` }).from(docs).where(eq(docs.tenantId, tenantId));
+  if (Number(count.n) >= docLimits.docsPerMinistry) throw bad("Errors.docsLimitReached");
+  const [row] = await tx.insert(docs).values({ tenantId, kind: "document", folderId: input.folderId ?? null, title: input.title, ownerId: user, wiki: input.wiki === true }).returning();
+  const page = await insertPage(tx, tenantId, row.id, user, { parentId: null, title: input.title, content: input.content ?? (input.details ? paragraphs(input.details) : emptyContent()) });
+  await audit(tx, tenantId, user, "docs.doc.create", row.id);
+  return { id: row.id, pageId: page.id };
 }
 
 export type DocDetail = { doc: { id: string; title: string; ownerId: string; ownerName: string; folderId: string | null; updatedAt: string; archivedAt: string | null; favorite: boolean; visibility: "private" | "ministry"; ministryAccess: "view" | "comment" | "edit"; publicEnabled: boolean; wiki: boolean; favoritePlacement: "top" | "sidebar" | null }; pageRoles: Record<string, "view" | "comment" | "edit"> | null; sidebarFavorites: FavoriteLink[]; rights: DocRights; pages: PageRow[]; folders: { id: string; parentId: string | null; name: string }[]; role: string; userId: string };
@@ -323,10 +341,12 @@ export async function setDocProtection(db: Database, user: string, workspace: st
   });
 }
 
-const pagePatch = z.object({ version: z.number().int().positive(), title: pageTitleSchema.optional(), content: z.unknown().optional(), style: pageStyleSchema.optional(), icon: z.string().max(16).nullable().optional(), subtitle: z.string().trim().max(200).optional(), protected: z.boolean().optional() }).strict();
+const pagePatch = z.object({ version: z.number().int().positive(), title: pageTitleSchema.optional(), content: z.unknown().optional(), style: pageStyleSchema.optional(), icon: z.string().max(16).nullable().optional(), subtitle: z.string().trim().max(200).optional(), protected: z.boolean().optional(), overtakes: z.literal([0, 1]).optional() }).strict();
 /**
  * Autosave and settings. `version` is the page version the editor loaded: a stale one is refused with 409 and nothing changes. A protected page is read-only for everyone
  * until the doc's owner or an owner/admin unprotects it (that is the only change accepted while protected).
+ * `overtakes`: the editor sends what is left when its page is closed while a save of its own is still on its way. It holds that save's changes too, so it is
+ * taken whether it arrives first (same version) or second (one version on, written by this same person); anything else is stale.
  */
 export async function updatePage(db: Database, user: string, workspace: string, docId: string, pageId: string, raw: unknown) {
   requireDocsEnabled();
@@ -340,7 +360,9 @@ export async function updatePage(db: Database, user: string, workspace: string, 
     if (rights.pageOnly && input.protected !== undefined) throw denied();
     const [page] = await tx.select().from(docPages).where(and(eq(docPages.tenantId, tenantId), eq(docPages.docId, row.id), eq(docPages.id, id(pageId)))).for("update");
     if (!page) throw new AccessError(404, message("Errors.pageNotFound"));
-    if (page.version !== input.version) throw stale();
+    // The row is locked above, so this compares what the write below replaces.
+    const afterOwn = input.overtakes === 1 && page.version === input.version + 1 && page.updatedBy === user;
+    if (page.version !== input.version && !afterOwn) throw stale();
     const onlyUnprotect = input.protected === false && input.title === undefined && content === undefined && input.style === undefined && input.icon === undefined && input.subtitle === undefined;
     if (page.protected && !onlyUnprotect) throw new AccessError(409, message("Errors.pageProtected"), { reason: "protected" });
     const now = new Date();
@@ -357,7 +379,8 @@ export async function updatePage(db: Database, user: string, workspace: string, 
     await touch(tx, tenantId, row.id);
     if (input.protected !== undefined && input.protected !== page.protected) await audit(tx, tenantId, user, input.protected ? "docs.page.protect" : "docs.page.unprotect", page.id, { docId: row.id });
     else if (input.title !== undefined && input.title !== page.title) await audit(tx, tenantId, user, "docs.page.rename", page.id, { docId: row.id });
-    return { version: saved.version, updatedAt: saved.updatedAt.toISOString() };
+    // Somebody may have archived it since the editor opened: the editor says so instead of "Saved".
+    return { version: saved.version, updatedAt: saved.updatedAt.toISOString(), archived: row.archivedAt !== null };
   });
 }
 

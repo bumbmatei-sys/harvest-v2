@@ -2,7 +2,9 @@ import ts from "typescript";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export type Violation = { rule: "i18n" | "color" | "consent-gate"; line: number; text: string };
+export type Violation = { rule: "i18n" | "color" | "consent-gate" | "day"; line: number; text: string };
+/** Approved illustrations keep the founder's own colours in both themes (the onboarding drawings): this one generated file, nothing else. */
+const ARTWORK = "components/onboarding/art.ts";
 const userAttributes = /^(?:aria-label|aria-description|alt|title|placeholder|label|tooltip|description)$/;
 const rawColor = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\s*\(/i;
 // `(?<!-)`: the section accent tokens (`text-accent-blue`, theme-registry SECTION_ACCENTS) are theme utilities, not Tailwind's `accent-blue` palette class.
@@ -25,7 +27,15 @@ export function inspectSource(source: string, file = "component.tsx"): Violation
       rendered(node.left); rendered(node.right);
     } else if (ts.isParenthesizedExpression(node)) rendered(node.expression);
   }
+  // A calendar day held as local midnight must not reach the app's formatter, which prints in UTC (src/lib/calendar-day.ts).
+  const localMidnight = (node: ts.Expression) =>
+    (ts.isCallExpression(node) && /^(?:dayDate|fromIso|parseISO|startOfDay)$/.test(node.expression.getText(sf)))
+    || (ts.isNewExpression(node) && node.expression.getText(sf) === "Date" && ((node.arguments?.length ?? 0) > 1 || /T00:00:00[`"']$/.test(node.arguments?.[0]?.getText(sf) ?? "")));
   function visit(node: ts.Node) {
+    if (ts.isCallExpression(node) && /\.(?:dateTime|dateTimeRange)$/.test(node.expression.getText(sf)) && node.arguments[0] && localMidnight(node.arguments[0])) report("day", node, node.getText(sf));
+    // A plain day is written as that day in every zone only when the formatter is told UTC; the default is the ministry's or the person's zone.
+    if (ts.isCallExpression(node) && /\.(?:dateTime|dateTimeRange)$/.test(node.expression.getText(sf)) && node.arguments[0] && /^(?:printableDay|expiryDay)\(/.test(node.arguments[0].getText(sf))
+      && !node.arguments.slice(1).some((argument) => argument.getText(sf).includes('timeZone: "UTC"'))) report("day", node, node.getText(sf));
     if (ts.isJsxText(node)) report("i18n", node, node.text);
     if (ts.isJsxAttribute(node) && userAttributes.test(node.name.getText(sf))) {
       if (node.initializer && ts.isStringLiteral(node.initializer)) rendered(node.initializer);
@@ -53,7 +63,7 @@ export function inspectSource(source: string, file = "component.tsx"): Violation
       };
       if (options && ts.isObjectLiteralExpression(options)) checkOptions(options, false);
     }
-    if (!file.endsWith("theme-registry.ts") && (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node))) {
+    if (!file.endsWith("theme-registry.ts") && !file.endsWith(ARTWORK) && (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node))) {
       if (rawColor.test(node.text) || palette.test(node.text)) report("color", node, node.text);
     }
     ts.forEachChild(node, visit);
@@ -73,7 +83,7 @@ export function inspectSource(source: string, file = "component.tsx"): Violation
  */
 export const SENDER_PROVIDER_PACKAGES = ["resend", "nodemailer", "@sendgrid/mail", "postmark", "twilio", "zernio"];
 /** Known sender entry points (module basenames). */
-export const SENDER_ENTRY_MODULES = ["email", "community-email-sender", "connect-invitation-email", "staging-email-transport"];
+export const SENDER_ENTRY_MODULES = ["email", "community-email-sender", "connect-invitation-email", "team-invitation-email", "booking-email", "staging-email-transport"];
 export const CONSENT_GATE_EXEMPTIONS: Record<string, string> = {
   "src/server/email.ts": "Sign-in code only: authentication, not a consent purpose.",
   "src/server/auth.ts": "Sends the sign-in code only: authentication, not a consent purpose.",
@@ -82,6 +92,11 @@ export const CONSENT_GATE_EXEMPTIONS: Record<string, string> = {
   "scripts/ses-staging-test.ts": "Explicit operator request for one allowed staging test recipient.",
   "src/server/community-email.ts": "Member-preference community notification worker (fixed templates); preference and eligibility are re-checked at claim in SQL.",
   "scripts/send-community-email.ts": "Operator script for the same worker, local test mailbox only.",
+  "src/server/booking-email.ts": "Service mails about a meeting the person booked themselves; booking gives and needs no consent, and real delivery is off.",
+  "src/server/booking/public.ts": "Sends only the code that confirms the address a person typed to book; it goes through booking-email, whose real delivery is off.",
+  "src/server/booking/send.ts": "Service mails about a booked meeting, to the person who booked and the team member met; they go through booking-email, whose real delivery is off.",
+  "src/server/team-invitation-email.ts": "The invitation to join a ministry's own team, sent to the address an admin typed; not outreach, and real delivery is off.",
+  "src/server/access.ts": "Hands the team invitation to its adapter; real delivery is a constant off switch.",
   "src/server/connect-invitation-email.ts": "Provider adapter for the fixed Connect invitation; connect_invitation_eligible re-checks account_communications at dispatch.",
 };
 const specifiers = (source: string) => [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)["']([^"']+)["']/gm)].map((match) => match[1]);
@@ -261,14 +276,14 @@ export function inspectCrmFormsBoundary(file: string, source: string): BoundaryV
   if (file === publication && !/if \(!syntheticCrmFormsKey\(\)\) throw new AccessError\(404, [^\n]+\);\s*await lockCrmForm\(/.test(source)) {
     return rule("Hosted CRM form transitions must check synthetic mode before locking the form");
   }
-  if (file.startsWith("src/app/f/") && !/return respondToCrmForm\(request, context, (?:true|false)\);/.test(source)) {
+  if (file.startsWith("src/app/api/f/") && !/return respondToCrmForm\(request, context, (?:true|false)\);/.test(source)) {
     return rule("Hosted CRM forms must enter through the gated Node handler");
   }
   return [];
 }
 
 export function checkCrmFormsBoundary() {
-  return ["src/server/crm-form-mode.ts", "src/server/crm-form-http.ts", "src/server/crm-form-publication.ts", ...sourceFiles("src/app/f")]
+  return ["src/server/crm-form-mode.ts", "src/server/crm-form-http.ts", "src/server/crm-form-publication.ts", ...sourceFiles("src/app/api/f")]
     .flatMap(file => inspectCrmFormsBoundary(file, readFileSync(file, "utf8")));
 }
 

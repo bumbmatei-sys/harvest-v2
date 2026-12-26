@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -48,6 +49,24 @@ async function audit(pub: Page, name: string) {
   await pub.setViewportSize({ width: 1280, height: 900 });
 }
 
+/** The person's own pages at 390 and 1440 in both schemes: axe, no sideways scroll, and a screenshot. */
+async function accountAudit(me: Page, name: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await me.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await me.evaluate((mode) => { const d = document.documentElement; d.dataset.theme = mode; d.classList.toggle("dark", mode === "dark"); }, scheme);
+    for (const [label, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as const) {
+      await me.setViewportSize({ width, height });
+      await settleForAxe(me);
+      const found = (await new AxeBuilder({ page: me }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations;
+      expect(found.map((v) => `${name} ${label}/${scheme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+      expect(await me.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await me.screenshot({ path: `${evidence}/${name}-${label}-${scheme}.png` });
+    }
+  }
+  await me.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await me.setViewportSize({ width: 390, height: 844 });
+}
+
 test("public ministry page", async ({ page, browser }) => {
   test.setTimeout(600000);
   const handle = `open-fields-${Date.now().toString(36)}`;
@@ -69,7 +88,7 @@ test("public ministry page", async ({ page, browser }) => {
   await page.getByLabel("Label").first().fill("Watch services");
   await page.getByLabel("Link (https)").first().fill("https://example.org/watch");
   await page.getByRole("button", { name: "Add block" }).click();
-  await page.getByRole("menuitem", { name: /Ways to give/ }).click();
+  await page.getByRole("menuitem", { name: /^Give/ }).click();
   await step(page, "Publish").click();
   await page.getByLabel("Address name").fill(handle);
   await expect(page.getByText("Available.")).toBeVisible();
@@ -83,6 +102,13 @@ test("public ministry page", async ({ page, browser }) => {
   const fund = await (await page.request.post(`/api/workspaces/${tenant}/fundraising`, { headers: { origin, ...idem() }, data: { title: "Local outreach", goalCents: "500000", currency: "EUR" } })).json();
   expect((await page.request.put(`/api/workspaces/${tenant}/fundraising/${fund.id}/page`, { headers: { origin }, data: { slug: `local-outreach-${handle}`.slice(0, 40), description: "Helps teams reach families in the city.", showAmount: true } })).status()).toBe(200);
   expect((await page.request.patch(`/api/workspaces/${tenant}/fundraising/${fund.id}`, { headers: { origin }, data: { version: 1, action: "open" } })).status()).toBe(200);
+
+  // Publish > Pages lists the ministry's own giving page, at its address, and opens the ways to give.
+  await page.goto(`/workspaces/${tenant}/pages`);
+  const ownRow = page.locator('[data-website-row="givePage"]');
+  await expect(ownRow).toContainText("Your giving page");
+  await expect(ownRow).toContainText(`/@${handle}/give`);
+  await expect(ownRow.locator("a")).toHaveAttribute("href", `/workspaces/${tenant}/giving/ways-to-give`);
 
   // Two public events, one in person and one online, and one that stays private.
   const day = (days: number, hour: number) => new Date(Date.now() + days * 86_400_000 + hour * 3_600_000).toISOString();
@@ -130,41 +156,69 @@ test("public ministry page", async ({ page, browser }) => {
   await own.getByRole("button", { name: "Going", exact: true }).click();
   expect((await response).status()).toBe(200);
   await expect(own.getByText("You answered Going.")).toBeVisible();
+  await own.locator("[data-answer-row]").getByRole("button", { name: "Change" }).click();
   await own.getByRole("button", { name: "Not going", exact: true }).click();
   await expect(own.getByText("You answered Not going.")).toBeVisible();
+  // An email's "Going" button: the answer is made ready and nothing is recorded until the person presses it.
+  const posts: string[] = [];
+  own.on("request", (sent) => { if (sent.method() === "POST" && sent.url().endsWith("/rsvp")) posts.push(sent.url()); });
+  await own.goto(`/@${handle}/events/${slugs[0]}?answer=going`);
+  await expect(own.getByText("Press Going to confirm.")).toBeVisible();
+  await own.waitForLoadState("networkidle");
+  expect(posts).toEqual([]);
+  await own.getByRole("button", { name: "Going", exact: true }).click();
+  await expect(own.getByText("You answered Going.")).toBeVisible();
+  expect(posts).toHaveLength(1);
   await own.close();
-  // Give: the page's Give button opens the two-step flow. Step 1 takes no personal data; the currency comes from the fund; step 2 shows the real ways to give.
+  // Signed out, the answer is kept through sign-in.
+  await pub.goto(`/@${handle}/events/${slugs[0]}?answer=not-going`);
+  await expect(pub.getByRole("link", { name: "Sign in to RSVP" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/@${handle}/events/${slugs[0]}?answer=not-going`)}`);
+  // A brand-new person, through the real sign-in: straight back on the event with the answer ready and nothing recorded, and straight back on the ministry's page.
+  const newcomer = async (open: (fresh: Page) => Promise<void>) => {
+    const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+    const fresh = await context.newPage(), email = `newcomer-${randomUUID()}@example.test`;
+    await open(fresh);
+    await fresh.getByLabel("Email address").fill(email);
+    await fresh.getByRole("button", { name: "Continue", exact: true }).click();
+    let code = "";
+    await expect.poll(async () => {
+      const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+      code = lines.map((line) => JSON.parse(line) as { to: string; text: string }).filter((mail) => mail.to === email).at(-1)?.text.match(/\b\d{6}\b/)?.[0] ?? "";
+      return code.length;
+    }).toBe(6);
+    await fresh.getByLabel("Six-digit code").fill(code);
+    return { context, fresh };
+  };
+  const answering = await newcomer(async (fresh) => {
+    await fresh.goto(`/@${handle}/events/${slugs[0]}?answer=going`);
+    await fresh.getByRole("link", { name: "Sign in to RSVP" }).click();
+  });
+  const answers: string[] = [];
+  answering.fresh.on("request", (sent) => { if (sent.method() === "POST" && sent.url().endsWith("/rsvp")) answers.push(sent.url()); });
+  await answering.fresh.waitForURL(`**/@${handle}/events/${slugs[0]}?answer=going`);
+  await expect(answering.fresh.getByText("Press Going to confirm.")).toBeVisible();
+  await answering.fresh.waitForLoadState("networkidle");
+  expect(answers).toEqual([]);
+  await answering.fresh.getByRole("button", { name: "Going", exact: true }).click();
+  await expect(answering.fresh.getByText("You answered Going.")).toBeVisible();
+  await answering.context.close();
+  const following = await newcomer(async (fresh) => {
+    await fresh.goto(`/@${handle}`);
+    await fresh.getByRole("link", { name: "Follow", exact: true }).click();
+  });
+  await following.fresh.waitForURL((url) => decodeURIComponent(url.pathname).startsWith(`/@${handle}`));
+  await expect(following.fresh.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
+  await following.context.close();
+  // Give: the page's Give button opens the ministry's own ways to give, with no amount step. An older address with an amount opens the same page.
   await pub.goto(`/@${handle}/ministry`);
   await pub.getByRole("link", { name: "Give" }).first().click();
-  await expect(pub.getByRole("heading", { name: "Choose your gift", level: 1 })).toBeVisible();
-  await expect(pub.getByLabel("Direct my gift to")).toBeVisible();
-  await expect(pub.getByText("Gift amount")).toBeVisible();
-  await expect(pub.locator("[data-give-total]")).toHaveText("50");
-  // The server-rendered page may be clicked before it hydrates; retry until the toggle takes.
-  await expect(async () => {
-    await pub.getByRole("button", { name: "Monthly" }).click();
-    await expect(pub.getByRole("button", { name: "Monthly" })).toHaveAttribute("aria-pressed", "true", { timeout: 1500 });
-  }).toPass();
-  await pub.getByRole("button", { name: "100", exact: true }).click();
-  await expect(pub.locator("[data-give-total]")).toHaveText("100 / month");
-  await pub.getByLabel("Direct my gift to").selectOption({ label: "Local outreach" });
-  await audit(pub, "give-step1");
-  await expect(pub.getByText("Helps teams reach families in the city.")).toBeVisible();
-  await expect(pub.getByText("Gift in EUR")).toBeVisible();
-  await expect(pub.locator("[data-give-total]")).toHaveText("€100.00 / month");
-  await pub.getByLabel("Enter an amount").fill("0");
-  await pub.getByRole("button", { name: "Continue" }).click();
-  await expect(pub.locator("#give-error")).toContainText("at least 1");
-  await pub.getByLabel("Enter an amount").fill("40.5");
-  await pub.getByRole("button", { name: "Continue" }).click();
-  await expect(pub.getByRole("heading", { name: "Ways to give", level: 1 })).toBeFocused();
-  await expect(pub.getByText("Use the reference: Local outreach")).toBeVisible();
+  await expect(pub.getByRole("heading", { name: "Open Fields Ministry", level: 1 })).toBeVisible();
   await expect(pub.locator("[data-ways-to-give]")).toContainText("PayPal");
-  // Nothing is collected: no name, email or card field exists anywhere in the flow.
-  await expect(pub.locator("input[type=email], input[autocomplete^=cc-]")).toHaveCount(0);
-  await audit(pub, "give-step2");
-  await pub.getByRole("button", { name: "Back" }).click();
-  await expect(pub.getByRole("heading", { name: "Choose your gift", level: 1 })).toBeFocused();
+  // Nothing is collected: no name, email or card field exists on the page.
+  await expect(pub.locator("main input")).toHaveCount(0);
+  await audit(pub, "give");
+  await pub.goto(`/@${handle}/give?amount=40&fund=local-outreach`);
+  await expect(pub.locator("[data-ways-to-give]")).toContainText("PayPal");
   await pub.goto(`/@${handle}/ministry`);
   // Share dialog shows the public link with Copy.
   await pub.getByRole("button", { name: "Share" }).click();
@@ -172,5 +226,68 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(pub.getByRole("button", { name: "Copy link" })).toBeVisible();
   await pub.keyboard.press("Escape");
   await audit(pub, "ministry");
+  // A visitor who is not signed in gets a link to sign in and come back; nothing is followed for them.
+  await expect(pub.getByRole("link", { name: "Follow", exact: true })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/@${handle}/ministry`)}`);
   await visitor.close();
+
+  // A signed-in person follows the ministry, finds it under Churches > Following, sees its events on Activity, marks them read and unfollows.
+  const follower = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+  const me = await follower.newPage();
+  await signIn(me);
+  expect((await post(me, "/api/account/onboarding", { action: "save", name: "Ruth Example", locale: null, cityRegion: null })).ok()).toBe(true);
+  await me.goto(`/@${handle}/ministry`);
+  await me.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(me.getByRole("button", { name: "Following", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await audit(me, "ministry-followed");
+  // Only what appears after the follow is news: two events listed now.
+  for (const [title, days] of [["Harvest supper", 9], ["Youth evening", 10]] as const) {
+    const id = crypto.randomUUID();
+    expect((await page.request.put(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { version: 0, title, description: "Synthetic.", timeZone: "America/New_York", startsAt: day(days, 10), endsAt: day(days, 12), capacity: 40, joinUrl: null, location: "12 Main Street, Orlando" } })).status()).toBe(200);
+    expect((await page.request.patch(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } })).status()).toBe(200);
+    expect((await page.request.put(`/api/workspaces/${tenant}/events/${id}/public-page`, { headers: { origin }, data: { listed: true, online: false, showLocation: true } })).status()).toBe(200);
+  }
+  await me.setViewportSize({ width: 390, height: 844 });
+  await me.goto("/account/activity?kind=ministries");
+  const rows = me.locator('[data-activity-row="feedEvent"]');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Open Fields Ministry");
+  await expect(rows.first()).toContainText("New");
+  await expect(me.locator('[data-activity-row="church"]')).toContainText("Followed Open Fields Ministry");
+  await accountAudit(me, "activity-ministries");
+  await me.getByRole("button", { name: "Mark all read" }).click();
+  await expect(me.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
+  await expect(rows.first()).not.toContainText("New");
+  await me.goto("/account/churches");
+  // Once the page is ready a chip only changes the address, so it answers at once, also with no connection.
+  await me.waitForFunction(() => [...document.querySelectorAll("a[data-chip]")].some((chip) => Object.keys(chip).some((key) => key.startsWith("__reactProps"))));
+  // The map is still loading at first: the connection goes only once the page is quiet.
+  await me.waitForLoadState("networkidle");
+  await me.context().setOffline(true);
+  await me.getByRole("link", { name: "Following", exact: true }).click();
+  await expect(me).toHaveURL(/show=following/);
+  await me.context().setOffline(false);
+  const row = me.getByTestId("ministry-row");
+  await expect(row).toContainText("Open Fields Ministry");
+  await accountAudit(me, "churches-following");
+  // From 1024px the ministry opens in a dialog, not a full-width drawer.
+  await me.setViewportSize({ width: 1440, height: 900 });
+  await row.click();
+  const dialog = me.getByRole("dialog", { name: "Ministry" });
+  await expect(dialog).toBeVisible();
+  expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(520);
+  for (const scheme of ["light", "dark"] as const) {
+    await me.evaluate((mode) => { const d = document.documentElement; d.dataset.theme = mode; d.classList.toggle("dark", mode === "dark"); }, scheme);
+    await me.screenshot({ path: `${evidence}/churches-ministry-dialog-1440-${scheme}.png` });
+  }
+  await me.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await me.setViewportSize({ width: 390, height: 844 });
+  await row.click();
+  await expect(me.locator("[data-ministry-detail]").getByRole("link", { name: "View page" })).toHaveAttribute("href", `/@${handle}/ministry`);
+  await me.locator("[data-ministry-detail]").getByRole("button", { name: "Unfollow" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(me.getByText("You are not following any church")).toBeVisible();
+  await me.goto("/account/activity?kind=ministries");
+  await expect(me.locator("[data-activity-row]")).toHaveCount(0);
+  await follower.close();
 });

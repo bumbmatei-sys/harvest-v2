@@ -1,3 +1,4 @@
+import { communityFull } from "./plan-intake";
 import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
@@ -9,12 +10,12 @@ import { leaveReasons } from "../lib/community-stats";
 import type { Answers, Question } from "../lib/questions";
 import { can } from "../lib/permissions";
 import { message } from "../i18n/messages";
-import { communitySlug, listCommunities } from "./communities";
+import { communitySlug, listCommunities, changedOnConflict } from "./communities";
 import { withCommunityPictures } from "./community-pictures-public";
 import { countLandingJoin } from "./connect-landing";
 import { landingJoinCode } from "../lib/connect-landing";
 import { AccessError } from "./permissions";
-import { withUser } from "./tenancy";
+import { isMinistryClosing, withUser } from "./tenancy";
 
 // PR 3 (C05/C06/C08). Visitors and members never query community tables directly: public page data, Discover and
 // joining go through the SECURITY DEFINER functions of migration 0036, which return only public fields.
@@ -62,12 +63,16 @@ export function cleanAnswers(answers: Record<string, string | string[]>): Answer
 export async function enterCommunity(db: Database, userId: string, slug: string, raw: unknown) {
   const input = enterInput.parse(raw), parsed = communitySlug.parse(slug), answers = JSON.stringify(cleanAnswers(input.answers));
   const outcome = await withUser(db, userId, async (tx) => {
+    // Asked first, so the lock is held while the join is made. Only a join that adds a member is refused: an application waits for the ministry.
+    const full = await communityFull(tx, parsed);
     const o = (await tx.execute<{ o: string }>(sql`select public.community_enter(${parsed}, ${input.rulesVersion},
     ${input.questionsVersion}, ${answers}::jsonb, ${input.adult}, ${input.invite ? communityInviteHash(input.invite) : null}, ${input.inviteId ?? null}::uuid) as o`)).rows[0].o;
+    // The join is undone with the transaction.
+    if (full && o === "joined") throw new AccessError(409, message("Errors.communityFull"), { reason: "full" });
     // C20: a new open join from a QR page's recommended community adds one to that page's count (no person is linked; a failure never blocks the join).
     if (o === "joined" && input.qr && !input.invite && !input.inviteId) await countLandingJoin(tx, input.qr, parsed);
     return o;
-  });
+  }).catch(changedOnConflict);
   if (outcome === "joined" || outcome === "already_member" || outcome === "applied") return { outcome } as const;
   throw (refusals[outcome as keyof typeof refusals] ?? refusals.not_allowed)();
 }
@@ -115,12 +120,12 @@ export async function listDiscover(db: Database, raw: unknown, opts: { requireAp
 
 export type MyInvite = { inviteId: string; slug: string; name: string; expiresAt: string; rulesList: string[]; rulesVersion: number; joinQuestions: Question[]; questionsVersion: number };
 export type MyApplication = { id: string; slug: string; name: string; status: "pending" | "info_requested" | "declined"; infoRequest: string | null;
-  answers: Answers; questionsVersion: number; joinQuestions: Question[]; currentQuestionsVersion: number; updatedAt: string };
+  answers: Answers; questionsVersion: number; joinQuestions: Question[]; currentQuestionsVersion: number; updatedAt: string; canApply: boolean };
 
 /** The published communities the person is an active member of, for the Settings pop-up's profile section (one member-path query, no invitations or hosted lists). */
 /** Shared within one page render (the ministry layout asks twice when it builds the Settings menu); route handlers read it each call. */
 export const joinedCommunities = cache(function joinedCommunities(db: Database, userId: string) {
-  return withUser(db, userId, (tx) => tx.select({ slug: communities.slug, name: communities.name }).from(communityMemberships)
+  return withUser(db, userId, (tx) => tx.select({ slug: communities.slug, name: communities.name, memberCount: communities.memberCount, chatEnabled: communities.chatEnabled, dmPolicy: communities.dmPolicy }).from(communityMemberships)
     .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
     .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
     .orderBy(communities.name));
@@ -128,9 +133,17 @@ export const joinedCommunities = cache(function joinedCommunities(db: Database, 
 
 /** Joined (member path), Invited (definer, matched to the verified email), Applications (definer, own only, no reviewer notes)
  * and Hosted (staff path per ministry). */
+const communitiesOf = async (db: Database, userId: string, tenants: readonly string[]) => (await Promise.all(tenants.map((tenantId) => listCommunities(db, userId, tenantId)
+  .catch((error: unknown) => { if (isMinistryClosing(error)) return []; throw error; }))))
+  .flat().map((c) => ({ tenantId: c.tenantId, id: c.id, slug: c.slug, name: c.name, status: c.status }));
+/** The community at `slug` when the person may set it up (communities:manage in its ministry, whatever their role inside the community), else undefined. */
+export async function hostedCommunity(db: Database, userId: string, slug: string) {
+  const managed = await withUser(db, userId, (tx) => tx.select({ tenantId: workspaceMembers.tenantId, role: workspaceMembers.roleId }).from(workspaceMembers).where(eq(workspaceMembers.userId, userId)));
+  return (await communitiesOf(db, userId, managed.filter((m) => can(m.role, "communities:manage")).map((m) => m.tenantId))).find((c) => c.slug === slug);
+}
 export async function myCommunities(db: Database, userId: string) {
   const { joined, invited, applications, managed } = await withUser(db, userId, async (tx) => ({
-    joined: await tx.select({ slug: communities.slug, name: communities.name, role: communityMemberships.role }).from(communityMemberships)
+    joined: await tx.select({ slug: communities.slug, name: communities.name, role: communityMemberships.role, visibility: communities.visibility, archivedAt: communities.archivedAt }).from(communityMemberships)
       .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
       .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
       .orderBy(communities.name),
@@ -139,13 +152,13 @@ export async function myCommunities(db: Database, userId: string) {
     managed: (await tx.select({ tenantId: workspaceMembers.tenantId, role: workspaceMembers.roleId }).from(workspaceMembers).where(eq(workspaceMembers.userId, userId)))
       .filter((m) => can(m.role, "communities:manage")).map((m) => m.tenantId),
   }));
-  const hosted = (await Promise.all(managed.map((tenantId) => listCommunities(db, userId, tenantId))))
-    .flat().map((c) => ({ tenantId: c.tenantId, id: c.id, name: c.name, status: c.status }));
+  const hosted = await communitiesOf(db, userId, managed);
   return { joined, invited, applications, hosted };
 }
 
 const applicationUpdate = z.discriminatedUnion("action", [
   z.object({ action: z.literal("withdraw") }).strict(),
+  z.object({ action: z.literal("dismiss") }).strict(),
   z.object({ action: z.literal("resubmit"), questionsVersion: z.number().int().min(0), answers: answersInput }).strict(),
 ]);
 const applicationRefusals = {
@@ -164,4 +177,13 @@ export async function updateMyApplication(db: Database, userId: string, applicat
     ${input.action}, ${answers}::jsonb, ${version}) as o`)).rows[0].o);
   if (outcome === "updated") return { outcome } as const;
   throw (applicationRefusals[outcome as keyof typeof applicationRefusals] ?? applicationRefusals.invalid_state)();
+}
+
+/** The invited person declines: the invitation and its link stop working. */
+export async function declineMyInvite(db: Database, userId: string, inviteId: string, raw: unknown) {
+  z.object({}).strict().parse(raw);
+  const id = z.uuid().parse(inviteId);
+  const outcome = await withUser(db, userId, async (tx) => (await tx.execute<{ o: string }>(sql`select public.community_invite_decline(${id}::uuid) as o`)).rows[0].o);
+  if (outcome !== "declined") throw new AccessError(404, message("Errors.inviteInvalid"));
+  return { outcome } as const;
 }

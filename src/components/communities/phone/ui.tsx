@@ -2,9 +2,10 @@
 /** Primitives for the community phone screens (founder mockup, docs/design/communities-phone/community-reference.html): its icon set, avatars and bottom sheet. Styles: community-phone.css. */
 import * as React from "react";
 import Link from "next/link";
-import { Dialog } from "radix-ui";
+import { PhoneSheet as SharedSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import "./community-phone.css";
 import { cn } from "@/lib/utils";
+import { UserRound } from "lucide-react";
 import { memberInitials } from "@/lib/community-members";
 import { communityPhone } from "@/lib/theme-registry";
 
@@ -18,6 +19,7 @@ export const paths = {
   mail: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 6l9 7 9-7",
   heart: "M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-5 5 1 11 8 16 7-5 13-11 8-16Z",
   people: "M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 21v-2a7 7 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6",
+  trophy: "M6 4h12v5a6 6 0 0 1-12 0ZM6 6H3v1a3 3 0 0 0 3 3m12-4h3v1a3 3 0 0 1-3 3M12 15v5m-4 1h8",
   book: "M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v15",
   announce: "M3 8h5l12-5v17L8 15H3ZM8 8v7m-3 0 2 6h4l-2-6",
   bell: "M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
@@ -48,7 +50,7 @@ export function Ic({ name, className }: { name: IconName; className?: string }) 
 const hash = (value: string) => [...value].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
 export function Ava({ id, name, online, className }: { id: string; name: string; online?: boolean; className?: string }) {
   const [light, dark] = [communityPhone.avatars[hash(id) % 8], communityPhone.avatarsNight[hash(id) % 8]];
-  return <span aria-hidden="true" className={cn("cp-ava", online && "cp-online", className)} style={{ "--a-bg": light[0], "--a-fg": light[1], "--a-dbg": dark[0], "--a-dfg": dark[1] } as React.CSSProperties}>{memberInitials(name)}</span>;
+  return <span aria-hidden="true" className={cn("cp-ava", online && "cp-online", className)} style={{ "--a-bg": light[0], "--a-fg": light[1], "--a-dbg": dark[0], "--a-dfg": dark[1] } as React.CSSProperties}>{name.trim() ? memberInitials(name) : <UserRound aria-hidden="true" className="size-1/2" />}</span>;
 }
 
 export function Section({ title, right }: { title: string; right?: React.ReactNode }) {
@@ -65,19 +67,11 @@ export function Empty({ icon = "chat", title, desc }: { icon?: IconName; title: 
   return <div className="cp-card cp-empty"><Ic name={icon} /><h3 className="cp-h3">{title}</h3>{desc && <p className="cp-p">{desc}</p>}</div>;
 }
 
-/** The mockup's bottom sheet (24px top radius, handle, title and close) on the shared dialog primitive, so focus, Escape and the scroll lock come with it. */
+/** A community drawer: the shared phone sheet (centred title, round X; a centred window from 1024px) holding the community screens' own rows. */
 export function PhoneSheet({ open, onOpenChange, title, closeLabel, children, full }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; closeLabel: string; children: React.ReactNode; full?: boolean }) {
-  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="cp cp-shade" />
-      <Dialog.Content className={cn("cp cp-sheet", full && "cp-sheetFull")} aria-describedby={undefined}>
-        <div className="cp-handle" aria-hidden="true" />
-        <div className="cp-between cp-sheetHead">
-          <Dialog.Title className="cp-h2">{title}</Dialog.Title>
-          <Dialog.Close className="cp-btn cp-icon" aria-label={closeLabel}><Ic name="close" /></Dialog.Close>
-        </div>
-        {children}
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>;
+  return <SharedSheet open={open} onOpenChange={onOpenChange}>
+    <PhoneSheetContent title={title} closeLabel={closeLabel} className={cn("overflow-y-auto", full && "h-[91dvh] max-h-[91dvh]")}>
+      <div className="cp cp-sheetBody">{children}</div>
+    </PhoneSheetContent>
+  </SharedSheet>;
 }

@@ -6,10 +6,17 @@ import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { settleForAxe } from "./helpers/settle";
 import { openSection, unifiedNavOn } from "./helpers/unified-nav";
+import { smallTouchTargets } from "./helpers/touch-targets";
 
 // Social Inbox screens against the real Inbox routes with the non-production fake provider (synthetic conversations only). Reply sending is hard-off, so the
 // composer is exercised up to its explained, disabled Send. Failure and partial states are answered by the test through route interception.
 const expect = base.configure({ timeout: 30_000 });
+// On phones the list's own ••• sheet holds the filters (R4): open it, then press the Filters row.
+const moreSheet = (page: Page) => ({
+  open: async () => { await page.locator("main [data-phone-more]").click(); await expect(page.getByRole("dialog", { name: "Social inbox" })).toBeVisible(); },
+  filters: async () => { await page.locator("main [data-phone-more]").click(); await page.getByRole("button", { name: "Filters", exact: true }).click(); },
+});
+
 test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
 const shots = process.env.INBOX_SHOTS ?? "/tmp/inbox-shots";
 const off = process.env.HARVEST_SHELL_MODES === "disabled";
@@ -109,7 +116,7 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
   await audit(page, "filters", async (width) => { await expect(rows.first()).toBeVisible(); if (width >= 1280) await expect(page.getByTestId("platform-instagram")).toBeVisible(); },
     async (width) => {
       // Below 1024px the phone list keeps the filters chosen at 1280 (folders are in the filter sheet; the filter button shows a dot).
-      if (width < 1024) { await expect(page.getByTestId("phone-inbox-filters").locator('[data-slot="badge"]')).toHaveCount(1); return; }
+      if (width < 1024) { await moreSheet(page).open(); await expect(page.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("aria-pressed", "true"); await page.keyboard.press("Escape"); return; }
       await expect(page.getByTestId("platform-instagram")).toBeVisible(); await page.getByTestId("platform-instagram").click();
       if ((await page.getByTestId("folder-assigned").getAttribute("aria-current")) !== "true") await page.getByTestId("folder-assigned").click();
     });
@@ -255,7 +262,7 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await expect(page.getByRole("tablist", { name: "Menu mode" })).toHaveCount(0);
     await expect(inboxSide.getByTestId("folder-all")).toBeVisible();
     await expect(page.getByTestId("inbox").getByTestId("folder-all")).toHaveCount(0);
-    const back = inboxSide.getByRole("link", { name: "Back to Planner" });
+    const back = inboxSide.getByRole("link", { name: /^Back to / });
     await expect(back).toBeFocused();
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(35);
     // Account groups collapse and expand with disclosure semantics.
@@ -267,6 +274,13 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await row("Maria Santos").click();
     const threadWidth = async () => (await page.getByTestId("thread-pane").boundingBox())!.width;
     const wide = await threadWidth();
+    // Back closes the conversation and stays in the Inbox; choosing it again opens it.
+    await expect(page).toHaveURL(/[?&]item=/);
+    await expect(page.getByTestId("messages")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/social\/inbox$/);
+    await expect(page.getByTestId("messages")).toHaveCount(0);
+    await row("Maria Santos").click();
     await page.getByTestId("list-collapse").click();
     await expect(page.getByTestId("list-pane")).toBeHidden(); await expect(page.getByTestId("list-expand")).toBeFocused();
     await expect(page.getByTestId("list-expand")).toHaveAttribute("aria-expanded", "false");
@@ -291,7 +305,7 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await page.goto(base); await listReady();
     await page.screenshot({ path: `${shots}/sidebar-after-inbox-360-light.png`, animations: "disabled" });
     // Below 1024px the filter button opens the phone filter sheet (channels, type, notes search, the other folders), not the sidebar drawer.
-    await page.getByTestId("phone-inbox-filters").click();
+    await moreSheet(page).filters();
     const drawer = page.getByRole("dialog", { name: "Filters" });
     await expect(drawer.getByTestId("filter-pane")).toBeVisible();
     for (const target of [drawer.getByTestId("channel-all"), drawer.getByTestId("type-comment"), drawer.getByTestId("folder-assigned")]) {
@@ -300,7 +314,7 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await page.screenshot({ path: `${shots}/sidebar-drawer-360-light.png`, animations: "disabled" });
     await drawer.getByTestId("folder-assigned").click();
     await expect(drawer).toBeHidden();
-    await page.getByTestId("phone-inbox-filters").click();
+    await moreSheet(page).filters();
     await page.keyboard.press("Escape"); await expect(drawer).toBeHidden();
     await page.setViewportSize({ width: 1280, height: 900 });
   }
@@ -319,12 +333,54 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(base); await listReady();
   await expect(page.getByTestId("thread-pane")).toBeHidden();
-  for (const el of await page.locator('[data-testid="row"], [data-testid="list-pane"] button, [data-testid="list-pane"] [role="tab"]').all()) { if (!(await el.isVisible())) continue; const box = await el.boundingBox(); if (box) expect(box.height, "tap target").toBeGreaterThanOrEqual(43.5); }
+  for (const el of await page.locator('[data-testid="row"], [data-testid="list-pane"] button:not([data-chip]), [data-testid="list-pane"] [role="tab"]').all()) { if (!(await el.isVisible())) continue; const box = await el.boundingBox(); if (box) expect(box.height, "tap target").toBeGreaterThanOrEqual(43.5); }
   await row("Priya Nair").click();
   await expect(page.getByTestId("thread-title")).toHaveText("Priya Nair"); await expect(page.getByTestId("list-pane")).toBeHidden();
   await page.getByRole("button", { name: "Back to conversations" }).click();
   await expect(page.getByTestId("list-pane")).toBeVisible(); await expect(page.getByTestId("thread-pane")).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 900 });
+
+  // ---- R4 (navigation reference): 390 wide, chips from the connected networks, the Primary heading, Mark all read -----------------------
+  if (!off) {
+    const listed = await (await page.request.post(`${api}/inbox`, { headers: { origin }, data: { folder: "all" } })).json() as { items: { id: string; version: number; readInHarvest: boolean }[] };
+    for (const item of listed.items.slice(0, 3)) {
+      expect((await page.request.patch(`${api}/inbox/items/${item.id}`, { headers: { origin }, data: { version: item.version, change: { action: "read", value: false } } })).status()).toBeLessThan(300);
+    }
+    const r4 = process.env.R4_SHOTS ?? "audit-shots";
+    await mkdir(r4, { recursive: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.goto(base); await listReady();
+      const chipRow = page.getByTestId("status-chips");
+      for (const name of ["All", "Unread", "Instagram", "Facebook"]) await expect(chipRow.getByRole("button", { name, exact: true })).toBeVisible();
+      // No community conversations are seeded here, so there is no Harvest chip (r4-inbox-harvest covers it with conversations).
+      await expect(chipRow.getByRole("button", { name: "Harvest" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Primary", level: 2 })).toBeVisible();
+      await expect(page.getByTestId("unread-dot").first()).toBeVisible();
+      expect.soft(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true }), `inbox ${scheme} targets under 44px`).toEqual([]);
+      await page.screenshot({ path: `${r4}/inbox-390-${scheme}.png`, animations: "disabled" });
+    }
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    // A network chip lists only that network; Unread keeps the unread ones.
+    await page.getByTestId("status-chips").getByRole("button", { name: "Instagram", exact: true }).click();
+    await expect.poll(async () => (await rows.evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.platform))).every((value) => value === "instagram")).toBe(true);
+    await expect(page.getByRole("heading", { name: "Instagram", level: 2 })).toBeVisible();
+    // It covers every conversation, so it is not offered on a list that shows only some of them.
+    await expect(page.getByTestId("mark-all-read")).toHaveCount(0);
+    await page.getByTestId("status-chips").getByRole("button", { name: "All", exact: true }).click();
+    // Mark all read marks the unread conversations on screen through the bulk route.
+    await expect(page.getByTestId("mark-all-read")).toBeEnabled();
+    await page.getByTestId("mark-all-read").click();
+    await expect(page.getByTestId("unread-dot")).toHaveCount(0);
+    await expect(page.getByTestId("mark-all-read")).toBeDisabled();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(base); await listReady();
+    await expect(page.getByTestId("mark-all-read")).toBeVisible();
+    await page.getByTestId("list-pane").getByRole("textbox", { name: "Search inbox notes" }).fill("zzz");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("mark-all-read")).toHaveCount(0);
+  }
 
   // Nothing leaves the browser console as an error, and the stored data holds no message text.
   expect(errors).toEqual([]);

@@ -2,6 +2,8 @@ import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
+import { themeRegistry } from "../../src/lib/theme-registry";
 
 // Studio Admin audit small fixes (1 Dec 2026): the account row shows the person's name, the menu ends above a divider, connect, appearance,
 // events and the editors fit a phone. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/ (CI uploads them as an artifact).
@@ -41,7 +43,7 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   // Events: no stray icon above the title; one solid empty state that says what the list covers.
   await page.goto(`${base}/events`);
   await expect(page.getByRole("heading", { level: 1, name: "Events" })).toBeVisible();
-  await expect(page.getByText("No events in the next 14 weeks.")).toBeVisible();
+  await expect(page.getByText("No upcoming events")).toBeVisible();
   await expect(page.locator("main h1").locator("xpath=preceding-sibling::*")).toHaveCount(0);
   // The account row names the person, not the email address.
   const footer = page.locator('[data-sidebar="footer"]').first();
@@ -53,12 +55,23 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   await expect(page.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(13);
   await expect(page.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
   await expect(page.getByRole("radio", { name: "Original", exact: true })).toBeChecked();
-  await expect(page.locator('[data-preview-brand="terracotta"] .bg-action')).toBeVisible();
+  // Each preview is painted in its own theme's colour, not the active one's.
+  const swatch = page.locator('[data-preview-brand="terracotta"] i').first();
+  await expect(swatch).toBeVisible();
+  const painted = (colour: string) => page.evaluate((value) => { const probe = document.createElement("span"); probe.style.color = value; document.body.append(probe); const out = getComputedStyle(probe).color; probe.remove(); return out; }, colour);
+  await expect(swatch).toHaveCSS("background-color", await painted(themeRegistry.terracotta.light["--primary"]));
   await shots(page, "appearance");
 
   // Calendar and Email connect: full width, logo buttons, the privacy notice still on screen.
   for (const [path, testId, provider] of [["calendar", "calendar-connect", "Connect Google Calendar"], ["mail", "mail-connect", "Connect Gmail"]] as const) {
     await page.goto(`${base}/${path}`);
+    // Wide screens show the ministry's own calendar until someone connects; the connect step is one quiet action in its ••• menu.
+    if (path === "calendar" && unifiedNavOn) {
+      const own = page.locator("[data-ministry-calendar]");
+      await expect(own).toBeVisible();
+      await own.getByRole("button", { name: "More" }).click();
+      await page.getByRole("menuitem", { name: "Connect your calendar" }).click();
+    }
     const card = page.getByTestId(testId);
     await expect(card.getByRole("button", { name: provider })).toBeVisible();
     await expect(page.getByTestId("connect-notice")).toContainText("Only you can access this connection in Harvest");
@@ -86,28 +99,28 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   await expect(page.getByRole("toolbar", { name: "Formatting" }).getByRole("button", { name: "Underline", exact: true })).toBeVisible();
   await shots(page, "doc-editor");
 
-  // Blog editor: the title wraps, and on a phone Publish now is in the actions menu.
+  // Blog editor: the title wraps, and on a phone "Next" under the text publishes.
   await page.goto(`${base}/blog`);
-  await page.getByRole("button", { name: "New article" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("button", { name: "Write an article" }).click();
   await expect(page).toHaveURL(new RegExp(`${base}/blog/[0-9a-f-]{36}$`), { timeout: 180_000 });
   await page.getByLabel("Title", { exact: true }).fill("Advent hope for every home in our neighbourhood");
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.locator("[data-blog-phone-menu]").click();
-  await expect(page.getByRole("menuitem", { name: "Publish now" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-blog-next]")).toBeVisible();
   await shots(page, "blog-editor");
 
   // Link in bio: switches and checkboxes have a 44px tap area below 1024px.
-  // On a phone the page opens on its summary card (M7b); Edit opens the steps, where the tap areas are measured.
+  // On a phone the page is one screen with drawers; the radios of "Name and icons" are where the small controls are.
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto(`${base}/link-in-bio`);
-  await page.locator("[data-bio-edit]").click();
-  const control = page.locator("#bio-cover-on");
+  await page.locator('[data-builder-section="profile"]').click();
+  const control = page.locator("#bio-icons-color");
   await expect(control).toBeVisible();
   {
     const hit = await control.evaluate((el) => { const after = getComputedStyle(el, "::after"); return { width: el.getBoundingClientRect().width - 2 * parseFloat(after.left), height: el.getBoundingClientRect().height - 2 * parseFloat(after.top) }; });
     expect(hit.width).toBeGreaterThanOrEqual(44); expect(hit.height).toBeGreaterThanOrEqual(44);
   }
+  await page.keyboard.press("Escape");
   await shots(page, "link-in-bio");
 
   expect(errors).toEqual([]);

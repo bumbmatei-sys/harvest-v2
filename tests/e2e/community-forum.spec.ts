@@ -1,3 +1,4 @@
+import { editorSaved, openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -10,7 +11,7 @@ test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
 const evidence = "docs/screenshots/communities-pr4b";
 const sizes = [["phone", 390, 844], ["tablet", 768, 1024], ["desktop", 1440, 1000]] as const;
 // 1x1 PNG and a tiny PDF; storage and the scanner are local test doubles (scan "skipped" is released outside production).
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/eL9GtQAAAABJRU5ErkJggg==", "base64");
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/5ncLrgAAAABJRU5ErkJggg==", "base64");
 const pdf = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 
 async function stubEmbeds(page: Page) {
@@ -74,34 +75,33 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
 
   // Owner: joining settings, then forum categories in the Channels step.
   await page.goto(editUrl);
-  const steps = page.getByRole("navigation", { name: "Community setup" });
-  await steps.getByRole("button", { name: /Joining/ }).click();
-  await page.getByLabel("Listed: appears in Discover", { exact: true }).click();
-  await page.getByLabel("Anyone can join", { exact: true }).click();
-  await page.getByRole("button", { name: "Save draft", exact: true }).click();
-  await expect(page.getByText("Saved.", { exact: true })).toBeVisible({ timeout: 60000 }); // the first save compiles the route on the dev server
+  await openPart(page, "join");
+  await page.locator("label[for=community-visibility-listed]").click();
+  await page.locator("label[for=community-allowOpen]").click();
+  await editorSaved(page);
   const header = page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
   await header.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Published.", { exact: true })).toBeVisible();
-  await steps.getByRole("button", { name: /Channels/ }).click();
-  const categories = page.getByRole("list", { name: "Forum categories" });
+  await openPart(page, "channels");
+  const categories = page.getByRole("list", { name: "Posts channels" });
   await expect(categories.getByRole("listitem")).toHaveCount(1);
-  await page.getByLabel("New category name", { exact: true }).fill("Announcements");
-  await page.getByRole("button", { name: "Add category", exact: true }).click();
+  await page.getByRole("button", { name: "New channel", exact: true }).click();
+  await page.getByLabel("Channel name", { exact: true }).fill("Announcements");
+  await page.getByRole("button", { name: "Add channel", exact: true }).click();
   await expect(categories.getByRole("listitem")).toHaveCount(2);
-  // Community screens (27 Nov): each category row has a menu (Edit, Move up, Move down, Delete); Edit opens the emoji and name fields.
+  // Community screens (27 Nov): each category row has a menu (Rename, Hosts only, Move up, Move down, Delete); Rename opens the emoji and name fields.
   await page.getByRole("button", { name: "Actions for Announcements", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
   await page.getByLabel("Emoji for Announcements", { exact: true }).fill("📣");
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.locator("form button[type=submit]").getByText("Done", { exact: true }).click();
   await expect(categories.getByRole("listitem").nth(1)).toContainText("📣");
-  await categories.getByRole("listitem").nth(1).getByRole("switch").click();
-  await expect(categories.getByRole("listitem").nth(1).getByRole("switch")).toBeChecked();
+  await page.getByRole("button", { name: "Actions for Announcements", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Hosts only" }).click();
   await expect(categories.getByRole("listitem").nth(1).getByText("Hosts only", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Actions for Announcements", exact: true }).click();
   await page.getByRole("menuitem", { name: "Move Announcements up", exact: true }).click();
   await expect(categories.getByRole("listitem").first()).toContainText("Announcements");
-  await shoot(page, "editor-channels", async () => { await steps.getByRole("button", { name: /Channels/ }).click(); await expect(categories.getByRole("listitem")).toHaveCount(2); });
+  await shoot(page, "editor-channels", async () => { await openPart(page, "channels"); await expect(categories.getByRole("listitem")).toHaveCount(2); });
 
   const author = await person(browser, errors), reader = await person(browser, errors);
   try {

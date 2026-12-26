@@ -58,13 +58,17 @@ it.each(["fresh", "populated 0088"])("installs the wizard tables as the restrict
     ]);
     expect((await admin.query(`select proname from pg_proc
       where prosecdef and pronamespace='public'::regnamespace and prosrc ilike '%campaign_draft%' order by proname`)).rows)
-      .toEqual([{ proname: "campaign_invitation_accept" }, { proname: "campaign_list_progress" }, { proname: "campaign_team_sync" }]);
+        // campaign_invitation_preview (0425) is reviewed: it reads one invitation by its token, for the signed-in account it was sent to.
+        // signup_allowed (0398) is reviewed: it reads whether one address has an open project-team invitation and returns yes or no.
+      .toEqual([{ proname: "campaign_invitation_accept" }, { proname: "campaign_invitation_preview" }, { proname: "campaign_list_progress" }, { proname: "campaign_team_sync" }, { proname: "signup_allowed" }]);
     for (const table of ["campaign_drafts", "campaign_draft_assignments"]) {
       const { rows } = await admin.query("select privilege_type from information_schema.role_table_grants where grantee='harvest_app' and table_name=$1 order by privilege_type", [table]);
       expect(rows.map(({ privilege_type }) => privilege_type)).toEqual(table === "campaign_drafts" ? ["INSERT", "SELECT"] : ["DELETE", "INSERT", "SELECT"]);
     }
     if (scenario === "populated 0088") {
       expect((await admin.query("select status, name from campaigns where id=$1", [campaign])).rows).toEqual([{ status: "draft", name: "Existing" }]);
+      // 0325: an existing campaign gets no tool list, so it keeps showing everything.
+      expect((await admin.query("select tools from campaigns where id=$1", [campaign])).rows).toEqual([{ tools: null }]);
       expect((await admin.query(`select r.department,v.user_id,v.leader from volunteer_roles r left join volunteers v
         on v.tenant_id=r.tenant_id and v.role_id=r.id where r.campaign_id=$1 order by r.department`, [campaign])).rows).toEqual([
         { department: "counseling", user_id: null, leader: null }, { department: "volunteers", user_id: "owner-1", leader: true },

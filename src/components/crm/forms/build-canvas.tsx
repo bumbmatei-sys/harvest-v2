@@ -6,9 +6,11 @@ import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, 
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, GripVertical, ImageIcon, Lock, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, GripVertical, ImageIcon, Lock, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -54,22 +56,37 @@ function SortableBlock({ block, index, count, blocks, selected, onSelect, onChan
 }) {
   const t = useTranslations("CrmForms.block"), types = useTranslations("CrmForms.types");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
+  const mobile = useIsMobile();
+  const meta = [block.mapTo && !fixed ? t("savesTo", { field: t(`fields.${block.mapTo}`) }) : "", block.required && block.type !== "info" ? t("requiredBadge") : ""].filter(Boolean);
+  const separator = " · ";
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-block={block.id} data-block-type={block.type}
-    className={cn("rounded-xl border bg-card", selected && "border-primary/50 ring-1 ring-primary/30", isDragging && "relative z-10 opacity-80 shadow-lg")}>
+    className={cn("rounded-xl border bg-card max-lg:shadow-soft", selected && "border-primary/50 ring-1 ring-primary/30", isDragging && "relative z-10 opacity-80 shadow-lg")}>
     <div className="flex min-h-11 flex-wrap items-center gap-1 px-2 py-1">
       {fixed ? <Lock className="mx-3 size-4 text-muted-foreground" aria-hidden="true" /> : <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("drag", { label: block.label })}
         className="flex size-11 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" /></button>}
-      <Badge variant="secondary">{types(block.type)}</Badge>
-      {block.mapTo && !fixed && <Badge variant="outline">{t("savesTo", { field: t(`fields.${block.mapTo}`) })}</Badge>}
-      {block.required && block.type !== "info" && <Badge variant="outline">{t("requiredBadge")}</Badge>}
-      <span className="flex-1" />
-      {!fixed && <>
-        <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === 0} aria-label={t("moveUp", { label: block.label })} onClick={() => onMove(-1)}><ArrowUp aria-hidden="true" /></Button>
-        <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === count - 1} aria-label={t("moveDown", { label: block.label })} onClick={() => onMove(1)}><ArrowDown aria-hidden="true" /></Button>
-        <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("remove", { label: block.label })} onClick={onRemove}><Trash2 aria-hidden="true" /></Button></>}
+      {/* Phones: the type and what the question does as text, its moves and removal behind one ••• . */}
+      {mobile ? <>
+        <span className="min-w-0 flex-1 py-1"><span className="block truncate text-sm font-medium">{types(block.type)}</span>{meta.length > 0 && <span className="block text-xs text-muted-foreground" data-block-meta>{meta.join(separator)}</span>}</span>
+        {!fixed && <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("actions", { label: block.label })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem className="min-h-11" disabled={index === 0} onSelect={() => onMove(-1)}><ArrowUp aria-hidden="true" />{t("moveUpShort")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" disabled={index === count - 1} onSelect={() => onMove(1)}><ArrowDown aria-hidden="true" />{t("moveDownShort")}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11 text-destructive" onSelect={onRemove}><Trash2 aria-hidden="true" />{t("removeShort")}</DropdownMenuItem>
+          </DropdownMenuContent></DropdownMenu>}
+      </> : <>
+        <Badge variant="secondary">{types(block.type)}</Badge>
+        {block.mapTo && !fixed && <Badge variant="outline">{t("savesTo", { field: t(`fields.${block.mapTo}`) })}</Badge>}
+        {block.required && block.type !== "info" && <Badge variant="outline">{t("requiredBadge")}</Badge>}
+        <span className="flex-1" />
+        {!fixed && <>
+          <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === 0} aria-label={t("moveUp", { label: block.label })} onClick={() => onMove(-1)}><ArrowUp aria-hidden="true" /></Button>
+          <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === count - 1} aria-label={t("moveDown", { label: block.label })} onClick={() => onMove(1)}><ArrowDown aria-hidden="true" /></Button>
+          <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("remove", { label: block.label })} onClick={onRemove}><Trash2 aria-hidden="true" /></Button></>}
+      </>}
     </div>
-    <div className="px-4 pb-4">
-      <button type="button" aria-expanded={selected} aria-label={t("edit", { label: block.label })} onClick={onSelect} className="mb-3 min-h-11 w-full rounded-md text-left text-xs text-muted-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">{selected ? t("editing") : t("editHint")}</button>
+    <div className="px-4 pb-4 max-lg:relative max-lg:pt-1">
+      {/* On a phone the question itself is the button: tapping the card opens it. */}
+      <button type="button" aria-expanded={selected} aria-label={t("edit", { label: block.label })} onClick={onSelect} className="mb-3 min-h-11 w-full rounded-md text-left text-xs text-muted-foreground outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 max-lg:absolute max-lg:inset-0 max-lg:z-10 max-lg:mb-0">{mobile ? null : selected ? t("editing") : t("editHint")}</button>
       <div inert className="pointer-events-none"><FormField block={block} value={undefined} onChange={() => {}} idPrefix="canvas" disabled /></div>
     </div>
     {selected && <BlockEditor block={block} blocks={blocks} onChange={onChange} fixed={fixed} />}
@@ -117,9 +134,9 @@ export function BuildCanvas({ form, change, selected, setSelected, notify, fixed
         <PopoverContent align="start" className="w-80 space-y-2"><Label htmlFor="form-logo">{t("logo.url")}</Label>
           <Input id="form-logo" className="min-h-11" inputMode="url" placeholder={t("logo.placeholder")} value={form.logoUrl} maxLength={formLimits.url} onChange={(e) => change((f) => ({ ...f, logoUrl: e.target.value.trim() }), "logo")} />
           {form.logoUrl && !/^https:\/\//.test(form.logoUrl) && <p role="alert" className="text-sm text-destructive">{t("logo.invalid")}</p>}</PopoverContent></Popover>
-      <Input aria-label={t("titleLabel")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl" value={form.title} maxLength={formLimits.title}
+      <Input aria-label={t("titleLabel")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.title} maxLength={formLimits.title}
         onChange={(e) => change((f) => ({ ...f, title: e.target.value }), "title")} />
-      <Textarea aria-label={t("descriptionLabel")} placeholder={t("descriptionPlaceholder")} rows={2} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0" value={form.description} maxLength={formLimits.description}
+      <Textarea aria-label={t("descriptionLabel")} placeholder={t("descriptionPlaceholder")} rows={2} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0 max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.description} maxLength={formLimits.description}
         onChange={(e) => change((f) => ({ ...f, description: e.target.value }), "description")} />
     </div>
     <DndContext id="form-blocks" sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={end} accessibility={{ announcements, screenReaderInstructions: { draggable: dnd("instructions") } }}>

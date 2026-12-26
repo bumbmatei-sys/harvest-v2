@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, BookOpen, PackageOpen, Plus, Star } from "lucide-re
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { channelCard, rowLine } from "@/components/communities/channel-row";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { EmptyState } from "@/components/empty-state";
@@ -62,21 +62,21 @@ export function CommunityShelfEditor({ tenantId, communityId, initial, writable 
     const byId = new Map(items.map((item) => [item.id, item]));
     const linked = shelf.order.flatMap((id) => byId.get(id) ?? []), others = items.filter((item) => item.kind === kind && !item.linked);
     const top = shelf.featured ? 1 : 0;
-    const create = writable ? <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/products/new/${kind}`}><Plus aria-hidden="true" />{t(course ? "newCourse" : "newProduct")}</Link></Button> : undefined;
+    const create = writable ? <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/products/new/${kind}?community=${communityId}`}><Plus aria-hidden="true" />{t(course ? "newCourse" : "newProduct")}</Link></Button> : undefined;
     const row = (item: ShelfOption, index: number | null) => {
       const featured = shelf.featured === item.id;
-      return <li key={item.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2 ps-3">
+      return <li key={item.id} className={cn(rowLine, "flex-wrap")}>
         <Label htmlFor={`shelf-item-${item.id}`} className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-2 font-normal">
           <span className="min-w-0 break-words">{item.title}</span>
           {featured && <Badge>{t("featured")}</Badge>}
           {item.visibility === "hidden" && <Badge variant="outline">{t("membersOnly")}</Badge>}
         </Label>
         {index !== null && <span className="flex items-center gap-1">
-          <Button type="button" variant="outline" size="icon" className="size-11" disabled={!writable || busy || featured || index <= top}
+          <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!writable || busy || featured || index <= top}
             aria-label={t("moveUp", { name: item.title })} onClick={() => void arrange(kind, { ...shelf, order: move(shelf.order, index, index - 1) })}><ArrowUp aria-hidden="true" /></Button>
-          <Button type="button" variant="outline" size="icon" className="size-11" disabled={!writable || busy || featured || index === shelf.order.length - 1}
+          <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!writable || busy || featured || index === shelf.order.length - 1}
             aria-label={t("moveDown", { name: item.title })} onClick={() => void arrange(kind, { ...shelf, order: move(shelf.order, index, index + 1) })}><ArrowDown aria-hidden="true" /></Button>
-          <Button type="button" variant="outline" size="icon" className="size-11" disabled={!writable || busy} aria-pressed={featured}
+          <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!writable || busy} aria-pressed={featured}
             aria-label={t(featured ? "unfeatureNamed" : "featureNamed", { name: item.title })} onClick={() => feature(kind, item.id)}>
             <Star aria-hidden="true" className={cn(featured && "fill-current")} /></Button>
         </span>}
@@ -84,12 +84,11 @@ export function CommunityShelfEditor({ tenantId, communityId, initial, writable 
           <Switch id={`shelf-item-${item.id}`} checked={item.linked} disabled={!writable || busy} onCheckedChange={(on) => void toggle(item, on)} /></span>
       </li>;
     };
-    return <Card key={kind}><CardHeader><CardTitle><h3 className="text-base font-semibold">{title}</h3></CardTitle></CardHeader>
-      <CardContent>
-        {linked.length + others.length === 0
-          ? <EmptyState size="compact" icon={course ? BookOpen : PackageOpen} title={t(course ? "noCourses" : "noProducts")} action={create} />
-          : <ul aria-label={title} className="space-y-2">{linked.map((item, index) => row(item, index))}{others.map((item) => row(item, null))}</ul>}
-      </CardContent></Card>;
+    return <section key={kind} className="space-y-2"><h3 className="px-3 text-[13px] font-semibold text-muted-foreground">{title}</h3>
+      {linked.length + others.length === 0
+        ? <div className={cn(channelCard, "py-3")}><EmptyState size="compact" icon={course ? BookOpen : PackageOpen} title={t(course ? "noCourses" : "noProducts")} action={create} /></div>
+        : <ul aria-label={title} className={channelCard}>{linked.map((item, index) => row(item, index))}{others.map((item) => row(item, null))}</ul>}
+    </section>;
   };
   return <div className="space-y-4">
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}

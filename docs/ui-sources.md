@@ -704,7 +704,7 @@ The founder approved eleven kit items for the Giving screens on **27 Nov 2026** 
 | `stat-card17` | `src/components/fundraising/give-progress.tsx` | 33 of 67 (49%) | Small-group suppression shows the goal only; no footer (no public figures besides raised and goal). |
 | `form-layout14` | `src/components/fundraising/give-page-section.tsx` | 141 of 277 (50%) | Cover row is `EventCoverPicker` (scanned upload); link row, preview dialog; no avatar, handle check, markdown toolbar or booking email. |
 | `list-block29` | `src/components/giving/ways-to-give-manager.tsx` | 80 of 190 (42%) | Real methods with order, show switch and remove; no stock bars; preview card beside the list. |
-| `dashboard-modal22` | `src/components/giving/ways-to-give-method-dialog.tsx` | 50 of 148 (33%) | Fields follow the chosen type (`givingKindRules`); the tile shows the type's mark instead of an upload zone. |
+| `dashboard-modal22` | `src/components/giving/ways-to-give-add.tsx` | adapted | Founder drawings of 24 Dec 2026: paste a link or choose a brand tile, then the few fields of the kind, in the shared phone drawer (drawer1) or Dialog. |
 | `payment-methods1` | `src/components/giving/ways-to-give.tsx` | 25 of 90 (27%) | The kit's card number, expiry and CVC fields are not used (no payment is taken here); copyable details and the Give link instead. |
 | `dashboard-modal14` | `src/components/giving/ways-to-give-report.tsx` | 48 of 105 (45%) | Harvest's five report reasons, optional note, honeypot, sent and rate-limit states. |
 | `product-details1` | `src/components/fundraising/give-page-view.tsx` | 13 of 62 (20%) | The kit file is mostly sample product copy, rating and cart; the right column holds the progress card and Ways to give. |
@@ -721,11 +721,10 @@ The founder approved nine kit items for these screens on **27 Nov 2026** (`src/l
 | `list-block13` | `src/components/download-my-data.tsx` | 31 of 69 (44%) | One document row; the download logic (POST, 429 message, file save) is unchanged Harvest code. |
 | `dashboard-modal13` | `src/components/delete-account-form.tsx` | 19 of 85 (22%) | A 51-line demo against the full delete flow (lists, sole-owner alert, re-sign-in, typed DELETE), all kept. |
 | `list-block4` | `src/components/newsletter/review-summary.tsx` | 29 of 43 (67%) | Campaign rows instead of order rows; no copy buttons. |
-| `list-block30` | `src/components/newsletter/review-checklist.tsx` | 54 of 90 (60%) | Every failing check is highlighted with its fix; no line-through or reset link. |
 | `stat-card12` | `src/components/newsletter/review-status.tsx` | 83 of 144 (57%) | Scheduled date, time and zone as the figures; recipients bar; Change time, Cancel schedule, Duplicate. |
 | `date-picker-example1` | `src/components/newsletter/schedule-time-picker.tsx` | 8 of 49 (16%) | A 14-line demo; a time field, the ministry's zone and the 60-day limit are added. |
 | `dashboard-modal24` | `src/components/newsletter/consent-wording-panel.tsx` | 33 of 53 (62%) | No dialog shell, copy input or footer; the wording version badge stays. |
-| `newsletter2` | `src/components/newsletter/hosted-signup.tsx` | 14 of 88 (15%) | The form box is the shared `PublicForm` with the consent box; Harvest's load, submit and 409 wording reload are kept. |
+| `newsletter2` | `src/components/newsletter/hosted-signup.tsx` | 14 of 88 (15%) | The form box is the shared `PublicForm` with the consent box; Harvest's load, submit and 409 wording reload are kept. Used by the embed and link in bio; `/subscribe` and the confirmation link use the public form screens (`hosted-form.tsx`, `visitor-frame.tsx`). |
 
 Harvest-owned, no kit item: "Sending is off", the test send row and the ConfirmDialog steps on Review (`review-step.tsx`), and the 409 wording reload on the public page. The consent wording panel is used only by newsletter sign-up forms: CRM forms do not show a frozen wording panel (their consent block is edited in the builder). `PublicForm` gains two opt-in props (`header`, `frameClassName`) so the public page can show the title beside the form, and the cover band becomes a small exported `FormCover` component used by both; its other callers are unchanged. Copy says "ministry"; no vendor names.
 
@@ -762,7 +761,7 @@ The founder approved eleven kit items for the Community screens on **27 Nov 2026
 | `list-block3` | `src/components/communities/notification-settings-sheet.tsx` | 56 of 135 (41%) | Inside the existing Sheet with Save; four switch rows and an Email row; no descriptions (copy rules). |
 | `dashboard-modal15` | `src/components/communities/email-frequency-dialog.tsx` | 44 of 83 (53%) | The four email frequencies; Save sends the email route on its own. |
 | `dashboard-modal12` | `src/components/communities/unsubscribe-confirm.tsx` | 23 of 65 (35%) | The window is the whole page (always open, not dismissable); token handling unchanged. |
-| `dashboard-modal12` (reuse, founder approval 2026-12-05, no new kit item) | `src/components/ministry-invitation-accept.tsx` | 21 of 106 (19%) | Ministry invitation page (`/invitations/accept`): the same window as the unsubscribe page, full screen below 640px. Ready, accepted (Open ministry), not found, expired and closed states with a Signed in as line; the fragment token, the sign-in round trip and the route's error mapping are Harvest's. |
+| `dashboard-modal12` (reuse, founder approval 2026-12-05, no new kit item) | `src/components/ministry-invitation-accept.tsx` | 21 of 106 (19%) | Ministry invitation page (`/invitations/accept`): the same window as the unsubscribe page, full screen below 640px. Ready, accepted (Open ministry), not found, expired and closed states with a Signed in as line; the fragment token, the sign-in round trip and the route's error mapping are Harvest's. Replaced on 25 Dec 2026 by the approved public-pages drawing; the file no longer carries kit code. |
 
 Harvest-owned, no kit item: the phone bottom bar; the forum sort switch (New, Best this week); the composer and its "What's on your mind?" card (PR #339); the shared `ListingCard` (PR #338, not used by the new Classroom and Products rows); `shelf-action.tsx` (the existing enrol, details, continue and open buttons moved out of the old shelf card). Behaviour kept: routes, permissions, held and removed states, Former member (`forumAuthorName`), likes and replies, enrolment, unsubscribe token handling and chat polling. One flow change: the email frequency now saves from its own window (same route), and the sheet's Save sends only the switches.
 
@@ -941,7 +940,7 @@ Layout from the founder's prototype (`src/harvest/people.js` `contactList()`, `c
 | Record pill tabs, phone quick actions (Email, Call, Note) | `profile-block2` (free, approved 27 Nov; M4 row 26) | `src/components/crm/record-phone.tsx` | The kit's profile header pattern on the shared record page: centred avatar, name and meta line, equal `flex-1` action buttons, then the tabs. Tabs are the shared ChipRow pills (`product-list5`) instead of line tabs with counts; they show or hide the existing RecordGrid regions (Overview: profile and context; Activity and Consent history: the history region), so every desktop option stays. No cover, online badge, follow or more menu. Note opens Activity and focuses the note composer. |
 | Label-left, value-right rows | `list-block4` (premium, approved 27 Nov; M4 row 27) | `src/components/crm/inline-field.tsx` | On phone record pages the inline fields draw as the kit's divided description-list rows (44px, label left, value right, hairline under); inline editing, links, copy and validation are unchanged. |
 | Create dialogs full screen | `dashboard-modal19` (premium, approved 3 Dec; M4 row 28) | `src/lib/phone-form.ts` | The kit's stacked-field dialog fills the phone screen (person, organization, deal, pipeline and stage, custom field, fundraiser); `data-phone-form` draws every field and button at 44px and hides the description below lg. Desktop keeps the centred dialog. Not used: the kit's avatar upload, country code select and form library. |
-| Pipelines stage chips and filter sheet | `sheet6` (free, approved 1 Dec) with `button-group15` and `product-list5` | `src/components/crm/deals/deal-phone-filters.tsx` | Stage chips (All, then each stage) and a round filter button opening the bottom sheet with view (board or list), search, owner, stale only, amount range and list sort; Show deals applies them together. The desktop toolbar row is hidden on the phone list. |
+| Pipelines stage chips and filter sheet | `sheet6` (free, approved 1 Dec) with `button-group15` and `product-list5` | `src/components/crm/deals/deal-filters.tsx` | Stage chips (All, then each stage) and a round filter button opening the bottom sheet with view (board or list), search, owner, needs attention, amount range and list sort; Show deals applies them together. Since 23 Dec 2026 this one row is used on desktop too (the sheet is a centred dialog there), replacing the desktop toolbar row, with a "Needs attention" chip. |
 | Pipelines figures | `kpi-card1` (premium, approved 3 Dec; M3) | `src/components/home/home-figures.tsx` (reused) | Open value and Weighted value as the prototype's pair of cards; the note is now 12px (was 11px). |
 | Board | `kanban-board3` (approved 26 Nov; M4 row 29) | `src/components/board/kanban-board.tsx` (unchanged) | Already scrolls sideways with snap columns on phones. |
 
@@ -990,15 +989,17 @@ Founder decisions of 4 Dec 2026, phone only. **No new kit item**: every piece re
 
 | Piece | Kit item | Harvest file | Notes |
 | --- | --- | --- | --- |
-| Rota by day, row menu, people avatars | tables23 (premium) on the shared `DataTable` | `src/components/volunteers/rota.tsx` | 13 of 147 lines identical (8%). DataTable gained optional group headings (`groups`, a heading row per day with its count; cards mode too), unit tested; no TanStack Table. |
+| Rota by day | none since 25 December 2026 | `src/components/volunteers/rota.tsx` | Drawn day cards (see "Missing screens: Volunteers"); tables23 is no longer used. |
 | Group headings in DataTable | tables23 layout | `src/components/data-table.tsx`, `src/lib/data-table.ts` (`groupRows`) | Shared, optional; existing tables unchanged. The file keeps its tables14 header. |
-| My shifts | dashboard-dropdown2 row style (approved 3 Dec) | `rota.tsx` | Accept or decline a swap, withdraw, can't serve, ask for a swap. |
-| Week grid (from 1024px) | shared `WeekView` (Office Calendar) | `rota.tsx` | List or Week toggle; the phone keeps the list by day. |
 | Shift detail | shared right `Sheet`, `PhoneDetailHeader`, `PhoneRoundButton` (button-group15) | `src/components/volunteers/shift-sheet.tsx` | Full screen on a phone; staff Edit and Assign in the More menu. |
 | New or edit shift, new or edit team | form-layout18 (premium) | `src/components/volunteers/shift-dialog.tsx`, `role-dialog.tsx` | 11 of 89 (12%) and 14 of 61 (22%). datetime-local start and end in the ministry's time zone, as the event form; no react-hook-form. |
-| Assign people, ask for a swap | dashboard-modal17 (premium, registry file modal-dialogs/21) | `src/components/volunteers/assign-dialog.tsx`, `swap-dialog.tsx` | 7 of 51 (13%) and 5 of 44 (11%). |
+| Assign people | dashboard-modal17 (premium, registry file modal-dialogs/21) | `src/components/volunteers/assign-dialog.tsx` | 7 of 51 (13%). The swap dialog was removed with swaps (22 Dec 2026). |
+| A person's own serving: invitation card, shifts, teams, away dates (0289) | No kit code: shared `Card`, `Item`, `AppTile`, `Checkbox`, `Button`, `DropdownMenu`, `AlertDialog`, `Input` | `src/components/serving/my-serving.tsx` | Harvest composition. Home, the bell and the church page place this one component. |
+| Invite to serve: invite dialog and a team's invitations (0289) | No kit code: shared phone form `Dialog`, `Field`, `Input`, `NativeSelect`, `Checkbox`, and `PersonRow` with a `DropdownMenu` | `src/components/volunteers/invite-dialog.tsx` | Harvest composition of existing shared parts. |
 | Teams list and team sheet, avatar group | list-block24 (premium) | `src/components/volunteers/teams.tsx`, `people.tsx` | 11 of 122 (9%) and 2 of 33 (6%). Add from People uses the CRM `RecordPicker`. |
 | Requests | tables7 (premium) on the shared `DataTable` | `src/components/volunteers/requests.tsx` | 7 of 60 (11%). Approve stays off until the replacement accepts. |
+| Add people (team sheet and new team form), team search (U02-03) | list-block24 (premium) controls, moved; the page search is the existing `InputGroup` | `src/components/volunteers/add-people.tsx`, `teams.tsx`, `role-dialog.tsx`, `volunteers-screen.tsx` | No new kit item: the two add controls already on the team sheet, the shared `RecordPicker`, `PersonRow` for the people chosen. |
+| Teams list rows (UI review of #781) | list-block24 (premium) list with the shared `AppTile` and a chevron; flat on phones like the other phone lists | `src/components/volunteers/teams.tsx` | No new kit item. The initials tile gave way to the icon tile; the avatar group shows from 1024px only. |
 | Availability month | shared `MonthCalendar` (new "Volunteers.availability" label set) | `src/components/volunteers/availability.tsx` | Harvest-owned composition; the day row uses the dashboard-dropdown2 row style. |
 | Header, pills, phone list order | CRM list header, `PillRow` (scroll-shadow11), `PhoneListHead` | `src/components/volunteers/volunteers-screen.tsx` | Search, pills, count on a phone; nothing in the phone top bar. |
 
@@ -1037,11 +1038,8 @@ Settings > Members (`?settings=members`, owners and admins) on the existing acce
 
 | Piece | Kit item | Harvest file | Notes |
 | --- | --- | --- | --- |
-| Member list, search, role filter, count | tables5 (premium), layout only on the shared `DataTable` | `src/components/settings/members/members-panel.tsx` | 9 of 92 (9%). No TanStack; the role filter is the shared `ChipRow`; no bulk actions or Remove (no remove-member route); no last-active column (the route returns none). |
 | Access per area (13 areas x None, View, Manage) | list-block3 (premium, approved 27 Nov, reused) | `src/components/settings/members/grant-rows.tsx` | 6 of 37 (16%). Tasks indented under Office; collaborators only. |
 | Invite | dashboard-modal4 (premium, approved 4 Dec, reused) | `src/components/settings/members/invite-dialog.tsx` | 10 of 69 (14%). Email, role, grant rows; the toast says the invitation is not sent; Copy link renders only when the route returns a link (`inviteLink`). |
-| Edit a member | sheet6 (free, approved 1 Dec, reused) | `src/components/settings/members/member-sheet.tsx` | 6 of 74 (8%). Right sheet, full screen with `PhoneDetailHeader` on a phone; owners read-only. |
-| Open invitations | list-block18 (premium) | `src/components/settings/members/invitation-list.tsx` | 13 of 49 (26%). Revoke via alert-dialog1 (`ConfirmDialog`); no Resend while invitation email is off. |
 
 Shared changes, opt-in only: `ToggleGroup` gains `variant="filled"` (the chosen item in the primary fill, readable in light and dark; default and outline unchanged), and the #450 phone pill search rule in `globals.css` also applies to a `[data-phone-pill-search]` container, so a search outside a list page (the Settings pop-up) is the same 38px pill in a 44px target. The phone role chips use the compact chip density.
 
@@ -1242,7 +1240,7 @@ Founder approval of 9 Dec 2026 of the event check-in kit list. New items: `banne
 | --- | --- | --- | --- | --- |
 | `banner1` | free | `src/components/ui/banner.tsx` | 88 of 95 (92%) against `components/ui/banner.tsx` | The cva variants and the Banner, BannerIcon, BannerContent, BannerTitle and BannerDescription parts. Left out: the collapsible (needs `@ui-sdk/react`, not installed), the stored dismissal (`localStorage`) and BannerClose; the info variant; success and warning on the Harvest tint tokens. |
 | `banner1` (demo) | free | `src/components/events/check-in/offline-bar.tsx` | 2 of 20 (10%) | "Offline · N waiting to send" in the warning tint; online with actions left, the count with Send now; Show or Hide opens the waiting list; a polite status region. |
-| `empty-state11` | premium | `src/components/cards-empty-state.tsx` (shared, new) | 36 of 59 (61%) | The kit layout moved into a shared component (optional description and action as in the kit). `resources-empty.tsx` is now a consumer (3 of 12, 25%, same output) and so is `events/check-in/offline-empty.tsx` (3 of 17, 17%): QR, Tap and Sync cards, "You are offline", Try again. |
+| `empty-state11` | premium | `src/components/cards-empty-state.tsx` (deleted 23 Dec 2026, see ui-sources/893-drawings.md) (shared, new) | 36 of 59 (61%) | The kit layout moved into a shared component (optional description and action as in the kit). `resources-empty.tsx` is now a consumer (3 of 12, 25%, same output) and so is `events/check-in/offline-empty.tsx` (3 of 17, 17%): QR, Tap and Sync cards, "You are offline", Try again. |
 | `dashboard-modal10` | premium | `src/components/events/check-in/conflict-dialog.tsx` | 34 of 71 (47%) against `modal-dialogs/14/index.tsx` | "Which version to keep?": two radio choice cards (Keep mine, Keep the current one), each with that version's state badge and time; Later and Keep; 44px below 1024px. |
 | `list-block18` | premium (second file) | `src/components/events/check-in/waiting-list.tsx` | 22 of 51 (43%) | The divided Item rows (letter avatar or a QR icon for a scanned pass, title, muted line with the Waiting / Needs a choice / Not sent badge, the action and its time) and Retry and Discard icon buttons at the row end; Choose opens the version choice for that row. |
 
@@ -1266,11 +1264,11 @@ Founder approval of 10 Dec 2026 of the manual giving kit list. New items: `profi
 | Item | Tier | Harvest file | Identical lines | What was kept, what changed |
 | --- | --- | --- | --- | --- |
 | `profile-block6` | premium | `src/components/giving/donor-giving-card.tsx` | 52 of 138 (37%) | The billing history card with the status filter Select and the table (item with a muted line, outline status badge with a dot, date, mono amount, an icon button per row). Now the CRM person's Giving tab: the person's gifts (campaign or fund, method), Recorded, Refunded or Corrected, a receipt link per gift, one total per currency, the gift count, first and last gift, a Statement link per year and Record gift. |
-| order detail page | premium (admin-dashboard) | `src/components/giving/receipt-document.tsx` | 83 of 179 (46%) | The top bar (back, Print, primary action), the order and summary cards, the items table card. Now the printable gift receipt and yearly statement: receipt or statement number, the ministry's name and address, method and reference, one total per currency, the gifts and corrections, Download PDF (the server's PDF), Edit footer, and the ministry's thank-you line and footer. Print shows only the document. |
+| order detail page | premium (admin-dashboard) | `src/components/giving/receipt-document.tsx` | 83 of 179 (46%) | The top bar (back, Print, primary action), the order and summary cards, the items table card. Now the printable gift receipt and yearly statement: receipt or statement number, the ministry's name and address, method and reference, one total per currency, the gifts and corrections, Download PDF (the server's PDF), Edit footer, and the ministry's thank-you line and footer. Print shows only the document. A statement writes a refund of an earlier year's gift, or a later refund of this year's, on its own line under that currency's total. |
 | order detail customer card | premium (admin-dashboard) | `src/components/giving/receipt-donor-card.tsx` | 30 of 55 (54%) | The label-value rows with the copy button: the donor's name and each document number. |
 | `tables12` (second file) | premium | `src/components/giving/recurring-givers.tsx` | 121 of 306 (39%) | The receivables card (summary Active, Not recorded yet, Settled; search; status filter; outline badges; row menu) over the ministry's recurring gifts, and a card of every due date not recorded yet with Record gift (prefilled general gift form; recording settles it). |
 
-Reuse (no new item): **Gifts** (`/giving/gifts`, `gifts-screen.tsx`) is the ledger's income rows on the shared DataTable and phone rows, with the shared `LedgerEntrySheet` (now taking a gift's state and its Receipt, Correct and Refund actions); **Record a gift**, **Correct** and the recurring forms are `form-layout8` dialogs in `giving-dialogs.tsx` (`GeneralGiftDialog`, `CorrectGiftDialog` with the general correction route, `RecurrenceDialog`, `RecurrenceEndDialog`; the person field is the CRM `RecordPicker`); **Refund** is the shared `ConfirmDialog`; **Import statement** (`/giving/import`, `statement-import.tsx`) follows the CRM import screens (shared `Stepper`, the column mapping table with one `NativeSelect` per column, the shared DataTable with row selection for Confirm or Discard per row or selection); **Receipts** (`/giving/receipt-settings`) is the shared `SettingsSection` with a Textarea for the footer. The bell's recurring-gift notices open Recurring gifts. Owners and admins only, behind the fundraising switch (off in production); everyone else gets no menu entry, no Giving tab and the access state.
+Reuse (no new item): **Gifts** (`/giving/gifts`, `gifts-screen.tsx`) is the ledger's income rows on the shared DataTable and phone rows, with the shared `LedgerEntrySheet` (now taking a gift's state and its Receipt, Correct and Refund actions); **Record a gift**, **Correct** and the recurring forms are `form-layout8` dialogs in `giving-dialogs.tsx` (`GeneralGiftDialog`, `CorrectGiftDialog` with the general correction route, `RecurrenceDialog`, `RecurrenceEndDialog`; the person field is the CRM `RecordPicker`); **Refund** is the shared `ConfirmDialog`; **Import statement** (`/giving/import`, `statement-import.tsx`) is the drawn bank statement screen (see below); **Receipts** (`/giving/receipt-settings`) is the shared `SettingsSection` with a Textarea for the footer. The bell's recurring-gift notices open Recurring gifts. Owners and admins only, behind the fundraising switch (off in production); everyone else gets no menu entry, no Giving tab and the access state.
 
 ### Church network screens (founder approval of reuse only, 10 Dec 2026)
 
@@ -1278,8 +1276,6 @@ Settings > Church network (F2, "Several churches together"): a Settings pop-up s
 
 | Item | Tier | Harvest file | Identical lines | What was kept, what changed |
 | --- | --- | --- | --- | --- |
-| `list-block18` | premium (third file) | `src/components/settings/church-network/church-link-list.tsx` | 9 of 44 (20%) | Divided Item rows with a letter avatar, the counterpart's public name and a muted line saying what the link shares; Accept and Decline on requests to answer, Cancel (with a Pending badge from 640px) on requests sent, Unlink on linked churches; 44px below 1024px. |
-| `stat-card17` | premium (third file) | `src/components/settings/church-network/church-outreach-card.tsx` | 10 of 27 (37%) | The card header and the large figure with its muted unit: one linked church's active outreach campaign count, shown only to the parent ministry; no bar, limit popover or footer. |
 | `dashboard-modal3` | premium (second file) | `src/components/settings/church-network/link-church-dialog.tsx` | 17 of 101 (16%) | "Link a church": the dialog, the command search over the verified church directory (server search, one choice, this ministry left out, churches already linked or asked disabled), the footer with Send request; the 409 "publish your ministry profile with a public name first" stays in the dialog with a link to the ministry page; full screen on a phone. |
 
 Reuse (no new item, no kit code in the file): `alert-dialog1` (`ConfirmDialog`) asks before Accept (neutral: what is shared), Decline, Cancel and Unlink; `empty-state15` (`EmptyState`) when there are no links; the phone round + (`PhoneRoundButton`) and the Settings pop-up's full-screen phone section with its back bar. The panel that composes them (`church-network-panel.tsx`) has no kit header. The route lists no dates, so the rows show no "since" date.
@@ -1290,8 +1286,6 @@ Server routes used exactly as merged (L1 events, L3 comments and moderation, L4 
 
 | Source | Tier | Harvest file | Identical lines | What was kept, what changed |
 | --- | --- | --- | --- | --- |
-| admin-dashboard `apps/courses/course-detail/page.tsx` (commit 1631106, approved 25 Nov; founder instruction of 10 Dec) | premium | `src/components/communities/live/live-stream.tsx` | 19 of 126 (15%) | The member stream page, as the course learner: the max-w-7xl page, the title row with the icon-only Sheet button below 1024px (the sermon notes), the two-thirds column with the aspect-video player and the one-third side column. The kit `<video>` is the shared click-to-load embed player (`lesson-video.tsx`, given the Live embed address, no autoplay); under it the give link while live, the prayer request sheet and the control room link for hosts; the side column has Live comments and Sermon notes tabs; below 1024px the comments sit under the player; phones are full screen with the shared back bar. |
-| `stat-card17` | premium (fourth file) | `src/components/communities/live/live-stat-card.tsx` | 11 of 25 (44%) | The card header and the large figure with its muted unit, as one generic control-room figure: watching now (owners and admins only), held comments, reported comments, new prayer requests. No bar, limit popover or footer. |
 
 Reuse (no new item, no kit code in these files): the comments panel (`live-comments.tsx`) uses the community chat's `MessageList`, `LiveMessageNotice` (log region), `Bubble`, `UserAvatar` and `ChatComposer` (chat-app derived; the composer gains an optional character limit, 300 here, and mentions are off) and the shared `usePolling` hook; members report a comment with the existing `ReportDialog` (now able to post to the Live report route, reason only). The prayer request sheet (`live-prayer-sheet.tsx`) uses the forms builder's `RadioCards` and `CheckboxCards` (form-layout20) in the shared `Sheet`, with the G7 notice (owners, admins and moderators can see who sent a request, including an anonymous one; deleted 90 days after sending) and no pre-selected identity. The host prayer queue (`live-prayer-queue.tsx`) and the held and reported comment queues in the control room (`live-control-room.tsx`) use the shared `DataTable` (the tables15 queue pattern of `follow-up-queue.tsx`), `StatusBadge`, `EmptyState` and `ConfirmDialog` (Go live, End stream with "an ended stream can't go live again", Show replay). The sermon notes are the docs read-only page view (the shared-doc page's `docToHtml` output in `docs-prose`). The give link is the Ways to give Give button (new tab). The editor's Live step (`community-live-step.tsx`) is a step of the community editor's EditorShell with `FormSection`, `Field`, `Input`, `RadioGroup` and `ConfirmDialog`. The Live tab in the community shell uses the existing rail item. The three gaps left by this PR are closed by the Live follow-ups below.
 
@@ -1468,7 +1462,7 @@ The Store tab on phones (below 1024px): the course and download editor, Communit
 
 | Item | Tier | Harvest file | Identical lines | What was kept, what changed |
 | --- | --- | --- | --- | --- |
-| `list-block5` | premium (existing row, second file) | `src/components/store/store-top-items.tsx` | 43 of 71 (60%) | Top products on Store analytics: the card header and description, the edge-to-edge outline rows with the bordered icon tile, name with its kind and the large tabular value. No trend badges or menu (no previous period); a withheld count reads "Fewer than 5"; a row opens the item's editor. A total that includes a withheld count is hidden too, and a day series with no shown activity shows its hidden state, so no shown figure can recover a hidden one. |
+| `list-block5` | premium (existing row, second file) | `src/components/store/store-top-items.tsx` | 43 of 71 (60%) | Top products on Store analytics: the card header and description, the edge-to-edge outline rows with the bordered icon tile, name with its kind and the large tabular value. No trend badges or menu (no previous period); a withheld count reads "Not shown for small groups" as a small muted line under the name (no tabular value), and names wrap rather than cut; a row opens the item's editor. A total that includes a withheld count is hidden too, and a day series with no shown activity shows its hidden state, so no shown figure can recover a hidden one. |
 | `form-layout21` | premium (layout reference, no kit file) | `src/components/stepper.tsx` (`layout="rail"`) | – | The kit's compact phone rail (numbered circles joined by lines, check once done) as a third layout of the shared Stepper, each circle a 44px button. The kit's `@ui-sdk` stepper is not installed; WizardLayout keeps Back and Next. Used by the course and download editor through EditorShell's new `phoneSteps`. |
 | `product-cards8` | premium (existing row) | `src/components/discover/listing-card.tsx` (`ListingOwnedCard`) | shared card | Eden 26 owned card: the product-cards8 Card with a wide cover (catalog cover or the token fallback), a square logo tile over its edge (community picture or initials), the name as the whole-card link and one line; a course adds the person's own progress bar. |
 | `scroll-shadow11` | free (existing row) | `src/components/phone-nav/page-pills.tsx` | shared `PillRow` | `PillRow` items may now be in-page buttons (`onSelect`, `aria-current="step"`) as well as links; the community editor's steps use it on phones. |
@@ -1476,7 +1470,7 @@ The Store tab on phones (below 1024px): the course and download editor, Communit
 Reuse (no new item, no kit code in the file):
 - Course and download editor (`catalog-editor.tsx`, `editor-shell.tsx`): the rail replaces the "Step n of m" bar on phones; the top bar gets a More menu (Open page, Back to draft, Archive) through `ShellHeaderPortal`, as the event editor; Publish is a full-width button on the last step. Editors with their own phone steps mark their content `data-phone-form`, so fields and buttons are 44px, and switches, checkboxes and radios get a 44px tap area through an invisible `::after`.
 - Lessons (`lesson-list-editor.tsx`, list-block26): on phones each lesson is a row (number, title, video and status, chevron) that opens the whole lesson (title, order, video, published, files, body, Scripture, outline) full screen in the shared `PhoneDrawer` (drawer1); the course's own names open the same way from a Names row. Cover (form-layout11), files (list-block13), access (switch-card1) and the sales page step are unchanged.
-- Communities (`communities-table.tsx`): phone rows in the list-block29 layout through the shared Item parts (picture or initials, name, status badge, visibility, settings mark), opening the editor; New community is full screen (`phoneFormDialog`, form-layout11). The editor (`community-editor.tsx`) shows its steps as pills with a round Preview button, has no breadcrumb on phones and a More menu with Open page, Moderation and Points. Members (tables9), moderation (tables14), invites and applications (list-block18) are unchanged.
+- Communities (`communities-table.tsx`): phone rows in the list-block29 layout through the shared Item parts (picture or initials, name, status badge, visibility, settings mark), opening the editor; New community is full screen (`phoneFormDialog`, form-layout11). On unified phone (`useUnifiedPhone()`), both Created and Joined views use flat divided `ItemGroup`/`Item` rows (matching the `list-block7` pattern in `ledger-phone-rows.tsx`) with `AppTile` (`lime` / `MessagesSquare`, or the community picture `Avatar` when present), `StatusBadge` (Created), `ChevronRight`, `Input` search, `ChipRow`, and an always-available `PhoneMoreSheet` with view switch links; desktop and legacy phone layouts are unchanged. The editor (`community-editor.tsx`) shows its steps as pills with a round Preview button, has no breadcrumb on phones and a More menu with Open page, Moderation and Points. Members (tables9), moderation (tables14), invites and applications (list-block18) are unchanged.
 - Your access (`/store/access`): `ChipRow` (product-list5) chips All, Communities, Courses, Downloads; `ListingOwnedCard` cards; `DownloadList` (list-block13 rows) per download; the illustration system's empty state.
 - Analytics (`/store/analytics`, `store-analytics-view.tsx`): `PhoneStatPair` (stat-card12) with Enrolments and Community joins, `PhoneViewsChart` (chart69, with a Store wording for an empty series) and Top products. The 7, 30 and 90 day menu (dashboard-dropdown7) is not built: the aggregate read is fixed at 30 days.
 - One empty state per list (review fix, 11 Dec 2026): lists that keep a phone block beside the desktop table (Communities, Courses and products, QR & links, Responses, Follow-up, Gifts, Income and expenses, Fundraising, Events) render their empty or no-match state only in the block that shows, through `usePhoneList()` (`src/hooks/use-phone-list.ts`, the `phone-list` variant's own condition), so a hidden copy never reaches tests or screen readers. No visual change.
@@ -1753,9 +1747,9 @@ Kit items (approved 17 Dec 2026 under the kit item approval gate; registry JSON 
 
 | Kit item | Harvest file | Used for | Identical lines |
 | --- | --- | --- | --- |
-| `kpi-card2` | `src/components/plan/usage-meter.tsx` | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
-| `pricing15` | `src/components/plan/plan-cards.tsx` | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
-| `dashboard-dropdown6` | `src/components/plan/plan-usage-menu.tsx` | Only the plan usage line and its upgrade action (a disabled menu item, Coming soon) in the owner's account menu | 4 of 34 (11%) |
+| `kpi-card2` | removed 24 Dec 2026 (was `src/components/plan/usage-meter.tsx`) | One usage card per meter, used of limit, tick bar with amber at 80% and red at 95% and when full | 8 of 48 (16%) |
+| `pricing15` | removed 24 Dec 2026 (was `src/components/plan/plan-cards.tsx`) | Monthly and Yearly tabs and the four plan cards (Free, Starter, Pro, Organization) with the catalogue limits; current plan marked; others Coming soon | 11 of 55 (20%) |
+| `dashboard-dropdown6` | removed 25 Dec 2026 (was `src/components/plan/plan-usage-menu.tsx`) | The owner's menu line it served is now the account menu's own plan row and Upgrade | 4 of 34 (11%) |
 | `dashboard-modal10` | `src/components/plan/plan-limit-dialog.tsx` (also `src/components/events/check-in/conflict-dialog.tsx`, approved 9 Dec 2026) | "Limit reached" for a plan-limit refusal; See plans for owners | 8 of 27 (29%) |
 
 Reuse, no new kit item: the settings list rows (`SettingsList`, list-block2 family) for the phone plan and usage rows and plan detail; the shared Card (shadow-soft), Badge, Button, Tabs, Dialog, Skeleton and Alert; the settings pop-up's section list (`src/lib/settings-sections.ts`, section `plan`, owner only).
@@ -1793,6 +1787,10 @@ Differences from the kit: the kit's `questionnaire` primitive (a registry depend
 ### Settings layout restructure (founder layout reference, 18 Dec 2026)
 
 Structure, grouping, order and screens follow `docs/design/settings/settings-reference.html` (founder-supplied layout reference); the visual style follows the #617 phone pieces. No new kit item. Reuse only: the settings list rows (`SettingsList`, list-block2 and list-block3 family, approved 2026-12-05), the shared Sheet (the search sheet), Card, Badge, Input, ConfirmDialog (alert-dialog1) and the profile card pieces of `profile-block11` already recorded above. Harvest-owned: `settings-view-tabs.tsx` (Ministry / Personal underline tabs), `settings-search.tsx`, `settings-more-panels.tsx`, `saved-status.tsx` and `use-settings-autosave.ts` (the "Changes saved" status). Appearance keeps the existing theme picker unchanged (founder exception). See `docs/acceptance/settings-layout.md`.
+
+**Phone root lists (22 Dec 2026).** Section by section and row by row as `docs/design/reference/settings/settings-reference.html` (the heading Workspace reads General). No new kit item: `settings-home.tsx` draws the card (the open ministry with `OrgTile`, or the person with `UserAvatar`, `profile-block11`), the underline tabs at the start (`settings-view-tabs.tsx`) and the sections on the shared `SettingsList` (`list-block2`). A row with nothing behind it says Coming soon and does nothing. Row values come from reads that create nothing (`use-root-hints.ts`). Settings search finds every row. Desktop is unchanged.
+
+**Remaining mockup rows (22 Dec 2026).** Same reference, no new kit item: the shared `SettingsList` gains a `copy` row (a read-only value with the round copy button the public address already uses) for Account ID and Ministry ID; email frequency links to the person's member page in each community, where it is chosen; time and date formats, correction requests, the church directory and referral choices are Coming soon rows.
 
 ## Finance and Project budget screen (founder decision, 18 Dec 2026)
 
@@ -1833,3 +1831,478 @@ The founder's HTML mockups (`docs/design/mobile-unified-workspace/people-referen
 No new kit item. The sign-in page keeps the two items approved on 17 Dec 2026 (`signin-form1` for the email step, `dashboard-modal26` for the code step; see "Sign-in page" above); this change only swaps the placeholder lucide wheat for the shared logo and checks the page again (no theme control of any kind, 44px targets, text from 12px, theme tokens only).
 
 Logo (founder decisions of 12 Dec 2026, concepts in `docs/design/reference/harvest-logo-concepts/`): `src/components/brand/harvest-logo.tsx` is the one in-app mark, the plain gold pixel wheat (`public/brand/harvest-wheat.png`, transparent, no glow, no tile), and replaces the lucide `Wheat` in the staff frame, public frame, icon rail, Discover frame, community shell, platform Discover, account welcome, sign-in and coming-soon pages and the old wheat-with-roots `harvest-logo.png` in the app shell, Start a ministry wizard and the Files source logo (that file is deleted). The installed app icon and the browser tab icon are the blue tile from the founder's `app-icon-blue.png`: `public/icons/icon-192.png` and `icon-512.png` (the tile as drawn, "any"), `icon-maskable-512.png` (the same tile edge to edge, "maskable") and `apple-touch-icon-180.png`, all built by `scripts/build-brand-assets.ts` from the concepts folder. The manifest lists the three icons; the pages declare `icon-192.png` and the touch icon. No colour setting changes the installed icon.
+
+### Phone Home bodies (UI rework R2, 19 Dec 2026)
+
+No new kit item. The founder's navigation mockup (`docs/design/reference/navigation/nav-reference.html`) is the approved layout source for the Home bodies (mockups are approved sources, founder decision of 18 Dec 2026): the layout is copied (four quick cards; collapsible Favorites, My work, Active projects, Recent and Pinned; the Customize Home sheet; the personal verse card, Favorites, Continue learning, My communities, Upcoming events and Recently saved) and every tap opens the real screen, not the mockup's stub sheets. Colours come from theme tokens (the mockup's raw hex values are not used); sizes follow the app (no text under 12px, 44px targets).
+
+Reuse: `PhoneSheet` and its option rows (Customize Home), `HomeFocus`'s task completion (now the exported `completeTask`), `ContinueLearningCard`, `EventCard`, the Bible's own bookmarks (`useBibleClient`) for the verse save, and the navigation registry (`navEntries`, `visibleTo`) for the app list. New Harvest-owned pieces: `src/components/home/home-group.tsx` (collapsible group, row, tile over the shared `AppTile`), `ministry-home-body.tsx`, `personal-home-body.tsx`, `home-learning-card.tsx`, `src/server/home-body.ts`. The earlier phone Home sections and their trend charts leave the unified phone Home (the charts live in Finance and Reports); the desktop dashboard is unchanged. Favorites and folded groups are saved per person (the shell store, migration 0263): on the ministry Home through `PUT /api/workspaces/:id/home-layout/favorites` (which now also takes `collapsedGroups`), on the personal Home through `PUT /api/account/home-prefs`; the one client seam is `src/components/home/home-prefs.ts`. The app list, ids, labels, icons and routes are the phone grid's (`src/lib/phone-apps.ts` over the compact navigation model) and the tile colours are the shared `--hv-tile-*` tokens (Night = the mockup's `apps` colours, Day = deeper twins with a white icon at 3:1 or better; `tests/unit/phone-tiles.test.ts`).
+## Founder mockup, approved source, 19 Dec: first-run onboarding
+
+The founder's HTML mockup `docs/design/reference/onboarding/onboarding-reference.html` counts as an approved source for the first-run screens (founder decision, 19 Dec 2026): the kit approval gate is waived and no kit code is used. Components reused: `Button`, `Input`, `NativeSelect` (the shared primitives, restyled by `src/components/onboarding/onboarding.css`), `HarvestLogo`, Lucide icons. Colours are the mockup's Original-dark values as `--ob-*` tokens (`onboardingChrome` in `src/lib/theme-registry.ts`), with a light variant on the same structure and every other palette mapped onto its semantic tokens. Not shipped from the mockup: the preview code and "Tap to fill", "Simulated verification", "Restart preview", the "Your account" demo screen, the local draft screen and the demo personal landing. See `docs/acceptance/first-run-onboarding.md`.
+## Phone navigation rework R1 (founder, 19 Dec 2026)
+Source: the founder's layout reference `docs/design/reference/navigation/nav-reference.html` (a layout reference, not an in-depth mockup; the shell is copied, the screens behind it are not). No kit item; the founder's reference is the approved source, as for the earlier phone chrome.
+- PR A: the phone dock (`src/components/phone-nav/app-dock.tsx`, `ministry-dock.tsx`, `personal-dock.tsx`): Home, Inbox, People, the last-used tool's button that opens the app grid inside the dock, Edit pins to Home favorites, and the round +. Tile colours and dock surfaces are `--hv-dock-*` and `--hv-tile-*` tokens (theme-registry.ts `phoneChrome`): the reference is the Original dark theme, and the light values are its twin on the same structure.
+- Apps come from the navigation registry (`src/lib/phone-apps.ts`), filtered by role, access area, audience and enabled modules. Favorites live in `home_layouts.favorites` (0263); the last tool is remembered in localStorage (`hv:tool:`), which sign-out clears.
+
+### Tool screens in the navigation pattern (UI rework R4, People, 20 Dec 2026)
+
+No new kit item. Layout source: the founder's navigation mockup `docs/design/reference/navigation/nav-reference.html` (`peoplePage`), an approved source. Reuse only: the shared list header, `ChipRow`, `PhoneMoreSheet` and `PhoneSheet`, the shared `FilterBuilder`. Changes: the phone People rows are flat (no card behind them) with the muted caption on `--hv-chip`; the count line is for screen readers only; the filter button is no longer drawn beside the search, a "Sort & filter" row in the ••• sheet opens the same sheet; the People chips are All, the ministry's tags, Follow-ups and Starred, where Follow-ups is the new `follow_up` person filter (people with an open follow-up case the caller can see, in the shared filter predicate so list, count, saved views and export agree); inactive chips on the unified phone take `--hv-line` as their border.
+
+Pieces behind the People screen (founder rule of 20 Dec 2026, every piece from shadcn or the kit): the chips are the shared `ChipRow` (kit `product-list5`, already approved, recorded above) over shadcn `Button` (`outline` and `secondary`); the search is the shared `InputGroup` (shadcn `Input`); the ••• sheet is `PhoneMoreSheet` over `PhoneSheet` (shadcn `Sheet`/Radix Dialog, a Harvest variant recorded above) and its new "Sort & filter" row is a plain row button using the existing `phoneSheetOption` class inside shadcn's `SheetClose`-equivalent `PhoneSheetClose`, with nothing new drawn; the rows are the existing `RecordGrid` phone rows (shadcn `Avatar`); the filter sheet is the existing `FilterBuilder` (shadcn `Command`-style option list, `Popover`, `Field`). No new kit item and no new visual component, so `src/lib/ui-provenance.ts` needs no new entry.
+
+### Tool screens in the navigation pattern (UI rework R4, Inbox, 20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`inbox()`). Reuse only; the pieces behind the phone Inbox, each from shadcn or an item already approved above: the search pill is shadcn `InputGroup` (the existing `PhoneNoteSearch`, now the list header's `lead` place); the chips are the shared `ChipRow` (kit `product-list5`) over shadcn `Button`, one per connected network plus All, Unread and a Harvest link chip; ••• is the shared `PhoneMoreSheet` over `PhoneSheet` (Radix Dialog), holding Filters (the existing filter sheet) and Inbox settings; "Mark all read" is a shadcn `Button` (`ghost`); the conversation row is the kit-derived `ChatListRow` (`chat-app` chat-list-item, recorded above) with the shared gradient avatar (`--hv-avatar-1..4`, `avatarTone` now in `src/lib/avatar-tone.ts`) and a shadcn `Badge` as the channel tag. No new component, no new kit code.
+
+### Tool screens in the navigation pattern (UI rework R4, Tasks, 20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`taskPage`). Pieces behind the phone Tasks screen, each from shadcn or an item already approved above: the four count cards are the new shared `PhoneQuickCards` (Harvest-owned layout; the tile is the shared `AppTile`, the card is a shadcn-style bordered surface on `--card`, the Home body's first card uses `--hv-hero`), extracted from the ministry Home body so both screens use one component; the chips are the shared `ChipRow` (kit `product-list5`) over shadcn `Button`; the search is shadcn `InputGroup`; ••• is `PhoneMoreSheet` over `PhoneSheet`, holding the assignee `NativeSelect` and Reset; the rows are the existing kit-derived task rows (`todo-app6`) with the shadcn `Checkbox` (44px tap area through an extended hit area). No new kit code.
+
+### Tool screens in the navigation pattern (UI rework R4, Finance, 20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`finance()`). Pieces behind the phone Finance screen, each from shadcn or an item already approved above: the balance panel is the new `LedgerBalancePanel` (Harvest-owned layout over the shadcn card surface tokens `--card` and the shared `AppTile`; no kit code); the chips are the shared `ChipRow` (kit `product-list5`) over shadcn `Button`; the search is shadcn `Input`; ••• is `PhoneMoreSheet` over `PhoneSheet`, holding Filters (the existing filter sheet), Export and the currency choice; the transaction rows are the kit-derived `LedgerPhoneRows` (list-block7, approved 5 Dec 2026) with shadcn `Item` and the shared `AppTile` for the coloured tile. No new kit code.
+
+### Tool screens in the navigation pattern (UI rework R4, Projects, 20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (the Projects page). The Projects app opens Campaigns (`compact-phone-navigation.ts`: projects → campaigns), so the screen restyled is the campaign list. Pieces, each from shadcn or an item already approved above: the card is the existing kit-derived campaign card (list-block22, approved 1 and 10 Dec 2026) with the shared `AppTile` for the tile and the shadcn `Progress` for the checklist bar; the chips are the shared `ChipRow` (kit `product-list5`) over `Button`; the search is shadcn `Input`; ••• is the shared phone sheet with the Drafts link. No new kit code.
+
+### Tool screens in the navigation pattern (UI rework R4, Tools A, 20 Dec 2026)
+
+No new kit item and no new component. Courses: the shared `PhoneMoreSheet` (over `PhoneSheet`) now sits in the list header's `actions` place beside the search (shadcn `Input`), with the existing round add; Files drops one helper line on the unified phone. Both reuse the shared list header, `ChipRow` and the kit-derived rows already recorded above.
+
+### Tool screens in the navigation pattern (UI rework R4, Newsletter, 21 Dec 2026)
+
+No new kit item and no new component. Layout source: `docs/design/reference/navigation/nav-reference.html` (`Newsletter`). On the unified phone (`useUnifiedPhone()`), `CampaignsList` (`/workspaces/[tenantId]/newsletter/campaigns`) renders flat divided rows using shadcn `Item` (`ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`), the shared `AppTile` (`Mail`, `sky` tone matching `phone-apps.ts`), and `StatusBadge`, inside the existing `PhoneListHead` with shadcn `InputGroup` search, `ChipRow` (`All`, `Draft`, `Scheduled`, `Sent`), `PhoneMoreSheet` (Create + Sort actions), and `PhoneRoundButton`. The count line is `sr-only` on unified phone. Desktop and legacy phone (`PhoneItemList`) layouts are unchanged.
+## R1 C: Create sheet, global search, old navigation removed (20 Dec 2026)
+
+Layout reference: `docs/design/reference/navigation/` (Create, Search). Reused: `PhoneSheet`, `PhoneCreateMenu` (sheet6 derivation, unchanged flows), `PhoneSearch`, the compact navigation model (`contextualCreate`, new `suggestedCreateKinds`). New: `src/server/phone-search.ts` and `GET /api/workspaces/[tenantId]/search` (read-only fan-out over `searchContactsByName`, `searchCompaniesByName`, `listTasks`, `listDocs`, `listFiles`, each with its own permission check). Removed: `PhoneFab`, `PhoneDock`, `PhoneTabBar` (`tab-bar.tsx`, `tab-bar-gesture.ts`, `src/lib/tab-bar-gesture.ts`), `src/lib/section-swipe.ts` and their unit tests, the `data-no-section-swipe` attributes; toggle6's record no longer lists `tab-bar.tsx`.
+
+### R1 C: shadcn composition (founder rule, 20 Dec 2026)
+
+Every new visual piece is composed from the installed shadcn primitives, shadcn registry blocks or kit items, restyled with tokens (no hand-rolled primitives). Recorded in `src/lib/ui-provenance.ts` (`shadcnComposition`):
+
+| Piece | shadcn source |
+| --- | --- |
+| Phone bottom sheet (every phone menu) | `ui/sheet` (Sheet, SheetContent, SheetTitle, SheetClose, SheetTrigger); `overlayClassName` added for the dimmed, blurred backdrop. Tokens `--hv-sheet`, `--hv-sheet-line`, `--hv-close`, `--hv-shade`, `--hv-handle`, light and dark. |
+| Create sheet | PhoneSheet + `ui/command` (Command, CommandInput, CommandList, CommandItem; cmdk). `wrapperClassName` added to CommandInput. |
+| Search sheet | PhoneSheet + `ui/command` (adds CommandGroup). |
+
+Option rows are 56px with no dividers; the dropdown menu's phone sheet uses the same tokens.
+
+## Settings: Members and access screens (founder, 20 Dec 2026)
+`src/components/settings/screens/members-screens.tsx` is composed from installed shadcn primitives and the Settings rows already in the repo; no kit item was copied and nothing was hand-rolled beyond token CSS in `settings.css`. Layout follows `docs/design/reference/settings/settings-reference.html` (members, invites, ownership). Server: existing access, invitation, member, leave and ownership-transfer routes only.
+
+| Piece | Source | File |
+| --- | --- | --- |
+| Team, invitation and transfer rows (tile, title, detail, value, chevron) | shared `SettingsList` reference rows over shadcn `Item` (list-block2 derivation, see its record) | `src/components/settings/settings-list.tsx` |
+| Role filter chips | shared `ChipRow` | `src/components/discover/discover-chips.tsx` |
+| Role select | shadcn `NativeSelect` in a `FieldCard` row | `src/components/ui/native-select.tsx` |
+| None/View/Manage per area | shadcn `ToggleGroup` (filled variant) in the existing `GrantRows` (list-block3) | `src/components/settings/members/grant-rows.tsx` |
+| Can change admins | shadcn `Switch` through a `SettingsList` switch row | `src/components/ui/switch.tsx` |
+| Invite | existing `InviteDialog` (dashboard-modal4): shadcn `Dialog`, `Input`, `Select` | `src/components/settings/members/invite-dialog.tsx` |
+| Manage invitation | shadcn `Dialog` | `src/components/ui/dialog.tsx` |
+| Remove, Leave, Revoke, Transfer, Cancel transfer | shared `ConfirmDialog` over shadcn `AlertDialog` | `src/components/confirm-dialog.tsx` |
+| Loading | shadcn `Skeleton` | `src/components/ui/skeleton.tsx` |
+
+## Settings Connections restyle (founder, 21 Dec 2026)
+
+The Church network screen's `church-link-list.tsx` (was list-block18) and `church-outreach-card.tsx` (was stat-card17) no longer carry kit code: they are built only from the shared Settings reference chrome (`SettingsList` rows, `FieldCard` and the `st-*` tokens), so they are removed from those items' file lists in `src/lib/ui-provenance.ts`. `referral-liaisons-panel.tsx` keeps its dashboard-modal3 header and record; its `Command`+`UserAvatar` body was replaced by `st-group`/`st-card`/`button.st-item`. The social media rows (`social-networks.tsx`) are the same `SettingsList` with the existing platform logos.
+
+## Settings phase 3: General preferences (21 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/settings/settings-reference.html` (`case 'details'` Regional settings rows and `case 'general'`). `MinistryDetailsPage` (`src/components/settings/screens/ministry-screens.tsx`) now renders Regional settings with the shared `SettingsList` (`Locations and service times` and `General preferences`, showing the current ministry time zone). `MinistryGeneralScreen` (`ministry/general`, wired in `src/components/settings/settings-dialog.tsx` and `src/lib/settings-sections.ts`) composes only the existing `FieldCard`, `CardField`, `SavedStatus`, and shadcn `NativeSelect`, and shows only the backed setting today (`Ministry time zone`, saved through `PATCH /api/workspaces/{tenantId}/time-zone`). Unbacked controls from the reference (`Default currency`, `Default language`, `Date format`, `First day of the week`, `Default landing page`, `Getting started suggestions`) are intentionally hidden.
+
+### Quick create A: Record gift, Follow-up, Reminder (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`), an approved source. The phone Create sheet now opens these in place over the current page (`QuickCreateHost` in `PhoneCreateMenu`). Pieces, each from shadcn or an existing Harvest form: the sheet is the shared `PhoneSheet` (Radix Dialog) through `QuickSheet`; fields are shadcn `Field`, `Input` and `NativeSelect`; the person picker is the existing `RecordPicker` (cmdk `Command` in a `Popover`); Record gift is the existing `GeneralGiftDialog` unchanged. No new kit code and no new route.
+
+### Quick create B: Invite someone, Note, QR code (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`). Same shell as Quick create A (`QuickSheet` over the shared `PhoneSheet`; shadcn `Field`, `Input`, `Textarea`, `NativeSelect`, `Button`; the existing `RecordPicker` for the note's person). The QR code is drawn with the `qrcode` package the event check-in pass already uses (dark on white, the HC-03 export colours) and shown inside a plain bordered `div`; no new component library and no new route.
+
+### Quick create C: New message (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (`form()`, "New message"). Same shell as Quick create A and B (`QuickSheet` over the shared `PhoneSheet`; shadcn `Field`, `Input`, `Textarea`, `NativeSelect`, `Button`). The person list reuses the pattern and the avatar (`UserAvatar`) of the communities' own New message dialog (`src/components/communities/chat/dm-new-message-dialog.tsx`, derived from the founder-supplied chat app, see its header) and its request helpers (`dm-api.ts`); nothing is hand-rolled beyond layout classes. The row is added by `withMessageCreate` (`src/lib/navigation.ts`), only when `messageCommunities` (`src/server/message-communities.ts`) finds a community where the member can start a message.
+
+### R5-4 Connect (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Connect: the `Connect` branch of the list, title "Chats"). `src/components/connect-chats/connect-chats.tsx` is composed from existing parts only: shared `PhoneListHead`, `ChipRow`, `ChatListRow` (the Inbox's Harvest rows), shadcn `Avatar` and `Badge`, `PhoneSheet`, `EmptyState`, and the communities' own New message dialog (`dm-new-message-dialog.tsx`). Its data is the Inbox's Harvest adapter (`harvestConversations`, now optionally across every community and with read channels) and the communities' own chat and message reads.
+
+### R5-5 Prayer (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Prayer: `prayer()`, `prayerForm()` and the `Prayer` branch of the list). `src/components/prayer/prayer-screen.tsx` is composed from existing parts only: shared `PhoneListHead` (title, round add button, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for the prayer and the form, shadcn `Card`-style panel classes, `Badge`, `Progress`, `Field`, `Input`, `Textarea`, `Button`, `EmptyState` and `ConfirmDialog`. The page (`src/app/account/prayer/page.tsx`) uses the free app's frame like `/account/notes`; the personal-app navigation entry belongs to R5-1.
+
+### R5-6 Churches (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Churches: the list, `church()` details sheet). `src/components/churches/churches-screen.tsx` is composed from existing parts only: shared `PhoneListHead`, the shadcn `InputGroup` search, `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent`, `Badge`, `Button`, `Alert` and `EmptyState`. The reference's distance ("1.2 mi") and language chip are not drawn: the church directory has no coordinates and no language field.
+
+### R5-8 Calendar (20 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Calendar). `src/components/calendar/personal-calendar.tsx` is composed from existing parts only: shared `PhoneListHead` (month heading, round previous, Today, next and add buttons, chips slot), `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent` for a reminder and the form, shadcn `Button`, `Field`, `Input`, `Alert`, `Skeleton`, `EmptyState` and `ConfirmDialog`. The week strip is shadcn-token buttons (no new component). The page (`src/app/account/calendar/page.tsx`) uses the free app's frame like `/account/prayer`.
+
+### R4 Ministry tool list: Forms (21 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`Forms` tool list; `title · search · chips · list · •••`), following the same flat divided-row pattern as `LedgerPhoneRows` (`src/components/giving/ledger-phone-rows.tsx`). `src/components/crm/forms/forms-phone-rows.tsx` and the unified phone branch of `src/components/crm/forms/forms-list.tsx` compose existing parts only: shadcn `Item` (`ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`), `Input`, `Button` and `DropdownMenu`, plus shared `AppTile` (`phoneAppPresentation("forms")`), `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow` and `EmptyState`. Shown only when `useUnifiedPhone()` is true; desktop and legacy phone layouts are unchanged.
+
+### R4 Giving tool lists (21 Dec 2026)
+
+No new kit item. Layout source: the approved `ui-rework` unified phone tool list pattern (`title · search · chips · list · •••`, matching `ledger-phone-rows.tsx` from #650). `src/components/fundraising/fundraising-list.tsx` and `src/components/giving/recurring-givers.tsx` render flat rows only when `useUnifiedPhone()` is true, composing existing shadcn and shared phone-nav components (`ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile` rose tone, `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `InputGroup`, `DropdownMenu`, `Button`, `EmptyState`). Desktop and legacy phone layouts remain unchanged; finance ledger rows (`src/components/giving/ledger-*.tsx`) were not modified.
+
+### R4 Social planner/posts list on unified phone (21 Dec 2026)
+
+No new kit item. Layout source: the unified phone tool list pattern (`title · search · chips · list · •••`, matching `PhoneListHead` / `campaigns-list.tsx` / `r4-projects`). `src/components/social/phone/phone-queue-unified.tsx` is rendered from `src/components/social/planner.tsx` only when `useUnifiedPhone()` is true (leaving desktop and legacy phone `PhoneQueue` untouched). It composes existing shadcn and shared phone-nav parts only: `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `AppTile`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `Input`, `Button`, `Alert`, `Skeleton`, `EmptyState`, `StatusBadge`, and `PlatformLogo`. It reuses the existing Social planner data, schedule switcher, compose link, draft links, and post detail dialog.
+
+### R4 Website / Blog articles (21 Dec 2026)
+
+No new kit item. Reuses the unified-phone flat row pattern from `list-block7` (already approved 2026-12-05 for ministry administration screens and used by `LedgerPhoneRows`). `src/components/blog/blog-phone-rows.tsx` is composed from existing shared parts only: shadcn `ItemGroup`, `Item`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile` (Website teal tone), and `StatusBadge`. `src/components/blog/blog-list.tsx` renders `BlogPhoneRows` only when `useUnifiedPhone()` is true, keeping the legacy phone `PhoneItemList` and desktop `DataTable` unchanged, and reuses the existing `PhoneListHead`, `InputGroup`, `ChipRow`, `PhoneMoreSheet`, `PhoneRoundButton`, and `EmptyState`.
+
+### R4 Events list on unified phone (21 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (unified tool list pattern: title, search pill, chips, flat list rows, `•••` sheet). `src/components/events/events-phone-rows.tsx` is composed from existing parts only: shadcn `Item` (`ItemActions`, `ItemContent`, `ItemDescription`, `ItemTitle`), Harvest `AppTile` (matching the Events app tile in `src/lib/phone-apps.ts`), `StatusBadge` (reusing `phaseTone` exported from `src/components/events/event-card.tsx`), and `joinParts`, with semantic theme tokens only. `src/components/events/events-board.tsx` renders `EventsPhoneRows` only when `useUnifiedPhone()` is true on the ministry Events list (and for the past events list under the empty state), preserving desktop and legacy phone layouts, routes, permissions, and the existing `PhoneListHead` / `PhoneMoreSheet` header unchanged.
+
+### R4 Store / Products unified phone list (21 Dec 2026)
+
+No new kit item. Layout follows the unified phone tool list pattern (`title · search · chips · list · •••`) on `ui-rework`. `src/components/catalog/catalog-list.tsx` renders flat divided rows only when `useUnifiedPhone()` is true, leaving desktop and legacy phone unchanged. Composed from existing parts only: shared `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `AppTile` (as `CatalogCover` fallback), `StatusBadge`, `EmptyState`, shadcn `ItemGroup` / `Item` / `ItemMedia` / `ItemContent` / `ItemTitle` / `ItemDescription` / `ItemActions`, and `Input`.
+
+### R4 Ministry Reports unified phone (21 Dec 2026)
+
+No new kit item. Composed strictly from existing shadcn primitives and shared Harvest phone-nav components (`PhoneListHead`, `PhoneMoreSheet`, `phoneSheetOption`, `ChipRow`, `Input`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `EmptyState`, `Alert`, `Button`) with `ul[data-phone-rows]` lists reusing the existing `ReportBarsCard` and `ReportStagesCard` components inside expandable breakdown rows. Rendered in `src/components/crm/reports/reports-phone-unified.tsx` only when `useUnifiedPhone()` is true; desktop and legacy phone layouts in `src/components/crm/reports/reports-view.tsx` stay untouched.
+
+### R5 Saved / Pins (21 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Saved). `src/components/account/saved-pins.tsx` is composed from existing parts only: shared `PhoneListHead`, shadcn `InputGroup` search, `ChipRow`, `AppTile`, `Button`, `Alert` and `EmptyState`. It is rendered inside `src/components/account/saved-items.tsx` on `src/app/account/saved/page.tsx`, wired to `listPersonalPins` and `DELETE /api/account/pins` with optimistic unpin rollback and a destructive alert on failure.
+
+### R4 Ministry Docs list (21 Dec 2026)
+
+No new kit item. Layout follows the unified phone tool list pattern (`title · search · chips · list · •••`) on `useUnifiedPhone()`. `src/components/docs/phone/docs-unified-list.tsx` is composed from existing parts only: shadcn `ItemGroup`/`Item` (`ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`), `Button` and `DropdownMenu`, plus the shared `AppTile`, `StatusBadge`, and `DocRowMenu`. `src/components/docs/docs-screen.tsx` keeps the existing `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `InputGroup`, `DocsEmpty`, and `EmptyState`, and leaves desktop and legacy phone layouts unchanged.
+
+### R4 Ministry Calendar (21 Dec 2026)
+
+No new kit item. Layout source: the R4 unified phone tool pattern (`title · search · chips · flat list · •••`). `src/components/home/home-calendar-phone.tsx`, `src/components/office/calendar/agenda-view.tsx` (behind `unifiedPhone`), and `src/components/office/calendar/calendar-workspace.tsx` (behind `useUnifiedPhone()`) compose existing shadcn and shared phone-nav components only: `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription`, `ItemActions`, `AppTile`, `StatusBadge`, `PhoneListHead`, `PhoneMoreSheet`, `PhoneRoundButton`, `ChipRow`, `Input`, and `EmptyState`. Desktop and legacy phone layouts remain unchanged.
+
+### Area 4 match: People and Inbox on phones (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+## Bible > Plans (U04-06, 22 December 2026)
+
+No new kit item. No mockup shows Bible > Plans, so the screens reuse what the personal app already has: the shared free phone header and dock, `HomeGroup`, `HomeLine` and `HomeTile` for the list, `PhoneDetailHeader` and `EmptyState`, and shadcn `Item`, `Button`, `DropdownMenu`, `Toggle` and `Progress` for one plan and its days.
+
+## Ministry reading plan editor (U04-06, 22 December 2026)
+
+No new kit code. Composed from pieces already recorded here: the shell header slot (one header band), PhoneRoundButton, the shared Home rows (HomeLine, HomeTile), EmptyState, PhoneSheet, the shared Input, Textarea, Label, Button and DropdownMenu, AlertDialog and ConfirmDialog, StatusBadge, and the Bible's own BookPicker (kit item command1), which gained an `onPick` mode so it can sit inside a sheet. Screens: `/workspaces/[tenantId]/reading-plans` and `/[planId]` (`src/components/bible/plan-admin-list.tsx`, `plan-editor.tsx`).
+
+### U06 church map pin (22 Dec 2026)
+
+### Match: personal tools, Saved, Prayer, Churches (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal tool screens). `src/components/personal/tool-screen.tsx` is composed from existing parts only: shadcn `InputGroup`, `Collapsible` and `Button`, with the shared `PhoneListHead`, `PhoneMoreSheet` and `AppTile`. `src/components/account/saved-phone.tsx` adds `ChipRow`, shadcn `Card` (the Continue lesson card, a token gradient, no artwork), `EmptyState`, `Alert` and `PhoneSheet`. `prayer-screen.tsx` and `churches-screen.tsx` use the same tool-screen parts; the Churches "Plan a visit" form is shadcn `Field` and `Input` over the existing reminders route. Desktop Saved keeps its earlier layout.
+
+### Match: personal Calendar (22 Dec 2026)
+
+No new kit item. `src/components/calendar/personal-calendar.tsx` uses the personal tool-screen parts (search, ••• sheet, foldable group, rows, sheet panel) with shadcn `Button`, `Field`, `Input`, `Skeleton` and `Alert`; the week strip stays the earlier Harvest control. The screen reads `/api/account/calendar`, which already returns the reminders and prayed prayers of the #696 feed plus the events.
+
+### Match: personal Events, Notes, Learning, Library, My communities (22 Dec 2026)
+
+No new kit item. `PersonalRowList` now draws through the personal tool-screen parts (header search and ••• sheet, chips, separated rows); the Library list and My communities use the same header band. Events gained Upcoming / Going / Past chips (links to the existing views). Phones search Library files from the header; the desktop keeps its own search box.
+
+Review changes (22 Dec): the founder mockup landscape moved from the onboarding scenes to `src/components/brand/landscape.tsx` (also used by the Continue lesson card); `ToolGroup` now wraps the Home's `HomeGroup`; the Answered tag is `StatusBadge`; Plan a visit is its own sheet (shadcn `Field`, `Input`, `Button`).
+
+No new kit item. `/account/churches/[tenantId]` follows the founder's profile brief (cover, round logo, name, denomination; Directions first, then the home church choice) and composes `BioCover` and `NetworkMark` from link in bio (the calm cover when a church has none, and the network icons), `ui/avatar`, `ui/button`, `ui/item` rows, `ui/dropdown-menu` for the ••• menu, the shared `PhoneSheet` (map choice on iPhone) and `ConfirmDialog`.
+
+
+Kit item `map-view1` (premium, `@shadcnuikit`, preview https://shadcnuikit.com/blocks/application-ui/map-view#map-view-1): its `components/ui/map.tsx` became `src/components/ui/map.tsx`, trimmed; no block code, sample data or basemap URL is used. Approved by the founder, 22 Dec 2026 (together with `map-view7` for the church map's layout). `src/components/map/pin-picker.tsx` composes that map with the existing `ui/dialog` (full screen on a phone through `phoneFormDialog`), the Settings screen parts (`st-header` back button and title, `FieldCard`/`CardField`, `st-button`) and `ui/spinner`; the Settings row uses the shared `SettingsList`. `src/components/ui/map.css` colours the attribution from theme tokens.
+
+Map data: no outside map service or key (founder, 22 Dec 2026, replacing the first world outline: "you have to use a real map"). OpenStreetMap vector tiles in one PMTiles file on our own address (`docs/plans/street-map-tiles.md`), layer definitions from `@protomaps/basemaps` recoloured from theme tokens (`src/components/ui/map.css`, `src/lib/map-style.ts`), our own font files, no sprite, shops or clutter. The libraries (`maplibre-gl`, `pmtiles`) load only when a map opens. Local changes to the kit's `map.tsx` also include: the `pmtiles://` reader (a failed read of the tile file is cancelled, `src/lib/map-tile-file.ts`) and the credit folding into its (i) button after five seconds.
+
+### U06 minister profile (22 Dec 2026)
+
+No new kit item. `/account/minister` follows the personal profile page (`PublicFrame`, `AccountPhoneHeader`). `src/components/ministers/minister-profile-form.tsx` composes `ui/card`, `radio-group`, `switch`, `checkbox`, `field`, `input`, `textarea`, `native-select`, `toggle-group` (filled), `dialog` (full screen on a phone), `alert`, `button` and the shared `ConfirmDialog`. `minister-card.tsx` (the preview, later the directory detail) composes `ui/avatar` and `ui/badge`.
+## Phone shell and list pattern match (22 Dec 2026)
+
+No new kit or registry code. Existing shadcn-derived pieces were restyled to the founder's navigation reference. The one new drawing is the dock's Home mark: `createLucideIcon` with the two paths of the mockup's own `home` icon (`src/lib/phone-apps.ts`).
+
+## Rounded phone shell icons (22 Dec 2026, founder)
+
+`src/lib/phone-icons.tsx` holds every icon of the phone shell, so the set can be swapped there alone. Recorded in `iconProvenance` (`src/lib/ui-provenance.ts`).
+
+- Hugeicons free, stroke rounded: `@hugeicons/core-free-icons` 4.5.1 (MIT) drawn with `@hugeicons/react` 1.1.11 (MIT), imported one icon at a time, at a 1.75 line.
+- Home: Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.
+- **Gate before public launch:** this credit must be visible on the app's "About Harvest" screen.
+
+Used by the dock, app grid, Home favourites and quick cards, tool list tiles, Create sheet, Search, the dock's + and arrows, the header arrow and bell, and Home in the desktop menu. Icons inside screens and elsewhere on desktop are unchanged. The icon map with its icons went from 7.2 KB to 16.5 KB gzipped (esbuild, React external).
+
+The dock's accent (`dockAccent`, `theme-registry.ts`) is now one formula over each theme's `--primary`, Original included.
+
+### Personal Serving (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/missing-screens-reference.html` (Personal → Serving and its `serve()` sheet). `src/components/serving/serving-screen.tsx` is composed from existing parts only: shared `PhoneListHead`, the shadcn `InputGroup` search, `ChipRow`, `ChatListRow` with `AppTile`, `PhoneSheet`/`PhoneSheetContent`, `HomeGroup` (the foldable headings), `Badge` and `EmptyState`. The reference's public opportunities ("near Orlando"), Interested chip, "I'm interested", "Save bookmark" and header More menu are not drawn: nothing behind them exists.
+
+### Personal Home groups and Activity (22 Dec 2026)
+
+No new kit item. Layout source: the personal Home in `docs/design/reference/navigation/nav-reference.html`. My communities, Upcoming events and Recently saved are the existing `HomeLine` rows with `HomeTile`; Activity keeps `PhoneItemList`.
+
+### Area 4 match: Tasks and Projects on phones (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`taskPage`, `taskLine`, `taskDetail`, the Projects page). The task sheet is the shared `PhoneSheet` (shadcn Sheet) with shadcn `Button`, inside the existing `TaskDialog`; rows stay the existing `TaskRows` (shadcn `Checkbox`); the count cards are the shared `PhoneQuickCards` with a two-column size; campaign cards keep `AppTile` and shadcn `Progress` at the reference's sizes.
+
+### Calendar and Events matched to the mockup (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (the tool screen: search and `•••`, chips, flat list of `line()` rows with the small app tile). Both lists are shadcn `Item` parts and the shared `AppTile`; `src/components/phone-nav/record-row.ts` only holds the row's class strings. `src/components/home/home-calendar-phone.tsx` keeps `PhoneListHead`, `ChipRow`, `Input`, `PhoneMoreSheet`, `HomeRowSheet` and `EmptyState`.
+
+### Finance, Giving and Reports matched to the mockup (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`finance()` and the tool screen's `line()` rows). Finance's "Transactions" uses the shared `HomeGroup` (fold and +); the Giving and Reports lists are the shadcn `Item` rows they were, drawn with the class strings in `src/components/phone-nav/record-row.ts` and the shared `AppTile`.
+
+### Chips, ••• filters and the Reports list (22 Dec 2026)
+
+No new kit item. Giving lists use the existing `ChipRow` (All, Recent) with their status filters as `PhoneMoreSheet` actions. Reports' first level is a list of shadcn `Item` rows; the ministry overview opens in the shadcn `Sheet` with the shared `PhoneDetailHeader` and `DropdownMenu`, as the ledger entry does.
+
+### Personal Create sheet (22 Dec 2026)
+
+No new kit item. Layout source: the personal `create()` sheet in `docs/design/reference/navigation/missing-screens-reference.html`. It reuses the shared phone Create sheet (`create-menu.tsx`) and `QuickSheet`/`QuickField`; `quick-personal-note.tsx`, `quick-prayer.tsx` and `quick-reminder.tsx` are those parts with shadcn `Input` and `Textarea`. Rows: Note, New message (only with a community to message in), Prayer, Reminder. Personal event and Bookmark have nothing to save to yet and are not drawn.
+
+### Area 4: organization People rows on phones (22 Dec 2026)
+
+No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.
+
+## Page editor: Ministry details step (U05-02, 22 December 2026)
+
+No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up it makes "Open cases" reachable with the unified menu, where the round button is hidden.
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+## Create on desktop (founder, 22 Dec 2026)
+
+Harvest composition of the shadcn `Dialog` and right `Sheet`, no kit code: `QuickSheet` (src/components/quick-create/quick-form.tsx) uses them from 1024px, the phone sheet below. The desktop sidebar Create lists the same rows as the phone.
+
+No new kit code. `src/components/link-in-bio/ministry-details-step.tsx` composes shadcn `Item` and `Button` with the shared `StatusBadge` and `FormSection` inside the existing link-in-bio editor; facts are edited in the one Settings form. The publish step gained the visitors' existing share sheet (`BioShare`), and the shared `StickySaveBar` now sits above the phone dock.
+
+## Page editor: About and Service times blocks, suggested sections (U05-03/04, 22 December 2026)
+
+No new kit code. `src/components/link-in-bio/blocks/bio-facts.tsx` draws the two blocks like the page's other cards, from the public facts only; "Add suggested sections" uses the shared `Button`.
+
+### Credits for the About Harvest screen: maps
+
+- "© OpenStreetMap contributors" (ODbL), also shown on every map.
+- "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
+- **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
+
+
+Calendar review changes (22 Dec): + and ••• open the Personal event sheet (name, date, time), saved as a private reminder. A location needs a column that reminders do not have yet.
+
+## Personal Notes (22 Dec 2026)
+
+No new kit item and no kit code copied. Layout source: the Notes list in `docs/design/reference/navigation/nav-reference.html`. The list is the shared `ToolScreen` (search, ••• sheet with folders, All/Recent/Favorites chips) with the person's notes and lesson notes together; pinning is the Favorites filter. The editor (`src/components/notes/note-editor.tsx`) is the Docs editor surface in its `basic` form (only what Markdown keeps, no files or media) with its phone keyboard row and insert drawer, plus `PhoneSheet` for note actions and `ConfirmDialog`. Text is Markdown in the existing `body` column; no migration.
+
+### Area 4 match: People and Inbox on phones (22 Dec 2026)
+
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+Review changes (22 Dec): My communities on phones is the reference's plain rows (the shared tool rows, teal tile) under the header "Communities"; the earlier card list is removed. Notes and Learning gained All / Recent (changed in the last 30 days).
+
+Calendar review changes (22 Dec): + and ••• open the Personal event sheet (name, date, time), saved as a private reminder. A location needs a column that reminders do not have yet.
+
+## Phone shell and list pattern match (22 Dec 2026)
+
+No new kit or registry code. Existing shadcn-derived pieces were restyled to the founder's navigation reference. The one new drawing is the dock's Home mark: `createLucideIcon` with the two paths of the mockup's own `home` icon (`src/lib/phone-apps.ts`).
+### U06 church map pin (22 Dec 2026)
+
+Kit item `map-view1` (premium, `@shadcnuikit`, preview https://shadcnuikit.com/blocks/application-ui/map-view#map-view-1): its `components/ui/map.tsx` became `src/components/ui/map.tsx`, trimmed; no block code, sample data or basemap URL is used. Approved by the founder, 22 Dec 2026 (together with `map-view7` for the church map's layout). `src/components/map/pin-picker.tsx` composes that map with the existing `ui/dialog` (full screen on a phone through `phoneFormDialog`), the Settings screen parts (`st-header` back button and title, `FieldCard`/`CardField`, `st-button`) and `ui/spinner`; the Settings row uses the shared `SettingsList`. `src/components/ui/map.css` colours the attribution from theme tokens.
+
+Map data: no outside map service or key (founder, 22 Dec 2026, replacing the first world outline: "you have to use a real map"). OpenStreetMap vector tiles in one PMTiles file on our own address (`docs/plans/street-map-tiles.md`), layer definitions from `@protomaps/basemaps` recoloured from theme tokens (`src/components/ui/map.css`, `src/lib/map-style.ts`), our own font files, no sprite, shops or clutter. The libraries (`maplibre-gl`, `pmtiles`) load only when a map opens. Local changes to the kit's `map.tsx` also include: the `pmtiles://` reader and the credit folding into its (i) button after five seconds.
+
+### U06 minister profile (22 Dec 2026)
+
+No new kit item. `/account/minister` follows the personal profile page (`PublicFrame`, `AccountPhoneHeader`). `src/components/ministers/minister-profile-form.tsx` composes `ui/card`, `radio-group`, `switch`, `checkbox`, `field`, `input`, `textarea`, `native-select`, `toggle-group` (filled), `dialog` (full screen on a phone), `alert`, `button` and the shared `ConfirmDialog`. `minister-card.tsx` (the preview, later the directory detail) composes `ui/avatar` and `ui/badge`.
+
+### U06 church page (22 Dec 2026)
+
+No new kit item. `/account/churches/[tenantId]` follows the founder's profile brief (cover, round logo, name, denomination; Directions first, then the home church choice) and composes `BioCover` and `NetworkMark` from link in bio (the calm cover when a church has none, and the network icons), `ui/avatar`, `ui/button`, `ui/item` rows, `ui/dropdown-menu` for the ••• menu, the shared `PhoneSheet` (map choice on iPhone) and `ConfirmDialog`.
+
+### U06 church list and map (22 Dec 2026)
+
+No new kit item. `/account/churches` keeps the Personal Churches screen and adds the `map-view1` map (layout as approved with `map-view7`: list beside the map). The list reuses `ToolRows` (a row now takes the church's own picture through `ui/avatar`), `ChipRow`, `InputGroup`, `EmptyState` and the shared `PhoneSheet` as the phone drawer. Follow and Plan a visit moved from the old detail sheet to the church page's ••• menu (`visit-sheet.tsx` is the same visit form).
+
+
+
+No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.
+
+### Area 4: Follow-up and Imports headers on phones (22 Dec 2026)
+
+No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up it makes "Open cases" reachable with the unified menu, where the round button is hidden.
+
+## Retiring the Ministry page editor (U05, 23 December 2026)
+
+No new kit code. `src/components/settings/publish-row.tsx` composes the shared Settings switch row and `ConfirmDialog` so every kind of ministry publishes its profile from Settings.
+
+
+## Publish > Pages (U05-06, 23 December 2026)
+
+No new kit code: the page composes shadcn `Item` rows and the shared `StatusBadge`.
+
+## Page editor: Locations and Contact blocks (U05, 23 December 2026)
+
+No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both blocks from the public facts in Settings: Contact reuses the `contact9`-derived `BioContact` cards; Locations follows the page's other cards with a Directions link into the visitor's own maps app. The typed Contact and Location blocks are no longer offered for new pages; saved ones still show and can be edited.
+
+### Credits for the About Harvest screen: maps
+
+- "© OpenStreetMap contributors" (ODbL), also shown on every map.
+- "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
+- **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
+
+**Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.
+
+## Library and Prayer icons (founder, 23 December 2026)
+
+Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `HeartHandshakeIcon` (was `HandPrayerIcon`), both from the package
+already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
+`HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
+
+## Lesson screen (founder, 23 December 2026)
+
+No new kit item. A lesson's text uses the Docs writing surface (`components/catalog/lesson-text-editor.tsx` around `DocEditorSurface`), its video preview the learner's
+`LessonVideoPlayer`; "Add video lesson" and "Add text lesson" are the shared `Button`. The server checks the text with the Docs rules (`sanitizeDocContent`).
+
+
+**Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.
+
+## Picture upload in the image picker (U05, 23 December 2026)
+
+No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
+
+## Text block and suggested sections per ministry type (U05, 23 December 2026)
+
+No new kit item. The text block reuses the About card in `bio-facts.tsx` and the shared `Field`, `Input` and `Textarea`.
+
+## Published landing pages in Publish > Pages (U05-06, 23 December 2026)
+
+No new visual piece: more rows of the same `ToolRows` list (giving pages, upcoming event pages, QR landing pages), each opening its own editors.
+
+## Image slot (page builder, 23 December 2026)
+
+No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `Button`, `Dialog` and `Spinner` with `PhoneSheetContent`, `FilePicker` and a canvas crop (`src/lib/image-crop.ts`).
+
+## Pictures leave the device without the camera's notes (U05, 23 December 2026)
+
+`src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
+
+**Date field (23 Dec 2026, fixing queue).** `src/components/date-field.tsx` is the popover date picker of `form-layout8`, moved out of the giving dialogs so every form draws one date control. No new kit item. The time keeps the device's own picker in the quick-create soft look.
+
+### Pipeline stages on phones (23 Dec 2026)
+
+`src/components/crm/deals/phone-stage-list.tsx` holds no kit code: it is the sortable row of `bio-block-row.tsx` (from `list-block26`, approved 27 Nov) on the shadcn `Item` parts, inside the pipeline's Card. Desktop keeps the table.
+
+## Page builder, phone (Harvest-owned, 23 Dec 2026)
+
+No new kit item. `src/components/builder/` (the phone builder every editor shares) composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
+(brief: `docs/design/page-builder.md`). Phones only; wider screens keep the step editor until the desktop layout is built.
+
+## Ways to give and the Give card (founder drawings, 24 Dec 2026)
+
+`docs/design/reference/giving/` replaces the earlier layouts of these kit-derived files; no new kit item was installed. `ways-to-give-manager.tsx` (list-block29 rows: tile, name, switch; drag with `@dnd-kit`, preview in the Harvest `PreviewCard`), `ways-to-give.tsx` (payment-methods1 card, now rows or tiles), `ways-to-give-add.tsx` (dashboard-modal22 fields). `ways-to-give-details.tsx` and `ways-to-give-panel.tsx` are Harvest compositions of `PhoneDrawer`, `Dialog` and `CopyButton`. Brand tile colors: `givingTileColors` in the theme registry.
+
+## Articles block and article list (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `bio-articles.tsx`, `article-row.tsx`, `article-block-fields.tsx` (shared phone drawer or Dialog, `@dnd-kit` for the order) and `blog-article-list.tsx`. No kit item installed.
+
+## Onboarding pictures (23 Dec 2026)
+
+`src/components/onboarding/art.ts` and `step-picture.tsx`: the founder's approved drawings (`docs/design/reference/onboarding-new/ministry-final` and `personal-final`), ported from their `draw.cjs` with types added. No kit code. `tests/unit/onboarding-art.test.ts` compares every picture with the drawing pages. The pictures keep their own colours in both themes (dark only dims the landscape), so this one file is exempt from the colour guard. The social network marks are the path data the drawings read from `pl.txt`.
+
+The plan page (`src/components/onboarding/plan-step.tsx`, founder's yes on 24 Dec 2026): look, plan names (Free, Starter, Pro, Max) and the four pictures (`public/onboarding/plan-*.webp`, the drawing's files unchanged) from `docs/design/reference/onboarding-new/plan-page`. No kit code. Figures come from `src/lib/plan-catalog.ts`. "Tell me when it opens" waits for the table that stores it; no dead button.
+
+## Events block and public event list (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-events.tsx`, `event-block-fields.tsx`, `public-ministry/event-list.tsx`, and `pick-block-fields.tsx` (the "latest or choose" controls the Articles block already had, now shared). No kit item installed. The drawing's "Going" button is not used: the whole card opens the event, where answering already works.
+
+Pricing screens (founder approval of 24 Dec 2026, `docs/design/reference/pricing`): the onboarding plan page and Settings > Plan and usage (`src/components/plan/plan-panel.tsx`, `plan-price.tsx`, `plan-lines.ts`) use the installed shadcn Card, Button, Badge, Progress and ToggleGroup. No kit code.
+
+The Month / Year switch of the pricing screens is drawn as one joined pill in the founder's approved drawing of 24 December 2026: the one named exception to the 22 December rule against joined option rows (`src/components/plan/plan-price.tsx`, listed in `tests/unit/option-rows.test.ts`).
+
+The personal first day (`/account/welcome`) reuses `FirstStepsCard` with the shared `CalmCover` (dusk); "Show First steps" is `src/components/home/show-first-steps.tsx` in the ministry and account settings. No kit code.
+
+The ministry card's menu also holds "Change goal": the installed `DropdownMenu` check items (one goal checked at a time), with the first-run goal names (U09-05).
+
+## First steps by goal and ministry type (U09-04)
+
+No new piece: the same `FirstStepsCard`; the table is `src/lib/first-steps.ts`. A link may open a new project with its type shown as chosen (`campaigns/new?type=`).
+"Next steps" (U09-07) is the same card with another title, once, after the first list.
+Settings > General preferences keeps the goal with the shared `FieldCard` and `NativeSelect`.
+## Missing screens: the guest's side of events (founder's drawings, `docs/design/reference/missing-screens`, 24 December 2026)
+
+No new kit item. `my-registration.tsx` uses the shared phone detail header (now with an optional second line, in the shared grey band), `Card`, `AppTile`, `Button` and the check-in code of "My pass"; once a guest has answered, the public event page heads the visitor view's card with the answer (`Change` reopens the buttons) and shows the calendar as its own shared `Button`; `cancelled-event.tsx` uses the shared visitor event view; `join-online.tsx` and the waiting list use the shared `Button` and `AppTile`; the cancel message is the shared `Textarea` in the existing `ConfirmDialog` and series sheet. Events over several days read as their days, and the one address field shows as the place and the rest of the address.
+## Public sheet header (public page drawings, 24 Dec 2026)
+
+`src/components/public-sheet-page.tsx`: the grey band and rounded sheet of public list and personal pages on a phone, built from the shared `PhoneDetailHeader`. No kit item installed.
+
+## Missing screens: task lists (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. `/crm/tasks/lists` uses the shared phone header and its action slot, `ToolRows`, `Card`, `EmptyState`; the list sheet is the shared quick-create sheet with the shared `RadioGroup` drawn as the three color dots. Rename, color and archive sit in the list's own tasks (header menu), so the drawn screen keeps its chevrons. The three stored colors are drawn with the shared `--hv-tile-green`, `--hv-tile-blue` and `--hv-tile-violet` shades. An opened list has the shared phone page header (Back, the list's name, the menu) over the Tasks list layout.
+
+## "Look inside" on the product page (drawing of 24 Dec 2026)
+
+Harvest-owned: `catalog/landing/look-inside.tsx` (a row of page pictures) and `catalog/look-inside-switch.tsx` (the shared `Switch` and `Spinner` in the Sales page editor; pages drawn with the pdf.js already used by the file viewer). No kit item installed.
+## Courses and products block, community card (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
+
+The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.
+
+## Course builder on a computer (founder approval 25 Dec 2026, relayed by the orchestrator)
+
+Harvest-owned, no kit item and no kit code: `catalog-builder-desktop.tsx`, drawn in `docs/design/reference/courses/course-builder-desktop-*.html`. It composes what already exists: the phone builder's rows, drawers and lesson logic (`builder-phone.tsx`, `catalog-builder-phone.tsx`), the lesson screen (`lesson-screen.tsx`, placed by its `frame` prop), `ImageSlot`, the editor preview card (`builder/preview-card.tsx`, now focusable so it can be scrolled by keyboard), the round header buttons and the shared history helper. Downloads keep the step editor, as do read-only and archived courses.
+## Leave course (25 Dec 2026, U04)
+
+No new kit item. `src/components/catalog/leave-course.tsx` composes the stock shadcn DropdownMenu and AlertDialog from `src/components/ui` with the phone round button derived from button-group15; it sits in the learner course screen on phones and in the course title row on a computer.
+
+## Missing screens: volunteer shifts (founder's drawings, `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. The shift menu is the shared `DropdownMenu` and shift sheet; cancelling uses the shared phone sheet (a dialog on a computer) with `PersonRow` and `Textarea`, deleting the shared `ConfirmDialog`; "Duplicate" opens the shared quick-create shift sheet filled from the shift. The cancelled state is the shared `Badge`. The full-shift note on Serving (taken from the parked `claude/u07-handoffs` work) is the shared `Card` and `Button`.
+
+The shift panel was redrawn to the same page (25 December, orchestrator review): the phone header band with title and day, a soft `Card` with the team's `AppTile` and `InitialsCircle` rows carrying each answer (`StatusBadge`), the menu as a `PhoneSheet` with a grey rounded group, and on a computer "Assign people" beside a `DropdownMenu` of the rest.
+
+## PDFs block (drawing b2)
+
+Harvest-owned: `blocks/bio-pdfs.tsx` (rows on the shared `Card` and `AppTile`, opening the existing `FileViewer`), `pdf-block-fields.tsx` (the shared pick controls) and `public-ministry/pdf-list.tsx`. No kit item installed.
+## Missing screens: Volunteers (founder's drawings "tvol" and "vol", `docs/design/reference/missing-screens`, 25 December 2026)
+
+No new kit item. The rota is a day grid of the shared `Card`, with `InitialsCircle` stacks and `StatusBadge` tags (Full, how many are missing, Cancelled); the joined switch is the shared `Tabs` with `SegmentedTabsList`. On a phone the page has the shared page header (Back, title, menu). The week grid and its List or Week toggle, and the My shifts card, are no longer on this page (a person's own shifts are in Serving).
+
+## Courses and products block, community card (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `blocks/bio-catalog.tsx`, `blocks/bio-community.tsx`, `course-block-fields.tsx` (on the shared `pick-block-fields.tsx`) and `public-ministry/course-list.tsx` (the Events list's parts; no drawing of its own). All use the shared `MediaCard`, `PublicSheetPage`, `EmptyState` and `Button`. No kit item installed.
+
+The livestream card (`blocks/bio-stream.tsx`, drawing b1) uses the shared `MediaCard` and `Button`; the "Show on your public page" row is the set-up screen's own switch row. No kit item installed.
+
+## Sign-in with the landscape (25 Dec 2026)
+
+Harvest-owned layout from the founder's approved drawing (`docs/design/reference/sign-in`, version B); no kit code is copied. One component, `src/components/sign-in/sign-in-steps.tsx` (with `sign-in-steps.css`), draws the email step and the code step for both `/sign-in` and the first-run onboarding. It composes the shared shadcn `Button`, `Input` and `InputOTP`, the existing `CalmCover` landscape (`dusk`) and `HarvestLogo`. The verse is Matthew 5:16 (King James Version, public domain).
+
+This replaces the `signin-form1` email step and the `dashboard-modal26` code step of 17 Dec 2026 (`src/app/sign-in/page.tsx` no longer derives from a kit file and `code-step.tsx` is removed), so their two `kitProvenance` rows are removed. The sign-in behaviour is unchanged.
+
+## Import people, drawn (founder's drawings, `docs/design/reference/ministry-tools`, 25 December 2026)
+
+No new kit item. `builder/screen-bar.tsx` is the drawn head and foot of a full screen (the builder's header band and one docked button; a title bar on a computer). `crm/imports/import-screen.tsx` uses the shared `AppTile`, `UserAvatar`, `Badge`, `Progress`, `PhoneSheet` drawers, `BuilderChoices`, `NativeSelect` and `AlertDialog`; choosing a file is the shared `QuickSheet`.
+
+The bank statement (`giving/statement-import.tsx`) is drawn from the same page. The pieces both screens share are `builder/screen-parts.tsx` (set-up card, count tiles, two columns); a payment's actions are a `PhoneSheet` drawer and changing the person stays the existing `StatementMatchDialog`. No kit item installed.
+
+## Check-in: the version choice in the shared phone drawer (25 Dec 2026)
+
+`conflict-dialog.tsx` (`dashboard-modal10`, approved 9 Dec 2026) keeps its radio cards and now sits in the shared `PhoneSheet` (a centred window from 1024px) instead of the dialog. No new kit item. The `warning` count of the shared `Indicator` is now written in the page colour, so it is readable on amber in light and dark.
+
+## Course follow-up (26 Dec 2026, U04)
+
+No new kit item. The builder page is now also what someone who may only read sees (fields locked, nothing to add or publish); the lesson video in the builder has a dark play mark and "Change video" at the bottom right, as drawn; the linked-projects drawer uses the stock Skeleton while it loads.
+
+## Book a meeting, the team's screens (26 Dec 2026, U04)
+
+Built after the founder's drawings (docs/design/reference/booking: list, one, kinds, kind, vkind, times, dlist, dkind). No new kit item: the stock shadcn Calendar, Switch, Input, NativeSelect, Button, Field and Skeleton; the shared segmented tabs, PillRow (scroll-shadow11), PhoneDrawer (drawer1), PhoneDetailHeader (button-group15), AppTile, ConfirmDialog and EmptyState. Harvest-owned composition in src/components/bookings.
+
+## Video app marks (26 Dec 2026)
+
+Zoom and Google Meet on the meeting editor (`src/components/bookings/video-logo.tsx`): the two `path` strings and brand colours copied from Simple Icons, npm `simple-icons@16.38.1` (`npm pack` into a scratch directory; CC0-1.0), not installed. Each mark is its owner's trademark, used only to name the app. The multicolour Google Meet logo needs Google's own brand kit and is not used.
+
+## QR landing page editor in the builder's look (26 December 2026)
+
+No new kit item. `src/components/connect-admin/landing-editor.tsx` uses the shared builder pieces: `ScreenBar` (head, with the main buttons on a computer), `ScreenDock` and `builderMainButton` (the one main button on a phone), `builderFields` (soft filled fields) and `previewFrame` (the preview). Saving and publishing work as before.

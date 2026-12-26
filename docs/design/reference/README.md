@@ -7,5 +7,6 @@ Eden reference screenshots and the extracted Eden brand tokens were removed from
 
 What stays here is Harvest's own material:
 
+- `pricing/`: the approved pricing screens (24 Dec 2026).
 - `harvest-logo-concepts/`: the Harvest pixel wheat logo concepts.
 - `v1-shell/` (screenshots of Harvest v1's own shell) was removed in the docs clean-up; it is in git history: `git show cc3c7ed8:docs/design/reference/v1-shell/README.md`.

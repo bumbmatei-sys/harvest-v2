@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
-import { getHomeLayout, resetHomeLayout, saveHomeLayout } from "../../src/server/home-layout";
+import { getHomeLayout, resetHomeLayout, saveHomeFavorites, saveHomeLayout } from "../../src/server/home-layout";
 import { defaultHomeLayout, homeBlockIds } from "../../src/lib/home-layout";
 import { AccessError } from "../../src/server/permissions";
 import { withUser } from "../../src/server/tenancy";
@@ -27,12 +27,44 @@ const asApp = <T,>(user: string, tenant: string, run: (tx: Parameters<Parameters
 describe("Edit Home layouts (M19)", () => {
   it("starts at the default, saves, replaces and resets the person's own layout", async () => {
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
-    expect(await saveHomeLayout(f.db, people.member, people.tenant, layout)).toEqual(layout);
+    expect(await saveHomeLayout(f.db, people.member, people.tenant, layout)).toEqual({ ...layout, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [] });
     const next = { ...layout, hidden: [], quick: ["course"] };
-    expect(await saveHomeLayout(f.db, people.member, people.tenant, next)).toEqual(next);
-    expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(next);
+    const saved = { ...next, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [] };
+    expect(await saveHomeLayout(f.db, people.member, people.tenant, next)).toEqual(saved);
+    expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(saved);
     expect(await resetHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
+  });
+
+  it("saves the order and the hidden groups on the person's own row, leaving the rest alone", async () => {
+    await saveHomeFavorites(f.db, people.member, people.tenant, { favorites: ["people"] });
+    await saveHomeFavorites(f.db, people.member, people.tenant, { groupOrder: ["pinned", "favorites", "myWork", "activeProjects", "recent"], hiddenGroups: ["recent"] });
+    expect(await getHomeLayout(f.db, people.member, people.tenant)).toMatchObject({ favorites: ["people"], groupOrder: ["pinned", "favorites", "myWork", "activeProjects", "recent"], hiddenGroups: ["recent"] });
+    await expect(saveHomeFavorites(f.db, people.member, people.tenant, { hiddenGroups: ["charts"] })).rejects.toBeInstanceOf(ZodError);
+    await expect(saveHomeFavorites(f.db, people.member, people.tenant, {})).rejects.toBeInstanceOf(ZodError);
+    await resetHomeLayout(f.db, people.member, people.tenant);
+  });
+
+  it("keeps favorites and collapsed groups apart from the block layout: a save without them leaves them as they are, and bad ids are refused", async () => {
+    await saveHomeLayout(f.db, people.member, people.tenant, { ...layout, favorites: ["people", "finance"], collapsedGroups: ["recent"] });
+    const kept = await saveHomeLayout(f.db, people.member, people.tenant, { ...layout, quick: ["task"] });
+    expect(kept).toMatchObject({ quick: ["task"], favorites: ["people", "finance"], collapsedGroups: ["recent"] });
+    for (const bad of [{ favorites: ["bible"] }, { favorites: ["people", "people"] }, { collapsedGroups: ["notAGroup"] }])
+      await expect(saveHomeLayout(f.db, people.member, people.tenant, { ...layout, ...bad })).rejects.toBeInstanceOf(ZodError);
+    await saveHomeLayout(f.db, people.member, people.tenant, layout);
+    await expect(asApp(people.member, people.tenant, (tx) => tx.execute(sql`update public.home_layouts set favorites = ARRAY['bible']`))).rejects.toBeTruthy();
+    await resetHomeLayout(f.db, people.member, people.tenant);
+  });
+
+  it("pins apps without a saved layout (the row starts at the defaults), keeps the block layout when one exists, and refuses unknown apps", async () => {
+    await resetHomeLayout(f.db, people.member, people.tenant);
+    expect(await saveHomeFavorites(f.db, people.member, people.tenant, { favorites: ["tasks", "docs"] })).toMatchObject({ favorites: ["tasks", "docs"], hidden: [], collapsedGroups: [] });
+    await saveHomeLayout(f.db, people.member, people.tenant, { ...layout, quick: ["task"] });
+    expect(await saveHomeFavorites(f.db, people.member, people.tenant, { favorites: [] })).toMatchObject({ favorites: [], hidden: ["figures"], quick: ["task"] });
+    for (const bad of [{ favorites: ["bible"] }, { favorites: ["tasks", "tasks"] }, { favorites: [], hidden: [] }, null])
+      await expect(saveHomeFavorites(f.db, people.member, people.tenant, bad)).rejects.toBeInstanceOf(ZodError);
+    await expect(saveHomeFavorites(f.db, people.outsider, people.tenant, { favorites: [] })).rejects.toBeInstanceOf(AccessError);
+    await resetHomeLayout(f.db, people.member, people.tenant);
   });
 
   it("lets every member role keep their own layout, and keeps it apart per person and per ministry", async () => {

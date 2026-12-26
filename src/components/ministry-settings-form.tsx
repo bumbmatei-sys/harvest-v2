@@ -1,4 +1,6 @@
 "use client";
+import { heldFetch } from "@/lib/session-held";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { requestError } from "@/i18n/errors";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -25,16 +27,16 @@ export function MinistrySettingsForm({ tenantId, current, timeZone: currentZone 
     if (audience === saved && zone === savedZone) return true;
     setBusy(true); setError("");
     try {
-      const send = (path: string, body: object) => fetch(`/api/workspaces/${tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const send = (path: string, body: object) => heldFetch(`/api/workspaces/${tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
       if (audience && audience !== saved) {
-        const response = await send("audience", { audience });
-        if (response.status === 401) { router.replace("/sign-in"); return false; }
+        const { response, leave } = await send("audience", { audience });
+        if (leave) { router.replace("/sign-in"); return false; }
         if (!response.ok) { setError(requestError((await response.json()).error) ?? t("couldNotSaveTryAgain")); return false; }
         setSaved(audience);
       }
       if (zone !== savedZone) {
-        const response = await send("time-zone", { timeZone: zone });
-        if (response.status === 401) { router.replace("/sign-in"); return false; }
+        const { response, leave } = await send("time-zone", { timeZone: zone });
+        if (leave) { router.replace("/sign-in"); return false; }
         if (!response.ok) { setError(requestError((await response.json()).error) ?? t("couldNotSaveTryAgain")); return false; }
         setSavedZone(zone);
       }
@@ -53,7 +55,7 @@ export function MinistrySettingsForm({ tenantId, current, timeZone: currentZone 
   }
   const suffix = inline ? "-inline" : "", level = inline ? 3 : 2;
   return <form id={formId} onSubmit={save} className="space-y-4" data-testid="ministry-settings">
-    {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+    <SignInAgainLine>{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>
     {!writable && <Alert><AlertDescription>{t("onlyOwnersAndAdmins")}</AlertDescription></Alert>}
     <SettingsSection id={`ministry-type${suffix}`} title={t("typeTitle")} description={t("typeDescription")} stacked={inline} level={level}>
       <MinistryTypeCards id={`ministry-audience${suffix}`} labelledBy={`ministry-type${suffix}-title`} value={audience} onChange={(value) => changed({ audience: value })} disabled={!hydrated || !writable || busy} />

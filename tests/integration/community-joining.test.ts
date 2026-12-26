@@ -112,7 +112,7 @@ it("limits invitations to the community's managers", async () => {
 });
 
 it("lists joined, invited and hosted communities for the right people", async () => {
-  expect((await myCommunities(f.db, "s-joiner")).joined).toEqual([{ slug: "grace-study", name: "Grace study", role: "member" }]);
+  expect((await myCommunities(f.db, "s-joiner")).joined).toEqual([{ slug: "grace-study", name: "Grace study", role: "member", visibility: "listed" , archivedAt: null }]);
   const owner = await myCommunities(f.db, "s-owner");
   expect(owner.hosted.map((h) => h.name).sort()).toEqual(["Grace study", "Prayer team"]);
   expect((await myCommunities(f.db, "s-viewer")).hosted).toEqual([]);

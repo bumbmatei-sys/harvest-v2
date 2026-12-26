@@ -3,6 +3,8 @@ import { blogPath } from "./blog";
 import { publicLinkUrls } from "./connect-links";
 import { publicFilePath } from "./files";
 import { bioPath } from "./link-in-bio";
+import { supportEmail } from "./support";
+import { websiteAllows } from "./website-address";
 
 export interface SiteAddressEnvironment {
   BETTER_AUTH_URL?: string;
@@ -77,9 +79,36 @@ export function metadataBase() {
   return app ? new URL(app) : undefined;
 }
 
+type Addresses = { app: string; marketing: string };
+type HostRequest = Pick<Request, "url" | "headers">;
+
+/** The separate website address, where public ministry pages also answer. Undefined while there is one address. */
+export const websiteOrigin = (addresses: Addresses) => addresses.marketing === addresses.app ? undefined : addresses.marketing;
+
+/** Judged by the Host header alone (never a forwarded one), without its case, a trailing dot or the default port. */
+export function onWebsiteHost(request: HostRequest, addresses: Addresses) {
+  const website = websiteOrigin(addresses);
+  if (!website) return false;
+  const url = new URL(website), port = url.protocol === "https:" ? ":443" : ":80";
+  const given = request.headers.get("host") ?? new URL(request.url).host;
+  return given.toLowerCase().replace(new RegExp(`${port}$`), "").replace(/\.(?=:\d+$|$)/, "") === url.host;
+}
+
+/** `onWebsiteHost` with the configured addresses; false while there is no separate website address. */
+export function onConfiguredWebsite(request: HostRequest) {
+  if (!siteAddressScope.getStore() && !process.env.MARKETING_ORIGIN?.trim()) return false;
+  return Boolean(appOriginIfConfigured()) && onWebsiteHost(request, siteAddresses());
+}
+
+/** The only address a visitor's write may come from: the one it was sent to. */
+export const visitorOrigin = (request: HostRequest, addresses: Addresses) => onWebsiteHost(request, addresses) ? addresses.marketing : addresses.app;
+
+/** What a link from a public page to the signed-in app starts with: the app address while the pages also answer elsewhere, else nothing. */
+export const publicAppBase = () => appOriginIfConfigured() && websiteOrigin(siteAddresses()) ? siteAddresses().app : "";
+
 /**
  * Optional address settings in a Worker deploy file (cloudflare/staging.json, cloudflare/production.json), named
- * `<prefix>_MARKETING_ORIGIN`, `<prefix>_LEGACY_ORIGINS` and `<prefix>_AUTH_COOKIE_DOMAIN`. Empty or missing values
+ * `<prefix>_MARKETING_ORIGIN`, `<prefix>_LEGACY_ORIGINS`, `<prefix>_AUTH_COOKIE_DOMAIN` and `<prefix>_SUPPORT_EMAIL`. Empty or missing values
  * are left out, so the app keeps today's defaults. The result is checked with the same rules the app applies at runtime.
  */
 export function deploySiteAddressVars(settings: Record<string, unknown>, prefix: string, app: string,
@@ -100,7 +129,11 @@ export function deploySiteAddressVars(settings: Record<string, unknown>, prefix:
       (addresses.cookieDomain && refuse(addresses.cookieDomain, "cookie"))) {
     throw new Error("SITE_ADDRESS_SETTINGS_REFUSED", { cause: prefix });
   }
-  return vars;
+  const support = settings[`${prefix}_SUPPORT_EMAIL`];
+  if (support === undefined || support === "") return vars;
+  const address = typeof support === "string" ? supportEmail({ SUPPORT_EMAIL: support }) : null;
+  if (!address) throw new Error("SITE_ADDRESS_SETTINGS_INVALID", { cause: `${prefix}_SUPPORT_EMAIL` });
+  return { ...vars, SUPPORT_EMAIL: address };
 }
 
 export function newsletterOrigin() {
@@ -124,6 +157,7 @@ export const signInLink = (returnTo?: string) => appLink("/sign-in", returnTo ? 
 export const campaignInvitationLink = (token: string) => appLink(`/campaign-invitations/${segment(token)}`);
 /** The ministry invitation page. The token stays in the fragment: browsers never send it to the server, a log or a Referer. */
 export const workspaceInvitationLink = (token: string) => `${appLink("/invitations/accept")}#${new URLSearchParams({ token })}`;
+export const servingLink = (token: string) => `${appLink("/account/serving")}#${new URLSearchParams({ invitation: token })}`;
 export const connectClaimLink = (token: string) => `${appLink("/connect/claim")}#${new URLSearchParams({ token })}`;
 export const connectLinks = (link: Parameters<typeof publicLinkUrls>[1]) => publicLinkUrls(appOrigin(), link);
 export const blogLink = (handle: string, slug?: string) => appLink(blogPath(handle, slug));
@@ -133,6 +167,8 @@ export { bioPath };
 export const bioLink = (handle: string) => new URL(bioPath(handle), marketingOrigin()).href;
 /** The address a creator page or a catalogue item is shared at. With no configured app address (a local run) the path alone is returned, so a screen still has something to show. */
 const shareable = (path: string) => (appOriginIfConfigured() ? appLink(path) : path);
+/** The Serving page a leader passes on while invitation mail is off. It carries no token. */
+export const servingPageLink = () => shareable("/account/serving");
 export const creatorLink = (tenant: string) => shareable(`/creators/${segment(tenant)}`);
 export const authorLink = (tenant: string, author: string) => shareable(`/creators/${segment(tenant)}/authors/${segment(author)}`);
 export const catalogLink = (kind: "course" | "download", slug: string) => shareable(`/${kind === "course" ? "courses" : "products"}/${segment(slug)}`);
@@ -171,9 +207,11 @@ export function acceptsLegacyCallback(request: Pick<Request, "url" | "method">, 
     (callbackPath.test(url.pathname) || (request.method === "POST" && oneClickPath.test(url.pathname)));
 }
 
-/** The host allow-list: a request is served on the app origin, or on an old origin only for a registered callback or a one-click POST. Old-origin pages get `legacyRedirect` first; every other host is refused. */
+/** The host allow-list: a request is served on the app origin, on the website address only for a public ministry page (website-address.ts), or on an old origin only for a registered callback or a one-click POST. Old-origin pages get `legacyRedirect` first; every other host is refused. */
 export function servesRequestOrigin(request: Pick<Request, "url" | "method">, addresses: ReturnType<typeof readSiteAddresses>) {
-  return new URL(request.url).origin === addresses.app || acceptsLegacyCallback(request, addresses);
+  const url = new URL(request.url);
+  if (url.origin === addresses.app) return true;
+  return (url.origin === websiteOrigin(addresses) && websiteAllows(request.method, url.pathname)) || acceptsLegacyCallback(request, addresses);
 }
 
 export function legacyRedirect(request: Pick<Request, "url" | "method">, addresses?: ReturnType<typeof readSiteAddresses>) {

@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
+import { freeCreateOptions } from "@/server/free-create";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { recommendDiscover, searchDiscover } from "@/server/discover/public";
@@ -15,6 +16,7 @@ import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { DiscoverBrowser, type DiscoverPage, type DiscoverShelves } from "@/components/discover/discover-browser";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
@@ -52,11 +54,12 @@ export async function CatalogBrowsePage({ kind, searchParams }: { kind: Kind; se
   const brand = (await getTranslations("Invitations"))("personalBrand");
   // The free app's dock keeps its type pills; here they open the type's own pages (Courses and Products) and Discover for the rest.
   const pill = (type?: DiscoverType) => type === "course" ? "/courses" : type === "product" ? "/products" : `/discover${type ? `?type=${type}` : ""}`;
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), tab: "discover", signedIn: session !== null, name: session?.user.name, returnTo: `${base}?${filtersToParams(filters)}`.replace(/\?$/, ""),
-    discover: { hrefs: { all: pill(), community: pill("community"), course: pill("course"), product: pill("product") }, active: kind } };
+  const create = user && unifiedNavEnabled() ? await freeCreateOptions(getDb(), user) : undefined;
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "discover", signedIn: session !== null, name: session?.user.name, returnTo: `${base}?${filtersToParams(filters)}`.replace(/\?$/, ""),
+    discover: { hrefs: { all: pill(), community: pill("community"), course: pill("course"), product: pill("product") }, active: kind }, create };
   return <DiscoverFrame signedIn={session !== null} tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-1 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-6">
       <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only lg:mb-6">{t(`types.${kind}`)}</h1>
       <DiscoverBrowser base={base} filters={filters} initial={initial} signedIn={session !== null} failed={failed} shelves={shelves} savedKeys={savedKeys} />

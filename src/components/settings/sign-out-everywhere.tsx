@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { MonitorSmartphone } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { SettingsListRow } from "@/components/settings/settings-list";
 import { authClient } from "@/lib/auth-client";
@@ -24,7 +24,7 @@ export function useSignOutEverywhere(): { row: SettingsListRow; dialog: React.Re
     router.replace("/sign-in"); router.refresh();
   }
   return {
-    row: { id: "sign-out-everywhere", kind: "open", icon: MonitorSmartphone, label: t("row"), destructive: true, onSelect: () => setOpen(true) },
+    row: { id: "sign-out-everywhere", kind: "open", icon: ShieldCheck, label: t("row"), destructive: true, chevron: true, onSelect: () => setOpen(true) },
     dialog: <ConfirmDialog open={open} onOpenChange={setOpen} title={t("title")} confirmLabel={t("confirm")} cancelLabel={t("cancel")} busyLabel={t("busy")} failedLabel={t("failed")} onConfirm={confirm} />,
   };
 }

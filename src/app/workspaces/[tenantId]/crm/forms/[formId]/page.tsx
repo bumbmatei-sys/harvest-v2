@@ -1,3 +1,4 @@
+import { isHomePinned } from "@/server/home-pins";
 import { appOrigin } from "@/lib/site-address";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -35,6 +36,8 @@ export default async function FormEditorPage({ params }: { params: Promise<{ ten
   // Only forms this screen edits are recorded (a sign-up form has its own screen and permission).
   noteRecentOpen(session.user.id, tenantId, "form", formId);
   const [destinations, members] = await Promise.all([destinationOptions(db, session.user.id, tenantId), assignableMembers(db, session.user.id, tenantId)]);
-  return <FormEditor origin={appOrigin()} ministryName={workspace.name} tenantId={tenantId} formId={formId} initial={form.definition} revision={form.definition.revision} destinations={destinations.options} members={members}
+  const pinned = await isHomePinned(db, session.user.id, tenantId, "form", formId);
+  return <FormEditor pinned={pinned} canAddTask={can(workspace.role, "tasks:write")} origin={appOrigin()} ministryName={workspace.name} tenantId={tenantId} formId={formId} initial={form.definition} revision={form.definition.revision} destinations={destinations.options} members={members}
+    invite={can(workspace.role, "members:write") ? { tenantId, owner: workspace.role === "owner" } : null}
     responseCount={form.responseCount} publication={form.publication} unpublishedChanges={form.unpublishedChanges} hostedAvailable={syntheticCrmFormsKey() !== null} />;
 }

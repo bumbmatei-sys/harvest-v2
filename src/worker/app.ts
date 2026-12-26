@@ -41,6 +41,13 @@ export function privatePage(response: Response, noindex = false) {
   return result;
 }
 
+function signedOut(request: Request) {
+  const headers = new Headers(request.headers);
+  headers.delete("cookie");
+  headers.delete("authorization");
+  return new Request(request, { headers });
+}
+
 function withScope({ withWorkerRequest, withPageAfterWork }: Runtime, settings: WorkerSettings, request: Request, run: () => Promise<void>) {
   // Work a page queues for after its response (such as "Recently opened") runs once the body has been sent, still inside the database scope.
   return withWorkerRequest({
@@ -66,12 +73,14 @@ export function createAppWorker(pages: PageHandler) {
 function appHandler(pages: PageHandler) {
   return {
     async fetch(request: Request, env: WorkerBindings, ctx: ExecutionContext): Promise<Response> {
+      // The street map's tile file is public and needs no sign-in, database or request runtime.
+      if (new URL(request.url).pathname.startsWith("/map/tiles/")) return (await import("./map-tiles")).serveMapTiles(request, env.MAP_TILES, ctx);
       let runtime: Runtime;
       try { runtime = await loadRuntime(); } catch {
         console.error("worker_runtime_unavailable");
         return new Response(null, { status: 503, headers: { "cache-control": "private, no-store" } });
       }
-      const { fetchBufferedApi, isBufferedApiRequest, legacyRedirect, readWorkerSettings, servesRequestOrigin, workerSettings } = runtime;
+      const { fetchBufferedApi, isBufferedApiRequest, legacyRedirect, readWorkerSettings, servesRequestOrigin, websiteOrigin, workerSettings } = runtime;
       if (isBufferedApiRequest(request)) return fetchBufferedApi(request, env);
       let settings: WorkerSettings;
       try { settings = readWorkerSettings(env); } catch {
@@ -81,6 +90,9 @@ function appHandler(pages: PageHandler) {
       const redirect = legacyRedirect(request, settings.addresses);
       if (redirect) return redirect;
       if (!servesRequestOrigin(request, settings.addresses)) return new Response(null, { status: 421, headers: { "cache-control": "private, no-store" } });
+      // On the website address everyone is signed out: no cookie goes in, none comes out.
+      const website = new URL(request.url).origin === websiteOrigin(settings.addresses);
+      if (website) request = signedOut(request);
       let release!: () => void;
       const released = new Promise<void>((resolve) => { release = resolve; });
       return new Promise<Response>((resolve, reject) => {
@@ -88,7 +100,9 @@ function appHandler(pages: PageHandler) {
         const scope = workerSettings.run(settings, () => withScope(runtime, settings, request, async () => {
           const response = await pages.fetch(request, env as never, ctx);
           answered = true;
-          resolve(privatePage(holdUntilDone(response, release), settings.stage === "staging"));
+          const answer = privatePage(holdUntilDone(response, release), settings.stage === "staging");
+          if (website) answer.headers.delete("set-cookie");
+          resolve(answer);
           await released;
         }));
         ctx.waitUntil(scope.catch(() => { console.error("worker_page_scope_failed"); }));

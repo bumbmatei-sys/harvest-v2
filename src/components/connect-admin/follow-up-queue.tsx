@@ -1,84 +1,92 @@
-/** Derived from Shadcn UI Kit item tables15 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 6). Visual reference only; local changes: docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item tables15 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 6). Visual reference only; local changes: docs/ui-sources.md. The look follows the approved drawings screens-4 `fu` and `dfu`: the shared phone header and drawer, chips, avatars and badges. */
 "use client";
-import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronRight, HeartHandshake } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { ChevronRight, Clock, Ellipsis, Search, User } from "lucide-react";
+import { builderFields, BuilderHeader } from "@/components/builder/builder-phone";
 import { ChipRow } from "@/components/discover/discover-chips";
-import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
-import { StatusBadge } from "@/components/status-badge";
+import { InitialsCircle } from "@/components/initials-circle";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { FollowUpCaseState } from "@/lib/follow-up-cases";
-import { caseReference, followUpTone, queueHref, type QueueTab } from "@/lib/follow-up-ui";
+import { queueHref, type QueueQuery, type QueueTab, type QueueView } from "@/lib/follow-up-ui";
+import { cn } from "@/lib/utils";
+import { FollowUpOpenButton } from "./follow-up-open-button";
+import { stateBadge } from "./follow-up-badge";
 
-export type QueueRow = { id: string; state: FollowUpCaseState; contactId: string; assigneeId: string | null; stateChangedAt: string };
-
-const link = "inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline lg:min-h-0";
+export type QueueRow = { id: string; state: FollowUpCaseState; /** Null for someone who may not open the person. */ name: string | null; who: string; when: string; planned: string; /** "Asked on December 24". */ asked: string };
 
 /**
- * The follow-up queue: a state filter, one row per case (cards on phones) and cursor paging. Everything shown is an id, a state or a
- * timestamp the case API returned; the person is reached through the CRM link, which enforces its own permissions. No totals: the server
- * returns none, so the tabs carry no counts. Which cases appear is decided by the database policy, never by this component.
+ * The follow-up list: chips for all, new, mine and done, one row per case and cursor paging. Every state stays reachable from the menu. A person is
+ * named only for who may open them; which cases appear is decided by the database policy, never by this component.
  */
-export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCursor, hasCursor, currentUserId, members, manage }: {
-  tenantId: string; rows: QueueRow[]; tabs: QueueTab[]; state: QueueTab; campaign?: string; nextCursor: string | null; hasCursor: boolean;
-  currentUserId: string; members: { id: string; name: string }[]; manage: boolean;
+export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor, hasCursor, manage }: {
+  tenantId: string; rows: QueueRow[]; views: QueueView[]; states: QueueTab[]; query: QueueQuery; nextCursor: string | null; hasCursor: boolean; manage: boolean;
 }) {
-  const t = useTranslations("FollowUp"), ministry = useTranslations("ConnectMinistry");
-  const format = useFormatter();
+  const t = useTranslations("FollowUp"), common = useTranslations("ComponentsAppShell");
   const router = useRouter();
-  const base = `/workspaces/${tenantId}/connect/follow-up`;
-  const names = new Map(members.map((member) => [member.id, member.name]));
-  const assignee = (id: string | null) => id === null ? t("unassigned") : id === currentUserId ? t("you") : names.get(id) ?? t("anotherMember");
-  const columns: DataTableColumn[] = [
-    { id: "case", header: t("columns.case"), card: "title" },
-    { id: "state", header: t("columns.state") },
-    { id: "contact", header: t("columns.contact"), showFrom: "@md" },
-    { id: "assignee", header: t("columns.assignee"), showFrom: "@lg" },
-    { id: "updated", header: t("columns.updated"), showFrom: "@lg" },
-  ];
-  const tableRows: DataTableRow[] = rows.map((row) => ({ id: row.id, label: t("caseNumber", { reference: caseReference(row.id) }), cells: {
-    case: <Link className={link} href={`${base}/${row.id}`}>{t("caseNumber", { reference: caseReference(row.id) })}</Link>,
-    state: <StatusBadge tone={followUpTone(row.state)} label={t(`states.${row.state}`)} dot />,
-    contact: <Link className={link} href={`/workspaces/${tenantId}/crm/people/${row.contactId}`}>{t("openContact")}</Link>,
-    assignee: assignee(row.assigneeId),
-    updated: <time dateTime={row.stateChangedAt}>{format.dateTime(new Date(row.stateChangedAt), "date")}</time>,
-  } }));
-  const filtered = state !== "all" || campaign !== undefined;
-  const phoneList = usePhoneList();
-  const empty = <EmptyState icon={HeartHandshake} title={filtered ? t("emptyFiltered") : manage ? t("emptyManage") : t("emptyMember")}
-    description={filtered ? undefined : manage ? t("emptyManageHelp") : undefined}
-    action={filtered ? <Button asChild variant="outline" size="responsive"><Link href={base}>{t("showAll")}</Link></Button> : undefined} />;
-  const pagination = nextCursor || hasCursor ? <nav aria-label={t("pages")} className="flex flex-wrap items-center justify-between gap-2">
-    {hasCursor ? <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { state, campaign })}>{t("firstPage")}</Link></Button> : <span />}
-    {nextCursor ? <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { state, campaign, cursor: nextCursor })}>{t("nextPage")}</Link></Button> : null}
-  </nav> : undefined;
-  // Phone list (prototype "Follow-up", todo-app6 rows as in crm/tasks/task-rows.tsx): the state chips and the count line in PhoneListHead, then one row per
-  // case with its state and owner and the date. No completion checkbox: a case closes through its own reviewed state moves on the case page.
-  const phone = <div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
-    <div {...phoneListSlot("chips")}><ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0"
-      chips={tabs.map((value) => ({ id: value, label: t(value === "all" ? "tabs.all" : `states.${value}`), active: state === value, href: queueHref(base, { state: value, campaign }) }))} /></div>
-    <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{nextCursor ? ministry("followUpCountMore", { count: rows.length }) : ministry("followUpCount", { count: rows.length })}</p>
-    {rows.length ? <ul aria-label={t("queueLabel")} className="divide-y" data-phone-rows data-follow-up-rows="">{rows.map((row) => <li key={row.id}>
-      {/* The link is named by the case number alone (as on desktop); the owner, date and state are its description. */}
-      <Link href={`${base}/${row.id}`} aria-label={t("caseNumber", { reference: caseReference(row.id) })} aria-describedby={`case-${row.id}-owner case-${row.id}-date case-${row.id}-state`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className="min-w-0 flex-1 space-y-0.5"><span className="block truncate text-sm font-medium">{t("caseNumber", { reference: caseReference(row.id) })}</span>
-          <span id={`case-${row.id}-owner`} className="block truncate text-xs text-muted-foreground">{assignee(row.assigneeId)}</span>
-          <span className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays aria-hidden="true" className="size-3.5" /><time id={`case-${row.id}-date`} dateTime={row.stateChangedAt}>{format.dateTime(new Date(row.stateChangedAt), "date")}</time></span></span>
-        <span id={`case-${row.id}-state`} className="contents"><StatusBadge tone={followUpTone(row.state)} label={t(`states.${row.state}`)} dot /></span>
-        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      </Link></li>)}</ul> : phoneList && empty}
-    {pagination}
-  </div>;
-  const table = <DataTable label={t("queueLabel")} columns={columns} rows={tableRows} empty={!phoneList && empty} pagination={pagination}
-    tabs={{ label: t("filterByState"), value: state, onValueChange: (value) => router.push(queueHref(base, { state: value as QueueTab, campaign })), items: tabs.map((value) => ({ value, label: t(value === "all" ? "tabs.all" : `states.${value}`) })) }} />;
-  return <div {...phoneListFlat} className="space-y-3">
-    {campaign && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-muted-foreground">{t("campaignFilter")}</span>
-      <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { state })}>{t("allCampaigns")}</Link></Button></div>}
-    {phone}
-    <div className="phone-list:hidden">{table}</div>
+  const [menu, setMenu] = useState(false), [search, setSearch] = useState(query.q ?? "");
+  const base = `/workspaces/${tenantId}/connect/follow-up`, campaign = query.campaign;
+  const to = (next: Partial<QueueQuery>) => queueHref(base, { state: "all", campaign, ...next });
+  // Chips narrow by what is to be done; a campaign's list is narrowed by state only, from the menu.
+  const chips = [{ id: "all", label: t("tabs.all"), active: query.state === "all" && !query.view, href: to({}) },
+    ...(campaign ? [] : views.map((view) => ({ id: view, label: t(`views.${view}`), active: query.view === view, href: to({ view }) })))];
+  // The server searches every case this person may see, not only the rows on screen; the page follows the typing.
+  // The same shortening the page does, or a longer text would never match it and the page would read itself again and again.
+  const wanted = search.trim().slice(0, 100).trim();
+  useEffect(() => {
+    if (campaign || wanted === (query.q ?? "")) return;
+    const timer = setTimeout(() => router.replace(queueHref(base, { ...query, q: wanted || undefined, cursor: undefined }), { scroll: false }), 300);
+    return () => clearTimeout(timer);
+  }, [wanted, query, base, campaign, router]);
+  const shown = rows;
+  const filtered = query.state !== "all" || query.view !== undefined || campaign !== undefined;
+  const badge = (state: FollowUpCaseState) => { const look = stateBadge(state); return <Badge className={cn("shrink-0", look.className)}>{t(`badges.${look.label}`)}</Badge>; };
+  // A flex column, so the gap also follows the header, which sits in a `contents` wrapper.
+  return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list">
+    <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={<PhoneRoundButton label={t("more")} onClick={() => setMenu(true)} data-follow-up-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
+    <div className="flex items-center justify-between gap-3 max-lg:hidden">
+      <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
+      <div className="flex items-center gap-2">{campaign && <Button asChild variant="outline" size="sm"><Link href={queueHref(base, { state: query.state })}>{t("allCampaigns")}</Link></Button>}
+        <PhoneRoundButton label={t("more")} onClick={() => setMenu(true)} data-follow-up-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
+    </div>
+    <div className="flex flex-wrap items-center gap-2">
+      {!campaign && <div className={cn("relative w-64 max-lg:hidden", builderFields)}><Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input maxLength={100} aria-label={t("searchPeople")} placeholder={t("searchPeople")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-10! ps-9!" /></div>}
+      <div className="min-w-0 flex-1"><ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0" chips={chips} /></div>
+    </div>
+    {campaign && <p className="text-sm text-muted-foreground">{t("campaignFilter")}</p>}
+    {shown.length ? <ul aria-label={t("queueLabel")} className="overflow-hidden rounded-2xl border bg-card shadow-soft" data-follow-up-rows="">{shown.map((row) => <li key={row.id} className="border-b border-[var(--hv-row-line)] last:border-b-0">
+      <Link href={`${base}/${row.id}`} data-case={row.id} className="flex min-h-16 items-center gap-3 px-4 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
+        <InitialsCircle name={row.name ?? "?"}>{row.name ? undefined : <User aria-hidden="true" className="size-4" />}</InitialsCircle>
+        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{row.name ?? t("request")}</span>
+          {/* Who and when are never cut: a long badge beside them makes the line wrap. */}
+          <span className="block text-xs break-words text-muted-foreground lg:hidden">{[row.who, row.when, row.planned].filter(Boolean).join(", ")}</span>
+          <span className="block truncate text-xs text-muted-foreground max-lg:hidden">{row.planned || row.asked}</span></span>
+        <span className="w-40 shrink-0 truncate text-sm text-muted-foreground max-lg:hidden">{row.who || t("nobodyYet")}</span>
+        <span className="w-32 shrink-0 truncate text-sm text-muted-foreground max-lg:hidden">{row.when}</span>
+        <span className="flex shrink-0 justify-end lg:w-40">{badge(row.state)}</span>
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground max-lg:hidden" />
+      </Link></li>)}</ul>
+      : <EmptyState icon={Clock} title={wanted ? t("noMatch") : filtered ? t("emptyFiltered") : manage ? t("emptyManage") : t("emptyMember")} description={!filtered && !wanted && manage ? t("emptyManageHelp") : undefined}
+        action={filtered ? <Button asChild variant="outline" size="responsive"><Link href={base}>{t("showAll")}</Link></Button> : undefined} />}
+    {(nextCursor || hasCursor) && <nav aria-label={t("pages")} className="flex flex-wrap items-center justify-between gap-2">
+      {hasCursor ? <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { ...query, cursor: undefined })}>{t("firstPage")}</Link></Button> : <span />}
+      {nextCursor ? <Button asChild variant="outline" size="responsive"><Link href={queueHref(base, { ...query, cursor: nextCursor })}>{t("nextPage")}</Link></Button> : null}
+    </nav>}
+    <PhoneSheet open={menu} onOpenChange={setMenu}>
+      {menu && <PhoneSheetContent fit title={t("title")} closeLabel={common("phoneBack")} className="max-h-[90dvh] overflow-y-auto" data-follow-up-menu-drawer="">
+        {manage && <div className="py-1"><FollowUpOpenButton tenantId={tenantId} /></div>}
+        {campaign && <Link href={queueHref(base, { state: query.state })} className={phoneSheetOption}>{t("allCampaigns")}</Link>}
+        <nav aria-label={t("allStates")}>{states.map((state) => <Link key={state} href={to({ state })} onClick={() => setMenu(false)} aria-current={query.state === state ? "page" : undefined} className={phoneSheetOption}>
+          {state === "all" ? t("tabs.all") : t(`states.${state}`)}<PhoneSheetCheck show={query.state === state} /></Link>)}</nav>
+      </PhoneSheetContent>}
+    </PhoneSheet>
   </div>;
 }

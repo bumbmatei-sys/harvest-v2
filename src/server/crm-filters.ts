@@ -7,7 +7,7 @@ import { customFieldKey, filterFields, permissionScopes, sortableTypes, builtinS
 import { grantCountsOnChannel, purposeGrantChannels, type ConsentPurpose } from "../lib/consent-purposes";
 import { hostedFormSourceOptions, linkDisplayName } from "./crm-sources";
 import { AccessError } from "./permissions";
-import { starredCondition } from "./crm-stars";
+import { followUpCondition, starredCondition } from "./crm-stars";
 
 export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 /** Raised for unknown fields, operands or values. Pages fall back to the default view. */
@@ -62,8 +62,8 @@ export function peopleCountExpr(tenantId: string) {
 function textCondition(expr: SQL, filter: Filter): SQL {
   const value = String(filter.value ?? "");
   switch (filter.op) {
-    case "contains": return sql`${expr} ilike ${likePattern(value)}`;
-    case "not_contains": return sql`(${expr} is null or ${expr} not ilike ${likePattern(value)})`;
+    case "contains": return sql`public.search_fold(${expr}) like public.search_fold(${likePattern(value)})`;
+    case "not_contains": return sql`(${expr} is null or public.search_fold(${expr}) not like public.search_fold(${likePattern(value)}))`;
     case "is": return sql`lower(${expr}) = lower(${value})`;
     case "is_not": return sql`(${expr} is null or lower(${expr}) <> lower(${value}))`;
     case "is_empty": return sql`(${expr} is null or ${expr} = '')`;
@@ -177,7 +177,15 @@ export function compileFilter(tenantId: string, objectType: ObjectType, filter: 
         const list = sql.join(values.map((value) => sql`${value}`), sql`, `);
         return filter.op === "any_of" ? sql`${state} in (${list})` : sql`${state} not in (${list})`;
       }
+      case "kind": {
+        if (filter.op === "is_empty") return sql`cardinality(contacts.kinds) = 0`;
+        if (filter.op === "is_not_empty") return sql`cardinality(contacts.kinds) > 0`;
+        const values = Array.isArray(filter.value) ? filter.value : [];
+        const any = sql`contacts.kinds && ARRAY[${sql.join(values.map((value) => sql`${value}`), sql`, `)}]::text[]`;
+        return filter.op === "any_of" ? any : sql`not (${any})`;
+      }
       case "starred": return starredCondition(tenantId, String(filter.value));
+      case "follow_up": return followUpCondition(tenantId, String(filter.value));
       case "company": {
         const linked = (company?: string) => sql`exists (select 1 from contact_company_links l where l.tenant_id = ${tenantId} and l.contact_id = contacts.id${company ? sql` and l.company_id = ${company}::uuid` : sql``})`;
         if (filter.op === "is") return linked(String(filter.value));

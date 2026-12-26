@@ -54,9 +54,18 @@ test("sender: addresses, domain verification, mailing address, readiness and the
   await page.locator('section [data-template="weekly-update"]').getByRole("button", { name: "Use Weekly update" }).click();
   await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
   const editorUrl = page.url();
-  await page.getByRole("navigation", { name: "Campaign steps" }).getByRole("button", { name: /^Send/ }).click();
-  await expect(page.locator('[data-check="address"][data-level="fail"]')).toBeVisible();
-  await expect(page.locator("[data-send-step] [data-sender-link]").first()).toHaveAttribute("href", base);
+  await page.locator("[data-next]").click();
+  await expect(page.locator('[data-blocking="address"]')).toBeVisible();
+  // Sender set-up opens in a drawer over the email, from what is missing and from the mail row.
+  await page.locator('[data-blocking="sender"]').getByRole("button").click();
+  await expect(page.locator("[data-sender-drawer]").getByRole("heading", { name: "Sender", exact: true }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Closing it goes back to Send; From and Reply-to are chosen in the mail drawer.
+  await expect(page.locator('[data-editor-drawer="send"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator('[data-editor-row="mail"]').click();
+  await page.locator('[data-editor-drawer="mail"] [data-sender-setup]').click();
+  await expect(page.locator("[data-sender-drawer]")).toBeVisible();
 
   await page.goto(base);
   await expect(page.getByRole("heading", { name: "Sender", exact: true })).toBeVisible();
@@ -68,14 +77,14 @@ test("sender: addresses, domain verification, mailing address, readiness and the
     const sender = await tabItem(page, "Sender");
     await expect(sender).toHaveAttribute("aria-current", "page");
     await expect(sender).toHaveAttribute("href", base);
-    await expect(await tabItem(page, "Campaigns")).not.toHaveAttribute("aria-current", "page");
+    await expect(await tabItem(page, "Newsletter")).not.toHaveAttribute("aria-current", "page");
     expect((await tabHrefs(page)).at(-1)).toBe(base);
   } else if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator("[data-sidebar=\"sidebar\"]").first();
     const sender = sidebar.getByRole("link", { name: "Sender", exact: true });
     await expect(sender).toHaveAttribute("aria-current", "page");
     await expect(sender).toHaveAttribute("href", base);
-    await expect(sidebar.getByRole("link", { name: "Campaigns", exact: true })).not.toHaveAttribute("aria-current", "page");
+    await expect(sidebar.getByRole("link", { name: "Newsletter", exact: true })).not.toHaveAttribute("aria-current", "page");
     await expect(sidebar.locator(`a[href="/workspaces/${tenant}/campaigns"]`)).toHaveCount(0);
     // Sender is the last entry of the Newsletter group.
     const hrefs = await sidebar.locator(`a[href^="/workspaces/${tenant}/newsletter/"]`).evaluateAll((links) => links.map((link) => link.getAttribute("href")));
@@ -152,12 +161,13 @@ test("sender: addresses, domain verification, mailing address, readiness and the
 
   // Back in the campaign: the saved mailing address passes the check and the From picker lists the confirmed senders.
   await page.goto(editorUrl);
-  await page.getByRole("navigation", { name: "Campaign steps" }).getByRole("button", { name: /^Send/ }).click();
-  await expect(page.locator('[data-check="address"][data-level="pass"]')).toBeVisible();
+  await page.locator('[data-editor-row="mail"]').click();
   await expect(page.locator("#nl-senderId option", { hasText: "hello@news.example.test" })).toHaveCount(1);
-  await page.locator("[data-review-button]").click();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-next]").click();
   await expect(page.locator("[data-sending-off]")).toContainText("Sending is off");
-  await expect(page.locator("[data-send-button]")).toBeDisabled();
+  await expect(page.locator('[data-blocking="address"]')).toHaveCount(0);
+  await expect(page.locator("[data-schedule-button]")).toBeDisabled();
 
   // API: the review refuses an email without an address, members see nothing.
   expect((await page.request.get(`/api/workspaces/${tenant}/newsletter/sender-setup`)).status()).toBe(200);
@@ -266,4 +276,52 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
   await expect(card("church.example.org")).toHaveCount(0);
   await shoot(page, "after");
   await axeClean(page);
+});
+
+test("a mailing address someone else saved meanwhile is not replaced without saying so", async ({ page }) => {
+  test.setTimeout(300000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/newsletter`;
+  const first = await (await page.request.put(`${api}/mailing-address`, { headers: { origin }, data: { address: "1 First Street, Springfield" } })).json() as { version: number };
+  await page.goto(`/workspaces/${tenant}/newsletter/sender`);
+  const box = page.locator("#sender-mailing").getByRole("textbox");
+  await page.waitForLoadState("networkidle");
+  await box.fill("2 My Street, Springfield");
+  const theirs = await page.request.put(`${api}/mailing-address`, { headers: { origin }, data: { address: "3 Their Street, Springfield", version: first.version } });
+  expect(theirs.ok(), await theirs.text()).toBeTruthy();
+  // Something else on the page reads the newer data; the typed address stays.
+  await page.getByRole("button", { name: "Add address" }).click();
+  await page.getByRole("dialog").getByRole("textbox").first().fill("hi@church.example.org");
+  await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Actions for hi@church.example.org" })).toBeVisible();
+  await expect(box).toHaveValue("2 My Street, Springfield");
+  const save = page.locator("#sender-mailing").getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(page.locator("#sender-mailing")).toContainText("Someone else saved this address: 3 Their Street, Springfield.");
+  const stored = async () => ((await (await page.request.get(`${api}/sender-setup`)).json()) as { mailingAddress: { address: string } }).mailingAddress.address;
+  expect(await stored()).toBe("3 Their Street, Springfield");
+  await save.click();
+  await expect.poll(stored).toBe("2 My Street, Springfield");
+});
+
+test("a typed mailing address that is not saved is not left behind without a question", async ({ page }) => {
+  test.setTimeout(300000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/newsletter/sender`);
+  await page.waitForLoadState("networkidle");
+  const box = page.locator("#sender-mailing").getByRole("textbox");
+  await box.fill("2 My Street, Springfield");
+  const away = page.locator(`[data-sidebar="sidebar"] a[href^="/workspaces/${tenant}"]:not([href*="/newsletter/sender"])`).filter({ visible: true }).first();
+  const question = page.getByRole("alertdialog", { name: "Leave this page?" });
+  await away.click();
+  await question.getByRole("button", { name: "Stay" }).click();
+  await expect(box).toHaveValue("2 My Street, Springfield");
+  await page.locator("#sender-mailing").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  // Saved: leaving asks nothing.
+  await away.click();
+  await expect(page).not.toHaveURL(/\/newsletter\/sender$/);
 });

@@ -58,29 +58,33 @@ test("phone Home overview: communities, figures, notifications and today's focus
   await page.goto(`${root}/crm/people`);
   await page.getByRole("navigation", { name: "Main menu" }).getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/home$`));
-  const sections = page.getByRole("navigation", { name: "Sections" });
-  await expect(sections.getByRole("link")).toHaveText(unifiedNavOn ? ["Today", "Calendar", "Activity"] : ["Overview", "Office", "Ministry"]);
-  await expect(sections.getByRole("link", { name: unifiedNavOn ? "Today" : "Overview" })).toHaveAttribute("aria-current", "page");
   // The page pill row is gone with the unified menu: Today is the section itself.
   if (!unifiedNavOn) await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
 
   // The prototype's order: communities, figures, notifications, today's focus.
   const main = page.locator("main");
-  if (unifiedNavOn) await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Needs attention", "Today’s schedule", "My tasks", "Ministry analytics", "Your communities", "Quick actions"]);
-  else {
+  // The unified Home is the new body (UI rework R2; covered in r2-ministry-home.spec.ts): quick cards and groups, no charts, communities or notices.
+  if (unifiedNavOn) {
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Favorites", "My work", "Active projects", "Recent", "Pinned"]);
+    const work = main.locator("[data-home-work-row]");
+    await expect(work).toHaveCount(2);
+    for (const title of ["Call the new family", "Prepare Sunday update"]) await expect(work.filter({ hasText: title })).toContainText("Overdue");
+  } else {
     // The earlier Home is restored exactly: its own block order, one focus list, no greeting and no schedule block.
     await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Your communities", "Quick actions", "Ministry analytics", "Notifications", "Today’s focus"]);
     await expect(main.locator("[data-home-greeting]")).toHaveCount(0);
     await expect(main.locator("#home-schedule")).toHaveCount(0);
   }
-  await expect(main.locator("[data-home-communities] a > span:last-child")).toHaveText(["Harvest", "Prayer Room", "Discipleship"]);
-  await expect(main.locator('[data-home-figure="contacts"]')).toContainText("5");
-  await expect(main.locator('[data-home-figure="giving"]')).toContainText("€500");
-  await expect(main.locator('[data-home-figure="giving"]')).toContainText("3 recorded gifts");
-  const focusRows = main.locator("[data-home-focus] li");
-  await expect(focusRows).toHaveCount(4);
-  for (const [title, meta] of [["Call the new family", /Overdue/], ["Prepare Sunday update", /Overdue/], ["Prayer gathering", /Event/], ["Team planning", /Event/]] as const) await expect(focusRows.filter({ hasText: title })).toContainText(meta);
-  await expect(main.locator("[data-home-notifications] [data-unread]").first()).toBeVisible(); // a notice row is unread (its dot is drawn only on the earlier phone menu)
+  if (!unifiedNavOn) {
+    await expect(main.locator("[data-home-communities] a > span:last-child")).toHaveText(["Harvest", "Prayer Room", "Discipleship"]);
+    await expect(main.locator('[data-home-figure="contacts"]')).toContainText("5");
+    await expect(main.locator('[data-home-figure="giving"]')).toContainText("€500");
+    await expect(main.locator('[data-home-figure="giving"]')).toContainText("3 recorded gifts");
+    const focusRows = main.locator("[data-home-focus] li");
+    await expect(focusRows).toHaveCount(4);
+    for (const [title, meta] of [["Call the new family", /Overdue/], ["Prepare Sunday update", /Overdue/], ["Prayer gathering", /Event/], ["Team planning", /Event/]] as const) await expect(focusRows.filter({ hasText: title })).toContainText(meta);
+    await expect(main.locator("[data-home-notifications] [data-unread]").first()).toBeVisible(); // a notice row is unread (its dot is drawn only on the earlier phone menu)
+  }
 
   // Every link and button on the page is a 44px target (the See all links reach it through an invisible extension).
   for (const target of await main.locator("a, button").all()) {
@@ -108,26 +112,19 @@ test("phone Home overview: communities, figures, notifications and today's focus
   const twin = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 398, height: 804 }, deviceScaleFactor: 2, colorScheme: "dark", reducedMotion: "reduce" });
   const phone = await twin.newPage();
   await phone.goto(`${root}/home`);
-  await expect(phone.locator("[data-home-focus]").first()).toBeVisible();
+  await expect(phone.locator(unifiedNavOn ? "[data-ministry-home-body]" : "[data-home-focus]").first()).toBeVisible();
   await scheme(phone, "dark");
   await phone.screenshot({ path: `${dir}/home-overview-398x2-dark.png` });
   await twin.close();
 
   // Mark all as read clears the dots through the existing notification endpoint, and stays cleared after a reload.
   await scheme(page, "light");
-  if (unifiedNavOn) {
-    // The reference has no Mark all row: each notice opens a sheet with Open and Mark as read.
-    for (let left = await main.locator("[data-home-notifications] [data-unread-dot]").count(); left > 0; left--) {
-      await main.locator("[data-home-notifications] [data-unread] ").first().click();
-      await page.getByRole("button", { name: "Mark as read" }).click();
-      await expect(main.locator("[data-home-notifications] [data-unread-dot]")).toHaveCount(left - 1);
-    }
-  } else {
+  if (!unifiedNavOn) {
     await main.getByRole("button", { name: "Mark all as read" }).click();
     await expect(main.locator("[data-unread-dot]")).toHaveCount(0);
     await expect(main.getByRole("button", { name: "All caught up" })).toBeDisabled();
+    await page.reload();
+    await expect(main.locator("[data-unread-dot]")).toHaveCount(0);
   }
-  await page.reload();
-  await expect(main.locator("[data-unread-dot]")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,6 @@
 /** Harvest-owned composition, no kit code: PhoneDetailHeader and PhoneRoundButton (button-group15), PillRow (scroll-shadow11), Progress, PhoneDrawer (drawer1) with CourseModules (course detail, admin dashboard), CourseResources (list-block13), InstructorSection and CourseContent. Notes: docs/ui-sources.md, Harvest Mobile FA-6. */
 "use client";
+import "@/components/docs/docs-prose.css";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -16,7 +17,7 @@ import { PillRow } from "@/components/phone-nav/page-pills";
 import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { CourseResources } from "@/components/catalog/course-resources";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
-import { LessonComplete, LessonNote } from "@/components/catalog/lesson-progress";
+import { LessonComplete, LessonNote, type LessonDrafts } from "@/components/catalog/lesson-progress";
 import { CourseContent } from "@/components/catalog/learner/course-content";
 import { CourseModules, type ModuleGroup } from "@/components/catalog/learner/course-modules";
 import { InstructorSection } from "@/components/catalog/learner/instructor-section";
@@ -29,7 +30,7 @@ import { cn } from "@/lib/utils";
 type Lesson = { id: string; title: string; body: unknown; scripture?: string | null; outline?: string[] | null };
 type Note = { lessonId: string; body: string };
 type Modules = { groups: ModuleGroup[]; completedCount: number; totalCount: number };
-const top = "sticky top-0 z-30 -mx-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80";
+const top = "phone-header-curve sticky top-0 z-30 -mx-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80";
 const footer = "fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur";
 
 /** The kind line of a lesson: Video or Reading with its outline icon. */
@@ -44,8 +45,8 @@ export type PhoneCourseTab = "lessons" | "about" | "resources";
  * the learner's progress, then Lessons (numbered rows under the course's own headings), About and Resources, the learner's own notes on this course,
  * and Continue learning fixed at the bottom. Full screen: no top bar pill and no dock.
  */
-export function PhoneCourse({ slug, title, summary, host, link, coverSrc, modules, notes, lessonTitles, tab, continueId }: {
-  slug: string; title: string; summary: string; host: string | null; link: string; coverSrc: string | null; modules: Modules; notes: Note[];
+export function PhoneCourse({ slug, menu, title, summary, host, link, coverSrc, modules, notes, lessonTitles, tab, continueId }: {
+  slug: string; /** The course's "…". */ menu?: React.ReactNode; title: string; summary: string; host: string | null; link: string; coverSrc: string | null; modules: Modules; notes: Note[];
   lessonTitles: Map<string, string>; tab: PhoneCourseTab; continueId: string | null;
 }) {
   const t = useTranslations("CatalogPublic"), p = useTranslations("CatalogPublic.phone"), router = useRouter();
@@ -54,9 +55,9 @@ export function PhoneCourse({ slug, title, summary, host, link, coverSrc, module
   const tabs = [{ id: "lessons", icon: ListVideo, label: t("lessons") }, { id: "about", icon: Info, label: t("about") }, { id: "resources", icon: Folder, label: t("resources") }] as const;
   const notesShown = notes.filter((note) => note.body.trim() && lessonTitles.has(note.lessonId)).slice(0, 2);
   return <div className="space-y-5" data-phone-course="">
-    <div className={top}><PhoneDetailHeader title={p("yourCourse")} backLabel={p("backToLearning")} onBack={() => router.push("/account/learning")} /></div>
+    <div className={top}><PhoneDetailHeader title={p("yourCourse")} backLabel={p("backToLearning")} onBack={() => router.push("/account/learning")} action={menu} /></div>
     <header className="space-y-3">
-      <CatalogCover src={coverSrc} kind="course" className="size-14 overflow-hidden rounded-2xl" />
+      <CatalogCover src={coverSrc} kind="course" seed={slug} className="size-14 overflow-hidden rounded-2xl" />
       {host && <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{host}</p>}
       <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
       {summary.trim() && <p className="line-clamp-3 leading-relaxed text-muted-foreground">{summary}</p>}
@@ -127,8 +128,8 @@ export type PhoneLessonView = "overview" | "outline" | "notes";
  * The lesson screen on phones (Harvest Mobile lesson): back to the course, "Lesson 2 of 3" and the lessons list; the course and place, the title and kind,
  * the video when the lesson has one, the views (Lesson, Outline when it has one, Notes), and previous, Mark complete and next fixed at the bottom.
  */
-export function PhoneLesson({ slug, courseTitle, lesson, video, place, position, views, open, previousId, nextId, completed, onComplete, note, modules }: {
-  slug: string; courseTitle: string; lesson: Lesson; video: LessonVideo | null; place: string; position: string; views: PhoneLessonView[]; open: PhoneLessonView;
+export function PhoneLesson({ drafts, slug, courseTitle, lesson, video, place, position, views, open, previousId, nextId, completed, onComplete, note, modules }: {
+  drafts: LessonDrafts; slug: string; courseTitle: string; lesson: Lesson; video: LessonVideo | null; place: string; position: string; views: PhoneLessonView[]; open: PhoneLessonView;
   previousId: string | null; nextId: string | null; completed: boolean; onComplete: (on: boolean) => void; note: string; modules: Modules;
 }) {
   const t = useTranslations("CatalogPublic"), p = useTranslations("CatalogPublic.phone"), router = useRouter();
@@ -155,7 +156,7 @@ export function PhoneLesson({ slug, courseTitle, lesson, video, place, position,
       items={views.map((id) => ({ id, href: viewHref(id), label: id === "overview" ? p("lesson") : t(id), icon: icons[id], active: id === open }))} />
     <div data-lesson-view={open}>
       {open === "overview" && <div className="space-y-4" data-lesson-overview="">
-        <div className="leading-relaxed"><RichTextView doc={lesson.body} /></div>
+        <div className="leading-relaxed"><RichTextView doc={lesson.body} format="doc" /></div>
         {lesson.scripture && <section aria-labelledby={`scripture-${lesson.id}`} className="space-y-2 rounded-xl border-s-4 border-primary/40 bg-muted/40 px-4 py-3" data-lesson-scripture="">
           <h2 id={`scripture-${lesson.id}`} className="text-sm font-semibold">{t("scripture")}</h2>
           <p className="leading-relaxed whitespace-pre-line break-words">{lesson.scripture}</p>
@@ -165,7 +166,7 @@ export function PhoneLesson({ slug, courseTitle, lesson, video, place, position,
       {open === "outline" && <ol className="list-decimal space-y-2 ps-6 leading-relaxed marker:text-muted-foreground" aria-label={t("outline")} data-lesson-outline="">
         {(lesson.outline ?? []).map((point, at) => <li key={at} className="break-words ps-1">{point}</li>)}
       </ol>}
-      {open === "notes" && <LessonNote key={`note-${lesson.id}`} slug={slug} lesson={lesson.id} initial={note} />}
+      {open === "notes" && <LessonNote drafts={drafts} key={`note-${lesson.id}`} slug={slug} lesson={lesson.id} initial={note} />}
     </div>
     <div className={footer} data-phone-lesson-footer="">
       {previousId ? <Link href={href(previousId)} prefetch={false} aria-label={t("previous")} className={side}><ChevronLeft aria-hidden="true" className="size-5" /></Link> : <span className="size-11 shrink-0" />}

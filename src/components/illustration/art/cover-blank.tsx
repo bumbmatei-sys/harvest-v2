@@ -1,11 +1,17 @@
-import { paper, gold, cut } from "./shared";
+import { Shadow } from "./shared";
 
-/** A blank sheet with a folded corner and a gold plus. */
-export function CoverBlank() {
+/** Blank page: a little piece of the app (the approved reference, shape for shape). */
+export function CoverBlank({ id }: { id: string }) {
   return <>
-    <path d="M42 26 H70 L84 40 V88 a4 4 0 0 1 -4 4 H42 a4 4 0 0 1 -4 -4 V30 a4 4 0 0 1 4 -4 Z" style={paper} />
-    <path d="M70 26 V36 a4 4 0 0 0 4 4 H84" />
-    <circle cx="61" cy="64" r="10" style={gold} />
-    <path d="M61 59 V69 M56 64 H66" style={cut} />
+    <defs>
+      <Shadow id={`${id}-s`} />
+    </defs>
+    <rect x="10" y="18" width="140" height="116" rx="28" fill="var(--pic-2563eb)" style={{ opacity: "var(--pic-tile)" }} />
+    <rect x="52" y="30" width="56" height="18" rx="9" fill="var(--pic-card)" opacity="0.55" />
+    <g filter={`url(#${id}-s)`}>
+      <rect x="44" y="38" width="72" height="84" rx="9" fill="var(--pic-card)" />
+    </g>
+    <circle cx="80" cy="80" r="13" fill="var(--pic-2563eb)" />
+    <path d="M80 74 V86 M74 80 H86" stroke="var(--pic-fff)" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
   </>;
 }

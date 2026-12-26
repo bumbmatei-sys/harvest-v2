@@ -1,14 +1,16 @@
+import { intakeClosed, openedAt, openedHeader, openingMark } from "./plan-intake";
 import { getDb } from "../db/client";
 import { handleProblem } from "../lib/link-in-bio";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
 import { lookupPublicBio, issueBioProof, recordBioClick, submitBioMessage } from "./link-in-bio";
-import { errorResponse, verifyOrigin } from "./http";
+import { errorResponse, verifyVisitorOrigin } from "./http";
 import { readBoundedJson } from "./request-json";
 import { workerSettings } from "./worker-settings";
 import { submitBioGivingReport } from "./ways-to-give";
-import { waysToGiveEnabled } from "./ways-to-give-mode";
 import { z } from "zod";
 import { bioVisitorKey } from "./link-in-bio-visitor";
+import { publicReportsEnabled } from "./public-reports-mode";
+import { publicVisitorKey } from "./public-read-limit";
 
 export { bioVisitorKey } from "./link-in-bio-visitor";
 
@@ -29,7 +31,7 @@ export async function respondToBioClick(request: Request, context: Context) {
     const { handle } = await context.params;
     if (handleProblem(handle)) return unavailable();
     let originError: unknown;
-    try { verifyOrigin(request); } catch (error) { originError = error; }
+    try { verifyVisitorOrigin(request); } catch (error) { originError = error; }
     const visitor = bioVisitorKey(request);
     if (originError || !visitor) return unavailable();
     if (Number(request.headers.get("content-length")) > bodyLimit) return unavailable();
@@ -44,7 +46,7 @@ export async function respondToBioClick(request: Request, context: Context) {
 }
 
 /** GET /@:handle/message: a fresh ten-minute proof, only while the page is published with an enabled message block in a synthetic environment. */
-export async function respondToBioProof(_request: Request, context: Context) {
+export async function respondToBioProof(request: Request, context: Context) {
   try {
     const key = bioMessagesKey();
     if (!key || workerSettings.getStore()) return unavailable();
@@ -52,7 +54,9 @@ export async function respondToBioProof(_request: Request, context: Context) {
     if (handleProblem(handle)) return unavailable();
     const view = await lookupPublicBio(getDb(), handle);
     if (!view?.tabs.some((t) => t.blocks.some((block) => block.type === "message"))) return unavailable();
-    return json({ proof: issueBioProof(handle, key) });
+    const mark = request.headers.get(openedHeader), opened = openedAt(key, "bio", handle, mark);
+    if (await intakeClosed(getDb(), "bio", handle, opened)) return json({ error: "closed" }, 409);
+    return json({ proof: issueBioProof(handle, key), opened: opened ? mark! : openingMark(key, "bio", handle) });
   } catch (error) { return errorResponse(error); }
 }
 
@@ -64,12 +68,13 @@ export async function respondToBioMessage(request: Request, context: Context) {
     const { handle } = await context.params;
     if (handleProblem(handle)) return unavailable();
     let originError: unknown;
-    try { verifyOrigin(request); } catch (error) { originError = error; }
+    try { verifyVisitorOrigin(request); } catch (error) { originError = error; }
     const visitor = bioVisitorKey(request);
     if (originError || !visitor) return unavailable();
     if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return json({ error: "json_required" }, 415);
     if (Number(request.headers.get("content-length")) > bodyLimit) throw new BodyTooLarge();
     const input = await readBoundedJson(request, bodyLimit, () => new BodyTooLarge());
+    if (await intakeClosed(getDb(), "bio", handle, openedAt(key, "bio", handle, request.headers.get(openedHeader)))) return json({ error: "closed" }, 409);
     switch (await submitBioMessage(getDb(), handle, input, key, visitor)) {
       case "ok": return json({ accepted: true });
       case "not_found": return unavailable();
@@ -83,15 +88,15 @@ export async function respondToBioMessage(request: Request, context: Context) {
   }
 }
 
-/** POST /@:handle/report: a visitor reports the page's Ways to give block. Same origin, JSON, 4 KiB, honeypot, database rate limits; no account needed. */
+/** POST /@:handle/report: a visitor reports a public page. Same origin, JSON, 4 KiB, honeypot, database rate limits; no account needed. */
 export async function respondToBioGivingReport(request: Request, context: Context) {
   try {
-    if (!waysToGiveEnabled() || workerSettings.getStore()) return unavailable();
+    if (!publicReportsEnabled() || !linkInBioEnabled()) return unavailable();
     const { handle } = await context.params;
     if (handleProblem(handle)) return unavailable();
     let originError: unknown;
-    try { verifyOrigin(request); } catch (error) { originError = error; }
-    const visitor = bioVisitorKey(request);
+    try { verifyVisitorOrigin(request); } catch (error) { originError = error; }
+    const visitor = publicVisitorKey(request.headers);
     if (originError || !visitor) return unavailable();
     if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return json({ error: "json_required" }, 415);
     if (Number(request.headers.get("content-length")) > reportLimit) throw new BodyTooLarge();

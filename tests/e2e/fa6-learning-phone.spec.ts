@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
 
 // FA-6 (Harvest Mobile, free app): Learning list, course and lesson screens as native phone screens below 1024px; desktop keeps the academy page and
 // the course learner. Synthetic data only.
@@ -20,10 +21,8 @@ async function check(page: Page, name: string, width: number, scheme: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${scheme} scrolls sideways`).toBe(true);
   if (width < 1024) {
     // Every link and button is at least 44px tall (page pills draw 30px with a 44px tap area, checked on their row).
-    const small = await page.locator("main a:visible, main button:visible").evaluateAll((nodes) => nodes
-      .filter((node) => !node.hasAttribute("data-phone-page-button"))
-      .map((node) => [node.textContent?.trim() || node.getAttribute("aria-label"), node.getBoundingClientRect().height] as const).filter(([, height]) => height < 44));
-    expect(small, `${name} ${width} ${scheme} small targets`).toEqual([]);
+    // The shared check, which counts the tap area a chip or pill extends with its ::after; page pills draw 30px with a 44px tap area, checked on their row.
+    expect((await smallTouchTargets(page, { scope: "main", heightOnly: true })).filter((line) => !line.includes("data-phone-page-button")), `${name} ${width} ${scheme} small targets`).toEqual([]);
     for (const box of await page.locator("main nav:has([data-phone-page-button])").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height)))
       expect(box, `${name} pill row`).toBeGreaterThanOrEqual(44);
   }
@@ -59,26 +58,21 @@ test("FA-6: Learning list, course and lesson as phone screens; desktop unchanged
   expect((await learner.request.put(`/api/catalog/${faith}/lessons/${one.id}/note`, { headers: { origin }, data: { body: "Trust comes first." } })).status()).toBe(200);
   const learn = `/courses/${faith}/learn`;
 
-  // Learning list on a phone: counts, the course to pick up, filters, search and a row whose lessons open in place.
+  // Learning list on a phone, as the reference draws it: a filled search, the filters, then a row per course (title, where the person is, chevron) that opens the course.
   await learner.goto("/account/learning");
   await hydrated(learner);
   const list = learner.locator("[data-learning-phone]");
-  await expect(list.locator("[data-learning-stats]")).toHaveText(/2 courses\s*2 lessons completed\s*1 finished/);
-  await expect(list.locator("[data-learning-resume]")).toContainText("Foundations of faith");
-  await expect(list.locator("[data-learning-resume]")).toHaveAttribute("href", `${learn}?lesson=${two.id}`);
   await expect(learner.locator("[data-slot=my-courses]")).toBeHidden();
   await expect(list.locator("[data-learning-course]")).toHaveCount(2);
   await list.getByRole("button", { name: "Completed" }).click();
   await expect(list.locator("[data-learning-course]")).toHaveCount(1);
   await expect(list.locator(`[data-learning-course="${first}"]`)).toBeVisible();
   await list.getByRole("button", { name: "All" }).click();
-  await list.getByRole("searchbox", { name: "Search your learning" }).fill("foundations");
+  await list.getByRole("searchbox", { name: "Search your library" }).fill("foundations");
   await expect(list.locator("[data-learning-course]")).toHaveCount(1);
   const row = list.locator(`[data-learning-course="${faith}"]`);
   await expect(row).toContainText("1 of 3 lessons · In progress");
-  await row.getByRole("button", { name: /3 lessons/ }).click();
-  await expect(row.locator("[data-preview-lesson]")).toHaveText([/A foundation of faith/, /Building a rhythm of prayer/, /Serving in everyday life/]);
-  await expect(row.getByRole("link", { name: "Continue Foundations of faith" })).toHaveAttribute("href", `${learn}?lesson=${two.id}`);
+  await expect(row).toHaveAttribute("href", learn);
   await expect(learner.locator("[data-phone-dock]")).toBeVisible();
 
   // Course screen: full screen with a back button, no dock; progress, lesson rows, notes and Continue learning.
@@ -131,12 +125,6 @@ test("FA-6: Learning list, course and lesson as phone screens; desktop unchanged
 
   const screens: [string, string, () => Promise<void>][] = [
     ["learning", "/account/learning", async () => { await expect(learner.locator("[data-learning-phone]:visible, [data-slot=my-courses]:visible").first()).toBeVisible(); }],
-    ["learning-expanded", "/account/learning", async () => {
-      if (learner.viewportSize()!.width >= 1024) return;
-      await hydrated(learner);
-      await learner.locator(`[data-learning-course="${faith}"]`).getByRole("button", { name: /3 lessons/ }).click();
-      await expect(learner.locator("[data-preview-lesson]")).toHaveCount(3);
-    }],
     ["course", learn, async () => { await hydrated(learner); await expect(learner.locator("[data-phone-course], article").first()).toBeVisible(); }],
     ["course-about", `${learn}?view=about`, async () => { await hydrated(learner); await expect(learner.locator("[data-phone-course], article").first()).toBeVisible(); }],
     ["course-resources", `${learn}?view=resources`, async () => { await hydrated(learner); await expect(learner.locator("[data-phone-course], article").first()).toBeVisible(); }],
@@ -146,7 +134,6 @@ test("FA-6: Learning list, course and lesson as phone screens; desktop unchanged
     ["lesson-notes", `${learn}?lesson=${one.id}&view=notes`, async () => { await hydrated(learner); await expect(learner.getByRole("heading", { name: "My notes" })).toBeVisible(); }],
   ];
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[390, 844], [360, 780], [1440, 900]] as const) for (const [name, path, ready] of screens) {
-    if (width === 1440 && name === "learning-expanded") continue;
     await learner.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await learner.setViewportSize({ width, height });
     await learner.goto(path);

@@ -65,6 +65,18 @@ it("queues applications when approval is on, and the owner can ask for more info
   expect(JSON.stringify(mine)).not.toContain("Knows the pastor");
 });
 
+it("does not write over another reviewer's newer note", async () => {
+  const [pending] = await queue();
+  const save = (note: string, wasNote: string | null) => decideApplication(f.db, "q-owner", a, club, pending.id, { action: "note", note, wasNote });
+  const stored = async () => (await queue()).find((row) => row.id === pending.id)!.reviewerNote;
+  const before = await stored();
+  await save("Theirs", before);
+  await expect(save("Mine", before)).rejects.toMatchObject({ status: 409, details: { reason: "changed", theirs: JSON.stringify({ note: "Theirs" }) } });
+  expect(await stored()).toBe("Theirs");
+  await save("Mine", "Theirs");
+  expect(await stored()).toBe("Mine");
+});
+
 it("lets the applicant resubmit or withdraw, and the owner decline", async () => {
   await f.admin.query("delete from community_applications");
   await f.admin.query("delete from community_memberships where user_id = 'q-apply'");

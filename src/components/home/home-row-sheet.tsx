@@ -11,7 +11,7 @@ export type RowAction = { id: string; label: string; href?: string; run?: () => 
 
 /**
  * A Home row that opens a bottom sheet instead of navigating (the founder's Home reference, 18 Dec 2026): the row's own content is the trigger, the sheet is titled
- * with the row, shows a short detail line and the row's actions as full-width buttons (the first, blue). Used only with the unified menu; the earlier Home keeps its links.
+ * with the row, shows a short detail line and the row's actions as full-width buttons (the first filled: light in dark, dark in light, as the reference's sheets). Used only with the unified menu; the earlier Home keeps its links.
  */
 export function HomeRowSheet({ title, detail, actions, children, className, href, ...props }: { title: string; /** From 1024px (the desktop Home) the row navigates here instead of opening the sheet. */ href?: string; detail?: string; actions: readonly RowAction[]; children: React.ReactNode; className?: string } & Omit<React.ComponentProps<"button">, "title">) {
   const t = useTranslations("MinistryHome"), shell = useTranslations("ComponentsAppShell");
@@ -28,11 +28,11 @@ export function HomeRowSheet({ title, detail, actions, children, className, href
   }
   return <PhoneSheet open={open} onOpenChange={setOpen}>
     <PhoneSheetTrigger asChild><button type="button" className={cn("flex w-full min-w-0 items-center text-start", className)} {...props} onClick={(event) => { if (href && window.matchMedia("(min-width: 1024px)").matches) { event.preventDefault(); router.push(href); } }}>{children}</button></PhoneSheetTrigger>
-    <PhoneSheetContent title={title} closeLabel={shell("phoneBack")}>
+    <PhoneSheetContent fit title={title} closeLabel={shell("phoneBack")}>
       {detail && <p className="text-muted-foreground mb-4 text-sm">{detail}</p>}
       <div className="flex flex-col gap-2.5">
         {actions.map((action, index) => {
-          const cls = cn(button, index === 0 ? "bg-[var(--hv-blue)] text-primary-foreground" : "bg-[var(--hv-avatar)] text-foreground");
+          const cls = cn(button, index === 0 ? "bg-foreground text-background" : "bg-[var(--hv-avatar)] text-foreground");
           return action.href ? <Link key={action.id} href={action.href} className={cls} onClick={() => setOpen(false)}>{action.label}</Link>
             : <button key={action.id} type="button" className={cls} disabled={busy} onClick={() => void run(action)}>{action.label}</button>;
         })}

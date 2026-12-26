@@ -3,9 +3,9 @@ import { giveSlugPattern } from "../lib/give-page";
 import { givePageEnabled } from "./give-page-mode";
 import { submitGiveReport } from "./give-page";
 import { errorResponse, verifyOrigin } from "./http";
-import { bioVisitorKey } from "./link-in-bio-public";
+import { publicReportsEnabled } from "./public-reports-mode";
+import { publicVisitorKey } from "./public-read-limit";
 import { readBoundedJson } from "./request-json";
-import { workerSettings } from "./worker-settings";
 
 const reportLimit = 4 * 1024;
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } as const;
@@ -19,12 +19,12 @@ class BodyTooLarge extends Error {}
  */
 export async function respondToGiveReport(request: Request, context: { params: Promise<{ slug: string }> }) {
   try {
-    if (!givePageEnabled() || workerSettings.getStore()) return unavailable();
+    if (!publicReportsEnabled() || !givePageEnabled()) return unavailable();
     const { slug } = await context.params;
     if (!giveSlugPattern.test(slug)) return unavailable();
     let originError: unknown;
     try { verifyOrigin(request); } catch (error) { originError = error; }
-    const visitor = bioVisitorKey(request);
+    const visitor = publicVisitorKey(request.headers);
     if (originError || !visitor) return unavailable();
     if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return json({ error: "json_required" }, 415);
     if (Number(request.headers.get("content-length")) > reportLimit) throw new BodyTooLarge();

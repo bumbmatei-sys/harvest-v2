@@ -1,9 +1,9 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Plus, X } from "lucide-react";
+import { NextStepForm } from "@/components/next-step/next-step";
 import { EventCard } from "@/components/events/event-card";
 import { SearchableSelect } from "@/components/searchable-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,10 +17,11 @@ import type { CampaignEventCandidate, CampaignEventsView } from "@/server/campai
  * Campaign events: the ministry events this campaign shows, as the shared Events cards. Events owners/admins (`view.manage`) open each event in Events,
  * add one from the ministry's events or remove one; removing never changes the event. Everyone else sees only what the server returned and no controls.
  */
-export function CampaignEvents({ tenantId, campaignId, view, candidates, now }: {
-  tenantId: string; campaignId: string; view: CampaignEventsView; candidates: CampaignEventCandidate[]; now: number;
+export function CampaignEvents({ tenantId, campaignId, campaignName, view, candidates, now }: {
+  tenantId: string; campaignId: string; campaignName: string; view: CampaignEventsView; candidates: CampaignEventCandidate[]; now: number;
 }) {
   const t = useTranslations("CampaignEvents"), locale = useLocale(), request = useRequest(), router = useRouter();
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState(""), [saving, setSaving] = useState<string | null>(null);
   const events = `/workspaces/${tenantId}/events`;
   async function change(eventId: string, linked: boolean) {
@@ -32,7 +33,8 @@ export function CampaignEvents({ tenantId, campaignId, view, candidates, now }: 
   return <Card data-slot="campaign-events">
     <CardHeader className="flex flex-wrap items-center justify-between gap-3">
       <CardTitle><h2 className="text-base font-semibold">{t("title")}</h2></CardTitle>
-      {view.manage && <Button asChild variant="outline" className="min-h-11 lg:min-h-9"><Link href={`${events}/new`} prefetch={false}><Plus aria-hidden="true" />{t("create")}</Link></Button>}
+      {view.manage && <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("create")}</Button>}
+      {creating && <NextStepForm tenantId={tenantId} action={{ label: "addEvent", kind: "event", project: { id: campaignId, name: campaignName } }} onClose={() => { setCreating(false); router.refresh(); }} />}
     </CardHeader>
     <CardContent className="space-y-3">
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

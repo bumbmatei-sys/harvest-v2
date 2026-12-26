@@ -2,9 +2,11 @@
 "use client";
 
 import { FileTextIcon } from "lucide-react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 
 import { EmptyState } from "@/components/empty-state";
+import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { cardWhen, PhonePostCard } from "@/components/social/phone/phone-post-card";
@@ -19,7 +21,7 @@ export function PhoneDraftList({ tenantId, drafts, connections, zone, limit }: {
   tenantId: string; drafts: readonly DraftSummary[]; connections: readonly ConnectionView[]; zone: string; limit?: number;
 }) {
   const t = useTranslations("SocialPublish.drafts"), phone = useTranslations("SocialPhone.queue"), locale = useLocale();
-  if (drafts.length === 0) return <EmptyState icon={FileTextIcon} title={t("empty")} size="compact" />;
+  if (drafts.length === 0) return <EmptyState icon={FileTextIcon} title={t("empty")} size="compact" action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/compose`} prefetch={false}>{t("write")}</Link></Button>} />;
   const platformsOf = (draft: DraftSummary) => draft.connectionIds.flatMap((id) => { const connection = connections.find((item) => item.id === id); return connection ? [connection.platform] : []; });
   const days = { today: phone("today"), yesterday: phone("yesterday"), tomorrow: phone("tomorrow") };
   return (
@@ -31,7 +33,7 @@ export function PhoneDraftList({ tenantId, drafts, connections, zone, limit }: {
             <PhonePostCard testId="draft-card" kind="draft" when={cardWhen(draft.updatedAt, zone, locale, days)} badge={<StatusBadge tone="neutral" label={phone("draft")} />}
               text={draft.summary || t("untitled")} href={`/workspaces/${tenantId}/social/compose?draft=${draft.id}`} openLabel={t("open")}
               glyphs={platforms.length === 0 ? <span className="text-xs">{t("noAccounts")}</span> : platforms.map((platform, index) => (
-                <span key={`${platform}-${index}`} className="inline-flex"><PlatformLogo platform={platform} className="size-4" /><span className="sr-only">{platformLabels[platform]}</span></span>
+                <span key={`${platform}-${index}`} className="inline-flex"><PlatformLogo colored platform={platform} className="size-4" /><span className="sr-only">{platformLabels[platform]}</span></span>
               ))} />
           </li>
         );

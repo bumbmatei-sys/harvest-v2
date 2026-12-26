@@ -13,7 +13,8 @@ import type { intakeSubmission } from "@/lib/connect-intake";
 import type { IntakeManifest, IntakePurpose } from "@/lib/connect-intake";
 import { useRequest } from "@/hooks/use-request";
 
-export function ResponseForm({ manifest, endpoint, preview=false }: { manifest: IntakeManifest; endpoint: string; preview?: boolean }) {
+export function ResponseForm({ manifest, endpoint, preview=false, opened }: { manifest: IntakeManifest; endpoint: string; preview?: boolean; /** When this form was shown open (Free plan), signed. */ opened?: string }) {
+ const closedCopy=useTranslations("HostedForm");
  const editor=useTranslations("LandingEditor");
  const invite=useTranslations("Invitations");
  const t=useTranslations("Intake"),id=useId(),request=useRequest();
@@ -31,11 +32,11 @@ export function ResponseForm({ manifest, endpoint, preview=false }: { manifest: 
    stamp:manifest.stamp,capability:manifest.capability,purposes:selected,
    preferredName:String(form.get("preferredName")||""),email:String(form.get("email")||""),phone:String(form.get("phone")||""),website:String(form.get("website")||"")};
   setLocked(true);setAttempt(retry.current);
-  const result=await request(endpoint,{method:"POST",body:retry.current});
+  const result=await request(endpoint,{method:"POST",body:retry.current,...(opened?{headers:{"x-form-opened":opened}}:{})});
   setBusy(false);if(!result.ok){
    // A validation refusal persists no response. Permit correction; unknown outcomes retain the exact request and proof.
    if(result.status===400){retry.current=null;setAttempt(null);setLocked(false);}
-   setError(result.status===400?t("checkDetails"):result.status===409?t("changed"):result.status===429?t("limited"):result.status===404?t("unavailable"):result.error);return;
+   setError(result.details?.reason==="closed"?closedCopy("pausedTitle"):result.status===400?t("checkDetails"):result.status===409?t("changed"):result.status===429?t("limited"):result.status===404?t("unavailable"):result.error);return;
   }setReceipt(retry.current.receiptToken);
  }
  async function resend(){
@@ -49,7 +50,7 @@ export function ResponseForm({ manifest, endpoint, preview=false }: { manifest: 
   setBusy(false);if(!result.ok){setError(result.status===429?t("limited"):result.status===400?t("rightsInvalid"):result.status===404?t("unavailable"):result.error);return;}setAck(true);
  }
  return <section id="response-form" className="mt-10 space-y-4" aria-labelledby={`${id}-title`}>
-  <Alert><AlertDescription>{t("testNotice")}</AlertDescription></Alert>
+  {!preview&&<Alert><AlertDescription>{t("testNotice")}</AlertDescription></Alert>}
   <Card><CardHeader><CardTitle><h2 id={`${id}-title`}>{t(receipt?"pendingTitle":"formTitle")}</h2></CardTitle></CardHeader>
    <CardContent className="space-y-5">
     {error&&<Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

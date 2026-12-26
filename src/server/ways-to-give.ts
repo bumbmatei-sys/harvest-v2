@@ -8,6 +8,7 @@ import { givingLimits, givingMethodInputSchema, givingReportSchema, publicGiving
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { waysToGiveEnabled } from "./ways-to-give-mode";
+import { linkInBioEnabled } from "./link-in-bio-mode";
 
 // Ways to give (CW-10). Owner/admin management of the ministry's own giving accounts, and the public read of enabled methods. Nothing here contacts a
 // provider, fetches a link or records a gift (pledges, recorded gifts and totals belong to the fundraising module).
@@ -116,6 +117,13 @@ export async function bioGivingMethods(db: Database, handle: string, env: Record
   return publicGivingMethods(row?.result);
 }
 
+/** Every switched-on way of a published page, with or without a Give block: the give page's list, and whether the public pages offer Give. */
+export async function ministryGivingMethods(db: Database, handle: string, env: Record<string, string | undefined> = process.env): Promise<GivingPublicMethod[]> {
+  if (!waysToGiveEnabled(env)) return [];
+  const { rows: [row] } = await db.execute<{ result: unknown }>(sql`select public.ministry_public_giving(${handle}) as result`);
+  return publicGivingMethods(row?.result);
+}
+
 // ---- Staff takedown (owner side) --------------------------------------------------------------------------------------------------------------------------
 export type GivingStanding = { hidden: boolean; reason: string | null; changedAt: string | null };
 /** Whether Harvest staff hid this ministry's public giving details (owners and admins see it on their screen). */
@@ -134,7 +142,7 @@ export type GivingReportOutcome = "ok" | "invalid" | "not_found" | "limited";
  * clicks and messages. A filled honeypot is accepted and dropped. Nothing is sent to anyone.
  */
 export async function submitBioGivingReport(db: Database, handle: string, raw: unknown, visitor: string, env: Record<string, string | undefined> = process.env): Promise<GivingReportOutcome> {
-  if (!waysToGiveEnabled(env)) return "not_found";
+  if (!linkInBioEnabled(env)) return "not_found"; // A report is about a public page, whether or not giving is on.
   const parsed = givingReportSchema.safeParse(raw);
   if (!parsed.success) return "invalid";
   const input = parsed.data;

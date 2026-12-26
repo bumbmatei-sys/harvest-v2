@@ -11,6 +11,7 @@ import { formatCents } from "@/lib/fundraising";
 import { categoryBars, monthlySeries, type LedgerAggregates, type LedgerTotal } from "@/lib/ministry-ledger";
 import { ReportBarsCard, ReportTrendCard, type TrendPoint } from "@/components/charts/lazy-charts";
 import { TrendFigures } from "@/components/home/home-giving-card";
+import { useCategoryName } from "./use-category-name";
 import { PhoneStatPair } from "@/components/social/phone/phone-stat-pair";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -34,7 +35,7 @@ function useMoney(currency: string) {
 
 /** Desktop: the monthly overview beside expenses by category, for one currency at a time. */
 export function LedgerCharts({ aggregates, total, currencies, ranged, onCurrency }: ChartsProps) {
-  const t = useTranslations("Ledger"), locale = useLocale(), money = useMoney(total.currency);
+  const t = useTranslations("Ledger"), locale = useLocale(), money = useMoney(total.currency), categoryName = useCategoryName();
   const month = thisMonth(aggregates, total.currency);
   const stats = [
     { label: t("totals.income"), value: formatCents(total.incomeCents, total.currency, locale) },
@@ -43,7 +44,7 @@ export function LedgerCharts({ aggregates, total, currencies, ranged, onCurrency
     { label: t("charts.thisMonth"), value: month ? formatCents(month.net, total.currency, locale) : t("charts.outsidePeriod") },
   ];
   const points: TrendPoint[] = monthlySeries(aggregates.monthly, total.currency).map((row) => ({ day: `${row.month}-01`, values: { income: row.income, expenses: row.expenses } }));
-  const bars = categoryBars(aggregates.categories, total.currency, 5).map((row) => ({ key: row.category ?? "\u0000other", label: row.category ?? t("charts.other"), values: { expenses: row.expenses } }));
+  const bars = categoryBars(aggregates.categories, total.currency, 5).map((row) => ({ key: row.category ?? "\u0000other", label: row.category === null ? t("charts.other") : categoryName(row.category), values: { expenses: row.expenses } }));
   const select = currencies.length > 1 ? (
     <Select value={total.currency} onValueChange={onCurrency}>
       <SelectTrigger size="sm" aria-label={t("charts.currency")} data-ledger-chart-currency=""><SelectValue /></SelectTrigger>
@@ -51,22 +52,23 @@ export function LedgerCharts({ aggregates, total, currencies, ranged, onCurrency
     </Select>
   ) : undefined;
   const period = t(ranged ? "charts.selectedPeriod" : "charts.lastYear");
+  // The cards sit side by side only when this area, not the screen, is wide enough for the categories to be read.
   return (
-    <div className="grid gap-4 lg:grid-cols-3" data-ledger-charts="">
-      <div className="min-w-0 lg:col-span-2">
+    <div className="@container/ledger"><div className="grid gap-4 @[1040px]/ledger:grid-cols-3" data-ledger-charts="">
+      <div className="min-w-0 @[1040px]/ledger:col-span-2">
         <ReportTrendCard id="ledger-months" title={t("charts.overview")} description={currencies.length > 1 ? period : t("charts.periodIn", { period, currency: total.currency })}
           caption={t("charts.monthsCaption", { currency: total.currency })} dayHeader={t("charts.month")} points={points} period="month" variant="area" format={money} action={select}
           series={[{ key: "income", label: t("totals.income"), color: incomeColor }, { key: "expenses", label: t("totals.expenses"), color: expenseColor }]}>
-          <TrendFigures stats={stats} data-ledger-figures="" />
+          <TrendFigures stats={stats} fourFrom="wide" data-ledger-figures="" />
         </ReportTrendCard>
       </div>
       <div className="min-w-0">
-        <ReportBarsCard id="ledger-categories" title={t("charts.byCategory")} description={t("charts.inCurrency", { currency: total.currency })}
+        <ReportBarsCard wrapLabels id="ledger-categories" title={t("charts.byCategory")} description={t("charts.inCurrency", { currency: total.currency })}
           caption={t("charts.categoriesCaption", { currency: total.currency })} keyHeader={t("charts.category")} rows={bars} format={money}
           series={[{ key: "expenses", label: t("totals.expenses"), color: expenseColor }]}
           empty={<Empty className="p-4 md:p-6" data-ledger-no-expenses=""><EmptyHeader><EmptyTitle>{t("charts.noExpenses")}</EmptyTitle></EmptyHeader></Empty>} />
       </div>
-    </div>
+    </div></div>
   );
 }
 

@@ -5,10 +5,13 @@ import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createContact, listContacts } from "../../src/server/contacts";
-import { saveEvent, transitionEvent } from "../../src/server/events";
-import { createCommunity, grantCommunityAccess } from "../../src/server/communities";
+import { createTask, updateTask } from "../../src/server/crm-tasks";
+import { repeatEvent, saveEvent, transitionEvent, transitionEventSeries } from "../../src/server/events";
+import { archiveCommunity, createCommunity, grantCommunityAccess } from "../../src/server/communities";
 import { changeMinistryPlan, checkCapacity, getMinistryUsage, ministryPlan, requireFeature } from "../../src/server/plans";
 import { withTenant } from "../../src/server/tenancy";
+import { setConnectionEnabled } from "../../src/server/social/service";
+import { depsFor, newFake } from "./social-layer-fixture";
 import { planLimit, meterIds, type MeterId } from "../../src/lib/plan-catalog";
 
 vi.mock("server-only", () => ({}));
@@ -21,7 +24,7 @@ const previousSwitch = process.env.HARVEST_PLAN_ENFORCEMENT;
 beforeAll(async () => {
   process.env.HARVEST_PLAN_ENFORCEMENT = "enforced";
   fixture = await testDatabase();
-  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "owner-b", "outsider", "extra", "owner-c", "owner-d"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "owner-b", "outsider", "extra", "owner-c", "owner-d", "owner-limits", "owner-e"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Plan A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Plan B")).tenantId;
   // Free has one seat (the owner), so the admin is added as a member here and promoted once the ministry is on Starter.
@@ -136,7 +139,7 @@ describe("paid plans allow more", () => {
     expect((await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.communityMembers.used).toBe(before + 1);
   });
 
-  it("allows Organization multi-campus and Professional custom roles only on those plans", async () => {
+  it("allows Max multi-campus and Pro custom roles only on those plans", async () => {
     await changeMinistryPlan(fixture.db, "owner-a", tenantA, { plan: "pro" });
     await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "customRoles"))).resolves.toBeUndefined();
     await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "multiCampus"))).rejects.toMatchObject({ status: 403 });
@@ -200,6 +203,26 @@ describe("publishing an event is the active-events capacity event", () => {
   });
 });
 
+describe("what the counts leave out", () => {
+  it("counts a repeating event once and an archived community not at all", async () => {
+    const tenantE = (await createWorkspace(fixture.db, "owner-e", "Plan E")).tenantId, id = randomUUID();
+    const saved = await saveEvent(fixture.db, "owner-e", tenantE, id, { timeZone: "UTC", startsAt: "2027-01-10T10:00:00Z", endsAt: "2027-01-10T11:00:00Z", title: "Synthetic weekly", version: 0 });
+    if (saved.outcome !== "ok") throw new Error("the synthetic event was not saved");
+    await repeatEvent(fixture.db, "owner-e", tenantE, id, { version: saved.event.version, frequency: "weekly", until: "2027-01-31" });
+    const draft = (await fixture.admin.query("select version from events where id = $1", [id])).rows[0];
+    await transitionEventSeries(fixture.db, "owner-e", tenantE, id, { action: "publish", version: draft.version });
+    expect((await fixture.admin.query("select count(*)::int as n from events where tenant_id = $1 and status = 'published'", [tenantE])).rows[0].n).toBe(4);
+    const used = async (meter: "activeEvents" | "communities") => (await getMinistryUsage(fixture.db, "owner-e", tenantE)).meters[meter].used;
+    expect(await used("activeEvents")).toBe(1);
+
+    const community = await createCommunity(fixture.db, "owner-e", tenantE, { name: "Synthetic circle", slug: `plan-${randomUUID().slice(0, 8)}` });
+    expect(await used("communities")).toBe(1);
+    await fixture.admin.query("update communities set status = 'published' where id = $1", [community.id]);
+    await archiveCommunity(fixture.db, "owner-e", tenantE, community.id, { archived: true });
+    expect(await used("communities")).toBe(0);
+  });
+});
+
 describe("external blog connections are not social networks", () => {
   it("leaves blog connections out of the social-account count and refuses them on Free", async () => {
     const tenantD = (await createWorkspace(fixture.db, "owner-d", "Plan D")).tenantId;
@@ -216,6 +239,101 @@ describe("external blog connections are not social networks", () => {
     expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(0);
     await connect("instagram", "synthetic-account");
     expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(1);
+    // Off, add another, on again must not pass Starter's one place; a blog switched on again takes none.
+    const deps = depsFor(newFake());
+    const rows = await fixture.admin.query("select id, platform from social_connections where tenant_id = $1", [tenantD]);
+    const of = (platform: string) => rows.rows.find((row) => row.platform === platform)!.id as string;
+    await setConnectionEnabled(fixture.db, "owner-d", tenantD, of("instagram"), false, deps);
+    await setConnectionEnabled(fixture.db, "owner-d", tenantD, of("wordpress"), false, deps);
+    await connect("facebook", "synthetic-second");
+    await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("instagram"), true, deps)).rejects.toMatchObject({ status: 403, details: { reason: "plan_limit" } });
+    await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("wordpress"), true, deps)).resolves.toMatchObject({ connection: { status: "active" } });
+    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(1);
   });
 });
 
+
+// A lower limit never removes anything: a ministry at or above it keeps what it has and only cannot add more.
+describe("storage and newsletter limits, at and above", () => {
+  let tenant: string;
+  const asOwner = (meter: MeterId, delta: number) => capacity("owner-limits", tenant, meter, delta);
+  const onPlan = (plan: string) => fixture.admin.query(`insert into ministry_plans (tenant_id, plan) values ($1, $2)
+    on conflict (tenant_id) do update set plan = excluded.plan`, [tenant, plan]);
+  const count = async (table: string) => Number((await fixture.admin.query(`select count(*) as n from ${table} where tenant_id = $1`, [tenant])).rows[0].n);
+  // Rows are written straight in, without the records around them: only the meter is under test.
+  async function seed(statement: string) {
+    const client = await fixture.admin.connect();
+    try {
+      await client.query("set session_replication_role = replica");
+      await client.query(statement, [tenant]);
+    } finally { await client.query("reset session_replication_role"); client.release(); }
+  }
+
+  beforeAll(async () => {
+    tenant = (await createWorkspace(fixture.db, "owner-limits", "Plan C")).tenantId;
+    await onPlan("pro");
+  });
+
+  it.each([
+    ["storageBytes", "files", `insert into files (tenant_id, id, name, mime, size, checksum, key, owner_id, social_upload, status, media_metadata)
+      select $1::uuid, id, 'x', 'video/mp4', case when n <= 6 then 4000000000 else 1000000000 end, repeat('a', 64), 'workspaces/' || ($1::uuid)::text || '/files/' || id, 'owner-limits', true, 'ready', '{"width":1,"height":1,"durationMs":1}'::jsonb from (select n, gen_random_uuid() as id from generate_series(1, 7) n) f`],
+    ["newsletterSends", "newsletter_deliveries", `insert into newsletter_deliveries (tenant_id, campaign_id, revision, state)
+      select $1, gen_random_uuid(), 1, 'accepted' from generate_series(1, 10000)`],
+  ] as const)("%s: fills to the limit, then refuses one more; above a smaller plan's limit keeps everything", async (meter, table, rows) => {
+    await seed(rows);
+    const kept = await count(table);
+    expect((await getMinistryUsage(fixture.db, "owner-limits", tenant)).meters[meter]).toMatchObject({ used: planLimit("pro", meter), state: "full" });
+    await expect(asOwner(meter, 1)).rejects.toMatchObject({ status: 403, details: { reason: "plan_limit", meter } });
+    await expect(asOwner(meter, 0)).resolves.toMatchObject({ used: planLimit("pro", meter) });
+    // A larger plan has room again; a smaller one leaves the ministry above its limit, with nothing taken away.
+    await onPlan("organization");
+    await expect(asOwner(meter, 1)).resolves.toMatchObject({ limit: planLimit("organization", meter) });
+    await onPlan("starter");
+    await expect(asOwner(meter, 1)).rejects.toMatchObject({ details: { reason: "plan_limit", meter, limit: planLimit("starter", meter) } });
+    expect(await count(table)).toBe(kept);
+    await onPlan("pro");
+  });
+});
+
+describe("what the storage meter counts, and the task limit on restore", () => {
+  let tenant: string;
+  const used = async (meter: MeterId) => (await getMinistryUsage(fixture.db, "owner-meter", tenant)).meters[meter].used;
+  async function seed(statement: string) {
+    const client = await fixture.admin.connect();
+    try {
+      await client.query("set session_replication_role = replica");
+      await client.query(statement, [tenant]);
+    } finally { await client.query("reset session_replication_role"); client.release(); }
+  }
+  beforeAll(async () => {
+    await fixture.db.insert(users).values({ id: "owner-meter", name: "owner-meter", email: "owner-meter@example.invalid" });
+    tenant = (await createWorkspace(fixture.db, "owner-meter", "Plan M")).tenantId;
+  });
+
+  it("counts every kind of stored file as the storage limit does, but no blocked upload and none never finished", async () => {
+    const file = (status: string, days: number, size: number, extra = "") => seed(`insert into files (tenant_id, id, name, mime, size, checksum, key, owner_id, status, visibility, created_at ${extra && ", deleted_at"})
+      select $1::uuid, n, 'x', 'text/plain', ${size}, repeat('a', 64), 'workspaces/' || ($1::uuid)::text || '/files/' || n, 'owner-meter', '${status}', 'private', now() - interval '${days} days' ${extra}
+      from gen_random_uuid() as n`);
+    await file("ready", 400, 1);
+    await file("pending", 0, 10);
+    await file("pending", 2, 100);
+    await file("quarantined", 1, 1000);
+    await file("deleted", 1, 10000, ", now()");
+    await seed(`insert into community_picture_files (id, tenant_id, community_id, uploader_id, key, name, mime, size, checksum, status)
+      select n, $1::uuid, c, 'owner-meter', 'workspaces/' || ($1::uuid)::text || '/communities/' || c || '/picture/' || n, 'x', 'image/png', 100000, repeat('a', 64), 'ready'
+      from gen_random_uuid() as n, gen_random_uuid() as c`);
+    // Ready, an upload still open today, and the picture.
+    expect(await used("storageBytes")).toBe(1 + 10 + 100000);
+  });
+
+  it("lets no archived task come back past the limit", async () => {
+    const limit = planLimit("free", "tasks") as number;
+    const task = await createTask(fixture.db, "owner-meter", tenant, { title: "Archived" });
+    const archived = await updateTask(fixture.db, "owner-meter", tenant, task.id, { version: task.version, archived: true });
+    await seed(`insert into crm_tasks (tenant_id, title, created_by) select $1::uuid, 't', 'owner-meter' from generate_series(1, ${limit})`);
+    expect(await used("tasks")).toBe(limit);
+    await expect(updateTask(fixture.db, "owner-meter", tenant, task.id, { version: archived.version, archived: false })).rejects.toMatchObject({ status: 403, details: { meter: "tasks" } });
+    await expect(createTask(fixture.db, "owner-meter", tenant, { title: "One more" })).rejects.toMatchObject({ status: 403 });
+    expect(await used("tasks")).toBe(limit);
+  });
+});

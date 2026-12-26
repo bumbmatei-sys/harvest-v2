@@ -9,7 +9,7 @@ import { continueHref, courseState } from "./my-course";
 
 /**
  * No price line: the person already has it. The Products page's Purchased view (founder, 6 Dec 2026): the caller's own courses and products as the shared listing card (`listing-card`, product-cards8,
- * as on Discover and the link in bio catalogue), two to a row on wide screens. Each card's own button is the next step: a course continues where the person
+ * as on Discover and the link in bio catalogue), three or four to a row on wide screens. Each card's own button is the next step: a course continues where the person
  * left off; a product opens its page under the ministry's Discover (`productHref`).
  */
 export function PurchasesGrid({ courses, products, productHref }: { courses: MyCourse[]; products: MyPurchase[]; productHref: (slug: string) => string }) {
@@ -19,7 +19,7 @@ export function PurchasesGrid({ courses, products, productHref }: { courses: MyC
     free: true, pricing: "free", admission: null, updatedAt: "", price: "", coverUrl: item.hasCover ? publicCoverSrc(item.slug) : null });
   const action = (href: string, label: string, title: string) => <Button asChild variant="outline" className="min-h-11 lg:min-h-9">
     <Link href={href} prefetch={false}>{label}<span className="sr-only"> {title}</span><ChevronRight aria-hidden="true" /></Link></Button>;
-  return <ul className="grid gap-4 md:grid-cols-2" aria-label={t("purchasedLabel")} data-slot="my-purchases">
+  return <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-label={t("purchasedLabel")} data-slot="my-purchases">
     {courses.map((course) => {
       const state = courseState(course);
       return <li key={`course:${course.slug}`} className="min-w-0"><ListingCard item={card(course, "course")} headingLevel={2}

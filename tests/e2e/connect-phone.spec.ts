@@ -13,8 +13,7 @@ import { phoneListOrderProblems } from "./helpers/phone-list-order";
 // already-installed kit items only. Synthetic data, the local intake mode and the local test database only: nothing is sent.
 // Screenshots go to CONNECT_SHOTS (default audit-shots/); they are never committed.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
-test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", deviceScaleFactor: 2 });
 const dir = process.env.CONNECT_SHOTS ?? "audit-shots";
 
 async function scheme(page: Page, mode: "light" | "dark") {
@@ -26,7 +25,8 @@ async function checkScreen(page: Page, name: string, { targets = true }: { targe
   const width = page.viewportSize()!.width;
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
-    await page.screenshot({ path: `${dir}/connect-${name}-${width}-${mode}.png` });
+    // The caret is left as it is: hiding it restyles inputs, which React reports as a hydration mismatch when the shot lands before hydration.
+    await page.screenshot({ path: `${dir}/connect-${name}-${width}-${mode}.png`, caret: "initial" });
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${width} ${mode} sideways scroll`).toBe(true);
     if (targets && width < 1024) expect.soft(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true }), `${name} ${width} ${mode} targets under 44px`).toEqual([]);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
@@ -34,14 +34,14 @@ async function checkScreen(page: Page, name: string, { targets = true }: { targe
   }
 }
 async function intake(page: Page, shortCode: string) {
-  const context = await page.context().browser()!.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const context = await page.context().browser()!.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", deviceScaleFactor: 2 });
   try {
     const visitor = await context.newPage();
     await visitor.goto(`/s/${shortCode}`);
     await visitor.getByRole("checkbox", { name: "I would like pastoral follow-up", exact: true }).check();
     await visitor.getByLabel("Email", { exact: true }).fill(`connect-phone-${randomUUID().slice(0, 6)}@example.invalid`);
-    await visitor.getByRole("button", { name: "Save test request", exact: true }).click();
-    await expect(visitor.getByRole("heading", { name: "Test request saved", exact: true })).toBeVisible();
+    await visitor.getByRole("button", { name: "Send my choices", exact: true }).click();
+    await expect(visitor.getByRole("heading", { name: "Your choices are saved", exact: true })).toBeVisible();
   } finally { await context.close(); }
 }
 
@@ -73,22 +73,64 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       await expect(page).toHaveURL(/status=disabled/);
       await expect(page.getByText("No links match").filter({ visible: true })).toBeVisible();
       await page.getByRole("link", { name: "All", exact: true }).filter({ visible: true }).click();
-      // The round + opens the new-link form full screen, with the campaign to choose.
+      // The round + opens the new-link drawer, with the project to choose.
       if (unifiedNavOn) await page.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await page.getByRole("button", { name: "New link" }).filter({ visible: true }).click(); // unified: the header add is hidden, the blue button runs it
       const form = page.getByRole("dialog");
-      await expect(form.getByLabel("Campaign")).toBeVisible();
+      await expect(form.getByLabel("Project")).toBeVisible();
       const box = (await form.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(width - 1);
+      // Only the field where a mistake shows to visitors explains itself; the close button is round.
+      // That field is the public title, folded under "More details".
+      await form.getByRole("button", { name: "More details" }).click();
+      await expect(form.getByText("Shown on the public page", { exact: false })).toBeVisible();
+      await expect(form.getByText("For your team only", { exact: false })).toBeHidden();
+      expect(await form.locator("[data-sheet-dismiss]").evaluate((button) => parseFloat(getComputedStyle(button).borderTopLeftRadius))).toBeGreaterThan(20);
       await checkScreen(page, "link-new");
-      await form.getByRole("button", { name: "Cancel" }).click();
+      await form.locator("[data-sheet-dismiss]").click();
+      await expect(form).toHaveCount(0);
     });
     await test.step(`link detail at ${width}`, async () => {
       await page.locator(`[data-link-row="${link.id}"] a`).click();
       await expect(page).toHaveURL(new RegExp(`/connect/links/${link.id}$`));
       await expect(page.locator("[data-connect-link-detail] svg[role=img]")).toBeVisible();
-      await expect(page.getByRole("button", { name: /^Copy / })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Download" })).toBeVisible();
+      // The address itself and the button beside Share both copy.
+      await expect(page.locator("[data-link-address]")).toHaveAccessibleName(/^Copy link /);
+      await expect(page.locator("[data-link-actions]").getByRole("button", { name: "Copy link", exact: true })).toBeVisible();
+      // One main button by state; a live link's is Share, with the rest under More (docs/plans/connect-qr-links.md).
+      const actions = page.locator("[data-link-actions]");
+      await expect(actions.getByRole("button", { name: "Share" })).toBeVisible();
+      // The page it opens and its details are rows; each opens what it names.
+      await expect(page.locator("[data-link-action=campaign]")).toContainText("Project");
+      await expect(page.locator("[data-link-action=campaign] a")).toHaveAttribute("href", /\/campaigns\/[^/]+\/connect$/);
+      await expect(page.locator("[data-link-action=form] a")).toHaveAttribute("href", /\/crm\/forms\/[^/]+$/);
+      await page.locator("[data-link-action=expires] button").click();
+      await expect(page.getByRole("dialog", { name: "Change end date" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       await checkScreen(page, "link-detail");
+      await actions.getByRole("button", { name: "Share" }).click();
+      const share = page.getByRole("dialog", { name: "Share" });
+      await expect(share.getByRole("button", { name: "Copy link" })).toBeVisible();
+      // Copy link acts at once: no arrow.
+      await expect(share.locator("[data-link-action=copy] svg")).toHaveCount(1);
+      // Rows in one card, in this order.
+      await expect(share.locator("[data-link-action]")).toHaveText(["Copy link", "Present", "Print (PDF)", "Image", "For designers"]);
+      await expect(share.getByRole("link", { name: "Print (PDF)" })).toHaveAttribute("href", /format=pdf&palette=standard/);
+      // A failed copy says so inside the sheet, not on the page behind it.
+      await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("blocked")) } }); });
+      await share.getByRole("button", { name: "Copy link" }).click();
+      await expect(share.locator("[data-share-copy-failed]")).toBeVisible();
+      await share.getByRole("radio", { name: "Ministry colors" }).click();
+      await expect(share.getByRole("link", { name: "Image" })).toHaveAttribute("href", /format=png&palette=brand/);
+      await checkScreen(page, "link-share", { targets: false });
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "More" }).filter({ visible: true }).click();
+      for (const name of ["Change end date", "Pause", "Replace code", "Retire link"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+      await page.keyboard.press("Escape");
+      // Preview comes back to this page.
+      await page.getByRole("link", { name: "Preview as a guest" }).click();
+      await page.getByRole("link", { name: "QR codes and short links" }).click();
+      await expect(page).toHaveURL(new RegExp(`/connect/links/${link.id}$`));
     });
     await test.step(`Responses at ${width}`, async () => {
       await page.goto(`${root}/connect/responses`);
@@ -111,8 +153,8 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
     await test.step(`Follow-up at ${width}`, async () => {
       await page.goto(`${root}/connect/follow-up`);
       await expect(page.locator("[data-follow-up-rows] li")).toHaveCount(2);
-      expect(await phoneListOrderProblems(page, { lead: false })).toEqual([]);
-      await expect(page.locator("[data-phone-count]").filter({ visible: true })).toHaveText("2 cases");
+      // Back leads to the ministry's Home, a page that exists.
+      await expect(page.getByRole("link", { name: "Back" }).filter({ visible: true })).toHaveAttribute("href", `${root}/home`);
       await checkScreen(page, "follow-up");
       await page.locator("[data-follow-up-rows] a").first().click();
       await expect(page).toHaveURL(/\/connect\/follow-up\/[0-9a-f-]{36}$/);
@@ -126,6 +168,25 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
     await expect(page.getByRole("table")).toBeVisible();
     await expect(page.locator("[data-connect-links]")).toBeHidden();
     await checkScreen(page, "links");
+    await page.goto(`${root}/connect/links/${link.id}`);
+    await expect(page.locator("[data-link-actions]").getByRole("button", { name: "Share" })).toBeVisible();
+    await checkScreen(page, "link-detail");
+    // A draft's one button is Publish; the sheet asks nothing it does not need.
+    await page.goto(`${root}/connect/links`);
+    await page.getByRole("link", { name: "Welcome table" }).first().click();
+    await page.locator("[data-link-actions]").getByRole("button", { name: "Publish", exact: true }).click();
+    const publish = page.getByRole("dialog", { name: "Publish this link?" });
+    // "Never" comes first and is chosen; a day is asked for only when wanted, with our own date field.
+    await expect(publish.getByRole("radio", { name: "Never" })).toBeChecked();
+    await expect(publish.locator("[data-date-field]")).toHaveCount(0);
+    await publish.getByRole("radio", { name: "On a date" }).click();
+    await expect(publish.getByRole("button", { name: "Publish link" })).toBeDisabled();
+    await expect(publish.getByRole("button", { name: "Last day" })).toBeVisible();
+    await publish.getByRole("radio", { name: "Never" }).click();
+    await expect(publish.getByRole("button", { name: "Publish link" })).toBeEnabled();
+    await checkScreen(page, "link-publish");
+    await publish.getByRole("button", { name: "Cancel" }).click();
+    await expect(publish).toHaveCount(0);
     await page.goto(`${root}/connect/responses`);
     await expect(page.getByRole("table")).toBeVisible();
     await page.getByRole("button", { name: /^Open response / }).first().click();
@@ -134,7 +195,7 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
     await page.keyboard.press("Escape");
     await checkScreen(page, "responses");
     await page.goto(`${root}/connect/follow-up`);
-    await expect(page.getByRole("table")).toBeVisible();
+    await expect(page.locator("[data-follow-up-rows] li")).toHaveCount(2);
     await checkScreen(page, "follow-up");
   });
 

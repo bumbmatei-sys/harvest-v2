@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkCrmFormsBoundary, inspectCrmFormsBoundary } from "../../scripts/source-guards";
 import { syntheticCrmFormsKey } from "../../src/server/crm-form-mode";
-import { GET } from "../../src/app/f/[slug]/route";
-import { POST } from "../../src/app/f/[slug]/submit/route";
+import { GET } from "../../src/app/api/f/[slug]/route";
+import { POST } from "../../src/app/api/f/[slug]/submit/route";
 
 vi.mock("server-only", () => ({}));
 const getDb = vi.hoisted(() => vi.fn());
@@ -21,7 +21,7 @@ describe("Hosted CRM form boundary", () => {
   it("guards the literal hard-off constant, both public routes and owner transitions", () => {
     expect(checkCrmFormsBoundary()).toEqual([]);
     expect(inspectCrmFormsBoundary("src/server/crm-form-mode.ts", "export const CRM_FORMS_PRODUCTION_ENABLED = true;")).toHaveLength(1);
-    expect(inspectCrmFormsBoundary("src/app/f/[slug]/route.ts", "export function GET() {}")).toHaveLength(1);
+    expect(inspectCrmFormsBoundary("src/app/api/f/[slug]/route.ts", "export function GET() {}")).toHaveLength(1);
     expect(inspectCrmFormsBoundary("src/server/crm-form-publication.ts", "await lockCrmForm(tx, tenantId, id);")).toHaveLength(1);
   });
 

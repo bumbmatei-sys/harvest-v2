@@ -10,9 +10,11 @@ import {
 import { audit } from "./audit";
 import { likePattern } from "./crm-filters";
 import { AccessError, can } from "./permissions";
+import { ministryTimeZone } from "./ministry-time-zone";
 import { withTenant } from "./tenancy";
 import { emitCrmEvent } from "./crm-events";
 import { z } from "zod";
+import { foldedLike } from "./search-fold";
 
 const missingDeal = () => new AccessError(404, message("Errors.thisDealIsNotAvailable"));
 const missingPipeline = () => new AccessError(404, message("Errors.thisPipelineIsNotAvailable"));
@@ -260,7 +262,7 @@ export function listDeals(db: Database, userId: string, workspace: string, pipel
     const pipelines = await loadPipelines(tx, tenantId, false);
     const current = pickPipeline(pipelines, pipeline ? uuidInput.parse(pipeline) : null);
     const members = await loadMembers(tx, tenantId);
-    const today = crmToday();
+    const today = crmToday(await ministryTimeZone(tx, tenantId));
     if (!current) return { pipelines, pipeline: null, deals: [], total: 0, page: 1, stageTotals: {} as Record<string, { count: number; amount: number }>, staleCount: 0, openTotal: 0, weightedTotal: 0, today, members, empty: true };
     const stageIds = current.stages.map((stage) => stage.id);
     if (query.stage && !stageIds.includes(query.stage)) throw missingStage();
@@ -269,8 +271,8 @@ export function listDeals(db: Database, userId: string, workspace: string, pipel
     const base = and(eq(opportunities.tenantId, tenantId), eq(opportunities.pipelineId, current.id), isNull(opportunities.archivedAt), stageIds.length ? inArray(opportunities.stageId, stageIds) : sql`false`);
     const filters: (SQL | undefined)[] = [
       query.q ? or(ilike(opportunities.name, pattern),
-        exists(tx.select({ one: sql`1` }).from(companies).where(and(eq(companies.tenantId, tenantId), sql`${companies.id} = opportunities.company_id`, ilike(companies.name, pattern)))),
-        exists(tx.select({ one: sql`1` }).from(contacts).where(and(eq(contacts.tenantId, tenantId), sql`${contacts.id} = opportunities.contact_id`, isNull(contacts.erasedAt), ilike(contacts.name, pattern))))) : undefined,
+        exists(tx.select({ one: sql`1` }).from(companies).where(and(eq(companies.tenantId, tenantId), sql`${companies.id} = opportunities.company_id`, foldedLike(companies.name, pattern)))),
+        exists(tx.select({ one: sql`1` }).from(contacts).where(and(eq(contacts.tenantId, tenantId), sql`${contacts.id} = opportunities.contact_id`, isNull(contacts.erasedAt), foldedLike(contacts.name, pattern))))) : undefined,
       query.stage ? eq(opportunities.stageId, query.stage) : undefined,
       query.owner === "none" ? isNull(opportunities.ownerUserId) : query.owner ? eq(opportunities.ownerUserId, query.owner) : undefined,
       query.stale ? and(openStages.length ? inArray(opportunities.stageId, openStages) : sql`false`, sql`${opportunities.expectedCloseDate} < ${today}::date`) : undefined,
@@ -337,6 +339,18 @@ async function nextPosition(tx: Transaction, tenantId: string, stageId: string) 
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`crm_stage_column:${tenantId}:${stageId}`}))`);
   const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${opportunities.position}), 0)::float8` }).from(opportunities).where(and(eq(opportunities.tenantId, tenantId), eq(opportunities.stageId, stageId)));
   return max + 1;
+}
+
+/** Deals whose name matches, across every pipeline that is not archived: the global search. Read only (no default pipeline is made). */
+export function searchDealsByName(db: Database, userId: string, workspace: string, search: string, limit: number) {
+  const q = z.string().trim().min(1).max(100).parse(search);
+  return withTenant(db, userId, uuidInput.parse(workspace), "opportunities:read", async (tx, tenantId) => {
+    const stageIds = (await loadPipelines(tx, tenantId, false)).flatMap((pipeline) => pipeline.stages.map((stage) => stage.id));
+    if (!stageIds.length) return { rows: [] };
+    return { rows: await tx.select({ id: opportunities.id, name: opportunities.name }).from(opportunities)
+      .where(and(eq(opportunities.tenantId, tenantId), isNull(opportunities.archivedAt), inArray(opportunities.stageId, stageIds), ilike(opportunities.name, likePattern(q))))
+      .orderBy(desc(opportunities.updatedAt), desc(opportunities.id)).limit(limit) };
+  });
 }
 
 export function createDeal(db: Database, userId: string, workspace: string, data: DealInput) {
@@ -489,7 +503,7 @@ export function getDeal(db: Database, userId: string, workspace: string, deal: s
       const actor = actors.find((item) => item.id === log.actorId);
       return { id: log.id, action: log.action, createdAt: log.createdAt, actor: { id: log.actorId, name: actor?.name || null, isMember: !!actor }, fields: log.metadata.fields ? log.metadata.fields.split(",").filter(Boolean) : [], fromStage: stageName(log.metadata.fromStageId), toStage: stageName(log.metadata.toStageId) };
     });
-    return { deal: named, pipeline: { ...pipeline, stages }, members: await loadMembers(tx, tenantId), activity, today: crmToday() };
+    return { deal: named, pipeline: { ...pipeline, stages }, members: await loadMembers(tx, tenantId), activity, today: crmToday(await ministryTimeZone(tx, tenantId)) };
   });
 }
 
@@ -501,6 +515,6 @@ export function listRelatedDeals(db: Database, userId: string, workspace: string
       .from(opportunities).innerJoin(crmPipelineStages, and(eq(crmPipelineStages.tenantId, opportunities.tenantId), eq(crmPipelineStages.id, opportunities.stageId)))
       .where(and(eq(opportunities.tenantId, tenantId), isNull(opportunities.archivedAt), objectType === "company" ? eq(opportunities.companyId, id) : eq(opportunities.contactId, id)))
       .orderBy(desc(opportunities.updatedAt), asc(opportunities.id)).limit(50);
-    return { deals: rows, today: crmToday(), members: await loadMembers(tx, tenantId) };
+    return { deals: rows, today: crmToday(await ministryTimeZone(tx, tenantId)), members: await loadMembers(tx, tenantId) };
   });
 }

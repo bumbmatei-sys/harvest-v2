@@ -4,17 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowUp, Check, ChevronRight, ChevronsUpDown, LogOut, Plus, Settings, UserRound } from "lucide-react";
+import { ArrowUp, Check, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, Plus, Settings, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useClosingMinistries } from "@/components/ministry-closing/closing-ministries";
 import { MinistrySearchDialog } from "@/components/ministry-switcher";
+import { MinistryMark } from "@/components/phone-nav/phone-header";
 import { usePlanUsage } from "@/components/plan/use-plan-usage";
 import { useSettings } from "@/components/settings/settings-context";
 import { ownsMinistry, personalHomePath } from "@/lib/ministry-landing";
-import { ministryHref, ministryInitials, shouldShowMinistrySearch, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
+import { ministryHref, shouldShowMinistrySearch, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
 import { cn } from "@/lib/utils";
+import { firstCharacter } from "@/lib/initials";
 
 const row = "min-h-11 w-full gap-3 rounded-[11px] px-3 py-2.5 text-sm focus:bg-accent data-[highlighted]:bg-accent";
 const block = "p-1.5 [&+&]:border-t";
@@ -26,7 +29,7 @@ const iconSize = "size-5 shrink-0";
 /** Up to two initials from a display name (or the first letter of an email). */
 function initials(name: string) {
   const words = (/\s/u.test(name.trim()) ? name : name.split("@")[0]).split(/\s+/u).filter(Boolean);
-  return words.length > 1 ? `${[...words[0]][0]}${[...words[words.length - 1]][0]}` : [...(words[0] ?? name)][0] ?? "";
+  return words.length > 1 ? `${firstCharacter(words[0])}${firstCharacter(words[words.length - 1])}` : firstCharacter(words[0] ?? name);
 }
 
 /** The plan row: plan name, contacts used of the limit and a thin track; opens Plan and usage. Owners only (the plan read is owner only). */
@@ -36,7 +39,7 @@ function PlanRow({ tenantId, onOpen }: { tenantId: string; onOpen: () => void })
   const ready = state.status === "ready" ? state.usage : null;
   const contacts = ready?.meters.contacts, limit = contacts && contacts.limit !== "unlimited" ? (contacts.limit as number) : null;
   const percent = contacts && limit ? Math.min(100, Math.round((contacts.used / limit) * 100)) : 0;
-  return <DropdownMenuItem className={cn(row, "flex-col items-stretch gap-0")} onSelect={onOpen} data-plan-usage="">
+  return <DropdownMenuItem className={cn(row, "flex-col items-stretch gap-0")} onSelect={onOpen} aria-label={state.status === "loading" ? t("planLoading") : undefined} data-plan-usage="">
     {state.status === "loading" && <Skeleton className="h-4 w-40" />}
     {state.status === "error" && <span className="truncate text-muted-foreground">{plans("menu.unavailable")}</span>}
     {ready && contacts && <>
@@ -49,17 +52,18 @@ function PlanRow({ tenantId, onOpen }: { tenantId: string; onOpen: () => void })
 
 /**
  * The profile-picture menu (founder mockup, 18 Dec 2026), one component for the phone header avatar and the desktop sidebar: identity (name, "Harvest account"),
- * Switch ministry (the person's ministries with a logo tile, role and member count, a check on the current one, then Personal app), in a ministry the plan row and a
+ * Switch ministry (the person's ministries with the ministry's picture, role and member count, a check on the current one, then Personal app), in a ministry the plan row and a
  * disabled Upgrade, Settings and Sign out. On a phone a shade covers the page under the header; Escape and a tap outside close it.
  */
-export function AccountMenu({ email, name, ministries, selected, busy, container, onSignOut, onNavigate, side = "top", phone = false }: {
+export function AccountMenu({ email, name, ministries, selected, busy, container, onSignOut, onNavigate, side = "top", phone = false, face }: {
   email: string; name: string; ministries: readonly SwitcherMinistry[]; selected?: string; busy: boolean; container?: HTMLElement | null;
-  onSignOut: () => void; /** Runs before a navigation or Settings opens (closes the mobile sidebar). */ onNavigate?: () => void; side?: "top" | "bottom"; /** The phone header's avatar: round tile, shade under the header. */ phone?: boolean;
+  onSignOut: () => void; /** Runs before a navigation or Settings opens (closes the mobile sidebar). */ onNavigate?: () => void; side?: "top" | "bottom"; /** The phone header's avatar: round tile, shade under the header. */ phone?: boolean; /** Drawn in place of the plain initials (the phone headers' coloured avatar). */ face?: React.ReactNode;
 }) {
   const t = useTranslations("ComponentsAppShell"), menu = useTranslations("AccountMenu"), plans = useTranslations("Plans");
   const settings = useSettings();
   const [open, setOpen] = useState(false), [searchOpen, setSearchOpen] = useState(false), [shadeTop, setShadeTop] = useState(56);
   const triggerRef = useRef<HTMLButtonElement>(null), pending = useRef(false);
+  const closing = useClosingMinistries();
   const current = ministries.find((item) => item.tenantId === selected);
   const owner = current?.role === "owner", inMinistry = current !== undefined;
   const searchable = shouldShowMinistrySearch(ministries.length), listed = searchable ? (current ? [current] : []) : ministries;
@@ -77,7 +81,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className={cn("shrink-0 p-0", phone && "hover:bg-transparent aria-expanded:bg-transparent")}>
-          <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs [[data-unified-phone]_[data-phone-account]_&]:size-[34px] [[data-unified-phone]_[data-phone-account]_&]:border-0 [[data-unified-phone]_[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-unified-phone]_[data-phone-account]_&]:text-[15px] [[data-unified-phone]_[data-phone-account]_&]:font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>
+          {face ?? <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs [[data-unified-phone]_[data-phone-account]_&]:size-[34px] [[data-unified-phone]_[data-phone-account]_&]:border-0 [[data-unified-phone]_[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-unified-phone]_[data-phone-account]_&]:text-[15px] [[data-unified-phone]_[data-phone-account]_&]:font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent sheetTitle={name} sheetSubtitle={menu("harvestAccount")} container={container ?? undefined} side={side} align="start" sideOffset={phone ? 4 : 8} collisionPadding={12} data-account-menu=""
@@ -93,14 +97,20 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
             const active = item.tenantId === selected;
             return <DropdownMenuItem key={item.tenantId} asChild className={cn(row, active && chosen)}>
               <Link href={ministryHref(item.tenantId)} aria-current={active ? "true" : undefined} onClick={leave}>
-                <span aria-hidden="true" className={cn(tile, active && "bg-popover text-foreground")}>{ministryInitials(item.name)}</span>
+                <MinistryMark logoUrl={item.logoUrl} />
                 <span className="min-w-0 flex-1"><b data-workspace-name className="block truncate font-semibold tracking-tight">{item.name}</b><small className={cn("mt-[3px] block truncate text-xs", active ? "text-accent-foreground" : "text-muted-foreground")}>{roleDetail(item)}</small></span>
                 {active && <Check aria-hidden="true" className={cn(iconSize, "text-accent-foreground")} />}
               </Link>
             </DropdownMenuItem>;
           })}
           {searchable && <DropdownMenuItem className={row} onSelect={() => { pending.current = true; setSearchOpen(true); }}><ChevronsUpDown aria-hidden="true" className={iconSize} />{t("switchMinistry")}</DropdownMenuItem>}
-          {ministries.length === 0 && <DropdownMenuItem disabled className={row}>{t("noMinistries")}</DropdownMenuItem>}
+          {closing.map((item) => <DropdownMenuItem key={item.tenantId} asChild className={row}>
+            <Link href={item.href} onClick={leave} data-closing-row="">
+              <MinistryMark />
+              <span className="min-w-0 flex-1"><b data-workspace-name className="block truncate font-semibold tracking-tight">{item.name}</b><small className="mt-[3px] block truncate text-xs text-muted-foreground">{item.detail}</small></span>
+            </Link>
+          </DropdownMenuItem>)}
+          {ministries.length === 0 && closing.length === 0 && <DropdownMenuItem disabled className={row}>{t("noMinistries")}</DropdownMenuItem>}
           <DropdownMenuItem asChild className={cn(row, !inMinistry && ministries.length > 0 && chosen)}>
             <Link href={personalHomePath} onClick={leave}>
               <span aria-hidden="true" className={cn(tile, !inMinistry && ministries.length > 0 && "bg-popover text-foreground")}><UserRound className={iconSize} /></span>
@@ -112,11 +122,11 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
         </DropdownMenuGroup>
         {inMinistry && owner && selected && <DropdownMenuGroup className={block}>
           <PlanRow tenantId={selected} onOpen={() => { leave(); settings?.open("plan", triggerRef.current); }} />
-          <DropdownMenuItem disabled className={row} data-plan-upgrade=""><ArrowUp aria-hidden="true" className={iconSize} /><span className="flex-1">{plans("upgrade")}</span>
-            <span className="rounded-2xl bg-background px-[9px] py-1 text-xs text-muted-foreground">{plans("comingSoon")}</span></DropdownMenuItem>
+          <DropdownMenuItem className={row} data-plan-upgrade="" onSelect={() => { leave(); settings?.open("plan", triggerRef.current); }}><ArrowUp aria-hidden="true" className={iconSize} /><span className="flex-1">{plans("upgrade")}</span></DropdownMenuItem>
         </DropdownMenuGroup>}
         <DropdownMenuGroup className={block}>
           <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" className={iconSize} /><span className="flex-1">{t("settings")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>
+          <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open("help", triggerRef.current); }}><CircleHelp aria-hidden="true" className={iconSize} /><span className="flex-1">{t("phoneHelp")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuGroup className={block}>
           <DropdownMenuItem className={row} disabled={busy} onSelect={onSignOut}><LogOut aria-hidden="true" className={iconSize} />{t("signOut")}</DropdownMenuItem>

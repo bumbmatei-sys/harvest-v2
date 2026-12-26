@@ -1,12 +1,18 @@
+import { addPersonalPin } from "../../src/server/personal-pins";
 import { listNotes, writeNote } from "../../src/server/personal-notes";
-import { randomUUID } from "node:crypto";
+import { writePrayer } from "../../src/server/personal-prayers";
+import { writeReminder } from "../../src/server/personal-reminders";
+import { randomBytes, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import { seedYourData, ydPeople, ydStorage } from "../helpers/your-data-seed";
+import { sealPrayerEnvelope } from "../../src/server/contact-envelope";
 import { exportMyData, EXPORT_LINK_SECONDS } from "../../src/server/your-data";
 import { withUser } from "../../src/server/tenancy";
+import sharp from "sharp";
+import { removeAccountPhoto, setAccountPhoto } from "../../src/server/account-photo";
 
 // "Your data" (27 Nov), part 1: the export holds the caller's own rows.
 // The fixture runs migrations as a non-superuser owner, so the definer's owner policies (FORCE RLS) are exercised for real.
@@ -78,8 +84,25 @@ beforeAll(async () => {
 afterAll(async () => { await f?.close(); vi.unstubAllEnvs(); });
 
 it("exports every section of the caller's own data", async () => {
-  await f.admin.query("insert into user_profiles (user_id, bio, time_zone) values ($1, 'My private bio', 'Europe/Paris')", [me]);
+  await f.admin.query(`insert into user_profiles (user_id, bio, time_zone, country, personal_favorites, personal_collapsed_groups)
+    values ($1, 'My private bio', 'Europe/Paris', 'Germany', '{bible}', '{}')`, [me]);
+  // What the person wrote in a live stream, and what somebody else wrote there.
+  const [{ id: stream }] = (await f.admin.query(`insert into community_live_events (tenant_id, community_id, title, provider_video_id, scheduled_start)
+    values ($1, $2, 'Synthetic stream', 'Synthetic01', now()) returning id`, [seed.tenant, seed.community])).rows;
+  for (const [rev, author, body] of [[1, me, "My synthetic live comment"], [2, peer, "Peer synthetic live comment"]] as const) {
+    await f.admin.query(`insert into community_live_comments (tenant_id, community_id, event_id, author_id, client_id, body, body_hash, state, was_visible, seq, rev)
+      values ($1, $2, $3, $4, gen_random_uuid(), $5, $6, 'visible', true, $7, $7)`, [seed.tenant, seed.community, stream, author, body, "a".repeat(64), rev]);
+  }
+  vi.stubEnv("LIVE_PRAYER_KEK_V1", randomBytes(32).toString("hex"));
+  for (const [author, body] of [[me, "My synthetic live prayer"], [peer, "Peer synthetic live prayer"]] as const) {
+    const id = randomUUID();
+    await f.admin.query(`insert into community_live_prayers (id, tenant_id, community_id, event_id, author_id, envelope, identity, wall_opt_in, expires_at)
+      values ($1, $2, $3, $4, $5, $6, 'anonymous', false, now() + interval '30 days')`, [id, seed.tenant, seed.community, stream, author, JSON.stringify(await sealPrayerEnvelope(body, stream, id))]);
+  }
+  const pinnedReminder = await writeReminder(f.db, me, { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24", dueTime: "09:30", location: "Synthetic hall" });
+  await addPersonalPin(f.db, me, { itemType: "reminder", itemId: pinnedReminder.id });
   const folder = await writeNote(f.db, me, { action: "folder", name: "Synthetic journal" });
+  await writePrayer(f.db, me, { action: "create", title: "Synthetic prayer" });
   const draft = await writeNote(f.db, me, { action: "note", folderId: folder.id, body: "Synthetic draft" });
   const save = { action: "save", id: draft.id, version: 1, title: "Synthetic title", pinned: true };
   await expect(writeNote(f.db, peer, save)).rejects.toMatchObject({ status: 409 });
@@ -90,6 +113,10 @@ it("exports every section of the caller's own data", async () => {
   await expect(listNotes(f.db, peer, new URLSearchParams("q=Synthetic+draft"))).resolves.toMatchObject({ notes: [] });
   const data = await exportMyData(f.db, ydStorage, me, new Date("2026-11-27T10:00:00Z"));
   expect(data).toMatchObject({ format: "harvest-your-data", version: 1, account: { id: me, email: `${me}@example.invalid`, name: `Name ${me}`, bio: "My private bio", timeZone: "Europe/Paris" } });
+  expect(data).toMatchObject({ account: { country: "Germany", homeFavorites: ["bible"], homeCollapsedGroups: [] } });
+  expect(rows(data, "liveComments")).toEqual([expect.objectContaining({ community: "Your data club", text: "My synthetic live comment", state: "visible" })]);
+  expect(rows(data, "livePrayers")).toEqual([expect.objectContaining({ community: "Your data club", identity: "anonymous", text: "My synthetic live prayer" })]);
+  expect(rows(data, "livePrayers")[0]).not.toHaveProperty("envelope");
   expect(rows(data, "ministries")).toEqual([expect.objectContaining({ ministry: "Grace Example Ministry", role: "viewer" })]);
   expect(rows(data, "communities")).toEqual([expect.objectContaining({ community: "Your data club", status: "active", role: "member" })]);
   expect(rows(data, "posts").map((row) => row.title)).toEqual(["My synthetic post"]);
@@ -102,7 +129,10 @@ it("exports every section of the caller's own data", async () => {
   expect(rows(data, "courseProgress")).toEqual([expect.objectContaining({ course: "Synthetic course", lesson: "Lesson one" })]);
   expect(rows(data, "courseNotes")).toEqual([expect.objectContaining({ lesson: "Lesson one", note: "My private synthetic note" })]);
   expect(rows(data, "personalNotes")).toMatchObject([{ body: "Synthetic draft" }]);
+  expect(rows(data, "personalPins")).toEqual([{ id: expect.any(String), item_type: "reminder", item_id: pinnedReminder.id, created_at: expect.any(String) }]);
+  expect(rows(data, "personalReminders")).toMatchObject([{ title: "Synthetic reminder", due_on: "2026-12-24", due_time: "09:30", location: "Synthetic hall" }]);
   expect(rows(data, "noteFolders")).toMatchObject([{ name: "Synthetic journal" }]);
+  expect(rows(data, "personalPrayers")).toMatchObject([{ title: "Synthetic prayer" }]);
   await writeNote(f.db, me, { action: "deleteFolder", id: folder.id });
   await expect(writeNote(f.db, me, { action: "delete", id: draft.id, version: 3 })).resolves.toEqual({ id: draft.id });
   const attendance = rows(data, "events");
@@ -197,4 +227,14 @@ it("blanks every app.* flag any owner-role policy reads (compared with pg_polici
   expect(flags.filter((flag) => flag !== "app.user_id" && !fn.prosrc.includes(`'${flag}'`)).sort()).toEqual([]);
   for (const blog of ["app.blog_public_file", "app.blog_public_handle", "app.blog_public_tenant", "app.blog_publish"]) expect(fn.prosrc).toContain(`'${blog}'`);
   expect(fn.prosrc).not.toContain("pg_settings");
+});
+
+it("includes the personal photo as the stored WebP (base64), and null without one", async () => {
+  expect((await exportMyData(f.db, ydStorage, me)).photo).toBeNull();
+  await setAccountPhoto(f.db, me, await sharp({ create: { width: 64, height: 64, channels: 3, background: "#aa5533" } }).webp().toBuffer());
+  const { photo } = await exportMyData(f.db, ydStorage, me);
+  expect(photo?.mime).toBe("image/webp");
+  expect((await sharp(Buffer.from(photo!.base64, "base64")).metadata()).format).toBe("webp");
+  expect((await exportMyData(f.db, ydStorage, peer)).photo).toBeNull();
+  await removeAccountPhoto(f.db, me);
 });

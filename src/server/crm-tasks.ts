@@ -1,16 +1,21 @@
 import { randomUUID } from "node:crypto";
+import { once } from "./once";
 import { checkCapacity } from "./plans";
 import { message } from "../i18n/messages";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, companies, contacts, crmNotes, crmNotificationPreferences, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
+import { campaignArchiveLock } from "../lib/campaign-wizard";
+import { auditLogs, campaigns, companies, contacts, crmNotes, crmNotificationPreferences, notificationMutes, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
-  BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskMove, taskPatch,
-  zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskBoardQuery, type TaskCalendarQuery, type TaskInput, type TaskMove, type TaskPatch, type TaskQuery, type TaskRepeat, type TaskStatus,
+  BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskInputIn, taskMove, taskPatch, taskPatchIn,
+  zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskBoardQuery, type TaskCalendarQuery, type TaskInput, type TaskMove, type TaskPatch, type TaskQuery, type TaskRepeat, type TaskStatus, taskUndoCompletion, type TaskUndoCompletion,
 } from "../lib/crm-tasks";
+import { ministryTimeZone } from "./ministry-time-zone";
+import { zonedStartOfDay } from "../lib/time-zone";
 import { likePattern } from "./crm-filters";
 import { emitCrmEvent } from "./crm-events";
+import { lockBoards } from "./board-lock";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 import { fundraisingEnabled } from "./fundraising";
@@ -84,12 +89,23 @@ async function checkMember(tx: Transaction, tenantId: string, userId: string | n
   const [row] = await tx.select({ id: workspaceMembers.userId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, userId)));
   if (!row) throw notMember();
 }
+/**
+ * An archived project (campaign) is read only: its tasks cannot be added, moved, edited or finished. The shared lock makes an archive wait for this
+ * write; it is an advisory lock because row security lets only owners and admins lock the campaign row itself.
+ */
+async function checkLiveCampaign(tx: Transaction, tenantId: string, campaignId: string | null) {
+  if (!campaignId) return;
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${campaignArchiveLock(campaignId)}, 0))`);
+  const [row] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
+  if (row?.archivedAt) throw new AccessError(409, message("Errors.thisProjectIsArchived"));
+}
 /** A task can join an active project only; the share lock keeps the project from being archived until this transaction ends. */
 async function checkProject(tx: Transaction, tenantId: string, projectId: string | null | undefined) {
   if (!projectId) return null;
   const [row] = await tx.select({ archivedAt: taskProjects.archivedAt, campaignId: taskProjects.campaignId }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, projectId))).for("share");
   if (!row) throw missingProject();
   if (row.archivedAt) throw archivedProject();
+  await checkLiveCampaign(tx, tenantId, row.campaignId);
   return row.campaignId;
 }
 /** The next free board position at the end of a project's column (0 for a task without a project). */
@@ -103,9 +119,10 @@ async function audit(tx: Transaction, tenantId: string, actorId: string, action:
   await tx.insert(auditLogs).values({ tenantId, actorId, action, targetId, metadata });
 }
 /** Only the assignee is ever notified, and never about their own action. */
-async function notifyAssignee(tx: Transaction, tenantId: string, actorId: string, taskId: string, assignee: string | null) {
-  if (!assignee || assignee === actorId) return;
-  await tx.insert(crmNotifications).values({ tenantId, recipientUserId: assignee, actorUserId: actorId, kind: "task_assigned", taskId });
+async function notifyAssignee(tx: Transaction, tenantId: string, actorId: string, taskId: string, assignee: string | null, automatic = false) {
+  if (!assignee || (!automatic && assignee === actorId)) return;
+  // A task an automatic step made was assigned by nobody, so its notice names nobody.
+  await tx.insert(crmNotifications).values({ tenantId, recipientUserId: assignee, actorUserId: automatic ? null : actorId, kind: "task_assigned", taskId });
 }
 
 type TaskRow = typeof crmTasks.$inferSelect;
@@ -124,15 +141,19 @@ function taskPayload(task: TaskRow, actorId: string, subtasks?: SubtaskCounts) {
   };
 }
 
-export function createTask(db: Database, userId: string, workspace: string, data: TaskInput) {
+export function createTask(db: Database, userId: string, workspace: string, data: TaskInput, key?: unknown) {
   const parsed = taskInput.safeParse(data);
   if (!parsed.success) throw invalidTask();
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", (tx, tenantId, _role, access) =>
-    createTaskInTenant(tx, userId, tenantId, parsed.data, access));
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
+    // A wall-clock due time is in the ministry's own zone; a time that does not exist there is refused.
+    const input = taskInputIn(await ministryTimeZone(tx, tenantId)).safeParse(data);
+    if (!input.success) throw invalidTask();
+    return once(tx, { tenantId, userId, kind: "crm.task", key, input: parsed.data }, () => createTaskInTenant(tx, userId, tenantId, input.data, access));
+  });
 }
 
 /** Called with an authorized tenant transaction and tasks:write permission. `access` is the caller's role token (CRM read decides links). */
-export async function createTaskInTenant(tx: Transaction, userId: string, tenantId: string, input: ReturnType<typeof taskInput.parse>, access?: string) {
+export async function createTaskInTenant(tx: Transaction, userId: string, tenantId: string, input: ReturnType<typeof taskInput.parse>, access?: string, options: { automatic?: boolean } = {}) {
   const relations = { contactId: input.contactId ?? null, companyId: input.companyId ?? null, opportunityId: input.opportunityId ?? null };
   const repeat = input.repeat ?? "none", status = input.status ?? "open", projectId = input.projectId ?? null;
   if (repeat !== "none" && !input.dueAt) throw invalidTask();
@@ -151,7 +172,7 @@ export async function createTaskInTenant(tx: Transaction, userId: string, tenant
   const titles = input.subtasks ?? [];
   if (titles.length) await tx.insert(crmTaskSubtasks).values(titles.map((title, position) => ({ tenantId, taskId: id, title, position })));
   await audit(tx, tenantId, userId, "task.create", task.id, { ...relationMetadata(relations), ...(projectId ? { projectId } : {}) });
-  await notifyAssignee(tx, tenantId, userId, task.id, task.assigneeUserId);
+  await notifyAssignee(tx, tenantId, userId, task.id, task.assigneeUserId, options.automatic);
   await emitCrmEvent(tx, tenantId, "crm.task.created", `crm:task:${task.id}:created`, taskPayload(task, userId, titles.length ? { total: titles.length, done: 0 } : undefined));
   return { id: task.id, version: task.version };
 }
@@ -177,7 +198,7 @@ async function rollForward(tx: Transaction, userId: string, tenantId: string, do
   await checkCapacity(tx, tenantId, "tasks", 1);
   const id = randomUUID();
   const [next] = await tx.insert(crmTasks).values({
-    id, tenantId, title: done.title, body: done.body, priority: done.priority, dueAt: nextDueAt(done.dueAt, repeat), assigneeUserId,
+    id, tenantId, title: done.title, body: done.body, priority: done.priority, dueAt: nextDueAt(done.dueAt, repeat, new Date(), await ministryTimeZone(tx, tenantId)), assigneeUserId,
     contactId: done.contactId, companyId: done.companyId, opportunityId, createdBy: userId,
     status: "open", projectId: done.projectId, boardPosition: await endOfColumn(tx, tenantId, done.projectId, "open"), repeat, seriesId: done.seriesId,
   }).returning().catch(guarded);
@@ -230,6 +251,7 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
   input: Change, archived: boolean | undefined, subtasks: SubtaskInput | undefined, position?: number) {
   const [current] = await tx.select().from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
   if (!current) throw missingTask();
+  await checkLiveCampaign(tx, tenantId, current.campaignId);
   if (current.version !== version) throw stale();
   const same = (key: keyof Change) => key === "dueAt" ? (input.dueAt?.getTime() ?? null) === (current.dueAt?.getTime() ?? null) : input[key] === current[key as keyof TaskRow];
   const keys = ["title", "body", "priority", "dueAt", "assigneeUserId", "status", "contactId", "companyId", "opportunityId", "projectId", "repeat"] as const;
@@ -249,6 +271,8 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
   if (current.campaignId && targetCampaign !== current.campaignId) throw invalidTask();
   if (targetCampaign && (!can(access, "campaigns:write") || relationKeys.some(key => input[key])
     || current.contactId || current.companyId || current.opportunityId)) throw invalidTask();
+  // Bringing a task back takes room like making one.
+  if (archive === "restore" && !current.isMilestone) await checkCapacity(tx, tenantId, "tasks", 1);
   if (archive === "archive" && current.isMilestone) {
     await tx.update(crmTasks).set({ milestoneId: null }).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.milestoneId, id)));
   }
@@ -306,9 +330,40 @@ export function updateTask(db: Database, userId: string, workspace: string, task
   const id = uuidInput.parse(task);
   const parsed = taskPatch.safeParse(data);
   if (!parsed.success) throw invalidTask();
-  const { version, archived, subtasks, ...input } = parsed.data;
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", (tx, tenantId, _role, access) =>
-    applyTaskChange(tx, userId, tenantId, access, id, version, input, archived, subtasks));
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
+    const zoned = taskPatchIn(await ministryTimeZone(tx, tenantId)).safeParse(data);
+    if (!zoned.success) throw invalidTask();
+    const { version, archived, subtasks, ...input } = zoned.data;
+    return applyTaskChange(tx, userId, tenantId, access, id, version, input, archived, subtasks);
+  });
+}
+
+/**
+ * Undo of a completion, in one transaction: the next occurrence a repeating task made is deleted (archived) and the task goes back to the status
+ * it had. The series allows one open task, so the order is that; a refusal of either change rolls both back. A next occurrence that someone has
+ * changed, completed or deleted since is left alone and the Undo is refused.
+ */
+export function undoCompletion(db: Database, userId: string, workspace: string, task: string, data: TaskUndoCompletion) {
+  const id = uuidInput.parse(task);
+  const parsed = taskUndoCompletion.safeParse(data);
+  if (!parsed.success) throw invalidTask();
+  const { status, version, nextTaskId } = parsed.data;
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
+    const [done] = await tx.select({ status: crmTasks.status, version: crmTasks.version, seriesId: crmTasks.seriesId }).from(crmTasks)
+      .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+    if (!done) throw missingTask();
+    if (done.version !== version || done.status !== "done") throw stale();
+    if (nextTaskId) {
+      const [next] = await tx.select({ status: crmTasks.status, version: crmTasks.version, seriesId: crmTasks.seriesId, archivedAt: crmTasks.archivedAt }).from(crmTasks)
+        .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, nextTaskId))).for("update");
+      // Version 1 and open: nobody has touched the occurrence since the completion made it.
+      if (nextTaskId === id || !next || !done.seriesId || next.seriesId !== done.seriesId || next.version !== 1 || next.status !== "open" || next.archivedAt) {
+        throw new AccessError(409, message("Errors.theNextTaskHasChanged"), { reason: "next_changed" });
+      }
+      await applyTaskChange(tx, userId, tenantId, access, nextTaskId, 1, {}, true, undefined);
+    }
+    return applyTaskChange(tx, userId, tenantId, access, id, version, { status }, undefined, undefined);
+  });
 }
 
 /**
@@ -322,14 +377,18 @@ export function moveTask(db: Database, userId: string, workspace: string, task: 
   if (!parsed.success) throw invalidTask();
   const { status, index, version } = parsed.data;
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
-    const [current] = await tx.select({ projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks)
-      .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+    // The board's lock comes before any task row (lockBoards): read the project without a lock, lock it, then lock the task and check it did not move.
+    const renumbers = status !== "done" && index !== undefined;
+    const own = and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id));
+    const [seen] = renumbers ? await tx.select({ projectId: crmTasks.projectId }).from(crmTasks).where(own) : [];
+    if (seen?.projectId) await lockBoards(tx, seen.projectId);
+    const [current] = await tx.select({ campaignId: crmTasks.campaignId, projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks).where(own).for("update");
     if (!current || current.archivedAt) throw missingTask();
-    if (current.version !== version) throw stale();
+    await checkLiveCampaign(tx, tenantId, current.campaignId);
+    if (current.version !== version || (renumbers && current.projectId !== seen?.projectId)) throw stale();
     let position: number | undefined;
     if (current.projectId && status !== "done" && index !== undefined) {
-      // Serialises moves inside one project, then renumbers the target column in one statement (only rows whose position changes).
-      await tx.select({ id: taskProjects.id }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, current.projectId))).for("update");
+      // Renumbers the target column in one statement (only rows whose position changes).
       const column = await tx.select({ id: crmTasks.id }).from(crmTasks)
         .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.projectId, current.projectId), eq(crmTasks.status, status), isNull(crmTasks.archivedAt), ne(crmTasks.id, id)))
         .orderBy(asc(crmTasks.boardPosition), asc(crmTasks.createdAt), asc(crmTasks.id));
@@ -389,22 +448,24 @@ async function loadMembers(tx: Transaction, tenantId: string) {
     .where(eq(workspaceMembers.tenantId, tenantId)).orderBy(asc(users.name), asc(users.id));
   return rows.map((row) => ({ id: row.id, name: row.name || row.email }));
 }
-/** Start of a day (YYYY-MM-DD) in the CRM time zone, as an instant. */
-function dayStart(day: string) { return zonedToInstant(`${day}T00:00`); }
+/** Start of a day (YYYY-MM-DD) in the ministry's time zone, as an instant. */
+function dayStart(day: string, timeZone: string) { return zonedToInstant(`${day}T00:00`, timeZone) ?? zonedStartOfDay(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)), timeZone); }
 function dayAfter(day: string) { const next = new Date(`${day}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + 1); return next.toISOString().slice(0, 10); }
-/** Start of today and of tomorrow in the CRM time zone, as instants. */
-function dayBounds(now = new Date()) {
-  const today = zonedDay(now);
-  return { start: dayStart(today)!, end: dayStart(dayAfter(today))! };
+/** Start of today and of tomorrow in the ministry's time zone, as instants. */
+function dayBounds(now: Date, timeZone: string) {
+  const today = zonedDay(now, timeZone);
+  return { start: dayStart(today, timeZone), end: dayStart(dayAfter(today), timeZone) };
 }
 const notDone = ne(crmTasks.status, "done");
+/** A task of an archived project stays out of the lists, the calendar and reminders until the project is restored. */
+const liveProject = sql`not exists (select 1 from campaigns pc where pc.tenant_id = ${crmTasks.tenantId} and pc.id = ${crmTasks.campaignId} and pc.archived_at is not null)`;
 const prioritySort = sql`case ${crmTasks.priority} when 'high' then 3 when 'medium' then 2 when 'low' then 1 else 0 end`;
 const sortColumns = { due: crmTasks.dueAt, created: crmTasks.createdAt, updated: crmTasks.updatedAt, priority: prioritySort, title: sql`lower(${crmTasks.title})` };
 
 type Filters = Omit<TaskQuery, "status" | "sort" | "page">;
 /** The shared list and board filters. "me" means the signed-in member; a project filter names a project of this ministry. */
 async function taskFilters(tx: Transaction, userId: string, tenantId: string, query: Filters, members: { id: string }[], now: Date) {
-  const { start, end } = dayBounds(now);
+  const { start, end } = dayBounds(now, await ministryTimeZone(tx, tenantId));
   const assignee = query.assignee === "me" ? userId : query.assignee;
   if (assignee !== "any" && assignee !== "none" && !members.some((member) => member.id === assignee)) throw notMember();
   if (query.project !== "all" && query.project !== "none") {
@@ -430,18 +491,37 @@ function statusFilter(status: TaskQuery["status"]) {
 }
 
 /** The Tasks page: one server query with URL filters, 20 per page. */
-export function listTasks(db: Database, userId: string, workspace: string, query: TaskQuery) {
+export function listTasks(db: Database, userId: string, workspace: string, query: TaskQuery, { limit = TASK_PAGE_SIZE }: { limit?: number } = {}) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const now = new Date(), members = await loadMembers(tx, tenantId);
-    const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt));
+    const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), liveProject);
     const where = and(base, statusFilter(query.status), ...await taskFilters(tx, userId, tenantId, query, members, now));
     const [{ total }] = await tx.select({ total: count() }).from(crmTasks).where(where);
     const [direction, key] = query.sort.startsWith("-") ? ["desc", query.sort.slice(1)] as const : ["asc", query.sort] as const;
     const rows = await tx.select(taskColumns).from(crmTasks).where(where)
       .orderBy(sql`${sortColumns[key as keyof typeof sortColumns]} ${sql.raw(direction)} nulls last`, desc(crmTasks.createdAt), asc(crmTasks.id))
-      .limit(TASK_PAGE_SIZE).offset((query.page - 1) * TASK_PAGE_SIZE);
+      .limit(limit).offset((query.page - 1) * limit);
     const [{ any }] = await tx.select({ any: count() }).from(crmTasks).where(base);
     return { tasks: await attachTaskNames(tx, tenantId, rows, access), total, page: query.page, members, empty: any === 0, now: now.toISOString() };
+  });
+}
+
+/**
+ * The four counts behind the phone Tasks cards (Today, Overdue, Upcoming, Completed), over the list's assignee, link and project filters but not its
+ * search, status or due choice. Each is the same predicate the list uses for that chip, so a card and the list it opens always agree.
+ */
+export function taskBucketCounts(db: Database, userId: string, workspace: string, query: TaskQuery) {
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
+    const now = new Date(), members = await loadMembers(tx, tenantId);
+    const base = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), liveProject);
+    const buckets = { today: { status: "open", due: "today" }, overdue: { status: "open", due: "overdue" }, upcoming: { status: "open", due: "upcoming" }, done: { status: "done", due: "" } } as const;
+    const counts = { today: 0, overdue: 0, upcoming: 0, done: 0 };
+    for (const key of Object.keys(buckets) as (keyof typeof buckets)[]) {
+      const next = { ...query, ...buckets[key], q: "", page: 1 };
+      const [{ total }] = await tx.select({ total: count() }).from(crmTasks).where(and(base, statusFilter(next.status), ...await taskFilters(tx, userId, tenantId, next, members, now)));
+      counts[key] = total;
+    }
+    return counts;
   });
 }
 
@@ -452,7 +532,7 @@ export function listTasks(db: Database, userId: string, workspace: string, query
 export function getTaskBoard(db: Database, userId: string, workspace: string, query: TaskBoardQuery) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const now = new Date(), members = await loadMembers(tx, tenantId);
-    const where = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), ...await taskFilters(tx, userId, tenantId, query, members, now));
+    const where = and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), liveProject, ...await taskFilters(tx, userId, tenantId, query, members, now));
     const project = query.project !== "all" && query.project !== "none";
     const columns = [];
     for (const status of boardColumns) {
@@ -474,7 +554,7 @@ export function getTaskBoard(db: Database, userId: string, workspace: string, qu
  */
 export function listTaskCalendar(db: Database, userId: string, workspace: string, query: TaskCalendarQuery) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
-    const start = dayStart(query.from), end = dayStart(dayAfter(query.to));
+    const timeZone = await ministryTimeZone(tx, tenantId), start = dayStart(query.from, timeZone), end = dayStart(dayAfter(query.to), timeZone);
     if (!start || !end) throw new AccessError(400, message("Errors.checkTheCalendarRange"));
     if (query.project !== "all" && query.project !== "none") {
       const [project] = await tx.select({ id: taskProjects.id }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, query.project)));
@@ -483,7 +563,7 @@ export function listTaskCalendar(db: Database, userId: string, workspace: string
     const rows = await tx.select({ id: crmTasks.id, title: crmTasks.title, status: crmTasks.status, dueAt: crmTasks.dueAt, priority: crmTasks.priority, repeat: crmTasks.repeat,
       campaignId: crmTasks.campaignId, isMilestone: crmTasks.isMilestone, projectId: crmTasks.projectId, projectColor: taskProjects.color })
       .from(crmTasks).leftJoin(taskProjects, and(eq(taskProjects.tenantId, crmTasks.tenantId), eq(taskProjects.id, crmTasks.projectId)))
-      .where(and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), gte(crmTasks.dueAt, start), lt(crmTasks.dueAt, end),
+      .where(and(eq(crmTasks.tenantId, tenantId), isNull(crmTasks.archivedAt), liveProject, gte(crmTasks.dueAt, start), lt(crmTasks.dueAt, end),
         query.scope === "mine" ? eq(crmTasks.assigneeUserId, userId) : undefined,
         query.campaign ? eq(crmTasks.campaignId, query.campaign) : undefined,
         query.project === "all" ? undefined : query.project === "none" ? isNull(crmTasks.projectId) : eq(crmTasks.projectId, query.project)))
@@ -518,18 +598,18 @@ export function listRelatedTasks(db: Database, userId: string, workspace: string
 
 // ---------------------------------------------------------------------------
 // Notes.
-export function createNote(db: Database, userId: string, workspace: string, data: NoteInput) {
+export function createNote(db: Database, userId: string, workspace: string, data: NoteInput, key?: unknown) {
   const parsed = noteInput.safeParse(data);
   if (!parsed.success) throw new AccessError(400, message("Errors.checkTheNote"));
   const input = parsed.data;
-  return withTenant(db, userId, uuidInput.parse(workspace), "notes:write", async (tx, tenantId) => {
+  return withTenant(db, userId, uuidInput.parse(workspace), "notes:write", (tx, tenantId) => once(tx, { tenantId, userId, kind: "crm.note", key, input }, async () => {
     const relations = { contactId: input.target === "person" ? input.targetId : null, companyId: input.target === "company" ? input.targetId : null, opportunityId: input.target === "deal" ? input.targetId : null };
     await readTaskRelations(tx, tenantId, relations);
     const [note] = await tx.insert(crmNotes).values({ tenantId, body: input.body, ...relations, createdBy: userId }).returning().catch(guarded);
     await audit(tx, tenantId, userId, "note.create", note.id, relationMetadata(relations));
     await emitCrmEvent(tx, tenantId, "crm.note.created", `crm:note:${note.id}:created`, notePayload(note, userId));
     return { id: note.id, version: note.version };
-  });
+  }));
 }
 type NoteRow = typeof crmNotes.$inferSelect;
 /** Note bodies never leave the database in events: length only. */
@@ -588,7 +668,7 @@ async function generateDueNotifications(tx: Transaction, tenantId: string, userI
   ] as const) {
     if (!enabled) continue;
     const candidates = tx.select({ tenantId: crmTasks.tenantId, recipientUserId: crmTasks.assigneeUserId, taskId: crmTasks.id, dueAt: crmTasks.dueAt, kind: sql<string>`${kind}` })
-      .from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), sql`${crmTasks.status} <> 'done'`, isNull(crmTasks.archivedAt), window,
+      .from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), sql`${crmTasks.status} <> 'done'`, isNull(crmTasks.archivedAt), liveProject, window,
         // Skip tasks that already have this notice, so a backlog larger than the cap drains over repeated loads.
         sql`not exists (select 1 from crm_notifications n where n.tenant_id = ${crmTasks.tenantId} and n.task_id = ${crmTasks.id} and n.recipient_user_id = ${userId} and n.kind = ${kind} and n.due_at = ${crmTasks.dueAt})`))
       .orderBy(asc(crmTasks.dueAt), asc(crmTasks.id)).limit(200);
@@ -598,11 +678,17 @@ async function generateDueNotifications(tx: Transaction, tenantId: string, userI
 /** Due/overdue notices follow the task: completing, archiving, rescheduling or reassigning it hides them. */
 function visibleNotice(userId: string, preferences: NotificationPreferences) {
   const kinds = (["due", "overdue"] as const).filter((key) => preferences[key]).map((key) => `task_${key}` as const);
-  return or(eq(crmNotifications.kind, "task_assigned"), kinds.length ? and(inArray(crmNotifications.kind, kinds), notDone, isNull(crmTasks.archivedAt), eq(crmTasks.assigneeUserId, userId), eq(crmTasks.dueAt, crmNotifications.dueAt)) : undefined);
+  return and(liveProject, or(eq(crmNotifications.kind, "task_assigned"), kinds.length ? and(inArray(crmNotifications.kind, kinds), notDone, isNull(crmTasks.archivedAt), eq(crmTasks.assigneeUserId, userId), eq(crmTasks.dueAt, crmNotifications.dueAt)) : undefined));
 }
 const notificationTaskJoin = and(eq(crmTasks.tenantId, crmNotifications.tenantId), eq(crmTasks.id, crmNotifications.taskId));
 function ownVisibleNotifications(tenantId: string, userId: string, preferences: NotificationPreferences) {
   return and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, userId), visibleNotice(userId, preferences));
+}
+
+/** 0335: the gift reminder is worked out on the read, so its switch is read here. */
+async function toldGivingReminders(tx: Transaction, tenantId: string, userId: string, now: Date) {
+  const [quiet] = await tx.select({ id: notificationMutes.id }).from(notificationMutes).where(and(eq(notificationMutes.userId, userId), eq(notificationMutes.tenantId, tenantId), eq(notificationMutes.kind, "giving_reminder")));
+  return quiet ? [] : visibleGivingReminders(tx, tenantId, userId, now);
 }
 
 /** Generate due reminders and count unread task notices without loading list rows. */
@@ -611,7 +697,7 @@ export function unreadNotificationCount(db: Database, userId: string, workspace:
     const preferences = await loadPreferences(tx, tenantId, userId);
     const now = new Date();
     await generateDueNotifications(tx, tenantId, userId, preferences, now);
-    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await visibleGivingReminders(tx, tenantId, userId, now) : [];
+    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await toldGivingReminders(tx, tenantId, userId, now) : [];
     const givingUnread = giving.filter((row) => row.readAt === null).length;
     const mine = ownVisibleNotifications(tenantId, userId, preferences);
     const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications)
@@ -625,7 +711,7 @@ export function listNotifications(db: Database, userId: string, workspace: strin
     const preferences = await loadPreferences(tx, tenantId, userId);
     const now = new Date();
     await generateDueNotifications(tx, tenantId, userId, preferences, now);
-    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await visibleGivingReminders(tx, tenantId, userId, now) : [];
+    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await toldGivingReminders(tx, tenantId, userId, now) : [];
     const givingUnread = giving.filter((row) => row.readAt === null).length;
     // RLS limits these rows to the caller; the explicit filter keeps the intent obvious.
     const mine = ownVisibleNotifications(tenantId, userId, preferences);
@@ -637,7 +723,7 @@ export function listNotifications(db: Database, userId: string, workspace: strin
     const actors = actorIds.length ? await tx.select({ id: users.id, name: users.name, email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(and(eq(workspaceMembers.tenantId, tenantId), inArray(workspaceMembers.userId, actorIds))) : [];
     const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications).innerJoin(crmTasks, notificationTaskJoin).where(and(mine, isNull(crmNotifications.readAt)));
-    const [{ overdue }] = await tx.select({ overdue: count() }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), notDone, isNull(crmTasks.archivedAt), lt(crmTasks.dueAt, new Date())));
+    const [{ overdue }] = await tx.select({ overdue: count() }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.assigneeUserId, userId), notDone, isNull(crmTasks.archivedAt), liveProject, lt(crmTasks.dueAt, new Date())));
     const taskItems = rows.map((row) => {
       const actor = actors.find((item) => item.id === row.actorUserId);
       return { ...row, actorName: actor ? actor.name || actor.email : null };
@@ -666,7 +752,7 @@ export function markNotificationsRead(db: Database, userId: string, workspace: s
   const list = ids === "all" ? "all" : ids.map((id) => uuidInput.parse(id));
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const updated = await tx.update(crmNotifications).set({ readAt: new Date() })
-      .where(and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, userId), isNull(crmNotifications.readAt), isNull(crmNotifications.ownershipOfferId), isNull(crmNotifications.volunteerSlotId), list === "all" ? undefined : inArray(crmNotifications.id, list.length ? list : ["00000000-0000-4000-8000-000000000000"])))
+      .where(and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, userId), isNull(crmNotifications.readAt), isNull(crmNotifications.ownershipOfferId), isNull(crmNotifications.volunteerSlotId), isNull(crmNotifications.volunteerRoleId), list === "all" ? undefined : inArray(crmNotifications.id, list.length ? list : ["00000000-0000-4000-8000-000000000000"])))
       .returning({ id: crmNotifications.id });
     const givingMarked = fundraisingEnabled() && can(access, "giving:read_donors")
       ? await markGivingRemindersRead(tx, tenantId, userId, list) : 0;

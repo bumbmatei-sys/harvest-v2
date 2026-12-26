@@ -1,6 +1,6 @@
 # Server feature flags
 
-Flags are read on the server at request time. Merging a slice never activates it; only the founder does.
+Flags are read on the server at request time. Merging a slice never activates it; only the founder does. The full list of switches, with their value in each environment, is in [switches.md](switches.md).
 
 | Variable | Module | Off when | On when |
 |---|---|---|---|

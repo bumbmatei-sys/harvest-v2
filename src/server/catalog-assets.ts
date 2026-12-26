@@ -1,12 +1,13 @@
-import { catalogCardPrice, type LandingPrice } from "../lib/catalog-landing";
+import { openCardPrice, type LandingPrice } from "../lib/catalog-landing";
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { catalogItems, files } from "../db/schema";
+import { catalogFiles, catalogItems, files } from "../db/schema";
 import { message } from "../i18n/messages";
 import { downloadDisposition } from "../lib/download-filename";
+import { FILE_MIME_TYPES } from "../lib/files";
 import { requiredEnv } from "../lib/env";
 import { coverMimes } from "../lib/forum";
 import { freeCatalogEnabled } from "./free-catalog-mode";
@@ -70,7 +71,8 @@ export async function downloadCourseResource(db: Database, user: string, slug: s
   const file = await asset<Asset>(db, user, slug, "attachment", fileId, lesson);
   const body = await open(file.key);
   if (!body) throw missing();
-  return assetResponse(file, body, false);
+  // Never handed over as a file: the types Harvest draws are sent inline, as product files are.
+  return assetResponse(file, body, (FILE_MIME_TYPES as readonly string[]).includes(file.mime));
 }
 
 export async function publicCatalogCover(db: Database, user: string, slug: string, open: OpenAsset) {
@@ -94,6 +96,21 @@ export async function editorCatalogCover(db: Database, user: string, tenant: str
   return assetResponse(file, body, true);
 }
 
+/** A product's first PDF, for the staff browser that draws its "Look inside" pictures. Same-origin, staff only, never public. */
+export async function editorSampleSource(db: Database, user: string, tenant: string, id: string, open: OpenAsset) {
+  const file = await withTenant(db, user, uuid.parse(tenant), "catalog:manage", async (tx, scope) => {
+    const [pdf] = await tx.select({ key: files.key, name: files.name, mime: files.mime, size: files.size })
+      .from(catalogFiles).innerJoin(files, and(eq(files.tenantId, catalogFiles.tenantId), eq(files.id, catalogFiles.fileId)))
+      .where(and(eq(catalogFiles.tenantId, scope), eq(catalogFiles.itemId, uuid.parse(id)), eq(files.status, "ready"), eq(files.visibility, "private"),
+        eq(files.socialUpload, false), eq(files.mime, "application/pdf"))).orderBy(catalogFiles.position).limit(1);
+    return pdf;
+  });
+  if (!file) throw missing();
+  const body = await open(file.key);
+  if (!body) throw missing();
+  return assetResponse(file, body, false);
+}
+
 type DirectoryRow = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; priceLabel: string; price: LandingPrice | null;
   cover: boolean; author: { id: string; name: string } | null };
 const page = z.object({ author: z.string().min(1).max(128).optional(), after: uuid.optional(),
@@ -104,6 +121,6 @@ export async function publicCatalogDirectory(db: Database, tenant: string, query
   const { rows: [{ data }] } = await db.execute<{ data: { items: DirectoryRow[]; next: string | null } }>(sql`
     select public.catalog_directory(${uuid.parse(tenant)}::uuid,${author ?? null},${after ?? null}::uuid,${limit}) as data`);
   return { next: data.next, items: data.items.map(({ cover, price, priceLabel, ...item }) => ({
-    ...item, ...catalogCardPrice(price, priceLabel), coverHref: cover ? `/api/catalog/${item.slug}/cover` : null,
+    ...item, ...openCardPrice(price, priceLabel), coverHref: cover ? `/api/catalog/${item.slug}/cover` : null,
   })) };
 }

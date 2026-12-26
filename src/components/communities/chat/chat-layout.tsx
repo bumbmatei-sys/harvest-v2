@@ -1,6 +1,10 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chats-view.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 
+import { heldPoll } from "@/lib/session-held";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
+import { DockCreate } from "@/components/communities/phone/dock-create";
+
 import { useEffect, useRef, useState } from "react";
 import { MoreVertical, Plus, Users, Volume2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -9,7 +13,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePolling } from "@/hooks/use-polling";
 import { channelInput, channelMutes } from "@/lib/chat";
@@ -33,7 +36,7 @@ const fromSetting = (setting: ChatChannelSetting, previous?: ChatChannel): ChatC
 });
 const inOrder = (list: ChatChannelSetting[]) => list.filter(item => !item.archived).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
 
-export function ChatLayout({ slug, me, access, initial, initialChannel, members, hidden = [], manage: initialManage, initialDmUnread = 0, previews = {} }: {
+export function ChatLayout({ slug, me, access, initial, initialChannel, members, memberCount, hidden = [], manage: initialManage, initialDmUnread = 0, previews = {} }: {
   /** The newest message of each channel, for the phone list. */
   previews?: Record<string, string>;
   slug: string;
@@ -42,6 +45,8 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   initial: ChatChannel[];
   initialChannel?: string;
   members: DirectoryMember[];
+  /** How many belong, also beyond those read. */
+  memberCount: number;
   /** Private and unlisted members: id and role only, used to keep a role on a message author. Never listed or counted. */
   hidden?: HiddenChatMember[];
   /** Channel settings, present only when the server allows this member to manage channels. */
@@ -110,7 +115,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
     resource: base,
     mode: "rail",
     poll: async signal => {
-      const response = await fetch(`${base}/state`, { signal, cache: "no-store", headers: tag.current ? { "If-None-Match": tag.current } : undefined });
+      const response = await heldPoll(`${base}/state`, { signal, cache: "no-store", headers: tag.current ? { "If-None-Match": tag.current } : undefined });
       if (response.ok) {
         const result: { channels: ChatChannel[]; dm?: { unreadConversations: number } } = await response.json();
         if (!signal.aborted) {
@@ -123,6 +128,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
     },
     onStop: setStopped,
   });
+  useSignedInAgain(refreshRail);
 
   const focused = useWindowFocused();
   const ordered = channels.filter(channel => !channel.archived).sort((a, b) => Number(a.mute === "all") - Number(b.mute === "all") || a.position - b.position || a.id.localeCompare(b.id));
@@ -258,7 +264,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   // own back button. The list beside the conversation starts at lg.
   const thread = showMobileThread && !!channel;
   // Founder mockup (docs/design/communities-phone): the community header and bar stay in an open channel too; the composer floats above the bar.
-  return <div data-community-chrome="" className="cp flex h-[calc(100dvh-4.125rem-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background max-lg:bg-[var(--cp-bg)] lg:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))]">
+  return <div data-community-chrome="" className="cp flex h-[calc(100dvh-4.125rem-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background max-lg:bg-[var(--cp-bg)] lg:h-[calc(100dvh-4.5rem-20px-env(safe-area-inset-top))]">
     <section className={cn("min-h-0 w-full min-w-0 flex-col lg:flex lg:w-96 lg:shrink-0 lg:border-r", thread ? "hidden" : "flex")}>
       <div className="flex min-h-16 shrink-0 items-center gap-2 px-4 max-lg:sr-only">
         <h2 ref={listHeading} tabIndex={-1} className="min-w-0 flex-1 truncate text-lg font-semibold outline-none">{t("channels")}</h2>
@@ -268,12 +274,11 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
       {adminError && !sheet && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{adminError}</AlertDescription></Alert>}
       <PhoneChannels channels={ordered} previews={previews} onSelect={select} onMarkAllRead={() => void markAllRead()} manage={manage} />
       <div className="flex min-h-0 flex-1 flex-col max-lg:hidden">{ordered.length || manage ? list : <p className="px-4 pt-4 text-sm text-muted-foreground">{t("noChannels")}</p>}</div>
-      {manage && <PhoneRoundButton data-scroll-chrome="bottom" dock label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""
-        className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+      {manage && !thread && <DockCreate label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""><Plus aria-hidden="true" /></DockCreate>}
     </section>
     <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", thread ? "flex" : "hidden")} data-cp-room="">
       {channel && <ChatHeader channel={channel} onBack={backToChannels} backHidden="lg:hidden" onInfo={() => setInfoOpen(true)} headingRef={paneHeading} nameRef={nameButton}
-        subtitle={channel.accessMode === "all" ? t("memberCount", { count: members.length }) : channel.description ?? undefined} phoneSubtitle={tPhone("channelSubtitle")}
+        subtitle={channel.accessMode === "all" ? t("memberCount", { count: memberCount }) : channel.description ?? undefined} phoneSubtitle={tPhone("channelSubtitle")}
         listToggle={null}>
       {/* Phones (founder mockup): one members button opens the channel sheet, which holds mute, edit, archive and delete. */}
       <Button variant="outline" size="icon" className="size-11 lg:hidden" aria-label={t("channelInfo")} data-cp-members="" onClick={() => setInfoOpen(true)}><Users aria-hidden="true" /></Button>
@@ -293,7 +298,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
       {!online && <Alert className="m-2 w-auto"><AlertDescription>{t("offline")}</AlertDescription></Alert>}
       {muteError && <Alert role="alert" variant="destructive" className="m-2 w-auto"><AlertDescription>{muteError}</AlertDescription></Alert>}
       {channel && (desktop || showMobileThread) ? <MessagePane key={channel.id} channel={channel} slug={slug} me={me} online={online} focused={focused} access={access}
-        members={members} hidden={hidden} draft={drafts[channel.id] ?? emptyChatDraft} retryIds={retryIds} storeRetry={storeRetry}
+        members={members} memberCount={memberCount} hidden={hidden} draft={drafts[channel.id] ?? emptyChatDraft} retryIds={retryIds} storeRetry={storeRetry}
         setDraft={draft => saveDraft(channel.id, draft)} onRead={refreshRail}
         info={{ open: infoOpen, onOpenChange: setInfoOpen, returnFocus: nameButton, setting: settings?.find(item => item.id === channel.id), onMute: value => void mute(value, channel.id),
           onEdit: manage ? () => { setInfoOpen(false); void edit(channel.id); } : undefined,

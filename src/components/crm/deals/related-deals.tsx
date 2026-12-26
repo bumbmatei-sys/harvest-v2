@@ -16,7 +16,7 @@ export async function RelatedDeals({ tenantId, deals, today, action }: { tenantI
     <CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Kanban className="size-4 text-muted-foreground" aria-hidden="true" />{t("relatedDeals")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(deals.length, "integer")}</Badge></CardTitle>
       {action && <CardAction>{action}</CardAction>}</CardHeader>
     <CardContent>{deals.length ? <ul className="divide-y" aria-label={t("relatedDeals")}>{deals.map((deal) => <li key={deal.id} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
-      <Link href={`/workspaces/${tenantId}/crm/deals/${deal.id}`} className="min-w-0 flex-1 basis-40 truncate rounded-sm text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">{deal.name}</Link>
+      <Link href={`/workspaces/${tenantId}/crm/deals/${deal.id}`} className="min-w-0 flex-1 basis-40 truncate rounded-sm text-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><span className="truncate">{deal.name}</span></Link>
       <StageBadge name={deal.stageName} color={deal.stageColor} />
       {deal.amount !== null && <span className="text-xs tabular-nums">{format.number(Number(deal.amount), { style: "currency", currency: "USD", maximumFractionDigits: 0 })}</span>}
       {isStale(deal.stageKind, deal.expectedCloseDate, today) && <StaleBadge label={t("stale")} />}

@@ -24,11 +24,11 @@ export const stateTone = defineStatusTones({ draft: "neutral", published: "succe
 
 /** Editorial metadata, as the list and the item read return it. */
 export type CatalogRow = { id: string; kind: CatalogKind; slug: string; title: string; summary: string; state: CatalogState; visibility: CatalogVisibility; publicationVisibility?: CatalogPublicationVisibility; coverFileId?: string | null; priceLabel?: string; paid?: boolean; price?: LandingPrice | null; version: number; updatedAt: string };
-export type CatalogLesson = { id: string; title: string; body: RichDoc; published: boolean; sectionId?: string; video?: LessonVideo | null; attachmentFileIds?: string[];
-  /** 0212: optional Scripture (plain text) and outline points. */ scripture?: string | null; outline?: string[] | null };
+export type CatalogLesson = { id: string; title: string; body: RichDoc; published: boolean; sectionId?: string; video?: LessonVideo | null; attachmentFileIds?: string[]; videoLesson?: boolean;
+  /** 0212: optional Scripture (plain text) and outline points. */ scripture?: string | null; outline?: string[] | null; /** How long it takes, shown to learners when set. */ durationMinutes?: number | null };
 /** The item read: owners and admins also get lessons, structure, labels, file ids and the communities that show it; members and viewers get the metadata only. */
 export type CatalogItem = CatalogRow & { lessons?: CatalogLesson[]; levels?: { id: string; title: string }[]; sections?: { id: string; levelId: string | null; title: string }[];
-  labels?: CourseLabels; fileIds?: string[]; communityIds?: string[] };
+  labels?: CourseLabels; fileIds?: string[]; /** The shown name of a file, where it was given one. */ fileTitles?: Record<string, string>; communityIds?: string[] };
 /** A ministry file as the Files API returns it. */
 export type CatalogFile = { id: string; name: string; mime: string; size: number; status: "pending" | "uploaded" | "quarantined" | "ready"; visibility: "private" | "public" };
 
@@ -47,16 +47,17 @@ const key = () => `lesson-${Date.now().toString(36)}-${counter++}`;
 
 /** A lesson in the editor. `key` is stable across reorders; `id` exists once the server has stored the lesson. `section` is its section's key. */
 export type LessonForm = { key: string; id?: string; title: string; published: boolean; body: RichDoc; section: string; videoUrl: string; attachmentFileIds: string[];
-  /** Scripture as typed; the outline one point per line. */ scripture: string; outline: string };
+  /** Added as a video lesson: it is one before its link is pasted. */ videoLesson?: boolean;
+  /** Scripture as typed; the outline one point per line. */ scripture: string; outline: string; /** Absent: the stored length stays; null clears it. */ durationMinutes?: number | null };
 /** The course's own labels in the form: empty is the default label. */
 export type LabelsForm = Record<keyof CourseLabels, string>;
 export type CatalogForm = { title: string; slug: string; summary: string; visibility: CatalogVisibility; lessons: LessonForm[]; levels: LevelForm[]; sections: SectionForm[];
-  labels: LabelsForm; fileIds: string[] };
+  labels: LabelsForm; fileIds: string[]; fileTitles: Record<string, string> };
 export type CourseStructure = Structure<LessonForm>;
 
 export const newLesson = (): LessonForm => ({ key: key(), title: "", published: false, body: emptyBody(), section: "", videoUrl: "", attachmentFileIds: [], scripture: "", outline: "" });
 const noLabels = (): LabelsForm => ({ level: "", section: "", lesson: "" });
-export function formFromItem(item: Pick<CatalogItem, "title" | "slug" | "summary" | "visibility" | "lessons" | "fileIds" | "levels" | "sections" | "labels">): CatalogForm {
+export function formFromItem(item: Pick<CatalogItem, "title" | "slug" | "summary" | "visibility" | "lessons" | "fileIds" | "fileTitles" | "levels" | "sections" | "labels">): CatalogForm {
   const sections: SectionForm[] = (item.sections ?? []).map((row) => ({ key: row.id, id: row.id, title: row.title, level: row.levelId }));
   const known = new Set(sections.map((row) => row.key)), loose = "section-loose";
   // A lesson with no known section (a read from before 0130) goes into one new untitled section, so a save keeps it.
@@ -64,17 +65,17 @@ export function formFromItem(item: Pick<CatalogItem, "title" | "slug" | "summary
     sections.push({ key: loose, title: "", level: item.levels?.length ? item.levels[item.levels.length - 1].id : null });
   const structure = ordered({ levels: (item.levels ?? []).map((row) => ({ key: row.id, id: row.id, title: row.title })), sections,
     lessons: (item.lessons ?? []).map((lesson) => ({ key: lesson.id, id: lesson.id, title: lesson.title, published: lesson.published, body: lesson.body,
-      section: lesson.sectionId && known.has(lesson.sectionId) ? lesson.sectionId : loose, videoUrl: lesson.video ? videoLink(lesson.video) : "",
-      attachmentFileIds: lesson.attachmentFileIds ?? [], scripture: lesson.scripture ?? "", outline: (lesson.outline ?? []).join("\n") })) });
+      section: lesson.sectionId && known.has(lesson.sectionId) ? lesson.sectionId : loose, videoUrl: lesson.video ? videoLink(lesson.video) : "", ...(lesson.videoLesson ? { videoLesson: true } : {}),
+      attachmentFileIds: lesson.attachmentFileIds ?? [], scripture: lesson.scripture ?? "", outline: (lesson.outline ?? []).join("\n"), ...(lesson.durationMinutes ? { durationMinutes: lesson.durationMinutes } : {}) })) });
   const labels = item.labels;
   return { title: item.title, slug: item.slug, summary: item.summary, visibility: item.visibility, ...structure,
-    labels: { level: labels?.level ?? "", section: labels?.section ?? "", lesson: labels?.lesson ?? "" }, fileIds: item.fileIds ?? [] };
+    labels: { level: labels?.level ?? "", section: labels?.section ?? "", lesson: labels?.lesson ?? "" }, fileIds: item.fileIds ?? [], fileTitles: item.fileTitles ?? {} };
 }
 /** The outline as typed (one point per line) to the stored points: trimmed, blank lines dropped; none is null. */
 export const outlinePoints = (text: string) => { const points = text.split("\n").map((line) => line.trim()).filter(Boolean); return points.length ? points : null; };
 export const maxOutlinePoints = 30, maxOutlinePoint = 200, maxScripture = 2000;
 export const validOutline = (text: string) => { const points = outlinePoints(text) ?? []; return points.length <= maxOutlinePoints && points.every((point) => point.length <= maxOutlinePoint); };
-export const blankForm = (): CatalogForm => ({ title: "", slug: "", summary: "", visibility: "hidden", lessons: [], levels: [], sections: [], labels: noLabels(), fileIds: [] });
+export const blankForm = (): CatalogForm => ({ title: "", slug: "", summary: "", visibility: "hidden", lessons: [], levels: [], sections: [], labels: noLabels(), fileIds: [], fileTitles: {} });
 
 /**
  * The body the server stores for a save. Titles are trimmed; empty lesson titles and bad video links are caught by `problems`. A course is sent
@@ -82,11 +83,14 @@ export const blankForm = (): CatalogForm => ({ title: "", slug: "", summary: "",
  */
 export function draftPayload(kind: CatalogKind, form: CatalogForm) {
   const base = { title: form.title.trim(), slug: form.slug, summary: form.summary.trim(), visibility: form.visibility };
-  if (kind !== "course") return { kind, ...base, fileIds: form.fileIds };
+  if (kind !== "course") {
+    const fileTitles = Object.fromEntries(form.fileIds.flatMap((id) => { const title = form.fileTitles[id]?.trim(); return title ? [[id, title]] : []; }));
+    return { kind, ...base, fileIds: form.fileIds, ...(Object.keys(fileTitles).length ? { fileTitles } : {}) };
+  }
   const id = (row: { id?: string }) => (row.id ? { id: row.id } : {});
   const lessons = (section: string) => form.lessons.filter((lesson) => lesson.section === section).map((lesson) => ({ ...id(lesson), title: lesson.title.trim(),
-    published: lesson.published, body: lesson.body, videoUrl: lesson.videoUrl.trim() || null, attachmentFileIds: lesson.attachmentFileIds,
-    scripture: lesson.scripture.trim() || null, outline: outlinePoints(lesson.outline) }));
+    published: lesson.published, body: lesson.body, videoUrl: lesson.videoUrl.trim() || null, ...(lesson.videoLesson ? { videoLesson: true } : {}), attachmentFileIds: lesson.attachmentFileIds,
+    scripture: lesson.scripture.trim() || null, outline: outlinePoints(lesson.outline), ...(lesson.durationMinutes === undefined ? {} : { durationMinutes: lesson.durationMinutes }) }));
   const sections = (level: string | null) => form.sections.filter((row) => !form.levels.length || row.level === level)
     .map((row) => ({ ...id(row), title: row.title.trim(), lessons: lessons(row.key) }));
   const labels = Object.fromEntries(labelKinds.map((kind) => [kind, form.labels[kind].trim() || null]));
@@ -143,6 +147,13 @@ export function publishChecklist(kind: CatalogKind, form: CatalogForm, files: re
 /** Any visibility can be published (founder, 26 Nov): a hidden item is then seen only through the community shelves that show it. */
 export const stepOfCheck = (id: CheckId): EditorStepId => (id === "title" || id === "address" ? "details" : "content");
 
+/** `format.number(...fileSizeFormat(size))`: short units, and bytes in full so they read "650 bytes". */
+export function fileSizeFormat(size: number): [number, { style: "unit"; unit: string; unitDisplay: "long" | "short" }] {
+  const { value, unit } = fileSize(size);
+  return [value, { style: "unit", unit, unitDisplay: unit === "byte" ? "long" : "short" }];
+}
+/** A short file size: "45 B", "3 KB", "1.2 MB". The symbols are the same in every language; the number is formatted by the caller. */
+export const sizeSymbol = { byte: "B", kilobyte: "KB", megabyte: "MB" } as const;
 /** A file size as a number and an Intl unit, for `format.number(value, { style: "unit", unit })`. */
 export function fileSize(size: number): { value: number; unit: "byte" | "kilobyte" | "megabyte" } {
   if (size < 1024) return { value: size, unit: "byte" };

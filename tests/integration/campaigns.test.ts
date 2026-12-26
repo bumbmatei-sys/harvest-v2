@@ -10,6 +10,7 @@ import { campaigns, users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCampaign, getCampaign, listCampaigns } from "../../src/server/campaigns";
 import { setChecklistItem } from "../../src/server/campaign-checklist";
+import { createBudgetLine } from "../../src/server/campaign-budget";
 import { withTenant } from "../../src/server/tenancy";
 
 vi.mock("server-only", () => ({}));
@@ -40,7 +41,7 @@ function serviceQueries() {
   } };
 }
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(["owner-a", "owner-b", "member-a", "admin-a", "viewer-a", "outsider"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Campaign A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Campaign B")).tenantId;
@@ -59,13 +60,25 @@ describe("CW-01 campaign tenancy and creation", () => {
     const grants = await fixture.admin.query("select has_table_privilege('harvest_app','campaigns','UPDATE') as update, has_table_privilege('harvest_app','campaigns','DELETE') as delete");
     expect(grants.rows).toEqual([{ update: false, delete: false }]);
     // The audited network aggregate has a migration-owner SELECT policy for counting linked campaigns.
-    expect((await fixture.admin.query("select roles = ARRAY['harvest_app']::name[] as runtime_only from pg_policies where tablename='campaigns' and policyname not in ('connect_definer_campaign_read','intake_campaign_lock','campaign_budget_definer_campaign','ministry_plan_count_read','church_network_count','campaign_list_progress_read')")).rows)
-      .toEqual([{ runtime_only: true }, { runtime_only: true }, { runtime_only: true }, { runtime_only: true }]); // read, create, campaigns_set_status (owner/admin, status only) and campaigns_create_wizard (0106: a wizard Finish by someone other than the draft's creator)
+    expect((await fixture.admin.query("select roles = ARRAY['harvest_app']::name[] as runtime_only from pg_policies where tablename='campaigns' and policyname not in ('connect_definer_campaign_read','intake_campaign_lock','campaign_budget_definer_campaign','ministry_plan_count_read','church_network_count','campaign_list_progress_read','serving_team_names','campaign_details_read','campaign_details_write','blog_report','file_uses_read')")).rows)
+      .toEqual([{ runtime_only: true }, { runtime_only: true }, { runtime_only: true }, { runtime_only: true }, { runtime_only: true }]); // read, create, campaigns_set_status (owner/admin, status only), campaigns_set_archived (0284: owner/admin) and campaigns_create_wizard (0106: a wizard Finish by someone other than the draft's creator)
+    // Edit project (0370): its function's read and write, for the migration owner only, while the function's own flag names the ministry.
+    expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%app.campaign_details%' as scoped from pg_policies where tablename='campaigns' and policyname like 'campaign_details_%' order by cmd")).rows)
+      .toEqual([{ cmd: "SELECT", owner_only: true, scoped: true }, { cmd: "UPDATE", owner_only: true, scoped: true }]);
+    // Mission report (0390): the public album reads its project's name. A read only, for the migration owner, while that function's own flag names the ministry.
+    expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%app.blog_report%' as scoped from pg_policies where tablename='campaigns' and policyname='blog_report'")).rows)
+      .toEqual([{ cmd: "SELECT", owner_only: true, scoped: true }]);
+    // Delete a file: where it is used names the project. A read only, for the migration owner, while that function's own flag is on for this ministry.
+    expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%app.file_uses%' and qual like '%app.tenant_id%' as scoped from pg_policies where tablename='campaigns' and policyname='file_uses_read'")).rows)
+      .toEqual([{ cmd: "SELECT", owner_only: true, scoped: true }]);
     // HC-05 needs an exact-campaign owner UPDATE policy for PostgreSQL shared row locks. Since the campaign wizard (0092) harvest_app also
     // holds UPDATE on status and updated_at only, through campaigns_set_status for owners and admins. That is a different role and policy,
     // so the HC-05 owner-role locking is unchanged, and still no table-wide UPDATE grant.
     expect((await fixture.admin.query("select cmd,roles=ARRAY[current_user]::name[] as owner_only,qual like '%app.connect_campaign%' as exact_campaign from pg_policies where tablename='campaigns' and policyname='intake_campaign_lock'")).rows)
       .toEqual([{cmd:"UPDATE",owner_only:true,exact_campaign:true}]);
+    // Invite to serve (0300): the serving functions name a project's team, for the migration owner only, while naming a team of the ministry it has entered.
+    expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%app.tenant_id%' and qual like '%app.serving_team_names%' as scoped from pg_policies where tablename='campaigns' and policyname = 'serving_team_names'")).rows)
+      .toEqual([{ cmd: "SELECT", owner_only: true, scoped: true }]);
     // HC-03: the other SELECT policy is the link definers' read-only, tenant/code-scoped one for the
     // migration owner (who obeys FORCE RLS); never harvest_app or PUBLIC, never a write.
     expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%current_setting%' as scoped from pg_policies where tablename='campaigns' and policyname = 'connect_definer_campaign_read'")).rows)
@@ -205,6 +218,25 @@ describe("CW-01 campaign tenancy and creation", () => {
     expect(await fixture.db.select().from(campaigns)).toEqual([]);
     expect((await fixture.pool.query("select pg_backend_pid() as pid")).rows[0].pid).toBe(pid);
   });
+  it("opens an archived campaign from the Archived list for readers, keeps writes refused and tenants isolated", async () => {
+    const archived = (await createCampaign(fixture.db, "member-a", tenantA, { ...input, name: "Synthetic finished outreach" }, "archived-key")).id;
+    await fixture.admin.query("update campaigns set archived_at = now() where tenant_id = $1 and id = $2", [tenantA, archived]);
+    const listed = await listCampaigns(fixture.db, "viewer-a", tenantA, 1, { archived: true });
+    expect(listed.campaigns.map((row) => row.id)).toContain(archived);
+    expect((await listCampaigns(fixture.db, "viewer-a", tenantA, 1, { completed: true })).campaigns.map((row) => row.id)).not.toContain(archived);
+    for (const user of ["viewer-a", "member-a", "admin-a", "owner-a"]) {
+      const row = await getCampaign(fixture.db, user, tenantA, archived);
+      expect(row).toMatchObject({ id: archived, tenantId: tenantA, name: "Synthetic finished outreach" });
+      expect(row.archivedAt).toBeInstanceOf(Date);
+    }
+    expect((await getCampaign(fixture.db, "viewer-a", tenantA, campaignA)).archivedAt).toBeNull();
+    // Still bound to the caller's tenant and membership.
+    await expect(getCampaign(fixture.db, "owner-b", tenantB, archived)).rejects.toMatchObject({ status: 404 });
+    await expect(getCampaign(fixture.db, "owner-b", tenantA, archived)).rejects.toMatchObject({ status: 403 });
+    await expect(getCampaign(fixture.db, "outsider", tenantA, archived)).rejects.toMatchObject({ status: 403 });
+    // Writes keep their own live-campaign check.
+    await expect(createBudgetLine(fixture.db, "owner-a", tenantA, archived, { category: "venue", plannedCents: "100" })).rejects.toMatchObject({ status: 404 });
+  });
   it("paginates deterministically with tenant-local totals", async () => {
     for (let i = 0; i < 21; i++) await createCampaign(fixture.db, "owner-b", tenantB, { ...input, name: `Draft ${i}` }, `page-${i}`);
     const first = await listCampaigns(fixture.db, "owner-b", tenantB), second = await listCampaigns(fixture.db, "owner-b", tenantB, 2);
@@ -216,7 +248,7 @@ describe("CW-01 campaign tenancy and creation", () => {
 
 it("upgrades the 0020 baseline without changing existing workspaces or contacts", async () => {
   const tenant = randomUUID(), contact = randomUUID();
-  const upgraded = await testDatabase({ beforeCampaignMigration: async (admin) => {
+  const upgraded = await testDatabase({ migrationOwner: false, beforeCampaignMigration: async (admin) => {
     await admin.query("insert into users (id,name,email) values ('upgrade-owner','Synthetic owner','upgrade@example.invalid')");
     await admin.query("insert into workspaces (tenant_id,name,created_by) values ($1,'Existing workspace','upgrade-owner')", [tenant]);
     await admin.query("insert into workspace_members (tenant_id,user_id,role_id) values ($1,'upgrade-owner','owner')", [tenant]);

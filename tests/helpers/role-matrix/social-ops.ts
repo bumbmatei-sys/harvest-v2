@@ -108,6 +108,15 @@ export const socialOpsCases = areaCases<Records>("/social", ads).concat(areaCase
       return { ...ids(fixture, records), body: { provider: "fake", accountRef: socialTestAccountRef("tiktok"), credential: SOCIAL_TEST_CREDENTIAL } };
     } },
   { path: "/connections/[connectionId]", method: "PATCH", ...permit("social:connect", 403), tables: [socialConnections], prepare: withBody({ enabled: true }) },
+  { path: "/connections/[connectionId]", method: "GET", ...permit("social:connect", 403), prepare: ids },
+  { path: "/connections/[connectionId]", method: "DELETE", ...permit("social:connect", 403), tables: [socialConnections],
+    prepare: async (fixture, records) => {
+      // A removal cannot be repeated, so every caller gets an account of its own to remove.
+      await fixture.admin.query("DELETE FROM social_connections WHERE tenant_id = $1 AND external_account_ref = $2", [fixture.people.tenant, socialTestAccountRef("youtube")]);
+      const { connection } = await linkConnection(fixture.db, fixture.people.owner, fixture.people.tenant,
+        { provider: "fake", accountRef: socialTestAccountRef("youtube"), credential: SOCIAL_TEST_CREDENTIAL }, socialRouteDeps());
+      return { ...ids(fixture, records), params: { ...ids(fixture, records).params, connectionId: connection.id } };
+    } },
   // Inbox.
   { path: "/inbox", method: "POST", ...inbox, tables: inboxTables, prepare: withBody({}), verify: (text, records) => expect(text).toContain(records.item) },
   { path: "/inbox/sidebar", method: "GET", ...inbox, prepare: ids },
@@ -164,6 +173,7 @@ export const socialOpsCases = areaCases<Records>("/social", ads).concat(areaCase
     } },
   { path: "/approvals/notices", method: "GET", ...approvals, prepare: ids },
   { path: "/approvals/settings", method: "GET", ...approvals, prepare: ids },
+  { path: "/approvals/waiting", method: "GET", ...approvals, prepare: ids },
   { path: "/approvals/settings", method: "PUT", ...permit("social:approvals_settings", 404), tables: [socialApprovalSettings, socialApprovalNotices],
     prepare: async (fixture, records) => {
       const { rows } = await fixture.admin.query("SELECT coalesce(max(version), 0) AS version FROM social_approval_settings WHERE tenant_id = $1", [fixture.people.tenant]);

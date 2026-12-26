@@ -1,16 +1,19 @@
 import { message } from "../i18n/messages";
+import { mayStartMinistry } from "./signup-switch";
 import { checkCapacity, isSeatRole } from "./plans";
 import { randomUUID } from "node:crypto";
 import { cache } from "react";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, users, workspaceMembers, workspaces } from "../db/schema";
-import { withTenant, withUser } from "./tenancy";
+import { auditLogs, crmTasks, ministryProfileFields, ministryProfiles, users, workspaceMembers, workspaces, ministryFirstSteps, onboardingResume, planWishes } from "../db/schema";
+import { isMinistryClosing, withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
+import { lockSetup } from "./onboarding-resume";
+import type { WishInterval, WishPlan } from "../lib/onboarding-store";
 import { BRAND_THEMES } from "../lib/theme-registry";
 import { audiences, type Audience } from "../lib/audience";
-import { isValidTimeZone, timeZoneOrDefault } from "../lib/time-zone";
+import { isValidTimeZone, timeZoneOrDefault, zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
 
 /**
  * The ministry row and the person's role token. Within one page render (root layout, ministry layout and page) React's request cache shares
@@ -45,14 +48,69 @@ export async function updateWorkspaceAudience(db: Database, userId: string, work
   });
 }
 
+/** Owners and admins rename the ministry. `workspaces.name` is canonical; an existing public-profile name keeps its visibility and follows the new name. */
+export async function updateWorkspaceName(db: Database, userId: string, workspace: string, data: unknown) {
+  const { name } = z.object({ name: z.string().trim().min(1).max(120) }).strict().parse(data);
+  return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
+    const [previous] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, tenantId)).for("update");
+    const [row] = await tx.update(workspaces).set({ name }).where(eq(workspaces.tenantId, tenantId)).returning();
+    // Only a page name that really changes: nothing is refused over a rename to the name the page already shows.
+    const [named] = await tx.update(ministryProfileFields).set({ value: name })
+      .where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "name"), sql`${ministryProfileFields.value} is distinct from to_jsonb(${name}::text)`))
+      .returning({ field: ministryProfileFields.field });
+    // The page editor sends every field with the version it read: one opened before the rename is refused, not let put the old name back.
+    // The screen that renamed is told the version before and after, so its own next save is not the one refused.
+    const [moved] = named ? await tx.update(ministryProfiles).set({ version: sql`${ministryProfiles.version} + 1` })
+      .where(eq(ministryProfiles.tenantId, tenantId)).returning({ version: ministryProfiles.version }) : [];
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.rename", targetId: tenantId, metadata: { name, ...(previous ? { previousName: previous.name } : {}) } });
+    return { name: row.name, ...(moved ? { profileVersion: { before: moved.version - 1, after: moved.version } } : {}) };
+  });
+}
+
+/**
+ * Campaign board and milestone dates are whole days, stored as their last minute in the ministry's zone. When the zone changes they keep their day:
+ * each moves to the end of that day in the new zone. Timed tasks keep their instant.
+ */
+async function moveWholeDayDates(tx: Transaction, tenantId: string, from: string, to: string) {
+  if (from === to) return;
+  const rows = await tx.select({ id: crmTasks.id, dueAt: crmTasks.dueAt }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), isNotNull(crmTasks.campaignId), isNotNull(crmTasks.dueAt)));
+  for (const { id, dueAt } of rows) {
+    const day = zonedIsoDate(dueAt!, from);
+    if (zonedEndOfDay(day, from).getTime() !== dueAt!.getTime()) continue;
+    await tx.update(crmTasks).set({ dueAt: zonedEndOfDay(day, to) }).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id)));
+  }
+}
+
 /** Owners and admins set the ministry's time zone (an IANA name): CRM report periods and labels follow it. */
 export async function updateWorkspaceTimeZone(db: Database, userId: string, workspace: string, data: unknown) {
   const { timeZone } = z.object({ timeZone: z.string().refine(isValidTimeZone, message("Errors.checkTheSuppliedDetails")) }).strict().parse(data);
   return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
     const [previous] = await tx.select({ timeZone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenantId)).for("update");
     const [row] = await tx.update(workspaces).set({ timeZone }).where(eq(workspaces.tenantId, tenantId)).returning();
+    await moveWholeDayDates(tx, tenantId, timeZoneOrDefault(previous?.timeZone), timeZone);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.time_zone_update", targetId: tenantId, metadata: { timeZone, ...(previous ? { previousTimeZone: previous.timeZone } : {}) } });
     return row;
+  });
+}
+
+/** Owners and admins show or hide Organizations and Pipelines. Only menus change: records and their links stay as they are. */
+/** The people features as they are stored now, for the switches that changed them (read with the same right as changing them). */
+export async function workspacePeopleFeatures(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, z.uuid().parse(workspace), "members:write", async (tx, tenantId) => {
+    const [row] = await tx.select({ organizations: workspaces.peopleOrganizations, pipelines: workspaces.peoplePipelines }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
+    return row;
+  });
+}
+
+export async function updateWorkspacePeopleFeatures(db: Database, userId: string, workspace: string, data: unknown) {
+  const change = z.object({ organizations: z.boolean().optional(), pipelines: z.boolean().optional() }).strict()
+    .refine((value) => value.organizations !== undefined || value.pipelines !== undefined, message("Errors.checkTheSuppliedDetails")).parse(data);
+  // Owners and admins only: `members:write` is never granted to a collaborator, unlike `settings:write`.
+  return withTenant(db, userId, z.uuid().parse(workspace), "members:write", async (tx, tenantId) => {
+    const [row] = await tx.update(workspaces).set({ ...(change.organizations === undefined ? {} : { peopleOrganizations: change.organizations }), ...(change.pipelines === undefined ? {} : { peoplePipelines: change.pipelines }) })
+      .where(eq(workspaces.tenantId, tenantId)).returning();
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.people_features_update", targetId: tenantId, metadata: Object.fromEntries(Object.entries(change).filter(([, on]) => on !== undefined).map(([name, on]) => [name, on ? "on" : "off"])) });
+    return { organizations: row.peopleOrganizations, pipelines: row.peoplePipelines };
   });
 }
 
@@ -71,27 +129,57 @@ export async function refuseSecondOwnedMinistry(tx: Transaction, userId: string,
 }
 
 /** `timeZone` is the creator's browser zone sent by the client; anything that is not a valid IANA name becomes UTC. */
-export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown) {
+export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown,
+  /** Given by the app's own create route (0348): the ministry gets its "First steps"; `setup` is the first-run onboarding, which answers with the ministry just made instead of a second one. */
+  start?: { goal: "connect" | "events" | "giving" | "community" | null; setup?: boolean; wish?: WishPlan; wishInterval?: WishInterval }) {
   const chosen = z.enum(audiences).nullable().parse(audience);
-  return withUser(db, userId, async (tx) => {
-    await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount"));
+  const result = await withUser(db, userId, async (tx) => {
+    // Locked first, so two "create" requests (and a late save of the unfinished answers) run one after the other.
+    if (start) await lockSetup(tx, userId);
+    try { await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount")); }
+    catch (refusal) {
+      if (!start?.setup || !(refusal instanceof AccessError)) throw refusal;
+      const [member] = await tx.select({ tenantId: workspaceMembers.tenantId }).from(workspaceMembers).where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.roleId, "owner"))).limit(1);
+      return { made: null, existing: member!.tenantId, refusal };
+    }
+    if (!(await mayStartMinistry(tx))) throw new AccessError(403, message("Errors.newMinistriesAreByInvitationForNow"));
     const tenantId = randomUUID();
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
-    const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId }).returning();
+    const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId,
+      // Organizations starts off; Pipelines starts off for churches only (a ministry without a type has it on). Staging and test ministries
+      // start with every People feature on (HARVEST_PEOPLE_FEATURES, refused in the production config).
+      peopleOrganizations: process.env.HARVEST_PEOPLE_FEATURES === "all", peoplePipelines: process.env.HARVEST_PEOPLE_FEATURES === "all" || chosen !== "church" }).returning();
     await tx.execute(sql`insert into workspace_members (tenant_id, user_id, role_id) values (${tenantId}::uuid, ${userId}, 'owner')`);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.create", targetId: tenantId });
-    return workspace;
+    if (start) {
+      await tx.insert(ministryFirstSteps).values({ tenantId, goal: start.goal });
+      // "Tell me when it opens", tapped before the ministry existed. Nothing is charged and nothing is sent.
+      if (start.wish) await tx.insert(planWishes).values({ tenantId, plan: start.wish, billingInterval: start.wishInterval, createdBy: userId });
+      await tx.delete(onboardingResume).where(eq(onboardingResume.userId, userId));
+    }
+    return { made: workspace!, existing: null, refusal: null };
   });
+  if (result.made) return result.made;
+  // The first run asked twice (or lost the answer): only the ministry this very run asked for is answered with, never another one.
+  const made = await withTenant(db, userId, result.existing, "workspace:read", async (tx, tenantId) =>
+    (await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId)))[0]);
+  if (made?.name !== name) throw result.refusal;
+  await withUser(db, userId, (tx) => tx.delete(onboardingResume).where(eq(onboardingResume.userId, userId)));
+  return made;
 }
 /** The person's ministries for the switcher. Shared within one page render like getWorkspace. */
 export const listWorkspaces = cache(async function listWorkspaces(db: Database, userId: string) {
-  const memberships = await withUser(db, userId, (tx) => tx.select().from(workspaceMembers).where(eq(workspaceMembers.userId, userId)));
-  return Promise.all(memberships.map((m) => withTenant(db, userId, m.tenantId, "workspace:read", async (tx, tenantId) => {
+  // Oldest membership first, always: without an order the database hands the rows back as they happen to lie, so the list could change between pages.
+  const memberships = await withUser(db, userId, (tx) => tx.select().from(workspaceMembers).where(eq(workspaceMembers.userId, userId))
+    .orderBy(workspaceMembers.createdAt, workspaceMembers.tenantId));
+  // A closing ministry is left out: none of its screens opens.
+  const listed = await Promise.all(memberships.map((m) => withTenant(db, userId, m.tenantId, "workspace:read", async (tx, tenantId) => {
     const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId));
     // Explicit tenant filter, backed by row-level security on the tenant context set above.
     const [members] = await tx.select({ count: sql<number>`count(*)::int` }).from(workspaceMembers).where(eq(workspaceMembers.tenantId, tenantId));
     return { ...workspace, role: m.roleId, memberCount: members?.count ?? 0 };
-  })));
+  }).catch((error: unknown) => { if (isMinistryClosing(error)) return undefined; throw error; })));
+  return listed.filter((row) => row !== undefined);
 });
 /** Seed/test helper that adds or re-roles a signed-up person directly. No route uses it to add people (invitations are accepted by the invitee, see access.ts). */
 export function putMember(db: Database, actorId: string, workspaceHint: string, email: string, roleId: Exclude<Role, "collaborator" | "guest">) {
@@ -116,5 +204,5 @@ export function putMember(db: Database, actorId: string, workspaceHint: string, 
     if (previous?.roleId === "admin" && roleId !== "admin") await tx.update(workspaceMembers).set({ canManageAdmins: false }).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, target.id)));
     await tx.insert(auditLogs).values({ tenantId, actorId, action: previous ? "member.role_change" : "member.add", targetId: target.id, metadata: { role: roleId, ...(previous ? { previousRole: previous.roleId } : {}) } });
     return { userId: target.id, roleId };
-  });
+  }, { changesOwnership: true });
 }

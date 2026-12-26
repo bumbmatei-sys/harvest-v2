@@ -10,7 +10,7 @@ import { createContact } from "@/server/contacts";
 import { createDeal, createPipeline, createStage, listPipelines } from "@/server/crm-deals";
 import { createCrmForm, getCrmForm } from "@/server/crm-forms";
 import { commitImport, createImport, previewImport } from "@/server/crm-imports";
-import { createNote, createTask } from "@/server/crm-tasks";
+import { createNote, createTask, updateTask } from "@/server/crm-tasks";
 import { createView } from "@/server/crm-views";
 import { createWebhookEndpoint } from "@/server/crm-webhooks";
 import { createTaskProject } from "@/server/task-projects";
@@ -148,6 +148,12 @@ export const crmWorkCases = areaCases<Records>("/crm", [
     prepare: fresh(newTask, (task) => ({ params: { taskId: task.id }, body: { title: "Synthetic amended task", version: task.version } })) },
   { path: "/tasks/[taskId]/move", method: "POST", ...taskWrite, tables: taskTables,
     prepare: fresh(newTask, (task) => ({ params: { taskId: task.id }, body: { status: "in_progress", version: task.version } })) },
+  { path: "/tasks/[taskId]/undo-completion", method: "POST", ...taskWrite, tables: taskTables,
+    prepare: fresh(async (fixture) => {
+      const task = await newTask(fixture);
+      const { db, user, tenant } = as(fixture);
+      return updateTask(db, user, tenant, task.id, { status: "done", version: task.version });
+    }, (task) => ({ params: { taskId: task.id }, body: { status: "open", version: task.version } })) },
   { path: "/tasks/board", method: "GET", ...tasks, prepare: own },
   { path: "/tasks/calendar", method: "GET", ...tasks, prepare: query({ from: "2026-03-01", to: "2026-03-31", scope: "all" }) },
   { path: "/task-projects", method: "GET", ...tasks, prepare: own, verify: showsLocal },

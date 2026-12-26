@@ -29,7 +29,7 @@ for(const scheme of ["light","dark"] as const)test(`HC-06B automatic claim, orga
   await visitor.goto(`/s/${link.shortCode}`);await visitor.getByRole("checkbox",{name:"Send me an invitation to a personal Harvest account",exact:true}).check();await visitor.getByRole("checkbox",{name:"I would like to sign up for the newsletter",exact:true}).check();
   await visitor.getByLabel("Email",{exact:true}).fill(email);await visitor.getByLabel("Preferred name (optional)",{exact:true}).fill("Jordan Visitor");
   await expect(visitor.getByText(/name and verified email are automatically added/)).toBeVisible();
-  await visitor.getByRole("button",{name:"Save test request",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Test request saved",exact:true})).toBeVisible();
+  await visitor.getByRole("button",{name:"Send my choices",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Your choices are saved",exact:true})).toBeVisible();
   const config=JSON.parse(await readFile(`${process.env.HARVEST_E2E_MAILBOX}.connect-worker`,"utf8"));
   await promisify(execFile)(process.execPath,["node_modules/tsx/dist/cli.mjs","scripts/drain-connect-invitations.ts"],{env:{...process.env,...config,NODE_ENV:"test",HARVEST_CONNECT_INTAKE:"synthetic",HARVEST_CONNECT_TEST_MAILBOX:process.env.HARVEST_E2E_MAILBOX,BETTER_AUTH_URL:origin},timeout:20000});
   const mail=(await readFile(process.env.HARVEST_E2E_MAILBOX!,"utf8")).trim().split("\n").map(s=>JSON.parse(s)).find(m=>m.to===email&&m.idempotencyKey);
@@ -37,13 +37,13 @@ for(const scheme of ["light","dark"] as const)test(`HC-06B automatic claim, orga
   await visitor.goto(url);await visitor.getByRole("button",{name:"Continue securely",exact:true}).click();
   await expect(visitor.getByText(/Confirming this request adds your name and verified email to Welcome organizer/)).toBeVisible();
   await capture(visitor,`claim-mobile-${scheme}`);
-  await visitor.getByRole("button",{name:"Confirm this request for my account",exact:true}).click();await visitor.getByRole("button",{name:"Skip for now",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Welcome to Harvest",exact:true})).toBeVisible();
+  await visitor.getByRole("button",{name:"Confirm this request for my account",exact:true}).click();await visitor.getByRole("button", { name: "Skip", exact: true }).click(); await expect(visitor).toHaveURL(/\/account\/welcome\?from=%2Fc%2F/);await expect(visitor.getByRole("heading",{name:"Home",exact:true,level:1})).toBeVisible();
   expect(await (await visitor.request.get("/api/workspaces")).json()).toEqual([]);
   // HC-06D: a finished claim clears the flow cookie, so repeating the action finds no flow and changes nothing.
   expect((await context.cookies()).some(c=>c.name==="harvest_connect_flow")).toBe(false);
   const replay=await visitor.request.post("/api/connect/invitations/claim",{headers:{origin},data:{action:"confirm"}});expect(replay.status()).toBe(409);
   expect(await (await visitor.request.get("/api/connect/invitations/continuation")).json()).toEqual({next:"/account/welcome"});
-  await (await openAccountMenu(visitor)).getByRole("link",{name:"Response preferences",exact:true}).click();
+  await (await openAccountMenu(visitor)).getByRole("button",{name:/^Settings/}).click();const settings=visitor.getByRole("dialog",{name:"Settings",exact:true});await settings.locator('[data-settings-row="privacy"]').click();await settings.getByRole("link",{name:/^Response preferences/}).click();
   await expect(visitor.getByRole("heading",{name:"Your responses",exact:true})).toBeVisible();
   for(const [label,width,height] of [["mobile-small",360,800],["mobile",390,844],["tablet",768,1024],["desktop",1280,900],["desktop-wide",1440,1000]] as const){await visitor.setViewportSize({width,height});await capture(visitor,`rights-${label}-${scheme}`);}
   await visitor.getByRole("button",{name:"Withdraw Newsletter",exact:true}).focus();await visitor.keyboard.press("Enter");await expect(visitor.getByRole("button",{name:"Withdraw Newsletter",exact:true})).toHaveCount(0);

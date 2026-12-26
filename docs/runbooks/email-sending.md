@@ -1,5 +1,9 @@
 # Email sending
 
+> The primary domain is `theharvest.io` since 24 Dec 2026. Its mailboxes are at Spacemail and must keep working, so its sending setup differs
+> from the one below: follow `docs/plans/new-domain.md`, section 5, before any step here names a production sender. The `theharvestos.com`
+> records below are still live and staging sends from them.
+
 Founder decision, 11 December 2026: sign-in codes and other transactional email are sent with **Cloudflare Email Service** (public beta) through the Workers `send_email` binding. **Resend stays as the backup**, chosen by one setting. This replaces the 26 November choice (CF-06) that sign-in mail stays on Resend. See [founder decisions](../decisions/2026-12-05-founder-decisions.md) and the [Cloudflare migration PRD](../prd/cloudflare-infrastructure-migration.md) §8.
 
 State on 11 December 2026: the founder onboarded `theharvestos.com` in Cloudflare Email Service, so its sending records and DMARC are in place (see the DNS section). No real email has been sent, and production still sends with Resend. Newsletter and community email use Amazon SES and are not covered here.
@@ -9,11 +13,12 @@ State on 11 December 2026: the founder onboarded `theharvestos.com` in Cloudflar
 | Setting | Values | Default | Where |
 |---|---|---|---|
 | `EMAIL_PROVIDER` | `resend` or `cloudflare` | `resend` (also when unset or empty) | Worker variable. Production: `CF08_PRODUCTION_EMAIL_PROVIDER` in `cloudflare/production.json`. Staging: `CF07_STAGING_EMAIL_PROVIDER` in `cloudflare/staging.json` |
-| `EMAIL_FROM` | `Name <address>` or a bare address | none; required | The one sender setting. Both the From and the Reply-To come from it. Production: `CF08_PRODUCTION_EMAIL_FROM`; staging: `CF07_STAGING_EMAIL_FROM` (empty keeps the test fixture sender) |
+| `EMAIL_FROM` | `Name <address>` or a bare address | none; required | The one sender setting. Production: `CF08_PRODUCTION_EMAIL_FROM`; staging: `CF07_STAGING_EMAIL_FROM` (empty keeps the test fixture sender) |
+| `EMAIL_REPLY_TO` | one address, optional | the sender | Where replies go, apart from the sender (a `noreply` sender has no mailbox). Production: `CF08_PRODUCTION_EMAIL_REPLY_TO`; staging: `CF07_STAGING_EMAIL_REPLY_TO`. Not a secret, and no personal mailbox: a shared contact address only |
 | `SEND_EMAIL` | Workers `send_email` binding | absent while on Resend | Emitted in the generated Wrangler config only when the provider setting is `cloudflare` (or, on staging, when `CF07_STAGING_REAL_EMAIL_FROM` is set, see below), restricted with `allowed_sender_addresses` to the sender addresses in use. A deploy on Resend therefore never depends on an onboarded sending domain |
 | `RESEND_API_KEY` | Worker secret | required | Always required, so the backup is ready to switch back at any time |
 
-The planned sender is `Harvest <noreply@theharvestos.com>`. It is not written into the code: set it in `CF08_PRODUCTION_EMAIL_FROM` when the domain is ready.
+The planned production sender is `Harvest <noreply@mail.theharvest.io>` (proposed; needs its own approval). It is not written into the code: set it in `CF08_PRODUCTION_EMAIL_FROM` when the domain is ready.
 
 A Worker refuses to start (`WORKER_CONFIGURATION_INVALID`, HTTP 503) when `EMAIL_PROVIDER` is anything other than the two values, when it says `cloudflare` and the binding is missing, when `EMAIL_FROM` is not a valid sender, or when `RESEND_API_KEY` is missing. Outside a Worker (the Node server and tests) only Resend is available, and `EMAIL_PROVIDER=cloudflare` is refused.
 
@@ -89,8 +94,8 @@ cloudflare/tooling/node_modules/.bin/wrangler secret delete STAGING_REAL_EMAIL_A
 ## Switch to Cloudflare (switch day)
 
 1. Confirm the DNS records are verified in the Email Service dashboard and the sender in `EMAIL_FROM` is on that domain.
-2. Prerequisite for the backup: add `theharvestos.com` as a sending domain in Resend, add the SPF and DKIM records Resend shows (merge SPF mechanisms if they share a name with Cloudflare's), and wait until Resend reports the domain verified. Without this, a rollback to Resend would send as `noreply@theharvestos.com` from an unverified domain and be refused, or rejected under `p=reject`.
-3. Set `CF08_PRODUCTION_EMAIL_FROM` to the planned sender, for example `Harvest <noreply@theharvestos.com>`.
+2. Prerequisite for the backup: add `mail.theharvest.io` as a sending domain in Resend, add the SPF and DKIM records Resend shows (merge SPF mechanisms if they share a name with Cloudflare's), and wait until Resend reports the domain verified. Without this, a rollback to Resend would send as `noreply@mail.theharvest.io` from an unverified domain and be refused, or rejected under `p=reject`.
+3. Set `CF08_PRODUCTION_EMAIL_FROM` to the planned sender, for example `Harvest <noreply@mail.theharvest.io>`.
 4. Set `CF08_PRODUCTION_EMAIL_PROVIDER` to `cloudflare` in `cloudflare/production.json`, in its own reviewed PR. The generated config then carries `EMAIL_PROVIDER=cloudflare` and the `SEND_EMAIL` binding restricted to that sender.
 5. Deploy through the production workflow after the founder's approval.
 6. **Send one real test sign-in email** (founder decision): request a sign-in code for the founder's own mailbox on the production sign-in page, confirm it arrives, is not in spam, shows the right From and Reply-To, and passes SPF, DKIM and DMARC in the message headers. Sign in with it. No other real email is sent for the check.
@@ -100,6 +105,15 @@ Staging can be switched first the same way with `CF07_STAGING_EMAIL_PROVIDER` an
 
 ## Roll back to Resend
 
-1. Set `CF08_PRODUCTION_EMAIL_PROVIDER` back to `resend` (or remove it) and redeploy, or use `wrangler rollback` to the previous version. `RESEND_API_KEY` is always present. This is one setting only because switch-day step 2 verified `theharvestos.com` in Resend; if that step was skipped, also set `CF08_PRODUCTION_EMAIL_FROM` back to the sender Resend is already verified for, in the same deploy.
-2. Keep Resend's SPF and DKIM records for `theharvestos.com` (added in switch-day step 2) in DNS for as long as Resend is the backup.
+1. Set `CF08_PRODUCTION_EMAIL_PROVIDER` back to `resend` (or remove it) and redeploy, or use `wrangler rollback` to the previous version. `RESEND_API_KEY` is always present. This is one setting only because switch-day step 2 verified `mail.theharvest.io` in Resend; if that step was skipped, also set `CF08_PRODUCTION_EMAIL_FROM` back to the sender Resend is already verified for, in the same deploy.
+2. Keep Resend's SPF and DKIM records for `mail.theharvest.io` (added in switch-day step 2) in DNS for as long as Resend is the backup.
 3. Send one test sign-in code to the founder's mailbox to confirm the backup path.
+
+## The drawn system emails
+
+Sign-in codes, the code for a new address, the "address changed" notice and the team invitation have a drawn version beside the plain text
+(`src/server/system-email.ts`). The text always goes; if drawing fails, only the text goes. Pictures are static files under `/email/`, loaded from the
+app's https address, with nothing in the address that names the person, and no tracking is added.
+
+Codes in the provider's saved copies and logs: neither adapter can switch this off for one message from the app. Before real sending is widened,
+check in the provider's dashboard what it keeps and for how long, and turn off what can be turned off.

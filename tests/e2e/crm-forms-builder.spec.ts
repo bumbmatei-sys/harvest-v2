@@ -52,7 +52,7 @@ test("build a form: add, reorder (buttons and keyboard), undo, settings, preview
   await page.locator('[data-template-card="prayer"]').click();
   await expect(page.getByRole("heading", { name: "Where should submissions be saved?" })).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.locator("[data-template]")).toHaveCount(6);
+  await expect(page.locator("[data-template]")).toHaveCount(7);
   await page.locator('[data-template="visitor"]').click();
   await expect(page.getByRole("heading", { name: "Where should submissions be saved?" })).toBeVisible();
   await expect(page.locator("[data-destination]")).toHaveCount(3);
@@ -118,8 +118,9 @@ test("build a form: add, reorder (buttons and keyboard), undo, settings, preview
   await expect(page.getByRole("button", { name: "Remove label Visitor" })).toBeVisible();
   await page.getByRole("radio", { name: "One per page" }).click();
   await expect(page.getByLabel("Start button")).toBeVisible();
-  await page.getByRole("radio", { name: "Dark" }).click();
-  await page.getByRole("radio", { name: "Light" }).click();
+  // The form's page follows the visitor's device and draws its own background: no choices that would do nothing.
+  await expect(page.getByRole("radio", { name: "Dark" })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", { name: "Background", exact: true })).toHaveCount(0);
   await shoot(page, "settings", () => page.getByRole("tab", { name: "Settings", exact: true }).click());
 
   // Publishing is covered by crm-forms-publication.spec.ts.

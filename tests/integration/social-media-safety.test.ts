@@ -110,15 +110,21 @@ it("serializes simultaneous upload starts and frees a slot", async () => {
 });
 
 it("warns at 80 percent, enforces the soft total and scopes usage to each ministry", async () => {
+  const { fileBytes, ministryBytes, warningFraction } = socialUploadLimits;
+  // The storage limit (0397) is smaller than this soft total; it is raised here so that the social total is what is reached.
+  await f.admin.query(`create or replace function public.storage_limit_values(out ministry_bytes bigint, out person_files_per_day integer)
+    language sql immutable set search_path = pg_catalog, pg_temp as 'select ${ministryBytes * 2}::bigint, 100000'`);
   const existing = [];
-  for (let i = 0; i < 5; i++) existing.push(await seedFile({ status: "ready", size: socialUploadLimits.fileBytes, tenant: people.other }));
+  for (let i = 0; i < Math.ceil(ministryBytes * warningFraction / fileBytes); i++) existing.push(await seedFile({ status: "ready", size: fileBytes, tenant: people.other }));
   const usage = () => getSocialUploadUsage(f.db, people.outsider, people.other, deps);
-  expect((await usage()).usage).toMatchObject({ usedBytes: 20_000_000_000, level: "warning" });
+  expect((await usage()).usage).toMatchObject({ usedBytes: 40_000_000_000, level: "warning" });
   expect((await getSocialUploadUsage(f.db, people.owner, people.tenant, deps)).usage.level).toBe("normal");
-  existing.push(await seedFile({ status: "ready", size: socialUploadLimits.fileBytes, tenant: people.other }));
-  existing.push(await seedFile({ status: "ready", size: 1_000_000_000, tenant: people.other }));
-  expect((await usage()).usage).toMatchObject({ usedBytes: 25_000_000_000, level: "limit" });
+  while (existing.length * fileBytes + fileBytes < ministryBytes) existing.push(await seedFile({ status: "ready", size: fileBytes, tenant: people.other }));
+  existing.push(await seedFile({ status: "ready", size: ministryBytes - existing.length * fileBytes, tenant: people.other }));
+  expect((await usage()).usage).toMatchObject({ usedBytes: ministryBytes, level: "limit" });
   await expect(createSocialUpload(f.db, people.outsider, people.other, image, deps)).rejects.toMatchObject({ details: { code: "SOCIAL_UPLOAD_MINISTRY_LIMIT" } });
+  // The database holds the same ceiling for a row written past the service.
+  await expect(seedFile({ status: "ready", size: 1, tenant: people.other })).rejects.toThrow(/SOCIAL_UPLOAD_MINISTRY_LIMIT/);
   await f.admin.query("delete from files where id=any($1)", [existing.map(file => file.id)]);
 });
 

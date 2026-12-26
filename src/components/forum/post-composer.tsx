@@ -1,9 +1,10 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/create-post-dialog.tsx. Harvest changes: the kit Create Post button becomes a card at the top of the feed (avatar, a rounded "What's on your mind?" prompt and Photo, Attach and, for hosts, Event shortcuts); the viewer's name with the forum category as a chip in place of the audience select; title and the forum's rich text editor in place of the plain text box; the Photo, Video and Status tabs become an icon row (Photo, Location, Feeling, Tag people, Attach) with inline panels, the host item picker and Harvest's upload rules; on phones the window fills the screen (close at the top left, Post at the top right, the icon row above the keyboard); the replies and likes switches; posting and editing call the existing forum routes; catalogue strings. Notes: docs/ui-sources.md. */
 "use client";
+import { MemberInitials } from "@/components/communities/member-initials";
+import { DockCreate } from "@/components/communities/phone/dock-create";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
-import { Ic } from "@/components/communities/phone/ui";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { CalendarDays, FileText, ImageIcon, MapPin, Paperclip, Pencil, Search, Smile, UserPlus, Video, X } from "lucide-react";
 
@@ -33,6 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { RichTextEditor, usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { useCrmRequest } from "@/components/crm/request";
+import { NamesQuestion } from "@/components/names-question";
 import { uploadCommunityFile, type UploadError } from "@/components/forum/upload";
 import { ItemPicker, type PickedItem } from "@/components/forum/item-picker";
 import { LinkedItemCard, itemKindIcon } from "@/components/forum/post-details";
@@ -42,6 +44,7 @@ import { mapsHref } from "@/lib/maps-link";
 import type { RichDoc } from "@/lib/rich-text";
 import { videoEmbed } from "@/lib/video-embed";
 import { cn } from "@/lib/utils";
+import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { prefersReducedMotion } from "@/lib/motion";
 
 export type ComposerCategory = { id: string; name: string; emoji: string | null; hostsOnly: boolean };
@@ -58,37 +61,26 @@ type Panel = "location" | "feeling" | "people" | "attach" | "video" | "pick" | n
 /** Where a feed-card shortcut opens the window: the composer, the photo chooser, the attach list or the event picker. */
 type Start = "compose" | "photo" | "attach" | "event";
 
-/** The window follows the visible viewport on phones, so the icon row stays just above the on-screen keyboard. */
-function useVisualViewport(active: boolean) {
-  const [box, setBox] = useState<{ height: number; top: number } | null>(null);
-  useEffect(() => {
-    const view = typeof window === "undefined" ? null : window.visualViewport;
-    if (!active || !view) return;
-    const update = () => setBox({ height: view.height, top: view.offsetTop });
-    update();
-    view.addEventListener("resize", update); view.addEventListener("scroll", update);
-    return () => { view.removeEventListener("resize", update); view.removeEventListener("scroll", update); };
-  }, [active]);
-  return box ? { "--composer-vh": `${box.height}px`, "--composer-top": `${box.top}px` } as CSSProperties : undefined;
-}
-
 /** The kit's "Create Post" window for the forum. New posts open from the card at the top of the feed; edits open from a post's menu (defaultOpen and onClose, no card). */
-export function PostComposer({ slug, categories, defaultCategory, initial, canModerate, author, defaultOpen = false, onClose, people = [], canLink = canModerate, phoneWrite = false, openOn }: { slug: string;
-  categories: ComposerCategory[]; defaultCategory?: string; initial?: ComposerInitial; canModerate: boolean; /** The viewer's name for the header. */ author: string;
+export function PostComposer({ slug, categories, defaultCategory, initial, canModerate, author, unnamed = false, defaultOpen = false, onClose, people = [], canLink = canModerate, phoneWrite = false, openOn, seed }: { slug: string;
+  categories: ComposerCategory[]; defaultCategory?: string; initial?: ComposerInitial; canModerate: boolean; /** The viewer's name for the header. */ author: string; /** The viewer has not written a name, so `author` is the fallback word. */ unnamed?: boolean;
   defaultOpen?: boolean; onClose?: () => void; /** Active members the viewer can tag (not the viewer). */ people?: ComposerPerson[];
   /** Hosts (owner, admin, moderator) link articles, products, courses, events and forms; the server enforces it too. */ canLink?: boolean;
-  /** Community phone Forum (founder mockup): only the "Write" button, in the mockup's style, opens this same window (no feed card, no round button). */ phoneWrite?: boolean;
-  /** The feed renders a phone and a desktop composer; with `defaultOpen`, only the one for the current width opens (two open windows would hide each other). */ openOn?: "phone" | "desktop" }) {
+  /** Community phone Forum (founder mockup): only the "Write" button, in the mockup's style, opens this same window, from the round place beside the community dock (no feed card). */ phoneWrite?: boolean;
+  /** The feed renders a phone and a desktop composer; with `defaultOpen`, only the one for the current width opens (two open windows would hide each other). */ openOn?: "phone" | "desktop";
+  /** Words carried over from a ministry record: the person edits them and is asked about names before posting. */ seed?: { title: string; body: RichDoc } }) {
+  const names = useTranslations("NamesQuestion"), [asking, setAsking] = useState(false), [leaving, setLeaving] = useState(false);
   const t = useTranslations("CommunityForum"), request = useCrmRequest(), router = useRouter();
   const usable = categories.filter((c) => canModerate || !c.hostsOnly);
-  const fresh = () => ({ categoryId: initial?.categoryId ?? (usable.find((c) => c.id === defaultCategory) ?? usable[0])?.id ?? "", title: initial?.title ?? "", body: initial?.body ?? null,
+  const fresh = () => ({ categoryId: initial?.categoryId ?? (usable.find((c) => c.id === defaultCategory) ?? usable[0])?.id ?? "", title: initial?.title ?? seed?.title ?? "", body: initial?.body ?? seed?.body ?? null,
     videoUrl: initial?.videoUrl ?? "", cover: initial?.cover ?? null, attachments: initial?.attachments ?? [], commentsOff: initial?.commentsOff ?? false, likesOff: initial?.likesOff ?? false,
     photos: initial?.details?.photos ?? [], location: initial?.details?.location ?? "", feeling: initial?.details?.feeling ?? null as Feeling | null,
     mentions: initial?.details?.mentions ?? [], linked: canLink ? initial?.details?.linkedItems ?? [] : [] });
   const [open, setOpen] = useState(defaultOpen && !openOn), [form, setForm] = useState(fresh), [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>(null), [pickKind, setPickKind] = useState<ForumItemKind>("event"), [personQuery, setPersonQuery] = useState("");
   const photoInput = useRef<HTMLInputElement>(null), fileInput = useRef<HTMLInputElement>(null);
-  const viewport = useVisualViewport(open);
+  const box = useVisualViewport(open);
+  const viewport = box ? { "--composer-vh": `${box.height}px`, "--composer-top": `${box.top}px` } as CSSProperties : undefined;
   useEffect(() => {
     if (!defaultOpen || !openOn) return;
     const frame = requestAnimationFrame(() => { if (window.matchMedia("(min-width: 1024px)").matches === (openOn === "desktop")) setOpen(true); });
@@ -107,6 +99,11 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   }, [panel]);
 
   const handleOpenChange = (isOpen: boolean) => {
+    // Words carried over from a record are only here: closing asks before they are lost.
+    if (!isOpen && seed && !initial) { setLeaving(true); return; }
+    close(isOpen);
+  };
+  const close = (isOpen: boolean) => {
     setOpen(isOpen); setError("");
     if (isOpen) { setForm(fresh()); setPanel(null); setPersonQuery(""); }
     else onClose?.();
@@ -133,7 +130,9 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
     for (const file of list) await upload(file, kind);
     setUploading(false);
   }
-  async function submit() {
+  async function submit(namesChecked = false) {
+    // U07-03: words carried over from a record are asked about before they go out; "yes" leaves them unposted.
+    if (seed && !initial && !namesChecked) { setAsking(true); return; }
     setBusy(true); setError("");
     const postDetails: ForumPostDetailsInput = { photoIds: form.photos.map((p) => p.id), location: form.location.trim() || null, feeling: form.feeling,
       mentionIds: form.mentions.map((m) => m.id), linkedItems: canLink ? form.linked.map(({ kind, id }) => ({ kind, id })) : [] };
@@ -142,7 +141,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
     const result = await request<{ id: string }>(initial ? `/api/communities/${slug}/posts/${initial.id}` : `/api/communities/${slug}/posts`, { method: initial ? "PATCH" : "POST", body: payload });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
-    handleOpenChange(false); setForm(fresh());
+    close(false); setForm(fresh());
     if (initial) router.refresh(); else router.push(`/communities/${slug}/posts/${result.data.id}`);
   }
   const hasText = Boolean(form.body?.content?.some((b) => "content" in b && b.content?.length));
@@ -164,7 +163,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {/* Phones (Eden 25): no card in the feed; the round pencil button above the dock opens the same full-screen window. */}
-      {phoneWrite && <DialogTrigger asChild><button type="button" className="cp-btn cp-primary" data-forum-compose=""><Ic name="pen" />{t("write")}</button></DialogTrigger>}
+      {phoneWrite && <DialogTrigger asChild><DockCreate label={t("write")} data-forum-compose=""><Pencil aria-hidden="true" /></DockCreate></DialogTrigger>}
       {!onClose && !phoneWrite && <DialogTrigger asChild>
         <PhoneRoundButton dock label={t("newPost")} data-forum-compose="" data-scroll-chrome="bottom"
           className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden"><Pencil aria-hidden="true" className="size-5" /></PhoneRoundButton>
@@ -173,7 +172,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
         <Card className="gap-0 py-0 max-lg:hidden">
           <div className="flex items-center gap-3 p-4 pb-3">
             <Avatar className="size-10">
-              <AvatarFallback aria-hidden="true">{memberInitials(author)}</AvatarFallback>
+              <AvatarFallback aria-hidden="true"><MemberInitials name={unnamed ? "" : author} /></AvatarFallback>
             </Avatar>
             <DialogTrigger asChild>
               <Button variant="ghost" className="bg-muted text-muted-foreground hover:bg-accent hover:text-foreground min-h-11 min-w-0 flex-1 justify-start rounded-full px-4 font-normal">
@@ -195,12 +194,12 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
         onChange={(e) => { void uploadAll(e.target.files, "photo"); e.target.value = ""; }} />
       <input ref={fileInput} type="file" accept={`${imageTypes},application/pdf,text/plain`} className="sr-only" tabIndex={-1} aria-hidden="true"
         onChange={(e) => { void uploadAll(e.target.files, "attachment"); e.target.value = ""; }} />
-      <DialogContent showCloseButton={false} style={viewport} aria-describedby={undefined}
+      <DialogContent showCloseButton={false} style={viewport} aria-describedby={undefined} data-discard-guard="" dirty={seed && !initial ? false : undefined}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl max-sm:top-[var(--composer-top,0px)] max-sm:left-0 max-sm:h-[var(--composer-vh,100dvh)] max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0">
         {/* Phone: close at the top left, Post at the top right. Desktop: the title with close at the right; Post stays at the bottom. */}
         <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1 sm:px-4 sm:py-2">
           <DialogClose asChild>
-            <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full sm:order-last" aria-label={t("close")}><X aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full sm:order-last" aria-label={t("close")} data-sheet-dismiss=""><X aria-hidden="true" /></Button>
           </DialogClose>
           <DialogTitle className="min-w-0 flex-1 truncate text-base">{t(initial ? "editPost" : "newPost")}</DialogTitle>
           <Button type="button" className="min-h-11 rounded-full px-5 sm:hidden" disabled={!canSubmit} onClick={() => void submit()}>{submitLabel}</Button>
@@ -211,7 +210,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
           {/* User Header */}
           <div className="flex items-center gap-3">
             <Avatar className="size-10">
-              <AvatarFallback aria-hidden="true">{memberInitials(author)}</AvatarFallback>
+              <AvatarFallback aria-hidden="true"><MemberInitials name={unnamed ? "" : author} /></AvatarFallback>
             </Avatar>
             <div className="min-w-0 space-y-1">
               <p className="truncate font-semibold">{author}</p>
@@ -350,6 +349,8 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
           <Button type="button" className="hidden min-h-11 sm:inline-flex lg:min-h-9" disabled={!canSubmit} onClick={() => void submit()}>{submitLabel}</Button>
         </div>
       </DialogContent>
+      {seed && <NamesQuestion open={asking} onOpenChange={setAsking} confirm={names("post")} notYet={names("back")} onConfirm={async () => { await submit(true); setAsking(false); }} />}
+      {seed && <NamesQuestion open={leaving} onOpenChange={setLeaving} title={names("discardTitle")} confirm={names("discard")} notYet={names("keepWriting")} onConfirm={async () => close(false)} />}
     </Dialog>
   );
 }

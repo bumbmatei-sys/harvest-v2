@@ -47,7 +47,14 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
 
   await page.goto(`/workspaces/${grace}/crm/people`);
   const navigation = page.getByRole("navigation", { name: "Ministry navigation" });
-  await expect(navigation.getByRole("link", { name: "Ministries", exact: true })).toBeVisible();
+  // "All ministries" is the last entry of the sidebar header's switcher, not a row of its own (founder, 22 Dec 2026).
+  await expect(navigation.getByRole("link", { name: "Ministries", exact: true })).toHaveCount(0);
+  await page.locator("[data-ministry-header]").click();
+  await expect(page.getByRole("menuitem").last()).toHaveText("All ministries");
+  await expect(page.getByRole("menuitem", { name: "All ministries" })).toHaveAttribute("href", "/");
+  // The sidebar switcher shows the header's picture, not initials.
+  await expect(page.getByRole("menu")).not.toContainText("GC");
+  await page.keyboard.press("Escape");
   await expect(navigation.locator("[data-workspace-name]")).toHaveCount(0);
   await expect(navigation.getByRole("button", { name: /^Switch ministry/ })).toHaveCount(0);
   // The header slots render nothing unless a page passes them.
@@ -58,7 +65,8 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
   const current = ministryItem(page, "Grace Church"), other1 = ministryItem(page, "Hope Outreach");
   await expect(current).toHaveAttribute("aria-current", "true");
   await expect(current).toContainText("Owner · 2 members");
-  await expect(current.locator("span.grid")).toHaveText("GC");
+  // The same picture as the sidebar switcher (the wheat without a logo), not initials.
+  await expect(current).not.toContainText("GC");
   await expect(current.locator("svg.lucide-check")).toHaveCount(1);
   await expect(other1).not.toHaveAttribute("aria-current", "true");
   await expect(other1).toContainText("Admin · 2 members");
@@ -156,7 +164,8 @@ test("switcher: 44px targets, axe and no overflow at five widths in light and da
   let current = "";
   for (const name of ["Alpha Church", "Bethel Mission", "Cedar Outreach", "Delta Fellowship", "Eden Chapel", "Fountain Parish", "A deliberately long ministry name that has to truncate inside the account menu panel"]) { const id = await ministryOwnedBy(browser, me, name); current ||= id; }
   const axe = async () => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
-  for (const width of [360, 390, 768, 1280, 1440]) for (const mode of ["light", "dark"]) {
+  // Phones switch ministries in the switcher sheet (tests/e2e/phone-header.spec.ts); this one covers the desktop account menu and its search.
+  for (const width of [1280, 1440]) for (const mode of ["light", "dark"]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/workspaces/${current}/crm/people`);
     await page.evaluate((value) => localStorage.setItem("harvest-color-mode", value), mode);

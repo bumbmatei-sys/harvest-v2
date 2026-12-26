@@ -1,4 +1,5 @@
 "use client";
+import { SignInAgainArea } from "@/components/sign-in-again";
 import { cn } from "@/lib/utils";
 import { useCallback, useRef, useState } from "react";
 import { Eye, X } from "lucide-react";
@@ -9,7 +10,6 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { ShellHeaderPortal, ShellHeaderTrail } from "@/components/shell-header-slot";
 import type { PreviewSurface } from "@/components/editor/preview-panel";
 import { Stepper, type StepperStep } from "@/components/stepper";
-import { EditorStepBar } from "@/components/editor/editor-step-bar";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useEditorContext } from "@/components/editor/editor-context";
 import { editorStepState, type EditorContextData } from "@/lib/editor-context";
@@ -33,7 +33,7 @@ export type EditorSidebarInfo = Pick<EditorContextData, "typeLabel" | "status" |
  * right, and always-visible actions in the header. Design follows the Eden reference editor; style is Studio Admin
  * via shared shadcn components. Without the shell's editing sidebar (flag off) the steps are the shared Stepper (`nav` layout): a scrollable bar on small
  * screens and the preview in a sheet. With `sidebar` and the shell hosting editors (shell slice 3a, behind HARVEST_SHELL_MODES) the steps move into the
- * shell's editing sidebar; below 1024px a "Step n of m" bar with an All steps sheet replaces them, and the in-page step list is not rendered.
+ * shell's editing sidebar; below 1024px a row of numbered circles replaces them, and the in-page step list is not rendered.
  * `?step=<id>` (shell slice S8) opens that step when it is known and not locked, and the address follows every step change; pass
  * `stepParam={false}` for an editor whose steps must not be linkable. Data, saving and permissions stay with the consumer.
  * Below 1024px the scroll container reserves scroll-padding for the sticky step bar and save bar (globals.css, keyed to the step bar), so a
@@ -45,7 +45,7 @@ export function EditorShell({ breadcrumb, title, status, actions, steps, current
   preview?: React.ReactNode; livePreview?: LivePreview; previewLabel: string; sidebar?: EditorSidebarInfo; stepParam?: boolean;
   /** Put the title (as a breadcrumb continuation), status and actions in the app header bar instead of a header row in the page. */
   headerInShell?: boolean;
-  /** Below 1024px, this editor's own step control in place of the "Step n of m" bar (the course and download editor's form-layout21 rail, the community editor's pills). */
+  /** Below 1024px, this editor's own step control in place of the numbered circles (the community editor's pills). */
   phoneSteps?: React.ReactNode; children: React.ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -61,6 +61,8 @@ export function EditorShell({ breadcrumb, title, status, actions, steps, current
     steps: steps.map((step) => ({ id: step.id, label: step.label, state: editorStepState(step), badge: step.badge, ...(step.group ? { group: step.group } : {}) })),
   } : null;
   const hosted = useEditorContext(data, onStep);
+  // Phones: every editor has the same row of numbered circles (form-layout21's rail); picking one goes to the step's top and focuses its heading.
+  const stepControl = phoneSteps ?? <Stepper layout="rail" steps={steps} current={current} label={stepsLabel} onSelect={(id) => { onStep(id); requestAnimationFrame(focusStep); }} />;
   const t = useTranslations("EditorMode");
   // Live preview (slice 3b): mounted only where it is shown: a column from 1280px, otherwise a full-screen (phone, tablet) or side (1024px+) sheet.
   const column = useMediaQuery("(min-width: 1280px)");
@@ -84,14 +86,13 @@ export function EditorShell({ breadcrumb, title, status, actions, steps, current
       </div>
     </header>;
   if (hosted && data && livePreview) return <div ref={root} className="min-w-0 space-y-6" data-editor-hosted data-editor-live-preview>
-    {phoneSteps ? <div className="flex items-center gap-2 lg:hidden" data-editor-phone-steps=""><div className="min-w-0 flex-1">{phoneSteps}</div>
+    <div className="flex items-center gap-2 lg:hidden" data-editor-phone-steps=""><div className="min-w-0 flex-1 px-2">{stepControl}</div>
       <PhoneRoundButton label={previewLabel} onClick={openSheet} data-editor-phone-preview=""><Eye aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></div>
-      : <EditorStepBar context={data} onStep={onStep} onPreview={openSheet} />}
     {top(<>
           <Button variant="outline" className="min-h-11 max-lg:hidden xl:hidden" onClick={openSheet}><Eye aria-hidden="true" />{previewLabel}</Button>
           </>)}
     <div className={cn("grid min-w-0 gap-6", preview && "xl:max-[1599px]:grid-cols-[minmax(0,1fr)_22rem] min-[1600px]:grid-cols-[minmax(0,1fr)_24rem]")}>
-      <section className={cn("min-w-0 space-y-6", phoneSteps && phoneTargets)} {...(phoneSteps ? { "data-phone-form": "" } : {})}>{children}</section>
+      <section className={cn("min-w-0 space-y-6", phoneSteps && phoneTargets)} {...(phoneSteps ? { "data-phone-form": "" } : {})}><SignInAgainArea>{children}</SignInAgainArea></section>
       {column && <aside aria-label={previewLabel} data-editor-preview className="min-w-0"><div className="sticky top-4">{livePreview("column", { close: closeSheet })}</div></aside>}
     </div>
     <Sheet open={sheetOpen && !column} onOpenChange={(open) => { if (open) openSheet(); else closeSheet(); }}>
@@ -110,11 +111,10 @@ export function EditorShell({ breadcrumb, title, status, actions, steps, current
           {preview && <Sheet><SheetTrigger asChild><Button variant="outline" className="min-h-11 xl:hidden"><Eye aria-hidden="true" />{previewLabel}</Button></SheetTrigger>
             <SheetContent className="w-full overflow-y-auto sm:max-w-md"><SheetHeader><SheetTitle>{previewLabel}</SheetTitle></SheetHeader><div className="p-4">{preview}</div></SheetContent></Sheet>}
           </>)}
-    {/* Below the header, so the header (with Discard and the other actions) has scrolled away before the bar sticks and never sits under it. */}
-    {phoneSteps ? <div className="lg:hidden" data-editor-phone-steps="">{phoneSteps}</div> : <EditorStepBar context={data} onStep={onStep} />}
+    <div className="px-2 lg:hidden" data-editor-phone-steps="">{stepControl}</div>
     {/* Form first, preview column from 1280px (22rem, 24rem from 1600px) only when there is a preview, so an editor without one uses the full width; the steps live in the sidebar. */}
     <div className={cn("grid min-w-0 gap-6", preview && "xl:max-[1599px]:grid-cols-[minmax(0,1fr)_22rem] min-[1600px]:grid-cols-[minmax(0,1fr)_24rem]")}>
-      <section className={cn("min-w-0 space-y-6", phoneSteps && phoneTargets)} {...(phoneSteps ? { "data-phone-form": "" } : {})}>{children}</section>
+      <section className={cn("min-w-0 space-y-6", phoneSteps && phoneTargets)} {...(phoneSteps ? { "data-phone-form": "" } : {})}><SignInAgainArea>{children}</SignInAgainArea></section>
       {preview && <aside aria-label={previewLabel} data-editor-preview className="hidden min-w-0 xl:block"><div className="sticky top-4 space-y-3">
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground" data-editor-preview-label>{previewLabel}</p>{preview}</div></aside>}
     </div>
@@ -125,9 +125,9 @@ export function EditorShell({ breadcrumb, title, status, actions, steps, current
             <SheetContent className="w-full overflow-y-auto sm:max-w-md"><SheetHeader><SheetTitle>{previewLabel}</SheetTitle></SheetHeader><div className="p-4">{preview}</div></SheetContent></Sheet>}
           </>)}
     <div className={cn("grid min-w-0 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]", preview && "xl:grid-cols-[13rem_minmax(0,1fr)_22rem]")}>
-      {phoneSteps && <div className="lg:hidden" data-editor-phone-steps="">{phoneSteps}</div>}
-      <Stepper layout="nav" steps={steps} current={current} onSelect={onStep} label={stepsLabel} className={phoneSteps ? "max-lg:hidden" : undefined} />
-      <section className={cn("min-w-0 space-y-6", phoneSteps && phoneTargets)} {...(phoneSteps ? { "data-phone-form": "" } : {})}>{children}</section>
+      <div className="px-2 lg:hidden" data-editor-phone-steps="">{stepControl}</div>
+      <Stepper layout="nav" steps={steps} current={current} onSelect={onStep} label={stepsLabel} className="max-lg:hidden" />
+      <section className={cn("min-w-0 space-y-6", phoneSteps && phoneTargets)} {...(phoneSteps ? { "data-phone-form": "" } : {})}><SignInAgainArea>{children}</SignInAgainArea></section>
       {preview && <aside aria-label={previewLabel} className="hidden min-w-0 xl:block"><div className="sticky top-4">{preview}</div></aside>}
     </div>
   </div>;

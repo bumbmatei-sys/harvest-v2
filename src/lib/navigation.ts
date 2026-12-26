@@ -1,19 +1,20 @@
-import { Calculator, ChartNoAxesColumn, KeyRound, AppWindow, Coins, Repeat, FileSpreadsheet, ScrollText, Download, Library, ReceiptText, Bookmark, History, Activity, Building2, Columns3, UserRoundPlus, House, ShoppingBag, Zap, BadgeDollarSign, Banknote, ChartColumn, BookOpen, Bot, Briefcase, Building, Calendar, CalendarCheck, CircleCheck, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Compass, Contact, ContactRound, FileText, FileUp, Flag, Gift, Globe, GraduationCap, Handshake, HandCoins, HeartHandshake, Kanban, LayoutDashboard, LayoutTemplate, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ScanQrCode, Send, Settings, Share2, Sheet, SlidersHorizontal, Sparkles, Target, TicketPercent, UserCheck, UserCog, UserRoundCheck, Users, UsersRound, Wallet, Church, Landmark, ChartLine, ChartNoAxesCombined, UserRound, Workflow, Waypoints, TextCursorInput, ShieldCheck, type LucideIcon, ArrowLeftRight, CalendarX2 } from "lucide-react";
+import { Activity, Clock, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, BookOpenCheck, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarHeart, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, GalleryVerticalEnd, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, ListMusic, Hourglass } from "lucide-react";
+import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
-import { hasFeatureGrant, type AccessArea } from "./access-areas";
+import { hasFeatureGrant, parseRoleToken, type AccessArea } from "./access-areas";
 import type { DestinationId } from "./unified-navigation";
 
 /** Message keys in `ComponentsAppShell` that the sidebar and breadcrumb may show. */
-export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "people" | "companies" | "pipelines" | "tasks" | "reports" | "imports" | "campaigns" | "followUp" | "files" | "crmFields" | "pipelineSettings" | "appearance" | "ministrySettings" | "profile"
-  | "office" | "forms" | "mail" | "calendar" | "browser" | "documents" | "spreadsheets" | "giving" | "volunteers" | "livestream" | "churchProfile"
-  | "connect" | "qrAndLinks" | "responses" | "events"
+export type NavLabelKey = "waiting" | "communities" | "crm" | "workspace" | "settings" | "people" | "companies" | "pipelines" | "tasks" | "reports" | "imports" | "campaigns" | "followUp" | "files" | "crmFields" | "pipelineSettings" | "appearance" | "ministrySettings" | "profile"
+  | "office" | "forms" | "mail" | "calendar" | "browser" | "documents" | "spreadsheets" | "giving" | "volunteers" | "services" | "livestream" | "churchProfile"
+  | "connect" | "qrAndLinks" | "responses" | "events" | "ministers" | "churchRequests" | "navRequests" | "bookings"
   | "publishing" | "community" | "commerce" | "chat" | "composer" | "planner" | "socialAccounts" | "socialAnalytics" | "inbox" | "autoDm" | "articles" | "website" | "linkInBio" | "newsletter" | "discover" | "products" | "assistant"
-  | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ledger" | "ledgerBudget" | "gifts" | "recurringGifts" | "givingImport" | "receiptSettings" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "websiteBuilder" | "ministryPage" | "referrals"
+  | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ledger" | "ledgerBudget" | "gifts" | "recurringGifts" | "givingImport" | "receiptSettings" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "readingPlans" | "websiteBuilder" | "ministryPage" | "referrals"
   | "modeOperations" | "modePublic" | "modeAssistant"
   | "volunteersRota" | "volunteersTeams" | "volunteersRequests" | "volunteersAvailability"
   | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity" | "phoneYourAccess" | "phoneAnalytics"
-  | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
+  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createReminder" | "createPersonalEvent" | "createPrayer" | "createNewMessage" | "createPersonal" | "createInvite" | "createQr" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
@@ -54,8 +55,12 @@ export type NavEntry = {
   sectionMatch?: (pathname: string) => boolean;
   /** Omitted: every member sees it. The server still enforces access on every route. */
   permission?: Permission;
+  /** Hidden from every menu while the viewer's features carry this flag (the ministry's People features); direct links still work. */
+  offWhen?: NavFeature;
   /** Per-feature access: a plain link with no capability still hides from a collaborator without this area and from a guest. */
   area?: AccessArea;
+  /** Never shown to a guest or a campaign guest, whose server side refuses the page. */
+  noGuests?: boolean;
   /** Omitted: every audience, including an unspecified one. */
   audiences?: readonly Audience[];
   audienceLabels?: Partial<Record<Audience, NavLabelKey>>;
@@ -82,7 +87,9 @@ export type NavEntry = {
   /** The desktop sidebar's label when it differs from the registry label (the top row "Home" for the Home dashboard). */
   sidebarLabel?: NavLabelKey;
 };
-export type NavFeature = "communities" | "catalog" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals";
+/** The one switch for ads (founder, 25 December 2026: after launch, hidden until then). Off: no menu entry, no "New ad", no search result, and ads addresses go to the Planner. */
+export const adsVisible: boolean = false;
+export type NavFeature = "communities" | "livestream" | "catalog" | "readingPlans" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "organizationsOff" | "pipelinesOff" | "ministers" | "churchRequests" | "ads" | "bookings";
 export type NavItem = { id: string; label: NavLabelKey; icon: LucideIcon; href: string; active: boolean };
 /** A `pinned` group is rendered without a header, above the other groups (Discover). */
 export type NavGroup = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; pinned?: boolean; items: NavItem[] };
@@ -107,9 +114,9 @@ const volunteerViews = /\/volunteers\?(?:.*&)?tab=(?:teams|requests|availability
 export const navEntries: readonly NavEntry[] = [
   // Operations > People (the CRM).
   // People needs contact read access, which plain viewers lost before real data (#345); a CRM view grant keeps it. Viewers never see a dead link.
-  { id: "people", area: "crm", group: "crm", mode: "operations", label: "people", icon: UsersRound, path: "/crm/people", match: has("/crm/people"), sectionMatch: has("/contacts"), permission: "contacts:read" },
-  { id: "companies", area: "crm", group: "crm", mode: "operations", label: "companies", icon: Building, path: "/crm/companies", match: has("/crm/companies") },
-  { id: "pipelines", area: "crm", group: "crm", mode: "operations", label: "pipelines", icon: Kanban, path: "/crm/pipelines", match: (p) => p.includes("/crm/pipelines") || p.includes("/crm/deals") },
+  { id: "people", area: "crm", group: "crm", mode: "operations", label: "people", icon: UsersRound, path: "/crm/people", match: (p) => p.includes("/crm/people") || p.includes("/crm/privacy-requests"), sectionMatch: has("/contacts"), permission: "contacts:read" },
+  { id: "companies", area: "crm", group: "crm", mode: "operations", label: "companies", icon: Building, path: "/crm/companies", match: has("/crm/companies"), offWhen: "organizationsOff" },
+  { id: "pipelines", area: "crm", group: "crm", mode: "operations", label: "pipelines", icon: Kanban, path: "/crm/pipelines", match: (p) => p.includes("/crm/pipelines") || p.includes("/crm/deals"), offWhen: "pipelinesOff" },
   // CRM reports: read-only aggregates; owners and admins see ministry totals, members their own work, viewers never see a dead link.
   { id: "crmReports", group: "crm", mode: "operations", label: "reports", icon: ChartColumn, path: "/crm/reports", match: has("/crm/reports"), permission: "crm:reports" },
   // CRM forms builder: owners and admins build forms that save people to the CRM.
@@ -138,21 +145,36 @@ export const navEntries: readonly NavEntry[] = [
   { id: "churchProfile", group: "workspace", mode: "operations", label: "ministryPage", icon: Landmark, path: "/church-profile", match: under("/church-profile"),
     // Owners and admins only, as the profile API: members:write is the owner/admin permission no collaborator grant reaches (not settings:write).
     // phoneRank after every other entry: Campaigns stays the phone Ministry section's landing page (and keeps its Create button); desktop order is unchanged.
-    permission: "members:write", phoneRank: 2000 },
-  // Volunteers (5 Dec 2026): the roster API's own read rule (owners, admins, members, and collaborators with a Volunteers grant); staff controls on the page follow volunteers:manage.
-  { id: "volunteers", area: "volunteers", group: "workspace", mode: "operations", label: "volunteers", icon: UserCheck, path: "/volunteers", match: (pathname) => under("/volunteers")(pathname.split("?")[0]) && !volunteerViews.test(pathname), permission: "volunteers:read",
+    permission: "members:write", phoneRank: 2000,
+    // "Your page" takes its place wherever that is on; where it is off (production today) this editor stays.
+    offWhen: "linkInBio" },
+  // U06: the ministers directory (public profiles; a verified church also sees "churches only" ones). Hidden unless the directory is open (never in production).
+  { id: "ministers", group: "workspace", mode: "operations", label: "ministers", icon: UserRoundSearch, path: "/ministers", match: under("/ministers"), permission: "contacts:read", feature: "ministers" },
+  // Volunteers (founder, 22 Dec 2026): only the people who assign others to serve (volunteers:manage). Everyone else sees only their own serving.
+  { id: "volunteers", area: "volunteers", group: "workspace", mode: "operations", label: "volunteers", icon: UserCheck, path: "/volunteers", match: (pathname) => under("/volunteers")(pathname.split("?")[0]) && !volunteerViews.test(pathname), permission: "volunteers:manage",
     // phoneRank after Campaigns and Events: Campaigns stays the phone Ministry section's landing page (and keeps its Create button).
     phoneRank: 1999 },
   // The phone's Volunteers views (rota, teams, requests, availability) are pages of the Volunteers dropdown (founder, 18 Dec 2026: no second tab row). Phone only; the page tells them apart by ?tab=.
-  { id: "volunteersTeams", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersTeams", icon: UsersRound, path: "/volunteers?tab=teams", match: (pathname) => /\/volunteers\?(?:.*&)?tab=teams(?:&|$)/.test(pathname), permission: "volunteers:read", phoneOnly: true, unifiedOnly: true },
+  { id: "volunteersTeams", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersTeams", icon: UsersRound, path: "/volunteers?tab=teams", match: (pathname) => /\/volunteers\?(?:.*&)?tab=teams(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
   { id: "volunteersRequests", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersRequests", icon: ArrowLeftRight, path: "/volunteers?tab=requests", match: (pathname) => /\/volunteers\?(?:.*&)?tab=requests(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
-  { id: "volunteersAvailability", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersAvailability", icon: CalendarX2, path: "/volunteers?tab=availability", match: (pathname) => /\/volunteers\?(?:.*&)?tab=availability(?:&|$)/.test(pathname), permission: "volunteers:read", phoneOnly: true, unifiedOnly: true },
-  { id: "livestream", group: "workspace", mode: "operations", status: "planned", label: "livestream", icon: Radio, path: "/livestream", match: under("/livestream") },
+  { id: "volunteersAvailability", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersAvailability", icon: CalendarX2, path: "/volunteers?tab=availability", match: (pathname) => /\/volunteers\?(?:.*&)?tab=availability(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
+  // Service planning (U03-15): its own section, for whoever manages volunteers.
+  { id: "services", area: "volunteers", group: "workspace", mode: "operations", label: "services", icon: ListMusic, path: "/services", match: under("/services"),
+    // As the service tables' row rule: owners, admins and a collaborator with Volunteers = manage.
+    permission: "volunteers:manage",
+    // After Campaigns on the phone, as Volunteers is.
+    phoneRank: 1999 },
+  // Across the ministry's communities the person manages; hidden unless the server reports Live enabled (never in production).
+  { id: "livestream", group: "workspace", mode: "operations", label: "livestream", icon: Radio, path: "/livestream", match: under("/livestream"), permission: "communities:manage", feature: "livestream" },
   { id: "campaigns", area: "campaigns", group: "workspace", mode: "operations", label: "campaigns", icon: Flag, path: "/campaigns", match: under("/campaigns") },
   // HC-13: the follow-up queue. Owners, admins and members open it (a member sees only the cases assigned to them); viewers never see a dead link.
-  { id: "followUp", group: "connect", legacyGroup: "workspace", mode: "operations", label: "followUp", icon: HeartHandshake, path: "/connect/follow-up", match: has("/connect/follow-up"), permission: "followup:work" },
+  { id: "followUp", group: "connect", legacyGroup: "workspace", mode: "operations", label: "followUp", icon: Clock, path: "/connect/follow-up", match: has("/connect/follow-up"), permission: "followup:work" },
+  // U07: everything the ministry asked that has no answer yet, whatever kind it is. A tab of Connections.
+  { id: "waiting", group: "connect", mode: "operations", label: "waiting", icon: Hourglass, path: "/connect/waiting", match: under("/connect/waiting"), permission: "followup:work" },
   // HC-18: referrals between linked churches (received by liaisons, sent by referral staff); only while synthetic referrals are on (never in production).
   { id: "referrals", area: "connect", group: "connect", mode: "operations", label: "referrals", icon: Waypoints, path: "/connect/referrals", match: under("/connect/referrals"), permission: "followup:work", feature: "churchReferrals" },
+  // Book a meeting: every member keeps their own times; hidden unless the booking screens are open (never in production).
+  { id: "bookings", group: "workspace", mode: "operations", label: "bookings", icon: CalendarHeart, path: "/bookings", match: under("/bookings"), feature: "bookings", noGuests: true, phoneRank: 1999 },
   // C14: owners and admins; hidden unless the server reports Events enabled (never in production).
   { id: "events", group: "workspace", mode: "operations", label: "events", icon: CalendarCheck, path: "/events", match: under("/events"), permission: "communities:manage", feature: "events" },
   { id: "files", area: "office", group: "office", legacyGroup: "workspace", mode: "operations", label: "files", icon: Cloud, path: "/files", match: has("/files") },
@@ -170,8 +192,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "recurringGifts", group: "giving", mode: "operations", label: "recurringGifts", icon: Repeat, path: "/giving/recurring", match: under("/giving/recurring"), permission: "giving:record", feature: "fundraising" },
   { id: "givingImport", group: "giving", mode: "operations", label: "givingImport", icon: FileSpreadsheet, path: "/giving/import", match: under("/giving/import"), permission: "giving:record", feature: "fundraising" },
   { id: "receiptSettings", group: "giving", mode: "operations", label: "receiptSettings", icon: ScrollText, path: "/giving/receipt-settings", match: under("/giving/receipt-settings"), permission: "giving:record", feature: "fundraising" },
-  { id: "pledges", group: "giving", mode: "operations", status: "planned", label: "pledges", icon: Handshake, path: "/giving/pledges", match: under("/giving/pledges") },
-  { id: "donors", group: "giving", mode: "operations", status: "planned", label: "donors", icon: UserRoundCheck, path: "/giving/donors", match: under("/giving/donors") },
+  { id: "pledges", group: "giving", mode: "operations", label: "pledges", icon: Handshake, path: "/giving/pledges", match: under("/giving/pledges"), permission: "giving:read_donors", feature: "fundraising" },
+  { id: "donors", group: "giving", mode: "operations", label: "donors", icon: UserRoundCheck, path: "/giving/donors", match: under("/giving/donors"), permission: "giving:read_donors", feature: "fundraising" },
   { id: "funds", group: "giving", mode: "operations", status: "planned", label: "funds", icon: Wallet, path: "/giving/funds", match: under("/giving/funds") },
   { id: "givingPage", group: "giving", mode: "operations", status: "planned", label: "givingPage", icon: BadgeDollarSign, path: "/giving/page", match: under("/giving/page") },
   // Ways to give (CW-10): the ministry's own giving accounts. Owners and admins; hidden unless the server reports Giving open (never in production).
@@ -182,11 +204,14 @@ export const navEntries: readonly NavEntry[] = [
   // Phones are unchanged: their menu keeps the listings page for owners and admins (the entry `discover`).
   { id: "discoverBrowse", group: "discover", mode: "public", label: "discover", icon: Compass, path: "/discover", match: under("/discover"), feature: "discover", screen: "desktop" },
   { id: "discover", group: "discover", mode: "public", label: "discover", icon: Compass, path: "/discover/manage", match: under("/discover/manage"), permission: "catalog:manage", feature: "discover", screen: "phone" },
+  { id: "content", group: "publishing", mode: "public", label: "navContent", icon: Megaphone, path: "/content", match: under("/content"), permission: "social:schedule", unifiedOnly: true },
   { id: "socialPublish", group: "publishing", mode: "public", label: "phonePublish", icon: Send, path: "/social/publish", match: under("/social/publish"), permission: "social:schedule", feature: "social", phoneOnly: true, phoneRank: 1 },
+  // U06: contact and visit requests people sent this church (owners and admins). The shell shows the row only to a ministry that receives them.
+  { id: "churchRequests", group: "publishing", mode: "public", label: "churchRequests", icon: MessageCircleQuestion, path: "/requests", match: under("/requests"), permission: "members:write", feature: "churchRequests" },
   { id: "planner", group: "publishing", mode: "public", label: "planner", icon: CalendarDays, path: "/social/planner", match: (pathname) => under("/social/planner")(pathname) || under("/social/compose")(pathname), permission: "social:schedule", feature: "social", phoneLabel: "phoneScheduled", phoneRank: 2 },
   { id: "inbox", group: "publishing", mode: "public", label: "inbox", icon: MessageSquareText, path: "/social/inbox", match: under("/social/inbox"), permission: "social:inbox", feature: "social", exitTo: "planner", phoneRank: 4 },
   { id: "autoDm", group: "publishing", mode: "public", label: "autoDm", icon: MessageCircleReply, path: "/social/auto-dm", match: under("/social/auto-dm"), permission: "social:auto_dm", feature: "social", phoneRank: 5 },
-  { id: "ads", group: "publishing", mode: "public", label: "ads", icon: Target, path: "/social/ads", match: under("/social/ads"), permission: "ads:manage", feature: "social", phoneRank: 6 },
+  { id: "ads", group: "publishing", mode: "public", label: "ads", icon: Target, path: "/social/ads", match: under("/social/ads"), permission: "ads:manage", feature: "ads", phoneRank: 6 },
   { id: "socialAnalytics", group: "publishing", mode: "public", label: "socialAnalytics", icon: ChartNoAxesCombined, path: "/social/analytics", match: under("/social/analytics"), permission: "social:analytics", feature: "social", phoneRank: 3 },
   // Harvest Mobile M7b: the Social Dashboard pill (phone only; desktop keeps Analytics in the sidebar). Like every section's Dashboard it is the first pill (resolvePhoneNavigation).
   { id: "socialDashboard", group: "publishing", mode: "public", label: "phoneDashboard", icon: LayoutDashboard, path: "/social/dashboard", match: under("/social/dashboard"), permission: "social:analytics", feature: "social", phoneOnly: true },
@@ -199,6 +224,12 @@ export const navEntries: readonly NavEntry[] = [
   { id: "newsletterAudience", group: "newsletter", mode: "public", label: "audience", icon: ContactRound, path: "/newsletter/audience", match: under("/newsletter/audience"), permission: "newsletter:read", feature: "newsletter" },
   { id: "signupForms", group: "newsletter", mode: "public", label: "signupForms", icon: ClipboardPen, path: "/newsletter/forms", match: under("/newsletter/forms"), permission: "newsletter:manage", feature: "newsletter" },
   { id: "newsletterSender", group: "newsletter", mode: "public", label: "newsletterSender", icon: ShieldCheck, path: "/newsletter/sender", match: under("/newsletter/sender"), permission: "newsletter:delivery", feature: "newsletter" },
+  // Publish > Pages (U05-06): the list of the ministry's public pages. Where "Your page" is off the Ministry page stays the section's first page.
+  { id: "publishPages", group: "website", mode: "public", label: "navPages", icon: GalleryVerticalEnd, path: "/pages", match: under("/pages"), permission: "bio:manage", feature: "linkInBio" },
+  // The Website tool's first screen on phones (founder's navigation reference): its three pages as rows. The desktop keeps them in the sidebar.
+  { id: "websiteHub", group: "website", mode: "public", label: "website", icon: Globe, path: "/site", match: under("/site"), permission: "blog:manage", feature: "blog", phoneOnly: true,
+    // Where "Your page" is on, Publish > Pages is that list, on phones too.
+    offWhen: "linkInBio" },
   { id: "linkInBio", group: "website", mode: "public", label: "linkInBio", icon: Link2, path: "/link-in-bio", match: under("/link-in-bio"), permission: "bio:manage", feature: "linkInBio" },
   { id: "articles", group: "website", mode: "public", label: "articles", icon: Newspaper, path: "/blog", match: under("/blog"), permission: "blog:manage", feature: "blog" },
   { id: "website", group: "website", mode: "public", status: "planned", label: "websiteBuilder", icon: LayoutTemplate, path: "/website", match: under("/website") },
@@ -208,6 +239,8 @@ export const navEntries: readonly NavEntry[] = [
   // Public > Courses and products (their own group: sold or given outside a community too).
   // Free courses and downloads: live only where the catalogue server is (feature "catalog"; off in production with it). Every role can read the list; the server gates authoring.
   { id: "courses", area: "catalog", group: "commerce", mode: "public", label: "courses", icon: BookOpen, path: "/courses", match: under("/courses"), feature: "catalog" },
+  // Reading plans for the free app's Bible (U04-06): written here, approved by Harvest staff. Hidden where the Bible screens are off.
+  { id: "readingPlans", area: "catalog", group: "commerce", mode: "public", label: "readingPlans", icon: BookOpenCheck, path: "/reading-plans", match: under("/reading-plans"), permission: "catalog:manage", feature: "readingPlans" },
   { id: "products", area: "catalog", group: "commerce", mode: "public", label: "products", icon: Package, path: "/products", match: under("/products"), feature: "catalog" },
   { id: "coaching", group: "commerce", mode: "public", status: "planned", label: "coaching", icon: CalendarClock, path: "/coaching", match: under("/coaching") },
   { id: "coupons", group: "commerce", mode: "public", status: "planned", label: "coupons", icon: TicketPercent, path: "/coupons", match: under("/coupons") },
@@ -215,7 +248,7 @@ export const navEntries: readonly NavEntry[] = [
   // Settings entries are not in the sidebar: the Settings pop-up (profile menu) links to their routes, and they keep their breadcrumb and mode.
   { id: "socialAccounts", group: "settings", mode: "operations", label: "socialAccounts", icon: UserCog, path: "/social/accounts", match: under("/social/accounts"), permission: "social:connect", feature: "social" },
   { id: "crmFields", area: "crm", group: "settings", mode: "operations", label: "crmFields", icon: SlidersHorizontal, path: "/crm/settings/fields", match: has("/crm/settings/fields") },
-  { id: "pipelineSettings", area: "crm", group: "settings", mode: "operations", label: "pipelineSettings", icon: Workflow, path: "/crm/settings/pipelines", match: has("/crm/settings/pipelines") },
+  { id: "pipelineSettings", area: "crm", group: "settings", mode: "operations", label: "pipelineSettings", icon: Workflow, path: "/crm/settings/pipelines", match: has("/crm/settings/pipelines"), offWhen: "pipelinesOff" },
   { id: "appearance", area: "settings", group: "settings", mode: "operations", label: "appearance", icon: Palette, path: "/appearance", match: (p) => p.endsWith("/appearance") },
   // Every member can open it; only owners and admins can change the ministry type (enforced by the API).
   { id: "ministrySettings", area: "settings", group: "settings", mode: "operations", label: "ministrySettings", icon: Settings, path: "/settings", match: (p) => p.endsWith("/settings") },
@@ -236,7 +269,7 @@ export const navEntries: readonly NavEntry[] = [
 
 /** Whether a registry entry shows for this viewer (live, feature on, permitted, area and audience match): the menus' own rule, for pages that link to other entries. */
 export const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
-  entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
+  entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.offWhen || !features.includes(entry.offWhen)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.noGuests || role === undefined || !["guest", "campaign_guest"].includes(parseRoleToken(role).role)) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
 const labelFor = (entry: NavEntry, audience: Audience | null | undefined) => (audience && entry.audienceLabels?.[audience]) || entry.label;
 /** `screen` (NavEntry): `phone` is the phone menu and the phone drawer (the sidebars' `keepTop` form); otherwise the desktop sidebar. */
 const onScreen = (entry: NavEntry, phone: boolean) => entry.screen === undefined || entry.screen === (phone ? "phone" : "desktop");
@@ -252,7 +285,7 @@ const toItem = (entry: NavEntry, { tenantId, audience, pathname }: { tenantId: s
 export function resolveNavigation({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): NavGroup[] {
   return legacyGroups.map((group) => ({
     ...group,
-    items: entries.map((entry, index) => ({ entry, rank: entry.legacyRank ?? index })).filter(({ entry }) => !entry.phoneOnly && entry.screen !== "phone" && (entry.legacyGroup ?? entry.group) === group.id && visibleTo(entry, role, audience, features))
+    items: entries.map((entry, index) => ({ entry, rank: entry.legacyRank ?? index })).filter(({ entry }) => !entry.phoneOnly && !entry.unifiedOnly && entry.screen !== "phone" && (entry.legacyGroup ?? entry.group) === group.id && visibleTo(entry, role, audience, features))
       .sort((a, b) => a.rank - b.rank).map(({ entry }) => toItem(entry, { tenantId, audience, pathname })),
   })).filter((group) => group.items.length > 0);
 }
@@ -274,7 +307,7 @@ export function resolveMode({ pathname, choice, fallback = "operations" }: { pat
 /** Which modes have at least one visible (live, permitted, audience-matching) entry; an empty mode is hidden from the switcher. */
 export function modeAvailability({ role, audience, features = [], keepTop = false }: Omit<Viewer, "tenantId"> & { keepTop?: boolean }, entries: readonly NavEntry[] = navEntries): Record<NavMode, boolean> {
   // The Home overview and, on the desktop, the other top rows (resolveSidebarTop) show in every mode, so they never make a mode available on their own.
-  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && entry.group !== "home" && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && visibleTo(entry, role, audience, features));
+  const available = (mode: NavMode) => entries.some((entry) => !entry.unifiedOnly && entry.mode === mode && entry.group !== "home" && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && visibleTo(entry, role, audience, features));
   return { operations: available("operations"), public: available("public"), assistant: available("assistant") };
 }
 
@@ -298,7 +331,7 @@ export function resolveModeNavigation({ tenantId, role, audience, pathname, feat
   const resolved: ModeResolution = mode ? { mode, neutral: false } : resolveMode({ pathname, choice }, entries);
   const groups = groupsByMode[resolved.mode].map((group) => ({
     ...group,
-    items: entries.filter((entry) => !entry.phoneOnly && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
+    items: entries.filter((entry) => !entry.phoneOnly && !entry.unifiedOnly && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
   })).filter((group) => group.items.length > 0);
   return { ...resolved, groups };
 }
@@ -309,7 +342,7 @@ export function resolveModeNavigation({ tenantId, role, audience, pathname, feat
  */
 export function sectionLabel(pathname: string, audience?: Audience | null, entries: readonly NavEntry[] = navEntries, access?: { role?: string; features?: readonly NavFeature[] }): NavLabelKey | null {
   const entry = entries.find((item) => item.status !== "planned" && (item.match(pathname) || item.sectionMatch?.(pathname)));
-  if (!entry || (access && !visibleTo(entry, access.role, audience, access.features ?? []))) return null;
+  if (!entry || (access && !visibleTo(entry, access.role, audience, (access.features ?? []).filter((feature) => feature !== "organizationsOff" && feature !== "pipelinesOff")))) return null;
   return labelFor(entry, audience);
 }
 
@@ -337,7 +370,7 @@ export type PhoneTabId = "home" | "people" | "assistant" | "publish" | "store";
  */
 export type PhoneSectionDef = { id: string; label: NavLabelKey; groups: readonly NavGroupId[] };
 export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly PhoneSectionDef[] }[] = [
-  { id: "home", label: "phoneHome", icon: House, sections: [{ id: "overview", label: "overview", groups: ["home"] }, { id: "office", label: "office", groups: ["office"] }, { id: "ministry", label: "workspace", groups: ["workspace"] }] },
+  { id: "home", label: "phoneHome", icon: HomeIcon, sections: [{ id: "overview", label: "overview", groups: ["home"] }, { id: "office", label: "office", groups: ["office"] }, { id: "ministry", label: "workspace", groups: ["workspace"] }] },
   { id: "people", label: "people", icon: UsersRound, sections: [{ id: "crm", label: "crm", groups: ["crm"] }, { id: "connect", label: "connect", groups: ["connect"] }, { id: "giving", label: "giving", groups: ["giving"] }] },
   { id: "assistant", label: "modeAssistant", icon: Sparkles, sections: [{ id: "chat", label: "chat", groups: ["chat"] }] },
   { id: "publish", label: "phonePublish", icon: Send, sections: [{ id: "social", label: "phoneSocial", groups: ["publishing", "discover"] }, { id: "newsletter", label: "newsletter", groups: ["newsletter"] }, { id: "website", label: "website", groups: ["website"] }] },
@@ -350,7 +383,7 @@ export const phoneTabs: readonly { id: PhoneTabId; label: NavLabelKey; icon: Luc
  * opens that page's existing create dialog once; see use-create-intent.ts). Kinds with no create path yet (donation, pledge, fund, coupon,
  * coaching, membership, workshop, volunteer, livestream, spreadsheet, appointment, email, QR and link outside a campaign, single follow-up) stay out.
  */
-export type PhoneCreateGroupId = "office" | "ministry" | "people" | "giving" | "publish" | "store" | "communityPost";
+export type PhoneCreateGroupId = "office" | "ministry" | "people" | "giving" | "publish" | "store" | "communityPost" | "personal";
 /** Prototype order; `tab` is the bottom tab whose group comes first (Home puts Office first). */
 export const phoneCreateGroups: readonly { id: PhoneCreateGroupId; label: NavLabelKey; tab?: PhoneTabId }[] = [
   { id: "office", label: "office", tab: "home" }, { id: "ministry", label: "workspace" }, { id: "people", label: "people", tab: "people" },
@@ -359,7 +392,10 @@ export const phoneCreateGroups: readonly { id: PhoneCreateGroupId; label: NavLab
 /** A capability, or `files:upload`: the Files rule (owners, admins and members upload; a collaborator's effective role there is viewer). */
 export type CreateRule = Permission | "files:upload";
 export const canCreate = (role: string, rule: CreateRule) => rule === "files:upload" ? ["owner", "admin", "member"].includes(role) : can(role, rule);
+import type { QuickCreate, QuickKind } from "./quick-create";
 export type PhoneCreateKind = {
+  /** Opens this quick-create form in place (`src/lib/quick-create.ts`) instead of navigating to `path`. */
+  quick?: QuickKind;
   id: string; group: PhoneCreateGroupId; label: NavLabelKey; icon: LucideIcon;
   /** The registry entry the create step belongs to: the kind shows only when the viewer can see it (role, area, audience, feature, not planned). */
   entryId: string;
@@ -371,17 +407,17 @@ export type PhoneCreateKind = {
   permission: CreateRule;
 };
 export const phoneCreateKinds: readonly PhoneCreateKind[] = [
-  { id: "task", group: "office", label: "createTask", icon: ListChecks, entryId: "tasks", path: "/crm/tasks", intent: "task", permission: "tasks:write" },
-  { id: "document", group: "office", label: "createDocument", icon: FileText, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write" },
+  { id: "task", group: "office", label: "createTask", icon: ListChecks, entryId: "tasks", path: "/crm/tasks", intent: "task", permission: "tasks:write", quick: "task" },
+  { id: "document", group: "office", label: "createDocument", icon: FileText, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write", quick: "document" },
   { id: "upload", group: "office", label: "createUpload", icon: FileUp, entryId: "files", path: "/files", intent: "upload", permission: "files:upload" },
-  { id: "event", group: "ministry", label: "createEvent", icon: Calendar, entryId: "events", path: "/events/new", permission: "communities:manage" },
-  { id: "campaign", group: "ministry", label: "createCampaign", icon: Flag, entryId: "campaigns", path: "/campaigns/new", permission: "campaigns:write" },
-  { id: "person", group: "people", label: "createPerson", icon: UserRoundPlus, entryId: "people", path: "/crm/people", intent: "person", permission: "contacts:write" },
+  { id: "event", group: "ministry", label: "createEvent", icon: Calendar, entryId: "events", path: "/events/new", permission: "communities:manage", quick: "event" },
+  { id: "campaign", group: "ministry", label: "createCampaign", icon: Flag, entryId: "campaigns", path: "/campaigns/new", permission: "campaigns:write", quick: "project" },
+  { id: "person", group: "people", label: "createPerson", icon: UserRoundPlus, entryId: "people", path: "/crm/people", intent: "person", permission: "contacts:write", quick: "person" },
   { id: "organization", group: "people", label: "createOrganization", icon: Building2, entryId: "companies", path: "/crm/companies", intent: "organization", permission: "companies:write" },
   { id: "pipeline", group: "people", label: "createPipeline", icon: Columns3, entryId: "pipelineSettings", path: "/crm/settings/pipelines", intent: "pipeline", permission: "crm:pipelines_write" },
   { id: "form", group: "people", label: "createForm", icon: TextCursorInput, entryId: "crmForms", path: "/crm/forms/new", permission: "crm:forms_manage" },
-  { id: "fundraiser", group: "giving", label: "createFundraiser", icon: PiggyBank, entryId: "fundraising", path: "/giving/fundraising", intent: "fundraiser", permission: "fundraising:manage" },
-  { id: "expense", group: "giving", label: "createExpense", icon: ReceiptText, entryId: "ledger", path: "/giving/ledger", intent: "expense", permission: "giving:record" },
+  { id: "fundraiser", group: "giving", label: "createFundraiser", icon: PiggyBank, entryId: "fundraising", path: "/giving/fundraising", intent: "fundraiser", permission: "fundraising:manage", quick: "fundraiser" },
+  { id: "expense", group: "giving", label: "createExpense", icon: ReceiptText, entryId: "ledger", path: "/giving/ledger", intent: "expense", permission: "giving:record", quick: "expense" },
   { id: "socialPost", group: "publish", label: "createSocialPost", icon: Send, entryId: "planner", path: "/social/compose", permission: "social:schedule" },
   { id: "newsletter", group: "publish", label: "createNewsletter", icon: MailPlus, entryId: "newsletterCampaigns", path: "/newsletter/campaigns", intent: "newsletter", permission: "newsletter:campaigns" },
   { id: "automation", group: "publish", label: "createAutomation", icon: Zap, entryId: "newsletterAutomations", path: "/newsletter/automations", intent: "automation", permission: "newsletter:campaigns" },
@@ -390,14 +426,47 @@ export const phoneCreateKinds: readonly PhoneCreateKind[] = [
   { id: "linkInBio", group: "publish", label: "createLinkInBio", icon: Link2, entryId: "linkInBio", path: "/link-in-bio", permission: "bio:manage" },
   { id: "adCampaign", group: "publish", label: "createAdCampaign", icon: Target, entryId: "ads", path: "/social/ads/new", permission: "ads:manage" },
   { id: "autoDm", group: "publish", label: "createAutoDm", icon: MessageCircleReply, entryId: "autoDm", path: "/social/auto-dm/new", permission: "social:auto_dm" },
-  { id: "course", group: "store", label: "createCourse", icon: BookOpen, entryId: "courses", path: "/products/new/course", permission: "catalog:manage" },
+  { id: "course", group: "store", label: "createCourse", icon: BookOpen, entryId: "courses", path: "/products/new/course", permission: "catalog:manage", quick: "course" },
   { id: "digitalProduct", group: "store", label: "createDigitalProduct", icon: Package, entryId: "products", path: "/products/new/download", permission: "catalog:manage" },
-  { id: "community", group: "store", label: "createCommunity", icon: MessagesSquare, entryId: "communities", path: "/communities", intent: "community", permission: "communities:manage" },
+  { id: "community", group: "store", label: "createCommunity", icon: MessagesSquare, entryId: "communities", path: "/communities", intent: "community", permission: "communities:manage", quick: "community" },
 ];
+/**
+ * The phone Create sheet's rows that have no create flow of their own yet (navigation reference, 20 Dec 2026): each opens the closest real screen (Gift: the gifts list; Note: a
+ * new document; Message: the social inbox; Follow-up: the follow-up queue). They are kept apart from `phoneCreateKinds` (the desktop menu and the Home quick actions list that one).
+ */
+export const phoneOnlyCreateKinds: readonly PhoneCreateKind[] = [
+  { id: "gift", group: "giving", label: "createGift", icon: Coins, entryId: "gifts", path: "/giving/gifts", permission: "giving:record", quick: "gift" },
+  { id: "note", group: "office", label: "createNote", icon: NotebookPen, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write", quick: "note" },
+  { id: "followUp", group: "people", label: "createFollowUp", icon: Clock, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "followUp" },
+  { id: "reminder", group: "office", label: "createReminder", icon: AlarmClock, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "reminder" },
+  { id: "invite", group: "people", label: "createInvite", icon: UserPlus, entryId: "people", path: "/crm/people", permission: "members:write", quick: "invite" },
+  { id: "qr", group: "people", label: "createQr", icon: QrCode, entryId: "connectLinks", path: "/connect/links", permission: "campaigns:write", quick: "qr" },
+];
+/** The phone-only rows this viewer may use, by group (same visibility and permission rules as `resolvePhoneCreate`). */
+export function resolvePhoneOnlyCreate({ tenantId, role, visible }: { tenantId: string; role?: string; visible: readonly NavEntry[] }): PhoneCreateGroup[] {
+  if (role === undefined) return [];
+  return phoneCreateGroups.map((group) => ({
+    id: group.id, label: group.label,
+    items: phoneOnlyCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
+      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId, ...(kind.quick === "note" ? { canLinkPerson: canCreate(role, "notes:write") } : {}), ...(kind.quick === "event" ? { canLinkProject: canCreate(role, "campaigns:write") } : {}) } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
+  })).filter((group) => group.items.length > 0);
+}
+/**
+ * New message (navigation reference): a private message to a member of one of the viewer's communities, through the communities' own direct messages. The row exists only
+ * when the viewer has such a community (chat on, direct messages open); otherwise there is nothing to start and the row is left out. Added to the phone-only rows.
+ */
+export function withMessageCreate(groups: readonly PhoneCreateGroup[], tenantId: string, communities: readonly { slug: string; name: string }[]): PhoneCreateGroup[] {
+  if (!communities.length) return [...groups];
+  const item: PhoneCreateItem = { id: "message", label: "createMessage", icon: MessageSquareText, href: `/workspaces/${tenantId}/communities`, active: false, quick: { kind: "message", tenantId, communities }, tone: 0 };
+  const publish = groups.find((group) => group.id === "publish");
+  if (publish) return groups.map((group) => group === publish ? { ...group, items: [...group.items, item] } : group);
+  const base = phoneCreateGroups.find((group) => group.id === "publish")!;
+  return [...groups, { id: base.id, label: base.label, items: [item] }];
+}
 /** Icon tint, cycling through the theme's series colours like the prototype (sage, blue, violet, sand) by the kind's place in the full list. */
 export type PhoneCreateTone = 0 | 1 | 2 | 3;
 /** `text` is an already written name (a community's own name) shown instead of the `label` message. */
-export type PhoneCreateItem = NavItem & { tone: PhoneCreateTone; text?: string };
+export type PhoneCreateItem = NavItem & { tone: PhoneCreateTone; text?: string; /** Set on the rows that open a quick-create form in place. */ quick?: QuickCreate };
 export type PhoneCreateGroup = { id: PhoneCreateGroupId; label: NavLabelKey; items: PhoneCreateItem[] };
 /** The + sheet for one viewer: visible kinds by group, the current tab's group first, then prototype order; empty groups left out. */
 export function resolvePhoneCreate({ tenantId, role, visible, tab }: { tenantId: string; role?: string; visible: readonly NavEntry[]; tab: PhoneTabId | null }): PhoneCreateGroup[] {
@@ -405,7 +474,7 @@ export function resolvePhoneCreate({ tenantId, role, visible, tab }: { tenantId:
   const groups = phoneCreateGroups.map((group) => ({
     id: group.id, label: group.label, first: group.tab !== undefined && group.tab === tab,
     items: phoneCreateKinds.flatMap((kind, index): PhoneCreateItem[] => kind.group === group.id && visible.some((entry) => entry.id === kind.entryId) && canCreate(role, kind.permission)
-      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, tone: (index % 4) as PhoneCreateTone }] : []),
+      ? [{ id: kind.id, label: kind.label, icon: kind.icon, href: `/workspaces/${tenantId}${kind.path}${kind.intent ? `?create=${kind.intent}` : ""}`, active: false, ...(kind.quick ? { quick: { kind: kind.quick, tenantId, ...(kind.quick === "event" ? { canLinkProject: canCreate(role, "campaigns:write") } : {}) } } : {}), tone: (index % 4) as PhoneCreateTone }] : []),
   })).filter((group) => group.items.length > 0);
   return [...groups.filter((group) => group.first), ...groups.filter((group) => !group.first)].map(({ id, label, items }) => ({ id, label, items }));
 }
@@ -433,7 +502,8 @@ export type PhoneTab = { id: PhoneTabId | FreeTabId | DestinationId; label: NavL
  */
 export type PhoneNavigation = { tabs: PhoneTab[]; tab: PhoneTab | null; section: PhoneSection | null; create: PhoneCreateGroup[]; dock: boolean; landing: boolean;
   /** false (the unified menu): the dock draws no page pill row; a section's other pages are the page title's dropdown instead. Omitted: the earlier row. */ pagePills?: false;
-  /** The free app decides where its + shows itself (`freeCreateEligible`); when set, the ministry rule (Home tab section home pages) does not apply. */ createHere?: boolean };
+  /** The free app decides where its + shows itself (`freeCreateEligible`); when set, the ministry rule (Home tab section home pages) does not apply. */ createHere?: boolean;
+  /** Phone-only Create rows that open the closest existing screen (`resolvePhoneOnlyCreate`); the phone Create sheet appends them to `create`. */ createExtra?: PhoneCreateGroup[] };
 /**
  * The dock's row above the bottom tabs (founder, 11 Dec 2026): the open section's page pills only when the person has more than one page there (a
  * single pill is no choice, so the row is not drawn), and the + button on the Home tab's section home pages. Ministry and personal apps alike.
@@ -485,26 +555,29 @@ export function resolvePhoneNavigation({ tenantId, role, audience, pathname, fea
 export type FreeTabId = "home" | "discover" | "library" | "bible" | "events";
 export type FreePageDef = { id: string; label: NavLabelKey; icon: LucideIcon; href: string | null };
 export type FreeSectionDef = { id: string; label: NavLabelKey; /** Drawn in the bottom tab's hold menu (prototype: Overview a house, Communities people). */ icon?: LucideIcon; pages: readonly FreePageDef[] };
-export type FreeDiscoverPage = "all" | "community" | "course" | "product";
+export type FreeDiscoverPage = "all" | "community" | "course" | "product" | "event";
+/** `event` is given only where public events can be searched; the Events page joins the others then. */
+export type FreeDiscoverLinks = { hrefs: Record<Exclude<FreeDiscoverPage, "event">, string> & { event?: string }; active: FreeDiscoverPage };
 export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly FreeSectionDef[] }[] = [
-  { id: "home", label: "phoneHome", icon: House, sections: [
+  { id: "home", label: "phoneHome", icon: HomeIcon, sections: [
     // FA-8: Activity is assembled from the person's own notes, course progress and memberships (`personalActivity`).
-    { id: "overview", label: "overview", icon: House, pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" },
+    { id: "overview", label: "overview", icon: HomeIcon, pages: [{ id: "dashboard", label: "phoneDashboard", icon: LayoutDashboard, href: "/account/welcome" },
       { id: "activity", label: "phoneActivity", icon: Activity, href: "/account/activity" }] },
     { id: "communities", label: "communities", icon: UsersRound, pages: [{ id: "yours", label: "phoneYours", icon: MessagesSquare, href: "/account/communities" }, { id: "discoverCommunities", label: "discover", icon: Compass, href: "/discover?type=community" }] },
   ] },
   // The prototype's section is "Browse"; Harvest labels it Discover (founder, 4 Dec 2026).
   { id: "discover", label: "discover", icon: Compass, sections: [{ id: "browse", label: "discover", pages: [
-    { id: "all", label: "phoneAll", icon: LayoutDashboard, href: "/discover" }, { id: "community", label: "communities", icon: MessagesSquare, href: "/discover?type=community" },
-    { id: "course", label: "courses", icon: BookOpen, href: "/discover?type=course" }, { id: "product", label: "products", icon: Package, href: "/discover?type=product" },
+    // The order is Discover's own (`discoverOrder`), after All.
+    { id: "all", label: "phoneAll", icon: LayoutDashboard, href: "/discover" }, { id: "course", label: "courses", icon: BookOpen, href: "/discover?type=course" },
+    { id: "community", label: "communities", icon: MessagesSquare, href: "/discover?type=community" }, { id: "product", label: "products", icon: Package, href: "/discover?type=product" },
   ] }] },
   { id: "library", label: "phoneLibrary", icon: Library, sections: [{ id: "myLibrary", label: "phoneYourLibrary", pages: [
     { id: "learning", label: "phoneLearning", icon: GraduationCap, href: "/account/learning" }, { id: "notes", label: "phoneNotes", icon: FileText, href: "/account/notes" },
-    { id: "resources", label: "phoneResources", icon: Package, href: "/account/resources" }, { id: "downloads", label: "phoneDownloads", icon: Download, href: "/account/downloads" },
+    { id: "resources", label: "phoneResources", icon: Package, href: "/account/resources" },
   ] }] },
   { id: "bible", label: "phoneBible", icon: BookOpen, sections: [{ id: "scripture", label: "phoneScripture", pages: [
-    // Bible reader screens (founder, 12 Dec 2026): Read is public (the text is not personal); Saved verses need a signed-in person. Plans waits for its own PR.
-    { id: "read", label: "phoneRead", icon: BookOpen, href: "/bible" }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: null }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: "/account/bible/saved" },
+    // Bible reader screens (founder, 12 Dec 2026): Read is public (the text is not personal); Saved verses need a signed-in person. Plans lists approved reading plans.
+    { id: "read", label: "phoneRead", icon: BookOpen, href: "/bible" }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: "/bible/plans" }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: "/account/bible/saved" },
   ] }] },
   { id: "events", label: "events", icon: CalendarCheck, sections: [{ id: "gatherings", label: "phoneGatherings", pages: [
     { id: "upcoming", label: "phoneUpcoming", icon: CalendarCheck, href: "/account/events" }, { id: "going", label: "phoneGoing", icon: CircleCheck, href: "/account/events?view=going" },
@@ -512,19 +585,31 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
   ] }] },
 ];
 /**
- * The desktop rail of the signed-in member shell (founder, 5 Dec 2026): the free app's tabs plus My communities, with the profile pinned at the bottom. A
- * `null` href has no page yet and is shown disabled (coming soon), never invented. Search and Activity have no desktop page and are left out.
+ * The desktop navigation of the signed-in member shell, as data in one place (the sidebar draws it; a new sidebar can read the same list): everything
+ * the phone's dock and app grid reach (founder, 22 Dec 2026: the desktop follows the phone), with the profile pinned at the bottom. A `gate` names the
+ * deployment switch that must be open (`personalAppGates`); `serving` shows only for a person with a shift. A `null` href has no page yet and is shown
+ * disabled (coming soon), never invented.
  */
-export type FreeRailId = FreeTabId | "communities" | "profile";
-export type FreeRailItem = { id: FreeRailId; label: NavLabelKey; icon: LucideIcon; href: string | null; /** Pinned to the bottom of the rail. */ end?: true };
+export type FreeRailId = FreeTabId | "communities" | "activity" | "profile" | "connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings";
+export type FreeRailItem = { id: FreeRailId; label: NavLabelKey | `phoneApps.${"connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings"}`; icon: LucideIcon; href: string | null; /** Other addresses that mark this entry. */ also?: readonly string[]; /** Pinned to the bottom. */ end?: true; gate?: "connect" | "saved" | "churches" | "communities" | "tools" | "serving" };
 export const freeRail: readonly FreeRailItem[] = [
-  { id: "home", label: "phoneHome", icon: House, href: "/account/welcome" },
+  { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
+  // Phones reach Activity through Home's page pills; desktop has no pills, so it has its own entry.
+  { id: "activity", label: "phoneActivity", icon: Activity, href: "/account/activity" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
-  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
+  // Chats and Communities are one entry with two chips (founder, 23 Dec 2026).
+  { id: "connect", label: "phoneApps.connect", icon: MessageSquareText, href: "/account/connect", also: ["/account/communities"], gate: "connect" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
-  { id: "events", label: "events", icon: CalendarCheck, href: "/account/events" },
-  { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities" },
-  { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", end: true },
+  // Courses and resources are one entry with two chips (founder, 22 Dec 2026); /account/library opens the right one.
+  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/library", also: ["/account/learning", "/account/resources"], gate: "tools" },
+  { id: "notes", label: "phoneApps.notes", icon: NotebookPen, href: "/account/notes", gate: "tools" },
+  // The calendar and the events are one entry with the chips All and Events.
+  { id: "calendar", label: "phoneApps.calendar", icon: Calendar, href: "/account/calendar", also: ["/account/events"] },
+  { id: "prayer", label: "phoneApps.prayer", icon: HeartHandshake, href: "/account/prayer", gate: "tools" },
+  { id: "churches", label: "phoneApps.churches", icon: Church, href: "/account/churches", also: ["/account/ministers"], gate: "churches" },
+  { id: "serving", label: "phoneApps.serving", icon: HandHeart, href: "/account/serving", gate: "serving" },
+  // Saved and Settings are rows on the profile page.
+  { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", also: ["/account/saved", "/account/preferences"], end: true },
 ];
 export const freeTabIds: readonly FreeTabId[] = freeTabs.map((tab) => tab.id);
 /** The shared screen of a tab that is not built yet. */
@@ -534,14 +619,15 @@ const signInFirst = (href: string) => `/sign-in?next=${encodeURIComponent(href)}
  * The free app's phone menu for one screen. `discover` gives the Discover pills' links (the open search with each type, so the page URL stays the
  * state) and the open type. `search` is the same tabs with only built pages, for the header's search sheet.
  */
-export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options, unified = true }: { tab: FreeTabId; page?: string; signedIn: boolean; /** false (HARVEST_UNIFIED_NAV=disabled): the earlier menu with the dock page pills. */ unified?: boolean;
-  discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions }): { nav: PhoneNavigation; search: PhoneTab[] } {
+export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options, unified = true, tools = true }: { tab: FreeTabId; page?: string; signedIn: boolean; /** false: the Notes screen is closed here, so no menu or search lists it. */ tools?: boolean; /** false (HARVEST_UNIFIED_NAV=disabled): the earlier menu with the dock page pills. */ unified?: boolean;
+  discover?: FreeDiscoverLinks; create?: FreeCreateOptions }): { nav: PhoneNavigation; search: PhoneTab[] } {
   const build = (builtOnly: boolean) => freeTabs.map((tab): PhoneTab => {
     const open = tab.id === current;
     const sections = tab.sections.map((sectionDef, sectionIndex): PhoneSection => {
-      const pages = sectionDef.pages.filter((page) => !builtOnly || page.href !== null);
+      const events = tab.id === "discover" && discover?.hrefs.event ? [{ id: "event", label: "events" as const, icon: CalendarCheck, href: discover.hrefs.event }] : [];
+      const pages = [...sectionDef.pages, ...events].filter((page) => (!builtOnly || page.href !== null) && (tools || page.id !== "notes"));
       const items = pages.map((page, pageIndex): NavItem => {
-        const raw = tab.id === "discover" && discover ? discover.hrefs[page.id as FreeDiscoverPage] : page.href ?? freeComingSoonHref(tab.id);
+        const raw = tab.id === "discover" && discover ? discover.hrefs[page.id as FreeDiscoverPage]! : page.href ?? freeComingSoonHref(tab.id);
         const href = !signedIn && raw.startsWith("/account/") ? signInFirst(raw) : raw;
         const active = open && (tab.id === "discover" && discover ? discover.active === page.id : currentPage ? currentPage === page.id : sectionIndex === 0 && pageIndex === 0);
         return { id: page.id, label: page.label, icon: page.icon, href, active };
@@ -552,7 +638,10 @@ export function resolveFreePhoneNavigation({ tab: current, page: currentPage, si
   });
   const tabs = build(false), tab = tabs.find((item) => item.active) ?? null;
   const section = tab?.sections.find((item) => item.active) ?? null;
-  const create = signedIn && options && freeCreateEligible(tab, section, unified) ? freeCreateGroups(options) : [];
+  // Where Notes, Prayer and Calendar are closed, the + offers none of their forms.
+  const own = personalCreateGroup(options?.message), mine = tools ? own : { ...own, items: own.items.filter((item) => item.id === "newMessage") };
+  const create = !signedIn ? [] : unified ? [...(mine.items.length ? [mine] : []), ...freeCreateGroups(options ?? { communities: [] })]
+    : options && freeCreateEligible(tab, section) ? freeCreateGroups(options) : [];
   return { nav: { tabs, tab, section, create, ...(unified ? { pagePills: false as const } : {}), dock: true, landing: section !== null && phoneSectionPage(section) === null, createHere: true }, search: build(true).filter((item) => item.sections.length > 0) };
 }
 
@@ -568,17 +657,32 @@ export function freeTabRow(tab: PhoneTab): PhoneTab {
 }
 
 /**
- * The free app's floating + (founder rule, 18 Dec 2026): only where there is a real create action and the list has items. Today that is a post in a joined
- * community, offered on Home > Communities (its list of joined communities); every other screen has no + (the groups are empty when nothing can be created).
+ * Where the earlier free menu (flag off) shows its +: the main screens, not Home > Communities or Library > Learning (the prototype leaves them out). The unified
+ * menu shows the + on every signed-in screen (founder's navigation reference, 19 Dec 2026): a reminder and a prayer can always be created.
  */
-export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: PhoneSection | null, unified = true): boolean {
+export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: PhoneSection | null): boolean {
   if (!tab || !section) return false;
-  // The earlier menu (flag off): the + on the main screens, not on Home > Communities or Library > Learning (the prototype leaves them out).
-  if (!unified) return section.id !== "communities" && !section.items.some((item) => item.active && item.id === "learning");
-  return section.id === "communities" && section.items.some((item) => item.active && item.id === "yours");
+  // Nor Library > Learning and Resources, Discover's pages or the Bible: the earlier menu never had a + there.
+  return section.id !== "communities" && !section.items.some((item) => item.active && ["learning", "resources", "read", "all", "community", "course", "product"].includes(item.id));
 }
 /** What a free account can create, read by the page (server) from data that already exists: joined communities whose forum lets this person post. */
-export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[] };
+export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[]; /** Communities where a private message can start. */ message?: readonly { slug: string; name: string }[] };
+/**
+ * The personal + sheet's own rows (missing-screens reference, Personal → Create), in its order, each a form over an existing service: a private note, a private
+ * message to a member of one of the person's communities (only when there is one), a private prayer, a personal reminder and a personal event (the calendar's form). Bookmark has
+ * nothing to save to yet.
+ */
+export function personalCreateGroup(message: FreeCreateOptions["message"] = []): PhoneCreateGroup {
+  const items: PhoneCreateItem[] = [
+    { id: "personalNote", label: "createNote", icon: NotebookPen, href: "/account/notes", active: false, tone: 3, quick: { kind: "myNote", tenantId: "" } },
+    ...(message.length ? [{ id: "newMessage", label: "createNewMessage" as const, icon: MessageSquareText, href: "/account/connect", active: false, tone: 0 as const, quick: { kind: "message" as const, tenantId: "", communities: message } }] : []),
+    { id: "prayer", label: "createPrayer", icon: HeartHandshake, href: "/account/prayer", active: false, tone: 2, quick: { kind: "prayer", tenantId: "" } },
+    { id: "personalReminder", label: "createReminder", icon: AlarmClock, href: "/account/calendar", active: false, tone: 1, quick: { kind: "myReminder", tenantId: "" } },
+    // The calendar's own "New event" form.
+    { id: "personalEvent", label: "createPersonalEvent", icon: CalendarDays, href: "/account/calendar?new=1", active: false, tone: 0 },
+  ];
+  return { id: "personal", label: "createPersonal", items };
+}
 /**
  * The free + sheet's groups. A community post opens that community's forum with its existing composer open on a category the person may post in
  * (`?new=<category>`, the forum's own entry point). One pill per community, named by the community.

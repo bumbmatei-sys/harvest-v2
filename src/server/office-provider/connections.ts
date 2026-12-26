@@ -26,6 +26,8 @@ export type OfficeDeps = {
   review: OfficeMailReview;
   /** Injected by unit and integration tests only. The HTTP gate never supplies a sender. */
   testDelivery?: true;
+  /** Set by the route gate in local development only (`next dev`): sending goes into the in-memory demo mailbox, never anywhere else. Production, staging and every production build leave it off. */
+  demoOutbox?: true;
   /** Set by the non-production route gate only. Calendar writes also need the synthetic provider and a non-production environment. */
   calendarWrites?: true;
   /** Set by the non-production route gate only: Docs import may export from the synthetic provider. */
@@ -73,13 +75,15 @@ function connectionView(row: Connection, deps: OfficeDeps) {
         ? (calendarWriteActions.includes(action) && !calendarWritesOn(deps) ? "disabled" : "available")
         : "unavailable",
     ]))},
-    ...(row.kind === "mail" && { send: "disabled" }),
+    ...(row.kind === "mail" && { send: (deps.testDelivery || deps.demoOutbox) && deps.provider.id === "fake" ? "available" : "disabled" }),
   };
 }
 
 /** Outcome only; calendar writes add the provider event reference. Never titles, notes, times or attendees. */
 export const auditOffice = (tx: Transaction, tenantId: string, actorId: string, action: OfficeRequest["action"], targetId: string, outcome: string, eventRef?: string) =>
   tx.insert(auditLogs).values({ tenantId, actorId, action: `office.${action}`, targetId, metadata: eventRef ? { outcome, eventRef } : { outcome } });
+
+const isTaken = (error: unknown): boolean => !!error && typeof error === "object" && ((error as { code?: unknown }).code === "23505" || isTaken((error as { cause?: unknown }).cause));
 
 export async function officeConnection(tx: Transaction, tenant: string, owner: string, id: string | undefined, write: boolean) {
   if (!id) throw unavailable();
@@ -157,7 +161,13 @@ export function officeLifecycle(db: Database, actor: string, workspace: string, 
       const attemptId = randomUUID();
       let started;
       try {
-        started = await provider.startConnect(credential, { attemptId, kind: input.kind, platform: input.platform, access: input.access, existing: account ?? undefined });
+        // The person's account of this platform, or the profile of an attempt still open: further uses join it, never a second profile.
+        const mine = and(owner, eq(officeConnections.platform, input.platform), eq(officeConnections.provider, provider.id));
+        const [sibling] = account ? [] : await tx.select().from(officeConnections).where(mine).orderBy(officeConnections.createdAt, officeConnections.id).limit(1);
+        const [open] = account || sibling ? [] : await tx.select({ profileRef: officeConnectAttempts.profileRef }).from(officeConnectAttempts)
+          .where(and(attempts, eq(officeConnectAttempts.platform, input.platform), eq(officeConnectAttempts.provider, provider.id))).limit(1);
+        started = await provider.startConnect(credential, { attemptId, kind: input.kind, platform: input.platform, access: input.access, existing: account ?? undefined,
+          ...(sibling?.profileRef && { join: { ref: sibling.externalAccountRef, profileRef: sibling.profileRef } }), ...(open && { profileRef: open.profileRef }) });
       } catch (error) {
         const result = providerFailure(error);
         await auditOffice(tx, tenant, actor, action, attemptId, result.state);
@@ -197,19 +207,26 @@ export function officeLifecycle(db: Database, actor: string, workspace: string, 
       if (result.state === "pending") return { state: "pending" } as const;
       if (result.state !== "connected") return fail();
       const update = { ...cleanHealth(result.health, attempt.kind), noticeVersion: attempt.noticeVersion };
+      const connected = () => tx.execute(sql`select set_config('app.office_attempt_done', ${attempt.id}, true)`);
       let row;
       if (previous && existing) {
         if (previous.ref !== result.accountRef || previous.profileRef !== attempt.profileRef || previous.platform !== attempt.platform) return fail();
         [row] = await tx.update(officeConnections).set(update).where(and(owner, eq(officeConnections.id, existing.id))).returning();
       } else {
         // A legacy row owns no valid grant; its replacement receives a fresh connection id.
-        [row] = await tx.insert(officeConnections).values({
-          ...update, tenantId: tenant, ownerUserId: actor, kind: attempt.kind, platform: attempt.platform,
-          profileRef: attempt.profileRef, provider: provider.id, externalAccountRef: result.accountRef,
-        }).onConflictDoNothing().returning();
+        // Refused by the database when the account is someone else's, or this use already exists.
+        try {
+          [row] = await tx.transaction(inner => inner.insert(officeConnections).values({
+            ...update, tenantId: tenant, ownerUserId: actor, kind: attempt.kind, platform: attempt.platform,
+            profileRef: attempt.profileRef, provider: provider.id, externalAccountRef: result.accountRef,
+          }).onConflictDoNothing().returning());
+        } catch (error) {
+          if (!isTaken(error)) throw error;
+        }
         if (!row) return fail();
         if (existing) await tx.delete(officeConnections).where(and(owner, eq(officeConnections.id, existing.id)));
       }
+      await connected();
       await tx.delete(officeConnectAttempts).where(condition);
       await auditOffice(tx, tenant, actor, action, row.id, row.health);
       return { state: "connected", connection: connectionView(row, current) } as const;
@@ -237,17 +254,8 @@ export function officeLifecycle(db: Database, actor: string, workspace: string, 
       return available(connectionView({ ...row, ...health }, current));
     }
 
-    if (account) {
-      try {
-        await provider.disconnect(credential, account);
-      } catch (error) {
-        if (!(error instanceof OfficeProviderError && error.code === "NOT_FOUND")) {
-          const result = providerFailure(error);
-          await auditOffice(tx, tenant, actor, action, row.id, result.state);
-          return result;
-        }
-      }
-    }
+    // Harvest stops using it now. When this was the account's last use, the database notes it and it is disconnected at the provider right after,
+    // again and again until the provider confirms (release.ts).
     await tx.delete(officeConnections).where(condition);
     await auditOffice(tx, tenant, actor, action, row.id, "disconnected");
     return { state: "disconnected" } as const;

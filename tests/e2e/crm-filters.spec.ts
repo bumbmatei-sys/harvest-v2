@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { moreFilters } from "./helpers/unified-nav";
+import { openFilters } from "./helpers/unified-nav";
 import { expect, test } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -32,22 +32,21 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
     const grid = page.getByRole("grid", { name: title, exact: true });
     await expect(grid.getByRole("row")).toHaveCount(3);
     const initialURL = page.url();
-    await trigger.click();
-    await moreFilters(page);
+    await openFilters(page);
     await panel.getByPlaceholder("Search fields").fill("Name");
-    await panel.getByRole("option", { name: /^Name\s*Text$/ }).click();
+    await panel.getByRole("option", { name: /^Name$/ }).click();
     await panel.getByLabel("Value", { exact: true }).fill("North");
     await panel.getByRole("button", { name: "Add condition", exact: true }).click();
     await expect(panel.getByRole("list", { name: "Draft filters" })).toContainText("Name contains North");
     expect(page.url()).toBe(initialURL);
     await expect(grid.getByRole("row")).toHaveCount(3);
-    await panel.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(trigger).toBeFocused();
-    await trigger.click();
+    await page.keyboard.press("Escape");
+    if (await trigger.isVisible()) await expect(trigger).toBeFocused();
+    await openFilters(page);
     await expect(panel.getByRole("list", { name: "Draft filters" })).toHaveCount(0);
-    await panel.getByRole("option", { name: new RegExp(`^${valueField}\\s*Text$`) }).click();
+    await panel.getByRole("option", { name: new RegExp(`^${valueField}$`) }).click();
     await panel.getByLabel("Condition").selectOption("is_not_empty");
-    await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+    await panel.getByRole("button", { name: "Show results", exact: true }).click();
     await expect(grid.getByRole("row")).toHaveCount(2);
     await expect(page).toHaveURL(/f=/);
     const filteredURL = page.url();
@@ -56,7 +55,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
     // Edit directly through a chip, validate locally, then cancel via Escape.
     await page.getByRole("button", { name: `Edit filter ${valueField} is not empty`, exact: true }).click();
     await panel.getByLabel("Condition").selectOption("contains");
-    await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+    await panel.getByRole("button", { name: "Show results", exact: true }).click();
     await expect(panel.getByRole("alert")).toContainText("Complete the filter");
     expect(page.url()).toBe(filteredURL);
     await page.keyboard.press("Escape");
@@ -64,7 +63,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
     expect(page.url()).toBe(filteredURL);
     // Clear is staged and must be applied; outside dismissal also discards.
     await trigger.click();
-    await panel.getByRole("button", { name: "Clear all", exact: true }).click();
+    await panel.getByRole("button", { name: "Clear", exact: true }).click();
     await page.getByRole("heading", { name: title, exact: false }).click();
     await expect(panel).toBeHidden();
     expect(page.url()).toBe(filteredURL);
@@ -98,9 +97,9 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
         // The Filters trigger is a Radix control: wait for hydration, or the click is lost (see crm.spec.ts hydrated()).
         await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
         // Measured while closed: the unified phone's open sheet is a modal that hides the button from the accessibility tree.
-        const triggerWidth = width < 1024 ? (await trigger.boundingBox())!.width : null;
-        await trigger.click();
-        await moreFilters(page);
+        const opener = (await trigger.isVisible()) ? trigger : page.locator("main [data-phone-more]");
+        const triggerWidth = width < 1024 ? (await opener.boundingBox())!.width : null;
+        await openFilters(page);
         await expect(panel).toBeVisible();
         const box = await panel.boundingBox();
         expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -108,7 +107,7 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
         expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
         if (width < 1024) {
           expect(triggerWidth!).toBeGreaterThanOrEqual(44);
-          expect((await panel.getByRole("button", { name: "Apply filter", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          expect((await panel.getByRole("button", { name: "Show results", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
         await page.screenshot({ path: `${evidence}/${route}-${width}-${mode}-panel.png` });
         const axe = await new AxeBuilder({ page }).analyze();
@@ -119,9 +118,9 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
       }
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await trigger.click();
-    await panel.getByRole("button", { name: "Clear all", exact: true }).click();
-    await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+    await openFilters(page);
+    await panel.getByRole("button", { name: "Clear", exact: true }).click();
+    await panel.getByRole("button", { name: "Show results", exact: true }).click();
     await expect(grid.getByRole("row")).toHaveCount(3);
     await page.reload();
     await expect(grid.getByRole("row")).toHaveCount(3);
@@ -141,11 +140,10 @@ test("shared filters: staged changes, edit/remove, saved views, exports and resp
   expect((await page.request.put(`${api}/members`, { data: { email, role: "viewer" }, headers: { origin } })).status()).toBe(200);
   expect((await page.request.put(`${api}/members`, { data: { email, role: "collaborator", grants: { crm: "view" } }, headers: { origin } })).status()).toBe(200);
   await other.goto(`${root}/crm/people`);
-  await other.getByRole("button", { name: "Filters", exact: true }).click();
-  await moreFilters(other);
-  await other.getByRole("option", { name: /^Name\s*Text$/ }).click();
+  await openFilters(other);
+  await other.getByRole("option", { name: /^Name$/ }).click();
   await other.getByLabel("Value", { exact: true }).fill("No matches");
-  await other.getByRole("button", { name: "Apply filter", exact: true }).click();
+  await other.getByRole("button", { name: "Show results", exact: true }).click();
   await expect(other.getByRole("heading", { name: "No matching people" })).toBeVisible();
   await expect(other.getByRole("button", { name: "Save as new list", exact: true })).toHaveCount(0);
   await context.close();
@@ -166,14 +164,14 @@ test("shared filters: limit, overflow chips, staged removal and successful editi
   await active.getByRole("button", { name: "+7 more", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Filters", exact: true });
   await expect(panel.getByText("Use up to 10 conditions.")).toBeVisible();
-  await expect(panel.getByRole("option", { name: /^Name\s*Text$/ })).toHaveAttribute("aria-disabled", "true");
+  await expect(panel.getByRole("option", { name: /^Name$/ })).toHaveAttribute("aria-disabled", "true");
   await panel.getByRole("button", { name: "Edit filter Name does not contain Excluded 9", exact: true }).click();
   await panel.getByLabel("Value", { exact: true }).fill("Updated");
   await panel.getByRole("button", { name: "Update condition", exact: true }).click();
   expect(new URL(page.url()).searchParams.getAll("f").join()).not.toContain("Updated");
   await panel.getByRole("button", { name: "Remove filter Name does not contain Excluded 0", exact: true }).click();
-  await expect(panel.getByRole("option", { name: /^Name\s*Text$/ })).not.toHaveAttribute("aria-disabled", "true");
-  await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+  await expect(panel.getByRole("option", { name: /^Name$/ })).not.toHaveAttribute("aria-disabled", "true");
+  await panel.getByRole("button", { name: "Show results", exact: true }).click();
   await expect(page).toHaveURL(/Updated/);
   expect(new URL(page.url()).searchParams.getAll("f")).toHaveLength(9);
   await active.getByRole("button", { name: "Remove filter Name does not contain Excluded 1", exact: true }).click();

@@ -1,3 +1,4 @@
+import { putMember } from "@/server/workspaces";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
@@ -10,9 +11,10 @@ import { readSiteAddresses, siteAddressScope } from "../../src/lib/site-address"
 import { GET } from "../../src/app/api/public/ministries/[tenantId]/profile/route";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
+import { callAs } from "../helpers/definer-call";
 import { users } from "../../src/db/schema";
-import { createWorkspace } from "../../src/server/workspaces";
-import { ministryProfileImage, publicMinistryProfile, readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
+import { createWorkspace, updateWorkspaceName } from "../../src/server/workspaces";
+import { ministryProfileImage, publicMinistryProfile, readMinistryDetails, readMinistryProfile, saveMinistryProfile, publicFacts } from "../../src/server/ministry-profile";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
@@ -68,6 +70,13 @@ it("projects only published fields at each visibility and denies cross-ministry 
   expect(result.locations).toEqual([expect.objectContaining({ name: "Chapel", primary: true })]);
   expect(new URL(result.locations[0].mapsHref).searchParams.get("query")).toBe("1 A & B #2, München, DE");
   expect(result.locations[0].visibility).toBeUndefined();
+  // Public by design: the function itself, asked by another ministry's owner, gives the published public fields and nothing else.
+  const [{ data }] = await callAs<{ data: { fields: Record<string, unknown>; locations: Record<string, unknown>[] } }>(f.db, { user: outsider, ministry: other },
+    sql`select public.ministry_public_profile(${tenant}::uuid, null) as data`);
+  expect(Object.keys(data)).toEqual(["fields", "locations"]);
+  expect(Object.keys(data.fields).sort()).toEqual(["name", "website"]);
+  expect(data.locations).toHaveLength(1);
+  for (const hidden of ["tenant_id", "visibility", "created_at", "latitude", "longitude", "pin_check"]) expect(data.locations[0]).not.toHaveProperty(hidden);
   const members = await readMinistryProfile(f.db, member, tenant);
   expect(members.fields).toEqual({ ...result.fields, phone: "+1 555 0100" });
   expect(members.locations).toHaveLength(2);
@@ -203,4 +212,49 @@ it("fills empty draft facts once without overwriting a name or copying staff med
   expect(rows).toMatchObject([{ draft: { name: "Keep", bio: "Public text",
     socials: [{ network: "facebook", url: "https://example.invalid/social" }] },
     profile_logo_id: expect.any(String), profile_cover_id: null }]);
+});
+
+it("tells the page editor which facts are not on the public page, so hidden stays visibly hidden", async () => {
+  const creator = "hidden-owner";
+  await f.db.insert(users).values({ id: creator, name: creator, email: `${creator}@example.invalid`, emailVerified: true });
+  const ministry = (await createWorkspace(f.db, creator, "Hidden facts ministry", "church")).tenantId;
+  await saveMinistryProfile(f.db, creator, ministry, { version: 0, fields: {
+    website: { value: "https://ministry.example.invalid", visibility: "public" }, description: { value: "Old staff text" },
+    email: { value: "private@example.invalid" },
+  }, locations: [location, { ...location, primary: false, name: "Staff place", visibility: "staff" }] });
+  const read = await readMinistryDetails(f.db, creator, ministry);
+  const staffPlace = (read.details.locations as { id: string; name: string }[]).find((place) => place.name === "Staff place")!;
+  expect(read.hidden.sort()).toEqual(["description", `location:${staffPlace.id}`]);
+  expect(read.details).toMatchObject({ email: { showOnPublicPage: false } });
+});
+
+it("shows an admin's preview the public contacts and never a hidden one", async () => {
+  const creator = "public-contacts-owner", helper = "public-contacts-admin";
+  for (const id of [creator, helper]) await f.db.insert(users).values({ id, name: id, email: `${id}@example.invalid`, emailVerified: true });
+  const ministry = (await createWorkspace(f.db, creator, "Public contacts ministry", "church")).tenantId;
+  await putMember(f.db, creator, ministry, `${helper}@example.invalid`, "admin");
+  await saveMinistryProfile(f.db, creator, ministry, { version: 0, fields: { email: { value: "public@example.invalid", visibility: "public" }, phone: { value: "+44 1522 000000", visibility: "staff" } },
+    locations: [{ ...location, services: [{ day: 7, time: "10:00", name: "Sunday service" }] }] });
+  const read = await readMinistryDetails(f.db, helper, ministry);
+  expect(read.details).not.toHaveProperty("email");
+  const facts = publicFacts(read);
+  expect(facts).toMatchObject({ email: "public@example.invalid", locations: [{ services: [{ day: 7, time: "10:00", name: "Sunday service" }] }] });
+  expect(facts.phone).toBeUndefined();
+});
+
+it("sends an admin no contacts or hidden facts, and says which of the two reads it is", async () => {
+  const read = await readMinistryDetails(f.db, admin, tenant);
+  expect(read.canEditContacts).toBe(false);
+  expect(read.details).not.toHaveProperty("email");
+  expect(read.details).not.toHaveProperty("phone");
+  expect(read.hidden).toEqual([]);
+});
+
+it("refuses a page editor opened before the ministry was renamed, so the old name is not put back", async () => {
+  const before = await readMinistryProfile(f.db, owner, tenant) as { version: number };
+  const saved = await saveMinistryProfile(f.db, owner, tenant, { version: before.version, fields: { name: { value: "Old public name", visibility: "public" } } }) as { version: number };
+  expect(await updateWorkspaceName(f.db, admin, tenant, { name: "New public name" })).toEqual({ name: "New public name", profileVersion: { before: saved.version, after: saved.version + 1 } });
+  // The editor still holds what it loaded and sends every field, the old name with it.
+  await expect(saveMinistryProfile(f.db, owner, tenant, { version: saved.version, fields: { name: { value: "Old public name", visibility: "public" } } })).rejects.toMatchObject({ status: 409 });
+  expect((await readMinistryProfile(f.db, owner, tenant) as { fields: { name?: string } }).fields.name).toBe("New public name");
 });

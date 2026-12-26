@@ -1,7 +1,7 @@
 "use client";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Archive, Check, ArchiveRestore, BadgeCheck, ChevronRight, Copy, FileInput, FilePlus2, FolderInput, Globe, History, Link2, Lock, MoreHorizontal, Paperclip, Pencil, Save, Share2, Star, Trash2, Type, Wand2 } from "lucide-react";
+import { Archive, Check, ArchiveRestore, BadgeCheck, ChevronRight, Copy, FileInput, FilePlus2, FolderInput, FolderKanban, Globe, History, Link2, Lock, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Save, Share2, Star, Trash2, Type, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
@@ -9,13 +9,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShareExportOptions, type ShareExportAction } from "@/components/docs/share-export";
+import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 export type MenuAction =
   | "renameDoc" | "copyDocLink" | "favorite" | "favoriteTop" | "favoriteSidebar" | "sharePage" | "duplicateDoc" | "moveDoc" | "archiveDoc" | "trashDoc" | "toggleWiki" | "protectDoc"
   | "renamePage" | "copyPageLink" | "duplicatePage" | "archivePage" | "deletePage" | "addSubpage" | "protectPage"
   | "moveUp" | "moveDown" | "makeSubpage" | "moveOut" | "attachStorage" | "attachUpload" | "importHtml" | "importHtmlSplit" | "importMarkdown"
-  | "applyTemplate" | "saveTemplate" | "history" | "share" | "pageStyles" | "relationships";
+  | "applyTemplate" | "saveTemplate" | "history" | "share" | "pageStyles" | "relationships" | "projects";
 
 const itemClass = "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-start text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none";
 /** On a phone the fly-outs open as the drawer's second level (with a back arrow) instead of side popovers, which would not fit the screen. */
@@ -33,13 +34,22 @@ function Sub({ icon: Icon, label, children }: { icon: typeof Copy; label: string
  * admins, share on the web, destinations and file exports). Only what the person may do is shown. `variant="drawer"` is the phone menu: a round
  * button that opens the same menu in a bottom drawer, with the page tools of the desktop rail (page styles, relationships) added.
  */
-export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite, favoritePlacement, archived, wiki, docProtected, pageProtected, onAction, onShare, publicOffered, blogOffered = false, variant = "popover" }: {
+export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite, favoritePlacement, archived, wiki, docProtected, pageProtected, onAction, onShare, publicOffered, blogOffered = false, hasProjects = false, variant = "popover" }: {
   tenantId: string; docId: string; pageId: string; canEdit: boolean; canManage: boolean; favorite: boolean; favoritePlacement: "top" | "sidebar" | null; archived: boolean; wiki: boolean; docProtected: boolean; pageProtected: boolean; publicOffered: boolean; onAction: (action: MenuAction) => void;
-  onShare: (action: ShareExportAction, scope: "doc" | "page") => void; blogOffered?: boolean; variant?: "popover" | "drawer";
+  onShare: (action: ShareExportAction, scope: "doc" | "page") => void; blogOffered?: boolean; hasProjects?: boolean; variant?: "popover" | "drawer";
 }) {
-  const t = useTranslations("Docs"), [open, setOpen] = useState(false), [scope, setScope] = useState("doc"), [level, setLevel] = useState<{ label: string; content: React.ReactNode } | null>(null);
+  const t = useTranslations("Docs"), linked = useTranslations("LinkedRecords"), [open, setOpen] = useState(false), [scope, setScope] = useState("doc"), [level, setLevel] = useState<{ label: string; content: React.ReactNode } | null>(null);
   const drawer = variant === "drawer";
   const close = () => { setOpen(false); setLevel(null); };
+  // Pin to Home is the document's favourite at the top of the list. Undo runs the editor's current handler, not the one from before the change.
+  const shell = useTranslations("ComponentsAppShell"), latest = useRef(onAction);
+  useEffect(() => { latest.current = onAction; });
+  const onHome = favorite && favoritePlacement === "top";
+  const pinHome = () => {
+    const back: MenuAction = onHome ? "favoriteTop" : favorite ? "favoriteSidebar" : "favorite";
+    run(onHome ? "favorite" : "favoriteTop");
+    notify.success(shell(onHome ? "unpinnedFromHome" : "pinnedToHome"), { id: "home-pin", action: { label: shell("pinUndo"), onClick: () => latest.current(back) } });
+  };
   const run = (a: MenuAction) => { close(); onAction(a); };
   const item = (a: MenuAction, Icon: typeof Copy, label: string, danger = false) => <button type="button" className={cn(itemClass, danger && "text-destructive")} onClick={() => run(a)}><Icon className={cn("size-4", danger ? "" : "text-muted-foreground")} aria-hidden="true" />{label}</button>;
   const toggle = (Icon: typeof Copy, label: string, checked: boolean, change: () => void) => <div className="flex min-h-11 items-center justify-between gap-3 px-3"><span className="flex items-center gap-3 text-sm"><Icon className="size-4 text-muted-foreground" aria-hidden="true" />{label}</span><Switch aria-label={label} checked={checked} onCheckedChange={() => { setOpen(false); change(); }} /></div>;
@@ -52,12 +62,14 @@ export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite,
   const attachSub = canEdit && <Sub icon={Paperclip} label={t("attachFile")}>{item("attachUpload", Paperclip, t("uploadFile"))}{item("attachStorage", Paperclip, t("fromStorage"))}</Sub>;
   const templates = canEdit && <div className="my-1 space-y-0 border-t pt-1">{item("applyTemplate", Wand2, t("applyTemplate"))}{item("saveTemplate", Save, t("saveAsTemplate"))}</div>;
   const tabs = <Tabs value={scope} onValueChange={setScope}>
-    <TabsList className={cn("grid w-full grid-cols-2", drawer && "h-auto [&_[role=tab]]:min-h-11")}><TabsTrigger value="doc">{t("entireDoc")}</TabsTrigger><TabsTrigger value="page">{t("thisPage")}</TabsTrigger></TabsList>
+    <TabsList className={cn("grid w-full grid-cols-2", drawer && "mx-4 h-auto w-[calc(100%-2rem)] [&_[role=tab]]:min-h-11")}><TabsTrigger value="doc">{t("entireDoc")}</TabsTrigger><TabsTrigger value="page">{t("thisPage")}</TabsTrigger></TabsList>
     <TabsContent value="doc" className="mt-2 flex flex-col">
       {shareExport("doc")}
       {canEdit && item("renameDoc", Pencil, t("rename"))}
       {item("copyDocLink", Link2, t("copyLink"))}
+      {hasProjects && item("projects", FolderKanban, linked("projects"))}
       {favoriteSub}
+      <button type="button" className={itemClass} data-pin-home="" onClick={pinHome}>{onHome ? <PinOff className="size-4 text-muted-foreground" aria-hidden="true" /> : <Pin className="size-4 text-muted-foreground" aria-hidden="true" />}{shell(onHome ? "unpinHome" : "pinHome")}</button>
       {item("duplicateDoc", Copy, t("duplicate"))}
       {canManage && item("moveDoc", FolderInput, t("moveTo"))}
       {importSub}
@@ -83,7 +95,7 @@ export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite,
   const levels = { drawer, open: setLevel };
   if (drawer) return <Level.Provider value={levels}>
     <PhoneRoundButton label={t("docMenuLabel")} aria-haspopup="dialog" onClick={() => setOpen(true)} data-docs-menu-trigger=""><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
-    <PhoneDrawer open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title={level ? level.label : t("settings")} onBack={level ? () => setLevel(null) : undefined} expandable={!level} data-docs-menu="">
+    <PhoneDrawer fit open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title={level ? level.label : t("settings")} onBack={level ? () => setLevel(null) : undefined} expandable={!level} data-docs-menu="">
       <div className="p-3 pt-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{level ? <div className="flex flex-col" data-docs-submenu>{level.content}</div> : tabs}</div>
     </PhoneDrawer>
   </Level.Provider>;

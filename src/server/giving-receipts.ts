@@ -5,11 +5,13 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, givingReceiptNumbers, givingReceiptSettings, ministryLocations, ministryProfileFields, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { loadLiveContact } from "./contacts";
-import { giftForReceipt, givingSummary, personGivingEntries, requireGivingContactAccess, type GivingEntry } from "./giving-history";
+import { givingYear } from "../lib/giving-year";
+import { giftForReceipt, personGivingEntries, requireGivingContactAccess, type GivingEntry } from "./giving-history";
+import { mergeSave } from "./changed-meanwhile";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
-const settingsInput = z.object({ footer: z.string().trim().max(1000) }).strict();
+const settingsInput = z.object({ footer: z.string().trim().max(1000), was: z.string().max(1000).optional() }).strict();
 export const statementYear = z.coerce.number().int().min(1900).max(9998);
 
 export function readReceiptFooter(db: Database, user: string, workspace: string) {
@@ -21,10 +23,12 @@ export function readReceiptFooter(db: Database, user: string, workspace: string)
 }
 
 export function saveReceiptFooter(db: Database, user: string, workspace: string, data: unknown) {
-  const { footer } = settingsInput.parse(data);
+  const input = settingsInput.parse(data);
   return withTenant(db, user, uuidInput.parse(workspace), "giving:record", async (tx, tenantId) => {
-    await tx.insert(givingReceiptSettings).values({ tenantId, footer })
-      .onConflictDoUpdate({ target: givingReceiptSettings.tenantId, set: { footer } });
+    await tx.insert(givingReceiptSettings).values({ tenantId }).onConflictDoNothing();
+    const [stored] = await tx.select({ footer: givingReceiptSettings.footer }).from(givingReceiptSettings).where(eq(givingReceiptSettings.tenantId, tenantId)).for("update");
+    const { footer } = mergeSave<{ footer: string }>(input.was === undefined ? undefined : { footer: input.was }, { footer: input.footer }, stored);
+    await tx.update(givingReceiptSettings).set({ footer }).where(eq(givingReceiptSettings.tenantId, tenantId));
     return { footer };
   });
 }
@@ -71,7 +75,7 @@ export function giftReceipt(db: Database, user: string, workspace: string, entry
     const header = await receiptHeader(tx, tenant);
     const number = await receiptNumber(tx, tenant, { entryId: id });
     await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "giving.receipt.read", targetId: id });
-    return { ...header, number, donorName, gift };
+    return { ...header, number, donorName, donorId: contactId, gift };
   });
 }
 
@@ -91,7 +95,7 @@ export function yearlyGivingStatement(db: Database, user: string, workspace: str
     const statements = [];
     for (const [currency, gifts] of [...grouped].sort(([a], [b]) => a.localeCompare(b))) {
       const number = await receiptNumber(tx, tenant, { contactId: person, year, currency });
-      statements.push({ number, currency, amountCents: givingSummary(gifts).totals[0].amountCents, entries: gifts });
+      statements.push({ number, currency, ...givingYear(gifts, year) });
     }
     if (!statements.length) throw new AccessError(404, message("MinistryHome.noGifts"), { reason: "no_gifts_in_year" });
     await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "giving.statement.read", metadata: { year: String(year), currencyCount: String(statements.length) } });

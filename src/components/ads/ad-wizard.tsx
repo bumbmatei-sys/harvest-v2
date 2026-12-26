@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { composeHref } from "@/lib/social/compose-return";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Rocket } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -61,6 +63,8 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
   }, [api, initialRequest, tenantId, t]);
 
   const set = useCallback(<K extends keyof Draft>(field: K, value: Draft[K]) => { setNotice(""); setStage((p) => p === "checked" || p === "failed" ? "editing" : p); setServerProblems([]); setDraft((d) => ({ ...d, [field]: value })); }, []);
+  // The draft stays on this device while the post is written, and is restored on the way back.
+  const router = useRouter(), writePost = () => { writeLocal(tenantId, draft); router.push(composeHref(tenantId, { kind: "ad" })); };
   const changeMode = (mode: Mode) => { setNotice(""); setStep("create"); setDraft((d) => ({ ...emptyDraft(mode, d.adAccountId), name: mode === "add_ad" ? "" : d.name, goal: d.goal === "messages" && mode === "boost" ? "" : d.goal })); };
   const issues = useMemo(() => problems(draft), [draft]);
   const bad = (field: string) => touched && issues.some((p) => p.field === field || p.field.startsWith(`${field}.`));
@@ -154,7 +158,7 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
     {phase === "launched" ? <Launched base={base} mode={draft.mode} status={draft.status} onAnother={startOver} /> :
     <WizardLayout steps={steps} current={step} onStepChange={go} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}
       validate={(id) => { setTouched(true); return !issues.some((p) => p.step === id); }} backLabel={t("back")} nextLabel={t("next")} footerStart={<Button asChild variant="ghost" size="responsive"><Link href={base}>{t("cancel")}</Link></Button>}>
-      {step === "create" && <CreateStepBody {...props} changeMode={changeMode} />}
+      {step === "create" && <CreateStepBody {...props} changeMode={changeMode} onNewPost={writePost} />}
       {step === "objective" && <ObjectiveStep draft={draft} set={set} bad={bad} />}
       {step === "budget" && <BudgetStep {...props} />}
       {step === "adset" && <AdSetStep {...props} />}

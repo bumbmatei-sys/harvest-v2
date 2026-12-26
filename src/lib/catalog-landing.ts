@@ -23,6 +23,8 @@ export const landingInput = z.object({
   aboutHeading: line(landingLimits.aboutHeading).default(""),
   aboutBody: text(landingLimits.aboutBody).default(""),
   aboutPhotoId: z.uuid().nullable().default(null),
+  // "Look inside" pictures, in page order. Left out, the stored ones stay.
+  sampleFileIds: z.array(z.uuid()).max(3).refine((list) => new Set(list).size === list.length).optional(),
   faq: z.array(z.object({ question: line(landingLimits.question).pipe(z.string().min(1)), answer: text(landingLimits.answer).pipe(z.string().min(1)) }).strict())
     .max(landingLimits.faq).default([]),
   ctaQuote: text(landingLimits.ctaQuote).default(""),
@@ -54,15 +56,21 @@ export type LandingPrice = { currency: LandingCurrency; cents: number; oldCents:
 export function catalogCardPrice(price: LandingPrice | null, freeLabel = "Free") {
   return { price, paid: price !== null, priceLabel: price ? formatMoney(price.cents, price.currency) : freeLabel };
 }
+/** The same for anyone but the ministry's staff: while selling is closed it says only that there is a price, never the amount. */
+export function openCardPrice(price: LandingPrice | null, freeLabel = "Free") {
+  return { price: null, paid: price !== null, priceLabel: price ? "" : freeLabel };
+}
 export type LandingReview = { name: string; rating: number; body: string; updatedAt: string };
 /**
  * The item's author when they have a public author page in the item's ministry (/creators/{tenantId}/authors/{id}, the same rule as that page), else null.
  * The ministry id is there only to build that link.
  */
 export type LandingAuthor = { tenantId: string; id: string; name: string };
+/** The line under the title: the author the ministry chose (with photo, line and their author page), else the creator with a public page. */
+export type ShownAuthor = { name: string; line: string | null; photoSrc: string | null; /** Their author page. */ href: string };
 /** What public.catalog_landing returns for a public item. */
 export type PublicLanding = {
-  slug: string; title: string; summary: string; kind: "course" | "download"; host: string; author: LandingAuthor | null;
+  slug: string; title: string; summary: string; kind: "course" | "download"; host: string; author: LandingAuthor | null; /** Set by the page when the ministry chose an author who is shown. */ shownAuthor?: ShownAuthor | null;
   subtitle: string; body: DocContent | null; included: string[];
   about: { heading: string; body: string; photo: boolean };
   faq: { question: string; answer: string }[]; cta: { quote: string; label: string };

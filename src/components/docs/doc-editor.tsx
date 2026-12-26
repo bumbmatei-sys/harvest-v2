@@ -1,11 +1,14 @@
 /** Layout and flows follow the founder's reference for a document editor (pages tree, title and owner line, formatting toolbar, slash menu, page-styles rail), built from Harvest shared components in the Studio Admin style; no vendor markup, copy or imagery. Notes: docs/plans/docs-module.md. */
 "use client";
+import { LeaveGuard } from "@/components/leave-guard";
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { ArrowLeft, BadgeCheck, CheckSquare, Columns2, Download, Files, FileText, Link2, ListChecks, Maximize2, MessageSquare, PanelLeftClose, PanelLeftOpen, Paperclip, Star, Table2, Type, UserRound, Wand2, X } from "lucide-react";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
+import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import UserAvatar from "@/components/user-avatar";
+import { DocProjectsSheet, useHasLinkedProjects } from "@/components/campaigns/linked-projects-sheet";
 import { DocMenu, type MenuAction } from "@/components/docs/doc-menu";
 import { CommentsSheet } from "@/components/docs/phone/comments-sheet";
 import { PagesDrawer } from "@/components/docs/phone/pages-drawer";
@@ -28,6 +32,8 @@ import { NameDialog } from "@/components/docs/name-dialog";
 import { PageShareDialog } from "@/components/docs/page-share-dialog";
 import { InsertDialog, type InsertMode } from "@/components/docs/insert-dialog";
 import { ShareDialog } from "@/components/docs/share-dialog";
+import { SignInAgainLine } from "@/components/sign-in-again";
+import { pageHeaders, signInNeeded, watchSignInNeeded } from "@/lib/session-held";
 import { DocEditorSurface, type MentionItem, type SurfaceHandle, type SurfaceStats } from "@/components/docs/doc-editor-surface";
 import type { Heading } from "@/components/docs/editor/headings";
 import { PageStylesPanel, readingLabel } from "@/components/docs/page-styles-panel";
@@ -51,6 +57,7 @@ import type { DocDetail } from "@/server/docs";
 import type { LinkRow } from "@/server/docs-links";
 import type { AttachmentRow } from "@/server/docs-io";
 import type { TemplateRow } from "@/server/docs-templates";
+import { searchIncludes } from "@/lib/search-fold";
 
 type PageData = { id: string; parentId: string | null; title: string; subtitle: string; icon: string | null; content: DocContent; style: PageStyle; protected: boolean; version: number; updatedAt: string; archivedAt: string | null; contributors: { userId: string; name: string }[] };
 type Save = "saved" | "unsaved" | "saving" | "error" | "conflict";
@@ -76,7 +83,7 @@ const railItems = [{ id: "comments", icon: MessageSquare, label: "comments" }, {
 
 /** The doc editor: pages tree, title and owner line, formatting toolbar, slash menu, autosave with version check, and the right rail (comments, page styles, relationships, templates, export) with page history and sharing. One page is open at a time; the page is chosen in the URL. */
 export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered = false }: { origin: string; tenantId: string; detail: DocDetail; page: PageData; userId: string; blogOffered?: boolean }) {
-  const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest();
+  const again = useTranslations("SignInAgain"), t = useTranslations("Docs"), moment = useMoment(), router = useRouter(), request = useRequest();
   const { doc, pages } = detail, pageOnly = detail.rights.pageOnly === true, pageRole = detail.pageRoles?.[page.id] ?? null;
   // A page share limits what the person may do to the one page: the doc-level rights are all closed, so the effective rights follow that page's role.
   const rights = pageOnly ? { read: true, manage: false, write: pageRole === "edit", comment: pageRole === "edit" || pageRole === "comment", pageOnly } : detail.rights;
@@ -92,13 +99,17 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   // Phone (below 1024px): Share opens the chooser and then the full-height share sheet; Comments opens full screen.
   const [share, setShare] = useState<{ scope: ShareScope; tab: ShareTab } | null>(null), [commentsOpen, setCommentsOpen] = useState(false);
   const editable = rights.write && !locked, resolved = resolvePageStyle(style);
-  const pendingStyle = useRef<PageStyle | null>(null);
+  const pendingStyle = useRef<PageStyle | null>(null), pendingIcon = useRef<{ value: string | null } | null>(null);
   const version = useRef(page.version), savedTitle = useRef(page.title), savedSubtitle = useRef(page.subtitle), edits = useRef(0), savedEdits = useRef(0), titleRef = useRef(page.title), subtitleRef = useRef(page.subtitle);
+  // Archived by somebody else while this page was open.
+  const [archivedNow, setArchivedNow] = useState(false);
   const conflict = useRef(false), titleInput = useRef<HTMLTextAreaElement>(null), filePicker = useRef<HTMLInputElement>(null);
   const growTitle = useAutoGrow(title);
   const titleField = useCallback((node: HTMLTextAreaElement | null) => { titleInput.current = node; growTitle(node); }, [growTitle]);
 
   const surface = useRef<SurfaceHandle | null>(null);
+  // Reads the text as last typed. Going Back removes the editor before the last save runs, and this still reads it.
+  const lastRead = useRef<(() => DocContent) | null>(null);
   const [insertMode, setInsertMode] = useState<InsertMode | null>(null), [templatesTick, setTemplatesTick] = useState(0), [outline, setOutline] = useState<Heading[]>([]), [stats, setStats] = useState<SurfaceStats>({ words: 0, characters: 0, readingMinutes: 0 });
   // Writes sent and still waiting for their answer (see the page-exit save below). A write asks for keepalive, so leaving the page does not
   // cancel it; request() uses it only while the body fits the page's keepalive budget (lib/keepalive), else it is a normal request.
@@ -107,7 +118,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     inFlight.current++;
     try {
       const body = { version: version.current, ...fields };
-      const result = await request<{ version: number; updatedAt: string }>(`${api}/pages/${page.id}`, { method: "PATCH", body, keepalive: true });
+      const result = await request<{ version: number; updatedAt: string; archived?: boolean }>(`${api}/pages/${page.id}`, { method: "PATCH", body, keepalive: true });
       if (result.ok) { version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
       return result;
     } finally { inFlight.current--; }
@@ -115,15 +126,15 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
 
   const fieldsToSave = useCallback((fallbackContent?: DocContent) => pendingPageFields({
     edits: edits.current, savedEdits: savedEdits.current, title: titleRef.current, savedTitle: savedTitle.current,
-    subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: pendingStyle.current,
-    getContent: () => surface.current?.getContent() ?? fallbackContent,
+    subtitle: subtitleRef.current, savedSubtitle: savedSubtitle.current, style: pendingStyle.current, icon: pendingIcon.current,
+    getContent: () => surface.current?.getContent() ?? lastRead.current?.() ?? fallbackContent,
   }), []);
 
   async function persist(): Promise<AutosaveResult> {
     if (!rights.write || locked || conflict.current) return !conflict.current;
     const fields = fieldsToSave();
     if (!fields) { setSave("saved"); setError(""); return true; }
-    const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
+    const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
     setSave("saving");
     const result = await patch(fields);
     if (!result.ok) {
@@ -133,7 +144,9 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       return result.status === 0 ? "retry" : false;
     }
     savedEdits.current = sentEdits;
+    setArchivedNow(Boolean(result.data.archived));
     if (pendingStyle.current === sentStyle) pendingStyle.current = null;
+    if (pendingIcon.current === sentIcon) pendingIcon.current = null;
     savedSubtitle.current = sentSubtitle;
     if (savedTitle.current !== sentTitle) { savedTitle.current = sentTitle; router.refresh(); }
     setSave(fieldsToSave() ? "unsaved" : "saved");
@@ -142,40 +155,40 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   }
   const { schedule, flush, serialize } = useAutosave(persist, AUTOSAVE_MS, editable && save !== "conflict");
   const markChanged = useCallback(() => { if (!conflict.current) { setSave("unsaved"); schedule(); } }, [schedule]);
-  const onChange = useCallback(() => { edits.current++; markChanged(); }, [markChanged]);
+  const onChange = useCallback((read: () => DocContent) => { lastRead.current = read; edits.current++; markChanged(); }, [markChanged]);
 
   // A hidden tab uses the normal versioned save. On page exit, keepalive lets the last write finish.
   useEffect(() => {
     const send = (event?: PageTransitionEvent) => {
       if (!rights.write || locked) return;
       const content = surface.current?.getContent();
-      const write = async (base: number) => {
+      const write = async (overtakes: 0 | 1) => {
         const fields = fieldsToSave(content);
         if (!fields || conflict.current) return;
-        const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current;
-        const body = JSON.stringify({ version: base, ...fields }), release = reserveKeepalive(body);
+        const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
+        const body = JSON.stringify({ version: version.current, ...(overtakes ? { overtakes } : {}), ...fields }), release = reserveKeepalive(body);
         try {
-          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body, ...(release ? { keepalive: true } : {}) });
+          const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json", ...pageHeaders() }, body, ...(release ? { keepalive: true } : {}) });
           if (response.ok) {
             version.current = (await response.json()).version;
             savedEdits.current = sentEdits;
             savedTitle.current = sentTitle;
             savedSubtitle.current = sentSubtitle;
             if (pendingStyle.current === sentStyle) pendingStyle.current = null;
+            if (pendingIcon.current === sentIcon) pendingIcon.current = null;
           }
         } catch { /* The page may have closed before the request could finish. */ }
         finally { release?.(); }
       };
       // Leaving for good: a write still queued (behind a save waiting for its answer) would never start, because the page is gone first, so a
-      // change made just before leaving was lost. Send the pending changes now instead. Saves already sent finish on their own (keepalive),
-      // so this write goes on the version they produce (each save adds exactly one); the server's version check refuses it if one of them
-      // did not land. A page kept in the back/forward cache resumes later and keeps the queue. A write too large for the keepalive budget goes
+      // change made just before leaving was lost. Send the pending changes now instead, on the last confirmed version. A save still on its way
+      // is said so (`overtakes`): these changes include its own, and the server takes this write whichever of the two arrives first. A page kept in the back/forward cache resumes later and keeps the queue. A write too large for the keepalive budget goes
       // through the queue as before: best effort, since a normal request can be cut off when the page closes.
       if (event?.type === "pagehide" && !event.persisted) {
-        const base = version.current + inFlight.current, fields = fieldsToSave(content);
-        if (fields && keepaliveFits(JSON.stringify({ version: base, ...fields }))) { void write(base); return; }
+        const overtakes = inFlight.current ? 1 : 0, fields = fieldsToSave(content);
+        if (fields && keepaliveFits(JSON.stringify({ version: version.current, overtakes, ...fields }))) { void write(overtakes); return; }
       }
-      void serialize(() => write(version.current));
+      void serialize(() => write(0));
     };
     const hide = () => { if (document.visibilityState === "hidden") void flush(); };
     window.addEventListener("pagehide", send);
@@ -183,10 +196,28 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     return () => { window.removeEventListener("pagehide", send); document.removeEventListener("visibilitychange", hide); send(); };
   }, [api, fieldsToSave, flush, locked, page.id, rights.write, serialize]);
 
+  // A change too large to send while the page is leaving (lib/keepalive) would be lost by closing now, so the browser asks first. Nothing is asked
+  // when everything is saved, or when the pending change is small enough to go with the page. Nothing is stored on the device.
+  useEffect(() => {
+    if (!rights.write || locked) return;
+    const ask = (event: BeforeUnloadEvent) => {
+      const fields = conflict.current ? null : fieldsToSave(surface.current?.getContent());
+      if (fields && !keepaliveFits(JSON.stringify({ version: version.current, overtakes: 1, ...fields }))) { event.preventDefault(); event.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [fieldsToSave, locked, rights.write]);
+
   /** A style change is saved at once through the shared save (so the status shows Saving, then Saved) and is also sent if the page is left first. */
   async function changeStyle(next: PageStyle) {
     setStyle(next); pendingStyle.current = next;
     await flush();
+  }
+  /** Held like a style change, so one picked just before leaving goes with the exit save. */
+  async function changeIcon(next: string | null) {
+    setIcon(next); pendingIcon.current = { value: next };
+    await flush();
+    router.refresh();
   }
   async function setProtection(on: boolean) {
     await flush();
@@ -239,6 +270,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       case "delete": setDeleteTarget(target); return;
     }
   }
+  // The "Projects" item of the menu appears only when a linked project can be read; asked again after the card closes.
+  const [projectsOpen, setProjectsOpen] = useState(false), hasProjects = useHasLinkedProjects(tenantId, doc.id, projectsOpen);
   const [renameTarget, setRenameTarget] = useState<(typeof pages)[number] | null>(null), [deleteTarget, setDeleteTarget] = useState<(typeof pages)[number] | null>(null);
   const deleting = deleteTarget ?? pages.find((p) => p.id === page.id)!;
   const deleteCount = subtreeIds(pages, deleting.id).length;
@@ -251,6 +284,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     const current = pages.find((p) => p.id === page.id)!;
     switch (action) {
       case "renameDoc": setDialog("renameDoc"); return;
+      case "projects": setProjectsOpen(true); return;
       case "copyDocLink": case "copyPageLink": { const ok = await copyText(`${origin}${action === "copyDocLink" ? docHref(tenantId, doc.id) : pageHref(page.id)}`); if (ok) notify.success(t("linkCopied")); else notify.error(t("linkNotCopied")); return; }
       case "favorite": { const next = !favorite; setFavorite(next); setFavoritePlacement(next ? "top" : null); const r = await call(next ? "PUT" : "DELETE", "/favorite", next ? { placement: "top" } : undefined); if (!r.ok) { setFavorite(!next); setFavoritePlacement(doc.favoritePlacement); } else router.refresh(); return; }
       case "favoriteTop": case "favoriteSidebar": { const to = action === "favoriteTop" ? "top" : "sidebar"; setFavorite(true); setFavoritePlacement(to); const r = await call("PUT", "/favorite", { placement: to }); if (!r.ok) { setFavorite(doc.favorite); setFavoritePlacement(doc.favoritePlacement); } else router.refresh(); return; }
@@ -310,22 +344,23 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     : panel === "export" ? <ExportPanel tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={editable} pageVersion={pageVersion} onImported={(id) => { setPanel(null); router.push(pageHref(id)); router.refresh(); }} onClose={closePanel} />
     : panel === "history" ? <HistoryPanel tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={editable} pageVersion={pageVersion} onRestored={() => location.reload()} onClose={closePanel} />
     : null;
-  const saveLabel = save === "saved" ? t("saved") : save === "saving" ? t("saving") : save === "unsaved" ? t("unsaved") : save === "conflict" ? t("conflict") : t("saveFailed");
+  const saveLabel = save === "saved" ? t(archivedNow ? "statusArchived" : "saved") : save === "saving" ? t("saving") : save === "unsaved" ? t("unsaved") : save === "conflict" ? t("conflict") : t("saveFailed");
 
   const peopleCache = useRef<Person[] | null>(null);
   const mentionSource = useCallback(async (query: string): Promise<MentionItem[]> => {
     const q = query.trim().toLowerCase();
     if (!peopleCache.current) { const r = await call<{ people: Person[] }>("GET", `/comments?pageId=${page.id}`); peopleCache.current = r.ok ? r.data.people : []; }
-    const people = peopleCache.current.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 5).map((p): MentionItem => ({ kind: "person", id: p.userId, label: p.name }));
+    const people = peopleCache.current.filter((p) => searchIncludes(p.name, q)).slice(0, 5).map((p): MentionItem => ({ kind: "person", id: p.userId, label: p.name }));
     const sub = pages.filter((p) => !p.archivedAt && (p.title || t("untitled")).toLowerCase().includes(q)).slice(0, 5).map((p): MentionItem => ({ kind: "page", id: p.id, label: p.title || t("untitled") }));
     const found = q.length >= 2 ? await call<{ id: string; label: string }[]>("GET", `/links/search?kind=task&q=${encodeURIComponent(q)}`) : null;
     const tasks = found && found.ok ? found.data.slice(0, 5).map((x): MentionItem => ({ kind: "task", id: x.id, label: x.label })) : [];
     return [...people, ...sub, ...tasks];
   }, [call, page.id, pages, t]);
   const rail = <>{railItems.map((r) => <Button key={r.id} type="button" variant="ghost" size="icon" className={cn("size-11 lg:size-9", panel === r.id && "bg-accent")} aria-pressed={panel === r.id} aria-label={t(r.label)} onClick={() => setPanel(panel === r.id ? null : r.id)}><r.icon aria-hidden="true" /></Button>)}</>;
-  const alerts = ((save === "conflict" || (save === "error" && error)) || locked) && <div className="shrink-0 space-y-2 border-b p-3">
-    {(save === "conflict" || (save === "error" && error)) && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{error || t("saveFailed")}
-      {save === "conflict" ? <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button> : <Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("retry")}</Button>}</AlertDescription></Alert>}
+  const needsSignIn = useSyncExternalStore(watchSignInNeeded, signInNeeded, () => false);
+  const alerts = (needsSignIn || (save === "conflict" || (save === "error" && error)) || locked) && <div className="shrink-0 space-y-2 border-b p-3"><SignInAgainLine>
+    {(save === "conflict" || (save === "error" && error)) && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{error || t("saveFailed")}{save === "conflict" && <span>{again("reloadWarning")}</span>}
+      {save === "conflict" ? <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button> : <Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("retry")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
     {locked && <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{t("protectedNotice")}
       {rights.write && <Button type="button" variant="outline" className="min-h-11" onClick={() => void setProtection(false)}>{t("unprotect")}</Button>}</AlertDescription></Alert>}
   </div>;
@@ -339,9 +374,9 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     </BreadcrumbList></Breadcrumb>
     <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0" aria-pressed={favorite} aria-label={favorite ? t("unfavorite", { name: docName }) : t("favorite", { name: docName })} onClick={() => void menuAction("favorite")}><Star className={cn(favorite && "fill-current text-warning")} aria-hidden="true" /></Button>
     {wiki && <Badge variant="secondary" className="gap-1"><BadgeCheck className="size-3" aria-hidden="true" />{t("wiki")}</Badge>}
-    {doc.archivedAt && <Badge variant="secondary">{t("statusArchived")}</Badge>}
+    {(doc.archivedAt || archivedNow) && <Badge variant="secondary">{t("statusArchived")}</Badge>}
   </>;
-  const menu = (variant: "popover" | "drawer") => <DocMenu variant={variant} tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={rights.write && !pageOnly} canManage={rights.manage} favorite={favorite} favoritePlacement={favoritePlacement} archived={Boolean(doc.archivedAt)} wiki={wiki} docProtected={allProtected} pageProtected={locked} publicOffered={false} blogOffered={blogOffered && !pageOnly} onAction={(a) => void menuAction(a)} onShare={(a, sc) => void shareAction(a, sc)} />;
+  const menu = (variant: "popover" | "drawer") => <DocMenu variant={variant} tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={rights.write && !pageOnly} canManage={rights.manage} favorite={favorite} favoritePlacement={favoritePlacement} archived={Boolean(doc.archivedAt)} wiki={wiki} docProtected={allProtected} pageProtected={locked} publicOffered={false} blogOffered={blogOffered && !pageOnly} hasProjects={hasProjects} onAction={(a) => void menuAction(a)} onShare={(a, sc) => void shareAction(a, sc)} />;
   const trailing = <div className="ml-auto flex shrink-0 items-center gap-1">
     {rights.write && <span role="status" aria-live="polite" data-save-state={save} className={cn("px-2 text-sm", save === "error" || save === "conflict" ? "text-destructive" : "text-muted-foreground")}>{saveLabel}</span>}
     {!pageOnly && <Button type="button" variant="ghost" className="min-h-11 gap-1 px-2 lg:min-h-9" onClick={() => setDialog("share")}><UserRound aria-hidden="true" />{t("share")}</Button>}
@@ -358,13 +393,13 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       <div className="flex min-w-0 flex-1 items-center gap-1 lg:hidden" data-docs-phone-bar>
         <Link href={docsHref(tenantId, { folder: doc.folderId })} aria-label={t("backToDocs")} className="flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-accent [[data-phone-shell]_&]:hidden" onClick={(e) => { e.preventDefault(); void leaveTo(docsHref(tenantId, { folder: doc.folderId })); }}><ArrowLeft className="size-[18px]" aria-hidden="true" /></Link>
         <span className="min-w-0 flex-1 truncate text-sm font-medium [[data-phone-shell]_&]:hidden">{title || t("untitled")}</span>
-        <div className="ms-auto flex shrink-0 items-center gap-1">
+        <PhoneHeaderActions className="ms-auto">
           <Button type="button" variant="ghost" className="min-h-11 shrink-0 gap-1 rounded-full px-2.5" aria-label={t("pagesCount", { count: pageCount })} onClick={() => setPagesOpen(true)} data-docs-pages-button><Files className="size-[18px]" aria-hidden="true" /><span className="text-sm tabular-nums">{pageCount}</span></Button>
           <PhoneRoundButton label={t("comments")} onClick={() => setCommentsOpen(true)} data-docs-comments-button=""><MessageSquare className="size-[18px]" aria-hidden="true" /></PhoneRoundButton>
-          {menu("drawer")}
-        </div>
+          <div className="flex">{menu("drawer")}</div>
+        </PhoneHeaderActions>
       </div></ShellHeaderPortal>}
-    <h1 className="sr-only">{title || t("untitled")}</h1>
+    <h1 className="sr-only" data-phone-title-start="">{title || t("untitled")}</h1>
     {!focusPage && !treeCollapsed && <aside id="docs-pages-sidebar" className="hidden w-60 shrink-0 overflow-y-auto border-e p-3 lg:block" aria-label={t("pages")}>{treeEl}</aside>}
     <section className="flex min-w-0 flex-1 flex-col" aria-label={t("pageContent")}>
       {alerts}
@@ -379,8 +414,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
           <div className="flex items-start gap-3">
             {resolved.header.icon && (editable
               ? <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" className="size-12 shrink-0 text-3xl max-lg:hidden" aria-label={t("pageIcon")}>{icon ?? <FileText className="size-7 text-muted-foreground" aria-hidden="true" />}</Button></PopoverTrigger>
-                <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={async () => { setIcon(e); await serialize(() => patch({ icon: e })); router.refresh(); }}>{e}</button>)}</div>
-                  {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={async () => { setIcon(null); await serialize(() => patch({ icon: null })); router.refresh(); }}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
+                <PopoverContent align="start" className="w-64 p-2"><div className="grid grid-cols-5 gap-1">{pageIcons.map((e) => <button key={e} type="button" className="flex size-11 items-center justify-center rounded-md text-xl hover:bg-accent" aria-label={e} onClick={() => void changeIcon(e)}>{e}</button>)}</div>
+                  {icon && <Button type="button" variant="ghost" className="mt-1 min-h-11 w-full" onClick={() => void changeIcon(null)}>{t("removeIcon")}</Button>}</PopoverContent></Popover>
               : icon ? <span className="text-3xl max-lg:hidden" aria-hidden="true">{icon}</span> : null)}
             <textarea ref={titleField} rows={1} aria-label={t("pageTitleField")} placeholder={t("untitled")} value={title} maxLength={200} readOnly={!editable} data-docs-title
               className="min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-3xl font-bold leading-tight tracking-tight outline-none placeholder:text-muted-foreground/50 focus-visible:ring-0 sm:text-4xl"
@@ -391,10 +426,11 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
           {(resolved.header.owner || resolved.header.updated || (resolved.header.contributors && page.contributors.length > 0)) && <p className={cn("mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground", !resolved.header.updated && "max-lg:hidden")} data-docs-meta>
             {resolved.header.owner && <span className="contents max-lg:hidden" data-docs-meta-owner><UserAvatar name={doc.ownerName} className="size-6 text-xs" /><span className="max-w-64 truncate">{doc.ownerName}</span></span>}
             {resolved.header.owner && resolved.header.updated && <span className="size-1 rounded-full bg-muted-foreground max-lg:hidden" aria-hidden="true" />}
-            {resolved.header.updated && <span>{t("lastUpdated", { when: format.dateTime(new Date(updatedAt), { dateStyle: "medium", timeStyle: "short" }) })}</span>}
+            {resolved.header.updated && <span>{t("lastUpdated", { when: moment(new Date(updatedAt), { dateStyle: "medium", timeStyle: "short" }) })}</span>}
             {resolved.header.contributors && page.contributors.length > 0 && <span className="flex items-center gap-1 max-lg:hidden" data-docs-contributors><span className="size-1 rounded-full bg-muted-foreground" aria-hidden="true" />{t("contributorsLine", { names: page.contributors.map((c) => c.name).join(", ") })}</span>}</p>}
-          {attachments.length > 0 && <ul className="mt-3 flex flex-wrap gap-2" aria-label={t("attachments")} data-docs-attachments>{attachments.map((a) => <li key={a.fileId} className="flex items-center rounded-full border text-xs"><button type="button" className="inline-flex min-h-11 items-center gap-1 ps-3 pe-2 hover:underline lg:min-h-8" onClick={() => void download(a.fileId)}><Paperclip className="size-3" aria-hidden="true" />{a.name}</button>
-            {rights.write && <button type="button" className="inline-flex size-11 items-center justify-center lg:size-8" aria-label={t("detach", { name: a.name })} onClick={async () => { await call("DELETE", `/attachments/${a.fileId}`); void loadAttachments(); }}><X className="size-3" aria-hidden="true" /></button>}</li>)}</ul>}
+          {attachments.length > 0 && <ul className="mt-3 flex flex-wrap gap-2" aria-label={t("attachments")} data-docs-attachments>{attachments.map((a) => <li key={a.fileId} className="flex items-center rounded-full border text-xs">{a.deleted ? <span className="inline-flex min-h-11 items-center gap-1 ps-3 pe-2 text-muted-foreground lg:min-h-8" data-file-deleted=""><Paperclip className="size-3" aria-hidden="true" />{t("fileDeleted")}</span>
+              : <button type="button" className="inline-flex min-h-11 items-center gap-1 ps-3 pe-2 hover:underline lg:min-h-8" onClick={() => void download(a.fileId)}><Paperclip className="size-3" aria-hidden="true" />{a.name}</button>}
+            {rights.write && <button type="button" className="inline-flex size-11 items-center justify-center lg:size-8" aria-label={t("detach", { name: a.deleted ? t("fileDeleted") : a.name })} onClick={async () => { await call("DELETE", `/attachments/${a.fileId}`); void loadAttachments(); }}><X className="size-3" aria-hidden="true" /></button>}</li>)}</ul>}
           {resolved.sections.subpages !== "off" && children.length > 0 && <nav aria-label={t("subpages")} className="mt-4 rounded-lg border p-3 max-lg:hidden" data-docs-subpages><h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("subpages")}</h2>
             {resolved.sections.subpages === "table"
               ? <table className="w-full text-sm"><thead className="sr-only"><tr><th>{t("columns.name")}</th><th>{t("subpages")}</th></tr></thead><tbody>{children.map((c) => <tr key={c.id} className="border-t first:border-t-0"><td><button type="button" className="min-h-11 text-start underline-offset-2 hover:underline lg:min-h-8" onClick={() => void leaveTo(pageHref(c.id))}>{c.title || t("untitled")}</button></td><td className="text-end text-muted-foreground">{t("subpageCount", { count: pages.filter((p) => p.parentId === c.id && !p.archivedAt).length })}</td></tr>)}</tbody></table>
@@ -427,6 +463,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     <ShareDialog origin={origin} open={dialog === "share"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} docTitle={doc.title} protectedDoc={allProtected} onProtect={() => void menuAction("protectDoc")} onChanged={() => router.refresh()} />
     <FilePicker open={dialog === "attach"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("attachFile")} onPick={async (f) => { const r = await call("POST", "/attachments", { fileId: f.id }); if (!r.ok) return r.error; void loadAttachments(); }} />
     <FilePicker open={dialog === "cover"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("chooseCover")} imagesOnly onPick={async (f) => { await changeStyle({ ...style, coverFileId: f.id, header: { ...style.header, cover: true } }); }} />
+    <DocProjectsSheet tenantId={tenantId} docId={doc.id} open={projectsOpen} onOpenChange={setProjectsOpen} />
     <PageShareDialog open={dialog === "sharePage"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} />
     <InsertDialog mode={insertMode} onClose={() => setInsertMode(null)} onInsert={(mode, v) => {
       if (mode === "markdown") surface.current?.insertContent(v.blocks);
@@ -445,6 +482,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       }} />
     <MoveDialog open={dialog === "moveDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("moveDocTitle")} folders={detail.folders} current={doc.folderId}
       onMove={async (to) => { const r = await call("PATCH", "", { folderId: to }); if (r.ok) { router.refresh(); return undefined; } return r.error; }} />
+    {/* A save that did not go through (the document was put in the bin, say): the words are only here, so leaving asks. */}
+    <LeaveGuard dirty={save === "error" || save === "conflict"} />
     <ConfirmDialog open={dialog === "trashDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("trashTitle")} description={t("trashBody")} confirmLabel={t("moveToTrash")} cancelLabel={t("cancel")}
       onConfirm={async () => { await flush(); const r = await call("PATCH", "", { trashed: true }); if (!r.ok) return r.error; router.push(docsHref(tenantId, { folder: doc.folderId })); }} />
     <ConfirmDialog open={deleteTarget !== null || dialog === "deletePage"} onOpenChange={(o) => { if (!o) { setDeleteTarget(null); setDialog(null); } }} title={t("deletePageTitle", { name: deleting.title || t("untitled") })}

@@ -10,7 +10,8 @@ import { withTenant } from "../../src/server/tenancy";
 // a contact method and two grants, seeded through the admin pool (HC-05's intake definer is not under test here).
 export const SECRETS = { name: "Synthetic Seeker Name", email: "seeker-dec2@example.test" };
 export async function dec2Fixture(options: { migrationOwner?: boolean } = {}) {
-  const f = await testDatabase(options);
+  // The shortcut seed writes response links as a superuser; a restricted-owner caller passes migrationOwner: true and seeds through intake.
+  const f = await testDatabase({ migrationOwner: false, ...options });
   await f.db.insert(users).values(["d-owner", "d-admin", "d-member", "d-viewer", "d-other"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
   const tenantA = (await createWorkspace(f.db, "d-owner", "Pending access A")).tenantId;
   const tenantB = (await createWorkspace(f.db, "d-other", "Pending access B")).tenantId;

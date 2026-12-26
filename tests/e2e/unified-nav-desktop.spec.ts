@@ -5,6 +5,7 @@ import { origin, signIn } from "./helpers/session";
 import { addMember } from "./helpers/follow-up";
 import { settleForAxe } from "./helpers/settle";
 import { closePageMenu, openPageMenu, openSection, openTab, pageMenuTrigger, tabItem, tabNames, sidebar, unifiedNavOn } from "./helpers/unified-nav";
+import { webkitNoise } from "./helpers/webkit";
 
 // Unified menu on the desktop (founder direction, 17 Dec 2026): five destinations in the floating sidebar, each with its sections; deeper pages are the
 // in-screen tab row. No mode switcher. Synthetic data and the local test database only. Screenshots go to UNIFIED_NAV_SHOTS (default
@@ -27,7 +28,7 @@ async function settled(page: Page) { await expect(page.locator("[data-hydrated=t
 async function expectScreen(page: Page) {
   await settled(page);
   await expect(page.locator("main#main-content")).toBeVisible();
-  await expect(page.getByText(/This page could not be found|Application error|Something went wrong/i)).toHaveCount(0);
+  await expect(page.getByText(/This page could not be found|Page not found|Couldn’t load this page|Application error|Something went wrong/i)).toHaveCount(0);
 }
 const destinations = ["Home", "Connect", "Inbox", "Publish", "Manage"];
 
@@ -49,7 +50,7 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   test.setTimeout(420_000);
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
@@ -74,7 +75,7 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   // Only the open destination is unfolded; the others unfold with their chevron.
   await expect(menu.getByRole("link", { name: "People", exact: true })).toHaveCount(0);
   for (const name of ["Connect", "Inbox", "Publish", "Manage"]) await menu.getByRole("button", { name: `Show ${name} sections` }).click();
-  for (const name of ["Today", "My tasks", "Calendar", "Activity", "People", "Projects", "Communities", "Connections", "Content", "Pages", "Analytics", "Finance", "Products", "Files", "Automations", "Reports"]) {
+  for (const name of ["Today", "My tasks", "Calendar", "Activity", "People", "Projects", "Services", "Communities", "Connections", "Content", "Pages", "Analytics", "Finance", "Products", "Files", "Automations", "Reports"]) {
     await expect(menu.getByRole("link", { name, exact: true }).first(), name).toBeVisible();
   }
   // Calendar appears under Home and under Publish, so the second one is the Publish section.
@@ -109,7 +110,7 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   await expectScreen(page);
   const title = pageMenuTrigger(page);
   await expect(title).toHaveText("People");
-  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Imports", "Audience"]);
+  expect(await tabNames(page)).toEqual(["People", "Organizations", "Pipelines", "Volunteers", "Ministers", "Imports", "Audience"]);
   await expect(await tabItem(page, "People")).toHaveAttribute("aria-current", "page");
   await closePageMenu(page);
   await openTab(page, "Organizations");
@@ -138,10 +139,15 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   await page.locator('[data-shell-header] [data-sidebar="trigger"]').click();
   await expect(page.locator('[data-slot="sidebar"][data-state="collapsed"]')).toHaveCount(1);
   const rail = sidebar(page);
-  for (const name of destinations) expect((await rail.getByRole("button", { name, exact: true }).boundingBox())!.width, name).toBeLessThanOrEqual(40);
+  // The collapsed sidebar: a 40px round button with its name under it (founder, 22 Dec 2026).
+  for (const name of destinations) {
+    const entry = rail.getByRole("button", { name, exact: true });
+    await expect(entry).toContainText(name);
+    expect((await entry.locator("span").first().boundingBox())!.width, name).toBe(40);
+  }
   await rail.getByRole("button", { name: "Connect", exact: true }).click();
   const flyout = page.getByRole("menu");
-  await expect(flyout.getByRole("menuitem")).toHaveText(["People", "Projects", "Communities", "Connections"]);
+  await expect(flyout.getByRole("menuitem")).toHaveText(["People", "Projects", "Services", "Communities", "Connections"]);
   await expect(flyout.getByRole("menuitem", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Escape");
   await page.mouse.move(900, 500);
@@ -173,7 +179,7 @@ test("desktop screenshots: each destination's first screen, light and dark, with
     await link.click();
     // Each destination must really navigate: its own address, its destination marked, a page that differs from the last one.
     await expect(page).toHaveURL(new RegExp(`${href.replace(/[/.]/g, "\\$&")}$`));
-    await expect(menu.locator(`[data-nav-destination="${name.toLowerCase()}"] [data-nav-destination-link]`)).toHaveAttribute("data-active", "true");
+    await expect(menu.locator(`[data-nav-destination="${name.toLowerCase()}"] [data-nav-destination-link]`)).toHaveAttribute("data-current-section", "true");
     expect(seen.has(href), `${name} opens its own page`).toBe(false);
     seen.add(href);
     await expectScreen(page);

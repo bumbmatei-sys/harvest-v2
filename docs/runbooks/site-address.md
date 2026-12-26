@@ -1,5 +1,9 @@
 # Site address: one setting, and moving staging to staging.theharvestos.com
 
+> The primary domain is `theharvest.io` since 24 Dec 2026: app `app.theharvest.io`, website `theharvest.io`. Staging still runs on
+> `staging.theharvestos.com`. The "Moving staging (12 Dec 2026)" section is a record of that move. Order and approvals for the new
+> domain: `docs/plans/new-domain.md`.
+
 ## The one setting
 
 The app's address is `BETTER_AUTH_URL` (a full origin: scheme and host, no path). Only `src/lib/site-address.ts`
@@ -94,8 +98,8 @@ To end the transition, set `CF07_STAGING_LEGACY_ORIGINS` to `""` and, if the old
 ## Left for go-live (not part of this change)
 
 - Production: real Hyperdrive ID and a verified sender in `production.json` (and the same Hyperdrive in `staging.json`),
-  the `app.theharvestos.com` Custom Domain on `harvest-production`, and the separate production deploy approval.
-- Marketing site on `theharvestos.com` with `/app` redirecting to `https://app.theharvestos.com` (hosted separately).
+  the `app.theharvest.io` Custom Domain on `harvest-production`, and the separate production deploy approval.
+- Marketing site on `theharvest.io` with `/app` redirecting to `https://app.theharvest.io` (hosted separately).
 - Email: verify the new From domain with the sending provider and set `EMAIL_FROM` when sending is authorized
   (`docs/runbooks/email-sending.md`, `docs/setup/domain-move.md` step 4).
 - Re-register provider callback URLs (sign-in providers, social and blog integrations, webhooks) on the new host as a
