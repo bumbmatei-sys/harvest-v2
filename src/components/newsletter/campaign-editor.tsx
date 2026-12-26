@@ -331,7 +331,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
             <div className="mb-3 grid grid-cols-[44px_1fr_44px] items-center gap-2"><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full bg-muted" aria-label={app("phoneBack")} onClick={() => { if (rowBack) rowBack.back(); else closePanel(); }}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
               <h2 className="truncate text-center text-[17px] font-semibold">{rowBack ? r("rowTitle") : types(part.type)}</h2></div>
             {options}</section> : <>{rows}
-          {!locked && <><section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={r("addToEmail")}><h2 className="mb-3 text-[15px] font-semibold">{r("addToEmail")}</h2><AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} onAdd={addPart} /></section>
+          {!locked && <><section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={r("addToEmail")}><h2 className="mb-3 text-[15px] font-semibold">{r("addToEmail")}</h2><AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} ministryName={ministryName} onAdd={addPart} /></section>
             <div className={card}><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} />
               <EditorRow id="templates" icon={LayoutTemplate} tone="teal" title={e("templates")} onClick={() => setPanel("templates")} /></div></>}</>}
         </div>
@@ -353,7 +353,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
             <SenderFields onSetUp={() => setPanel("sender")} senders={senders} senderId={draft.senderId} replyToId={draft.replyToId} onIdentity={(key, id) => change((x) => ({ ...x, [key]: id }))} /></>}
           {simple === "when" && <WhenFields when={when} onWhen={setWhen} timeZone={timeZone} />}
           {simple === "rename" && <div className="space-y-2"><Label htmlFor="nl-name">{e("name")}</Label><Input id="nl-name" maxLength={100} value={draft.name} onChange={(ev) => change((x) => ({ ...x, name: ev.target.value }), "name")} /></div>}
-          {simple === "add" && <><AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} onAdd={addPart} />
+          {simple === "add" && <><AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} ministryName={ministryName} onAdd={addPart} />
             <div><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} /></div></>}
           {simple === "design" && <DesignPanel brand={draft.doc.brand} onChange={changeBrand} onSave={() => void saveKit()} saving={kitSaving} onDone={closePanel} />}
           {simple === "send" && <SendPanel mode="send" {...panelProps} />}
