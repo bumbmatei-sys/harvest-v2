@@ -6746,7 +6746,7 @@ export const legalAcceptances = pgTable("legal_acceptances", {
 }, (t) => [primaryKey({ columns: [t.userId, t.document, t.version] }),
   check("legal_acceptance_document", sql`${t.document} in ('terms','privacy','guidelines')`)]);
 
-/** 0412: one heart per person and article; tap again to take it back. No comments anywhere. */
+/** 0391: one heart per person and article; tap again to take it back. No comments anywhere. */
 export const blogHearts = pgTable("blog_hearts", {
   tenantId: uuid("tenant_id").notNull(),
   postId: uuid("post_id").notNull(),

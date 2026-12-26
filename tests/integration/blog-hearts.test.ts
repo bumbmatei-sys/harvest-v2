@@ -5,7 +5,7 @@ import { blogHeart, changeBlogPostState, createBlogPost, saveBlogPost } from "..
 import { withUser } from "../../src/server/tenancy";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
-// Hearts on articles (0412): one a person, taken back by tapping again, only on a published article with reactions on, and never who else.
+// Hearts on articles (0391): one a person, taken back by tapping again, only on a published article with reactions on, and never who else.
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => f.db }));
 let f: Awaited<ReturnType<typeof testDatabase>>;
