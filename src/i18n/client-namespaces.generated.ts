@@ -35,6 +35,7 @@ export const scopeNamespaces = {
   "welcome": ["Connect","Creator","Events","Onboarding","SignInSteps"],
   "workspaces/[tenantId]/appearance": [],
   "workspaces/[tenantId]/blog": ["Blog","ComponentsDataTable","ComponentsStickySaveBar","Docs","LinkedDrafts","LinkedRecords","NamesQuestion","PhotoViewer"],
+  "workspaces/[tenantId]/bookings": ["Booking"],
   "workspaces/[tenantId]/browser": ["OfficeBrowser"],
   "workspaces/[tenantId]/calendar": ["Events","MinistryCalendar","MinistryHome","Office","OfficeCalendar","OfficeMail.person","SocialPublish.planner","Volunteers.availability"],
   "workspaces/[tenantId]/campaigns": ["CampaignBoards","CampaignBudget","CampaignCharts","CampaignDashboard.followUp","CampaignEvents","CampaignProject","CampaignStarters","CampaignWizard","CommunityEditor.cover","CommunityEditor.picture","ComponentsCopyButton","ComponentsDataTable","Connect","ConnectLinks","ConnectMinistry","CrmReports","Directories","Events","GivePage.cover","Intake","Invitations","LandingEditor","LinkInBio.banner","LinkInBio.cover","LinkedDrafts","LinkedRecords","NextStep","ProjectReport","ReadingPlanEditor.cover","SocialAnalytics.cards","SocialAnalytics.detail","SocialAnalytics.postMetrics","SocialAnalytics.series","Volunteers.invite"],

@@ -2287,3 +2287,7 @@ No new kit item. `builder/screen-bar.tsx` is the drawn head and foot of a full s
 ## Check-in: the version choice in the shared phone drawer (25 Dec 2026)
 
 `conflict-dialog.tsx` (`dashboard-modal10`, approved 9 Dec 2026) keeps its radio cards and now sits in the shared `PhoneSheet` (a centred window from 1024px) instead of the dialog. No new kit item. The `warning` count of the shared `Indicator` is now written in the page colour, so it is readable on amber in light and dark.
+
+## Book a meeting, the team's screens (26 Dec 2026, U04)
+
+Built after the founder's drawings (docs/design/reference/booking: list, one, kinds, kind, vkind, times, dlist, dkind). No new kit item: the stock shadcn Calendar, Switch, Input, NativeSelect, Button, Field and Skeleton; the shared segmented tabs, PillRow (scroll-shadow11), PhoneDrawer (drawer1), PhoneDetailHeader (button-group15), AppTile, ConfirmDialog and EmptyState. Harvest-owned composition in src/components/bookings.
