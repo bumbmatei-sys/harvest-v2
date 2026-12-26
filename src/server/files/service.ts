@@ -3,12 +3,12 @@ import { pdfPageCount } from "../pdf-page-count";
 import { checkCapacity } from "../plans";
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Database, Transaction } from "../../db/client";
-import { bioPages, blogAlbumPhotos, blogExternalAssets, blogPosts, campaignLinks, docAttachments, docPages, files } from "../../db/schema";
+import type { Database } from "../../db/client";
+import { files } from "../../db/schema";
 import { fileKey, publicFilePath, uploadInput, MAX_FILE_SIZE } from "../../lib/files";
-import { parseRoleToken } from "../../lib/access-areas";
+import { hasFilesRight, mayRead } from "./read-right";
 import { AccessError, can } from "../permissions";
 import { withTenant } from "../tenancy";
 import { likePattern } from "../crm-filters";
@@ -22,33 +22,6 @@ function present(file: StoredFile) {
     visibility: file.visibility, createdAt: file.createdAt,
     publicUrl: file.visibility === "public" && file.status === "ready" ? publicFilePath(file.tenantId, file.id) : null,
   };
-}
-/** The Files right of the list below: owners, admins, members and viewers have it; a collaborator, guest or campaign guest only with a Files grant. */
-function hasFilesRight(access: string) {
-  const { role } = parseRoleToken(access);
-  return (role !== "collaborator" && role !== "guest" && role !== "campaign_guest") || can(access, "office:files");
-}
-/**
- * Whether this person may open this one file. Knowing its id is not enough: they need the Files right, or it is their own upload, or it is public
- * anyway, or they reach it through something they may open. Row security decides which documents, links and posts they see. Read at each request,
- * so a lowered role is refused at the next one.
- */
-async function mayRead(tx: Transaction, tenantId: string, access: string, userId: string, file: typeof files.$inferSelect) {
-  if (hasFilesRight(access) || file.ownerId === userId || file.visibility === "public") return true;
-  // Catalog managers attach any ready ministry file to a course or product (the same files their picker lists).
-  if (can(access, "catalog:manage") && !file.socialUpload && file.status === "ready") return true;
-  const some = async (rows: PromiseLike<unknown[]>) => (await rows).length > 0;
-  // A document shared with them: its attachment or a page's cover.
-  if (can(access, "docs:read") && (await some(tx.select({ id: docAttachments.docId }).from(docAttachments).where(and(eq(docAttachments.tenantId, tenantId), eq(docAttachments.fileId, file.id))).limit(1))
-    || await some(tx.select({ id: docPages.id }).from(docPages).where(and(eq(docPages.tenantId, tenantId), sql`${docPages.style}->>'coverFileId' = ${file.id}`)).limit(1)))) return true;
-  // A file of a project whose report they read.
-  if (can(access, "campaigns:read") && await some(tx.select({ id: campaignLinks.id }).from(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks.fileId, file.id))).limit(1))) return true;
-  // A picture of an article, or of the link page, they manage.
-  if (can(access, "blog:manage") && (await some(tx.select({ id: blogPosts.id }).from(blogPosts).where(and(eq(blogPosts.tenantId, tenantId), or(eq(blogPosts.coverFileId, file.id), eq(blogPosts.shareFileId, file.id)))).limit(1))
-    || await some(tx.select({ id: blogAlbumPhotos.fileId }).from(blogAlbumPhotos).where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.fileId, file.id))).limit(1))
-    || await some(tx.select({ id: blogExternalAssets.fileId }).from(blogExternalAssets).where(and(eq(blogExternalAssets.tenantId, tenantId), eq(blogExternalAssets.fileId, file.id))).limit(1)))) return true;
-  return can(access, "bio:manage") && some(tx.select({ id: bioPages.tenantId }).from(bioPages).where(and(eq(bioPages.tenantId, tenantId),
-    or(eq(bioPages.photoFileId, file.id), eq(bioPages.coverFileId, file.id), eq(bioPages.publishedPhotoFileId, file.id), eq(bioPages.publishedCoverFileId, file.id)))).limit(1));
 }
 function requireWriter(role: string) {
   if (!["owner", "admin", "member"].includes(role)) throw new AccessError(403, message("Errors.yourRoleCannotUploadFiles"));

@@ -9,6 +9,10 @@ import { createCampaign } from "../../src/server/campaigns";
 import { attachFile } from "../../src/server/docs-io";
 import { setShare } from "../../src/server/docs-sharing";
 import { fileDownload, filePicture } from "../../src/server/files/service";
+import { readAlbum, saveAlbum } from "../../src/server/blog-album";
+import { saveDraft } from "../../src/server/social/drafts";
+import { depsFor } from "./social-layer-fixture";
+import { FakeProvider } from "../../src/server/social/fake-provider";
 import type { StorageAdapter } from "../../src/server/storage/adapter";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 
@@ -33,6 +37,7 @@ async function reads(user: string, id: string) {
   expect(codes[0]).toBe(codes[1]);
   return codes[0];
 }
+const picture = (fileId: string) => ({ type: "doc", content: [{ type: "blogImage", attrs: { fileId } }] });
 const give = (user: string, grants: Record<string, string>) => changeMemberAccess(f.db, owner, tenant, { userId: user, role: "collaborator", grants });
 
 beforeAll(async () => {
@@ -77,10 +82,6 @@ describe("reading a ministry file by its id", () => {
     expect(await reads(guest, other)).toBe(404);
   });
   it.each([
-    ["a project's file", { campaigns: "view" }, async (id: string) => {
-      const campaign = (await createCampaign(f.db, owner, tenant, { name: "Synthetic project", type: "conference" }, randomUUID())).id;
-      await f.admin.query("insert into campaign_links (tenant_id, campaign_id, file_id, created_by) values ($1,$2,$3,$4)", [tenant, campaign, id, owner]);
-    }],
     ["an article's cover", { website: "manage" }, async (id: string) => {
       const draft = await createBlogPost(f.db, owner, tenant);
       await saveBlogPost(f.db, owner, tenant, draft.id, { version: draft.version, title: "Synthetic article", slug: `a-${id.slice(0, 8)}`, coverFileId: id, body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Synthetic." }] }] } });
@@ -93,5 +94,44 @@ describe("reading a ministry file by its id", () => {
     await attach(id);
     await give(helper, grants);
     expect(await reads(helper, id)).toBe(200);
+  });
+  it("keeps a project's file from a collaborator who only reads projects: the project never shows it to them", async () => {
+    const id = await file();
+    const campaign = (await createCampaign(f.db, owner, tenant, { name: "Synthetic project", type: "conference" }, randomUUID())).id;
+    await f.admin.query("insert into campaign_links (tenant_id, campaign_id, file_id, created_by) values ($1,$2,$3,$4)", [tenant, campaign, id, owner]);
+    await give(helper, { campaigns: "view" });
+    expect(await reads(helper, id)).toBe(404);
+  });
+  it("keeps a picture inside an article's text for the article's manager", async () => {
+    const id = await file(), draft = await createBlogPost(f.db, owner, tenant);
+    await saveBlogPost(f.db, owner, tenant, draft.id, { version: draft.version, title: "With a picture", slug: `p-${id.slice(0, 8)}`, body: picture(id) });
+    await give(helper, { website: "manage" });
+    expect(await reads(helper, id)).toBe(200);
+  });
+  it("does not let a website manager without Files add somebody's private file to an article by its id", async () => {
+    await give(helper, { website: "manage" });
+    const secret = await file(), mine = await file(helper), there = await file();
+    const draft = await createBlogPost(f.db, owner, tenant);
+    const first = await saveBlogPost(f.db, owner, tenant, draft.id, { version: draft.version, title: "Theirs", slug: `t-${there.slice(0, 8)}`, coverFileId: there });
+    const base = { title: "Theirs", slug: first.slug };
+    for (const change of [{ coverFileId: secret }, { shareFileId: secret }, { body: picture(secret) }]) {
+      await expect(saveBlogPost(f.db, helper, tenant, draft.id, { ...base, version: first.version, ...change })).rejects.toMatchObject({ status: 400 });
+    }
+    await expect(saveAlbum(f.db, helper, tenant, draft.id, { photos: [{ fileId: secret, caption: "" }], rev: (await readAlbum(f.db, helper, tenant, draft.id)).rev }, async () => new Uint8Array())).rejects.toMatchObject({ status: 400 });
+    expect(await reads(helper, secret)).toBe(404);
+    expect((await f.admin.query("select version from blog_posts where id = $1", [draft.id])).rows[0].version).toBe(first.version);
+    // What is already there, and the person's own upload, are accepted.
+    await expect(saveBlogPost(f.db, helper, tenant, draft.id, { ...base, version: first.version, coverFileId: there, shareFileId: mine })).resolves.toBeTruthy();
+  });
+  it("keeps the picture of a post for whoever works on posts, and does not let them add a private file by its id", async () => {
+    const id = await file(), secret = await file();
+    const social = depsFor(new FakeProvider({ validSecret: "synthetic", accounts: [] }));
+    await saveDraft(f.db, owner, tenant, { type: "post", content: "Synthetic", connectionIds: [], media: [{ fileId: id }] }, social);
+    await give(helper, { crm: "view" });
+    expect(await reads(helper, id)).toBe(404);
+    await give(helper, { social: "manage" });
+    expect(await reads(helper, id)).toBe(200);
+    await expect(saveDraft(f.db, helper, tenant, { type: "post", content: "Synthetic", connectionIds: [], media: [{ fileId: secret }] }, social)).rejects.toMatchObject({ status: 404 });
+    expect(await reads(helper, secret)).toBe(404);
   });
 });
