@@ -86,7 +86,8 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
     const count = (entry as FileEntry & { count?: number }).count, isFolder = entry.kind === "folder", scan = entry.harvest && entry.harvest.status !== "ready" ? h(`statusValues.${entry.harvest.status}`) : null;
     return { id: entry.key, title: entry.name, onOpen: () => open(entry), openLabel: nameOf(entry), titleOnly: marked, data: { "data-file-row": entry.kind },
       subtitle: isFolder ? [t("phoneFolder"), count !== undefined && t("items", { count }), marked && entry.source.name] : [scan, sizeOf(entry), entry.addedAt && format.dateTime(new Date(entry.addedAt), "date"), marked && entry.source.name],
-      media: marked ? <EntryIcon glyph={glyphOf(entry)} source={entry.source} /> : undefined };
+      // Its own kind of icon: a PDF never wears the folder's.
+      media: <EntryIcon glyph={glyphOf(entry)} source={marked ? entry.source : undefined} /> };
   });
   const grid = <ul aria-label={label} className={cn("grid gap-3", phone ? "grid-cols-2" : "grid-cols-4 p-3 xl:grid-cols-6")} data-phone-grid={phone ? "" : undefined} data-files-grid="">{entries.map((entry) => <li key={entry.key}>
           <button type="button" onClick={() => open(entry)} aria-label={nameOf(entry)} data-file-tile={entry.kind}

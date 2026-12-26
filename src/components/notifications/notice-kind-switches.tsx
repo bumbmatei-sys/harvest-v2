@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AtSign, Building2, CalendarDays, Gift, HandHeart, ListChecks, MessagesSquare, Send, Waypoints, type LucideIcon } from "lucide-react";
+import { AppTile } from "@/components/phone-nav/app-dock";
+import type { PhoneTone } from "@/lib/phone-apps";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
 import { useRequest } from "@/hooks/use-request";
@@ -11,11 +13,14 @@ import { notificationAreasChanged } from "@/hooks/use-notification-areas";
 import type { NoticeKindGroup } from "@/lib/notice-kinds";
 
 const icons: Record<NoticeKindGroup["id"], LucideIcon> = { tasks: ListChecks, volunteers: HandHeart, documents: AtSign, social: Send, referrals: Waypoints, giving: Gift, events: CalendarDays, communities: MessagesSquare, ownership: Building2 };
+/** Each area keeps one colour, on the app tile used everywhere. */
+const tones: Record<NoticeKindGroup["id"], PhoneTone> = { tasks: "blue", volunteers: "rose", documents: "indigo", social: "violet", referrals: "teal", giving: "green", events: "orange", communities: "sky", ownership: "slate" };
+const tile = (group: NoticeKindGroup["id"]) => <AppTile app={{ icon: icons[group], tone: tones[group] }} className="size-8" />;
 type Answer = { groups: NoticeKindGroup[]; muted: string[]; off: string[] };
 
 function useReminderRows(tenantId: string, /** Called once a change is saved: it hides or shows rows already listed. */ onSaved?: () => void) {
   const t = useTranslations("Notifications.kindSettings"), { data, error, setPreference } = useTaskNotifications(tenantId);
-  const rows: SettingsListRow[] = (["due", "overdue"] as const satisfies readonly TaskReminderKey[]).map((key) => ({ plain: true, id: `reminder-${key}`, kind: "switch", icon: ListChecks,
+  const rows: SettingsListRow[] = (["due", "overdue"] as const satisfies readonly TaskReminderKey[]).map((key) => ({ id: `reminder-${key}`, kind: "switch", icon: ListChecks, leading: tile("tasks"),
     label: t(`kinds.task_${key}`), checked: data?.preferences[key] ?? true, disabled: data === null, onCheckedChange: (value: boolean) => void setPreference(key, value).then(onSaved) }));
   return { rows, error };
 }
@@ -37,10 +42,13 @@ function Groups({ tenantId, reminders }: { tenantId: string | null; /** Due and 
     const result = await request(endpoint, { method: "PUT", body: { kind, on } });
     if (!result.ok) { flip(!on); setError(result.error); }
   }
-  const groups = (data?.groups ?? []).map((group) => ({ id: group.id, label: t(`groups.${group.id}`), rows: [...(group.id === "tasks" ? reminders : []), ...group.rows.map((row): SettingsListRow => ({
-    plain: true, id: `kind-${row.kind}`, kind: "switch", icon: icons[group.id], label: t(`kinds.${row.kind}` as "kinds.shifts"), detail: row.locked ? t("alwaysOn") : data!.off.includes(row.kind) ? t("areaOff") : undefined,
-    checked: row.locked || (!data!.off.includes(row.kind) && !data!.muted.includes(row.kind)), disabled: row.locked || data!.off.includes(row.kind), onCheckedChange: (value: boolean) => void set(row.kind, value),
-  }))] }));
+  const groups = (data?.groups ?? []).map((group) => ({ id: group.id, label: t(`groups.${group.id}`), rows: [...(group.id === "tasks" ? reminders : []), ...group.rows.map((row): SettingsListRow => {
+    const base = { id: `kind-${row.kind}`, icon: icons[group.id], leading: tile(group.id), label: t(`kinds.${row.kind}` as "kinds.shifts") };
+    // What cannot be turned off says so and shows no switch.
+    if (row.locked) return { ...base, kind: "value", value: t("alwaysOn") };
+    return { ...base, kind: "switch", detail: data!.off.includes(row.kind) ? t("areaOff") : undefined, checked: !data!.off.includes(row.kind) && !data!.muted.includes(row.kind),
+      disabled: data!.off.includes(row.kind), onCheckedChange: (value: boolean) => void set(row.kind, value) };
+  })] }));
   return <div className="flex flex-col gap-3" data-notice-kinds="">
     {groups.length > 0 && <SettingsList groups={groups} />}
     {error && <p role="alert" className="px-1 text-xs text-destructive">{error}</p>}

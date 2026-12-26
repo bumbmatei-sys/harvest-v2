@@ -58,7 +58,7 @@ export function PrivacyRequests({ tenantId, requests, page, hasMore }: { tenantI
       menu={<PhoneRoundButton label={t("new")} onClick={() => setAdding(true)} data-privacy-new=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <div className="max-lg:hidden"><Button asChild variant="ghost" className="-ms-3 min-h-11"><Link href={people} prefetch={false}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" />{t("back")}</Link></Button></div>
     <header className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden"><h1 className="text-2xl font-semibold">{t("title")}</h1>
-      <Button type="button" className="min-h-11" onClick={() => setAdding(true)} data-privacy-new=""><Plus aria-hidden="true" />{t("new")}</Button></header>
+      <Button type="button" className="min-h-11 rounded-full" onClick={() => setAdding(true)} data-privacy-new=""><Plus aria-hidden="true" />{t("new")}</Button></header>
     {requests.length === 0 && <EmptyState icon={Lock} title={t("empty")} />}
     {group(t("open"), open)}
     {group(t("done"), done)}

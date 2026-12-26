@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AtSign, Bell, Building2, CalendarDays, ChartColumn, Church, CircleHelp, CreditCard, Database, DollarSign, FileText, Globe, History, Image as ImageIcon, Info, KeyRound, LayoutGrid, Link2, Lock, LogOut, Mail, MapPin, Network, Palette, ReceiptText, Send, ShieldCheck, SlidersHorizontal, Trash2, UserRound, UserRoundCheck, UsersRound, Workflow, type LucideIcon } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { ProfileAvatar } from "@/components/phone-nav/phone-header";
+import { InitialsCircle } from "@/components/initials-circle";
 import { useThemeControls } from "@/components/theme-controls";
 import { OrgTile } from "@/components/settings/org-tile";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -119,7 +119,7 @@ function IdentityCard({ shell, ministry, hints, onSection }: { shell: SettingsSh
   const name = shell.name || shell.email, title = ministry ? shell.ministryName : name;
   const second = ministry ? (hints.handle ? `@${hints.handle}` : shell.audience ? kinds(shell.audience) : "") : shell.email;
   return <button type="button" className="st-identity text-start" data-settings-profile-card="" onClick={() => onSection(ministry ? "ministry" : "profile")}>
-    {ministry ? <OrgTile image={hints.logo} size={49} /> : <ProfileAvatar name={name} size="large" />}
+    {ministry ? <OrgTile image={hints.logo} size={49} /> : <InitialsCircle name={name} className="size-12" />}
     <span className="min-w-0 flex-1"><span className="st-identity-title truncate">{title}</span><span className="st-identity-sub truncate">{second}</span></span>
     <span className={ministry ? "st-role" : "st-role st-role-personal"} data-settings-role="">{ministry && shell.role ? roles(`roles.${shell.role as "owner"}`) : t("home.personal")}</span>
     <span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span>

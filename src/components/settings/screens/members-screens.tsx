@@ -247,7 +247,7 @@ function OwnershipScreen({ ministry, loaded, reload }: { ministry: MembersShell;
       ] }]} />
       {incoming && <div className="st-stack" data-ownership-request="">
         <p className="st-note">{t("incomingBody", { name: nameOf(offer.fromUserId), ministry: ministry.ministryName })}</p>
-        <button type="button" className="st-button max-lg:rounded-full!" onClick={() => void act({ action: "accept", offerId: offer.id }, t("accepted"), () => router.refresh())}>{t("accept")}</button>
+        <Button type="button" className="h-12 w-full rounded-full" onClick={() => void act({ action: "accept", offerId: offer.id }, t("accepted"), () => router.refresh())}>{t("accept")}</Button>
         <button type="button" className="st-textbtn st-danger" onClick={() => void act({ action: "decline", offerId: offer.id }, t("declined"))}>{t("decline")}</button>
       </div>}
     </>}

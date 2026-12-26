@@ -76,7 +76,8 @@ export const legalDocuments: Record<LegalId, LegalDocument> = {
         "A page with a video loads it from YouTube, Vimeo or VK, which then see your IP address and browser.",
         "[Gap: the named list of these companies, where each one keeps information, and the signed agreements]" ] },
       { id: "cookies", title: "Cookies and your device", paragraphs: [
-        "We use what is needed to keep you signed in and remember your choices, and we store files on your device when you save them for offline use. We use no advertising or cross-site tracking." ] },
+        "We use what is needed to keep you signed in and remember your choices, and we store files on your device when you save them for offline use. We use no advertising or cross-site tracking.",
+        "Two small cookies, harvest-tz and harvest-narrow, hold your time zone and whether your screen is narrow, so that a page is drawn right the first time." ] },
       { id: "long", title: "How long we keep it", paragraphs: ["Your account lasts until you delete it. These are our limits for other information:"], points: [
         "Sign-ups from a QR code or event that were never confirmed: at most 30 days.",
         "Answers to a ministry’s forms: 90 days.",

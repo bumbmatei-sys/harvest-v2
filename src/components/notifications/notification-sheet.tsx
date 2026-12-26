@@ -36,7 +36,7 @@ export function NotificationDays({ rows, onPick }: { rows: readonly Notification
             <AppTile app={row} className="size-[37px] rounded-[11px]" />
             <span className="min-w-0 flex-1">
               <span className={row.unread ? "line-clamp-2 text-sm font-semibold leading-snug" : "line-clamp-2 text-sm leading-snug"}>{row.title}</span>
-              <span className="mt-0.5 flex min-w-0 flex-wrap gap-x-1 text-xs text-muted-foreground"><span className="break-words">{row.detail}</span><span className="shrink-0 whitespace-nowrap before:me-1 before:content-['·']" suppressHydrationWarning>{when(row.createdAt)}</span></span>
+              <span className="mt-0.5 flex min-w-0 gap-x-1 text-xs text-muted-foreground"><span className="min-w-0 truncate">{row.detail}</span><span className="shrink-0 whitespace-nowrap before:me-1 before:content-['·']" suppressHydrationWarning>{when(row.createdAt)}</span></span>
             </span>
             {row.unread && <span data-unread-dot="" className="size-[7px] shrink-0 rounded-full bg-[var(--hv-blue)]"><span className="sr-only">{t("unread")}</span></span>}
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

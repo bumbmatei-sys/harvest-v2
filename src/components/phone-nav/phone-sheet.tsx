@@ -26,7 +26,8 @@ export function PhoneSheetContent({ title, closeLabel, className, children, stay
     className={cn("max-h-[88dvh] gap-0 rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-0 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground shadow-none outline-none data-[state=closed]:duration-200 data-[state=open]:duration-200", className, desktopDialog)} {...props}>
     {/* The grip and title stay while long content scrolls under them, so the sheet can always be pulled down or closed. */}
     <div data-sheet-grip="" className="sticky top-0 z-10 shrink-0 bg-[var(--hv-sheet)] pt-2.5">
-      <div aria-hidden="true" className="mx-auto mb-[13px] h-1 w-[34px] rounded-[5px] bg-[var(--hv-handle)] lg:invisible" />
+      {/* A question that must be answered cannot be swiped away, so it shows no handle. */}
+      <div aria-hidden="true" className={cn("mx-auto mb-[13px] h-1 w-[34px] rounded-[5px] bg-[var(--hv-handle)] lg:invisible", staysOpen && "invisible")} />
       <div className="-mt-[5px] mb-[9px] grid grid-cols-[44px_1fr_44px] items-center gap-2">
         <span aria-hidden="true" />
         <SheetTitle className="truncate text-center text-[17px] font-[650] tracking-[-0.4px]">{title}</SheetTitle>

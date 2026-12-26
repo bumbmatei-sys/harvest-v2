@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { EmptyState } from "@/components/empty-state";
 import { InitialsCircle } from "@/components/initials-circle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,7 +38,7 @@ export function BlockedScreen() {
 
   if (failed) return <p role="alert" className="max-w-xl px-1 text-sm text-destructive">{failed}</p>;
   if (!people) return <div className="flex max-w-xl justify-center py-10"><Spinner /></div>;
-  if (people.length === 0) return <p className="max-w-xl px-1 text-sm text-muted-foreground" data-settings-screen="privacy/blocked">{t("empty")}</p>;
+  if (people.length === 0) return <div className="max-w-xl" data-settings-screen="privacy/blocked"><EmptyState illustration="emptyPeople" title={t("empty")} /></div>;
   return <Card className="max-w-xl gap-0 divide-y border-0 py-0 shadow-soft in-data-[slot=dialog-content]:shadow-soft" data-settings-screen="privacy/blocked">
     {people.map((person) => <div key={key(person)} className="flex min-h-16 items-center gap-3 px-4 py-2" data-blocked-person="">
       <InitialsCircle name={person.name} className="size-11" />

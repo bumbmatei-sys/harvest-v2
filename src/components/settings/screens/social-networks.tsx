@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { Settings2, Share2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -27,7 +28,11 @@ export function SocialNetworks({ tenantId, testCredential, inbox, platform, onOp
   // The page behind the pop-up shows a newly connected account without a reload: said after linking, and again when this screen closes.
   useEffect(() => announceAccountsChanged, []);
   if (platform && isSocialPlatform(platform)) return <div className="max-w-xl" data-settings-screen={`connections/social/${platform}`}><AccountsBoard tenantId={tenantId} testConnect={false} testCredential="" platform={platform} embedded /></div>;
-  // Loading, unavailable and failed states are the accounts board's own; it is the same data.
+  // While it loads the screen has its shape already: the networks' rows, their state still to come.
+  if (data.state === "loading") return <div className="max-w-xl" data-settings-screen="connections/social" aria-busy="true">
+    <SettingsList groups={[{ id: "social", label: t("panels.socialMedia"), rows: postable.map((value): SettingsListRow => ({ id: value, icon: Share2, kind: "value",
+      leading: <span className="st-tile"><PlatformLogo platform={value} className="size-[18px]" /></span>, label: platformLabels[value], valueNode: <Skeleton className="h-4 w-20" /> })) }]} /></div>;
+  // Unavailable and failed states are the accounts board's own; it is the same data.
   if (data.state !== "ready") return <AccountsBoard tenantId={tenantId} testConnect={false} testCredential="" embedded />;
   const connected = new Set(data.connections.map((connection) => connection.platform));
   const troubled = new Set(data.connections.filter(needsAttention).map((connection) => connection.platform));
