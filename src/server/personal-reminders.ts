@@ -6,6 +6,7 @@ import { personalReminders as reminders } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { requireAccount } from "./account-lock";
+import { chargeNewItem, requireRoom } from "./personal-limits";
 import { withUser } from "./tenancy";
 
 const id = z.string().uuid();
@@ -33,11 +34,15 @@ export function listReminders(db: Database, userId: string, range: { from: strin
     .orderBy(asc(reminders.dueOn), asc(sql`coalesce(${reminders.dueTime}, '99:99')`), asc(reminders.id)).limit(500));
 }
 
-export function writeReminder(db: Database, userId: string, raw: unknown) {
+export async function writeReminder(db: Database, userId: string, raw: unknown) {
   const input = command.parse(raw);
+  if (input.action === "create") await chargeNewItem(db, userId, "reminders");
   return withUser(db, userId, async (tx) => {
     await requireAccount(tx, userId);
-    if (input.action === "create") return (await tx.insert(reminders).values({ userId, title: input.title, dueOn: input.dueOn, dueTime: input.dueTime, location: input.location }).returning(columns))[0];
+    if (input.action === "create") {
+      await requireRoom(tx, userId, "reminders");
+      return (await tx.insert(reminders).values({ userId, title: input.title, dueOn: input.dueOn, dueTime: input.dueTime, location: input.location }).returning(columns))[0];
+    }
     const match = and(eq(reminders.userId, userId), eq(reminders.id, input.id), eq(reminders.version, input.version));
     if (input.action === "delete") {
       const [row] = await tx.delete(reminders).where(match).returning({ id: reminders.id });

@@ -148,8 +148,11 @@ test("resend cooldown keeps the code usable and change email resets the step", a
   await expect(page.getByRole("main").getByRole("status")).toHaveCount(0);
   await expect(page.getByLabel("Email address")).toBeEditable();
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
-  // Asking again at once is refused by the server, and the email stays.
+  // Asking again at once is refused by the server: the boxes still open, for a code already in the inbox.
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Too many codes for this email. Try again in");
+  await expect(page.getByRole("main").getByRole("status")).toContainText(`Use the newest code in your inbox for ${email}`);
+  await expect(codeField).toBeEditable();
+  await page.getByRole("button", { name: "Change email" }).click();
   await expect(page.getByLabel("Email address")).toHaveValue(email);
 });

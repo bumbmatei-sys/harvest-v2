@@ -78,6 +78,7 @@ export function errorResponse(error: unknown) {
   if (hasSqlState(error, ["P0423"])) return Response.json({ error: message("Errors.communityArchived") }, { status: 409 });
   // P0507, P0508: the storage limits every upload path meets in the database (0397).
   if (hasSqlState(error, ["P0507"])) return Response.json({ error: message("Errors.ministryStorageIsFull"), details: { reason: "storage_full" } }, { status: 409 });
+  if (hasSqlState(error, ["P0509"])) return Response.json({ error: message("Errors.tooManyUnfinishedUploads"), details: { reason: "storage_unfinished" } }, { status: 429 });
   if (hasSqlState(error, ["P0508"])) return Response.json({ error: message("Errors.todaysUploadLimitIsReached"), details: { reason: "storage_day" } }, { status: 429, headers: { "Retry-After": "3600" } });
   // P0429: a database write limit (0129 community_write_rate_guard). The same answer whatever the limit or the record.
   if (hasSqlState(error, ["P0429"])) return Response.json({ error: message("Errors.communityWriteLimited") }, { status: 429, headers: { "Retry-After": "600" } });

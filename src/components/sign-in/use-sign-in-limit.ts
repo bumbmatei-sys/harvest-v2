@@ -8,6 +8,7 @@ export function useSignInLimit() {
   const t = useTranslations("SignInSteps");
   return (error: { status?: number; code?: string; retryAfter?: number; retryAt?: string }) => {
     if (error.status !== 429) return null;
+    if (error.code === "MAIL_OFF") return t("limitOff");
     if (error.code === "MAIL_TOTAL" && error.retryAt) return t("limitMail", { time: new Date(error.retryAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) });
     if (!error.retryAfter) return null;
     const minutes = Math.ceil(error.retryAfter / 60), wait = error.retryAfter < 60 ? t("seconds", { n: error.retryAfter }) : minutes < 60 ? t("minutes", { n: minutes }) : t("hours", { n: Math.ceil(minutes / 60) });

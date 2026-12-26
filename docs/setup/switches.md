@@ -150,6 +150,7 @@ Numbers, not switches. Set them as variables of the deployment (the values are n
 | `HARVEST_SIGNIN_SEND_PER_HOUR` | The same, in an hour |
 | `HARVEST_SIGNIN_CHECK_PER_MINUTE` | Typing a code to sign in, from one address, in a minute |
 | `HARVEST_SIGNIN_REQUESTS_PER_MINUTE` | Every other sign-in request from one address in a minute (reading the session is not counted) |
+| `HARVEST_SIGNIN_MAIL` | `off`: no sign-in code is mailed, whatever the numbers say |
 | `HARVEST_SIGNIN_MAILS_PER_DAY` | Sign-in code mails for the whole app in 24 hours; a `sign_in_mail_alert` log line is written at half |
 
 The limits for one email address are fixed in code (`otpPolicy`) and are not settings.
