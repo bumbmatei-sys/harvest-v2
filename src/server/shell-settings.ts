@@ -5,6 +5,7 @@ import { supportEmail } from "../lib/support";
 import { joinedCommunities } from "./community-joining";
 import { memberProfilesEnabled } from "./community-profile-details";
 import { eventsEnabled } from "./events-mode";
+import { ministerDirectoryEnabled } from "./minister-profile";
 import { syntheticIntakeEnabled } from "./connect-intake-mode";
 import { SOCIAL_TEST_CREDENTIAL, socialScreensEnabled } from "./social-publish-gate";
 
@@ -21,6 +22,7 @@ export async function shellSettings(db: Database, userId: string, { socialStaff 
     calendar: eventsEnabled(),
     supportEmail: supportEmail(),
     rights: syntheticIntakeEnabled(),
+    ministers: ministerDirectoryEnabled(),
     socialTestCredential: socialStaff && socialScreensEnabled() ? SOCIAL_TEST_CREDENTIAL : undefined,
   };
 }

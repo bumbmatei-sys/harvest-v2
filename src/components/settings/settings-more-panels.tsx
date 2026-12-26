@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { phoneSettingsQuery } from "@/lib/settings-sections";
+import { connectedAccountsHref, phoneSettingsQuery } from "@/lib/settings-sections";
 import { Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
@@ -33,22 +33,31 @@ async function fetchFile(href: string) {
 }
 const rows = (id: string, list: SettingsListRow[], label?: string): SettingsListGroup => ({ id, label, rows: list });
 
+/**
+ * A choice made per community, on the person's own member page there (email frequency, who can message them). One community: the row opens that page;
+ * several: it asks which one; none: there is nothing to choose yet, so it says "Coming soon".
+ */
+function useMemberPageRow(shell: SettingsShell, soonId: string, id: string, icon: typeof Mail, label: string) {
+  const soon = useSoonRows(), app = useTranslations("ComponentsAppShell"), phone = useMediaQuery(phoneSettingsQuery);
+  const { communities = [], userId } = shell.settings, [choosing, setChoosing] = useState(false);
+  const choices: SettingsListRow[] = userId ? communities.map((community) => ({ id: `${id}-${community.slug}`, kind: "link", icon: UsersRound, label: community.name, href: `/communities/${encodeURIComponent(community.slug)}/members/${encodeURIComponent(userId)}` })) : [];
+  const list_: SettingsListRow[] = choices.length === 0 ? soon(icon, [soonId])
+    : choices.length === 1 ? [{ ...choices[0], id, icon, label, detail: communities[0].name }]
+      : [{ id, kind: "open", icon, label, onSelect: () => setChoosing(true) }];
+  const list = <SettingsList groups={[rows("communities", choices)]} />, attributes = { [`data-${id}`]: "" };
+  const chooser = choices.length > 1 && (phone
+    ? <PhoneSheet open={choosing} onOpenChange={setChoosing}><PhoneSheetContent fit title={label} closeLabel={app("phoneBack")} className="overflow-y-auto" {...attributes}>{list}</PhoneSheetContent></PhoneSheet>
+    : <Dialog open={choosing} onOpenChange={setChoosing}><DialogContent className="max-h-[80dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined} {...attributes}><DialogHeader><DialogTitle>{label}</DialogTitle></DialogHeader>{list}</DialogContent></Dialog>);
+  return { rows: list_, chooser };
+}
+
 /** Notifications: the switches of the open ministry (task reminders and one per area), then the community notices page. */
 export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
   const t = useTranslations("SettingsDialog.panels"), soon = useSoonRows();
-  // Email frequency is chosen per community, on the person's own member page there; without a community there is nothing to choose yet. One row: with
-  // several communities it asks which one.
-  const { communities = [], userId } = shell.settings, [choosing, setChoosing] = useState(false), phone = useMediaQuery(phoneSettingsQuery), app = useTranslations("ComponentsAppShell");
-  const choices: SettingsListRow[] = userId ? communities.map((community) => ({ id: `email-frequency-${community.slug}`, kind: "link", icon: UsersRound, label: community.name, href: `/communities/${encodeURIComponent(community.slug)}/members/${encodeURIComponent(userId)}` })) : [];
-  const frequency: SettingsListRow[] = choices.length === 0 ? soon(Mail, ["emailFrequency"])
-    : choices.length === 1 ? [{ ...choices[0], id: "email-frequency", icon: Mail, label: t("emailFrequency"), detail: communities[0].name }]
-      : [{ id: "email-frequency", kind: "open", icon: Mail, label: t("emailFrequency"), onSelect: () => setChoosing(true) }];
-  const list = <SettingsList groups={[rows("communities", choices)]} />;
+  const frequency = useMemberPageRow(shell, "emailFrequency", "email-frequency", Mail, t("emailFrequency"));
   return <div className="flex max-w-xl flex-col gap-5">
-    <SettingsList groups={[rows("delivery", [...soon(Send, ["inApp", "emailNotices"]), ...frequency], t("delivery")), rows("activity", soon(MessageCircle, ["privateMessages", "communityActivity", "mentions", "eventReminders", "learningReminders", "invitationNotices"]), t("personalActivity"))]} />
-    {choices.length > 1 && (phone
-      ? <PhoneSheet open={choosing} onOpenChange={setChoosing}><PhoneSheetContent fit title={t("emailFrequency")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-email-frequency="">{list}</PhoneSheetContent></PhoneSheet>
-      : <Dialog open={choosing} onOpenChange={setChoosing}><DialogContent className="max-h-[80dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined} data-email-frequency=""><DialogHeader><DialogTitle>{t("emailFrequency")}</DialogTitle></DialogHeader>{list}</DialogContent></Dialog>)}
+    <SettingsList groups={[rows("delivery", [...soon(Send, ["inApp", "emailNotices"]), ...frequency.rows], t("delivery")), rows("activity", soon(MessageCircle, ["privateMessages", "communityActivity", "mentions", "eventReminders", "learningReminders", "invitationNotices"]), t("personalActivity"))]} />
+    {frequency.chooser}
     {shell.tenantId && <NotificationSwitches tenantId={shell.tenantId} role={shell.role} features={shell.features} label={shell.ministryName} note={t("ministryOnly")} plain extra={soon(BellRing, ["newContacts", "followUpReminders", "donations", "projectUpdates"])} />}
     <SettingsList groups={[
       rows("quiet", soon(Clock, ["quietHours"]), t("quietHours")),
@@ -60,14 +69,24 @@ export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
 /** Privacy and permissions, as in the Settings reference: Permissions (Response preferences, where responses are on) and Your information, whose Personal data row opens its screen. */
 export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsDialog.panels"), list = useTranslations("SettingsDialog.screens"), soon = useSoonRows();
+  const soonLabel = useTranslations("SettingsDialog.soonRows");
+  const whoMessages = useMemberPageRow(shell, "whoMessages", "who-messages", MessageCircle, soonLabel("whoMessages"));
+  // Each row opens the screen behind it; one with nothing behind it for this person keeps its place and says "Coming soon".
+  const apps = connectedAccountsHref(shell.tenantId, shell.role, shell.features);
   const permissions: SettingsListRow[] = [
     ...(shell.settings.rights ? [{ id: "rights", kind: "link" as const, icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" }] : soon(ShieldCheck, ["responsePreferences"])),
-    ...soon(HeartHandshake, ["servingDirectory"]),
-    { id: "blocked", kind: "open", icon: Ban, label: list("privacy/blocked"), onSelect: () => onOpen("privacy/blocked") }, ...soon(Link2, ["connectedApps"]),
+    ...(shell.settings.ministers ? [{ id: "serving-directory", kind: "link" as const, icon: HeartHandshake, label: soonLabel("servingDirectory"), href: "/account/minister" }] : soon(HeartHandshake, ["servingDirectory"])),
+    { id: "blocked", kind: "open", icon: Ban, label: list("privacy/blocked"), onSelect: () => onOpen("privacy/blocked") },
+    ...(apps ? [{ id: "connected-apps", kind: "link" as const, icon: Link2, label: soonLabel("connectedApps"), href: apps }] : soon(Link2, ["connectedApps"])),
   ];
+  // Visibility is set per community, on the Community profiles screen.
+  const visibility: SettingsListRow[] = shell.settings.communities?.length
+    ? [{ id: "profile-visibility", kind: "open", icon: Globe, label: soonLabel("profileVisibility"), onSelect: () => onOpen("profile/communities") }]
+    : soon(Globe, ["profileVisibility"]);
   return <div className="max-w-xl">
+    {whoMessages.chooser}
     <SettingsList groups={[
-      rows("visibility", soon(Globe, ["profileVisibility", "whoMessages"]), t("visibility")),
+      rows("visibility", [...visibility, ...whoMessages.rows], t("visibility")),
       rows("permissions", permissions, t("permissions")),
       rows("information", [{ id: "personal-data", kind: "open", icon: Database, label: list("privacy/data"), onSelect: () => onOpen("privacy/data") }], t("information")),
     ]} />

@@ -14,7 +14,7 @@ import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { useRootHints, type RootHints } from "@/components/settings/use-root-hints";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { can } from "@/lib/permissions";
-import { connectionParts, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
+import { connectionParts, type SettingsContext, type SettingsSection, type SettingsSectionId, connectedAccountsHref } from "@/lib/settings-sections";
 
 const modeLabels = { light: "day", dark: "night", system: "system" } as const;
 type Row = { id: string; icon: LucideIcon; show: boolean; label?: string; value?: string } & ({ open: string } | { href: string } | { run: () => void } | { soon: true });
@@ -39,6 +39,7 @@ export function useRootRows({ sections, view, shell, hints: needed }: { sections
   const count = (value: number | undefined) => value === undefined ? undefined : String(value);
   const finance = has("ministry") && can(role, "giving:record");
   const communities = shell.settings.communities?.length ?? 0;
+  const connectedApps = connectedAccountsHref(shell.tenantId, shell.role, shell.features);
   const groups: Group[] = ministry ? [
     { id: "ministry", rows: [
       { id: "ministry", icon: Building2, show: has("ministry"), open: "ministry", value: shell.audience ? kinds(shell.audience) : undefined },
@@ -93,7 +94,7 @@ export function useRootRows({ sections, view, shell, hints: needed }: { sections
     ] },
     { id: "memberships", rows: [
       { id: "ministries", icon: Church, show: has("ministries"), open: "ministries", value: count(hints.ministries) },
-      { id: "apps", icon: Link2, show: true, soon: true },
+      connectedApps ? { id: "apps", icon: Link2, show: true, href: connectedApps } : { id: "apps", icon: Link2, show: true, soon: true },
     ] },
     { id: "activity", rows: [shell.features.includes("catalog") ? { id: "purchases", icon: ReceiptText, show: true, href: "/account/purchases" } : { id: "purchases", icon: ReceiptText, show: true, soon: true }] },
     { id: "support", rows: [

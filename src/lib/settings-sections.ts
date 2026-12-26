@@ -15,7 +15,7 @@ export type SettingsGroupId = "you" | "ministry" | "activity" | "support";
 export type SettingsContext = "ministry" | "personal";
 export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; icon: LucideIcon; /** Absent: shown in both views. */ context?: SettingsContext };
 /** What the server tells the shell about the settings screens that exist: communities the person can edit a profile in, and the non-production test credential. */
-export type ShellSettings = { /** Where to write for help, from the deploy settings. */ supportEmail?: string | null; communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; /** The viewer's own id, shown read only on the Account screen. */ accountId?: string; socialTestCredential?: string };
+export type ShellSettings = { /** Where to write for help, from the deploy settings. */ supportEmail?: string | null; communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The ministers directory is open, so the person's own serving listing can be set. */ ministers?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; /** The viewer's own id, shown read only on the Account screen. */ accountId?: string; socialTestCredential?: string };
 
 const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => boolean })[] = [
   { id: "profile", group: "you", icon: UserRound, visible: () => true },
@@ -42,6 +42,12 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   { id: "saved", group: "activity", icon: Bookmark, context: "personal", visible: () => true },
   { id: "help", group: "support", icon: CircleHelp, visible: () => true },
 ];
+/**
+ * Where a person links and unlinks their own email, calendar and files accounts: the open ministry's Mail screen, for someone who has it.
+ * Null when nothing is open or their role has no Office tools; the row then says "Coming soon".
+ */
+export const connectedAccountsHref = (tenantId: string | null | undefined, role: string | undefined, features: readonly NavFeature[]) =>
+  tenantId && features.includes("office") && can(role ?? "", "office:mail") ? `/workspaces/${tenantId}/mail` : null;
 /** What the Connections section holds for a role: social accounts, the church network (owners) and referral liaisons (owners and admins, while on). */
 export const connectionParts = (role: string | undefined, features: readonly NavFeature[]) => ({
   social: features.includes("social") && can(role ?? "", "social:connect"),
