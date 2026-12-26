@@ -108,6 +108,13 @@ const reviewedNotExported = {
     platform_staff_audit: "actor_id",
     workspace_ownership_grants: "actor_id",
     platform_staff: "granted_by user_id",
+  // Harvest team security records, like sign-in accounts: the second check's methods and state, and who invited. Removed with the staff role.
+    platform_authenticators: "user_id",
+    platform_check_attempts: "user_id",
+    platform_invitations: "invited_by",
+    platform_passkeys: "user_id",
+    platform_recovery_codes: "user_id",
+    platform_second_checks: "user_id",
     // A ministry's reading plan is the ministry's publishing record; the author reference is staff attribution.
     reading_plans: "created_by",
     workspace_member_access: "granted_by user_id",
@@ -471,6 +478,7 @@ const tablesWithoutClassifiedUserColumns = [
   "church_referral_retention_status",
   "community_categories",
   "community_challenges",
+  "platform_challenges",
   "community_chat_purge_runs",
   "community_chat_state",
   "community_daily_counts",

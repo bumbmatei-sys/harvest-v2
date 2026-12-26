@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { SignInAgain } from "@/components/platform/sign-in-again";
 import { StaffPageFrame } from "@/components/platform/staff-page-frame";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { getDb } from "@/db/client";
 import { reportedStepIds } from "@/lib/first-steps";
-import { optionalSession } from "@/server/page-session";
 import { firstWeekTotals, totalsReportEnabled, type Cell } from "@/server/platform/first-week";
-import { assertFreshSignIn, staffRole } from "@/server/platform/staff";
 import { staffMetadata } from "@/server/platform/staff-metadata";
+import { staffPage } from "@/server/platform/staff-page";
 
 export const dynamic = "force-dynamic";
 export function generateMetadata(): Promise<Metadata> { return staffMetadata(totalsReportEnabled(), async () => (await getTranslations("PlatformTotals"))("title")); }
@@ -18,14 +16,10 @@ export function generateMetadata(): Promise<Metadata> { return staffMetadata(tot
 // Harvest staff only, with a sign-in from the last 15 minutes. Off (the neutral 404) until HARVEST_TOTALS_REPORT is turned on after the privacy review.
 export default async function TotalsPage() {
   if (!totalsReportEnabled()) notFound();
-  const session = await optionalSession().catch(() => null);
-  if (!session || !(await staffRole(getDb(), session.user.id).catch(() => null))) notFound();
+  const { user, run } = await staffPage("/platform/totals");
   const t = await getTranslations("PlatformTotals"), home = await getTranslations("PlatformHome");
   const frame = (children: React.ReactNode) => <StaffPageFrame title={t("title")} skip={home("skip")} role={home("role")} openBadge={null}>{children}</StaffPageFrame>;
-  let fresh = true;
-  try { assertFreshSignIn(session.session.createdAt, new Date()); } catch { fresh = false; }
-  if (!fresh) return frame(<SignInAgain label={t("signInAgain")} next="/platform/totals" />);
-  const totals = await firstWeekTotals(getDb(), session.user.id);
+  const totals = await run(() => firstWeekTotals(getDb(), user));
   const steps = await getTranslations("FirstSteps.steps"), format = await getFormatter();
   const shown = (cell: Cell | undefined) => typeof cell === "number" ? format.number(cell) : cell === "hidden" ? t("hidden") : t("few");
   const row = (key: string, label: string, cell: Cell | undefined) => <Item key={key} role="listitem" variant="outline" data-total={key}>

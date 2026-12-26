@@ -15,6 +15,9 @@ import type { StaffChurchListing } from "@/server/platform/church-directory";
 const states = ["pending", "reported", "verified", "suspended"] as const;
 
 /** Harvest staff: church listings waiting, reported, listed and suspended. Verify, reject or suspend with a reason, or dismiss the reports. */
+/** The second check is older than 15 minutes: do it again and come back. */
+const confirmAgain = () => window.location.replace("/platform/check?next=%2Fplatform%2Fchurches");
+
 export function StaffChurchReview() {
   const t = useTranslations("ChurchStaff"), kinds = useTranslations("ChurchStaff.kinds"), request = useRequest();
   const [state, setState] = useState<(typeof states)[number]>("pending");
@@ -22,14 +25,14 @@ export function StaffChurchReview() {
   const [deciding, setDeciding] = useState<{ item: StaffChurchListing; action: "reject" | "suspend" } | null>(null);
 
   const load = useCallback((next: string) => request<{ items: StaffChurchListing[] }>(`/api/platform/churches/queue?state=${next}`, { method: "GET" })
-    .then((result) => { if (result.ok) setItems(result.data.items); else setError(result.error); }), [request]);
+    .then((result) => { if (result.ok) setItems(result.data.items); else if (result.status === 401) confirmAgain(); else setError(result.error); }), [request]);
   useEffect(() => { void load(state); }, [load, state]);
 
   async function act(item: StaffChurchListing, path: "verification" | "decision", method: "PUT" | "POST", body: unknown) {
     setBusy(true); setError("");
     const result = await request(`/api/platform/churches/${item.ministryId}/${path}`, { method, body });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return result.error; }
+    if (!result.ok) { if (result.status === 401) confirmAgain(); setError(result.error); return result.error; }
     await load(state);
     return undefined;
   }

@@ -251,7 +251,7 @@ describe("device clearing", () => {
   });
   it("no screen signs out without the shared helper (phone menu, Connect, account deletion, staff reviews, app shell)", () => {
     const callers = ["src/components/app-shell.tsx", "src/components/phone-nav/free-account-menu.tsx", "src/components/connect/personal-sign-out.tsx", "src/components/connect/claim-form.tsx",
-      "src/components/delete-account-form.tsx", "src/components/discover/staff-review.tsx", "src/components/communities/staff-community-review.tsx", "src/components/giving/staff-giving-review.tsx"];
+      "src/components/delete-account-form.tsx", "src/components/platform/second-check-screen.tsx"];
     for (const file of callers) {
       const source = readFileSync(file, "utf8");
       expect(source, file).toContain('from "@/lib/sign-out"');

@@ -12,6 +12,7 @@ import { staffDecideMinister, staffMinisterReports } from "../../src/server/plat
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 const staff = "md-staff", person = "md-person", pastor = "md-pastor", member = "md-member", viewer = "md-viewer", other = "md-other", looker = "md-looker";
 const today = new Date().toISOString().slice(0, 10);
@@ -37,6 +38,7 @@ const names = async (who: Viewer, filters: Record<string, string> = {}) => (awai
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values([staff, pastor, member, viewer, other, looker].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);
   church = await ministry(pastor, "church", true);

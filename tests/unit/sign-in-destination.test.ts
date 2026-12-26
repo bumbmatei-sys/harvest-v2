@@ -54,3 +54,13 @@ describe("a church profile link", () => {
     expect(isSafeSignInReturn(next)).toBe(false);
   });
 });
+
+describe("the Harvest team's links", () => {
+  const token = "a".repeat(43);
+  it("returns to the invitation and to the second check, with its setup link", () => {
+    for (const next of [`/platform/join?invite=${token}`, "/platform/check", "/platform/check?next=%2Fplatform%2Fdiscover", `/platform/check?setup=${token}`, `/platform/check?next=%2Fplatform&setup=${token}`])
+      expect(isSafeSignInReturn(next), next).toBe(true);
+    for (const next of ["/platform", "/platform/join", `/platform/join?invite=${token}&next=//evil.example.invalid`, "/platform/check?next=https%3A%2F%2Fevil.example.invalid", "/platform/check?next=%2F%2Fevil.example.invalid", "/platform/check?setup=short", "/platform/team"])
+      expect(isSafeSignInReturn(next), next).toBe(false);
+  });
+});

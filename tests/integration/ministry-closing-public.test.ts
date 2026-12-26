@@ -34,6 +34,7 @@ import { fileKey } from "../../src/lib/files";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createWorkspace, listWorkspaces, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 // U10-10 step 1: from the day a ministry is closing its public pages, join paths and sends stop; what a person already has keeps working; the owner's
 // undo brings the pages back. Two identical synthetic ministries: "shut" closes, "kept" never does.
@@ -124,6 +125,7 @@ beforeAll(async () => {
   vi.stubEnv("HARVEST_CONNECT_TEST_KEY", "e".repeat(64));
   vi.stubEnv("HARVEST_DOCS_PUBLIC", "synthetic");
   f = await testDatabase();
+  await passSecondCheck(f.admin);
   vi.stubEnv("DATABASE_URL", f.appURL);
   await f.db.insert(users).values(people.map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   await q("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);

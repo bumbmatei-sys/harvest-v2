@@ -12,7 +12,7 @@ test("the staff home: 404 for a visitor and a member of the public; a reviewer s
   expect((await page.goto("/platform"))!.status()).toBe(404);
   const admin = await discoverAdmin();
   try {
-    await admin.grantStaff(email, "reviewer");
+    await admin.grantStaff(email, "helper");
     await page.goto("/platform");
     await expect(page.getByRole("heading", { level: 1, name: "Staff pages" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Discover review" })).toHaveAttribute("href", "/platform/discover");

@@ -5,7 +5,6 @@ import { useFormatter, useTranslations } from "next-intl";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
 import type { QueuedReadingPlan } from "@/server/reading-plans";
 import { request, type RequestResult } from "@/hooks/use-request";
-import { signOut as signOutDevice } from "@/lib/sign-out";
 import { formatReference } from "@/lib/bible/reference";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table";
@@ -31,17 +30,17 @@ async function loadLists(page: number) {
 }
 
 /** Reading plans for Harvest staff: what waits for review (read in full, then approve or reject) and what is published (take down). Reasons are shown to the ministry. */
-export function StaffPlanReview() {
+export function StaffPlanReview({ decides }: { decides: boolean }) {
   const t = useTranslations("ReadingPlanStaff"), format = useFormatter();
   const [tab, setTab] = useState<Tab>("pending"), [page, setPage] = useState(1), [lists, setLists] = useState<{ pending: QueuedReadingPlan[]; published: Published[]; next: number | null } | null>(null);
   const [load, setLoad] = useState<Load>("loading"), [selected, setSelected] = useState<Selected>(null), [banner, setBanner] = useState("");
   const refresh = useCallback(async () => { setLoad("loading"); const next = await loadLists(page); if (next.lists) setLists(next.lists); setLoad(next.load); }, [page]);
   useEffect(() => { const timer = setTimeout(() => void refresh(), 0); return () => clearTimeout(timer); }, [refresh]);
-  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Freading-plans"); }
+  const signInAgain = () => window.location.replace("/platform/check?next=%2Fplatform%2Freading-plans");
   async function done(message: string) { setSelected(null); setBanner(message); await refresh(); }
 
   if (load === "reauth") return <Alert role="alert"><TriangleAlert aria-hidden="true" /><AlertTitle>{t("reauthTitle")}</AlertTitle>
-    <AlertDescription className="space-y-3"><p>{t("reauthBody")}</p><Button type="button" size="responsive" onClick={() => void signInAgain()}>{t("reauthAction")}</Button></AlertDescription></Alert>;
+    <AlertDescription className="space-y-3"><p>{t("reauthBody")}</p><Button type="button" size="responsive" onClick={() => signInAgain()}>{t("reauthAction")}</Button></AlertDescription></Alert>;
 
   const review = (name: string, open: () => void) => <Button type="button" variant="outline" size="responsive" aria-label={t("reviewNamed", { name })} onClick={open}>{t("review")}</Button>;
   const rows = tab === "pending"
@@ -64,13 +63,13 @@ export function StaffPlanReview() {
     </div> : null}
     <Sheet open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-        {selected && <PlanPanel key={selected.item.id} selected={selected} onDone={done} />}
+        {selected && <PlanPanel decides={decides} key={selected.item.id} selected={selected} onDone={done} />}
       </SheetContent>
     </Sheet>
   </div>;
 }
 
-function PlanPanel({ selected, onDone }: { selected: NonNullable<Selected>; onDone: (message: string) => Promise<void> }) {
+function PlanPanel({ selected, decides, onDone }: { decides: boolean; selected: NonNullable<Selected>; onDone: (message: string) => Promise<void> }) {
   const t = useTranslations("ReadingPlanStaff"), names = useTranslations("ReadingPlans");
   const [reason, setReason] = useState(""), [missing, setMissing] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState<"reject" | "suspend" | null>(null);
   const decided = { approve: "approved", reject: "rejected", suspend: "suspended" } as const;
@@ -101,7 +100,8 @@ function PlanPanel({ selected, onDone }: { selected: NonNullable<Selected>; onDo
         </li>)}</ol>
       </>}
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-      <section aria-label={t("review")} className="space-y-3">
+      {/* A Helper looks and changes nothing. */}
+      {decides && <section aria-label={t("review")} className="space-y-3">
         <Field data-invalid={missing || undefined}><FieldLabel htmlFor="plan-reason">{t("reasonLabel")}</FieldLabel>
           <Textarea id="plan-reason" rows={3} maxLength={500} value={reason} aria-invalid={missing || undefined} aria-describedby={missing ? "plan-reason-error" : undefined} onChange={(event) => { setReason(event.target.value); setMissing(false); }} />
           {missing && <FieldError id="plan-reason-error">{t("reasonRequired")}</FieldError>}</Field>
@@ -111,7 +111,7 @@ function PlanPanel({ selected, onDone }: { selected: NonNullable<Selected>; onDo
             <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => ask("reject")}>{t("reject")}</Button>
           </> : <Button type="button" variant="destructive" size="responsive" onClick={() => ask("suspend")}>{t("takeDown")}</Button>}
         </div>
-      </section>
+      </section>}
     </div>
     <ConfirmDialog open={confirm === "reject"} onOpenChange={(open) => { if (!open) setConfirm(null); }} title={t("confirmReject")} description={t("confirmRejectBody")} confirmLabel={t("reject")} cancelLabel={t("cancel")} onConfirm={() => decide("reject")} />
     <ConfirmDialog open={confirm === "suspend"} onOpenChange={(open) => { if (!open) setConfirm(null); }} title={t("confirmTakeDown")} description={t("confirmTakeDownBody")} confirmLabel={t("takeDown")} cancelLabel={t("cancel")} onConfirm={() => decide("suspend")} />

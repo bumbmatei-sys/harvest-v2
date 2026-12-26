@@ -13,6 +13,7 @@ import { saveMinistryProfile } from "../../src/server/ministry-profile";
 import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 const staff = "nearby-staff";
 let f: Awaited<ReturnType<typeof testDatabase>>;
@@ -42,6 +43,7 @@ async function church(key: string, venues: { pin: Pin; visibility?: "public" | "
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values({ id: staff, name: staff, email: `${staff}@example.invalid` });
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);
   await church("near", [{ pin: [10, 10.01] }]);

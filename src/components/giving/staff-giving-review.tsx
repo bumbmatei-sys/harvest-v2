@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Check, Eye, EyeOff, Flag, MoreHorizontal, X } from "lucide-react";
 import { request } from "@/hooks/use-request";
-import { signOut as signOutDevice } from "@/lib/sign-out";
 import type { StaffGivingReport } from "@/server/platform/giving";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -14,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StaffHideDialog } from "@/components/platform/staff-hide-dialog";
+import { roleAllows, type StaffRole } from "@/lib/staff-roles";
 
 type Status = "open" | "reviewed" | "dismissed";
 type Load = "loading" | "ready" | "error" | "reauth";
@@ -23,7 +23,7 @@ const statuses: Status[] = ["open", "reviewed", "dismissed"];
  * Harvest staff: Ways to give reports on the shared DataTable, with the open count on the Open tab. Reviewers and admins resolve reports; admins only hide a
  * ministry's giving details at once and restore them (not rendered for a reviewer; the server and database refuse it too).
  */
-export function StaffGivingReview({ role, initialOpen }: { role: "reviewer" | "admin"; initialOpen: number }) {
+export function StaffGivingReview({ role, initialOpen }: { role: StaffRole; initialOpen: number }) {
   const t = useTranslations("WaysToGive.staff"), tr = useTranslations("WaysToGive.report"), format = useFormatter();
   const [status, setStatus] = useState<Status>("open"), [reports, setReports] = useState<StaffGivingReport[]>([]), [openCount, setOpenCount] = useState(initialOpen), [load, setLoad] = useState<Load>("loading"), [banner, setBanner] = useState("");
   const [hiding, setHiding] = useState<StaffGivingReport | null>(null), [restoring, setRestoring] = useState<StaffGivingReport | null>(null);
@@ -39,7 +39,7 @@ export function StaffGivingReview({ role, initialOpen }: { role: "reviewer" | "a
     if (!result.ok) return result.status === 401 ? t("reauth") : result.error;
     setBanner(done); await refresh(status);
   }
-  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fgiving"); }
+  const signInAgain = () => window.location.replace("/platform/check?next=%2Fplatform%2Fgiving");
 
   const columns: DataTableColumn[] = [
     // Text columns wrap (cells default to one line), so the row fits the container at desktop widths instead of pushing the actions out of view.
@@ -53,12 +53,13 @@ export function StaffGivingReview({ role, initialOpen }: { role: "reviewer" | "a
     page: t("pageRef", { ref: bioPath(r.ref) }), reported: format.dateTime(new Date(r.createdAt), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }),
     giving: <StatusBadge tone={r.hidden ? "danger" : "success"} label={t(r.hidden ? "hidden" : "shown")} dot />,
     // One row menu, like the other DataTable screens: three wide buttons clipped the table at desktop widths.
-    actions: r.status !== "open" && role !== "admin" ? null : <DropdownMenu><DropdownMenuTrigger asChild>
+    // A Helper looks and changes nothing.
+    actions: !roleAllows(role, "publish") ? null : <DropdownMenu><DropdownMenuTrigger asChild>
       <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-9" aria-label={t("actionsNamed", { name: r.ministry })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {r.status === "open" && <><DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void act(`/api/platform/giving/reports/${r.id}/resolve`, { status: "reviewed" }, t("resolved"))}><Check aria-hidden="true" />{t("markReviewed")}</DropdownMenuItem>
           <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void act(`/api/platform/giving/reports/${r.id}/resolve`, { status: "dismissed" }, t("resolved"))}><X aria-hidden="true" />{t("dismiss")}</DropdownMenuItem></>}
-        {role === "admin" && <>{r.status === "open" && <DropdownMenuSeparator />}{r.hidden
+        {roleAllows(role, "publish") && <>{r.status === "open" && <DropdownMenuSeparator />}{r.hidden
           ? <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => setRestoring(r)}><Eye aria-hidden="true" />{t("restore")}</DropdownMenuItem>
           : <DropdownMenuItem variant="destructive" className="min-h-11 lg:min-h-0" onSelect={() => setHiding(r)}><EyeOff aria-hidden="true" />{t("hide")}</DropdownMenuItem>}</>}
       </DropdownMenuContent></DropdownMenu>,
@@ -66,7 +67,7 @@ export function StaffGivingReview({ role, initialOpen }: { role: "reviewer" | "a
 
   return <div className="min-w-0 space-y-4">
     {banner && <p role="status" className="rounded-md border bg-card px-3 py-2 text-sm">{banner}</p>}
-    {load === "reauth" ? <Alert role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" size="responsive" onClick={() => void signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>
+    {load === "reauth" ? <Alert role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" size="responsive" onClick={() => signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>
       : <DataTable label={t("tableLabel")} columns={columns} rows={rows} state={load === "loading" ? "loading" : load === "error" ? "error" : "ready"}
         tabs={{ label: t("tabsLabel"), value: status, onValueChange: (value) => { setStatus(value as Status); setBanner(""); }, items: statuses.map((value) => ({ value, label: t(`tabs.${value}`), ...(value === "open" ? { count: openCount } : {}) })) }}
         toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh(status)}>{t("refresh")}</Button> }}

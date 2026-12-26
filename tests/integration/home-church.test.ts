@@ -11,6 +11,7 @@ import { withUser } from "../../src/server/tenancy";
 import { createCommunity } from "../../src/server/communities";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 const staff = "hc-staff", person = "hc-person", other = "hc-other", member = "hc-member";
 let f: Awaited<ReturnType<typeof testDatabase>>;
@@ -37,6 +38,7 @@ async function ministry(key: string, audience: "church" | "ministry_nonprofit", 
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values([staff, person, other, member].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);
   listed = (await ministry("listed", "church", { verified: true })).tenant;

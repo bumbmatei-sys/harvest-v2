@@ -5,7 +5,6 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Flag, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { QueueItem } from "@/server/discover/platform";
 import { request, type RequestResult } from "@/hooks/use-request";
-import { signOut as signOutDevice } from "@/lib/sign-out";
 import type { DiscoverType } from "@/lib/discover-taxonomy";
 import { languageName, reviewTone, type DiscoverCategory } from "@/lib/discover-ui";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -18,8 +17,9 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { roleAllows, type StaffRole } from "@/lib/staff-roles";
 
-type Role = "reviewer" | "admin";
+type Role = StaffRole;
 type QueueState = "pending" | "approved" | "rejected" | "suspended";
 type Tab = QueueState | "reports";
 export type StaffReport = { id: string; tenantId: string; type: DiscoverType; resourceId: string; reason: string; note: string | null; createdAt: string };
@@ -53,7 +53,7 @@ export function StaffReview({ role }: { role: Role }) {
   const date = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium", timeZone: "UTC" });
   const count = (n: number | undefined) => (n === undefined ? undefined : n >= pageSize ? `${pageSize}+` : n);
 
-  async function signInAgain() { if (await signOutDevice(undefined, { force: true }).catch(() => undefined) === null) return; window.location.replace("/sign-in?next=%2Fplatform%2Fdiscover"); }
+  const signInAgain = () => window.location.replace("/platform/check?next=%2Fplatform%2Fdiscover");
   async function done(message: string) { setSelected(null); setBanner(message); await refresh(); }
 
   const queueColumns: DataTableColumn[] = [
@@ -80,7 +80,7 @@ export function StaffReview({ role }: { role: Role }) {
   });
 
   if (load === "reauth") return <Alert role="alert"><TriangleAlert aria-hidden="true" /><AlertTitle>{t("staff.reauthTitle")}</AlertTitle>
-    <AlertDescription className="space-y-3"><p>{t("staff.reauthBody")}</p><Button type="button" size="responsive" onClick={() => void signInAgain()}>{t("staff.reauthAction")}</Button></AlertDescription></Alert>;
+    <AlertDescription className="space-y-3"><p>{t("staff.reauthBody")}</p><Button type="button" size="responsive" onClick={() => signInAgain()}>{t("staff.reauthAction")}</Button></AlertDescription></Alert>;
 
   const state = load === "loading" && !lists ? "loading" : load === "error" && !lists ? "error" : "ready";
   const tableState = load === "loading" ? "loading" : state;
@@ -96,7 +96,7 @@ export function StaffReview({ role }: { role: Role }) {
     <Sheet open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         {selected?.kind === "listing" && <ListingPanel key={`${selected.item.id}:${selected.item.version}`} item={selected.item} role={role} onDone={done} date={date} />}
-        {selected?.kind === "report" && <ReportPanel key={selected.report.id} report={selected.report} listing={known.get(`${selected.report.type}:${selected.report.resourceId}`)} onDone={done} date={date}
+        {selected?.kind === "report" && <ReportPanel role={role} key={selected.report.id} report={selected.report} listing={known.get(`${selected.report.type}:${selected.report.resourceId}`)} onDone={done} date={date}
           onOpenListing={(item) => setSelected({ kind: "listing", item })} />}
       </SheetContent>
     </Sheet>
@@ -110,7 +110,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 function ListingPanel({ item, role, onDone, date }: { item: QueueItem; role: Role; onDone: (message: string) => Promise<void>; date: (value: string) => string }) {
   const t = useTranslations("DiscoverScreens"), ministryTypes = useTranslations("ComponentsAudienceField");
   const [reason, setReason] = useState(""), [reasonError, setReasonError] = useState(false), [standingReason, setStandingReason] = useState(""), [standingError, setStandingError] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const admin = role === "admin", decided = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "reinstated" } as const;
+  const admin = roleAllows(role, "publish"), decided = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "reinstated" } as const;
   async function decide(decision: keyof typeof decided): Promise<string | void> {
     const body = { type: item.type, version: item.version, decision, ...(decision === "reject" || decision === "suspend" ? { reason: reason.trim() } : {}) };
     const result = await request<{ state: string }>(`/api/platform/discover/reviews/${item.id}/decision`, { method: "POST", body });
@@ -124,7 +124,7 @@ function ListingPanel({ item, role, onDone, date }: { item: QueueItem; role: Rol
     return t("staff.failed");
   }
   const needsReason = (set: (value: boolean) => void, value: string) => { const missing = value.trim().length === 0; set(missing); return !missing; };
-  const canReject = item.state === "pending", canApprove = item.state === "pending", canSuspend = admin && (item.state === "pending" || item.state === "approved"), canReinstate = admin && item.state === "suspended";
+  const canReject = admin && item.state === "pending", canApprove = admin && item.state === "pending", canSuspend = admin && (item.state === "pending" || item.state === "approved"), canReinstate = admin && item.state === "suspended";
   const [confirm, setConfirm] = useState<"reject" | "suspend" | "standing" | null>(null);
   return <>
     <SheetHeader><SheetTitle className="break-words">{item.name ?? t("staff.panelTitle")}</SheetTitle>
@@ -173,7 +173,7 @@ function ListingPanel({ item, role, onDone, date }: { item: QueueItem; role: Rol
   </>;
 }
 
-function ReportPanel({ report, listing, onDone, onOpenListing, date }: { report: StaffReport; listing: QueueItem | undefined; onDone: (message: string) => Promise<void>; onOpenListing: (item: QueueItem) => void; date: (value: string) => string }) {
+function ReportPanel({ report, listing, role, onDone, onOpenListing, date }: { role: Role; report: StaffReport; listing: QueueItem | undefined; onDone: (message: string) => Promise<void>; onOpenListing: (item: QueueItem) => void; date: (value: string) => string }) {
   const t = useTranslations("DiscoverScreens"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   async function resolve(status: "reviewed" | "dismissed") {
     setBusy(true); setError("");
@@ -195,8 +195,8 @@ function ReportPanel({ report, listing, onDone, onOpenListing, date }: { report:
       {!listing && <p className="text-sm text-muted-foreground">{t("staff.report.noName")}</p>}
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="responsive" disabled={busy} onClick={() => void resolve("reviewed")}>{t("staff.report.markReviewed")}</Button>
-        <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => void resolve("dismissed")}>{t("staff.report.dismiss")}</Button>
+        {roleAllows(role, "publish") && <><Button type="button" size="responsive" disabled={busy} onClick={() => void resolve("reviewed")}>{t("staff.report.markReviewed")}</Button>
+        <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => void resolve("dismissed")}>{t("staff.report.dismiss")}</Button></>}
         {listing && <Button type="button" variant="ghost" size="responsive" onClick={() => onOpenListing(listing)}>{t("staff.review")}</Button>}
       </div>
     </div>
