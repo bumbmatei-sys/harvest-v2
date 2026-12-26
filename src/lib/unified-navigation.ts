@@ -23,6 +23,8 @@ export type SectionDef = {
   also?: readonly string[];
   /** Only this screen lists the section (desktop's My tasks and Reports). */
   screen?: NavScreen;
+  /** The filter the section opens its page with ("?assignee=me" for My tasks). */
+  query?: string;
   /** Named by the founder's target but with no page yet (Inbox All and Team). Never rendered or linked; the module that builds the page removes this. */
   planned?: true;
   /** The page where the section's tools start: the page menu draws a divider before it (People: Imports, Audience and Reports come after the main views). */
@@ -33,7 +35,7 @@ export type DestinationDef = { id: DestinationId; label: NavLabelKey; icon: Luci
 export const destinationDefs: readonly DestinationDef[] = [
   { id: "home", label: "phoneHome", icon: House, sections: [
     { id: "today", label: "navToday", pages: ["homeOverview"] },
-    { id: "myTasks", label: "navMyTasks", screen: "desktop", pages: ["tasks"] },
+    { id: "myTasks", label: "navMyTasks", screen: "desktop", query: "?assignee=me", pages: ["tasks"] },
     { id: "calendar", label: "calendar", pages: ["calendar", "events"] },
     { id: "activity", label: "phoneActivity", pages: ["homeActivity"] },
   ] },
@@ -124,7 +126,7 @@ export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, f
       // The desktop lists no phone-only page of the Store (they are chips on its pages), but their section stays the open one there.
       const chip = screen === "desktop" && sectionDef.id === "products" && sectionPageIds(sectionDef, "phone").some((id) => entries.some((entry) => entry.id === id && visibleTo(entry, role, audience, features) && entry.match(pathname)));
       const under = sectionDef.also?.some((path) => pathname === `/workspaces/${tenantId}${path}` || pathname.startsWith(`/workspaces/${tenantId}${path}/`)) ?? false;
-      return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: under || chip || pages.some((page) => page.active), pages };
+      return { id: sectionDef.id, label: sectionDef.label, href: `${pages[Math.max(landing, 0)].href}${sectionDef.query ?? ""}`, active: under || chip || pages.some((page) => page.active), pages };
     }).filter((section): section is UnifiedSection => section !== null);
     if (!sections.length) return null;
     const remembered = sections.find((section) => section.id === last[def.id]);

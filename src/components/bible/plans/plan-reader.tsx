@@ -4,6 +4,7 @@
  * Composed from ChapterText, the reader's settings sheet and themes, the shared round buttons and shadcn Button. Notes: docs/ui-sources.
  */
 "use client";
+import { useFailure } from "@/hooks/use-failure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -55,7 +56,9 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
   const parts = useMemo(() => dayParts(plan.content), [plan.content]);
   // The page after the parts is "Day complete"; a sample ends at its last part.
   const pages = parts.length + (sample ? 0 : 1);
-  const [settings, setSettings] = useState<ReadingSettings | null>(null), [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<ReadingSettings | null>(null), [settingsOpen, setSettingsOpen] = useState(false), failure = useFailure();
+  // The open screen keeps the choice either way; a save that fails says so and can be sent again.
+  const save = (change: Partial<ReadingSettings>) => { void client.personal.saveSettings(change).catch(() => failure("reading", () => save(change))); };
   const [passages, setPassages] = useState<Record<string, Passage>>({}), [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState(plan.read), [done, setDone] = useState(plan.done), [stars, setStars] = useState(plan.stars);
   const [at, setAt] = useState(() => Math.max(0, parts.indexOf(startPart ?? ""))), [within, setWithin] = useState(0);
@@ -185,7 +188,7 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
     {paged && at < pages - 1 && <Button type="button" variant="outline" onClick={() => go(at + 1)}
       className="sr-only focus:not-sr-only focus:absolute focus:right-4 focus:bottom-[calc(1rem+env(safe-area-inset-bottom))] focus:h-11 focus:rounded-full focus:px-5 lg:not-sr-only lg:absolute lg:right-auto lg:left-[calc(50%+18.5rem)] lg:bottom-6 lg:h-11 lg:rounded-full lg:bg-card lg:px-5">{t("nextPart")}</Button>}
     {settings && <ReaderSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings}
-      onChange={(change) => { setSettings({ ...settings, ...change }); void client.personal.saveSettings(change).catch(() => undefined); }} />}
+      onChange={(change) => { setSettings({ ...settings, ...change }); save(change); }} />}
   </div>;
 }
 

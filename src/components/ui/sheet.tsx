@@ -1,4 +1,5 @@
 "use client"
+import { keepForToast } from "@/components/ui/keep-for-toast"
 import { useTranslations } from "next-intl";
 
 import * as React from "react"
@@ -172,7 +173,7 @@ function SheetContent({
           if (over) { event.preventDefault(); over.querySelector<HTMLElement>('[data-slot="alert-dialog-cancel"]')?.click(); return }
           onEscapeKeyDown?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault()
         }}
-        onInteractOutside={(event) => { onInteractOutside?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
+        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
         onClickCapture={(event) => {
           onClickCapture?.(event)
           // React bubbles clicks out of portals too: only ones inside this sheet count.

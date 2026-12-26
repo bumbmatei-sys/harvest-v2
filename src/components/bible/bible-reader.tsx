@@ -1,5 +1,6 @@
 /** Harvest-owned screen composition (free app Bible reader, founder 12 Dec 2026): the text (chapter-text.tsx), the toolbar (button-group15 round buttons), the chapter pill in the shared phone dock, the Fonts and settings sheet (sheet6) and the verse actions (drawer2). Notes: docs/ui-sources.md. */
 "use client";
+import { useFailure } from "@/hooks/use-failure";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -52,7 +53,7 @@ const tabStorage = () => { try { return window.sessionStorage; } catch { return 
  * is added when the end comes into view; otherwise the arrows or a sideways swipe change chapter.
  */
 export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** The app's public address for shared verse links. */ shareBase: string }) {
-  const t = useTranslations("Bible"), client = useBibleClient(), router = useRouter(), params = useSearchParams();
+  const t = useTranslations("Bible"), client = useBibleClient(), router = useRouter(), params = useSearchParams(), failure = useFailure();
   const [settings, setSettings] = useState<ReadingSettings | null>(null);
   const [start, setStart] = useState<{ version: string; ref: ChapterRef } | null>(null);
   const [loaded, setLoaded] = useState<Loaded[]>([]);
@@ -73,7 +74,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
       const [saved, last] = await Promise.all([client.personal.getSettings(), client.personal.getLastPosition()]);
       if (!live) return;
       const fromAddress = parseChapterKey(params.get("ref")), version = params.get("v") ?? last?.version ?? saved.version;
-      const next = version !== saved.version ? await client.personal.saveSettings({ version }) : saved;
+      const next = version !== saved.version ? await client.personal.saveSettings({ version }).catch(() => ({ ...saved, version })) : saved;
       if (!live) return;
       setSettings(next);
       // Back or Forward: start at the chapter the person was reading here, which may be one that loaded below the first.
@@ -203,10 +204,10 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
     setLoaded((items) => items.map((item) => sameChapter(item.ref, ref) ? { ...item, saved } : item));
   }, [client, version]);
 
-  const updateSettings = useCallback(async (change: Partial<ReadingSettings>) => {
+  const updateSettings = useCallback(async function update(change: Partial<ReadingSettings>) {
     setSettings((value) => value ? { ...value, ...change } : value);
-    setSettings(await client.personal.saveSettings(change));
-  }, [client]);
+    try { setSettings(await client.personal.saveSettings(change)); } catch { failure("reading", () => void update(change)); }
+  }, [client, failure]);
 
   const style = useMemo(() => settings ? { fontFamily: readingFontFamily[settings.font], fontSize: `${settings.fontSize}px`, lineHeight: LINE_HEIGHT[settings.lineSpacing] } : undefined, [settings]);
   const here = shown ? readerHref(version, shown) : "/bible";

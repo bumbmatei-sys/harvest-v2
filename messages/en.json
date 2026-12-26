@@ -145,7 +145,6 @@
     "files": "Files",
     "appearance": "Appearance",
     "workspaces": "Ministries",
-    "couldNotSignOutTryAgain": "Could not sign out. Try again.",
     "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
     "skipToContent": "Skip to content",
     "workspaceSidebar": "Ministry sidebar",
@@ -2196,7 +2195,8 @@
       "today": "Today",
       "overdue": "Overdue",
       "upcoming": "Upcoming",
-      "done": "Completed"
+      "done": "Completed",
+      "mine": "Mine"
     },
     "dueFilters": {
       "any": "Any due date",
@@ -2262,7 +2262,10 @@
     "taskOverdue": "<task></task> is overdue",
     "notifyDue": "Task due",
     "notifyOverdue": "Task overdue",
-    "loadingTasks": "Loading tasks"
+    "loadingTasks": "Loading tasks",
+    "noOpenTasks": "No open tasks",
+    "noOpenTasksHelp": "Every task is done. New ones appear here.",
+    "showCompletedToo": "Show completed too"
   },
   "CrmReports": {
     "phone": {
@@ -21070,5 +21073,14 @@
     "position": "{position} of {count}",
     "previous": "Previous photo",
     "next": "Next photo"
+  },
+  "Failures": {
+    "reply": "Your reply was not sent.",
+    "signOut": "You are still signed in. Signing out did not work.",
+    "pins": "Your pinned apps were not saved.",
+    "reading": "Your reading settings were not saved.",
+    "like": "Your like was not saved.",
+    "allRead": "The notifications were not marked as read.",
+    "tryAgain": "Try again"
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 /** A forum post card from the founder's mockup (pinned label, author row, title and body, like and comments footer). Used by the Overview and the Forum on phones. */
+import { useFailure } from "@/hooks/use-failure";
 import * as React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -10,13 +11,14 @@ export type PhonePost = { id: string; title: string; excerpt: string; authorId: 
 
 export function PostCard({ slug, post, menu }: { slug: string; post: PhonePost; /** The post actions menu (copy link, edit, pin, report) on the right of the header. */ menu?: React.ReactNode }) {
   const t = useTranslations("CommunityPhone.post");
-  const [state, setState] = React.useState({ likes: post.likes, liked: post.liked }), [busy, setBusy] = React.useState(false);
+  const [state, setState] = React.useState({ likes: post.likes, liked: post.liked }), [busy, setBusy] = React.useState(false), failure = useFailure();
   const href = `/communities/${encodeURIComponent(slug)}/posts/${post.id}`;
   async function toggle() {
     setBusy(true);
     const response = await fetch(`/api/communities/${encodeURIComponent(slug)}/likes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetType: "post", targetId: post.id }) }).catch(() => null);
     setBusy(false);
     if (response?.ok) { const result = await response.json() as { liked: boolean }; setState((s) => ({ liked: result.liked, likes: s.likes + (result.liked ? 1 : -1) })); }
+    else failure("like", () => void toggle());
   }
   return <article className="cp-card cp-post" data-phone-post="">
     {post.pinned && <div className="cp-pinned"><Ic name="pin" />{t("pinned")}</div>}
