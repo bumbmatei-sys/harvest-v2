@@ -26,6 +26,17 @@ The first six rows are `f36cc082`, the last two `6435e84f`.
 
 Not proven here: that a preview machine never kills a build again. Its own builds have to show that.
 
+### 26 December: 4 GB is no longer enough
+
+On `claude/package-17` (`13e19d6a`) `next build` ran out of memory on GitHub's runners at 3.9 GB of its 4 GB limit. GitHub Actions now gets 6 GB
+(public runners have 16 GB); preview builds stay at 4 GB, so they are at risk of the same failure. The same machine as above, 6 GB limit, no type check
+inside: **peak 8.2 GB**, 8.8 minutes. That is what webpack takes when allowed 6 GB, not the least it can do with.
+
+Since 25 December the app grew by 17 pages, 66 API addresses and about 18,000 lines; booking and the Harvest team screens are the largest of those
+additions. No build was run without them, so their share of the memory is not measured.
+
+**Before the repository is made private** (GitHub's private runners have 8 GB) the build's memory has to come down: 8.2 GB does not fit.
+
 ## Worker size
 
 Cloudflare's limit is 64 MiB before compression, on every plan ([limits](https://developers.cloudflare.com/workers/platform/limits/), [change of 4 September 2026](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/)); there is no compressed limit any more. At `6435e84f`: 32.6 MiB in total, 7.6 MiB compressed, `server.mjs` 26.8 MiB, 2,669 files.
