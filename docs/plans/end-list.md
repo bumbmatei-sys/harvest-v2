@@ -159,6 +159,14 @@ Also: names in full15.sh (not in the repo) and build memory before main.
 - Covered by open PRs: New project (#1055), Import people (#1060), Points (#1062/#1067).
 - Double points joined.
 
+## Walk part 2: ministry app on the phone (People, Connect, Inbox, Calendar)
+
+
+
+## Walk part 1: personal app on the phone
+
+
+
 ## Decided by the orchestrator, 26 December 2026
 - Volunteers stays under People in the side menu.
 - Churches: on a phone distance opens as a drawer like every other filter; one shared form for "Use my location".
