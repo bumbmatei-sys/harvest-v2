@@ -71,8 +71,11 @@ CREATE TABLE "bookings" (
 	"contact_id" uuid,
 	"address_hash" text NOT NULL,
 	"name" text NOT NULL,
-	"phone" text,
+	"email_sealed" text,
+	"phone_sealed" text,
 	"note" text,
+	"code_hash" text,
+	"code_tries" integer DEFAULT 0 NOT NULL,
 	"starts_at" timestamp with time zone NOT NULL,
 	"ends_at" timestamp with time zone NOT NULL,
 	"busy_until" timestamp with time zone,
@@ -86,6 +89,8 @@ CREATE TABLE "bookings" (
 	CONSTRAINT "bookings_times" CHECK ("bookings"."ends_at" > "bookings"."starts_at")
 );
 --> statement-breakpoint
+ALTER TABLE "contact_first_sources" DROP CONSTRAINT "contact_first_sources_kind";--> statement-breakpoint
+ALTER TABLE "contact_source_events" DROP CONSTRAINT "contact_sources_contract";--> statement-breakpoint
 ALTER TABLE "booking_days_off" ADD CONSTRAINT "booking_days_off_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "booking_days_off" ADD CONSTRAINT "booking_days_off_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "booking_kinds" ADD CONSTRAINT "booking_kinds_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -104,6 +109,8 @@ CREATE UNIQUE INDEX "booking_mails_once" ON "booking_mails" USING btree ("bookin
 CREATE INDEX "booking_mails_due_idx" ON "booking_mails" USING btree ("send_after");--> statement-breakpoint
 CREATE UNIQUE INDEX "bookings_request_key" ON "bookings" USING btree ("tenant_id","request_id");--> statement-breakpoint
 CREATE INDEX "bookings_starts_idx" ON "bookings" USING btree ("tenant_id","starts_at");--> statement-breakpoint
+ALTER TABLE "contact_first_sources" ADD CONSTRAINT "contact_first_sources_kind" CHECK ("contact_first_sources"."kind" in ('manual', 'csv_import', 'connect', 'form', 'ad_lead', 'booking'));--> statement-breakpoint
+ALTER TABLE "contact_source_events" ADD CONSTRAINT "contact_sources_contract" CHECK (("contact_source_events"."kind" <> 'ad_lead' and ((("contact_source_events"."kind" = 'manual' and "contact_source_events"."outcome" = 'created' and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null) or ("contact_source_events"."kind" = 'csv_import' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is not null and "contact_source_events"."row_number" is not null and "contact_source_events"."row_number" > 0 and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null) or ("contact_source_events"."kind" = 'connect' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is not null and "contact_source_events"."entry_route" is not null and "contact_source_events"."entry_route" in ('qr','short'))) and "contact_source_events"."crm_form_response_id" is null or ("contact_source_events"."kind" = 'form' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null and "contact_source_events"."crm_form_response_id" is not null))) or ("contact_source_events"."kind" = 'ad_lead' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null and "contact_source_events"."crm_form_response_id" is null) or ("contact_source_events"."kind" = 'booking' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null and "contact_source_events"."crm_form_response_id" is null));--> statement-breakpoint
 -- One person is never in two meetings at once, breaks included, across every ministry they serve. A held time counts; a cancelled one does not.
 ALTER TABLE public.bookings ADD CONSTRAINT bookings_no_overlap EXCLUDE USING gist (host_user_id WITH =, tstzrange(starts_at, busy_until) WITH &&) WHERE (status <> 'cancelled');--> statement-breakpoint
 CREATE FUNCTION public.booking_busy_until() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -230,7 +237,7 @@ BEGIN
   RETURN result;
 END $$;--> statement-breakpoint
 -- Holds a time. The server has checked that it is a free time; the constraint and the day's limit are checked here, one at a time per member.
-CREATE FUNCTION public.booking_hold(p_kind uuid, p_starts timestamptz, p_zone text, p_name text, p_address text, p_phone text, p_note text, p_request uuid, p_minutes integer, p_open integer, p_day_zone text) RETURNS jsonb
+CREATE FUNCTION public.booking_hold(p_kind uuid, p_starts timestamptz, p_zone text, p_name text, p_address text, p_email text, p_phone text, p_note text, p_request uuid, p_minutes integer, p_day_zone text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE k public.booking_kinds%ROWTYPE; b public.bookings%ROWTYPE; answer jsonb;
 BEGIN
@@ -245,16 +252,18 @@ BEGIN
     DELETE FROM public.bookings WHERE status = 'held' AND hold_expires_at <= clock_timestamp() AND (host_user_id = k.host_user_id OR address_hash = p_address);
     -- A second tap of the same attempt is the same booking.
     SELECT * INTO b FROM public.bookings WHERE tenant_id = k.tenant_id AND request_id = p_request AND address_hash = p_address;
+    IF b.id IS NULL THEN
+      -- One unconfirmed time per address: choosing another lets the first go.
+      DELETE FROM public.bookings WHERE tenant_id = k.tenant_id AND address_hash = p_address AND status = 'held';
+    END IF;
     IF b.id IS NOT NULL THEN answer := jsonb_build_object('outcome', b.status, 'id', b.id, 'expiresAt', b.hold_expires_at, 'version', b.link_version);
-    ELSIF (SELECT count(*) FROM public.bookings x WHERE x.tenant_id = k.tenant_id AND x.address_hash = p_address AND x.status <> 'cancelled' AND x.ends_at > clock_timestamp()) >= p_open THEN
-      answer := jsonb_build_object('outcome', 'limit');
     ELSIF (SELECT count(*) FROM public.bookings x WHERE x.tenant_id = k.tenant_id AND x.kind_id = k.id AND x.status <> 'cancelled'
         AND (x.starts_at AT TIME ZONE p_day_zone)::date = (p_starts AT TIME ZONE p_day_zone)::date) >= k.max_per_day THEN
       answer := jsonb_build_object('outcome', 'taken');
     ELSE
       BEGIN
-        INSERT INTO public.bookings (tenant_id, kind_id, host_user_id, kind_name, minutes, place, address, directions, break_minutes, address_hash, name, phone, note, starts_at, ends_at, visitor_zone, status, hold_expires_at, request_id)
-          VALUES (k.tenant_id, k.id, k.host_user_id, k.name, k.minutes, k.place, k.address, k.directions, k.break_minutes, p_address, p_name, CASE WHEN k.place = 'phone' THEN p_phone END, p_note,
+        INSERT INTO public.bookings (tenant_id, kind_id, host_user_id, kind_name, minutes, place, address, directions, break_minutes, address_hash, name, email_sealed, phone_sealed, note, starts_at, ends_at, visitor_zone, status, hold_expires_at, request_id)
+          VALUES (k.tenant_id, k.id, k.host_user_id, k.name, k.minutes, k.place, k.address, k.directions, k.break_minutes, p_address, p_name, p_email, CASE WHEN k.place = 'phone' THEN p_phone END, p_note,
             p_starts, p_starts + make_interval(mins => k.minutes), p_zone, 'held', clock_timestamp() + make_interval(mins => p_minutes), p_request)
           RETURNING * INTO b;
         answer := jsonb_build_object('outcome', 'held', 'id', b.id, 'expiresAt', b.hold_expires_at, 'version', b.link_version);
@@ -265,44 +274,87 @@ BEGIN
   PERFORM set_config('app.booking_definer', '', true);
   RETURN answer;
 END $$;--> statement-breakpoint
--- The number typed with a held time, so the server can seal it before the person is saved.
-CREATE FUNCTION public.booking_held_phone(p_id uuid, p_address text) RETURNS text
+-- Whether this attempt already holds a time, so a second press is not told its own time is gone.
+CREATE FUNCTION public.booking_attempted(p_request uuid, p_address text) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE result text;
+DECLARE result boolean;
 BEGIN
   PERFORM public.community_definer_reset();
   PERFORM set_config('app.booking_definer', 'on', true);
-  SELECT b.phone INTO result FROM public.bookings b WHERE b.id = p_id AND b.address_hash = p_address;
+  SELECT EXISTS (SELECT FROM public.bookings b WHERE b.request_id = p_request AND b.address_hash = p_address) INTO result;
   PERFORM set_config('app.booking_definer', '', true);
   RETURN result;
 END $$;--> statement-breakpoint
--- The signed-in person confirmed the address the time was held for: it is booked, and they are saved in People or matched there.
-CREATE FUNCTION public.booking_confirm(p_id uuid, p_address text, p_email text) RETURNS jsonb
+-- The code that confirms a held time's address: set when it is sent, again when asked for again.
+CREATE FUNCTION public.booking_code_set(p_id uuid, p_address text, p_code text) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE actor text := nullif(current_setting('app.user_id', true), ''); b public.bookings%ROWTYPE; person uuid; ph text; k text;
-  previous_tenant text := coalesce(current_setting('app.tenant_id', true), ''); answer jsonb;
+DECLARE n integer;
 BEGIN
   PERFORM public.community_definer_reset();
-  IF actor IS NULL THEN RETURN jsonb_build_object('outcome', 'not_available'); END IF;
+  PERFORM set_config('app.booking_definer', 'on', true);
+  UPDATE public.bookings SET code_hash = p_code, code_tries = 0 WHERE id = p_id AND address_hash = p_address AND status = 'held' AND hold_expires_at > clock_timestamp();
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM set_config('app.booking_definer', '', true);
+  RETURN n = 1;
+END $$;--> statement-breakpoint
+-- What was sealed with a held time, so the server can save the person when it is confirmed.
+CREATE FUNCTION public.booking_held(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE result jsonb;
+BEGIN
+  PERFORM public.community_definer_reset();
+  PERFORM set_config('app.booking_definer', 'on', true);
+  SELECT jsonb_build_object('email', b.email_sealed, 'phone', b.phone_sealed, 'address', b.address_hash, 'ministry', w.name) INTO result
+    FROM public.bookings b JOIN public.workspaces w ON w.tenant_id = b.tenant_id WHERE b.id = p_id;
+  PERFORM set_config('app.booking_definer', '', true);
+  RETURN result;
+END $$;--> statement-breakpoint
+-- A held time becomes a booking: either the signed-in person whose confirmed address held it (p_code null; the server checked the address), or whoever
+-- types the code sent to that address, five tries. The person is saved in People or matched there; no account is made and nobody is signed in.
+CREATE FUNCTION public.booking_confirm(p_id uuid, p_address text, p_email text, p_phone text, p_code text, p_open integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); b public.bookings%ROWTYPE; person uuid; made boolean := false; k text; answer jsonb;
+  previous_tenant text := coalesce(current_setting('app.tenant_id', true), '');
+BEGIN
+  PERFORM public.community_definer_reset();
   PERFORM set_config('app.booking_definer', 'on', true);
   SELECT * INTO b FROM public.bookings WHERE id = p_id AND address_hash = p_address FOR UPDATE;
-  IF b.id IS NULL THEN answer := jsonb_build_object('outcome', 'taken');
-  ELSIF b.status = 'booked' AND b.user_id = actor THEN answer := jsonb_build_object('outcome', 'booked', 'id', b.id, 'version', b.link_version);
-  ELSIF b.status <> 'held' OR EXISTS (SELECT FROM public.ministry_closings c WHERE c.tenant_id = b.tenant_id) THEN answer := jsonb_build_object('outcome', 'not_available');
+  IF b.id IS NULL THEN answer := jsonb_build_object('outcome', 'expired');
+  -- The same press twice, while the hold would still have stood.
+  ELSIF b.status = 'booked' AND b.hold_expires_at > clock_timestamp() AND ((p_code IS NOT NULL AND b.code_hash = p_code) OR (p_code IS NULL AND b.user_id = actor)) THEN
+    answer := jsonb_build_object('outcome', 'booked', 'id', b.id, 'version', b.link_version);
+  ELSIF b.status <> 'held' OR b.hold_expires_at <= clock_timestamp() OR EXISTS (SELECT FROM public.ministry_closings c WHERE c.tenant_id = b.tenant_id) THEN
+    answer := jsonb_build_object('outcome', 'expired');
+  ELSIF p_code IS NULL AND actor IS NULL THEN answer := jsonb_build_object('outcome', 'expired');
+  ELSIF p_code IS NOT NULL AND b.code_hash IS DISTINCT FROM p_code THEN
+    IF b.code_tries >= 4 THEN
+      DELETE FROM public.bookings WHERE id = b.id;
+      answer := jsonb_build_object('outcome', 'expired');
+    ELSE
+      UPDATE public.bookings SET code_tries = code_tries + 1 WHERE id = b.id;
+      answer := jsonb_build_object('outcome', 'wrong_code');
+    END IF;
+  -- Said only now that the address is proven: nothing about an address is told to anyone who merely typed it.
+  ELSIF (SELECT count(*) FROM public.bookings x WHERE x.tenant_id = b.tenant_id AND x.address_hash = p_address AND x.status = 'booked' AND x.ends_at > clock_timestamp()) >= p_open THEN
+    DELETE FROM public.bookings WHERE id = b.id;
+    answer := jsonb_build_object('outcome', 'limit', 'ministry', (SELECT w.name FROM public.workspaces w WHERE w.tenant_id = b.tenant_id));
   ELSE
     PERFORM set_config('app.tenant_id', b.tenant_id::text, true);
-    ph := nullif(regexp_replace(coalesce(b.phone, ''), '[[:space:]().-]', '', 'g'), '');
-    FOR k IN SELECT key FROM unnest(ARRAY['email:' || p_email, 'phone:' || ph]) key WHERE key IS NOT NULL ORDER BY key LOOP
+    FOR k IN SELECT key FROM unnest(ARRAY['email:' || p_email, 'phone:' || p_phone]) key WHERE key IS NOT NULL ORDER BY key LOOP
       PERFORM pg_advisory_xact_lock(hashtextextended(b.tenant_id || ':' || k, 0));
     END LOOP;
     SELECT c.id INTO person FROM public.contacts c JOIN public.contact_identifiers i ON i.tenant_id = c.tenant_id AND i.contact_id = c.id
       WHERE c.tenant_id = b.tenant_id AND c.erased_at IS NULL AND i.kind = 'email' AND i.lookup_hash = ANY((SELECT public.crm_identifier_lookup(b.tenant_id, 'email', p_email))::text[]) ORDER BY c.id LIMIT 1;
     IF person IS NULL THEN
+      made := true;
       INSERT INTO public.contacts (tenant_id, name) VALUES (b.tenant_id, left(b.name, 100)) RETURNING id INTO person;
       PERFORM public.crm_identifier_insert(b.tenant_id, person, 'email', p_email);
-      IF ph IS NOT NULL THEN PERFORM public.crm_identifier_insert(b.tenant_id, person, 'phone', ph, true); END IF;
+      IF p_phone IS NOT NULL THEN PERFORM public.crm_identifier_insert(b.tenant_id, person, 'phone', p_phone, true); END IF;
+      -- The contact insert credits a provisional manual source; the booking replaces it (the hosted-form rule).
+      DELETE FROM public.contact_source_events WHERE tenant_id = b.tenant_id AND contact_id = person AND kind = 'manual';
     END IF;
-    UPDATE public.bookings SET user_id = actor, contact_id = person, status = 'booked', hold_expires_at = NULL WHERE id = b.id;
+    INSERT INTO public.contact_source_events (tenant_id, contact_id, kind, outcome) VALUES (b.tenant_id, person, 'booking', CASE WHEN made THEN 'created' ELSE 'updated' END);
+    UPDATE public.bookings SET user_id = actor, contact_id = person, status = 'booked' WHERE id = b.id;
     PERFORM set_config('app.tenant_id', previous_tenant, true);
     answer := jsonb_build_object('outcome', 'booked', 'id', b.id, 'version', b.link_version);
   END IF;
@@ -318,10 +370,10 @@ BEGIN
   PERFORM set_config('app.booking_definer', 'on', true);
   SELECT jsonb_build_object('id', b.id, 'tenantId', b.tenant_id, 'version', b.link_version, 'status', b.status, 'kindId', b.kind_id, 'kind', b.kind_name, 'minutes', b.minutes, 'place', b.place,
       'address', b.address, 'directions', b.directions, 'hostUserId', b.host_user_id, 'hostName', coalesce(u.name, ''), 'ministry', w.name, 'name', b.name,
-      'startsAt', b.starts_at, 'endsAt', b.ends_at, 'timeZone', b.visitor_zone, 'email', coalesce(v.email, ''), 'videoLink', m.video_link,
+      'startsAt', b.starts_at, 'endsAt', b.ends_at, 'timeZone', b.visitor_zone, 'email', b.email_sealed, 'videoLink', m.video_link,
       'handle', (SELECT p.handle FROM public.bio_pages p WHERE p.tenant_id = b.tenant_id AND p.status = 'published' LIMIT 1)) INTO result
     FROM public.bookings b JOIN public.workspaces w ON w.tenant_id = b.tenant_id
-      LEFT JOIN public.users u ON u.id = b.host_user_id LEFT JOIN public.users v ON v.id = b.user_id
+      LEFT JOIN public.users u ON u.id = b.host_user_id
       LEFT JOIN public.booking_members m ON m.tenant_id = b.tenant_id AND m.user_id = b.host_user_id
     WHERE b.id = p_id AND b.link_version = p_version AND b.status <> 'held' AND NOT EXISTS (SELECT FROM public.ministry_closings c WHERE c.tenant_id = b.tenant_id);
   PERFORM set_config('app.booking_definer', '', true);
@@ -370,8 +422,8 @@ BEGIN
     UPDATE public.booking_mails q SET claimed_at = clock_timestamp() FROM due WHERE q.id = due.id RETURNING q.*
   )
   SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'kind', c.kind, 'to', c.to_whom, 'bookingId', c.booking_id, 'version', b.link_version,
-      'address', CASE WHEN c.to_whom = 'visitor' THEN v.email ELSE u.email END)), '[]'::jsonb) INTO result
-    FROM claimed c JOIN public.bookings b ON b.id = c.booking_id LEFT JOIN public.users u ON u.id = b.host_user_id LEFT JOIN public.users v ON v.id = b.user_id;
+      'address', CASE WHEN c.to_whom = 'visitor' THEN b.email_sealed ELSE u.email END)), '[]'::jsonb) INTO result
+    FROM claimed c JOIN public.bookings b ON b.id = c.booking_id LEFT JOIN public.users u ON u.id = b.host_user_id;
   PERFORM set_config('app.booking_definer', '', true);
   RETURN result;
 END $$;--> statement-breakpoint
@@ -390,11 +442,12 @@ BEGIN
   PERFORM public.community_definer_reset();
   PERFORM set_config('app.booking_definer', 'on', true);
   DELETE FROM public.bookings WHERE (status = 'held' AND hold_expires_at <= clock_timestamp()) OR ends_at < clock_timestamp() - make_interval(months => p_months);
-  UPDATE public.bookings SET note = NULL, phone = NULL WHERE ends_at < clock_timestamp() - make_interval(days => p_days) AND (note IS NOT NULL OR phone IS NOT NULL);
+  UPDATE public.bookings SET note = NULL, phone_sealed = NULL, email_sealed = NULL, code_hash = NULL WHERE ends_at < clock_timestamp() - make_interval(days => p_days)
+    AND (note IS NOT NULL OR phone_sealed IS NOT NULL OR email_sealed IS NOT NULL);
   PERFORM set_config('app.booking_definer', '', true);
 END $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION public.booking_busy_until(), public.booking_queue(), public.booking_member_left(), public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,uuid,integer,integer,text), public.booking_held_phone(uuid,text), public.booking_confirm(uuid,text,text), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean), public.booking_cleanup(integer,integer) FROM PUBLIC, harvest_app;
-GRANT EXECUTE ON FUNCTION public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,uuid,integer,integer,text), public.booking_held_phone(uuid,text), public.booking_confirm(uuid,text,text), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean) TO harvest_app;
+REVOKE ALL ON FUNCTION public.booking_busy_until(), public.booking_queue(), public.booking_member_left(), public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text), public.booking_attempted(uuid,text), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean), public.booking_cleanup(integer,integer) FROM PUBLIC, harvest_app;
+GRANT EXECUTE ON FUNCTION public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text), public.booking_attempted(uuid,text), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean) TO harvest_app;
 DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_worker') THEN GRANT EXECUTE ON FUNCTION public.booking_cleanup(integer,integer) TO harvest_worker; END IF; END $$;--> statement-breakpoint
 SELECT public.account_guard_table('public.booking_members', 'user_id');
 SELECT public.account_guard_table('public.booking_days_off', 'user_id');
@@ -435,7 +488,7 @@ BEGIN
     EXECUTE format($p$CREATE POLICY export_personal_entry ON public.%I FOR SELECT TO %I USING (current_setting('app.account_export', true) = 'on' AND %I = nullif(current_setting('app.user_id', true), ''))$p$, t.name, current_user, t.col);
   END LOOP;
   definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
-  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'meetingsBooked', coalesce(jsonb_agg(jsonb_build_object('meeting', b.kind_name, 'startsAt', b.starts_at, 'endsAt', b.ends_at, 'status', b.status, 'name', b.name, 'phone', b.phone, 'note', b.note) ORDER BY b.starts_at), '[]') FROM public.bookings b WHERE b.user_id = actor
+  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'meetingsBooked', coalesce(jsonb_agg(jsonb_build_object('meeting', b.kind_name, 'startsAt', b.starts_at, 'endsAt', b.ends_at, 'status', b.status, 'name', b.name, 'note', b.note) ORDER BY b.starts_at), '[]') FROM public.bookings b WHERE b.user_id = actor
     UNION ALL SELECT 'meetingSettings', coalesce(jsonb_agg(to_jsonb(m) - 'user_id'), '[]') FROM public.booking_members m WHERE m.user_id = actor
     UNION ALL SELECT 'meetingKinds', coalesce(jsonb_agg(to_jsonb(k) - 'host_user_id'), '[]') FROM public.booking_kinds k WHERE k.host_user_id = actor
     UNION ALL SELECT 'meetingDaysOff', coalesce(jsonb_agg(to_jsonb(d) - 'user_id'), '[]') FROM public.booking_days_off d WHERE d.user_id = actor

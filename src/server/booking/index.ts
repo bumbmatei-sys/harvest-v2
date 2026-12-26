@@ -4,7 +4,7 @@
 //   GET  /@{handle}/booking                      -> { hosts: PublicHost[]; proof: string }
 //   GET  /@{handle}/booking/slots?kind&from&days&timeZone -> PublicSlots
 //   POST /@{handle}/booking/hold     HoldInput    -> HoldResult
-//   POST /@{handle}/booking/confirm  confirmInput -> ConfirmResult      (signed in with the same confirmed address)
+//   POST /@{handle}/booking/confirm  confirmInput -> ConfirmResult      (the emailed code; no session needed, either address)
 //   GET  /api/public/booking/{token}              -> ManageView         (opening changes nothing)
 //   GET  /api/public/booking/{token}/slots?from&days&timeZone -> PublicSlots
 //   POST /api/public/booking/{token}/move   moveInput -> { booking: VisitorBooking } | { outcome: "taken" }

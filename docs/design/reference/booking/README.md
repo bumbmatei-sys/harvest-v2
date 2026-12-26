@@ -1,6 +1,6 @@
 # Book a meeting
 
-Approved by the founder on 25 December 2026 ("Yes, I approve the booking screens and emails"; "draw the booking screens now, build it after the merge"). **Build it after `ui-rework` is merged into `main`, first in line. Not before.** Synthetic data only.
+Approved by the founder on 25 December 2026 ("Yes, I approve the booking screens and emails"). Built now, not after the merge (`docs/decisions/2026-12-26-booking-now.md`). Synthetic data only.
 
 Open `booking.html?s=<screen>`, with `&theme=dark` for dark.
 - Visitors: `page` (the block), `day`, `who`, `call` (phone meetings also ask for a number), `done`, `vdone` (video), `change`, `none`, `dbook` (computer).
@@ -22,6 +22,6 @@ Free meetings with one person of the team. Later: paid meetings, groups, sharing
 - **Emails** are service mails, sent only while real sending is on, never twice, and not for a cancelled meeting. While sending is off the page doesn't say that an email was sent; it shows "Add to your calendar" and a link to copy. The member always gets the notice in the app.
 - "Meet with …" shows a team member only after that member said yes to it.
 - A booking shows in the member's Harvest calendar. The block shows nothing to visitors when no meeting is on; `none` shows when there are no free times.
-- **How long it is kept** (proposal, the founder decides before building): the note is erased 30 days after the meeting, the booking after 12 months.
+- **How long it is kept** (decided by the founder, 26 December 2026): the note is erased 30 days after the meeting, the booking after 12 months.
 - When the member leaves the ministry, open bookings go to an owner, who keeps, moves or cancels them; the person is told about a change.
 - Off for real visitors until the collection gate says yes (`docs/decisions/hc-02-activation-gates.md`).

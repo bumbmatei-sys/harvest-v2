@@ -13,13 +13,15 @@ const SOCIAL_CRYPTO = ["src/server/social/credential-envelope.ts", "src/server/s
 const SOCIAL_KEY_USERS = [...SOCIAL_CRYPTO, "src/server/social/webhook-secrets.ts", "src/server/social/posting-media.ts"];
 // The restore record (0306) is sealed under RESTORE_JOURNAL_KEY alone; it holds internal ids, never a person's details.
 const JOURNAL_CRYPTO = "src/server/restore-journal/crypto.ts";
+// Book a meeting (0430) seals a guest's address and number under its own key; only this module opens them.
+const BOOKING_CRYPTO = "src/server/booking/crypto.ts";
 const importsOf = (source: string) => [...source.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["']/g)].map((m) => ({ names: m[1], from: m[2] }));
 const scan = () => sourceFiles("src").filter((f) => /\.tsx?$/.test(f)).map((file) => ({ file, source: readFileSync(file, "utf8") }));
 
 describe("connect crypto source guard", () => {
   it("only the audited wrapper imports openIntake", () => {
     const offenders = scan().filter(({ file, source }) => !RAW_OPEN_ALLOWED.includes(file)
-      && (importsOf(source).some((i) => /connect-intake-crypto/.test(i.from) && /\bopenIntake\b/.test(i.names)) || /createDecipheriv/.test(source) && file !== "src/server/connect-intake-crypto.ts" && file !== JOURNAL_CRYPTO && !SOCIAL_CRYPTO.includes(file)));
+      && (importsOf(source).some((i) => /connect-intake-crypto/.test(i.from) && /\bopenIntake\b/.test(i.names)) || /createDecipheriv/.test(source) && file !== "src/server/connect-intake-crypto.ts" && file !== JOURNAL_CRYPTO && file !== BOOKING_CRYPTO && !SOCIAL_CRYPTO.includes(file)));
     expect(offenders.map((o) => o.file)).toEqual([]);
   });
   it("only intake, invitation and rotation modules import the crypto module", () => {

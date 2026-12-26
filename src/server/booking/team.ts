@@ -8,6 +8,7 @@ import { auditLogs, bioPages, bookingDaysOff, bookingKinds, bookingMembers, book
 import { message } from "../../i18n/messages";
 import { AccessError } from "../permissions";
 import { withTenant } from "../tenancy";
+import { unseal } from "./crypto";
 import { bookingKey, bookingScreensOpen } from "./mode";
 import { freeSlots } from "./slots";
 
@@ -117,8 +118,9 @@ async function one({ tx, tenant }: Scope, userId: string, id: string): Promise<T
     .where(and(eq(bookings.tenantId, tenant), eq(bookings.id, recordId(id)), ne(bookings.status, "held")));
   if (!found) throw missing();
   const { row } = found;
-  const [visitor] = row.userId ? await tx.select({ email: users.email }).from(users).where(eq(users.id, row.userId)) : [];
-  return { ...shown({ ...row, kind: row.kindName, hostName: found.hostName }), email: visitor?.email ?? null, phone: row.phone, note: row.note, contactId: row.contactId,
+  // Sealed under the booking key; without it (visitors off) there are no bookings to read.
+  const key = bookingKey(), open = (value: string | null) => key ? unseal(key, value) : null;
+  return { ...shown({ ...row, kind: row.kindName, hostName: found.hostName }), email: open(row.emailSealed), phone: open(row.phoneSealed), note: row.note, contactId: row.contactId,
     canChange: row.status === "booked" && row.endsAt > new Date(), needsHost: row.hostUserId === null && row.status === "booked", row };
 }
 const detail = async (scope: Scope, userId: string, id: string): Promise<TeamBookingDetail> => { const { row, ...rest } = await one(scope, userId, id); void row; return rest; };

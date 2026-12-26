@@ -1747,7 +1747,8 @@
       "connect": "Connect",
       "qr": "QR route",
       "short": "Short link",
-      "route": " · {route}"
+      "route": " · {route}",
+      "booking": "Booked a meeting"
     },
     "permissionFields": {
       "newsletter": "Newsletter",
@@ -2344,7 +2345,8 @@
       "connect": "Connect",
       "form": "Forms",
       "ad_lead": "Ad leads",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "booking": "Booked a meeting"
     },
     "empty": {
       "title": "Nothing to report in this period",

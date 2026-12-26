@@ -1,5 +1,5 @@
 {
-  "id": "a9dd1fec-063e-46e2-952a-091313cf6d69",
+  "id": "f107ab8a-3fa3-49cd-8882-c35394bcc850",
   "prevId": "1cca173c-038b-42da-a2af-2d5a3c63ef0d",
   "version": "7",
   "dialect": "postgresql",
@@ -8207,8 +8207,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "phone": {
-          "name": "phone",
+        "email_sealed": {
+          "name": "email_sealed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phone_sealed": {
+          "name": "phone_sealed",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -8218,6 +8224,19 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "code_hash": {
+          "name": "code_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_tries": {
+          "name": "code_tries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "starts_at": {
           "name": "starts_at",
@@ -27018,7 +27037,7 @@
       "checkConstraints": {
         "contact_first_sources_kind": {
           "name": "contact_first_sources_kind",
-          "value": "\"contact_first_sources\".\"kind\" in ('manual', 'csv_import', 'connect', 'form', 'ad_lead')"
+          "value": "\"contact_first_sources\".\"kind\" in ('manual', 'csv_import', 'connect', 'form', 'ad_lead', 'booking')"
         }
       },
       "isRLSEnabled": false
@@ -27646,7 +27665,7 @@
       "checkConstraints": {
         "contact_sources_contract": {
           "name": "contact_sources_contract",
-          "value": "(\"contact_source_events\".\"kind\" <> 'ad_lead' and (((\"contact_source_events\".\"kind\" = 'manual' and \"contact_source_events\".\"outcome\" = 'created' and \"contact_source_events\".\"import_id\" is null and \"contact_source_events\".\"row_number\" is null and \"contact_source_events\".\"reverted_at\" is null and \"contact_source_events\".\"response_id\" is null and \"contact_source_events\".\"entry_route\" is null) or (\"contact_source_events\".\"kind\" = 'csv_import' and \"contact_source_events\".\"outcome\" in ('created','updated') and \"contact_source_events\".\"import_id\" is not null and \"contact_source_events\".\"row_number\" is not null and \"contact_source_events\".\"row_number\" > 0 and \"contact_source_events\".\"response_id\" is null and \"contact_source_events\".\"entry_route\" is null) or (\"contact_source_events\".\"kind\" = 'connect' and \"contact_source_events\".\"outcome\" in ('created','updated') and \"contact_source_events\".\"import_id\" is null and \"contact_source_events\".\"row_number\" is null and \"contact_source_events\".\"reverted_at\" is null and \"contact_source_events\".\"response_id\" is not null and \"contact_source_events\".\"entry_route\" is not null and \"contact_source_events\".\"entry_route\" in ('qr','short'))) and \"contact_source_events\".\"crm_form_response_id\" is null or (\"contact_source_events\".\"kind\" = 'form' and \"contact_source_events\".\"outcome\" in ('created','updated') and \"contact_source_events\".\"import_id\" is null and \"contact_source_events\".\"row_number\" is null and \"contact_source_events\".\"reverted_at\" is null and \"contact_source_events\".\"response_id\" is null and \"contact_source_events\".\"entry_route\" is null and \"contact_source_events\".\"crm_form_response_id\" is not null))) or (\"contact_source_events\".\"kind\" = 'ad_lead' and \"contact_source_events\".\"outcome\" in ('created','updated') and \"contact_source_events\".\"import_id\" is null and \"contact_source_events\".\"row_number\" is null and \"contact_source_events\".\"reverted_at\" is null and \"contact_source_events\".\"response_id\" is null and \"contact_source_events\".\"entry_route\" is null and \"contact_source_events\".\"crm_form_response_id\" is null)"
+          "value": "(\"contact_source_events\".\"kind\" <> 'ad_lead' and (((\"contact_source_events\".\"kind\" = 'manual' and \"contact_source_events\".\"outcome\" = 'created' and \"contact_source_events\".\"import_id\" is null and \"contact_source_events\".\"row_number\" is null and \"contact_source_events\".\"reverted_at\" is null and \"contact_source_events\".\"response_id\" is null and \"contact_source_events\".\"entry_route\" is null) or (\"contact_source_events\".\"kind\" = 'csv_import' and \"contact_source_events\".\"outcome\" in ('created','updated') and \"contact_source_events\".\"import_id\" is not null and \"contact_source_events\".\"row_number\" is not null and \"contact_source_events\".\"row_number\" > 0 and \"contact_source_events\".\"response_id\" is null and \"contact_source_events\".\"entry_route\" is null) or (\"contact_source_events\".\"kind\" = 'connect' and \"contact_source_events\".\"outcome\" in ('created','updated') and \"contact_source_events\".\"import_id\" is null and \"contact_source_events\".\"row_number\" is null and \"contact_source_events\".\"reverted_at\" is null and \"contact_source_events\".\"response_id\" is not null and \"contact_source_events\".\"entry_route\" is not null and \"contact_source_events\".\"entry_route\" in ('qr','short'))) and \"contact_source_events\".\"crm_form_response_id\" is null or (\"contact_source_events\".\"kind\" = 'form' and \"contact_source_events\".\"outcome\" in ('created','updated') and \"contact_source_events\".\"import_id\" is null and \"contact_source_events\".\"row_number\" is null and \"contact_source_events\".\"reverted_at\" is null and \"contact_source_events\".\"response_id\" is null and \"contact_source_events\".\"entry_route\" is null and \"contact_source_events\".\"crm_form_response_id\" is not null))) or (\"contact_source_events\".\"kind\" = 'ad_lead' and \"contact_source_events\".\"outcome\" in ('created','updated') and \"contact_source_events\".\"import_id\" is null and \"contact_source_events\".\"row_number\" is null and \"contact_source_events\".\"reverted_at\" is null and \"contact_source_events\".\"response_id\" is null and \"contact_source_events\".\"entry_route\" is null and \"contact_source_events\".\"crm_form_response_id\" is null) or (\"contact_source_events\".\"kind\" = 'booking' and \"contact_source_events\".\"outcome\" in ('created','updated') and \"contact_source_events\".\"import_id\" is null and \"contact_source_events\".\"row_number\" is null and \"contact_source_events\".\"reverted_at\" is null and \"contact_source_events\".\"response_id\" is null and \"contact_source_events\".\"entry_route\" is null and \"contact_source_events\".\"crm_form_response_id\" is null)"
         },
         "contact_sources_ad_detail": {
           "name": "contact_sources_ad_detail",

@@ -57,10 +57,10 @@ describe("the website address", () => {
 const onWebsite: Record<string, "GET" | "POST" | "both"> = {
   "": "GET", ministry: "GET", give: "GET", events: "GET", courses: "GET", photo: "GET", banner: "GET", qr: "GET", message: "both", click: "POST", report: "POST",
   "events/[slug]": "GET", "events/[slug]/cover": "GET", "gallery/[fileId]": "GET", "live/[event]": "GET", pdfs: "GET", "pdf/[file]": "GET", "pdf/[file]/grant": "GET", "signup/[slug]": "GET", "signup/[slug]/submit": "POST",
-  booking: "GET", "booking/slots": "GET", "booking/hold": "POST",
+  booking: "GET", "booking/slots": "GET", "booking/hold": "POST", "booking/confirm": "POST",
 };
 /** Answers about a signed-in person: the website address has none, and the page sends those to the app. */
-const appOnly = ["events/[slug]/rsvp", "events/[slug]/link", "booking/confirm"];
+const appOnly = ["events/[slug]/rsvp", "events/[slug]/link"];
 
 describe("every route under /@handle", () => {
   const root = "src/app/l/[handle]";
