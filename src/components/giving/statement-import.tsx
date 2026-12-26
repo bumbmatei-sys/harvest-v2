@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Check, FileText, Table2, Trash2, Upload, UserRoundPen } from "lucide-react";
+import { Check, FileText, Table2, Trash2, Upload, UserRound, UserRoundPen } from "lucide-react";
 import { printableDay } from "@/lib/calendar-day";
 import { useRequest } from "@/hooks/use-request";
 import { requestError, sharedMessage } from "@/i18n/errors";
@@ -21,7 +21,7 @@ import { ScreenBar, ScreenDock } from "@/components/builder/screen-bar";
 import { CountTiles, screenCard, ScreenColumns, screenRow, SetupRow, type CountTile } from "@/components/builder/screen-parts";
 import { EmptyState } from "@/components/empty-state";
 import { DropZone } from "@/components/forms/kit-drop-zone";
-import { focusSheet, PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { focusSheet, PhoneSheet, PhoneSheetCheck, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { QuickSheet } from "@/components/quick-create/quick-form";
 import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -70,6 +70,8 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   /** Gifts recorded here since the last upload, counted beside those the upload found already recorded. */
   const [recorded, setRecorded] = useState(0);
+  /** "Without a name", picked in the open payment's drawer: only then can an unmatched payment be confirmed. */
+  const [nameless, setNameless] = useState(false);
   const mapping = statementMappingFrom(columns, formats);
 
   const reload = useCallback(async () => {
@@ -167,7 +169,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
       {!page.rows.length && !upload && !recorded ? <EmptyState illustration="emptyGiving" title={s("start")} />
         : !page.rows.length ? <p className={cn(screenCard, "px-4 py-6 text-center text-sm text-muted-foreground")}>{t("import.nothing")}</p>
         : <ul className={cn(screenCard, "px-4")} aria-label={t("import.reviewLabel")} data-statement-rows="">{rows.map((row) => <li key={row.id} className={screenRow}>
-          <button type="button" data-statement-row={row.id} onClick={() => setChosen(row)} className="flex min-h-[62px] w-full items-center gap-3 py-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" data-statement-row={row.id} onClick={() => { setNameless(false); setChosen(row); }} className="flex min-h-[62px] w-full items-center gap-3 py-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <UserAvatar name={name(row)} colored className="size-[38px]" />
             <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{name(row)}</span><span className="block truncate text-[13px] text-muted-foreground">{s("bankLine", { date: day(row.giftDate) })}</span></span>
             <span className="flex shrink-0 flex-col items-end gap-1"><span className="text-[15px] font-semibold tabular-nums">{formatCents(row.amountCents, row.currency, locale)}</span>
@@ -217,7 +219,8 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
         <div className="flex flex-col">
           {/* A payment nobody is matched to starts with choosing who gave it; it cannot be confirmed before that. */}
           {!known(chosen) && <button type="button" className={phoneSheetOption} data-statement-change="" onClick={() => { setChanging(chosen); setChosen(null); }}><UserRoundPen aria-hidden="true" />{s("choosePerson")}</button>}
-          <button type="button" className={cn(phoneSheetOption, "disabled:opacity-40")} disabled={busy || !known(chosen)} onClick={() => { const row = chosen; setChosen(null); void review([row], "confirm"); }}><Check aria-hidden="true" />{t("import.confirm")}</button>
+          {!known(chosen) && <button type="button" className={phoneSheetOption} aria-pressed={nameless} onClick={() => setNameless((value) => !value)}><UserRound aria-hidden="true" />{s("withoutName")}<PhoneSheetCheck show={nameless} /></button>}
+          <button type="button" className={cn(phoneSheetOption, "disabled:opacity-40")} disabled={busy || (!known(chosen) && !nameless)} onClick={() => { const row = chosen; setChosen(null); void review([row], "confirm"); }}><Check aria-hidden="true" />{t("import.confirm")}</button>
           {known(chosen) && <button type="button" className={phoneSheetOption} data-statement-change="" onClick={() => { setChanging(chosen); setChosen(null); }}><UserRoundPen aria-hidden="true" />{t("import.change")}</button>}
           <button type="button" className={cn(phoneSheetOption, "text-destructive")} disabled={busy} onClick={() => { const row = chosen; setChosen(null); void review([row], "reject"); }}><Trash2 aria-hidden="true" />{t("import.discard")}</button>
         </div>

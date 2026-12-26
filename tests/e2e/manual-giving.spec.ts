@@ -332,7 +332,12 @@ test("recurring gifts: add, not recorded yet, settle by recording, the bell; sta
   await expect(page.locator("[data-statement-notice]")).toHaveText("1 gift recorded");
   await expect(counts).toContainText("1Recorded");
   await review.getByRole("button", { name: /Unknown Synthetic Payer/ }).click();
-  await page.getByRole("dialog", { name: "Unknown Synthetic Payer" }).getByRole("button", { name: "Discard" }).click();
+  // Nothing is chosen for an unmatched payment; "Without a name" lets it be recorded without a person.
+  const unknown = page.getByRole("dialog", { name: "Unknown Synthetic Payer" });
+  await expect(unknown.getByRole("button", { name: "Confirm" })).toBeDisabled();
+  await unknown.getByRole("button", { name: "Without a name" }).click();
+  await expect(unknown.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  await unknown.getByRole("button", { name: "Discard" }).click();
   await expect(page.locator("[data-statement-notice]")).toHaveText("1 payment discarded");
   await expect(page.getByText("Nothing to review").locator("visible=true")).toBeVisible();
 
