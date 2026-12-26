@@ -67,7 +67,7 @@ describe("campaign wizard database shape", () => {
     const summary = await fixture.admin.query(`select roles, cmd, qual from pg_policies where tablename='campaign_drafts'
       and policyname='budget_summary' and roles = array[(select tableowner from pg_tables where tablename='campaign_drafts')]::name[]`);
     expect(summary.rows).toEqual([expect.objectContaining({ cmd: "SELECT", qual: expect.stringMatching(/app.campaign_budget_tenant.*app.tenant_id/) })]);
-    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') and policyname not in ('campaign_list_progress_read','budget_summary','campaign_invitations_definer_drafts_lock','storage_count_read','signup_check_read') order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
+    expect((await fixture.admin.query("select distinct roles from pg_policies where tablename in ('campaign_drafts','campaign_draft_assignments','campaign_files','campaign_draft_invitations') and policyname not in ('campaign_list_progress_read','budget_summary','campaign_invitations_definer_drafts_lock','storage_count_read','signup_check_read','file_scan_read','file_scan_decide') order by 1")).rows).toEqual([{ roles: "{harvest_app}" }, { roles: "{public}" }]);
     // The invitation definer may lock the draft it reads, never write it (0269).
     expect((await fixture.admin.query("select cmd, with_check, roles::text like '%harvest_app%' as app from pg_policies where policyname='campaign_invitations_definer_drafts_lock'")).rows)
       .toEqual([{ cmd: "UPDATE", with_check: "false", app: false }]);

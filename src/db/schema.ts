@@ -182,7 +182,7 @@ export const auditLogs = pgTable("audit_logs", {
 }, (t) => [index("audit_logs_tenant_created_idx").on(t.tenantId, t.createdAt), foreignKey({ columns: [t.tenantId], foreignColumns: [workspaces.tenantId] }),
   index("retention_audit_expiry").on(t.createdAt, t.id),
   index("community_chat_mutations_idx").on(t.actorId,t.action,t.createdAt),
-  check("audit_system_actor", sql`${t.actorId} is not null or ${t.action} in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome', 'privacy.contact_decrypt')`)]);
+  check("audit_system_actor", sql`${t.actorId} is not null or ${t.action} in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome', 'privacy.contact_decrypt', 'file.scan.blocked')`)]);
 export const crmRightsRequests = pgTable("crm_rights_requests", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
@@ -6762,6 +6762,20 @@ export const ministryClosings = pgTable("ministry_closings", {
   closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
   closedBy: text("closed_by").references(() => users.id, { onDelete: "set null" }),
 });
+
+/** The virus check of one uploaded object (0391). Reached only through the file_scan_* functions: the app and worker have no table grants. */
+export const fileScans = pgTable("file_scans", {
+  id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  tableName: text("table_name").notNull(), fileId: uuid("file_id").notNull(), objectKey: text("object_key").notNull(), checksum: text("checksum").notNull(),
+  name: text("name").notNull(), mime: text("mime").notNull(), size: bigint("size", { mode: "number" }).notNull(),
+  uploaderId: text("uploader_id").references(() => users.id, { onDelete: "set null" }),
+  state: text("state", { enum: ["waiting", "clean", "infected", "expired"] }).notNull().default("waiting"),
+  attempts: integer("attempts").notNull().default(0), nextTry: timestamp("next_try", { withTimezone: true }).notNull().defaultNow(),
+  receipts: text("receipts").array().notNull().default(sql`'{}'::text[]`),
+  objectDeletedAt: timestamp("object_deleted_at", { withTimezone: true }), readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), decidedAt: timestamp("decided_at", { withTimezone: true }),
+}, (t) => [unique("file_scans_object").on(t.objectKey, t.checksum), index("file_scans_due").on(t.state, t.nextTry), index("file_scans_uploader").on(t.uploaderId, t.createdAt),
+  check("file_scan_state", sql`${t.state} in ('waiting', 'clean', 'infected', 'expired')`)]);
 
 /** U13-09: the legal texts a person agreed to. Written only for oneself, never changed or removed by the app (0420). */
 export const legalAcceptances = pgTable("legal_acceptances", {

@@ -177,6 +177,8 @@ const reviewedNotExported = {
     files: "owner_id",
     // Addresses that may sign up while sign-up is by invitation (0398): a staff list with the name of who added each, no account key.
     signup_allowlist: "added_by",
+    // The virus check of a ministry's upload (0391): a check record; it keeps the account id and file name, as the file's own row does.
+    file_scans: "uploader_id",
   // Shared ministry records and operational actor references. Exporting the source row could disclose another person’s data.
     campaign_boards: "created_by",
     // Who pressed delete on a ministry: the owner's act, kept until the ministry is erased.

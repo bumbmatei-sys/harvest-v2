@@ -4,7 +4,7 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 991 |
+| Explicit API methods | 992 |
 | Role matrix | 871 |
 | Not covered by ministry roles | 120 |
 | Explicit API methods | 987 |
@@ -21,6 +21,7 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 | Explicit API methods | 987 |
 | Role matrix | 873 |
 | Not covered by ministry roles | 114 |
+| Not covered by ministry roles | 121 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -307,6 +308,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/feeds/communities/[file]` | GET | — |
 | `/api/feeds/social/[file]` | GET | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
+| `/api/files/scan-answer` | POST | — |
 | `/api/health` | GET | — |
 | `/api/help/issues` | GET | — |
 | `/api/help/issues/[issueId]/me-too` | PUT, DELETE | — |
@@ -884,6 +886,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/feeds/communities/[file]` | GET | Private calendar addressed by a revocable bearer token |
 | `/api/feeds/social/[file]` | GET | Public feed file |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
+| `/api/files/scan-answer` | POST | Signed virus scanner answer, checked over the exact body |
 | `/api/health` | GET | Public, no sign-in: answers only whether the app reaches its database |
 | `/api/help/issues` | GET | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |
 | `/api/help/issues/[issueId]/me-too` | PUT, DELETE | The signed-in person's own Help rows only; no ministry role applies. [Integration cases](../../tests/integration/help.test.ts) |

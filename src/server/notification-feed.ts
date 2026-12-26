@@ -94,7 +94,7 @@ export async function readMinistryFeed(db: Database, user: string, workspace: st
   if (ownership.length) await markOwnershipNotifications(db, user, tenant, ownership);
   const docs = uuids(of("doc"));
   if (docs.length) await markDocNotices(db, user, tenant, { ids: docs.slice(0, 50) });
-  const eventIds = uuids(of("event"));
+  const eventIds = uuids([...of("event"), ...of("file")]);
   if (eventIds.length) await readEventNotices(db, user, eventIds);
   for (const id of uuids(of("social"))) await markApprovalNoticeRead(db, user, tenant, id, socialRouteDeps());
   for (const id of uuids(of("referral"))) await referralNotices(db, user, tenant, id);
