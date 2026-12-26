@@ -31,14 +31,20 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
   // When a new code may be asked for, and the clock that counts down to it.
   const [resendAt, setResendAt] = useState(0), [now, setNow] = useState(() => Date.now()), codeField = useRef<HTMLInputElement>(null);
   const view = useVisualViewport(open), wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
-  const answer = useRef<((back: boolean) => void) | null>(null), typing = useRef<HTMLElement | null>(null);
+  const answer = useRef<((back: boolean) => void) | null>(null), typing = useRef<HTMLElement | null>(null), place = useRef<Range | null>(null);
   const needed = useSyncExternalStore(watchSignInNeeded, signInNeeded, () => false);
   function close(back: boolean) { setOpen(false); answer.current?.(back); answer.current = null; }
   // Where the cursor was last in a text, to put it back there afterwards.
   useEffect(() => {
     const note = (event: FocusEvent) => { const field = event.target; if (field instanceof HTMLElement && field.matches("textarea,input,[contenteditable=true]") && !field.closest("[data-sign-in-window]")) typing.current = field; };
+    // In a document the place in the text is the browser's selection, which the window's code boxes take over: it is noted on the way out.
+    const leave = (event: FocusEvent) => {
+      const selection = window.getSelection();
+      if (event.target === typing.current && typing.current?.isContentEditable && selection?.rangeCount) place.current = selection.getRangeAt(0).cloneRange();
+    };
     document.addEventListener("focusin", note);
-    return () => document.removeEventListener("focusin", note);
+    document.addEventListener("focusout", leave);
+    return () => { document.removeEventListener("focusin", note); document.removeEventListener("focusout", leave); };
   }, []);
   useEffect(() => {
     hostSignInAgain((known) => new Promise<boolean>((done) => {
@@ -95,7 +101,12 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
       style={view ? { top: view.top + view.height / 2, maxHeight: view.height - 16 } : undefined}
       // No button takes the focus: a space or Enter typed on into the page must not answer the window.
       onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
-      onCloseAutoFocus={(event) => { if (typing.current?.isConnected) { event.preventDefault(); typing.current.focus(); } }}>
+      onCloseAutoFocus={(event) => {
+        const field = typing.current, at = place.current;
+        if (!field?.isConnected) return;
+        event.preventDefault(); field.focus();
+        if (at && field.contains(at.startContainer)) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(at); }
+      }}>
       <AlertDialogHeader className="sm:place-items-center! sm:text-center!"><AlertDialogTitle>{t("title")}</AlertDialogTitle>
         <AlertDialogDescription>{sent ? t("sentTo", { email }) : t(email ? "stays" : "notKnown")}</AlertDialogDescription></AlertDialogHeader>
       {problem && <Alert variant="destructive" role="alert"><AlertDescription>{t(problem === "send" ? "couldNotSend" : problem === "wait" ? "waitMinute" : problem === "code" ? "wrongCode" : "otherAccount")}</AlertDescription></Alert>}

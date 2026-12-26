@@ -20,7 +20,8 @@ export async function whoIsSignedIn(): Promise<Who> {
 
 // The server says whose the page is when it draws it; the question below is only for a page it could not say that about (signed in since).
 let person: string | null = null, asking: Promise<void> | null = null;
-export function setPagePerson(known: Person | null) { if (known) { person = known.id; address = known.email; } }
+// The first person known stays for the life of the page: the server draws the layout again on a refresh, with whoever is signed in by then.
+export function setPagePerson(known: Person | null) { if (known && !person) { person = known.id; address = known.email; } }
 let address: string | null = null;
 export const pagePerson = () => person;
 /** For the few requests sent without the shared request function. */

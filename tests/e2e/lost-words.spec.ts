@@ -193,9 +193,20 @@ test("A13: another account in a second tab never saves this page's words", async
   await page.keyboard.type(", typed on");
   await page.keyboard.press("Tab");
   await page.waitForTimeout(3_000);
-  const stored = JSON.stringify(await (await second.request.get(`${api}/${doc.id}/pages/${doc.pageId}`)).json());
-  expect(stored).not.toContain("Words of the first person");
+  const stored = async () => JSON.stringify(await (await second.request.get(`${api}/${doc.id}/pages/${doc.pageId}`)).json());
+  expect(await stored()).not.toContain("Words of the first person");
   await expect(editor).toContainText("Words of the first person, typed on");
+  // The page is drawn again by the server, which now sees the second person: it still belongs to the first.
+  const drawn = page.waitForResponse((response) => response.request().headers()["rsc"] === "1" && response.url().includes(`/docs/${doc.id}`));
+  await page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh());
+  await drawn;
+  await page.waitForTimeout(1_000);
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(", and after a refresh");
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(4_000);
+  expect(await stored()).not.toContain("Words of the first person");
   await elsewhere.close();
 });
 
