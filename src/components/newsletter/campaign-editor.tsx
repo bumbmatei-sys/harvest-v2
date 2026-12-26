@@ -47,7 +47,7 @@ type Save = "saved" | "saving" | "error" | "conflict";
 type Panel = null | "audience" | "mail" | "when" | "add" | "design" | "templates" | "send" | "reader" | "rename" | "sender" | { part: string } | { picture: string };
 const AUTOSAVE_MS = 1200;
 /** A new part starts empty, with grey hints on the screen: sample words would be sent. Only a row of links needs names to show at all. */
-const copyKeys = ["linkOne", "linkTwo", "before", "after", "courseBadge", "courseButton", "ebookBadge", "ebookButton", "communityBadge", "communityButton", "readingsHeading", "readingsButton"] as const;
+const copyKeys = ["linkOne", "linkTwo", "before", "after", "courseBadge", "courseButton", "ebookBadge", "ebookButton", "communityBadge", "communityButton", "readingsHeading", "readingsButton", "comingButton", "saveDateButton", "placeButton"] as const;
 
 /** The newsletter editor, one screen (approved drawing, docs/design/reference/newsletter/): the email edited in place, its audience and subject as rows,
  *  "Add" for new parts and "Next" for sending. Phone: the shared builder's header and drawers; computer: the settings on the left, the email on the right. */

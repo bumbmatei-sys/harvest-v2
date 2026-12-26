@@ -8,24 +8,31 @@ import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/compon
 import { useRequest } from "@/hooks/use-request";
 import { httpsUrl } from "@/lib/email/blocks";
 
-type Places = { page: string; events: { slug: string; title: string }[] };
-const mapSearch = "https://www.openstreetmap.org/search?query=";
+export const mapSearch = "https://www.openstreetmap.org/search?query=";
+
+export type PublicEvent = { slug: string; title: string; startsAt: string; timeZone: string; location: string | null };
+type Places = { page: string; events: PublicEvent[] };
+
+/** The ministry's public page and listed events, when they open for a reader today; null when there is no published page on a secure address. */
+export async function readPlaces(request: ReturnType<typeof useRequest>, tenantId: string): Promise<Places | null | "failed"> {
+  const base = `/api/workspaces/${tenantId}/link-in-bio`;
+  // Looked at first without creating the page: the full read makes one when there is none.
+  const peek = await request<{ handle: string | null }>(`${base}?peek=1`, { method: "GET" });
+  if (!peek.ok) return "failed";
+  if (!peek.data.handle) return null;
+  const own = await request<{ handle: string; status: string; publicOrigin: string }>(base, { method: "GET" });
+  if (!own.ok) return "failed";
+  if (own.data.status !== "published" || !own.data.publicOrigin.startsWith("https:")) return null;
+  const choices = await request<{ events?: PublicEvent[] }>(`${base}/choices`, { method: "GET" });
+  return { page: `${own.data.publicOrigin.replace(/\/$/, "")}/@${encodeURIComponent(own.data.handle)}`, events: choices.ok ? choices.data.events ?? [] : [] };
+}
 
 /** The addresses that open for a reader today: nothing is offered that would answer "not found". */
 function usePlaces(tenantId: string) {
   const request = useRequest(), [places, setPlaces] = useState<Places | null>(null);
   useEffect(() => {
     let live = true;
-    void (async () => {
-      const base = `/api/workspaces/${tenantId}/link-in-bio`;
-      // Looked at first without creating the page: the full read makes one when there is none.
-      const peek = await request<{ handle: string | null }>(`${base}?peek=1`, { method: "GET" });
-      if (!live || !peek.ok || !peek.data.handle) return;
-      const own = await request<{ handle: string; status: string; publicOrigin: string }>(base, { method: "GET" });
-      if (!live || !own.ok || own.data.status !== "published" || !own.data.publicOrigin.startsWith("https:")) return;
-      const choices = await request<{ events?: Places["events"] }>(`${base}/choices`, { method: "GET" });
-      if (live) setPlaces({ page: `${own.data.publicOrigin.replace(/\/$/, "")}/@${encodeURIComponent(own.data.handle)}`, events: choices.ok ? choices.data.events ?? [] : [] });
-    })();
+    void readPlaces(request, tenantId).then((found) => { if (live && found !== "failed") setPlaces(found); });
     return () => { live = false; };
   }, [request, tenantId]);
   return places;

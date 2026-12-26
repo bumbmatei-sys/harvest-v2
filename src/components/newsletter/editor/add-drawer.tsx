@@ -9,6 +9,7 @@ import { phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { QuickEvent } from "@/components/quick-create/quick-event";
 import { useRequest } from "@/hooks/use-request";
+import { mapSearch, readPlaces } from "@/components/newsletter/editor/goes-to";
 import { emailColors } from "@/lib/email/email-theme-registry";
 import { newBlock, newId, type BlockType, type EmailBlock } from "@/lib/email/blocks";
 import { renderEmail } from "@/lib/email/render";
@@ -23,14 +24,14 @@ const groups = [
   { id: "start", keys: ["hero", "big", "verse", "video"] },
   { id: "words", keys: ["text", "title", "quote", "signoff", "notice"] },
   { id: "lists", keys: ["events", "facts", "articles", "prayer", "numbers", "steps", "team"] },
-  { id: "ministry", keys: ["course", "ebook", "community", "readings"] },
+  { id: "ministry", keys: ["coming", "saveDate", "place", "course", "ebook", "community", "readings"] },
   { id: "more", keys: ["photos", "sideBySide", "beforeAfter", "giving", "button", "social", "picture"] },
 ] as const;
 type Key = (typeof groups)[number]["keys"][number];
 export type AddView = "tiles" | "event" | "article" | Picked;
 
 type Written = "sideBySide" | "beforeAfter" | "numbers" | "steps" | "notice" | "team" | Picked;
-const written: readonly string[] = ["sideBySide", "beforeAfter", "numbers", "steps", "notice", "team", "course", "ebook", "community", "readings"] satisfies Written[];
+const written: readonly string[] = ["sideBySide", "beforeAfter", "numbers", "steps", "notice", "team", "course", "ebook", "community", "readings", "coming", "saveDate", "place"] satisfies Written[];
 /** The words of the drawn examples ("more-blocks"), for the small previews only. */
 function example(kind: Written, s: (key: string) => string): EmailBlock {
   const id = "preview";
@@ -42,6 +43,9 @@ function example(kind: Written, s: (key: string) => string): EmailBlock {
     case "notice": return { id, type: kind, icon: "clock", title: s("later"), text: s("laterText") };
     case "course": case "ebook": case "community": return { id, type: kind, kicker: s(`${kind}Badge`), title: s(`${kind}Title`), line: s(`${kind}Line`), buttonLabel: s(`${kind}Button`), url: "https://example.org", imageUrl: "", alt: "", art: kind === "course" ? "hills" : kind === "ebook" ? "growth" : "wheat" } as EmailBlock;
     case "readings": return { id, type: kind, heading: s("readingsHeading"), items: [{ day: s("monday"), passage: s("psalm23") }, { day: s("tuesday"), passage: s("psalm27") }, { day: s("wednesday"), passage: s("psalm46") }], buttonLabel: s("readingsButton"), url: "https://example.org" };
+    case "coming": return { id, type: kind, month: "", day: s("nine"), weekday: s("sat"), title: s("table"), line: s("tableLine"), buttonLabel: s("comingButton"), url: "https://example.org", imageUrl: "", alt: "", art: "wheat" };
+    case "saveDate": return { id, type: kind, month: s("february"), day: s("fourteen"), weekday: s("sunday"), title: s("baptism"), line: s("baptismLine"), buttonLabel: s("saveDateButton"), url: "https://example.org" };
+    case "place": return { id, type: kind, title: s("church"), line: s("address"), buttonLabel: s("placeButton"), url: "https://example.org" };
     case "team": return { id, type: kind, heading: s("hello"), items: [{ name: "Daniel", role: s("pastor") }, { name: "Ana", role: s("welcome") }, { name: "Tom", role: s("cook") }] };
   }
 }
@@ -77,7 +81,7 @@ const previewCss = ".em-pic,.em-pic-tall,.em-big{height:150px!important}.em-pic 
 function BlockPreview({ kind, ministryName }: { kind: Key; ministryName: string }) {
   const dark = useAppDark(), examples = useTranslations("NewsletterCampaigns.add.examples"), defaults = useTranslations("NewsletterCampaigns.defaults");
   const html = useMemo(() => {
-    const words = (key: string) => key.endsWith("Badge") || key.endsWith("Button") || key === "readingsHeading" ? defaults(key) : examples(key);
+    const words = (key: string) => /(Badge|Button|Heading)$/.test(key) ? defaults(key) : examples(key);
     const own = written.includes(kind) ? example(kind as Written, words) : null;
     const { id, find } = sample(own ? "text" : kind as Exclude<Key, Written>), doc = templateDocument(id);
     const found = doc.blocks.find(find)!;
@@ -112,13 +116,13 @@ export function AddParts({ view, onView: setView, origin, tenantId, copy, minist
   function choose(key: Key) {
     if (key === "events") return setView("event");
     if (key === "articles") return setView("article");
-    if (key === "course" || key === "ebook" || key === "community" || key === "readings") return setView(key);
+    if (key === "course" || key === "ebook" || key === "community" || key === "readings" || key === "coming" || key === "saveDate" || key === "place") return setView(key);
     const type: BlockType = key === "big" ? "hero" : key === "picture" ? "image" : key;
     const block = newBlock(type, copy());
     onAdd(block.type === "hero" && key === "big" ? { ...block, style: "open" } : block);
   }
   if (view === "event") return <EventRows tenantId={tenantId} copy={copy} onAdd={onAdd} />;
-  if (view === "course" || view === "ebook" || view === "community" || view === "readings") return <MinistryPicks key={view} kind={view} origin={origin} tenantId={tenantId} copy={copy} onAdd={onAdd} />;
+  if (view !== "tiles" && view !== "article") return <MinistryPicks key={view} kind={view} origin={origin} tenantId={tenantId} copy={copy} onAdd={onAdd} />;
   if (view === "article") return <ArticleRows origin={origin} tenantId={tenantId} copy={copy} onAdd={onAdd} />;
   const wanted = search.trim().toLowerCase();
   return <div className="flex flex-col gap-3" data-add-tiles="">
@@ -138,7 +142,7 @@ const row = cn(phoneSheetOption, "justify-between text-start");
 
 export type EventChoice = { id: string; title: string; startsAt: string; timeZone: string; location?: string | null };
 
-type Picked = "course" | "ebook" | "community" | "readings";
+type Picked = "course" | "ebook" | "community" | "readings" | "coming" | "saveDate" | "place";
 type Pick = { id: string; title: string; block: () => Promise<EmailBlock | null> };
 type Passages = { days: { passages: { book: string; chapter: number; verse?: number; endVerse?: number }[] }[] };
 const reference = (ref: Passages["days"][number]["passages"][number]) => `${bookByCode(ref.book)?.name ?? ref.book} ${ref.chapter}${ref.verse ? `:${ref.verse}${ref.endVerse ? `-${ref.endVerse}` : ""}` : ""}`;
@@ -146,6 +150,24 @@ const reference = (ref: Passages["days"][number]["passages"][number]) => `${book
 /** What of the ministry's own an outsider can open, ready to copy into a block. The addresses must be secure ones, so none is written on a plain-HTTP app. */
 async function picks(kind: Picked, request: ReturnType<typeof useRequest>, origin: string, tenantId: string, copy: () => Record<string, string>): Promise<Pick[] | null> {
   const api = `/api/workspaces/${tenantId}`, address = (path: string) => origin.startsWith("https:") ? `${origin}${path}` : "";
+  if (kind === "coming" || kind === "saveDate") {
+    // Only events the ministry's public page lists have a page a reader can open.
+    const places = await readPlaces(request, tenantId);
+    if (places === "failed") return null;
+    return (places?.events ?? []).map((event) => ({ id: event.slug, title: event.title, block: async () => {
+      const at = new Date(event.startsAt), part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { ...options, timeZone: event.timeZone }).format(at);
+      return { ...newBlock(kind, copy()), title: event.title.slice(0, 120), url: `${places!.page}/events/${event.slug}`, day: part({ day: "numeric" }),
+        weekday: part({ weekday: kind === "coming" ? "short" : "long" }), ...(kind === "saveDate" ? { month: part({ month: "long" }) } : {}),
+        line: [part({ hour: "numeric", minute: "2-digit" }), event.location ?? ""].filter(Boolean).join(", ").slice(0, 200) } as EmailBlock;
+    } }));
+  }
+  if (kind === "place") {
+    const result = await request<{ locations?: { id: string; name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; visibility: string }[] }>(`${api}/profile`, { method: "GET" });
+    return result.ok ? (result.data.locations ?? []).filter((one) => one.visibility === "public").map((one) => {
+      const line = [one.address1, one.address2, one.city, one.region, one.postalCode].filter(Boolean).join(", ");
+      return { id: one.id, title: one.name, block: async () => ({ ...newBlock("place", copy()), title: one.name.slice(0, 120), line: line.slice(0, 200), url: mapSearch + encodeURIComponent(line) }) as EmailBlock };
+    }) : null;
+  }
   const offer = (type: "course" | "ebook" | "community", title: string, line: string, path: string, cover: string | null): EmailBlock =>
     ({ ...newBlock(type, copy()), title: title.slice(0, 120), line: line.slice(0, 200), url: address(path), imageUrl: cover ? address(cover) : "" }) as EmailBlock;
   if (kind === "course" || kind === "ebook") {
@@ -174,7 +196,7 @@ function MinistryPicks({ kind, origin, tenantId, copy, onAdd }: { kind: Picked; 
     void picks(kind, request, origin, tenantId, words.current).then((result) => { if (live) setFound(result ?? "failed"); });
     return () => { live = false; };
   }, [kind, request, origin, tenantId, round]);
-  const create = { course: ["courses", "newCourse"], ebook: ["products/new", "newEbook"], community: ["communities", "newCommunity"], readings: ["reading-plans", "newPlan"] } as const;
+  const create = { course: ["courses", "newCourse"], ebook: ["products/new", "newEbook"], community: ["communities", "newCommunity"], readings: ["reading-plans", "newPlan"], coming: ["events", "newEvent"], saveDate: ["events", "newEvent"], place: ["settings", "newPlace"] } as const;
   return <div className="flex flex-col" data-add-picks={kind}>
     <Link className={phoneSheetOption} data-create-new="" href={`/workspaces/${tenantId}/${create[kind][0]}`} target="_blank" rel="noopener"><Plus aria-hidden="true" />{t(create[kind][1])}</Link>
     <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock(kind, copy()))}><List aria-hidden="true" />{t("writeMyself")}</button>

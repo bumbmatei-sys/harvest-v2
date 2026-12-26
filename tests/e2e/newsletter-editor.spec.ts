@@ -418,6 +418,9 @@ const tagged = [
   { id: "t-team", type: "team", heading: `Te ${tags}`, items: [{ name: `Tn ${tags}`, role: `Tr ${tags}` }] },
   { id: "t-course", type: "course", kicker: `Ck ${tags}`, title: `Cs ${tags}`, line: `Cl ${tags}`, buttonLabel: `Cb ${tags}`, url: "https://example.org/h", imageUrl: "", alt: "", art: "hills" },
   { id: "t-ebook", type: "ebook", kicker: `Ek ${tags}`, title: `Et ${tags}`, line: `El ${tags}`, buttonLabel: "Read it", url: "https://example.org/i", imageUrl: "", alt: "", art: "growth" },
+  { id: "t-come", type: "coming", month: "", day: "9", weekday: "SAT", title: `Co ${tags}`, line: `Coline ${tags}`, buttonLabel: `Cob ${tags}`, url: "https://example.org/k", imageUrl: "", alt: "", art: "wheat" },
+  { id: "t-date", type: "saveDate", month: "May", day: "1", weekday: "Friday", title: `Sd ${tags}`, line: `Sdl ${tags}`, buttonLabel: "See", url: "https://example.org/l" },
+  { id: "t-place", type: "place", title: `Pl ${tags}`, line: `Pll ${tags}`, buttonLabel: "Directions", url: "https://example.org/m" },
   { id: "t-read", type: "readings", heading: `Rd ${tags}`, items: [{ day: "M", passage: `Rp ${tags}` }], buttonLabel: "Open", url: "https://example.org/j" },
   { id: "t-foot", type: "footer", note: `F ${tags}` },
 ] as const;
@@ -534,6 +537,10 @@ test("Add offers only what an outsider can open of the ministry's courses, commu
   const item = (title: string, publicationVisibility: string) => ({ id: randomUUID(), slug: title.toLowerCase().replace(/ /g, "-"), title, summary: `About ${title}`, coverFileId: null, publicationVisibility });
   await page.route("**/api/workspaces/*/catalog?kind=course", (route) => route.fulfill({ json: { items: [item("Open course", "public"), item("Members course", "community"), item("Draft course", "draft")] } }));
   await page.route("**/api/workspaces/*/reading-plans", (route) => route.fulfill({ json: { plans: [{ id: randomUUID(), published: { title: "A week of psalms", days: [{ passages: [{ book: "PSA", chapter: 23 }] }] } }, { id: randomUUID(), published: null }] } }));
+  await page.route("**/api/workspaces/*/link-in-bio?peek=1", (route) => route.fulfill({ json: { handle: "grace" } }));
+  await page.route("**/api/workspaces/*/link-in-bio", (route) => route.fulfill({ json: { handle: "grace", status: "published", publicOrigin: "https://example.org" } }));
+  await page.route("**/api/workspaces/*/link-in-bio/choices", (route) => route.fulfill({ json: { events: [{ slug: "baptism-sunday", title: "Baptism Sunday", startsAt: "2027-02-14T15:00:00.000Z", timeZone: "America/Chicago", location: "By the harbour" }] } }));
+  await page.route("**/api/workspaces/*/profile", (route) => route.fulfill({ json: { locations: [{ id: randomUUID(), name: "Harbour Light Church", address1: "12 Quay Street", address2: null, city: "Harbour Town", region: null, postalCode: null, visibility: "public" }, { id: randomUUID(), name: "Staff house", address1: "1 Private Lane", address2: null, city: "Harbour Town", region: null, postalCode: null, visibility: "staff" }] } }));
   const { stored } = await withBlocks(page, [{ id: "p-title", type: "title", text: "News" }]);
   const add = async (kind: string) => { await page.locator(`[data-add="${kind}"]`).click(); return page.locator(`[data-add-picks="${kind}"] [data-pick]`); };
   const courses = await add("course");
@@ -546,5 +553,18 @@ test("Add offers only what an outsider can open of the ministry's courses, commu
   await expect(plans).toHaveText(["A week of psalms"]);
   await plans.first().click();
   await expect.poll(async () => (await stored()).content.blocks.at(-1), { timeout: 30_000 }).toMatchObject({ type: "readings", items: [{ day: "1", passage: "Psalms 23" }] });
+  await saved(page);
+  await page.goto(page.url());
+  const dates = await add("saveDate");
+  await expect(dates).toHaveText(["Baptism Sunday"]);
+  await dates.first().click();
+  await expect.poll(async () => (await stored()).content.blocks.at(-1), { timeout: 30_000 }).toMatchObject({ type: "saveDate", month: "February", day: "14", weekday: "Sunday", line: "9:00 AM, By the harbour", url: "https://example.org/@grace/events/baptism-sunday" });
+  await saved(page);
+  await page.goto(page.url());
+  // Only a place the ministry shows publicly is offered.
+  const places = await add("place");
+  await expect(places).toHaveText(["Harbour Light Church"]);
+  await places.first().click();
+  await expect.poll(async () => (await stored()).content.blocks.at(-1), { timeout: 30_000 }).toMatchObject({ type: "place", title: "Harbour Light Church", line: "12 Quay Street, Harbour Town" });
   await saved(page);
 });

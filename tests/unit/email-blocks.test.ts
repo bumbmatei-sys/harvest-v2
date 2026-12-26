@@ -435,3 +435,21 @@ describe("the blocks picked from the ministry's own", () => {
     expect(text).not.toContain("Open ebook");
   });
 });
+
+describe("the date and place blocks", () => {
+  const made = [
+    { id: "b-come", type: "coming", month: "", day: "9", weekday: "SAT", title: "A table for everyone", line: "6:00 PM, Main hall", buttonLabel: "I am coming", url: "https://example.org/table", imageUrl: "", alt: "", art: "wheat" },
+    { id: "b-date", type: "saveDate", month: "February", day: "14", weekday: "Sunday", title: "Baptism Sunday", line: "10:00 AM", buttonLabel: "See the event", url: "https://example.org/baptism" },
+    { id: "b-place", type: "place", title: "Harbour Light Church", line: "12 Quay Street", buttonLabel: "Directions", url: "https://example.org/map" },
+  ] as EmailDocument["blocks"];
+
+  it("puts every word and address in both the page and the plain text", () => {
+    const { html, text } = render(made);
+    for (const word of ["A table for everyone", "Main hall", "I am coming", "Baptism Sunday", "February", "14", "Harbour Light Church", "12 Quay Street", "Directions", "https://example.org/table", "https://example.org/baptism", "https://example.org/map"]) {
+      expect(html).toContain(word);
+      expect(text).toContain(word);
+    }
+    expect(emailDocumentSchema.safeParse(doc(made)).success).toBe(true);
+    expect(render((["coming", "saveDate", "place"] as const).map((type, index) => newBlock(type, {}, `b-gone${index}`))).html).not.toContain('class="em-card"');
+  });
+});

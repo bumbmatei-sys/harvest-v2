@@ -10371,7 +10371,10 @@
       "course": "Course",
       "ebook": "PDF or ebook",
       "community": "Community",
-      "readings": "Bible readings"
+      "readings": "Bible readings",
+      "coming": "Are you coming?",
+      "saveDate": "Save the date",
+      "place": "Place"
     },
     "editor": {
       "breadcrumb": "Newsletter",
@@ -10508,7 +10511,7 @@
       "name": "Name",
       "raised": "Raised so far",
       "goal": "Goal",
-      "day": "Day letter",
+      "day": "Day",
       "detail": "Second line",
       "url": "Link",
       "label": "Button label",
@@ -10589,7 +10592,9 @@
       "edit": "Edit",
       "addBelow": "Add a block below",
       "line": "Line",
-      "passage": "Passage"
+      "passage": "Passage",
+      "month": "Month",
+      "weekday": "Weekday"
     },
     "defaults": {
       "before": "Before",
@@ -10619,7 +10624,10 @@
       "communityBadge": "Community",
       "communityButton": "Join the community",
       "readingsHeading": "Read with us this week",
-      "readingsButton": "Open in Harvest"
+      "readingsButton": "Open in Harvest",
+      "comingButton": "I’m coming",
+      "saveDateButton": "See the event",
+      "placeButton": "Directions"
     },
     "design": {
       "logo": "Logo link",
@@ -11026,7 +11034,18 @@
         "psalm46": "Psalm 46",
         "monday": "M",
         "tuesday": "T",
-        "wednesday": "W"
+        "wednesday": "W",
+        "table": "A table for everyone",
+        "tableLine": "6:00 PM, Main hall",
+        "sat": "SAT",
+        "nine": "9",
+        "february": "February",
+        "fourteen": "14",
+        "sunday": "Sunday",
+        "baptism": "Baptism Sunday",
+        "baptismLine": "10:00 AM by the harbour",
+        "church": "Harbour Light Church",
+        "address": "12 Quay Street, Harbour Town"
       },
       "newEvent": "New event",
       "newArticle": "New article",
@@ -11068,7 +11087,12 @@
       "newEbook": "New PDF or ebook",
       "newCommunity": "New community",
       "newPlan": "New reading plan",
-      "writeMyself": "Write it myself"
+      "writeMyself": "Write it myself",
+      "coming": "Are you coming?",
+      "saveDate": "Save the date",
+      "place": "Place",
+      "newPlace": "Add a place",
+      "noPublicPage": "Publish your ministry page to pick its events."
     }
   },
   "NewsletterAudience": {

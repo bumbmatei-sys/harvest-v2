@@ -69,3 +69,64 @@ export const readings = definePart(z.object({ ...base, type: z.literal("readings
       text: [kit.merge(block.heading), ...items.map(({ item }) => `${kit.merge(item.day)} ${kit.merge(item.passage)}`.trim()), href ? `${kit.merge(block.buttonLabel)}: ${href}` : ""].filter(Boolean).join("\n") };
   },
 });
+
+const tile = (kit: EmailKit, inner: string, width: number, height: number, radius: number) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="em-fill" align="center" valign="middle" width="${width}" height="${height}" bgcolor="${kit.fill}" style="width:${width}px;height:${height}px;border-radius:${radius}px;background:${kit.fill};color:${K.white};font-family:${kit.font};font-weight:600;text-align:center">${inner}</td></tr></table>`;
+const titled = (kit: EmailKit, title: string, line: string, size: number) => `<h3 class="em-ink"${kit.edit("title")} style="${kit.line(size, size + 5, 700, kit.ink, "letter-spacing:-0.02em")}">${kit.esc(title)}</h3>${kit.p(line, kit.line(15, 21, 400, kit.muted, "margin-top:2px"), "em-muted", "line")}`;
+/** A link in words under a title; without a secure address a sent email has none. */
+function wordLink(kit: EmailKit, label: string, url: string) {
+  const href = kit.link(url);
+  return kit.merge(label).trim() && (href || kit.editing) ? `<p style="margin:12px 0 0;font-family:${kit.font};font-size:15.5px;line-height:22px;font-weight:600"><a href="${kit.esc(href ?? "https://example.invalid/")}" target="_blank" class="em-brand"${kit.edit("buttonLabel")} style="color:${kit.colorText};text-decoration:none">${kit.esc(label)}</a></p>` : "";
+}
+const lines = (kit: EmailKit, words: string[], label: string, url: string) => [...words.map((word) => kit.merge(word)), kit.link(url) ? `${kit.merge(label)}: ${kit.link(url)}` : ""].filter((word) => word.trim()).join("\n");
+
+const dated = { ...base, month: text(20), day: text(4), weekday: text(20), title: text(120), line: text(200), buttonLabel: text(60), url: optionalUrl };
+const dateFields: Field[] = [["month", "text"], ["day", "text"], ["weekday", "text"], ["title", "text"], ["line", "text"], ["buttonLabel", "text"], ["url", "url"]];
+const blank = { month: "", day: "", weekday: "", title: "", line: "", url: "" };
+
+/** A large date beside what happens then. */
+export const saveDate = definePart(z.object({ ...dated, type: z.literal("saveDate") }).strict())({
+  type: "saveDate",
+  create: (id, c) => ({ id, type: "saveDate", ...blank, buttonLabel: c("saveDateButton") }),
+  fields: dateFields,
+  summary: (block) => block.title,
+  links: (block) => [{ label: block.buttonLabel, url: block.url }],
+  render(block, kit) {
+    if (!block.title.trim()) return empty;
+    const small = (field: "month" | "weekday") => `<div${kit.edit(field)} style="font-size:14px;line-height:20px">${kit.esc(block[field])}</div>`;
+    const date = tile(kit, `${small("month")}<div${kit.edit("day")} style="font-size:54px;line-height:60px;font-weight:700">${kit.esc(block.day)}</div>${small("weekday")}`, 122, 138, 16);
+    return { html: kit.card(kit.table(`<tr><td width="136" valign="middle" style="width:136px;padding:14px 0 14px 14px">${date}</td><td valign="middle" style="padding:18px 20px">${titled(kit, block.title, block.line, 21)}${wordLink(kit, block.buttonLabel, block.url)}</td></tr>`)),
+      text: lines(kit, [[block.weekday, block.month, block.day].filter((word) => word.trim()).join(" "), block.title, block.line], block.buttonLabel, block.url) };
+  },
+});
+
+/** An event with its picture and one button. The answer is given on the ministry's event page: opening a link never answers by itself. */
+export const coming = definePart(z.object({ ...dated, type: z.literal("coming"), imageUrl: optionalUrl, ...picture, alt, art }).strict())({
+  type: "coming",
+  create: (id, c) => ({ id, type: "coming", ...blank, buttonLabel: c("comingButton"), imageUrl: "", alt: "", art: "wheat" }),
+  fields: [["imageUrl", "picture"], ["art", { select: ["wheat", "hills"] }], ...dateFields.filter(([key]) => key !== "month")],
+  summary: (block) => block.title,
+  pictures: (block) => [block],
+  links: (block) => [{ label: block.buttonLabel, url: block.url }],
+  render(block, kit) {
+    if (!block.title.trim()) return empty;
+    const url = kit.pictureOf(block), button = kit.button(block.buttonLabel, block.url, "buttonLabel");
+    const top = url ? `<img src="${kit.esc(url)}" alt="${kit.alt(block)}" width="600" height="190" style="display:block;width:100%;height:190px;object-fit:cover;border:0;border-radius:22px 22px 0 0;aspect-ratio:auto">` : "";
+    const date = block.day.trim() ? `<td width="62" valign="top" style="width:62px">${tile(kit, `<div${kit.edit("weekday")} style="font-size:12px;line-height:14px;text-transform:uppercase">${kit.esc(block.weekday)}</div><div${kit.edit("day")} style="font-size:22px;line-height:26px;font-weight:700">${kit.esc(block.day)}</div>`, 48, 52, 12)}</td>` : "";
+    return { html: kit.card(`${top}<div class="em-in" style="padding:18px 20px 20px">${kit.table(`<tr>${date}<td valign="middle">${titled(kit, block.title, block.line, 17)}</td></tr>`)}${button.html ? `<div style="padding-top:16px">${button.html}</div>` : ""}</div>`),
+      text: lines(kit, [[block.weekday, block.day].filter((word) => word.trim()).join(" "), block.title, block.line], block.buttonLabel, block.url) };
+  },
+});
+
+/** Where the ministry meets, with a way there. Mail programs show no live map, so it is a card with the address. */
+export const place = definePart(z.object({ ...base, type: z.literal("place"), title: text(120), line: text(200), buttonLabel: text(60), url: optionalUrl }).strict())({
+  type: "place",
+  create: (id, c) => ({ id, type: "place", title: "", line: "", buttonLabel: c("placeButton"), url: "" }),
+  fields: [["title", "text"], ["line", "text"], ["buttonLabel", "text"], ["url", "url"]],
+  summary: (block) => block.title,
+  links: (block) => [{ label: block.buttonLabel, url: block.url }],
+  render(block, kit) {
+    if (!block.title.trim() && !block.line.trim()) return empty;
+    return { html: kit.card(`<div class="em-in" style="padding:20px 20px">${titled(kit, block.title, block.line, 17)}${wordLink(kit, block.buttonLabel, block.url)}</div>`),
+      text: lines(kit, [block.title, block.line], block.buttonLabel, block.url) };
+  },
+});
