@@ -25,7 +25,7 @@ const screens = ["home", "crm/people", "giving/gifts", "giving/ledger", "campaig
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const percentile = (values: number[], share: number) => { const s = [...values].sort((a, b) => a - b); return s.length ? Math.round(s[Math.min(s.length - 1, Math.ceil(share * s.length) - 1)]) : 0; };
 
-/** One signed-in account and the screens it can open. Staging allows three codes a minute from one address, so a refusal waits and tries again. */
+/** One signed-in account and the screens it can open. A refusal because of too many sign-ins waits and tries again. */
 async function signIn(email: string) {
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(`${base}/api/qa/sign-in`, { method: "POST", headers: { origin: base, "content-type": "application/json", "x-qa-preview-token": token! }, body: JSON.stringify({ email }) });

@@ -5,16 +5,14 @@ The founder reads on a phone: short, plain answers, only merges, screenshots, bl
 
 ## 1. Where things stand
 
-- The whole rebuilt app lives on `ui-rework`; packages 1 to 15 are merged. `main` still has the old app plus 4 small docs commits that merge cleanly.
-- **Package 17, PR #1154** (branch `claude/package-17`) is the last one before `main`. It contains package 16 (#1127), so only #1154 is merged and #1127 is closed with it.
-- Still to join in #1154 on 26 December: #1142, #1148 and #1157 (approved); #1149, #1151, #1128 with #1150, #1153 and #1156 (screens approved, code review open); test fixes for `discover-phone`, `hc14-rights-upgrade`, `lost-words` A4, `office-mail-screen:254`, `published-page` and the ministry switcher focus in `kit-pr2-shell`.
-- Lists and drawings are in docs-only PRs: #1052 (`end-list.md`, `lost-words.md`, `done-twice.md`, `while-working.md`, `arriving-new.md`, `lots-of-data.md`), #1102 (booking), #1112 (level gifts). Merge them early: this page points at them.
+- **The rebuilt app is in `main`** since 26 December 2026 (#1159), packages 1 to 17. `ui-rework` is finished: start new work from `main`.
+- The lists are in this folder: `end-list.md`, `lost-words.md`, `done-twice.md`, `while-working.md`, `arriving-new.md`, `lots-of-data.md`. Drawings: `docs/design/reference/`.
 
-## 2. To `main` and the test site (approved by the founder, made-up data only)
+## 2. The test site (approved by the founder, made-up data only)
 
-1. #1154: every CI job green, the Neon migration check green on the exact head, code and screens reviewed by someone who did not write it. Merge into `ui-rework`.
-2. Merge `main`'s 4 commits into `ui-rework`, full CI on that frozen head, then merge into `main`. Run the browser specs that skip without `TEST_DATABASE_URL` too.
-3. Test site database, before the app is deployed. The tool is `npx tsx scripts/staging-migrate.ts` (from #1137):
+1. Done: every CI job and the Neon migration check green, merged into `main`.
+2. Still to run once: the four browser specs that skip without `TEST_DATABASE_URL`.
+3. Test site database, before the app is deployed. The tool is `npx tsx scripts/staging-migrate.ts`:
    - make a restore branch of the staging database first;
    - look: 248 migrations recorded, the last `when` is 1797679399379, otherwise stop;
    - run with `--rehearse` (rolls back), then apply (one transaction);
@@ -24,7 +22,7 @@ The founder reads on a phone: short, plain answers, only merges, screenshots, bl
 6. New address `staging.theharvest.io` (step 8 in `docs/plans/new-domain.md`). The old staging address keeps working. No website copy.
 7. The founder signs in once, then `scripts/platform-staff.ts grant <userId> owner --by <name>`. The founder sets up the second check and saves the recovery codes. Ministries of a Harvest Owner have no plan limits.
 8. Smoke test with an older account: Home, People, a gift, a project, a community, Files, Volunteers.
-9. Measurements: `docs/performance/2026-12-26-before-main.md`; many people at once with `tests/perf/staging-load.ts` (its header says what it needs; remove the test token afterwards); the Safari run by hand from #1128.
+9. Measurements: `docs/performance/2026-12-26-before-main.md`; many people at once with `tests/perf/staging-load.ts` (its header says what it needs; remove the test token afterwards); the Safari run by hand.
 10. One page for the founder: what was tested, numbers against targets, what was fixed, what stays.
 
 **The live app needs a separate yes for every step**: database, deployment, real emails, payments, web address changes.
@@ -34,17 +32,17 @@ The founder reads on a phone: short, plain answers, only merges, screenshots, bl
 1. "Request a correction" row (U10-07), `src/components/settings/settings-more-panels.tsx`.
 2. Founder's wish: the Harvest wheat icon next to "Made with Harvest" on every public page and state, light and dark, as one shared component. Today the line is in `forms/visitor-frame.tsx`, `link-in-bio/bio-view.tsx` and `public-ministry/give-flow.tsx`.
 3. Quick "New project" sheet stores no currency and reads as USD: fix before a ministry using euros joins.
-4. Finished drafts, waiting for review and a new base (give migrations new numbers after the last one):
+4. Finished drafts, waiting for review; their base is now `main` (give migrations new numbers after the last one):
    - #1117 phone bar pins, #1120 nothing is sent twice (needed before real email), #1123 clean-up schedule (stays off until the founder says yes)
    - #1125 Harvest team: Home, Ministries, Team, History; then the approved Pause screens
    - #1152 accessibility
    - branches without a PR: `claude/u03-last`, `claude/endlist-settings`
 5. Less JavaScript on the first open: 764 kB in 61 files; load the charts on Home later. Measure before and after.
-6. Then the first item after the beta: level gifts (#1112, drawings approved).
+6. Then the first item after the beta: level gifts (`docs/design/reference/level-gifts`, drawings approved).
 
 ## 4. Small list
 
-`end-list.md` in #1052 has the older points. Found since then:
+`end-list.md` has the older points. Found since then:
 
 **Words and looks**
 - Received referral: old rows, square buttons, UTC times. Challenge on the phone: header without a title. Author page: "Digital product" and "Product" for the same thing.
@@ -94,6 +92,6 @@ The founder reads on a phone: short, plain answers, only merges, screenshots, bl
 - Read `CLAUDE.md`. The writer never reviews their own work. No force pushes. Never skip a test. Synthetic data only.
 - Build only from approved drawings, the paid kit or existing Harvest components; show the founder any new screen first. No new palettes, libraries or product expansion before launch.
 - Never write security weak points, protection limits, personal addresses or secrets in this public repository.
-- Migrations: never renumber merged ones; numbers and `when` values rise after the last one in `ui-rework` or `main`; test an upgrade from the previous head.
+- Migrations: never renumber merged ones; numbers and `when` values rise after the last one in `main` (0425 on 26 December); test an upgrade from the previous head.
 - Phone screens behave like an app: 44 px targets, drawers, Back closes the top layer. Files open inside Harvest and are saved offline there, never handed out as a download.
 - After the beta, already decided: Storage with connected drives, the task board, quizzes, ads, everything with AI, the visual automation builder, the website builder and own web addresses.

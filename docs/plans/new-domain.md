@@ -56,7 +56,7 @@ Each step starts only when the one before it is verified. **Yes** means the foun
 
 Steps 1 to 5 do not depend on the app. Step 8 needs steps 3, 6 and 10. Step 7 waits until the website is built (draft prepared in the website repository). Step 9 needs steps 3, 4 and 6. Step 11 needs steps 6 to 10 and the readiness list.
 
-Step 8 also changes `CF07_STAGING_ORIGIN`, `CF07_STAGING_MARKETING_ORIGIN`, `CF07_STAGING_LEGACY_ORIGINS` (the old staging address joins it) and the upload address allowed by the staging bucket. Without the last one uploads fail there.
+Step 8 also changes `CF07_STAGING_ORIGIN`, `CF07_STAGING_MARKETING_ORIGIN`, `CF07_STAGING_LEGACY_ORIGINS` (the old staging address joins it). Uploads go through the app itself: the staging bucket has no upload address to change (checked 26 December).
 
 Step 11: links, Copy link, QR codes and the canonical address use the website address as soon as it is set. Nobody may publish a page in production before the route works. If the app has to open earlier, leave `CF08_PRODUCTION_MARKETING_ORIGIN` empty until the route is verified.
 

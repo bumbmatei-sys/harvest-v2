@@ -78,7 +78,7 @@ Already solved, only waiting to join: the Bible page colours (final walk MUST) a
 - [#1051] merge tags in picture addresses get encoded: render.ts:81-92; warning at 102 KB: inbox-check.ts; "of/on" into messages: parts/giving.ts:22, 25
 
 ## 4b. Publish: articles, website, products, store
-- Gallery pictures 120 a minute per address (church wifi): server/public-read-limit.ts:31
+- Gallery pictures: check the limit for many people on one church wifi: server/public-read-limit.ts:31
 - Events block editor: a chosen date after the 50 soonest reads "no longer listed": bio_listed_events (drizzle/0371), new migration
 - Draft product accepts an unfinished file through the API (publishing does refuse it): server/free-catalog.ts:275
 - Shown name per product file: product-page/file-card.tsx:10, server/catalog-landing.ts:224 (after #1059)
@@ -108,7 +108,7 @@ Already solved, only waiting to join: the Bible page colours (final walk MUST) a
 - [#1054] shared document: Share as a button: docs/shared-doc-actions.tsx:12-26
 
 ## 6. Events and services
-- Event covers 120 a minute per address (church wifi): server/public-read-limit.ts:33
+- Event covers: check the limit for many people on one church wifi: server/public-read-limit.ts:33
 - Shift reminder stays in notices after a decline: server/notification-feed.ts:45
 - Invitation to a team of an archived project still accepted by the server: server/serving.ts:131
 - Reminder switch for volunteers who are not members: serving/my-serving.tsx + notification_mutes policy (new migration)

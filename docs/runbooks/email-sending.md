@@ -83,7 +83,7 @@ curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_I
   --data '{"name":"STAGING_REAL_EMAIL_ALLOWLIST","text":"<founder-email>","type":"secret_text"}'
 ```
 
-Check: request a code for the allowlisted address on https://staging.theharvestos.com/sign-in, confirm it arrives (not in spam) from `noreply@theharvestos.com`, and that the headers pass SPF, DKIM and DMARC. Watch the Worker logs for `email_delivery_failed` with `provider: "cloudflare"`.
+Check: request a code for the allowlisted address on https://staging.theharvest.io/sign-in, confirm it arrives (not in spam) from `noreply@theharvestos.com`, and that the headers pass SPF, DKIM and DMARC. Watch the Worker logs for `email_delivery_failed` with `provider: "cloudflare"`.
 
 **Turn off / roll back:** delete the secret. Staging then behaves exactly as before (synthetic mailbox only); no deploy needed.
 
