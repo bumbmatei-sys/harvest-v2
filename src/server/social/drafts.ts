@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
 import { files, socialDrafts, socialPosts } from "../../db/schema";
+import { mayReadAll } from "../files/read-right";
 import type { ImageMime, StorageAdapter } from "../storage/adapter";
 import { composerInput, partMedia, type ComposerInput } from "../../lib/social/composer";
 import { inspectComposer } from "./compose-validation";
@@ -91,6 +92,12 @@ function draftFileIds(document: ComposerInput) {
   const variants = Object.values(document.variants ?? {}).flatMap((variant) => variant?.mode === "custom" ? [...(variant.media ?? []), ...posts(variant.thread)] : []);
   return [...new Set([...document.media, ...posts(document.thread), ...variants].map((item) => item.fileId))];
 }
+/** A file this person may not open cannot be added to a post by naming its id: the post would show it to them. What is already in it stays. */
+async function requireReadableFiles(tx: Transaction, tenant: string, access: string, user: string, next: ComposerInput, prior?: ComposerInput) {
+  const ids = (document?: ComposerInput) => JSON.stringify(document ?? {}).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [];
+  const held = new Set(ids(prior));
+  if (!await mayReadAll(tx, tenant, access, user, [...new Set(ids(next))].filter((id) => !held.has(id)))) throw unavailable();
+}
 /**
  * The files of a draft, so the composer can show a reopened draft's pictures: name, type and a private address that lasts five minutes. The rights are
  * those of opening the draft, and only the files that draft names are signed. A file that is gone is left out.
@@ -109,8 +116,9 @@ export async function readDraftFiles(db: Database, storage: () => Pick<StorageAd
     url: await signer.presignDownload(key, file.name, { expiresIn: 300, ...(pictures.includes(file.mime) ? { inlineImage: file.mime as ImageMime } : {}) }) }))) };
 }
 export function saveDraft(db: Database, user: string, workspace: string, raw: unknown, deps = defaultSocialDeps()) {
-  return withPublish(db, user, workspace, deps, async (tx, tenant) => {
+  return withPublish(db, user, workspace, deps, async (tx, tenant, access) => {
     const document = composerInput.parse(raw);
+    await requireReadableFiles(tx, tenant, access, user, document);
     const { previews } = await inspectComposer(tx, tenant, document);
     requireDraftMedia(previews);
     const draft = await create(tx, tenant, user, document);
@@ -134,7 +142,7 @@ const actionInput = z.discriminatedUnion("action", [
 ]);
 
 export function changeDraft(db: Database, user: string, workspace: string, id: string, raw: unknown, deps = defaultSocialDeps()) {
-  return withPublish(db, user, workspace, deps, async (tx, tenant) => {
+  return withPublish(db, user, workspace, deps, async (tx, tenant, access) => {
     const input = actionInput.parse(raw);
     const { draft, children } = await get(tx, tenant, id, true);
     if (input.version !== draft.version) throw publishConflict();
@@ -149,6 +157,7 @@ export function changeDraft(db: Database, user: string, workspace: string, id: s
         connectionIds: kept.connectionIds.filter(connectionId =>
           !children.some(child => child.connectionId === connectionId && (child.status === "published" || child.status === "publishing" || child.status === "unknown"))),
       };
+      await requireReadableFiles(tx, tenant, access, user, document, draft.document);
       const { previews } = await inspectComposer(tx, tenant, document);
       requireDraftMedia(previews);
       const copy = await create(tx, tenant, user, document);
@@ -184,6 +193,7 @@ export function changeDraft(db: Database, user: string, workspace: string, id: s
       await tx.update(socialDrafts).set(version(draft)).where(draftKey(tenant, id));
     } else if (input.action === "save") {
       if (draft.status !== "draft") throw publishConflict("DRAFT_ALREADY_SUBMITTED");
+      await requireReadableFiles(tx, tenant, access, user, input.document, draft.document);
       const { previews } = await inspectComposer(tx, tenant, input.document);
       requireDraftMedia(previews);
       const [saved] = await tx.update(socialDrafts).set({ document: input.document, ...clearReview, ...version(draft) }).where(draftKey(tenant, id)).returning();

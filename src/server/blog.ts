@@ -14,6 +14,7 @@ import { givePageEnabled } from "./give-page-mode";
 import { linkInBioEnabled } from "./link-in-bio-mode";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
+import { mayReadAll } from "./files/read-right";
 
 export function requireBlogEnabled() { if (!blogEnabled()) throw new AccessError(404, message("Errors.thisViewIsNotAvailable")); }
 const uuid = z.uuid();
@@ -187,10 +188,14 @@ export async function saveBlogPost(db: Database, user: string, workspace: string
   const id = uuid.parse(postId), input = blogPostInput.parse(raw);
   let body: DocContent | undefined;
   try { body = input.body === undefined ? undefined : sanitizeBlogBody(input.body); } catch (error) { refusedBody(error); }
-  return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId) => {
+  return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId, _role, access) => {
     const [current] = await tx.select().from(blogPosts).where(and(eq(blogPosts.tenantId, tenantId), eq(blogPosts.id, id))).for("update");
     if (!current) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
     if (input.version !== undefined && current.version !== input.version) throw stale();
+    // A picture the article does not hold yet must be one this person may open: the article would show it to them, and publishing to everyone.
+    const held = new Set([current.coverFileId, current.shareFileId, ...current.imageIds]);
+    const added = [input.coverFileId, input.shareFileId, ...(body ? blogImageIds(body) : [])].filter((fileId): fileId is string => !!fileId && !held.has(fileId));
+    if (!await mayReadAll(tx, tenantId, access, user, added)) throw new AccessError(400, message("Errors.blogPictureUnavailable"), { reason: "picture" });
     let slug = current.slug;
     if (input.slug !== undefined) {
       const wanted = input.slug.trim().toLowerCase();
