@@ -123,9 +123,9 @@ test("a person with only a name, and a note on them, pressed again after a lost 
   await page.getByRole("button", { name: "Add person" }).first().click();
   const form = page.getByRole("dialog", { name: "New person" });
   await form.getByLabel("Full name").fill("Nora Synthetic");
-  await form.getByRole("button", { name: "Save contact" }).click();
+  await form.getByRole("button", { name: "Save person" }).click();
   await expect(form).toContainText(saidLost);
-  await form.getByRole("button", { name: "Save contact" }).click();
+  await form.getByRole("button", { name: "Save person" }).click();
   await expect(page).toHaveURL(/\/crm\/people\/[0-9a-f-]{36}$/);
   const people = await get<{ items?: { name: string }[]; contacts?: { name: string }[] } | { name: string }[]>("/contacts");
   expect((Array.isArray(people) ? people : people.items ?? people.contacts ?? []).filter((one) => one.name === "Nora Synthetic")).toHaveLength(1);
