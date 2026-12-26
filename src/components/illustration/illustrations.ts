@@ -50,6 +50,11 @@ import { AdMessages } from "./art/ad-messages";
 import { AdConversions } from "./art/ad-conversions";
 import { AdAppPromotion } from "./art/ad-app-promotion";
 import { AdObjective } from "./art/ad-objective";
+import { MinistryClosing } from "./art/ministry-closing";
+import { MinistryLock } from "./art/ministry-lock";
+import { MinistryOpen } from "./art/ministry-open";
+import { MinistryWaiting } from "./art/ministry-waiting";
+import { MinistryYours } from "./art/ministry-yours";
 
 /**
  * The illustration registry (founder exception, 11 Dec 2026: the one set of pictures drawn in code). Each name maps to one small SVG component in ./art,
@@ -107,6 +112,11 @@ export const illustrations = {
   adConversions: AdConversions,
   adAppPromotion: AdAppPromotion,
   adObjective: AdObjective,
+  ministryClosing: MinistryClosing,
+  ministryLock: MinistryLock,
+  ministryOpen: MinistryOpen,
+  ministryWaiting: MinistryWaiting,
+  ministryYours: MinistryYours,
 } as const satisfies Record<string, ComponentType<{ id: string }>>;
 
 export type IllustrationName = keyof typeof illustrations;
@@ -121,6 +131,7 @@ export const illustrationGroups = {
   forms: ["coverSignUp", "coverPrayerRequest", "coverVolunteer"],
   newsletter: ["coverAnnouncement", "coverWeeklyUpdate", "coverEventInvite"],
   ads: ["adAwareness", "adTraffic", "adEngagement", "adVideoViews", "adLeadGeneration", "adMessages", "adConversions", "adAppPromotion", "adObjective"],
+  closing: ["ministryClosing", "ministryLock", "ministryOpen", "ministryWaiting", "ministryYours"],
 } as const satisfies Record<string, readonly IllustrationName[]>;
 export type IllustrationGroup = keyof typeof illustrationGroups;
 export const illustrationGroupEntries = Object.entries(illustrationGroups) as [IllustrationGroup, readonly IllustrationName[]][];

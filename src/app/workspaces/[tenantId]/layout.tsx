@@ -20,6 +20,9 @@ import { PeopleFeaturesProvider } from "@/components/crm/people-features";
 import { MinistryTimeZoneProvider } from "@/components/crm/ministry-time-zone";
 import { timeZoneOrDefault } from "@/lib/time-zone";
 import { RememberMinistry } from "@/components/remember-ministry";
+import { closingScreen } from "@/server/ministry-closing";
+import { ClosedScreen } from "@/components/ministry-closing/closed-screen";
+import { WelcomeBack } from "@/components/ministry-closing/welcome-back";
 export default async function WorkspaceLayout({ children, params }: { children: React.ReactNode; params: Promise<{ tenantId: string }> }) {
   const session = await pageSession(), { tenantId } = await params;
   const cookieStore = await cookies();
@@ -30,6 +33,9 @@ export default async function WorkspaceLayout({ children, params }: { children: 
   const [workspaces, plain, workspace] = await Promise.all([listWorkspaces(getDb(), session.user.id), shellSettings(getDb(), session.user.id),
     valid ? getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null]);
   if (!valid) return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={plain}>{children}</AppShell>;
+  // A closing ministry opens none of its screens: every address shows what it is, and lets the owner keep it.
+  const closed = workspace ? null : await closingScreen(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
+  if (closed) return <ClosedScreen ministry={closed} hasOtherMinistry={workspaces.length > 0} />;
   if (!workspace) return <AppShell defaultOpen={defaultOpen} workspaces={workspaces} email={session.user.email} name={session.user.name} settings={plain}>{children}</AppShell>;
   // Phone-only reads start together, each failing to its default rather than the page: the dock's Home favorites (null: the ministry type's defaults) and the header mark's
   // logo (the profile image Settings → Branding manages, read as this member; none leaves the pixel wheat). The Inbox dot is a client fetch after hydration.
@@ -39,5 +45,5 @@ export default async function WorkspaceLayout({ children, params }: { children: 
     messageCommunities(getDb(), session.user.id, tenantId).catch(() => []),
   ]) : [null, null, []];
   const settings = can(workspace.role, "social:connect") ? await shellSettings(getDb(), session.user.id, { socialStaff: true }) : plain;
-  return <MinistryTimeZoneProvider timeZone={timeZoneOrDefault(workspace.timeZone)} clockLocale={await clockLocale(session.user.id).catch(() => "en-US")}><PeopleFeaturesProvider organizations={workspace.peopleOrganizations} pipelines={workspace.peoplePipelines}><AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={[...enabledNavFeatures(), ...ministryNavFeatures(workspace)]} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} messageCommunities={messageTo} ministryLogo={ministryLogoUrl} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}</AppShell></PeopleFeaturesProvider></MinistryTimeZoneProvider>;
+  return <MinistryTimeZoneProvider timeZone={timeZoneOrDefault(workspace.timeZone)} clockLocale={await clockLocale(session.user.id).catch(() => "en-US")}><PeopleFeaturesProvider organizations={workspace.peopleOrganizations} pipelines={workspace.peoplePipelines}><AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={[...enabledNavFeatures(), ...ministryNavFeatures(workspace)]} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} messageCommunities={messageTo} ministryLogo={ministryLogoUrl} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}{workspace.role === "owner" && <WelcomeBack tenantId={workspace.tenantId} name={workspace.name} />}</AppShell></PeopleFeaturesProvider></MinistryTimeZoneProvider>;
 }
