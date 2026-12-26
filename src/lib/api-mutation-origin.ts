@@ -7,6 +7,8 @@ const delegatedPostPaths = [
   /^\/api\/auth\//,
   /^\/api\/integrations\/(?:social\/|ads\/)?webhook\/[^/]+\/?$/,
   /^\/api\/(?:payments\/stripe\/connect-webhook|newsletter\/(?:callback|unsubscribe)|communities\/(?:unsubscribe|email-feedback)|qa\/sign-in)\/?$/,
+  // The virus scanner's answer: no browser and no session, an HMAC over the exact body.
+  /^\/api\/files\/scan-answer\/?$/,
 ];
 const mutationMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 

@@ -103,14 +103,15 @@
    The h1 stays for screen readers (visually hidden) on every page. Section list pages ("list") keep the count line (`data-phone-count`) and the
    page's round actions (More, add), ordered by the phone list header block below. On both, the
    descriptive subtitle after the h1 and a non-interactive eyebrow before it are hidden, except an element marked `data-phone-keep` (a consent or
-   privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced. */
+   privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced.
+   The newsletter editor's canvas is left alone: the headings in it are the email's own words. */
 @media (max-width: 1023.98px) {
-  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep]) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep], [data-email-canvas] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-email-canvas] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   /* The count line, under the filter pills: 14px, the prototype's count-line colour. */
   [data-phone-shell="list"] [data-shell-content] [data-phone-count] { margin-top: 0; font-size: 0.875rem; line-height: 1.25rem; }
-  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *),
-  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *) { display: none; }
+  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *, [data-email-canvas] *),
+  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *, [data-email-canvas] *) { display: none; }
 }
 /* Phone list header (founder rule, 5 Dec 2026; `PhoneListHead` in src/components/phone-nav/phone-list-head.tsx), section list pages below lg only:
    the search with the round add and More buttons on its right, then the filter pills (with the round filter button at their end), then the
@@ -434,13 +435,16 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-phone-tab]:active, [data-phone-section-segment]:active, [data-phone-create]:active:active { transform: none; }
 }
 
+/* A toast keeps working over an open sheet or dialog, which switches pointer events off on the page behind it. */
+[data-sonner-toaster] { pointer-events: auto; }
+
 /* While the shell's skeleton stands in for a page change (src/components/route-skeleton.tsx), the old page's content is not drawn (kept mounted, not removed). */
 [data-shell-content][data-pending] > :not([data-route-skeleton]) { display: none; }
 
 /* Unified phone: every menu is the shared bottom sheet (ui/dropdown-menu.tsx, `data-sheet-menu`), drawn like PhoneSheet (founder, 19 Dec 2026): pinned to the bottom edge
    whatever Radix computed, 49px rows with a hairline between them, the check or dot at the end. The account menu keeps its own two-line rows under the sheet header. */
 @media (max-width: 1023.98px) {
-  [data-radix-popper-content-wrapper]:has(> [data-sheet-menu]) { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; min-width: 0 !important; width: 100% !important; z-index: 50 !important; }
+  [data-radix-popper-content-wrapper]:has(> [data-sheet-menu]) { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; will-change: auto !important; min-width: 0 !important; width: 100% !important; z-index: 50 !important; }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) { min-height: 49px; height: auto; gap: 13px; border-radius: 0; padding: 0; font-size: 15px; font-weight: 400; border-bottom: 1px solid var(--hv-line); background: transparent; }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):focus { background: var(--hv-menu-chosen); }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitemradio"], [role="menuitemcheckbox"]) > span:first-child { position: static; order: 2; margin-left: auto; width: 21px; height: 21px; }

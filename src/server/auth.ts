@@ -8,6 +8,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { emailOTP } from "better-auth/plugins";
 import { legalPagesEnabled } from "../lib/legal-mode";
+import { likeSending, linkMaySignUp, maySignUp } from "./signup-gate";
 import { agreeToLegal } from "./legal";
 import { z } from "zod";
 import { sql, eq } from "drizzle-orm";
@@ -21,6 +22,7 @@ import { authOtpHash, authOtpKey, otpPolicy, signInLimits, type SignInLimits } f
 import { chargeRateLimit } from "./request-rate-limit";
 
 export { otpPolicy, signInLimits };
+const mailKey = "sign-in-mail:", dayMs = 86_400_000;
 export function makeAuth(db: Database, config: {
   secret: string; baseURL: string; ipAddressHeaders?: string[]; trustedProxies?: string[];
   /** Left out, read from the settings (`signInLimits`). */ limits?: SignInLimits;
@@ -34,6 +36,16 @@ export function makeAuth(db: Database, config: {
   }
   const otpKey = authOtpKey(config.secret), limits = config.limits ?? signInLimits();
   const otpBehavior = authOtpHooks(db);
+  /** One row for each code mail that really went out, kept a day: the daily total is counted from these, not from requests. */
+  const countMail = async () => {
+    if (limits.mailsPerDay === null) return;
+    const now = Date.now();
+    await db.execute(sql`delete from rate_limits where key like ${`${mailKey}%`} and last_request <= ${now - dayMs}`);
+    await db.execute(sql`insert into rate_limits (id, key, count, last_request) values (${randomUUID()}, ${mailKey + randomUUID()}, 1, ${now})`);
+    const { rows: [day] } = await db.execute<{ total: number }>(sql`select count(*)::int as total from rate_limits where key like ${`${mailKey}%`}`);
+    // Said once, as the day reaches half of its total: the same kind of line the background jobs raise.
+    if (day.total === Math.ceil(limits.mailsPerDay / 2)) console.error(JSON.stringify({ event: "sign_in_mail_alert", reason: "half_of_daily_total" }));
+  };
   const auth = betterAuth({
     appName: "Harvest", secret: config.secret, baseURL: config.baseURL, trustedOrigins: config.trustedOrigins,
     database: drizzleAdapter(db, { provider: "pg", schema: authSchema, transaction: true }),
@@ -67,15 +79,14 @@ export function makeAuth(db: Database, config: {
       if (!parsed.success) throw new APIError("BAD_REQUEST", { message: message("Errors.enterAValidEmailAddress") });
       const email = parsed.data.toLowerCase();
       const reservation = randomUUID();
-      // The day's total, for everyone: at the limit no code is sent until the oldest counted one is a day old. Signed-in people are not touched.
-      let sentToday = 0;
+      // The day's total, for everyone: at the limit no code is sent until the oldest counted mail is a day old. Signed-in people are not touched.
       if (limits.mailsPerDay !== null) {
-        const { rows: [day] } = await db.execute<{ total: number; free_at: Date | string | null }>(sql`
-          with sent as (select t from otp_cooldowns c, unnest(c.issued_at) t where t > now() - interval '24 hours')
+        const since = Date.now() - dayMs;
+        const { rows: [day] } = await db.execute<{ total: number; oldest: string | number | null }>(sql`
+          with sent as (select last_request as at from rate_limits where key like ${`${mailKey}%`} and last_request > ${since})
           select (select count(*)::int from sent) as total,
-            (select t + interval '24 hours' from sent order by t offset greatest((select count(*) from sent) - ${limits.mailsPerDay}, 0) limit 1) as free_at`);
-        sentToday = day.total;
-        if (day.total >= limits.mailsPerDay) throw new APIError("TOO_MANY_REQUESTS", { message: message("Errors.somethingWentWrongPleaseTryAgain"), code: "MAIL_TOTAL", retryAt: new Date(day.free_at ?? Date.now()).toISOString() });
+            (select at from sent order by at offset greatest((select count(*) from sent) - ${limits.mailsPerDay}, 0) limit 1) as oldest`);
+        if (day.total >= limits.mailsPerDay) throw new APIError("TOO_MANY_REQUESTS", { message: message("Errors.somethingWentWrongPleaseTryAgain"), code: "MAIL_TOTAL", retryAt: new Date(Number(day.oldest ?? Date.now()) + dayMs).toISOString() });
       }
       // The row conflict serializes cooldown and rolling issuance checks across instances.
       const result = await db.execute(sql`
@@ -101,8 +112,6 @@ export function makeAuth(db: Database, config: {
         throw new APIError("TOO_MANY_REQUESTS", { message: message("Errors.pleaseWaitBeforeRequestingAnotherCode60Seconds"), code: "EMAIL_LIMIT", retryAfter: next?.wait ?? otpPolicy.cooldownSeconds });
       }
       otpBehavior.reserve(email, new Date(result.rows[0].sent_at as Date), reservation);
-      // Said once, as the day reaches half of its total: the same kind of line the background jobs raise.
-      if (limits.mailsPerDay !== null && sentToday + 1 === Math.ceil(limits.mailsPerDay / 2)) console.error(JSON.stringify({ event: "sign_in_mail_alert", reason: "half_of_daily_total" }));
       ctx.context.runInBackgroundOrAwait = async (promise) => {
         try { await promise; }
         catch (error) {
@@ -134,17 +143,23 @@ export function makeAuth(db: Database, config: {
       async sendVerificationOTP({ email, otp, type }) {
         if (type !== "sign-in") throw new APIError("BAD_REQUEST", { message: message("Errors.onlySignInCodesAreSupported") });
         await otpBehavior.deliver({ email, type }, async () => {
+          // Sign-up by invitation: an address without an account or invitation gets no mail, and the same answer as any other.
+          if (!(await maySignUp(db, email.toLowerCase())) && !(await linkMaySignUp(db, getCurrentAuthEndpointContext().headers))) return likeSending();
           const [user] = await db.select({ locale: users.locale }).from(users).where(eq(users.email, email)).limit(1);
           const context = getCurrentAuthEndpointContext();
           const locale = resolveLocale(user?.locale, context.getCookie?.("locale"), context.headers?.get("accept-language"));
           if (config.stagingRealSignInMail) await sendSignInCode(email, otp, locale, config.mail, config.stagingRealSignInMail);
           else if (config.mail) await sendSignInCode(email, otp, locale, config.mail);
           else await sendSignInCode(email, otp, locale);
+          await countMail();
         });
       },
     })],
     // A new account agreed to the texts the sign-in page links to ("By continuing…"), while those pages are on.
-    databaseHooks: { user: { create: { after: async (user) => {
+    databaseHooks: { user: { create: { before: async (user) => {
+      // The account itself is refused too, whatever route or guessed code led here.
+      if (!(await maySignUp(db, user.email.toLowerCase())) && !(await linkMaySignUp(db, getCurrentAuthEndpointContext().headers))) throw new APIError("FORBIDDEN", { message: message("Errors.harvestIsByInvitationForNow") });
+    }, after: async (user) => {
       if (legalPagesEnabled()) await agreeToLegal(db, user.id);
     } } }, session: { create: { after: async (session) => {
       await withUser(db, session.userId, (tx) => tx.insert(auditLogs).values({ actorId: session.userId, action: "auth.sign_in", targetId: session.id, metadata: otpBehavior.auditMetadata() }));

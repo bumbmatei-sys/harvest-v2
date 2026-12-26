@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useFailure } from "@/hooks/use-failure";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PenLine } from "lucide-react";
 import { dockAction, subscribeDockAction } from "./dock-action";
 import { publishPins } from "@/components/phone-nav/pin-store";
@@ -14,6 +15,9 @@ import { GlassRim } from "@/components/ui/glass-rim";
 import { PhoneCreateMenu } from "./create-menu";
 import { PhoneAppDock, dockPlusClass } from "./app-dock";
 
+/** A page change asks for the Inbox dot at most this often. */
+const unreadEveryMs = 60_000;
+
 /**
  * The ministry's phone dock: Home, Inbox, People and the app grid. The pages in each group come from the compact navigation model (`resolveCompactPhone`, the one page
  * map) over the viewer's already filtered phone navigation, so the grid only opens what this person can open. The grid's Edit mode saves the Home favorites in the
@@ -25,26 +29,45 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
   /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[];
 }) {
   const t = useTranslations("ComponentsAppShell");
-  // The Inbox dot: asked after hydration (and again on each page change), so a slow chat read never delays the page; a refused or failed read shows no dot.
+  // The Inbox dot, asked after hydration so a slow chat read never delays the page; a refused or failed read shows no dot.
   const [inboxUnread, setInboxUnread] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch(`/api/workspaces/${tenantId}/home/unread`, { cache: "no-store", signal: controller.signal }).then((response) => (response.ok ? response.json() : null))
-      .then((body: { unread: boolean } | null) => setInboxUnread(body?.unread === true)).catch(() => undefined);
-    return () => controller.abort();
-  }, [tenantId, pathname]);
   const action = useSyncExternalStore(subscribeDockAction, dockAction, () => null);
   const model = useMemo(() => resolveCompactPhone({ mode: "ministry", nav }), [nav]);
   const fixed = useMemo(() => appsFromGroups(model.fixed, ministryAppIds).map((app) => (app.id === "inbox" && inboxUnread ? { ...app, unread: true } : app)), [model.fixed, inboxUnread]);
   const apps = useMemo(() => appsFromGroups(model.tools, ministryAppIds), [model.tools]);
   const [saved, setSaved] = useState<readonly string[] | null>(favorites);
+  // What the server holds: a save that fails puts this order back.
+  const stored = useRef<readonly string[] | null>(favorites), failure = useFailure();
   const openable = useMemo(() => [...fixed, ...apps].map((app) => app.id), [fixed, apps]);
   const pinned = useMemo(() => ((saved ?? defaultFavorites(audience)) as readonly string[]).filter((id) => openable.includes(id)), [saved, audience, openable]);
+  // Asked at opening, on coming back to the app and after leaving the inbox; otherwise a page change asks at most once a minute.
+  const inboxOpen = fixed.some((app) => app.id === "inbox" && app.active);
+  const asked = useRef({ tenantId: "", at: 0, inbox: false });
+  const askUnread = useCallback(() => {
+    asked.current = { ...asked.current, tenantId, at: Date.now() };
+    void fetch(`/api/workspaces/${tenantId}/home/unread`, { cache: "no-store" }).then((response) => (response.ok ? response.json() : null))
+      .then((body: { unread: boolean } | null) => { if (asked.current.tenantId === tenantId) setInboxUnread(body?.unread === true); }).catch(() => undefined);
+  }, [tenantId]);
+  useEffect(() => {
+    const last = asked.current, leftInbox = last.inbox && !inboxOpen;
+    asked.current = { ...last, inbox: inboxOpen };
+    if (last.tenantId !== tenantId || leftInbox || Date.now() - last.at >= unreadEveryMs) askUnread();
+  }, [tenantId, pathname, inboxOpen, askUnread]);
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible") askUnread(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [askUnread]);
   const tool = apps.find((app) => app.active) ?? fixed.find((app) => app.id === "people" && app.active) ?? null;
   useEffect(() => { if (tool) writeLastTool(user, "ministry", tool.id); }, [user, tool]);
   const change = (ids: string[]) => {
     setSaved(ids);
-    void fetch(`/api/workspaces/${tenantId}/home-layout/favorites`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids as MinistryAppId[] }) }).catch(() => undefined);
+    void fetch(`/api/workspaces/${tenantId}/home-layout/favorites`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids as MinistryAppId[] }) })
+      .then((response) => response.ok, () => false).then((ok) => {
+        if (ok) { stored.current = ids; return; }
+        setSaved(stored.current);
+        failure("pins", () => change(ids));
+      });
   };
   // The tools' ••• sheets offer the same pin as the app grid's Edit mode.
   useEffect(() => {

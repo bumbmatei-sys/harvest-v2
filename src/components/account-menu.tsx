@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useClosingMinistries } from "@/components/ministry-closing/closing-ministries";
 import { MinistrySearchDialog } from "@/components/ministry-switcher";
 import { MinistryMark } from "@/components/phone-nav/phone-header";
 import { usePlanUsage } from "@/components/plan/use-plan-usage";
@@ -61,6 +62,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
   const settings = useSettings();
   const [open, setOpen] = useState(false), [searchOpen, setSearchOpen] = useState(false), [shadeTop, setShadeTop] = useState(56);
   const triggerRef = useRef<HTMLButtonElement>(null), pending = useRef(false);
+  const closing = useClosingMinistries();
   const current = ministries.find((item) => item.tenantId === selected);
   const owner = current?.role === "owner", inMinistry = current !== undefined;
   const searchable = shouldShowMinistrySearch(ministries.length), listed = searchable ? (current ? [current] : []) : ministries;
@@ -101,7 +103,13 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
             </DropdownMenuItem>;
           })}
           {searchable && <DropdownMenuItem className={row} onSelect={() => { pending.current = true; setSearchOpen(true); }}><ChevronsUpDown aria-hidden="true" className={iconSize} />{t("switchMinistry")}</DropdownMenuItem>}
-          {ministries.length === 0 && <DropdownMenuItem disabled className={row}>{t("noMinistries")}</DropdownMenuItem>}
+          {closing.map((item) => <DropdownMenuItem key={item.tenantId} asChild className={row}>
+            <Link href={item.href} onClick={leave} data-closing-row="">
+              <MinistryMark />
+              <span className="min-w-0 flex-1"><b data-workspace-name className="block truncate font-semibold tracking-tight">{item.name}</b><small className="mt-[3px] block truncate text-xs text-muted-foreground">{item.detail}</small></span>
+            </Link>
+          </DropdownMenuItem>)}
+          {ministries.length === 0 && closing.length === 0 && <DropdownMenuItem disabled className={row}>{t("noMinistries")}</DropdownMenuItem>}
           <DropdownMenuItem asChild className={cn(row, !inMinistry && ministries.length > 0 && chosen)}>
             <Link href={personalHomePath} onClick={leave}>
               <span aria-hidden="true" className={cn(tile, !inMinistry && ministries.length > 0 && "bg-popover text-foreground")}><UserRound className={iconSize} /></span>

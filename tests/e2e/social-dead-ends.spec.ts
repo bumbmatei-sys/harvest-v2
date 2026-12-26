@@ -26,20 +26,20 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: /^Facebook Connected/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("link", { name: "New rule" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "New automatic message" }).first()).toBeVisible();
 
   // A rule on a Harvest post with no post yet.
-  await page.getByRole("link", { name: "New rule" }).first().click();
-  await page.getByLabel("Rule name").fill("Prayer night guide");
+  await page.getByRole("link", { name: "New automatic message" }).first().click();
+  await page.getByLabel("Message name").fill("Prayer night guide");
   await page.getByLabel("Keywords", { exact: true }).fill("guide");
   await page.getByLabel("Keywords", { exact: true }).press("Enter");
   await page.getByText("A Harvest post", { exact: true }).click();
   await expect(page.getByTestId("no-posts")).toBeVisible();
   await page.getByRole("button", { name: "New post" }).click();
-  await expect(page.getByTestId("composer-back")).toContainText("Writing for your Auto-DM rule.");
+  await expect(page.getByTestId("composer-back")).toContainText("Writing for your automatic message.");
   // Going back without writing keeps the rule.
-  await page.getByRole("button", { name: "Back to the rule" }).click();
-  await expect(page.getByLabel("Rule name")).toHaveValue("Prayer night guide");
+  await page.getByRole("button", { name: "Back to the message" }).click();
+  await expect(page.getByLabel("Message name")).toHaveValue("Prayer night guide");
   await expect(page.getByRole("button", { name: "Remove guide" })).toBeVisible();
 
   // Writing it: the account is already picked; the picker makes a schedule; after scheduling the rule has the post.
@@ -54,7 +54,7 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   await expect(page.getByTestId("phone-schedule-menu")).toHaveText("Weekly");
   await page.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/auto-dm/new\\?post=`));
-  await expect(page.getByLabel("Rule name")).toHaveValue("Prayer night guide");
+  await expect(page.getByLabel("Message name")).toHaveValue("Prayer night guide");
   await expect(page.getByTestId("step-trigger").getByRole("combobox", { name: "A Harvest post" })).toHaveValue(/[0-9a-f-]{36}/);
 
   // Boost with nothing to boost: write a post, and the ad is still there on the way back.
@@ -123,18 +123,18 @@ test("set-aside work stays safe: a colleague's newer rule is not overwritten, no
 
   // Set aside for a new post; meanwhile a colleague saves a newer reply.
   await page.getByText("Any post", { exact: false }).first().click();
-  await page.getByLabel("Rule name").fill("My guide");
+  await page.getByLabel("Message name").fill("My guide");
   await page.getByText("A Harvest post", { exact: true }).click();
   await page.getByRole("button", { name: "New post" }).click();
   await page.getByLabel("Post text").fill("Half a thought about Friday");
   const edited = await page.request.patch(`${api}/auto-dm/${created.id}`, { headers: { origin }, data: { action: "edit", version: created.version, rule: { ...rule, response: { ...rule.response, text: "Colleague text" } } } });
   expect(edited.status(), await edited.text()).toBe(200);
   // Going back keeps the half-written post as a draft.
-  await page.getByRole("button", { name: "Back to the rule" }).click();
+  await page.getByRole("button", { name: "Back to the message" }).click();
   await expect(page).toHaveURL(new RegExp(`/auto-dm/${created.id}`));
   const drafts = (await (await page.request.get(`${api}/drafts?limit=10`)).json()).drafts as { summary: string }[];
   expect(drafts.map((draft) => draft.summary)).toContain("Half a thought about Friday");
-  await expect(page.getByLabel("Rule name")).toHaveValue("My guide");
+  await expect(page.getByLabel("Message name")).toHaveValue("My guide");
   // Saving the older work is refused with the normal conflict message; the colleague's reply stands.
   await page.getByText("Any post", { exact: false }).first().click();
   await page.getByTestId("save-rule").click();
@@ -146,6 +146,6 @@ test("set-aside work stays safe: a colleague's newer rule is not overwritten, no
   // A re-read that fails after Settings leaves the editor and its words alone.
   await page.route("**/social/auto-dm", (route) => route.fulfill({ status: 500, json: {} }));
   await page.evaluate(() => window.dispatchEvent(new Event("harvest-social-accounts")));
-  await expect(page.getByLabel("Rule name")).toHaveValue("My guide");
+  await expect(page.getByLabel("Message name")).toHaveValue("My guide");
   await expect(page.getByTestId("rule-editor")).toBeVisible();
 });

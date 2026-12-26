@@ -28,12 +28,14 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_TOTALS_REPORT` | unset | off unless `enabled` | off | off (`disabled`; `CF08_PRODUCTION_TOTALS_REPORT`) | the first week totals page under `/platform` for Harvest staff (counts only) | **turn on only after the privacy review** |
 | `HARVEST_DOCS_PUBLIC` | unset | off unless `synthetic` | on | off | public read-only Docs links | Docs activation |
 | `HARVEST_EVENT_CHECKINS` | unset | off unless `1` | on | off | event check-in | Events activation |
+| `HARVEST_SIGNUP_BY_INVITATION` | unset | off unless `enabled` | off (on for the beta, by hand) | off (on for the beta, by hand) | a new address gets a sign-in code and an account only if it is on Harvest's list (`scripts/signup-list.ts`) or an invitation waits for it; existing accounts are unaffected | the founder |
 | `HARVEST_LEGAL_PAGES` | unset | off unless `enabled` | off | off (`LEGAL_PAGES_PUBLISHED = false`) | draft terms, privacy and community guidelines, their links, and the question to agree | finished texts and founder approval |
 | `HARVEST_NEWSLETTER_AUTOMATIONS` | unset | off unless `1` | on (screens only) | off | automation screens | newsletter activation |
 | `HARVEST_COMMUNITY_LIVE_COMMENTS` | unset | off unless `enabled` | on | off | live comments | Live activation |
 | `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM` | unset | off unless `enabled` | on | off | host control room | Live activation |
 | `HARVEST_COMMUNITY_LIVE_PRAYER` | unset | off unless `enabled` (development or test only) | off | off (refused by the code) | collecting prayer requests | HC-DEC3/4/5, pack §12 |
-| `HARVEST_PUBLIC_FILE_SCAN` | unset | off unless `enabled` | off | off unless `enabled` | says a real malware check releases public uploads; without it the public "Public PDFs" block is not offered and serves nothing | a wired malware scanner |
+| `HARVEST_FILE_SCAN` | unset | off unless `test` | off | off | with `test`, every upload is held ("being checked") until the **pretend** virus check releases or blocks it; refused on staging and production, whatever it says | a real scanner and the founder's go |
+| `HARVEST_PUBLIC_FILE_SCAN` | unset | off unless `enabled` | off | off unless `enabled` | says a real malware check releases public uploads; without it the public "Public PDFs" block is not offered and serves nothing. Needs `HARVEST_FILE_SCAN` on as well | a wired malware scanner |
 | `HARVEST_LINK_IN_BIO` | unset | on | on | off (the screens rule; no value opens it) | link in bio; `disabled` turns it off, which the earlier-editor CI job uses | link in bio activation |
 | `HARVEST_UNIFIED_NAV` | unset | on | on | off unless `enabled` | the newer phone menu; `disabled` restores the old one | founder approval of the phone rework |
 | `HARVEST_PHONE_MENU` | on | on | on | **on** | Harvest Mobile phone menu; `disabled` is the emergency off switch | approved 4 Dec |
@@ -83,6 +85,7 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `RETENTION_JOBS_ENABLED=1` (with `WORKER_DATABASE_URL`) | `npm run retention:jobs` (also removes restore records after 30 days) | HC-DEC4 activation and a schedule; **real data only when this runs daily** |
 | `RESTORE_JOURNAL_EXPORT_ENABLED=1` (with `WORKER_DATABASE_URL`, `RESTORE_JOURNAL_KEY`, `RESTORE_JOURNAL_S3_*` or `RESTORE_JOURNAL_DIR`) | `npm run restore-journal:export` | the founder's bucket, key and 5-minute schedule |
 | `HARVEST_RIGHTS_RETENTION_ENABLED=1` | rights-register purge | same |
+| `HARVEST_HELP_RETENTION_ENABLED=1` (with `WORKER_DATABASE_URL`) | `npm run retention:help`: fixed Help reports leave 12 months after the last message | a schedule; never in production until the collection gate |
 | `HARVEST_CHAT_PURGE_WORKER_ENABLED=1`, `HARVEST_DOCS_TRASH_PURGE_ENABLED=1`, `HARVEST_EVENT_COVER_CLEANUP_ENABLED=1` | queue jobs | worker schedule |
 | `HARVEST_BIO_GALLERY_CLEANUP_ENABLED=1`, `HARVEST_SOCIAL_UPLOAD_CLEANUP_ENABLED=1`, `HARVEST_COMMUNITY_LIVE_HEARTBEAT_PURGE=enabled` | their scripts, never in production | worker schedule |
 | `HARVEST_BLOG_PUBLISH_ENABLED=1`, `HARVEST_EXTERNAL_BLOG_WORKER=test` | development, test or preview | blog activation |
@@ -99,6 +102,7 @@ These are `false` in the code. No variable or dashboard setting can turn one on:
 | `WORKER_CRON_ENABLED`, `WORKER_QUEUE_ENABLED` | the Worker's scheduled and queued jobs |
 | `CONNECT_RETENTION_ENABLED`, `CONNECT_SYNTHETIC_PURGE_ENABLED`, `CHAT_RETENTION_ENABLED`, `COMMUNITY_APPLICATION_PURGE_ENABLED`, `COMMUNITY_NOTIFICATION_PURGE_ENABLED`, `NEWSLETTER_RETENTION_ENABLED`, `DOCS_TRASH_PURGE_ENABLED` | each scheduled clean-up |
 | `SOCIAL_PUBLISH_JOB_ENABLED`, `SOCIAL_INBOX_JOB_ENABLED`, `SOCIAL_ANALYTICS_JOB_ENABLED`, `SOCIAL_ANALYTICS_REFRESH_ENABLED`, `SOCIAL_AUTO_DM_SENDER_ENABLED`, `SOCIAL_HUMAN_REPLY_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK` | social accounts, posting, inbox, replies and automatic messages |
+| `FILE_SCAN_JOB_ENABLED` | the virus check's retries and seven-day limit |
 | `ADS_INTEGRATION_ENABLED`, `ADS_AUDIENCE_UPLOAD_ENABLED`, `ADS_CONVERSIONS_SEND_ENABLED`, `ADS_LEAD_FORM_PUBLISH_ENABLED`, `ADS_RESULTS_SYNC_ENABLED`, `ZERNIO_ADS_LIVE_NETWORK` | ads |
 | `INTEGRATION_ENABLED`, `OFFICE_INTEGRATION_ENABLED`, `OFFICE_MAIL_SEND_ENABLED`, `OFFICE_CALENDAR_WRITE_ENABLED`, `OFFICE_FILE_EXPORT_ENABLED`, `OFFICE_LIVE_NETWORK` | connected mail, calendar and files |
 | `COMMUNITY_EMAIL_LIVE_DELIVERY`, `COMMUNITY_EMAIL_FEEDBACK_ENABLED`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `CRM_NOTIFICATION_EMAIL_ENABLED`, `CRM_NOTIFICATION_PUSH_ENABLED` | sending to real people |

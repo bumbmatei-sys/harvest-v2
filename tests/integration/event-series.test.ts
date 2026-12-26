@@ -10,6 +10,8 @@ import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { sql } from "drizzle-orm";
 import { withUser } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
+import { closeMinistry, keepMinistry, restoreEventAfterClosing } from "../../src/server/ministry-closing";
+import { eventFeed } from "../../src/server/event-notices";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
 vi.mock("server-only", () => ({}));
@@ -300,4 +302,21 @@ describe("changing and cancelling", () => {
     expect((await dates(id)).length).toBeGreaterThan(3);
   });
 
+});
+
+describe("closing the ministry and putting one date back", () => {
+  it("tells guests about that date alone, so the other dates do not read as back", async () => {
+    const start = 1, id = await series("Sunday supper", march(start + 7), "weekly", march(start + 21), true);
+    const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    const [, second] = await dates(id);
+    await rsvpPublicEvent(db(), people.outsider, handle, page.slug!, { state: "going", all: true });
+    await fixture.admin.query("delete from event_notices");
+    const { name } = (await fixture.admin.query("select name from workspaces where tenant_id = $1", [people.tenant])).rows[0];
+    await closeMinistry(db(), people.owner, people.tenant, new Date(), { name });
+    await keepMinistry(db(), people.owner, people.tenant, new Date());
+    await restoreEventAfterClosing(db(), people.owner, people.tenant, second!.id);
+    const told = (await eventFeed(db(), people.outsider)).filter((item) => item.kind !== "event_ministry_closing");
+    expect(told).toContainEqual(expect.objectContaining({ kind: "event_cancelled", subject: "Sunday supper" }));
+    expect(told.filter((item) => item.kind === "event_restored")).toEqual([expect.objectContaining({ subject: `Sunday supper, Mar ${start + 14}`, href: `/account/events/${people.tenant}/${second!.id}` })]);
+  });
 });

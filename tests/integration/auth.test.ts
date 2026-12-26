@@ -309,6 +309,19 @@ describe("Better Auth email code against PostgreSQL; Resend is always mocked", (
       expect(mocks.send).toHaveBeenCalledTimes(4);
     } finally { alert.mockRestore(); }
   });
+  it("counts toward the day's total only the mails that really went out", async () => {
+    const small = makeAuth(fixture.db, { secret, baseURL, limits: { ...roomy, mailsPerDay: 1 } });
+    const ask = (email: string) => small.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+    vi.stubEnv("HARVEST_SIGNUP_BY_INVITATION", "enabled");
+    try {
+      // Not invited: the same answer, no mail, and nothing taken from the day's room.
+      for (const email of ["stranger1@example.test", "stranger2@example.test"]) await ask(email);
+      expect(mocks.send).not.toHaveBeenCalled();
+    } finally { vi.stubEnv("HARVEST_SIGNUP_BY_INVITATION", ""); }
+    await ask("welcome@example.test");
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    await expect(ask("later@example.test")).rejects.toMatchObject({ body: { code: "MAIL_TOTAL" } });
+  }, 30_000);
   it("persists HTTP rate limits across auth instances", async () => {
     const statuses: number[] = [];
     for (let i = 0; i <= signInLimits().sendPerMinute; i++) statuses.push((await request("/email-otp/send-verification-otp", { email: `rate${i}@example.test`, type: "sign-in" })).status);

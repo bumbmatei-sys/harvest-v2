@@ -246,7 +246,11 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
         body: JSON.stringify({ name: org.trim(), audience: type ? typeAudience[type] : null, timeZone: browserTimeZone() ?? "UTC", goal, setup: true, wish: kept.wish, wishInterval: kept.wish ? kept.interval ?? "year" : undefined }) }).catch(() => null);
       const created = response?.ok ? await response.json().catch(() => null) as { tenantId?: string } | null : null;
       const tenant = created?.tenantId ?? await ownMinistry();
-      if (!tenant) { setError(t("plan.createFailed")); sending.current = false; setBusy(false); return; }
+      if (!tenant) {
+        // A refusal (only Harvest's list may start one for now) is said as the server says it.
+        const refused = response?.status === 403 ? await response.json().catch(() => null) as { error?: string } | null : null;
+        setError(refused?.error ?? t("plan.createFailed")); sending.current = false; setBusy(false); return;
+      }
       let missed = false;
       // An address known to be taken is not asked for; where the answer is unknown (a busy minute) it is tried and reported.
       const taken = address?.handle === handle && address.open && !address.available;

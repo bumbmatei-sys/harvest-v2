@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { useInvitationOnly } from "./invitation-only";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { ChevronLeft, Mail } from "lucide-react";
 
@@ -104,7 +105,7 @@ function EmailStep({ email, onEmail, onSend, busy, ready, error, legal }: SignIn
 }
 
 function CodeStep({ email, code, onCode, onComplete, onResend, onChangeEmail, onRetry, resendAt, busy, invalid, error }: SignInStepsProps) {
-  const t = useTranslations("SignInSteps");
+  const t = useTranslations("SignInSteps"), invitationOnly = useInvitationOnly();
   const [now, setNow] = useState(() => Date.now());
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(timer); }, []);
@@ -113,7 +114,8 @@ function CodeStep({ email, code, onCode, onComplete, onResend, onChangeEmail, on
   const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
   return <form noValidate onSubmit={(event: FormEvent) => { event.preventDefault(); if (code.length === 6) onComplete(code); }}>
     <h1 tabIndex={-1}>{t("codeTitle")}</h1>
-    <p className="si-lead" id="sign-in-status" role="status">{t.rich("sentTo", { email, b: (chunks) => <b>{chunks}</b> })}</p>
+    {/* By invitation, one line: nothing was necessarily sent, so it does not say that it was. */}
+    <p className="si-lead" id="sign-in-status" role="status" data-invitation-only={invitationOnly ? "" : undefined}>{t.rich(invitationOnly ? "byInvitation" : "sentTo", { email, b: (chunks) => <b>{chunks}</b> })}</p>
     <InputOTP ref={field} id="code" inputMode="numeric" autoComplete="one-time-code" pattern={REGEXP_ONLY_DIGITS} maxLength={6} autoFocus disabled={busy} value={code}
       // Sent from the change, not from the field's "complete": that one stays silent when a whole code is pasted or filled over the six selected digits.
       onChange={(value: string) => { onCode(value); if (value.length === 6 && value !== code) onComplete(value); }}

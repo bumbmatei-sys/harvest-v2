@@ -11,6 +11,7 @@ export const DOCS_TRASH_PURGE_ENABLED = false;
 export const SOCIAL_PUBLISH_JOB_ENABLED = false;
 export const SOCIAL_INBOX_JOB_ENABLED = false;
 export const SOCIAL_ANALYTICS_JOB_ENABLED = false;
+export const FILE_SCAN_JOB_ENABLED = false;
 
 export const jobRegistry = {
   connect_retention: { cron: "7 2 * * *", role: "harvest_worker", enabled: CONNECT_RETENTION_ENABLED },
@@ -22,6 +23,7 @@ export const jobRegistry = {
   docs_trash_purge: { cron: "7 3 * * *", role: "harvest_worker", enabled: DOCS_TRASH_PURGE_ENABLED },
   social_publish: { cron: "*/5 * * * *", role: "harvest_worker", enabled: SOCIAL_PUBLISH_JOB_ENABLED },
   social_inbox: { cron: "*/5 * * * *", role: "harvest_worker", enabled: SOCIAL_INBOX_JOB_ENABLED },
+  file_scan: { cron: "*/5 * * * *", role: "harvest_worker", enabled: FILE_SCAN_JOB_ENABLED },
   social_analytics: { cron: "12 * * * *", role: "harvest_worker", enabled: SOCIAL_ANALYTICS_JOB_ENABLED },
 } as const;
 export type JobName = keyof typeof jobRegistry;

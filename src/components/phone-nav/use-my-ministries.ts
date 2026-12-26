@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { ClosingMinistry } from "@/components/ministry-closing/closing-ministries";
 import type { SwitcherMinistry } from "@/lib/ministry-switcher";
 
 /**
@@ -17,5 +18,13 @@ export function useMyMinistries(wanted: boolean) {
     });
     return () => { live = false; };
   }, [wanted, ministries, attempt]);
-  return { ministries, failed, retry: () => { setFailed(false); setAttempt((value) => value + 1); } };
+  // The closing ministries the person owns, listed under the open ones; a failed read lists none.
+  const [closing, setClosing] = useState<ClosingMinistry[]>([]);
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    fetch("/api/workspaces?closing=1", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)).catch(() => null).then((list: unknown) => { if (live && Array.isArray(list)) setClosing(list as ClosingMinistry[]); });
+    return () => { live = false; };
+  }, [wanted]);
+  return { ministries, closing, failed, retry: () => { setFailed(false); setAttempt((value) => value + 1); } };
 }
