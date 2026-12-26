@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useRecord } from "./record-context";
+import { ChangedMeanwhile } from "./changed-meanwhile";
 
 /**
  * Twenty-style inline cell: a labelled value that becomes an input in place.
@@ -31,13 +32,16 @@ export function InlineField({ field, label, icon, value, type = "text", multilin
   const [shown, setShown] = useState(value), [base, setBase] = useState(value);
   // Enter disables the input, which blurs it; one save must not become two requests.
   const pending = useRef(false);
-  // Adopt fresh server values when not editing (after a refresh or another tab's change).
-  if (value !== base) { setBase(value); if (!editing) setShown(value); }
-  function start() { if (!writable) return; setDraft(shown); setError(""); setEditing(true); }
-  async function commit() {
-    if (pending.current) return;
+  // Someone else's value that arrived over an open edit: the typed words are not saved over it until the person says so.
+  const [clashed, setClashed] = useState(false);
+  // Adopt fresh server values (after a refresh or another tab's change).
+  if (value !== base) { setBase(value); setShown(value); if (editing && value.trim() !== draft.trim()) { setClashed(true); setError(""); } }
+  function start() { if (!writable) return; setDraft(shown); setError(""); setClashed(false); setEditing(true); }
+  function close() { setEditing(false); setError(""); setClashed(false); setDraft(shown); }
+  async function commit(chosen = false) {
+    if (pending.current || (clashed && !chosen)) return;
     const next = draft.trim();
-    if (next === shown.trim()) { setEditing(false); setError(""); return; }
+    if (next === shown.trim()) { setEditing(false); setError(""); setClashed(false); return; }
     if (required && !next) { setError(t("thisFieldIsRequired")); return; }
     const problem = validate?.(next);
     if (problem) { setError(problem); return; }
@@ -45,11 +49,11 @@ export function InlineField({ field, label, icon, value, type = "text", multilin
     const failure = onSave ? await onSave(next) : await save({ [field]: next });
     pending.current = false; setBusy(false);
     if (failure) { setError(failure); return; }
-    setShown(next); setEditing(false);
+    setShown(next); setEditing(false); setClashed(false);
   }
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
-    if (event.key === "Escape") { event.preventDefault(); setEditing(false); setError(""); setDraft(shown); }
-    if (event.key === "Enter" && (!multiline || event.metaKey || event.ctrlKey)) { event.preventDefault(); void commit(); }
+    if (event.key === "Escape") { event.preventDefault(); close(); }
+    if (event.key === "Enter" && (!multiline || event.metaKey || event.ctrlKey)) { event.preventDefault(); void commit(true); }
   }
   const empty = !shown.trim();
   // The accessible name always matches the visible text (WCAG 2.5.3).
@@ -69,6 +73,7 @@ export function InlineField({ field, label, icon, value, type = "text", multilin
         {multiline && !error && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{t("saveWithCtrlEnter")}</p>}
         {busy && <p role="status" className="text-xs text-muted-foreground">{t("saving")}</p>}
         {error && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>}
+        {clashed && !busy && <ChangedMeanwhile theirs={display && shown ? display(shown) : shown} onMine={() => void commit(true)} onTheirs={close} />}
       </div> : href && !empty ? <div className={cn("flex min-h-8 min-w-0 items-center justify-end gap-1 phone-page:min-h-11", type === "email" && "phone-page:justify-between")}>
         <a href={href} className="min-w-0 rounded-sm px-2 py-1 text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" rel="noreferrer" target={href.startsWith("http") ? "_blank" : undefined}><span className="block truncate">{shown}</span></a>
         {(writable || copyLabel) && <span className="flex shrink-0 items-center [&>button+button]:-ml-3">

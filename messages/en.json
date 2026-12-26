@@ -1891,7 +1891,11 @@
       "member": "Member",
       "visitor": "Visitor",
       "donor": "Donor"
-    }
+    },
+    "changedToMeanwhile": "Someone else changed this to “{value}”.",
+    "clearedMeanwhile": "Someone else cleared this.",
+    "saveMine": "Save mine",
+    "keepTheirs": "Keep theirs"
   },
   "ListSelection": {
     "select": "Select",
@@ -14910,7 +14914,9 @@
     "listView": "List view",
     "noTasks": "No tasks on this board yet.",
     "listTab": "List",
-    "boardTab": "Board"
+    "boardTab": "Board",
+    "reload": "Reload",
+    "reloadedKept": "Reloaded. What you changed is still here. Check it and save."
   },
   "CampaignBudget": {
     "raisedIn": "Raised ({currency})",
