@@ -683,3 +683,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   /* The public frame's own top space, which the page's cover pulls itself up by. */
   body:has([data-own-bar]) [data-shell-content] { padding-top: .25rem; }
 }
+
+/* DRAWING ONLY (app icons, two versions): A is shown; html[data-icon-draft="b"] shows B. */
+[data-app-icon] [data-icon-version="b"], html[data-icon-draft="b"] [data-app-icon] [data-icon-version="a"] { display: none; }
+html[data-icon-draft="b"] [data-app-icon] [data-icon-version="b"] { display: inline; }

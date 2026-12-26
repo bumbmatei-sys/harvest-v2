@@ -51,8 +51,8 @@ const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone
   settings: { icon: SettingsIcon, tone: "slate" },
 };
 /** The icon and tile tone of an app id (the grid's and the Home's one drawing; an unknown id is drawn as More). */
-export function phoneAppPresentation(id: string): { icon: AppIcon; tone: PhoneTone } {
-  return presentation[id] ?? personalExtraPresentation[id] ?? presentation.more;
+export function phoneAppPresentation(id: string): { id: string; icon: AppIcon; tone: PhoneTone } {
+  return { id, ...(presentation[id] ?? personalExtraPresentation[id] ?? presentation.more) };
 }
 /** The dock's fixed destinations or the grid's tools from the model's groups (each opens the group's current or first page). */
 export function appsFromGroups(groups: readonly CompactGroup[], pinnable: readonly string[]): PhoneApp[] {

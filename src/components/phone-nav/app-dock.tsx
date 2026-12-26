@@ -12,6 +12,7 @@ import { GlassRim } from "@/components/ui/glass-rim";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootClass, dockRowClass, dockSelectionClass, dockTabClass } from "./dock-look";
 import { useDockMotion } from "./dock-motion";
+import { AppIconArt, appIconId } from "./app-icon";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
 import type { PhoneApp, PhoneTone } from "@/lib/phone-apps";
 
@@ -23,10 +24,15 @@ const toneBg: Record<PhoneTone, string> = {
   fuchsia: "bg-[var(--hv-tile-fuchsia)]", sky: "bg-[var(--hv-tile-sky)]", lime: "bg-[var(--hv-tile-lime)]", indigo: "bg-[var(--hv-tile-indigo)]",
 };
 /** The coloured app tile (28px in the grid, 32px elsewhere): the same tile everywhere an app is drawn. */
-export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone">; className?: string }) {
+export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone"> & { id?: string }; className?: string }) {
   const Icon = app.icon;
+  // An app has one icon wherever it is drawn; a row's own mark (no app id) stays the plain tile.
+  if (appIconId(app.id)) return <AppIconArt id={app.id!} tone={app.tone} className={cn("size-8", className)} />;
   return <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-[9px] text-[var(--hv-tile-fg)] shadow-[inset_0_1px_1px_var(--hv-tile-glint)]", toneBg[app.tone], className)}><Icon className="size-[18px] stroke-[1.75] text-[var(--hv-tile-fg)]" /></span>;
 }
+
+/** DRAWING ONLY: the Browser and Booking tiles another branch adds, so the pictures show them. Removed before any merge. */
+const draftExtra: DockApp[] = (["browser", "booking"] as const).map((id) => ({ id, label: id, icon: GridIcon, tone: id === "browser" ? "indigo" : "rose", href: "#", active: false, pinnable: false }));
 
 function subscribe(listener: () => void) {
   window.addEventListener(PHONE_MEMORY_EVENT, listener);
@@ -87,16 +93,16 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             <span>{editing ? t("phoneAppsEditHint") : title}</span>
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
-          <ul data-app-grid="" aria-label={title} className="grid max-h-[58dvh] grid-cols-4 gap-x-0.5 gap-y-4 overflow-y-auto px-1 pt-1 pb-[13px]">
-            {apps.filter((app) => !app.offGrid).map((app) => {
+          <ul data-app-grid="" aria-label={title} className="grid max-h-[58dvh] grid-cols-4 gap-x-0.5 gap-y-4 overflow-y-auto px-1 pt-2 pb-[13px]">
+            {[...apps.filter((app) => !app.offGrid), ...(mode === "ministry" ? draftExtra : [])].map((app) => {
               const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
-              const slot = <span className={cn("relative grid h-[48px] w-[50px] place-items-center rounded-[14px] bg-[var(--hv-slot)]", (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]")}>
-                <AppTile app={app} className="size-7 rounded-lg" />
-                {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
+              const slot = <span className={cn("relative grid size-[60px] place-items-center rounded-[17px]", selected && "outline-[2.5px] outline-offset-2 outline-[var(--hv-tab-active)]", on && "outline-[2.5px] outline-offset-2 outline-[var(--hv-blue)]")}>
+                <AppTile app={app} className="size-[60px]" />
+                {on && <span aria-hidden="true" className="absolute -top-[6px] -right-[6px] grid size-5 place-items-center rounded-full border-2 border-[var(--hv-dock-open)] bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
               const cls = "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45";
               // A one-word name may run a little past its cell (never cut); a name with a space takes a second line.
-              const label = <span data-app-label="" className={cn("text-center leading-tight", name(app).includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{name(app)}</span>;
+              const label = <span data-app-label="" className={cn("text-center leading-tight", selected && "font-semibold text-[var(--hv-tab-active)]", name(app).includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{name(app)}</span>;
               return <li key={app.id} className="flex justify-center">
                 {editing
                   ? <button type="button" disabled={app.href === null || !app.pinnable} aria-pressed={on} aria-label={t(on ? "phoneAppsPinned" : "phoneAppsNotPinned", { app: name(app) })} onClick={() => pin(app.id)} className={cls}>{slot}{label}</button>
