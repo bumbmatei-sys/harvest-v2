@@ -1020,7 +1020,7 @@
       "usage": "Usage",
       "plans": "Plans"
     },
-    "staffOverride": "A staff override lifts every limit for this ministry.",
+    "noLimits": "No limits",
     "loadFailed": "Could not load the plan and usage.",
     "retry": "Try again",
     "units": {

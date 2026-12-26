@@ -47,7 +47,9 @@ export function planEnforcementEnabled(env: Record<string, string | undefined> =
 /** The ministry's plan. A ministry with no row is on Free (migration 0244 backfills existing ministries). */
 export async function ministryPlan(tx: Scope, tenantId: string): Promise<{ plan: PlanId; override: "all_features" | null }> {
   const [row] = await tx.select({ plan: ministryPlans.plan, staffOverride: ministryPlans.staffOverride }).from(ministryPlans).where(eq(ministryPlans.tenantId, tenantId));
-  return { plan: (row?.plan ?? "free") as PlanId, override: row?.staffOverride === "all_features" ? "all_features" : null };
+  // Harvest's own owner has no limits in the ministries they own (0452); it reads like the staff override, so no screen tells the two apart.
+  const lifted = row?.staffOverride === "all_features" || (await scalar(tx, sql`select public.ministry_plan_exempt(${tenantId}::uuid)::int as n`)) === 1;
+  return { plan: (row?.plan ?? "free") as PlanId, override: lifted ? "all_features" : null };
 }
 
 async function scalar(tx: Scope, query: SQL) {
