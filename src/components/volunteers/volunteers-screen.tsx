@@ -22,6 +22,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { RotaView } from "./rota";
 import { TeamsView } from "./teams";
 import { RequestsView } from "./requests";
+import { readAgainIfReachable } from "@/hooks/use-once";
 import { AvailabilityView } from "./availability";
 import { ShiftDialog } from "./shift-dialog";
 import { RoleDialog } from "./role-dialog";
@@ -47,8 +48,8 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const errors = useTranslations("SaveAnswer");
   const act: RosterAct = async (body, done, onClash, key) => {
     const result = await request<{ warnings?: RosterWarning[]; sent?: boolean; already?: boolean }>(api, { method: "POST", body, ...(key ? { headers: { "Idempotency-Key": key } } : {}) });
-    // Without an answer the schedule is read again at once: the shift may be on it.
-    if (!result.ok && key && (result.status === 0 || result.status >= 500)) { notify.error(errors("maybeSavedSafe")); router.refresh(); return false; }
+    // Without an answer the schedule is read again, if it can be reached: the shift may be on it.
+    if (!result.ok && key && (result.status === 0 || result.status >= 500)) { notify.error(errors("maybeSavedSafe")); void readAgainIfReachable(() => router.refresh()); return false; }
     // Somebody saved first: the form that sent this says so and offers both.
     const theirs = result.ok ? null : theirSave<unknown>(result);
     if (theirs && onClash) { onClash(theirs); router.refresh(); return false; }
