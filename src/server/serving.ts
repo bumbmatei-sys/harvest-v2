@@ -133,6 +133,8 @@ export async function inviteToServe(db: Database, actor: string, workspace: stri
     const roleId = input.roleId ?? await firstTeam(tx, tenantId, actor, input.newTeam!);
     const [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.id, roleId)));
     if (!role || role.archived) throw missing();
+    // A team of an archived project takes no new people, as the screens already say.
+    if (role.campaignId && !(await tx.select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, role.campaignId), isNull(campaigns.archivedAt))))[0]) throw missing();
     let email = input.email, invitedMemberId = input.userId ?? null;
     if (input.inquiryId) {
       // By account, as a member picked from a list: the leader sees the name, never the address.

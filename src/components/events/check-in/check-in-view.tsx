@@ -69,9 +69,9 @@ export function CheckInView({ tenantId, eventId, userId }: { tenantId: string; e
         // At the door only someone who is going is checked in; anyone else is shown with their answer, as under Responses.
         const coming = record.rsvp === "going" && record.eligible !== false;
         return <Item key={record.userId} role="listitem" size="sm" className="rounded-none border-x-0 border-t-0 border-b-border px-0 last:border-b-0" data-person={record.userId}>
-          <ItemMedia><UserAvatar name={name} /></ItemMedia>
+          <ItemMedia><UserAvatar name={record.name} /></ItemMedia>
           <ItemContent className="min-w-0">
-            <ItemTitle className="max-w-full truncate">{name}</ItemTitle>
+            <ItemTitle className="block w-full truncate">{name}</ItemTitle>
             {!coming && !checkedIn && <ItemDescription className="text-xs">{record.eligible !== false ? events(`rsvp.${record.rsvp}`) : events("seatLapsed")}</ItemDescription>}
             {(badge || error) && <ItemDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               {badge && <StatusBadge tone={badgeTone(badge)} label={t(`badge.${badge}`)} />}

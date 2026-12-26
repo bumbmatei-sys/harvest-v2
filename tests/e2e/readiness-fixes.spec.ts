@@ -157,6 +157,21 @@ test("a sign-out that fails says the person is still signed in", async ({ page }
   await expect(page).toHaveURL(/\/resources\/start/);
 });
 
+test("phone, ministry app: a sign-out that fails says so in front of the account drawer", async ({ page }) => {
+  await signIn(page);
+  const tenant = await ministry(page);
+  const heal = await broken(page, "**/api/auth/sign-out");
+  await page.goto(`/workspaces/${tenant}/home`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.locator("[data-phone-header-row] [data-phone-account]").click();
+  await page.locator("[data-phone-account-sheet]").getByRole("button", { name: "Sign out" }).click();
+  await expect(failed(page, "You are still signed in.")).toBeVisible();
+  heal();
+  // The line can be pressed with the drawer still open.
+  await failed(page, "You are still signed in.").getByRole("button", { name: "Try again" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+});
+
 test("reading settings the device will not keep say so", async ({ page }) => {
   test.setTimeout(240_000);
   const mark = randomUUID().slice(0, 4), planId = (await seedPlans(mark))["Peace in the storm"];

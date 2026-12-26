@@ -29,8 +29,8 @@ export const publicReadLimits = {
   "bio-qr": 30,
   // Link in bio gallery pictures (a page shows up to 12 per gallery block, and the viewer loads them again).
   "bio-photo": 120,
-  // A public event's picture, streamed through our own address.
-  "event-cover": 120,
+  // A public event's picture, streamed through our own address. A whole church can share one address (its wifi), so it has the pictures' budget.
+  "event-cover": 600,
   /** The public blog: index, article, feed and pictures share one budget (a page loads several pictures). */
   blog: 120,
   /** Creator and author pages and "More from this creator" under a course or product share one budget. */

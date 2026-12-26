@@ -145,7 +145,6 @@
     "files": "Files",
     "appearance": "Appearance",
     "workspaces": "Ministries",
-    "couldNotSignOutTryAgain": "Could not sign out. Try again.",
     "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
     "skipToContent": "Skip to content",
     "workspaceSidebar": "Ministry sidebar",
@@ -10424,7 +10423,7 @@
     "blocks": {
       "header": "Header",
       "hero": "Picture card",
-      "text": "Text",
+      "text": "Letter",
       "imageText": "Image with text",
       "columns": "Two columns",
       "quote": "Quote",
@@ -17624,7 +17623,6 @@
     "keepCurrent": "Keep the current one",
     "stateCheckedIn": "Checked in",
     "stateNotCheckedIn": "Not checked in",
-    "stateAt": "{state} · {time}",
     "later": "Later",
     "keep": "Keep",
     "offlineTitle": "You are offline",
@@ -17658,7 +17656,8 @@
     "markGoing": "Mark as going",
     "markGoingName": "Mark {name} as going",
     "markGoingFailed": "That did not save. Try again.",
-    "close": "Close"
+    "close": "Close",
+    "atTime": "At {time}"
   },
   "SignOutConfirm": {
     "title": "{count, plural, one {# check-in hasn't been sent yet. Sign out anyway?} other {# check-ins haven't been sent yet. Sign out anyway?}}",
