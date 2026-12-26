@@ -2563,6 +2563,13 @@
       "when": 1798265608317,
       "tag": "0397_storage_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 398,
+      "version": "7",
+      "when": 1798265822136,
+      "tag": "0398_signup_by_invitation",
+      "breakpoints": true
     }
   ]
 }
