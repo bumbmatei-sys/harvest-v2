@@ -80,6 +80,7 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `HARVEST_NEWSLETTER_PROVIDER` | `synthetic` (default) | – | – | only the fake provider exists | provider choice |
 | `HARVEST_NEWSLETTER_WORKER_ENABLED`, `HARVEST_NEWSLETTER_AUTOMATIONS_WORKER_ENABLED`, `HARVEST_NEWSLETTER_CALLBACK_ENABLED`, `HARVEST_NEWSLETTER_DOMAIN_RECHECK_ENABLED`, `HARVEST_NEWSLETTER_RETENTION_ENABLED` | `1` in development or test | off (refused) | off (refused) | newsletter background jobs | newsletter activation |
 | `HARVEST_SOCIAL_PUBLISHER` | `test` | off | off | social publish, inbox and analytics jobs against the fake provider | provider activation |
+| `HARVEST_SOCIAL_AUTO_DM_KEY` | 64 hex characters, local worker | unset | off | the automatic social messages job (fake provider only) | social activation |
 | `HARVEST_WEBHOOK_DELIVERY` + `HARVEST_WEBHOOK_SIGNING_KEY` | off | off (refused) | off unless `enabled` with a key (*founder to confirm absent*) | outgoing CRM webhooks | founder approval |
 | `HARVEST_SYNTHETIC_WEBHOOKS`, `HARVEST_SYNTHETIC_MINISTRY_PAYMENTS` | development or test only | off (refused) | off (refused) | fake callbacks and payments | payment provider choice |
 | `STAGING_REAL_EMAIL_ALLOWLIST` with `STAGING_REAL_EMAIL_FROM` and the `SEND_EMAIL` binding | – | real sign-in codes to the listed addresses (*founder to confirm* the list) | ignored | staging sign-in mail through Cloudflare | approved 12 Dec |
@@ -111,7 +112,8 @@ These are `false` in the code. No variable or dashboard setting can turn one on:
 | --- | --- |
 | `WORKER_CRON_ENABLED`, `WORKER_QUEUE_ENABLED` | the Worker's scheduled and queued jobs |
 | `CONNECT_RETENTION_ENABLED`, `CONNECT_SYNTHETIC_PURGE_ENABLED`, `CHAT_RETENTION_ENABLED`, `COMMUNITY_APPLICATION_PURGE_ENABLED`, `COMMUNITY_NOTIFICATION_PURGE_ENABLED`, `NEWSLETTER_RETENTION_ENABLED`, `DOCS_TRASH_PURGE_ENABLED` | each scheduled clean-up |
-| `SOCIAL_PUBLISH_JOB_ENABLED`, `SOCIAL_INBOX_JOB_ENABLED`, `SOCIAL_ANALYTICS_JOB_ENABLED`, `SOCIAL_ANALYTICS_REFRESH_ENABLED`, `SOCIAL_AUTO_DM_SENDER_ENABLED`, `SOCIAL_HUMAN_REPLY_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK` | social accounts, posting, inbox, replies and automatic messages |
+| `SOCIAL_PUBLISH_JOB_ENABLED`, `SOCIAL_INBOX_JOB_ENABLED`, `SOCIAL_ANALYTICS_JOB_ENABLED`, `SOCIAL_ANALYTICS_REFRESH_ENABLED`, `SOCIAL_AUTO_DM_SENDER_ENABLED`, `SOCIAL_HUMAN_REPLY_ENABLED`, `SOCIAL_AUTO_DM_JOB_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK` | social accounts, posting, inbox, replies and automatic messages |
+| `NEWSLETTER_AUTOMATIONS_JOB_ENABLED` | the email series steps |
 | `FILE_SCAN_JOB_ENABLED` | the virus check's retries and seven-day limit |
 | `ADS_INTEGRATION_ENABLED`, `ADS_AUDIENCE_UPLOAD_ENABLED`, `ADS_CONVERSIONS_SEND_ENABLED`, `ADS_LEAD_FORM_PUBLISH_ENABLED`, `ADS_RESULTS_SYNC_ENABLED`, `ZERNIO_ADS_LIVE_NETWORK` | ads |
 | `INTEGRATION_ENABLED`, `OFFICE_INTEGRATION_ENABLED`, `OFFICE_MAIL_SEND_ENABLED`, `OFFICE_CALENDAR_WRITE_ENABLED`, `OFFICE_FILE_EXPORT_ENABLED`, `OFFICE_LIVE_NETWORK` | connected mail, calendar and files |

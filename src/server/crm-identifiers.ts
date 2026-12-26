@@ -117,7 +117,7 @@ const released = z.object({ id: z.uuid(), envelope: z.unknown() }).strict();
  * row before it releases the ciphertext (newsletter_delivery_address, newsletter_automation_address). Call it outside the
  * transaction that uses the value, so that row is committed first. Returns null when there is nothing to send to.
  */
-export async function releaseWorkerEmail(pool: Pool, fn: "newsletter_delivery_address" | "newsletter_automation_address", ids: readonly string[]) {
+export async function releaseWorkerEmail(pool: Pick<Pool, "query">, fn: "newsletter_delivery_address" | "newsletter_automation_address", ids: readonly string[]) {
   const { rows: [row] } = await pool.query<{ released: unknown }>(`select public.${fn}($1,$2,$3) as released`, [...ids]);
   if (row?.released == null) return null;
   const parsed = released.parse(row.released);
@@ -125,7 +125,7 @@ export async function releaseWorkerEmail(pool: Pool, fn: "newsletter_delivery_ad
 }
 
 /** Hands a released address and the fingerprint keys to the database for the current transaction of a worker client. */
-export async function installWorkerOpened(client: PoolClient, address: { id: string; normalized: string } | null) {
+export async function installWorkerOpened(client: Pick<PoolClient, "query">, address: { id: string; normalized: string } | null) {
   await client.query("select set_config('app.crm_lookup_keys',$1,true) is not null", [await sqlLookupKeys()]);
   await client.query("select set_config('app.crm_opened',$1,true) is not null", [JSON.stringify(address ? [address] : [])]);
 }

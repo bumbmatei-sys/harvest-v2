@@ -12,6 +12,8 @@ export const SOCIAL_PUBLISH_JOB_ENABLED = false;
 export const SOCIAL_INBOX_JOB_ENABLED = false;
 export const SOCIAL_ANALYTICS_JOB_ENABLED = false;
 export const FILE_SCAN_JOB_ENABLED = false;
+export const NEWSLETTER_AUTOMATIONS_JOB_ENABLED = false;
+export const SOCIAL_AUTO_DM_JOB_ENABLED = false;
 
 export const jobRegistry = {
   connect_retention: { cron: "7 2 * * *", role: "harvest_worker", enabled: CONNECT_RETENTION_ENABLED },
@@ -25,6 +27,8 @@ export const jobRegistry = {
   social_inbox: { cron: "*/5 * * * *", role: "harvest_worker", enabled: SOCIAL_INBOX_JOB_ENABLED },
   file_scan: { cron: "*/5 * * * *", role: "harvest_worker", enabled: FILE_SCAN_JOB_ENABLED },
   social_analytics: { cron: "12 * * * *", role: "harvest_worker", enabled: SOCIAL_ANALYTICS_JOB_ENABLED },
+  newsletter_automations: { cron: "*/5 * * * *", role: "harvest_worker", enabled: NEWSLETTER_AUTOMATIONS_JOB_ENABLED },
+  social_auto_dm: { cron: "*/5 * * * *", role: "harvest_worker", enabled: SOCIAL_AUTO_DM_JOB_ENABLED },
 } as const;
 export type JobName = keyof typeof jobRegistry;
 export type JobDispatch = { job: JobName; scheduledTime: number };
