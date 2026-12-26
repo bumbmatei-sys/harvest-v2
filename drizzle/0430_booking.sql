@@ -394,7 +394,8 @@ BEGIN
   PERFORM set_config('app.booking_definer', '', true);
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.booking_busy_until(), public.booking_queue(), public.booking_member_left(), public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,uuid,integer,integer,text), public.booking_held_phone(uuid,text), public.booking_confirm(uuid,text,text), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean), public.booking_cleanup(integer,integer) FROM PUBLIC, harvest_app;
-GRANT EXECUTE ON FUNCTION public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,uuid,integer,integer,text), public.booking_held_phone(uuid,text), public.booking_confirm(uuid,text,text), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean), public.booking_cleanup(integer,integer) TO harvest_app;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,uuid,integer,integer,text), public.booking_held_phone(uuid,text), public.booking_confirm(uuid,text,text), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean) TO harvest_app;
+DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_worker') THEN GRANT EXECUTE ON FUNCTION public.booking_cleanup(integer,integer) TO harvest_worker; END IF; END $$;--> statement-breakpoint
 SELECT public.account_guard_table('public.booking_members', 'user_id');
 SELECT public.account_guard_table('public.booking_days_off', 'user_id');
 SELECT public.account_guard_table('public.booking_kinds', 'host_user_id');
@@ -426,4 +427,19 @@ BEGIN
     END IF;
     EXECUTE replace(definition,anchor,anchor || addition);
   END LOOP;
+END $$;--> statement-breakpoint
+-- The account download: what the person booked, and their own settings as a member.
+DO $$ DECLARE definition text; patched text; t record;
+BEGIN
+  FOR t IN SELECT * FROM (VALUES ('booking_members','user_id'), ('booking_days_off','user_id'), ('booking_kinds','host_user_id'), ('bookings','user_id')) v(name, col) LOOP
+    EXECUTE format($p$CREATE POLICY export_personal_entry ON public.%I FOR SELECT TO %I USING (current_setting('app.account_export', true) = 'on' AND %I = nullif(current_setting('app.user_id', true), ''))$p$, t.name, current_user, t.col);
+  END LOOP;
+  definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
+  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'meetingsBooked', coalesce(jsonb_agg(jsonb_build_object('meeting', b.kind_name, 'startsAt', b.starts_at, 'endsAt', b.ends_at, 'status', b.status, 'name', b.name, 'phone', b.phone, 'note', b.note) ORDER BY b.starts_at), '[]') FROM public.bookings b WHERE b.user_id = actor
+    UNION ALL SELECT 'meetingSettings', coalesce(jsonb_agg(to_jsonb(m) - 'user_id'), '[]') FROM public.booking_members m WHERE m.user_id = actor
+    UNION ALL SELECT 'meetingKinds', coalesce(jsonb_agg(to_jsonb(k) - 'host_user_id'), '[]') FROM public.booking_kinds k WHERE k.host_user_id = actor
+    UNION ALL SELECT 'meetingDaysOff', coalesce(jsonb_agg(to_jsonb(d) - 'user_id'), '[]') FROM public.booking_days_off d WHERE d.user_id = actor
+    UNION ALL SELECT 'personalPins',$s$);
+  IF definition = patched THEN RAISE EXCEPTION 'missing booking export anchor'; END IF;
+  EXECUTE patched;
 END $$;

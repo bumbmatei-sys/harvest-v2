@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
@@ -100,4 +101,15 @@ it("shows a member their own bookings, an owner everybody's, and gives a leaver'
   const left = await getBooking(f.db, owner, tenant, own[0].id);
   expect(left.needsHost).toBe(true);
   expect((await bookingOverview(f.db, owner, tenant)).kinds).toEqual([]);
+});
+
+it("downloads what a person booked, and the clean-up erases notes and then bookings", async () => {
+  const data = await f.db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${visitor}, true)`);
+    return (await tx.execute<{ d: unknown }>(sql`select public.account_export() as d`)).rows[0].d;
+  });
+  expect(JSON.stringify(data)).toContain("meetingsBooked");
+  await f.admin.query("update bookings set starts_at = now() - interval '40 days', ends_at = now() - interval '40 days' + interval '30 minutes', note = 'x' where id = (select id from bookings limit 1)");
+  await f.admin.query("select public.booking_cleanup(30, 12)");
+  expect((await f.admin.query("select count(*)::int n from bookings where note is not null and ends_at < now() - interval '30 days'")).rows[0].n).toBe(0);
 });

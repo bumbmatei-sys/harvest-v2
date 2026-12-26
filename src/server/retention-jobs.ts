@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import type { createPool } from "../db/pool";
+import { BOOKING_KEEP_MONTHS, BOOKING_NOTE_DAYS } from "../lib/booking";
 import { syntheticReferralsEnabled } from "./church-referral-mode";
 import { churchReferralRetention } from "./church-referral-retention";
 import { requireWorkerRole, workerDatabaseUrl } from "./worker-role";
@@ -76,6 +77,15 @@ export async function runRetentionWorker(
         restoreRecordsRemoved = (await pool.query<{ n: number }>("select public.restore_journal_expire() as n")).rows[0].n;
       } catch {
         runs.push({ rule: "restore_journal_expiry", durationMs: Math.round(performance.now() - started), deleted: 0, anonymised: 0, flagged: 0, errorCode: "database_error" });
+      }
+    }
+    // Book a meeting (0430): notes and phone numbers, old bookings and lapsed holds. Its failure is reported like a rule's.
+    if (mode === "run") {
+      const started = performance.now();
+      try {
+        await pool.query("select public.booking_cleanup($1, $2)", [BOOKING_NOTE_DAYS, BOOKING_KEEP_MONTHS]);
+      } catch {
+        runs.push({ rule: "booking_cleanup", durationMs: Math.round(performance.now() - started), deleted: 0, anonymised: 0, flagged: 0, errorCode: "database_error" });
       }
     }
     const health = await checkRetentionRules(pool, sendAlert);
