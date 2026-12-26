@@ -16,11 +16,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { initials } from "@/lib/volunteer-roster-ui";
 import { blogEnabled } from "@/server/blog-mode";
-import { publicBlogPost } from "@/server/blog";
+import { blogHeart, publicBlogPost } from "@/server/blog";
 import { absoluteUrl, blogImagePath, blogPageCharge } from "@/server/blog-public";
 import { aroundAlbum, blogPath } from "@/lib/blog";
 import { publicBlogAlbum } from "@/server/blog-album";
 import { ArticleAlbum } from "@/components/blog/article-album";
+import { ArticleHeart } from "@/components/blog/article-heart";
+import { optionalSession } from "@/server/page-session";
 
 // One published article. Draft, scheduled, unpublished and unknown articles all answer the same 404; no draft text reaches the metadata.
 export const dynamic = "force-dynamic";
@@ -44,6 +46,8 @@ export default async function BlogArticlePage({ params }: Props) {
   const { handle, slug } = await params, view = await publicBlogPost(getDb(), handle, slug);
   if (!view) notFound();
   const album = await publicBlogAlbum(getDb(), handle, slug), text = aroundAlbum(view.body), photos = album?.photos ?? [];
+  const session = await optionalSession().catch(() => null);
+  const hearts = await blogHeart(getDb(), handle, slug, session?.user.id ?? null);
   const blog = view.blog, minutes = view.readingMinutes > 0 ? t("minutes", { count: view.readingMinutes }) : null;
   const skip = (await getTranslations("Connect"))("skipToContent");
   // What visitors read: no Harvest bar. On a phone the cover runs to the edges with the two round buttons on it and the article sits on it as a sheet.
@@ -79,6 +83,7 @@ export default async function BlogArticlePage({ params }: Props) {
             <RichTextView format="doc" doc={text.before} className="min-h-0! text-lg md:text-xl" imageSrc={(id) => blogImagePath(blog.handle, id)} />
             <ArticleAlbum photos={photos.map((photo) => ({ id: photo.id, src: blogImagePath(blog.handle, photo.id), caption: photo.caption }))} />
             {(text.after.content?.length ?? 0) > 0 && <RichTextView format="doc" doc={text.after} className="min-h-0! text-lg md:text-xl" imageSrc={(id) => blogImagePath(blog.handle, id)} />}
+            {hearts && <ArticleHeart path={`/api/public${blogPath(blog.handle, view.slug)}/heart`} initial={hearts} signedIn={Boolean(session)} signInHref={`/sign-in?next=${encodeURIComponent(blogPath(blog.handle, view.slug))}`} />}
             {view.closing && <Card data-blog-closing>
               <CardHeader><CardTitle><h2 className="text-xl">{view.closing.title}</h2></CardTitle>
                 {view.closing.description && <CardDescription className="line-clamp-3 text-base">{view.closing.description}</CardDescription>}</CardHeader>

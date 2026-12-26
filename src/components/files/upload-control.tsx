@@ -40,7 +40,7 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
   async function confirm(id: string) {
     const result = await checkedJson(await fetch(`${base}/${id}/confirm`, { method: "POST" }), t);
     setRetryId(null);
-    setMessage(result.status === "quarantined" ? t("fileQuarantinedItIsUnavailableForDownloadOr") : t("fileUploadedAndReady"));
+    setMessage(result.status === "quarantined" ? t("fileQuarantinedItIsUnavailableForDownloadOr") : t(result.checking ? "fileUploadedAndBeingChecked" : "fileUploadedAndReady"));
   }
   // Arriving from "Upload PDF" on the public page, "Public" is already chosen; everywhere else a file starts private.
   const asked = useSearchParams().get("visibility") === "public" ? "public" : "private";

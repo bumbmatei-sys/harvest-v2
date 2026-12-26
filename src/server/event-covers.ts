@@ -7,6 +7,7 @@ import { communityUploadInput } from "../lib/forum";
 import { communityUploadReleased } from "./community-files";
 import { eventsEnabled } from "./events";
 import { inspectCommunityUpload } from "./files/community-upload-verification";
+import { holdForScan } from "./files/scan-gate";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import type { ImageMime, StorageAdapter } from "./storage/adapter";
@@ -50,7 +51,8 @@ export async function confirmEventCoverUpload(db: Database, user: string, scope:
   let file = await eventCoverOperation<FileMeta>(db, user, scope, "inspect", id);
   const setStatus = (status: FileMeta["status"]) => eventCoverOperation<FileMeta>(db, user, scope, "status", id, { status });
   if (file.status === "pending") file = await setStatus(await inspectCommunityUpload(storage(), file));
-  if (file.status === "uploaded") {
+  if (file.status === "uploaded" && await holdForScan(db, user, file)) file = await eventCoverOperation<FileMeta>(db, user, scope, "inspect", id);
+  else if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     // Same rule as community uploads: a skipped scan releases an image outside production only; in production it stays unavailable and can be scanned again.
     if (verdict !== "skipped" || screensOpen(env)) file = await setStatus(communityUploadReleased(verdict, env) ? "ready" : "quarantined");

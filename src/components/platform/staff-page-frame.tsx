@@ -1,17 +1,25 @@
-import { Badge } from "@/components/ui/badge";
+"use client";
+import { useContext } from "react";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
+import { StaffShellContext } from "@/components/platform/staff-shell-context";
+import { Badge } from "@/components/ui/badge";
 
-/** The Harvest staff page frame (no ministry shell): title, the open-report badge (in-app only, no email) and the staff role. Shared by the staff review pages. */
+/**
+ * A Harvest staff page (no ministry shell): title, the open-report badge (in-app only, no email) and the staff role. Shared by the staff review pages. Beside the
+ * staff side menu only the title row and the content are left: the menu names the place.
+ */
 export function StaffPageFrame({ title, skip, role, openBadge, openMarker, children }: { title: string; skip: string; role: string; openBadge: string | null;
   openMarker?: Record<string, string>; children: React.ReactNode }) {
+  const badges = <span className="flex flex-wrap items-center gap-2">
+    {openBadge && <Badge {...openMarker}>{openBadge}</Badge>}
+    <Badge variant="outline">{role}</Badge></span>;
+  if (useContext(StaffShellContext)) return <div className="space-y-5"><div className="flex min-h-11 flex-wrap items-center gap-3 pt-2 lg:pt-3"><h1 className="min-w-0 flex-1 text-[27px] font-bold tracking-tight">{title}</h1>{badges}</div>{children}</div>;
   return <div className="min-h-dvh bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{skip}</a>
     <header className="border-b">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 lg:px-6">
         <HarvestLogo className="size-6 text-foreground" />
-        <span className="flex flex-wrap items-center gap-2">
-          {openBadge && <Badge {...openMarker}>{openBadge}</Badge>}
-          <Badge variant="outline">{role}</Badge></span>
+        {badges}
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className="space-y-6 px-4 py-6 outline-none lg:px-6">

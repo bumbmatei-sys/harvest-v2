@@ -58,7 +58,7 @@ export function FileDetail({ entry, onClose, busy, tone, onHarvestAction, onPrev
       </div>
       <div className="space-y-2">
         <h2 className="text-xl font-semibold break-words">{entry.name}</h2>
-        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{sizeText}{harvest && <StatusBadge tone={tone(harvest.status)} label={h(`statusValues.${harvest.status as "ready"}`)} dot />}</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{sizeText}{harvest && <StatusBadge tone={tone(harvest.status)} label={h(`statusValues.${(harvest.checking ? "checking" : harvest.status) as "ready"}`)} dot />}</p>
       </div>
       <dl className="divide-y rounded-xl border bg-card" data-file-facts="">
         {rows.map(([label, value]) => <div key={label} className="flex min-h-11 items-center justify-between gap-4 px-4 py-2 text-sm">

@@ -79,7 +79,7 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   const r = reviewer.page;
   await r.goto("/platform/discover");
   await expect(r.getByRole("heading", { name: "Discover review", level: 1 })).toBeVisible();
-  await expect(r.getByText("Signed in as reviewer")).toBeVisible();
+  await expect(r.getByText("Signed in as helper")).toBeVisible();
   await expect(r.getByRole("tab", { name: /Pending/ })).toContainText("3");
   await expect(r.getByRole("table", { name: "Listings to review" }).getByRole("row", { name: /Spammy Course/ })).toContainText("In review");
   await hydrated(r);

@@ -4,6 +4,8 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listPersonalServing } from "@/server/personal-serving";
+import { teamTrips } from "@/server/blog-team";
+import { TripAlbumRows } from "@/components/blog/trip-album-rows";
 import { servingMine } from "@/server/serving";
 import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
@@ -24,6 +26,7 @@ export default async function MyServing() {
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), db = getDb();
   const [shifts, create, own] = await Promise.all([listPersonalServing(db, session.user.id), freeCreateOptions(db, session.user.id), servingMine(db, session.user.id)]);
+  const trips = await teamTrips(db, session.user.id);
   // What a shared service adds to a shift: its order, and the person's own answer.
   const answers = new Map(own.ministries.flatMap((ministry) => ministry.shifts.map((shift) => [shift.slotId, shift] as const)));
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "serving", signedIn: true, name: session.user.name, returnTo: "/account/serving", create, title: (await getTranslations("MyServing"))("title") };
@@ -34,6 +37,6 @@ export default async function MyServing() {
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     {/* An invitation mail lands here: what waits for an answer comes first, then, for a ministry the person is not a member of, their own serving there. */}
-    <ServingScreen shifts={rows} intro={<div className="empty:hidden"><Invitations invitationsOnly withOutside /></div>} />
+    <ServingScreen shifts={rows} intro={<><div className="empty:hidden"><Invitations invitationsOnly withOutside /></div>{trips.length > 0 && <TripAlbumRows trips={trips} />}</>} />
   </DiscoverFrame>;
 }

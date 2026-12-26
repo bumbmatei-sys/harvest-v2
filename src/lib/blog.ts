@@ -103,6 +103,7 @@ export const blogPostInput = z.object({
   /** "Make it a mission report" / "Make it an article". */
   kind: z.enum(["article", "report"]).optional(),
   harvestPage: z.boolean().optional(),
+  reactions: z.boolean().optional(),
   /** A mission report names its project to readers only when the writer switches it on. */
   showProject: z.boolean().optional(),
 }).strict();

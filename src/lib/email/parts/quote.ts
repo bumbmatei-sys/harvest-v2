@@ -10,10 +10,10 @@ export const quote = definePart(z.object({ ...base, type: z.literal("quote"), te
   summary: (block) => block.text,
   render(block, kit) {
     if (!block.text.trim() && !block.cite.trim()) return empty;
-    const who = block.role?.trim() ? kit.person(block.cite, block.role, null, true, block.color) : kit.p(block.cite, kit.line(15, 20, 400, kit.muted), "em-muted");
+    const who = block.role?.trim() ? kit.person(block.cite, block.role, null, true, block.color, "cite") : kit.p(block.cite, kit.line(15, 20, 400, kit.muted), "em-muted", "cite");
     // The words are quoted, unless the writer already did or it is a question to the reader.
     const said = /^["“‘']/.test(block.text.trim()) || /\?$/.test(block.text.trim()) || !block.text.trim() ? block.text : `“${block.text}”`;
-    return { html: kit.fullRow(kit.table(`<tr><td class="em-quote em-quote-pad" bgcolor="${kit.soft}" style="padding:34px 34px 28px;background:${kit.soft};border-radius:22px"><p class="em-ink em-quote-text" style="${kit.line(27, 36, 550, kit.ink, "letter-spacing:-0.022em;margin-bottom:18px")}">${kit.multiline(said)}</p>${who}</td></tr>`, "", `margin:${kit.before === "title" ? 0 : kit.afterCard() ? 8 : 22}px 0 18px`)),
+    return { html: kit.fullRow(kit.table(`<tr><td class="em-quote em-quote-pad" bgcolor="${kit.soft}" style="padding:34px 34px 28px;background:${kit.soft};border-radius:22px"><p class="em-ink em-quote-text"${kit.edit("text")} style="${kit.line(27, 36, 550, kit.ink, "letter-spacing:-0.022em;margin-bottom:18px")}">${kit.multiline(kit.editing ? block.text : said)}</p>${who}</td></tr>`, "", `margin:${kit.before === "title" ? 0 : kit.afterCard() ? 8 : 22}px 0 18px`)),
       text: `${kit.merge(said)}${block.cite ? ` - ${kit.merge(block.cite)}${block.role ? `, ${kit.merge(block.role)}` : ""}` : ""}` };
   },
 });

@@ -76,7 +76,7 @@ describe("statuses and filters", () => {
   });
   it("parses board state without status, sort or page; Done pages by 50", () => {
     expect(BOARD_COLUMN_LIMIT).toBe(200); expect(BOARD_DONE_PAGE).toBe(50);
-    expect(parseTaskBoardQuery({ project: "none", donePage: "2" })).toMatchObject({ success: true, data: { project: "none", donePage: 2, assignee: "me" } });
+    expect(parseTaskBoardQuery({ project: "none", donePage: "2" })).toMatchObject({ success: true, data: { project: "none", donePage: 2, assignee: "any" } });
     expect(parseTaskBoardQuery({ status: "done" }).success).toBe(true); // ignored, not an error: board columns are statuses
     expect(parseTaskBoardQuery({ donePage: "0" }).success).toBe(false);
   });

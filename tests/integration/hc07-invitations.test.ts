@@ -12,6 +12,7 @@ import { createWorkspace } from "../../src/server/workspaces";
 import { createCampaign } from "../../src/server/campaigns";
 import { createConnectLink,transitionConnectLink } from "../../src/server/connect-links";
 import { publishIntakeForm,readIntakeManifest,submitIntake,applyIntakeRights } from "../../src/server/connect-intake";
+import { linkMaySignUp } from "../../src/server/signup-gate";
 import { dispatchInvitation,prepareInvitation,readInvitationFlow,consumeInvitation,requestInvitation,purgeInvitations } from "../../src/server/connect-invitations";
 import { receiptHash } from "../../src/server/connect-intake-crypto";
 import { eraseConnectResponse,withdrawConnectResponsePurpose } from "../../src/server/connect-responses";
@@ -53,6 +54,9 @@ it("atomically creates only requested invitation intent; retries neither duplica
 it("delivers via a fenced reservation outside the transaction, then claims only for the verified matching personal account",async()=>{
  const s=await source(),{flow,row:r}=await sent(s);
  expect(await readInvitationFlow(f.db,flow)).toEqual({recipientBinding:expect.stringMatching(/^[a-f0-9]{64}$/),recipientHash:expect.stringMatching(/^[a-f0-9]{64}$/),sourcePath:`/c/${s.link.publicCode}`});
+ // Sign-up by invitation (U01-12): a browser holding this invitation may get a code; any other cookie may not.
+ expect(await linkMaySignUp(f.db,new Headers({cookie:`a=1; harvest_connect_flow=${flow}`}))).toBe(true);
+ expect(await linkMaySignUp(f.db,new Headers({cookie:`harvest_connect_flow=${"0".repeat(64)}`}))).toBe(false);
  await expect(consumeInvitation(f.db,flow,other,{action:"confirm"})).rejects.toMatchObject({status:409});
  const before=(await f.admin.query("select (select count(*) from contacts) as contacts,(select count(*) from workspace_members) as members")).rows;
  expect(await consumeInvitation(f.db,flow,guest,{action:"confirm"})).toEqual({next:`/account/welcome?from=${encodeURIComponent(`/c/${s.link.publicCode}`)}`});

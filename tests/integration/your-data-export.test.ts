@@ -2,12 +2,13 @@ import { addPersonalPin } from "../../src/server/personal-pins";
 import { listNotes, writeNote } from "../../src/server/personal-notes";
 import { writePrayer } from "../../src/server/personal-prayers";
 import { writeReminder } from "../../src/server/personal-reminders";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import { seedYourData, ydPeople, ydStorage } from "../helpers/your-data-seed";
+import { sealPrayerEnvelope } from "../../src/server/contact-envelope";
 import { exportMyData, EXPORT_LINK_SECONDS } from "../../src/server/your-data";
 import { withUser } from "../../src/server/tenancy";
 import sharp from "sharp";
@@ -83,7 +84,21 @@ beforeAll(async () => {
 afterAll(async () => { await f?.close(); vi.unstubAllEnvs(); });
 
 it("exports every section of the caller's own data", async () => {
-  await f.admin.query("insert into user_profiles (user_id, bio, time_zone) values ($1, 'My private bio', 'Europe/Paris')", [me]);
+  await f.admin.query(`insert into user_profiles (user_id, bio, time_zone, country, personal_favorites, personal_collapsed_groups)
+    values ($1, 'My private bio', 'Europe/Paris', 'Germany', '{bible}', '{}')`, [me]);
+  // What the person wrote in a live stream, and what somebody else wrote there.
+  const [{ id: stream }] = (await f.admin.query(`insert into community_live_events (tenant_id, community_id, title, provider_video_id, scheduled_start)
+    values ($1, $2, 'Synthetic stream', 'Synthetic01', now()) returning id`, [seed.tenant, seed.community])).rows;
+  for (const [rev, author, body] of [[1, me, "My synthetic live comment"], [2, peer, "Peer synthetic live comment"]] as const) {
+    await f.admin.query(`insert into community_live_comments (tenant_id, community_id, event_id, author_id, client_id, body, body_hash, state, was_visible, seq, rev)
+      values ($1, $2, $3, $4, gen_random_uuid(), $5, $6, 'visible', true, $7, $7)`, [seed.tenant, seed.community, stream, author, body, "a".repeat(64), rev]);
+  }
+  vi.stubEnv("LIVE_PRAYER_KEK_V1", randomBytes(32).toString("hex"));
+  for (const [author, body] of [[me, "My synthetic live prayer"], [peer, "Peer synthetic live prayer"]] as const) {
+    const id = randomUUID();
+    await f.admin.query(`insert into community_live_prayers (id, tenant_id, community_id, event_id, author_id, envelope, identity, wall_opt_in, expires_at)
+      values ($1, $2, $3, $4, $5, $6, 'anonymous', false, now() + interval '30 days')`, [id, seed.tenant, seed.community, stream, author, JSON.stringify(await sealPrayerEnvelope(body, stream, id))]);
+  }
   const pinnedReminder = await writeReminder(f.db, me, { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24", dueTime: "09:30", location: "Synthetic hall" });
   await addPersonalPin(f.db, me, { itemType: "reminder", itemId: pinnedReminder.id });
   const folder = await writeNote(f.db, me, { action: "folder", name: "Synthetic journal" });
@@ -98,6 +113,10 @@ it("exports every section of the caller's own data", async () => {
   await expect(listNotes(f.db, peer, new URLSearchParams("q=Synthetic+draft"))).resolves.toMatchObject({ notes: [] });
   const data = await exportMyData(f.db, ydStorage, me, new Date("2026-11-27T10:00:00Z"));
   expect(data).toMatchObject({ format: "harvest-your-data", version: 1, account: { id: me, email: `${me}@example.invalid`, name: `Name ${me}`, bio: "My private bio", timeZone: "Europe/Paris" } });
+  expect(data).toMatchObject({ account: { country: "Germany", homeFavorites: ["bible"], homeCollapsedGroups: [] } });
+  expect(rows(data, "liveComments")).toEqual([expect.objectContaining({ community: "Your data club", text: "My synthetic live comment", state: "visible" })]);
+  expect(rows(data, "livePrayers")).toEqual([expect.objectContaining({ community: "Your data club", identity: "anonymous", text: "My synthetic live prayer" })]);
+  expect(rows(data, "livePrayers")[0]).not.toHaveProperty("envelope");
   expect(rows(data, "ministries")).toEqual([expect.objectContaining({ ministry: "Grace Example Ministry", role: "viewer" })]);
   expect(rows(data, "communities")).toEqual([expect.objectContaining({ community: "Your data club", status: "active", role: "member" })]);
   expect(rows(data, "posts").map((row) => row.title)).toEqual(["My synthetic post"]);

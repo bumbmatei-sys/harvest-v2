@@ -7,6 +7,7 @@ import { message } from "../i18n/messages";
 import { communityUploadInput } from "../lib/forum";
 import { communityUploadReleased } from "./community-files";
 import { inspectCommunityUpload } from "./files/community-upload-verification";
+import { holdForScan } from "./files/scan-gate";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import { screensOpen } from "./staging-screens";
@@ -61,7 +62,8 @@ export async function confirmPlanCoverUpload(db: Database, user: string, scope: 
   });
   let file = await withPlan(db, user, scope, (tx, tenantId) => ownFile(tx, tenantId, id));
   if (file.status === "pending") file = await move(await inspectCommunityUpload(storage(), file));
-  if (file.status === "uploaded") {
+  if (file.status === "uploaded" && await holdForScan(db, user, file)) file = await withPlan(db, user, scope, (tx, tenantId) => ownFile(tx, tenantId, id));
+  else if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     if (verdict !== "skipped" || screensOpen(env)) file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
   }

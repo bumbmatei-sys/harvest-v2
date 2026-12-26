@@ -67,7 +67,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
     setUploading(true); setError("");
     const result = await uploadEventCover(`/api/workspaces/${tenantId}/communities/${community.id}/picture`, picked, { onPhase: () => undefined, onProgress: () => undefined });
     setUploading(false);
-    if (!result.ok || result.state !== "ready") { setError(t("coverFailed")); return; }
+    if (!result.ok || result.state !== "ready") { setError((result.ok ? undefined : result.message) ?? t("coverFailed")); return; }
     setPreview(URL.createObjectURL(picked)); set("coverFileId", result.fileId);
   }
 
