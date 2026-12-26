@@ -54,11 +54,13 @@ export async function updateWorkspaceName(db: Database, userId: string, workspac
   return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
     const [previous] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, tenantId)).for("update");
     const [row] = await tx.update(workspaces).set({ name }).where(eq(workspaces.tenantId, tenantId)).returning();
-    const [named] = await tx.update(ministryProfileFields).set({ value: name }).where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "name")))
+    // Only a page name that really changes: nothing is refused over a rename to the name the page already shows.
+    const [named] = await tx.update(ministryProfileFields).set({ value: name })
+      .where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "name"), sql`${ministryProfileFields.value} is distinct from to_jsonb(${name}::text)`))
       .returning({ field: ministryProfileFields.field });
     // The page editor sends every field with the version it read: one opened before the rename is refused, not let put the old name back.
     // The screen that renamed is told the version before and after, so its own next save is not the one refused.
-    const [moved] = named && previous && previous.name !== name ? await tx.update(ministryProfiles).set({ version: sql`${ministryProfiles.version} + 1` })
+    const [moved] = named ? await tx.update(ministryProfiles).set({ version: sql`${ministryProfiles.version} + 1` })
       .where(eq(ministryProfiles.tenantId, tenantId)).returning({ version: ministryProfiles.version }) : [];
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.rename", targetId: tenantId, metadata: { name, ...(previous ? { previousName: previous.name } : {}) } });
     return { name: row.name, ...(moved ? { profileVersion: { before: moved.version - 1, after: moved.version } } : {}) };
