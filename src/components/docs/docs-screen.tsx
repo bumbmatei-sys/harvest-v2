@@ -33,6 +33,7 @@ import { DocRowMenu } from "@/components/docs/phone/doc-row-menu";
 import { DocsUnifiedDocList, DocsUnifiedFolderList } from "@/components/docs/phone/docs-unified-list";
 import { NotificationsBell, NotificationsSheet, useDocsNotifications } from "@/components/docs/panels/notifications-bell";
 import { useRequest } from "@/hooks/use-request";
+import { useOnce } from "@/hooks/use-once";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useToolChips } from "@/components/phone-nav/tool-chips";
 import { docHref, docsHref, folderPath, folderSubtree, type DocScope, type ListView } from "@/lib/docs-list";
@@ -130,7 +131,16 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     const r = await call<{ id: string }>("POST", "/import", { format: /\.(md|markdown|txt)$/i.test(file.name) ? "markdown" : "html", text: await file.text(), split: false, title: file.name.replace(/\.[^.]+$/, "").slice(0, 200), folderId });
     if (r.ok) router.push(docHref(tenantId, r.data.id));
   }
-  async function createDoc(wiki = false) { const r = await call<{ id: string; pageId: string }>("POST", "", { title: "", folderId, ...(wiki ? { wiki: true } : {}) }); if (r.ok) router.push(docHref(tenantId, r.data.id)); }
+  // One at a time, and a press after a lost answer gets the document the first one made.
+  const once = useOnce(), errors = useTranslations("Errors"), creating = useRef(false);
+  async function createDoc(wiki = false) {
+    if (creating.current) return;
+    creating.current = true;
+    const r = await request<{ id: string }>(api, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { title: "", folderId, ...(wiki ? { wiki: true } : {}) } });
+    if (once.answered(r)) { setError(errors("maybeSavedSafe")); router.refresh(); }
+    else if (!r.ok) setError(r.error);
+    if (r.ok) { setError(""); router.push(docHref(tenantId, r.data.id)); } else creating.current = false;
+  }
   async function moveDoc(doc: DocRow, to: string | null) {
     if (doc.folderId === to) return undefined;
     const r = await call("PATCH", `/${doc.id}`, { folderId: to }); if (r.ok) notify.success(t("movedTo", { name: folderName(to) })); return fail(r);

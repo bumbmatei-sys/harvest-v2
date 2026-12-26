@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, getTableColumns, gt, gte, inArray, isNull, lte, or, sql, sum } from "drizzle-orm";
+import { once } from "./once";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import {
@@ -171,7 +172,7 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
   }, "volunteers:manage");
 }
 
-export function changeVolunteerRoster(db: Database, actor: string, tenant: string, raw: unknown) {
+export function changeVolunteerRoster(db: Database, actor: string, tenant: string, raw: unknown, key?: unknown) {
   const input = commandInput.parse(raw);
   // Everything else manages the roster. A person's own "can't serve" and away dates stay theirs; the database checks whose they are.
   // A reminder may also come from the team's leader; the database decides.
@@ -295,9 +296,11 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
           const [already] = await tx.select().from(volunteerSlots).where(and(eq(volunteerSlots.tenantId, scope), eq(volunteerSlots.serviceId, serviceId), eq(volunteerSlots.roleId, roleId))).limit(1);
           if (already) return already;
         }
-        const [saved] = await tx.insert(volunteerSlots).values({ tenantId: scope, ...data, serviceId }).returning();
-        await record(saved.id, changedFields(data));
-        return saved;
+        return once(tx, { tenantId: scope, userId: actor, kind: "volunteers.shift", key, input: { ...data, serviceId } }, async () => {
+          const [saved] = await tx.insert(volunteerSlots).values({ tenantId: scope, ...data, serviceId }).returning();
+          await record(saved.id, changedFields(data));
+          return saved;
+        });
       }
       const [before] = await tx.select().from(volunteerSlots).where(and(eq(volunteerSlots.tenantId, scope), eq(volunteerSlots.id, id)));
       if (!before || before.roleId !== roleId) throw notFound();

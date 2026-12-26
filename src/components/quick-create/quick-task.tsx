@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
+import { useOnce } from "@/hooks/use-once";
 import { instantToZoned } from "@/lib/crm-tasks";
 import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { authClient } from "@/lib/auth-client";
@@ -32,7 +33,7 @@ export function QuickTask({ kind, tenantId, person: preset, what: presetWhat, ho
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
   const follow = kind === "followUp", timeZone = useMinistryTimeZone();
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null), [person, setPerson] = useState<PickerItem | null>(preset ?? null), [accountFailed, setAccountFailed] = useState(false), [attempt, setAttempt] = useState(0);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(() => nextHour(timeZone));
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(() => nextHour(timeZone)), once = useOnce(), errors = useTranslations("Errors");
   useEffect(() => {
     let live = true;
     void request<{ members: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/crm/tasks?assignee=any`, { method: "GET" }).then((result) => { if (live && result.ok) setMembers(result.data.members); });
@@ -52,14 +53,15 @@ export function QuickTask({ kind, tenantId, person: preset, what: presetWhat, ho
     const how = String(form.get("how") ?? "call");
     const title = follow ? `${t(`how.${how}` as never)} ${person!.label} · ${what}` : what;
     setBusy(true); setError("");
-    const result = await request(`/api/workspaces/${tenantId}/crm/tasks`, { method: "POST", body: {
+    const result = await request(`/api/workspaces/${tenantId}/crm/tasks`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: {
       title: title.slice(0, 200), dueAt: `${String(form.get("date") ?? "")}T${String(form.get("time") ?? "")}`, assigneeUserId: follow ? String(form.get("owner") ?? "") || null : me, contactId: follow ? person!.id : null } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) { setError(once.answered(result) ? errors("maybeSavedSafe") : result.error); return; }
+    once.answered(result);
     notify.success(follow ? t("followUpSaved") : t("reminderSaved"));
     onClose(); router.refresh();
   }
-  return <QuickSheet fit={kind === "followUp"} formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} submitDisabled={me === null} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+  return <QuickSheet fit={kind === "followUp"} formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} submitDisabled={me === null} error={error} onClose={() => { once.closed(() => router.refresh()); onClose(); }} onSubmit={(form) => void submit(form)}>
     {follow && <QuickField id="qt-person" label={t("person")}>
       <div data-form-row="" className="flex h-12 items-center gap-2 rounded-[12px] border px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />

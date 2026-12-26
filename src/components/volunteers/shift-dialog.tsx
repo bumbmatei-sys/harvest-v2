@@ -2,6 +2,7 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { useOnce } from "@/hooks/use-once";
 import { blankShift, shiftBody, shiftDraft, shiftIssues, type RosterRole, type RosterSlot, type ShiftDraft, type ShiftIssue } from "@/lib/volunteer-roster-ui";
 import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
@@ -21,6 +22,7 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
   // A service's shift takes its name, team and time from the service; only the places are set here.
   const ofService = Boolean(slot?.serviceId);
   const [draft, setDraft] = useState<ShiftDraft>(fresh), [shown, setShown] = useState<ShiftIssue[]>([]), [busy, setBusy] = useState(false);
+  const once = useOnce();
   const set = (patch: Partial<ShiftDraft>) => { setDraft((current) => ({ ...current, ...patch })); setShown([]); };
   // A team made from the picker is chosen once the roster has read it back (it is found by the name it was given).
   const [naming, setNaming] = useState<string | null>(null), [made, setMade] = useState("");
@@ -39,9 +41,9 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
     const body = shiftBody(ready, timeZone);
     if (!body) { setShown(shiftIssues(ready, timeZone)); return; }
     setBusy(true);
-    const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed } : body);
+    const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed } : body, undefined, draft.id ? undefined : once.key());
     setBusy(false);
-    if (ok) close(false);
+    if (ok) { once.answered({ ok: true }); close(false); }
   }
   const error = (key: ShiftIssue | undefined) => key ? <FieldError>{t(`form.issues.${key}`)}</FieldError> : null;
   // The draft keeps "day T time"; the day and the time are two fields over it. An end with no day yet takes the start's day.
