@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Moment } from "@/components/reader-zone";
-import { ArrowLeft, FileUp } from "lucide-react";
+import { FileUp } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -11,6 +10,8 @@ import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { defineStatusTones } from "@/lib/status-tone";
 import { AccessState } from "@/components/access-state";
+import { fullScreen } from "@/components/builder/full-screen";
+import { ScreenBar } from "@/components/builder/screen-bar";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -46,11 +47,9 @@ export default async function ImportStatusPage({ params }: { params: Promise<{ t
       started: when(item.createdAt as string), updated: when(item.updatedAt as string), finished: when((item.rolledBackAt ?? item.completedAt) as string | null),
     },
   }));
-  return <div className="space-y-4">
-    <div>
-      <Link href={`/workspaces/${tenantId}/crm/imports`} className="mb-1.5 inline-flex min-h-11 items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" aria-hidden="true" />{imports("imports")}</Link>
-      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-    </div>
+  return <div className="flex min-w-0 flex-col gap-4" {...fullScreen}>
+    {/* One header with Back: no second "Imports" link under the app's own. */}
+    <ScreenBar title={t("title")} backHref={`/workspaces/${tenantId}/crm/imports`} />
     <DataTable label={t("title")} note={result ? t("note", { count: rows.length }) : undefined} columns={columns} rows={rows} state={result ? "ready" : "error"}
       empty={<EmptyState icon={FileUp} title={t("emptyTitle")} size="compact" />} error={<Alert variant="destructive"><AlertDescription>{t("error")}</AlertDescription></Alert>} />
   </div>;

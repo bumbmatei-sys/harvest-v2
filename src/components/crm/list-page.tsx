@@ -32,7 +32,7 @@ function hasContent(node: React.ReactNode): boolean {
 }
 
 /** The shared People / Companies / Audience list (founder, 17 Dec 2026, "People screen layout"): one card with the header row, a toolbar (saved lists as tabs, search, filter, columns, sort), the table or the empty state inside the frame, and the page controls and privacy line in the footer. Below lg the phone list order applies (PhoneListHead). */
-export async function ListPage({ tenantId, objectType, title, total, page, create, actions, emptyImport, viewOnly, notice, state, viewId, query, parts, related, views, current, modified, writable, rows, copy, sourceAccess = false, basePath, lens, toolbarExtra, peopleTags, peopleKinds, followUps }: {
+export async function ListPage({ tenantId, objectType, title, total, page, create, actions, emptyImport, viewOnly, notice, state, viewId, query, parts, related, views, current, modified, writable, rows, copy, sourceAccess = false, basePath, lens, toolbarExtra, phoneActions, peopleTags, peopleKinds, followUps }: {
   tenantId: string; objectType: ObjectType; title: string; total: number; page: number; create: React.ReactNode;
   /** Extra header actions (CRM-06 import and export), already permission-filtered by the page. */
   actions?: React.ReactNode;
@@ -42,6 +42,7 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
   sourceAccess?: boolean;
   /** A lens over the same list (the newsletter Audience): its own route, label, header strip and a toolbar slot inside the list state. */
   basePath?: string; lens?: React.ReactNode; toolbarExtra?: React.ReactNode;
+  /** Round buttons beside the phone header's menu (the Audience: new list, save as group). */ phoneActions?: React.ReactNode;
   /** The People list (founder, 4 Dec 2026): the phone chips show All, these tags and Starred; the saved views move into the More menu. */
   peopleTags?: readonly PeopleTag[]; peopleKinds?: readonly ContactKind[]; /** R4: add the Follow-ups chip (members who work follow-ups). */ followUps?: boolean;
   viewOnly: string | null; notice: ViewNotice; state: ViewState; viewId: string | null; query: string;
@@ -79,6 +80,7 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
             <PopoverContent align="end" className="flex w-72 max-w-[calc(100vw-2rem)] flex-col items-stretch gap-1 p-1.5 [&_[data-button]]:justify-start">
               {peopleTags && <ListViewOptions views={views} current={current} />}<ListSortOptions sorts={parts.sorts} /><SelectRow variant="menu" />{hasContent(actions) && actions}
               <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p></PopoverContent></Popover>
+          {phoneActions && <div className="contents lg:hidden">{phoneActions}</div>}
           <PhoneMoreSheet title={title} label={t("moreListActions")}>
               <PhoneFilterRow />
               <SelectRow variant="sheet" />

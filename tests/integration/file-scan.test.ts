@@ -92,6 +92,9 @@ it("asks again after one minute, five, thirty, two hours and then daily, and giv
   expect(Math.abs(Number((await scan(held.key)).wait) - 86_400)).toBeLessThan(5);
   const notices = (await f.db.transaction(async (tx) => { await tx.execute((await import("drizzle-orm")).sql`select set_config('app.user_id','scan-member',true)`); return tx.execute((await import("drizzle-orm")).sql`select state from public.file_scan_notices() where state='expired'`); })).rows;
   expect(notices).toHaveLength(1);
+  // Opening the notices marks them read (file_scan_read), only for the person who reads.
+  await (await import("../../src/server/event-notices")).readEventNotices(f.db, "scan-member", "all");
+  expect((await f.admin.query("select count(*)::int as n from file_scans where uploader_id = 'scan-member' and state = 'expired' and read_at is null")).rows).toEqual([{ n: 0 }]);
   expect(await applyAnswer(appQuery(f.db), signed(held.key, held.checksum, "clean"), remove)).toBe("clean");
   expect(await status(held.key)).toBe("ready");
 });

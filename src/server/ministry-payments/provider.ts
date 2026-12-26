@@ -67,5 +67,5 @@ export const stripeConnectAdapter: MinistryPaymentProvider = {
 };
 
 export function syntheticMinistryPayments() {
-  return process.env.HARVEST_ENV !== "staging" && process.env.NODE_ENV !== "production" && process.env.HARVEST_SYNTHETIC_MINISTRY_PAYMENTS === "1";
+  return process.env.HARVEST_ENV !== "staging" && process.env.HARVEST_ENV !== "production" && process.env.NODE_ENV !== "production" && process.env.HARVEST_SYNTHETIC_MINISTRY_PAYMENTS === "1";
 }

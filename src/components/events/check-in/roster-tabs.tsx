@@ -15,7 +15,7 @@ export function RosterTabs({ initial, tenantId, eventId, userId, responses }: { 
     if (value === "check-in") url.searchParams.set("view", "check-in"); else url.searchParams.delete("view");
     window.history.replaceState(window.history.state, "", url);
   }
-  return <Tabs value={view} onValueChange={choose} className="min-w-0 gap-4">
+  return <Tabs value={view} onValueChange={choose} className="min-w-0 gap-4 max-lg:pt-3">
     <TabsList aria-label={t("tabsLabel")}>
       <TabsTrigger value="responses">{t("tabResponses")}</TabsTrigger>
       <TabsTrigger value="check-in">{t("tabCheckIn")}</TabsTrigger>

@@ -25,7 +25,7 @@ jobs:
     name: ${{ inputs.action }} staging
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     environment: cloudflare-staging
     # The Cloudflare token is set only on the Deploy and Roll back steps, never on install or build steps, so no
     # dependency's install script or build plugin can read it.
@@ -45,6 +45,11 @@ jobs:
           cache: npm
       - run: npm ci
         if: ${{ inputs.action == 'deploy' }}
+      # The build leaves the type check out on GitHub's machines (scripts/next-build.mjs), so a type error stops the deploy here.
+      - run: npm run typecheck
+        if: ${{ inputs.action == 'deploy' }}
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       - name: Point the build at the street map, only when a file is named
         if: ${{ inputs.action == 'deploy' && env.CF07_STAGING_MAP_FILE != '' }}
         # The setting is read at build time. prepare-staging.ts checks the same name before the deploy.

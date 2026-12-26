@@ -77,7 +77,7 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
     await expect(operations).not.toHaveAttribute("aria-current", "page");
     await page.getByRole("tab", { name: "Public", exact: true }).click();
   }
-  await expect(page.locator("section [data-template]")).toHaveCount(9);
+  await expect(page.locator("section [data-template]")).toHaveCount(10);
   await shoot(page, "list-empty");
 
   // Create from a template.
@@ -86,36 +86,36 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   const editorUrl = page.url();
   if (process.env.HARVEST_SHELL_MODES !== "disabled") await expect(page.getByRole("link", { name: "Back to newsletters" })).toBeVisible();
   await expect(row(page, "mail")).toContainText("Weekly update");
-  expect(await order(page)).toEqual(["header", "hero", "text", "columns", "quote", "event", "footer"]);
-  await expect(part(page, "hero").getByRole("textbox", { name: "Heading" })).toHaveValue("This week at Grace Community Church");
+  expect(await order(page)).toEqual(["header", "hero", "text", "signoff", "title", "events", "verse", "title", "articles", "giving", "social", "footer"]);
+  await expect(part(page, "hero").getByRole("textbox", { name: "Heading" })).toHaveValue("A new year, begun together");
   await shoot(page, "write");
 
   // Add (More), move with the buttons and the keyboard, undo.
   await page.locator('[data-add="more"]').click();
-  await page.getByRole("button", { name: "Divider" }).click();
-  expect(await order(page)).toHaveLength(8);
-  await options(page, "quote", "Quote or scripture");
+  await page.getByRole("button", { name: "Prayer list" }).click();
+  expect(await order(page)).toHaveLength(13);
+  await options(page, "verse", "Verse");
   await page.getByRole("button", { name: "Move up" }).click();
   await page.keyboard.press("Escape");
-  expect((await order(page)).indexOf("quote")).toBeLessThan((await order(page)).indexOf("columns"));
+  expect((await order(page)).indexOf("verse")).toBeLessThan((await order(page)).indexOf("events"));
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  expect((await order(page)).indexOf("columns")).toBeLessThan((await order(page)).indexOf("quote"));
-  await part(page, "quote").click({ position: { x: 4, y: 4 } });
-  await page.getByRole("button", { name: "Drag Quote or scripture" }).focus();
+  expect((await order(page)).indexOf("events")).toBeLessThan((await order(page)).indexOf("verse"));
+  await part(page, "verse").click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: "Drag Verse" }).focus();
   // One arrow is enough, also when the place above has to be scrolled in; what is said to a screen reader follows it.
-  const above = (await part(page, "columns").getAttribute("data-block"))!, said = page.locator('[id^="DndLiveRegion"]');
+  const above = (await part(page, "events").getAttribute("data-block"))!, said = page.locator('[id^="DndLiveRegion"]');
   await page.keyboard.press("Space"); await page.waitForTimeout(250);
   await page.keyboard.press("ArrowUp");
   await expect.poll(async () => (await said.allTextContents()).join(" "), { timeout: 10_000 }).toContain(`over droppable area ${above}`);
   await page.keyboard.press("Space");
-  await expect.poll(async () => (await order(page)).indexOf("quote") < (await order(page)).indexOf("columns")).toBe(true);
+  await expect.poll(async () => (await order(page)).indexOf("verse") < (await order(page)).indexOf("events")).toBe(true);
 
   // Edit: the subject in its drawer, the hero heading where it stands (the reader view follows), a secure link, and a text part.
   await row(page, "mail").click();
   await page.getByRole("textbox", { name: "Subject", exact: true }).fill("Grace news this week");
   await page.keyboard.press("Escape");
   await part(page, "hero").getByRole("textbox", { name: "Heading" }).fill("Hello from <b>Grace</b>");
-  await options(page, "hero", "Hero");
+  await options(page, "hero", "Picture card");
   await page.getByLabel("Button link").fill("http://insecure.test");
   await expect(page.getByText("Use a secure https link.")).toBeVisible();
   await expect(page.locator('[data-save-status="invalid"]')).toBeAttached();

@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 983 |
-| Role matrix | 869 |
-| Not covered by ministry roles | 114 |
+| Explicit API methods | 992 |
+| Role matrix | 871 |
+| Not covered by ministry roles | 121 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -132,6 +132,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/inquiries` | GET | GET |
 | `/api/account/inquiries/[inquiryId]` | POST, DELETE | POST, DELETE |
 | `/api/account/learning` | GET | GET |
+| `/api/account/legal` | POST | — |
 | `/api/account/minister-profile` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/account/ministers` | GET | GET |
 | `/api/account/ministers/[ministerId]` | GET | GET |
@@ -174,7 +175,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/catalog/[slug]/author-photo` | GET | — |
 | `/api/catalog/[slug]/content` | GET | — |
 | `/api/catalog/[slug]/cover` | GET | — |
-| `/api/catalog/[slug]/enrolment` | POST | — |
+| `/api/catalog/[slug]/enrolment` | POST, DELETE | — |
 | `/api/catalog/[slug]/files/[fileId]` | GET | GET |
 | `/api/catalog/[slug]/files/[fileId]/inline` | GET | GET |
 | `/api/catalog/[slug]/lessons/[lessonId]/attachments/[fileId]` | GET | — |
@@ -292,6 +293,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/feeds/communities/[file]` | GET | — |
 | `/api/feeds/social/[file]` | GET | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
+| `/api/files/scan-answer` | POST | — |
 | `/api/health` | GET | — |
 | `/api/integrations/ads/webhook/[provider]` | POST | — |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | — |
@@ -349,6 +351,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/reading-plans/[planId]/cover` | GET | — |
 | `/api/vitals` | POST | — |
 | `/api/workspace-invitations/accept` | POST | — |
+| `/api/workspace-invitations/decline` | POST | — |
+| `/api/workspace-invitations/preview` | POST | — |
 | `/api/workspaces` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/access` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/appearance` | PATCH | PATCH |
@@ -367,6 +371,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/blog/planner` | GET | GET |
 | `/api/workspaces/[tenantId]/blog/posts` | POST | POST |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]` | GET, PUT, DELETE | GET, PUT, DELETE |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]/album` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/author` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/destinations` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/slug` | GET | GET |
@@ -574,6 +579,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/events/[eventId]` | GET, PUT, PATCH | GET, PUT, PATCH |
 | `/api/workspaces/[tenantId]/events/[eventId]/calendar` | GET | GET |
 | `/api/workspaces/[tenantId]/events/[eventId]/check-ins` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/events/[eventId]/check-ins/going` | POST | — |
 | `/api/workspaces/[tenantId]/events/[eventId]/communities/[communityId]` | PUT, DELETE | PUT, DELETE |
 | `/api/workspaces/[tenantId]/events/[eventId]/cover` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/events/[eventId]/cover/uploads` | POST | POST |
@@ -731,7 +737,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/ownership-transfer/notifications` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/payments` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/payments/ledger` | GET | GET |
-| `/api/workspaces/[tenantId]/people-features` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/people-features` | GET, PATCH | PATCH |
 | `/api/workspaces/[tenantId]/plan` | GET | GET |
 | `/api/workspaces/[tenantId]/plan-wish` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/profile` | GET, PUT | GET, PUT |
@@ -807,6 +813,7 @@ These methods follow the authorization contract listed in the table. The invento
 | Route | Methods | Reason |
 | --- | --- | --- |
 | `/api/account/email` | POST, PUT | The signed-in person's own address; fresh sign-in, a code to the new address. [Integration cases](../../tests/integration/account-email.test.ts) |
+| `/api/account/legal` | POST | The signed-in person's own agreement to the legal texts, written only for oneself and off with its switch. [Integration cases](../../tests/integration/legal-acceptance.test.ts) |
 | `/api/account/ministry-address` | GET | The signed-in person asks whether a public address is free for a ministry they are about to create; a yes or no, never who has it; rate limited; no ministry role applies. |
 | `/api/account/photo` | PUT, DELETE | The signed-in person's own photo only. [Integration cases](../../tests/integration/account-photo.test.ts) |
 | `/api/account/photo/[userId]` | GET | Served to the person and to people who share a ministry or community. [Integration cases](../../tests/integration/account-photo.test.ts) |
@@ -821,7 +828,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/catalog/[slug]/author-photo` | GET | Public listing visibility and the author's own yes to being shown |
 | `/api/catalog/[slug]/content` | GET | Learner enrolment and item availability |
 | `/api/catalog/[slug]/cover` | GET | Public listing visibility and private-item access |
-| `/api/catalog/[slug]/enrolment` | POST | Learner account and item availability |
+| `/api/catalog/[slug]/enrolment` | POST, DELETE | Learner account and item availability; DELETE ends only the caller's own enrolment |
 | `/api/catalog/[slug]/lessons/[lessonId]/attachments/[fileId]` | GET | Learner enrolment and attachment to the requested lesson |
 | `/api/catalog/[slug]/lessons/[lessonId]/note` | PUT | Learner enrolment and ownership of the note |
 | `/api/catalog/[slug]/lessons/[lessonId]/progress` | PUT | Learner enrolment and ownership of the progress record |
@@ -845,6 +852,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/feeds/communities/[file]` | GET | Private calendar addressed by a revocable bearer token |
 | `/api/feeds/social/[file]` | GET | Public feed file |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
+| `/api/files/scan-answer` | POST | Signed virus scanner answer, checked over the exact body |
 | `/api/health` | GET | Public, no sign-in: answers only whether the app reaches its database |
 | `/api/integrations/ads/webhook/[provider]` | POST | Signed provider callback |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | Published image visibility |
@@ -901,6 +909,8 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/reading-plans/[planId]/cover` | GET | A redirect to the approved cover; no session. With `draft=1`, the ministry's and Harvest staff only. [Integration cases](../../tests/integration/reading-plans.test.ts) |
 | `/api/vitals` | POST | Anonymous speed reports (route pattern, device class, app version); off unless HARVEST_WEB_VITALS=enabled, same-origin rule and 8 kB limit |
 | `/api/workspace-invitations/accept` | POST | Recipient-bound invitation token |
+| `/api/workspace-invitations/decline` | POST | Recipient-bound invitation token |
+| `/api/workspace-invitations/preview` | POST | Recipient-bound invitation token |
 | `/api/workspaces/[tenantId]/assistant/conversations` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/messages` | OPTIONS | CORS preflight follows the Origin and Allow policy |
@@ -908,8 +918,10 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/events` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/conversations/[conversationId]/runs/[runId]/start` | OPTIONS | CORS preflight follows the Origin and Allow policy |
 | `/api/workspaces/[tenantId]/assistant/usage` | OPTIONS | CORS preflight follows the Origin and Allow policy |
+| `/api/workspaces/[tenantId]/events/[eventId]/check-ins/going` | POST | "Mark as going" at the door: the same people who may check in, only inside the check-in window, off with check-ins. [Integration cases](../../tests/integration/event-checkins.test.ts) |
 | `/api/workspaces/[tenantId]/leave` | POST | Own membership only; the last owner is refused. [Integration cases](../../tests/integration/member-remove-leave.test.ts) |
 | `/api/workspaces/[tenantId]/members/[userId]` | DELETE | Owner or admin removal with owner and admin guards. [Integration cases](../../tests/integration/member-remove-leave.test.ts) |
+| `/api/workspaces/[tenantId]/people-features` | GET | Which optional parts of People are on; only those who manage members may read it. [Integration cases](../../tests/integration/people-features-read.test.ts) |
 
 ### Ministry details under the existing profile methods
 

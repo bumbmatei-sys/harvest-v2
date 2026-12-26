@@ -138,14 +138,18 @@ test("ministry Discover for every member, Your listings for owners, items under 
 
   // Purchased: Courses lists the course; Products lists the course and the guide, which opens under the ministry address.
   await member.goto(`${root}/courses`);
-  const courseViews = member.getByRole("navigation", { name: "Show" });
-  await expect(courseViews.getByRole("link", { name: "Created" })).toHaveAttribute("aria-current", "page");
-  await courseViews.getByRole("link", { name: "Purchased" }).click();
+  // Created | Purchased sit in the page header's menu on a computer.
+  const menu = member.locator("[data-store-menu]").getByRole("button", { name: "Products" });
+  await menu.click();
+  await expect(member.getByRole("menuitem", { name: "Created" })).toHaveAttribute("aria-current", "page");
+  await member.getByRole("menuitem", { name: "Purchased" }).click();
   await expect(member).toHaveURL(new RegExp(`${root}/courses\\?view=purchased$`));
   await expect(member.locator('[data-slot="my-courses"]')).toContainText("Foundations of Prayer");
   await expect(member.locator('[data-slot="my-purchases"]')).toHaveCount(0);
   await member.goto(`${root}/products?view=purchased`);
-  await expect(member.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Purchased" })).toHaveAttribute("aria-current", "page");
+  await member.locator("[data-store-menu]").getByRole("button", { name: "Products" }).click();
+  await expect(member.getByRole("menuitem", { name: "Purchased" })).toHaveAttribute("aria-current", "page");
+  await member.keyboard.press("Escape");
   // Products: cards, two to a row (founder edit).
   const purchases = member.locator('[data-slot="my-purchases"]');
   await expect(purchases.locator('[data-slot="listing-card"]')).toHaveCount(2);

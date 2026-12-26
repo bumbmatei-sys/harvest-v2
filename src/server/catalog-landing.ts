@@ -202,18 +202,18 @@ export async function landingPhoto(db: Database, slug: string) {
 /** The "Look inside" pictures of a public product, in page order (storage key, name and type); empty when there are none. */
 export async function landingSample(db: Database, slug: string) {
   ensureEnabled();
-  // Shown to the public, so it needs the virus check as well as the catalog's own switch (0418, founder's orchestrator, 25 Dec 2026).
+  // Shown to the public, so it needs the virus check as well as the catalog's own switch (0391, founder's orchestrator, 25 Dec 2026).
   if (!fileScanOn() || !slugSchema.safeParse(slug).success) return [];
   const result = await db.transaction((tx) => tx.execute<{ data: { key: string; name: string; mime: "image/jpeg" | "image/png" | "image/webp" }[] | null }>(
     sql`select public.catalog_landing_sample(${slug}) as data`));
   return result.rows[0]?.data ?? [];
 }
 
-/** The type and size of each file of a published product, in the order its page lists them: the facts cards. Names and addresses are not part of it. */
+/** Each file of a published product in the order its page lists them: type, size, page count where known, and its name where a signed-out person may open the product. No addresses. */
 export async function landingFiles(db: Database, slug: string) {
   ensureEnabled();
   if (!slugSchema.safeParse(slug).success) return [];
-  const result = await db.transaction((tx) => tx.execute<{ data: { mime: string; size: number }[] }>(sql`select public.catalog_landing_files(${slug}) as data`));
+  const result = await db.transaction((tx) => tx.execute<{ data: { mime: string; size: number; name: string | null; pages: number | null }[] }>(sql`select public.catalog_landing_files(${slug}) as data`));
   return result.rows[0]?.data ?? [];
 }
 

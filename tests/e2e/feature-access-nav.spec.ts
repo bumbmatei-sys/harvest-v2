@@ -19,8 +19,8 @@ test("a collaborator with Social only sees Social; a guest sees no features", as
     expect(invite.status()).toBe(201);
     // The invitee opens the link in the browser and accepts on the invitation page.
     await guest.goto((await invite.json()).acceptUrl);
-    await guest.getByRole("button", { name: "Accept invitation" }).click();
-    await expect(guest.getByRole("heading", { name: "Invitation accepted" })).toBeVisible();
+    await guest.getByRole("button", { name: "Join", exact: true }).click();
+    await expect(guest.getByRole("heading", { name: "You joined" })).toBeVisible();
     await guest.getByRole("link", { name: "Open ministry" }).click();
     await expect(guest).toHaveURL(new RegExp(`/workspaces/${tenant}`));
     return { guest, context };

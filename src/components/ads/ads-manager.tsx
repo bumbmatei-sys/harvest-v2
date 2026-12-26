@@ -166,7 +166,7 @@ export function AdsManager({ tenantId, startsEmpty = false }: { tenantId: string
   </div>;
 
   // While the edit panel is open the page behind it is out of reach (the panel itself is drawn outside this element).
-  return <PhoneListHead inert={open !== null} className="flex min-w-0 flex-col gap-6" data-testid="ads-page" aria-busy={busy || undefined} {...(noAccount ? { "data-phone-fullscreen": "", "data-builder-screen": "", "data-phone-list-head": undefined } : {})}>
+  return <PhoneListHead inert={open !== null} className="flex min-w-0 flex-col gap-6" data-testid="ads-page" aria-busy={busy || undefined} {...(noAccount ? { "data-phone-fullscreen": "", "data-builder-screen": "", "data-tablet-screen": "list", "data-phone-list-head": undefined } : {})}>
     {noAccount && <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={unified ? moreSheet : moreDropdown} /></div>}
     {header}{noAccount ? null : phoneHead}
     {notice && <Alert variant="destructive" role="alert"><AlertDescription>{notice}</AlertDescription></Alert>}

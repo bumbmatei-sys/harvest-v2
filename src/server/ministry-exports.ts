@@ -5,7 +5,6 @@ import { auditLogs, campaigns, crmTasks, taskProjects, users, workspaceMembers }
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
 import { CSV_BOM, csvLine } from "../lib/csv";
-import { listCommunities, listCommunityMembers } from "./communities";
 import { EXPORT_MAX_ROWS } from "./crm-export";
 import { exportAllCrmFormAnswerRows } from "./crm-form-publication";
 import { eventRoster, listEventsBetween } from "./events";
@@ -57,15 +56,13 @@ export async function exportEvents(db: Database, userId: string, workspace: stri
   if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));
   await withTenant(db, userId, tenant, "communities:manage", async () => undefined);
   const events = await listEventsBetween(db, userId, tenant, new Date(Date.now() - 10 * 365 * 86_400_000), 15 * 365);
-  const names = new Map<string, string>();
-  for (const community of await listCommunities(db, userId, tenant)) for (const member of await listCommunityMembers(db, userId, tenant, community.id)) if (member.name.trim()) names.set(member.userId, member.name);
   const lines: Line[] = [];
   for (const event of events) {
     const row = [event.title, moment(event.startsAt), moment(event.endsAt), message(`Exports.values.event.${event.status}`)];
     let after: string | null = null, any = false;
     for (;;) {
       const entries = await eventRoster(db, userId, tenant, event.id, after);
-      for (const entry of entries) lines.push([...row, names.get(entry.userId) ?? message("Events.unnamed"), message(`Events.rsvp.${entry.state}`), message(entry.eligible ? "Events.seatActive" : "Events.seatLapsed")]);
+      for (const entry of entries) lines.push([...row, entry.name || message("Events.unnamed"), message(`Events.rsvp.${entry.state}`), message(entry.eligible ? "Events.seatActive" : "Events.seatLapsed")]);
       any ||= entries.length > 0;
       if (entries.length < 100 || lines.length > EXPORT_MAX_ROWS) break;
       after = entries[entries.length - 1].userId;

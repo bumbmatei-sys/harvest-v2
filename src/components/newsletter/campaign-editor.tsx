@@ -283,7 +283,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const titles = { audience: r("audience"), mail: r("mail"), when: r("when"), add: r("add"), send: r("send"), design: e("design"), rename: r("rename") } as const;
   const simple = typeof panel === "string" && panel !== "templates" && panel !== "reader" && panel !== "sender" ? panel : null;
 
-  return <div data-newsletter-editor data-builder-screen={phone ? "" : undefined} className={cn("min-w-0", phone ? "flex flex-col gap-3 pb-28" : "flex flex-col gap-4")} data-editable={!locked}>
+  return <div data-newsletter-editor data-builder-screen={phone ? "" : undefined} data-tablet-screen={phone ? "editor" : undefined} className={cn("min-w-0", phone ? "flex flex-col gap-3 pb-28" : "flex flex-col gap-4")} data-editable={!locked}>
     {phone ? <BuilderHeader title={r("title")} savedNote="" status={statusLine} backHref={back} menu={menu} />
       : <header className="flex items-center gap-3">
         <PhoneRoundButton asChild label={e("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>

@@ -12,6 +12,7 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
+import { CalmCover } from "@/components/cards/calm-cover";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -24,6 +25,7 @@ import { refusedLessonLink, type DocContent } from "@/lib/docs";
 import type { RichDoc } from "@/lib/rich-text";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { notify } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 const LessonTextEditor = dynamic(() => import("@/components/catalog/lesson-text-editor"), { ssr: false, loading: () => <div className="min-h-32" aria-busy="true" /> });
 
@@ -32,6 +34,9 @@ export type LessonScreenProps = {
   files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; alerts: React.ReactNode;
   patch: (change: Partial<LessonForm>) => void; onBack: () => void;
   onMove: (by: -1 | 1) => void; canUp: boolean; canDown: boolean; onDuplicate: () => void; /** Removes it and returns what puts it back. */ onRemove: () => () => void; /** Set when removing loses people's progress: asks first instead. */ askRemove: (() => void) | null;
+  /** A computer layout places the parts itself: the ••• menu, the lesson's fields, and the learner preview's opener. */
+  /** Counts undos and redos: the writing field takes its text only when it opens, so it opens again. */ revision?: number;
+  frame?: (parts: { menu: React.ReactNode; body: React.ReactNode; preview: () => void; title: string }) => React.ReactNode;
 };
 
 /** The drawing's solid play mark. */
@@ -47,7 +52,7 @@ function Setting({ icon: Icon, tone, title, meta, onClick, children }: { icon: t
   </li>;
 }
 
-export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number, word, video: videoLesson, disabled, savedNote, files, onFiles, alerts, patch, onBack, onMove, canUp, canDown, onDuplicate, onRemove, askRemove }: LessonScreenProps) {
+export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number, word, video: videoLesson, disabled, savedNote, files, onFiles, alerts, patch, onBack, onMove, canUp, canDown, onDuplicate, onRemove, askRemove, frame, revision = 0 }: LessonScreenProps) {
   const t = useTranslations("Catalog.lessonScreen"), l = useTranslations("Catalog.lessons"), a = useTranslations("Catalog.attachments"), b = useTranslations("Catalog.builder"), format = useFormatter();
   const [sheet, setSheet] = useState<"files" | "scripture" | "outline" | "preview" | "length" | null>(null), [linking, setLinking] = useState(false);
   const badLink = refusedLessonLink(lesson.body), video = parseVideoLink(lesson.videoUrl), badVideo = lesson.videoUrl.trim() !== "" && !video, badOutline = !validOutline(lesson.outline);
@@ -62,9 +67,7 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
   // A link that cannot be used stays in its field, to be corrected.
   const entering = linking || badVideo, askingLink = entering || !video;
 
-  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-lesson-screen="">
-    <BuilderHeader title={header} savedNote={savedNote} onBack={onBack} onPreview={() => setSheet("preview")}
-      menu={!disabled ? <>
+  const menu = !disabled ? <>
         {/* While the writing bar is up it covers the dock, so Save moves up here. */}
         {onSaveChanges && <PhoneRoundButton label={b("saveChanges")} disabled={saveBusy} onClick={onSaveChanges} onMouseDown={(event) => event.preventDefault()} data-lesson-save-top=""
           className="hidden! [:root:has([data-docs-keyboard-bar])_&]:inline-flex!"><Check aria-hidden="true" className="size-5" /></PhoneRoundButton>}
@@ -77,11 +80,19 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
             <DropdownMenuItem className="min-h-11" disabled={!canDown} onSelect={() => onMove(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={onDuplicate}><Copy aria-hidden="true" />{t("duplicate")}</DropdownMenuItem>
             <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => { if (askRemove) { askRemove(); return; } const undo = onRemove(); notify.success(t("removed"), { action: { label: t("undo"), onClick: undo } }); }}><Trash2 aria-hidden="true" />{t("remove")}</DropdownMenuItem>
-          </DropdownMenuContent></DropdownMenu></> : undefined} />
-    {alerts}
+          </DropdownMenuContent></DropdownMenu></> : undefined;
+  const body = <>
+    {/* A computer layout shows the alerts once, above its columns. */}
+    {!frame && alerts}
 
+    {/* A computer draws the video and the text as one card; a phone as the page itself. */}
+    <div className={frame ? "flex flex-col gap-3 overflow-hidden rounded-2xl border bg-card pb-3 shadow-soft [&_[data-lesson-video]>div]:rounded-none [&>div:last-child]:px-3" : "contents"}>
     {showVideo && <div data-lesson-video="">
-      {video && !entering ? <div className="relative [&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened />
+      {video && !entering ? <div className="relative [&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview="">{frame
+            // A computer shows the cover with a play mark; the outside player loads only after a tap.
+            ? <><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} art={<CalmCover seed={lesson.title || "lesson"} />} />
+              {!disabled && <Button type="button" variant="secondary" data-round="" data-lesson-change-video="" className="absolute end-2.5 top-2.5 min-h-11 rounded-full bg-card px-4 font-semibold shadow-soft" onClick={() => setLinking(true)}>{t("changeVideo")}</Button>}</>
+            : <LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened />}
           {lesson.durationMinutes ? <span className="pointer-events-none absolute end-2.5 bottom-2.5 rounded-lg bg-background/80 px-2 py-0.5 text-xs font-semibold" data-lesson-length="">{t("minutes", { minutes: lesson.durationMinutes })}</span> : null}</div>
         : <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--hv-tile-rose)_18%,var(--card))] p-4">
           <AppTile app={{ icon: SolidPlay, tone: "rose" }} className="size-14 rounded-full" />
@@ -103,10 +114,12 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
       className="field-sizing-content min-h-11 w-full resize-none rounded-md bg-transparent px-1 text-[27px] leading-tight font-bold tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onChange={(event) => patch({ title: event.target.value.replace(/\n/g, " ") })} />
 
-    <div className="[&_.docs-prose]:!min-h-24 [&_.docs-prose]:!text-[17px] [&_[data-docs-scroll]>div>div]:!mt-0 [&_[data-docs-keyboard-bar]]:!inset-x-3 [&_[data-docs-keyboard-bar]]:mb-3 [&_[data-docs-keyboard-bar]]:overflow-hidden [&_[data-docs-keyboard-bar]]:rounded-full [&_[data-docs-keyboard-bar]]:border [&_[data-docs-toolbar=keyboard]]:pe-8 [&_[data-docs-toolbar=keyboard]]:[mask-image:linear-gradient(to_right,black_calc(100%_-_32px),transparent)]" data-lesson-writing="">
+    <div className={cn(frame && "[&:not(:focus-within)_[data-docs-toolbar-bar]]:hidden [&_.docs-prose]:!mx-0 [&_.docs-prose]:!max-w-none [&_.docs-prose]:!px-0 [&_.ProseMirror]:!px-0 [&_[data-docs-scroll]>div>div]:!ps-0 [&_[data-block-handles]]:hidden", "[&_.docs-prose]:!min-h-24 [&_.docs-prose]:!text-[17px] [&_[data-docs-scroll]>div>div]:!mt-0 [&_[data-docs-keyboard-bar]]:!inset-x-3 [&_[data-docs-keyboard-bar]]:mb-3 [&_[data-docs-keyboard-bar]]:overflow-hidden [&_[data-docs-keyboard-bar]]:rounded-full [&_[data-docs-keyboard-bar]]:border [&_[data-docs-toolbar=keyboard]]:pe-8 [&_[data-docs-toolbar=keyboard]]:[mask-image:linear-gradient(to_right,black_calc(100%_-_32px),transparent)]")} data-lesson-writing="">
       {badLink !== null && <p role="alert" className="px-1 text-xs break-all text-destructive" data-lesson-bad-link="">{l("linkRefused", { link: badLink.slice(0, 120) })}</p>}
-      <LessonTextEditor value={lesson.body as DocContent} label={t("write")} placeholder={t("placeholder")} disabled={disabled} flush shortBar onChange={(body) => patch({ body: body as unknown as RichDoc })} />
+      <LessonTextEditor key={revision} value={lesson.body as DocContent} label={t("write")} placeholder={t("placeholder")} disabled={disabled} flush shortBar onChange={(body) => patch({ body: body as unknown as RichDoc })} />
     </div>
+    </div>
+
     </div>
 
     <ul className={card} data-lesson-settings="">
@@ -114,8 +127,10 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
         <Switch checked={lesson.published} disabled={disabled} onCheckedChange={(published) => patch({ published })} aria-label={t("visible")} />
       </Setting>
       {chosen.map((file) => <Setting key={file.id} icon={Paperclip} tone="gold" title={file.name} meta={size(file)}>
-        {!disabled && <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={a("remove", { name: file.name })}
-          onClick={() => patch({ attachmentFileIds: lesson.attachmentFileIds.filter((id) => id !== file.id) })}><X aria-hidden="true" /></Button>}
+        {!disabled && (frame ? <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("fileActions", { name: file.name })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44" sheetTitle={file.name}><DropdownMenuItem className="min-h-11" onSelect={() => patch({ attachmentFileIds: lesson.attachmentFileIds.filter((id) => id !== file.id) })}><Trash2 aria-hidden="true" />{a("remove", { name: file.name })}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+          : <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={a("remove", { name: file.name })}
+            onClick={() => patch({ attachmentFileIds: lesson.attachmentFileIds.filter((id) => id !== file.id) })}><X aria-hidden="true" /></Button>)}
       </Setting>)}
       <Setting icon={BookOpen} tone="indigo" title={l("scripture")} meta={lesson.scripture.trim() || undefined} onClick={() => setSheet("scripture")} />
       <Setting icon={ListOrdered} tone="teal" title={l("outline")} meta={outlinePoints(lesson.outline)?.join(" · ")} onClick={() => setSheet("outline")} />
@@ -123,8 +138,8 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
         className="flex min-h-13 w-full items-center gap-3 text-[15px] font-semibold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45"><Plus aria-hidden="true" className="size-5" />{b("addFile")}</button></li>}
     </ul>
 
-    {onSaveChanges && <div className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] [:root:has([data-docs-keyboard-bar])_&]:hidden">
-      <Button type="button" className={builderMainButton} disabled={saveBusy} onClick={onSaveChanges} data-lesson-save="" data-round="">{b("saveChanges")}</Button></div>}
+  </>;
+  const sheets = <>
     <PhoneSheet open={sheet === "files"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
       <PhoneSheetContent title={a("title")} closeLabel={b("close")} className="h-[85dvh] overflow-y-auto">
         <CatalogFilePicker tenantId={tenantId} value={lesson.attachmentFileIds} onChange={(next) => patch({ attachmentFileIds: next })} files={files} onFiles={onFiles} disabled={disabled}
@@ -168,5 +183,16 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
         </div>
       </PhoneSheetContent>
     </PhoneSheet>
+  </>;
+
+  if (frame) return <div data-lesson-screen="">{frame({ menu, body, preview: () => setSheet("preview"), title: header })}{sheets}</div>;
+
+  return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-tablet-screen="editor" data-lesson-screen="">
+    <BuilderHeader title={header} savedNote={savedNote} onBack={onBack} onPreview={() => setSheet("preview")}
+      menu={menu} />
+    {body}
+    {onSaveChanges && <div className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] [:root:has([data-docs-keyboard-bar])_&]:hidden">
+      <Button type="button" className={builderMainButton} disabled={saveBusy} onClick={onSaveChanges} data-lesson-save="" data-round="">{b("saveChanges")}</Button></div>}
+    {sheets}
   </div>;
 }

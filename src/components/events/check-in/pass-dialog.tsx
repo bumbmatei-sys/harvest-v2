@@ -9,7 +9,7 @@ import { qrExportColors } from "@/lib/theme-registry";
 import type { CheckInPass } from "@/lib/event-checkin/contract";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** The pass as one SVG path (quiet zone of four modules). Dark on white in every theme (the HC-03 QR export colours): a scanner needs the contrast, so no theme colour applies here. */
@@ -30,7 +30,7 @@ export function PassCode({ token, label }: { token: string; label: string }) {
  * (never stored on the device). Staff scan it at the door.
  */
 export function PassButton({ tenantId, eventId, title, timeZone }: { tenantId: string; eventId: string; title: string; /** Where the event takes place. */ timeZone: string }) {
-  const t = useTranslations("CheckIn"), takesPlace = useTakesPlace();
+  const t = useTranslations("CheckIn"), common = useTranslations("ComponentsAppShell"), takesPlace = useTakesPlace();
   const [open, setOpen] = useState(false);
   const [pass, setPass] = useState<CheckInPass | null>(null);
   const [failure, setFailure] = useState<"offline" | "unavailable" | null>(null);
@@ -45,16 +45,15 @@ export function PassButton({ tenantId, eventId, title, timeZone }: { tenantId: s
   }, [eventId, open, tenantId]);
   return <>
     <Button type="button" variant="outline" className="min-h-11" onClick={() => { setPass(null); setFailure(null); setOpen(true); }}><QrCode aria-hidden="true" />{t("myPass")}</Button>
-    <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setPass(null); }}>
-      <DialogContent className="sm:max-w-sm" data-pass-dialog="">
-        <DialogHeader>
-          <DialogTitle>{t("passTitle")}</DialogTitle>
-          <DialogDescription className={pass ? undefined : "sr-only"}>{pass ? t("passValid", { time: takesPlace(pass.expiresAt, timeZone) }) : title}</DialogDescription>
-        </DialogHeader>
-        {pass && <PassCode token={pass.token} label={t("passQr", { title })} />}
-        {!pass && !failure && <Skeleton className="mx-auto aspect-square w-full max-w-72 rounded-xl" />}
-        {failure && <Alert role="alert"><AlertDescription>{t(failure === "offline" ? "passOffline" : "passUnavailable")}</AlertDescription></Alert>}
-      </DialogContent>
-    </Dialog>
+    <PhoneSheet open={open} onOpenChange={(next) => { setOpen(next); if (!next) setPass(null); }}>
+      {open && <PhoneSheetContent title={t("passTitle")} closeLabel={common("phoneBack")} className="overflow-y-auto" data-pass-dialog="">
+        <div className="flex flex-col gap-3">
+          {pass && <p className="text-center text-sm text-muted-foreground">{t("passValid", { time: takesPlace(pass.expiresAt, timeZone) })}</p>}
+          {pass && <PassCode token={pass.token} label={t("passQr", { title })} />}
+          {!pass && !failure && <Skeleton className="mx-auto aspect-square w-full max-w-72 rounded-xl" />}
+          {failure && <Alert role="alert"><AlertDescription>{t(failure === "offline" ? "passOffline" : "passUnavailable")}</AlertDescription></Alert>}
+        </div>
+      </PhoneSheetContent>}
+    </PhoneSheet>
   </>;
 }

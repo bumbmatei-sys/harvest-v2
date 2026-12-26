@@ -118,7 +118,7 @@ export function FollowUpCaseView(props: FollowUpCaseViewProps) {
   const computerRows = permissions?.some((item) => item.channel === null) ? consentRows : channelRows;
   const problem = error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
 
-  return <div className={cn("flex flex-col gap-4", hasMain && "max-lg:pb-28")} data-phone-fullscreen="" data-builder-screen="" data-follow-up-case="">
+  return <div className={cn("flex flex-col gap-4", hasMain && "max-lg:pb-28")} data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="editor" data-follow-up-case="">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={back} menu={<PhoneRoundButton label={t("more")} onClick={() => setPanel("menu")} data-case-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <h1 className="sr-only lg:hidden">{person}</h1>
     <div className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">

@@ -2,7 +2,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ChevronRight, Download, Ellipsis, FileText, ImageIcon, Share, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Download, Ellipsis, FileText, ImageIcon, Share, Trash2 } from "lucide-react";
 import { MemberFileViewer } from "@/components/files/member-file-viewer";
 import { currentUser } from "@/components/files/saved-copy";
 import { useOfflineSupported } from "@/components/library/resource-parts";
@@ -10,16 +10,17 @@ import { circle } from "@/components/catalog/course-page/share-button";
 import { ShareLinkDialog } from "@/components/share-link-dialog";
 import { Button } from "@/components/ui/button";
 import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { announce } from "@/lib/announce";
 import { fileSizeFormat } from "@/lib/catalog";
 import { keepFile, refKey } from "@/lib/member-files";
 import { listOfflineFiles, offlineChanged, removeOfflineFile } from "@/lib/offline-files";
-import { plainName } from "@/lib/my-resources";
 import { notify } from "@/lib/toast";
 import { readParam } from "./get-product";
+import { fileCard, FileFace, fileKind, fileTitle } from "./file-card";
 
-export type OwnedFile = { id: string; name: string; mime: string | null; size: number | null };
+export type OwnedFile = { id: string; name: string; mime: string | null; size: number | null; pages?: number | null };
 const ref = (slug: string, file: OwnedFile) => ({ source: "product" as const, slug, fileId: file.id, lessonId: null, name: file.name, mime: file.mime });
 
 /** One reader and one view of this device's copies for the page: the rows, "Read now", the phone's "…" and the computer card share them. */
@@ -31,8 +32,7 @@ export function OwnedReader({ slug, title, files, children }: { slug: string; ti
   const t = useTranslations("Library"), supported = useOfflineSupported() === true;
   const [viewingId, setViewing] = useState<string | null>(null), [saved, setSaved] = useState<ReadonlySet<string>>(new Set()), [busy, setBusy] = useState(false);
   const viewing = files.find((file) => file.id === viewingId) ?? null, first = files[0]?.id;
-  /** One file is called by the product's own title; several by their names, read as words. */
-  const nameOf = (file: OwnedFile) => { const words = plainName(file.name).replace(/[-_]+/g, " "); return files.length === 1 ? title : words.charAt(0).toLocaleUpperCase() + words.slice(1); };
+  const nameOf = (file: OwnedFile) => fileTitle(file.name, title, files.length);
   async function read() {
     const user = await currentUser();
     const kept = new Set(user ? (await listOfflineFiles(user)).map((item) => item.key) : []);
@@ -101,12 +101,30 @@ export function OwnedMenu({ title, link, shareTitle }: { title: string; link: st
   </>;
 }
 
-/** The computer card's "Save offline", or "Remove from device". */
+/** The computer's "Save offline"; once saved it says so, and pressing it offers to take the files off this device. */
 export function OwnedSave() {
-  const l = useTranslations("Library"), { saved, supported, busy, keep, drop } = useOwned();
+  const t = useTranslations("ProductPage"), l = useTranslations("Library"), { saved, supported, busy, keep, drop } = useOwned();
   if (!supported) return null;
-  return <Button type="button" variant="outline" className="min-h-11 w-full rounded-full bg-card shadow-soft" disabled={busy} onClick={saved.size > 0 ? drop : keep} data-product-save="">
-    {busy ? <Spinner decorative size="sm" /> : saved.size > 0 ? <Trash2 aria-hidden="true" /> : <Download aria-hidden="true" />}{saved.size > 0 ? l("removeOffline") : l("saveOffline")}</Button>;
+  const look = "min-h-13 rounded-full bg-card px-6 text-base shadow-soft";
+  if (saved.size === 0) return <Button type="button" variant="outline" className={look} disabled={busy} onClick={keep} data-product-save="">{busy ? <Spinner decorative size="sm" /> : <Download aria-hidden="true" />}{l("saveOffline")}</Button>;
+  return <DropdownMenu>
+    <DropdownMenuTrigger asChild><Button type="button" variant="outline" className={look} data-product-save=""><Check aria-hidden="true" />{t("savedOffline")}</Button></DropdownMenuTrigger>
+    <DropdownMenuContent align="start" className="w-56"><DropdownMenuItem className="min-h-11" onSelect={drop}><Trash2 aria-hidden="true" />{l("removeOffline")}</DropdownMenuItem></DropdownMenuContent>
+  </DropdownMenu>;
+}
+
+/** The computer's "Your files": each card opens the reader. */
+export function OwnedCards({ files, label }: { files: OwnedFile[]; label: string }) {
+  const t = useTranslations("ProductPage"), c = useTranslations("CatalogPublic"), format = useFormatter(), { open, title, saved } = useOwned();
+  return <ul aria-label={label} className="grid gap-4.5 md:grid-cols-2 lg:grid-cols-3">{files.map((file, index) => {
+    const name = title(file), facts = [t("type", { mime: fileKind(file.mime) }), file.pages ? t("pages", { count: file.pages }) : file.size === null ? null : format.number(...fileSizeFormat(file.size))].filter(Boolean).join(", ");
+    return <li key={file.id} className="min-w-0">
+      <button type="button" aria-label={c("openNamed", { name })} onClick={() => open(file)} className={`${fileCard} outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-file-card="">
+        <FileFace index={index} mime={file.mime} name={name} line={saved.has(file.id) ? t("savedLine", { line: facts }) : facts} />
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+    </li>;
+  })}</ul>;
 }
 
 function Row({ file }: { file: OwnedFile }) {

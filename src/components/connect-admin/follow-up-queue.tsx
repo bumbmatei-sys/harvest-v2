@@ -49,7 +49,7 @@ export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor
   const filtered = query.state !== "all" || query.view !== undefined || campaign !== undefined;
   const badge = (state: FollowUpCaseState) => { const look = stateBadge(state); return <Badge className={cn("shrink-0", look.className)}>{t(`badges.${look.label}`)}</Badge>; };
   // A flex column, so the gap also follows the header, which sits in a `contents` wrapper.
-  return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="">
+  return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={<PhoneRoundButton label={t("more")} onClick={() => setMenu(true)} data-follow-up-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <div className="flex items-center justify-between gap-3 max-lg:hidden">
       <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>

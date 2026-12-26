@@ -172,7 +172,8 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await phone.setViewportSize({ width: 390, height: 844 });
     phone.once("dialog", (dialog) => void dialog.accept());
     await phone.goto(`${root}/products/new/download`);
-    await expect(phone.locator("[data-editor-phone-steps] [data-layout=rail]")).toBeVisible();
+    // A new product is the builder at once.
+    await expect(phone.locator("[data-builder-publish]")).toBeVisible();
     await audit(phone, "editor-390-new-download");
 
     // Communities: list-block29 rows, New community full screen, the editor's steps as pills, its More menu with Points, no breadcrumb.
@@ -207,12 +208,11 @@ test("M8 on phones: catalog editor, communities, Your access and Analytics; desk
     await audit(phone, "community-360-people");
     await phone.context().close();
 
-    // Desktop at 1440: the editors keep their header buttons, step list and breadcrumb; Communities keeps its table; the lesson cards stay cards.
-    await page.goto(`${root}/products/${course.id}?step=content`);
-    await expect(page.locator("[data-editor-phone-steps]")).toBeHidden();
-    await expect(page.getByRole("button", { name: "Archive" })).toBeVisible();
+    // Desktop at 1440: a course is its computer builder; Communities keeps its table; the lesson cards stay cards.
+    await page.goto(`${root}/products/${course.id}`);
+    await expect(page.locator("[data-course-builder]")).toBeVisible();
+    await expect(page.locator("[data-builder-block]")).toHaveCount(2);
     await expect(page.locator("[data-lesson-row]")).toHaveCount(0);
-    await expect(page.locator("[data-lesson]")).toHaveCount(2);
     await audit(page, "editor-1440", false);
     await page.goto(`${root}/communities`);
     await expect(page.locator("[data-community-rows]")).toBeHidden();

@@ -42,6 +42,7 @@ import { ProjectOverview, type OverviewTile } from "@/components/campaigns/proje
 import { RestoreProject } from "@/components/campaigns/restore-project";
 import { projectSections, type ModuleKey } from "@/lib/campaign-wizard";
 import { listConnectLinks } from "@/server/connect-links";
+import { blogEnabled } from "@/server/blog-mode";
 import { ProjectOptions } from "@/components/campaigns/project-options";
 import { getCampaignBoards } from "@/server/campaign-boards";
 import { getCampaignBudget } from "@/server/campaign-budget";
@@ -149,7 +150,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const money = (cents: string, currency: string) => formatCents(cents, currency, locale);
   const available = (tab: string) => tab === "tasks" ? shows.tasks && boardsView !== null : tab === "team" ? shows.team && team !== null : tab === "budget" ? shows.budget && budgetView !== null : reportView !== null;
   const overview = <>
-    <CampaignCover tenantId={tenantId} campaignId={campaignId} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
+    <CampaignCover tenantId={tenantId} campaignId={campaignId} type={campaign.type} coverFileId={campaign.coverFileId} alt={t("coverAlt", { name: campaign.name })} />
     {canActivate && <div className="max-lg:hidden"><CampaignStatusAction tenantId={tenantId} campaignId={campaignId} status={campaign.status} /></div>}
     <ProjectOverview
       tiles={archived ? [
@@ -198,7 +199,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   ] : [];
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    <ProjectOptions openWork={{ tasks: allTasks.length - tasksDone, followUps: followUp ? followUp.counts.waiting + followUp.counts.assigned + followUp.counts.connected : 0 }} next={nextSteps} tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} canArchive={canArchive} archived={archived} teamEnabled={team !== null && shows.team} tools={campaign.tools} usedTools={used} canChangeTools={canActivate} backHref={`/workspaces/${tenantId}/campaigns`} pinned={await isHomePinned(getDb(), session.user.id, tenantId, "project", campaignId)}
+    <ProjectOptions canReport={Boolean(!archived && blogEnabled() && workspace && can(workspace.role, "blog:manage"))} openWork={{ tasks: allTasks.length - tasksDone, followUps: followUp ? followUp.counts.waiting + followUp.counts.assigned + followUp.counts.connected : 0 }} next={nextSteps} tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} canArchive={canArchive} archived={archived} teamEnabled={team !== null && shows.team} tools={campaign.tools} usedTools={used} canChangeTools={canActivate} backHref={`/workspaces/${tenantId}/campaigns`} pinned={await isHomePinned(getDb(), session.user.id, tenantId, "project", campaignId)}
       details={{ name: campaign.name, description: campaign.description, place: placeLine(campaign.cityRegion, campaign.country), startDate: campaign.startDate, endDate: campaign.endDate, timeZone: campaign.timeZone }} ministryZone={timeZoneOrDefault(workspace?.timeZone)} />
     <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={archived ? project("archived") : t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
       progressLabel={allTasks.length ? project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent }) : project("noTasks")} people={(shows.team ? teamPeople : []).slice(0, 4).map((person) => person.name || initials(null))}

@@ -101,11 +101,10 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await editor.getByLabel("Quote", { exact: true }).fill("Ten minutes a day changed how I pray.");
   // A sale without a price is refused before it is sent.
   await editor.getByLabel("Sale price", { exact: true }).fill("10");
-  await editor.getByRole("button", { name: "Save sales page" }).click();
-  await expect(editor.getByText("Set a price before a sale.")).toBeVisible();
+  // The sales page saves itself in the builder.
+  await expect(editor.getByText("Set a price before a sale.")).toBeVisible({ timeout: 30_000 });
   await editor.getByLabel("Sale price", { exact: true }).fill("");
-  await editor.getByRole("button", { name: "Save sales page" }).click();
-  await expect(editor.getByRole("status").filter({ hasText: "Sales page saved." })).toBeVisible();
+  await expect(editor.getByRole("status").filter({ hasText: "Sales page saved." })).toBeVisible({ timeout: 30_000 });
   // The editor shell around the step is shared and checked by its own specs; this checks the Sales page step.
   await shots(page, "editor", "[data-slot=sales-page-editor]");
 
@@ -121,9 +120,9 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(anon.getByRole("heading", { name: "Questions", level: 2 })).toBeVisible();
   await expect(anon.getByRole("link", { name: "Start for free" }).filter({ visible: true })).toBeVisible();
   await expect(anon.getByText(/checkout/i)).toHaveCount(0);
-  // No reviews yet: no rating summary or star bars, only the empty line.
+  // No reviews yet: no Reviews part at all.
   await expect(anon.locator("[data-slot=landing-rating-summary]")).toHaveCount(0);
-  await expect(anon.getByText("No reviews yet.")).toBeVisible();
+  await expect(anon.getByRole("heading", { name: "Reviews" })).toHaveCount(0);
   const html = await anon.content();
   expect(html).not.toContain(tenant);
   expect(html).not.toContain(course.id);
@@ -230,18 +229,22 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   const saver = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": "10.9.8.7" } }), save = await saver.newPage(), email = `saver-${slug}@example.test`;
   await save.goto(`/courses/${slug}`);
   await save.locator("[data-course-card]").getByRole("link", { name: "Save" }).click();
-  await expect(save.getByRole("button", { name: "Send sign-in code" })).toBeEnabled();
   await save.getByLabel("Email address").fill(email);
-  await save.getByRole("button", { name: "Send sign-in code" }).click();
+  // Continue stays off until the page is ready and an address is typed.
+  await expect(save.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
+  await save.getByRole("button", { name: "Continue", exact: true }).click();
   let code = "";
   await expect.poll(async () => {
     const mails = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string; text: string });
     return (code = mails.find((mail) => mail.to === email)?.text.match(/\b\d{6}\b/)?.[0] ?? "").length;
   }).toBe(6);
+  const stored = save.waitForResponse((response) => response.url().includes("/api/discover/saves") && response.request().method() === "POST");
   await save.getByRole("textbox", { name: "Six-digit code", exact: true }).fill(code);
   const kept = save.locator("[data-course-save]");
   await expect(kept).toHaveText("Saved");
   await expect(save).toHaveURL(new RegExp(`/courses/${slug}$`));
+  // The word changes before the answer: reload only once the save has been stored.
+  expect((await stored).ok()).toBe(true);
   await save.reload();
   await expect(kept).toHaveText("Saved");
   // Two quick taps while the first answer is slow: the last one is what stays.
