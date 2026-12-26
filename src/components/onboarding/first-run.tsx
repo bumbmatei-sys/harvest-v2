@@ -23,7 +23,8 @@ import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, 
 import { cn } from "@/lib/utils";
 import { firstRunKey } from "@/lib/first-run-storage";
 import { PlanCards } from "./plan-step";
-import { SignInSteps, useSignInLimit } from "@/components/sign-in/sign-in-steps";
+import { SignInSteps } from "@/components/sign-in/sign-in-steps";
+import { useSignInLimit } from "@/components/sign-in/use-sign-in-limit";
 import { LegalSignUpLine } from "@/components/legal/legal-sign-up-line";
 import type { BillingInterval } from "@/lib/plan-catalog";
 import { resumeSteps, type Resume, type WishPlan } from "@/lib/onboarding-store";

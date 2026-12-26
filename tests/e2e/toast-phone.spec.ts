@@ -58,10 +58,10 @@ test("a phone toast sits above the dock and keeps the header clear", async ({ pa
   await page.reload();
   await main.getByRole("checkbox").first().click();
   await expect(toast).toContainText("Task completed");
-  // A short screen, so the form reaches the top as the tall panels do.
-  await page.setViewportSize({ width: 390, height: 520 });
   await page.locator("main [data-phone-more]").click();
   await page.getByRole("dialog").getByRole("button", { name: /^(New|Add) task$/ }).click();
+  // A short screen, so the form reaches the top as the tall panels do. Shortened only now: on the short screen the message, which takes presses, would lie over the button.
+  await page.setViewportSize({ width: 390, height: 520 });
   const panel = page.getByRole("dialog").last(), message = page.locator("[data-sonner-toast]").filter({ hasText: "Task completed" }).first();
   const title = panel.getByRole("heading", { name: /^(New|Add) task$/ });
   await expect(title).toBeVisible();

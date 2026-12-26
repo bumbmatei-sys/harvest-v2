@@ -21,7 +21,7 @@ type Manifest = {
   title: string; description: string; cover: FormDefinition["cover"]; logoUrl: string; endTitle: string; endBody: string; ministryName: string | null;
   nameField: string | null; ownEnd: { title: boolean; body: boolean };
   ministry: { handle: string; kind: string | null; city: string | null; logo: boolean } | null;
-  blocks: Pick<FormDefinition["blocks"][number], "id" | "type" | "label" | "required" | "options" | "text">[]; settings: Omit<FormDefinition["settings"], "ownerId" | "labels" | "landing">;
+  opened?: string; blocks: Pick<FormDefinition["blocks"][number], "id" | "type" | "label" | "required" | "options" | "text">[]; settings: Omit<FormDefinition["settings"], "ownerId" | "labels" | "landing">;
   newsletter?: { wordingVersion: string; consentText: string; fixedNotice: string }; proof: string;
 };
 const address = (slug: string) => `/api/f/${encodeURIComponent(slug)}`;
@@ -74,12 +74,12 @@ function Heading({ children }: { children: string }) {
 }
 const Line = ({ children }: { children: string }) => <p className="mx-auto mt-2.5 max-w-xs text-[17px] leading-normal whitespace-pre-line text-balance text-muted-foreground">{children}</p>;
 
-function Closed({ busy }: { busy: boolean }) {
+function Closed({ busy, paused }: { busy: boolean; /** Closed for now (Free plan): nothing to ask for, nothing to retry. */ paused: boolean }) {
   const t = useTranslations("HostedForm");
   return <VisitorFrame screen="closed" variant="dusk" over={<FormArt kind="closed" />}>
     <div role="status" data-form-unavailable="" className="text-center">
-      <Heading>{t("closedTitle")}</Heading><Line>{t(busy ? "busy" : "closedLine")}</Line>
-      <Button type="button" className={cn(mainButton, "mt-7.5 bg-foreground text-background hover:bg-foreground/90")} onClick={() => window.location.reload()}>{t("retry")}</Button>
+      {paused ? <Heading>{t("pausedTitle")}</Heading> : <><Heading>{t("closedTitle")}</Heading><Line>{t(busy ? "busy" : "closedLine")}</Line>
+      <Button type="button" className={cn(mainButton, "mt-7.5 bg-foreground text-background hover:bg-foreground/90")} onClick={() => window.location.reload()}>{t("retry")}</Button></>}
     </div>
   </VisitorFrame>;
 }
@@ -118,12 +118,14 @@ function Loading() {
 }
 
 export function HostedForm({ slug }: { slug: string }) {
-  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy" | "paused">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
   const [sent, setSent] = useState<FormAnswers | null>(null);
+  const opened = useRef<string | undefined>(undefined);
   const load = useCallback(async () => {
-    const response = await fetch(address(slug), { headers: { Accept: "application/json" } });
+    const response = await fetch(address(slug), { headers: { Accept: "application/json", ...(opened.current ? { "x-form-opened": opened.current } : {}) } });
     if (response.status === 429) return "busy" as const;
-    return response.ok ? await response.json() as Manifest : "unavailable" as const;
+    if (response.ok) { const data = await response.json() as Manifest; opened.current = data.opened; return data; }
+    return (await response.json().catch(() => null) as { error?: string } | null)?.error === "closed" ? "paused" as const : "unavailable" as const;
   }, [slug]);
   useEffect(() => {
     let live = true;
@@ -138,7 +140,7 @@ export function HostedForm({ slug }: { slug: string }) {
   const send = useFormSender<Manifest>(slug, load, setManifest);
 
   if (state === "loading") return <Loading />;
-  if (state !== "ready" || !manifest) return <Closed busy={state === "busy"} />;
+  if (state !== "ready" || !manifest) return <Closed busy={state === "busy"} paused={state === "paused"} />;
 
   const definition: FormDefinition = { kind: "crm-form-v1", revision: 1, updatedAt: "", title: manifest.title, description: manifest.description, cover: manifest.cover, logoUrl: manifest.logoUrl, destination: null,
     endTitle: manifest.endTitle, endBody: manifest.endBody, blocks: manifest.blocks.map((block) => ({ ...block, mapTo: null })),
@@ -146,7 +148,8 @@ export function HostedForm({ slug }: { slug: string }) {
     ...(manifest.newsletter ? { newsletter: { listIds: [], ...manifest.newsletter } } : {}) };
 
   async function submit(answers: FormAnswers) {
-    await send(manifest!, answers);
+    // Closed while it was being filled in: say so; the answer was not kept.
+    try { await send(manifest!, answers); } catch (error) { if (error instanceof Error && error.message === "paused") { setState("paused"); return; } throw error; }
     if (manifest!.settings.redirectUrl) window.location.assign(manifest!.settings.redirectUrl);
     else { setSent(answers); window.scrollTo(0, 0); }
   }

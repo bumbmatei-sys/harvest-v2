@@ -1,6 +1,6 @@
 {
   "id": "9e5af27b-127a-45b4-a6fe-9d56f6311ba2",
-  "prevId": "356e310b-2ad3-4f86-824b-772f43c22e14",
+  "prevId": "49d1aee9-9133-47f0-9ceb-b64d02d661f2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -44143,6 +44143,63 @@
           "value": "\"ministry_first_steps\".\"goal\" is null or \"ministry_first_steps\".\"goal\" in ('connect', 'events', 'giving', 'community')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.ministry_intake_notices": {
+      "name": "ministry_intake_notices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient_user_id": {
+          "name": "recipient_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "read_at": {
+          "name": "read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.ministry_locations": {

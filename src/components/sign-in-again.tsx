@@ -7,10 +7,10 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { Button } from "@/components/ui/button";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Spinner } from "@/components/ui/spinner";
-import { useSignInLimit } from "@/components/sign-in/sign-in-steps";
+import { useSignInLimit } from "@/components/sign-in/use-sign-in-limit";
 import { authClient } from "@/lib/auth-client";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
-import { RESEND_SECONDS } from "@/lib/first-run";
+import { RESEND_SECONDS } from "@/lib/resend-seconds";
 import { backAgain, hostSignInAgain, isSamePerson, setPagePerson, signInAgain, signInNeeded, watchSignInNeeded, whoIsSignedIn } from "@/lib/session-held";
 import "@/components/sign-in/sign-in-steps.css";
 

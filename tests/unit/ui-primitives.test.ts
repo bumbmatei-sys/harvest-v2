@@ -105,7 +105,10 @@ describe("notify helper", () => {
   it("passes description, id, duration and a single action", () => {
     const onClick = vi.fn();
     notify.success("Removed", { description: "One item", id: "x", duration: 9000, action: { label: "Undo", onClick } });
-    expect(toast.success).toHaveBeenCalledWith("Removed", { description: "One item", id: "x", duration: 9000, action: { label: "Undo", onClick } });
+    // With an id the helper also notes when the toast closes, and the action notes it before running.
+    expect(toast.success).toHaveBeenCalledWith("Removed", { description: "One item", id: "x", duration: 9000, onDismiss: expect.any(Function), onAutoClose: expect.any(Function), action: { label: "Undo", onClick: expect.any(Function) } });
+    (vi.mocked(toast.success).mock.calls[0]![1]!.action as unknown as { onClick: () => void }).onClick();
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
   it("dismisses by id or all", () => {
     notify.dismiss("x"); notify.dismiss();

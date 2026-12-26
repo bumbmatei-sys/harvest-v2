@@ -1,3 +1,4 @@
+import { admitAdLead } from "../plan-intake";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
@@ -109,6 +110,7 @@ export async function convertLeadToContact(db: Database, user: string, workspace
     const [lead] = await tx.select({ fields: adsLeads.fields }).from(adsLeads).where(and(eq(adsLeads.tenantId, tenant), eq(adsLeads.id, id)));
     const answer = (name: string) => { const value = lead?.fields?.[name]; return typeof value === "string" && value.trim() ? value.trim() : undefined; };
     await installSealedIdentifiers(tx, { email: answer("email"), phone: answer("phone") });
+    await admitAdLead(tx, tenant);
     const r = (await tx.execute<{ r: ConvertOutcome }>(sql`select public.ads_lead_convert(${id}::uuid) as r`)).rows[0].r;
     if (r.outcome === "not_found") throw unavailable();
     if (r.outcome === "invalid_lead" || r.outcome === "conflict") throw invalid(r.outcome === "conflict" ? "CONTACT_CONFLICT" : "LEAD_NOT_CONVERTIBLE");

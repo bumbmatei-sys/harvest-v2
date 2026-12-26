@@ -1312,7 +1312,8 @@
     "blogPhotoBeingChecked": "A photo is still being checked. Try again in a moment.",
     "blogAlbumFull": "The album is full.",
     "helpLimit": "That is the most for today. Try again tomorrow.",
-    "harvestTeamLastOwner": "You are the last owner of the Harvest team. Name another owner before deleting your account."
+    "harvestTeamLastOwner": "You are the last owner of the Harvest team. Name another owner before deleting your account.",
+    "communityFull": "This community is full right now"
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -17100,7 +17101,8 @@
       "social": "Social post",
       "referral": "Church referral",
       "roster": "Serving",
-      "booking": "Meeting"
+      "booking": "Meeting",
+      "plan": "Free plan"
     },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
@@ -17139,7 +17141,10 @@
       "event_ministry_closing": "This ministry is closing",
       "booking_team": "Booked a meeting with you",
       "booking_moved": "Moved the meeting",
-      "booking_cancelled": "Meeting cancelled"
+      "booking_cancelled": "Meeting cancelled",
+      "intake_started": "Full at 100 people. Public forms stay open until {date}",
+      "intake_ending": "Public forms close on {date}",
+      "intake_ended": "Public forms closed on {date}"
     },
     "kindSettings": {
       "alwaysOn": "Always on",
@@ -20815,7 +20820,8 @@
     "kindChurch": "Church",
     "kindMinistry": "Ministry",
     "kindMissionary": "Missionary",
-    "kindIn": "{kind} in {city}"
+    "kindIn": "{kind} in {city}",
+    "pausedTitle": "This form is closed for now"
   },
   "Waiting": {
     "title": "Waiting",

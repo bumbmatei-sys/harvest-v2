@@ -3473,7 +3473,7 @@ export const catalogLessons = pgTable("catalog_lessons", {
   videoProvider: text("video_provider", { enum: ["youtube", "vk"] }), videoId: text("video_id"),
   // 0212: optional Scripture (a reference and passage, plain text) and outline (ordered short points) shown on the learner's Overview and Outline tabs.
   scripture: text("scripture"), outline: text("outline").array(),
-  // 0427: the author added it as a video lesson, so the builder calls it one before a link is pasted. Learners see a video only where there is a link.
+  // 0403: the author added it as a video lesson, so the builder calls it one before a link is pasted. Learners see a video only where there is a link.
   videoLesson: boolean("video_lesson").notNull().default(false),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.itemId, t.id] }), unique().on(t.tenantId, t.itemId, t.position),
@@ -6995,7 +6995,7 @@ export const bookingMails = pgTable("booking_mails", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
-  kind: text("kind").$type<"booked" | "day_before" | "hour_before" | "moved" | "cancelled" | "team">().notNull(),
+  kind: text("kind").$type<"booked" | "day_before" | "hour_before" | "moved" | "new_member" | "cancelled" | "team">().notNull(),
   toWhom: text("to_whom").$type<"visitor" | "member">().notNull(),
   linkVersion: integer("link_version").notNull(),
   sendAfter: timestamp("send_after", { withTimezone: true }).notNull(),
@@ -7005,3 +7005,13 @@ export const bookingMails = pgTable("booking_mails", {
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("booking_mails_once").on(t.bookingId, t.kind, t.toWhom, t.linkVersion), index("booking_mails_due_idx").on(t.sendAfter)]);
+/** The Free plan's public ways in (0404): one period per ministry, written only by the database, and its notices to the owners. */
+export const ministryIntakeNotices = pgTable("ministry_intake_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  recipientUserId: text("recipient_user_id").notNull(),
+  kind: text("kind").$type<"started" | "ending" | "ended">().notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
