@@ -139,8 +139,19 @@ test("ministry Discover for every member, Your listings for owners, items under 
     const start = member.getByRole("button", { name: "Start for free" }).locator("visible=true");
     await expect(start).toHaveCount(1);
     await start.click({ trial: true });
-    // One way back: the ministry app's own bar on a phone.
-    await expect(member.locator("[data-cover-bar] [data-testid=phone-detail-back]").locator("visible=true")).toHaveCount(0);
+    if (width < 1024) {
+      // One bar, the page's own: nothing above the cover, one way back, and a way back still after scrolling to the end.
+      await expect(member.locator("[data-shell-header]")).toBeHidden();
+      const back = member.locator("[data-testid=phone-detail-back]").locator("visible=true");
+      await expect(back).toHaveCount(1);
+      expect((await member.locator("[data-course-page]").boundingBox())!.y).toBeLessThanOrEqual(1);
+      expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+      await member.screenshot({ path: `docs/screenshots/ministry-discover/member-course-start-phone.png` });
+      await member.locator("[data-course-page] h2").last().scrollIntoViewIfNeeded();
+      await member.mouse.wheel(0, 2_000);
+      await expect(back.first()).toBeInViewport();
+      await member.screenshot({ path: `docs/screenshots/ministry-discover/member-course-scrolled-phone.png` });
+    }
     await expect(member.getByRole("link", { name: "Get it now" }).locator("visible=true")).toHaveCount(0);
     await audit(member, `member-course-start-${width}`);
   }
@@ -149,7 +160,8 @@ test("ministry Discover for every member, Your listings for owners, items under 
   await expect(member.getByRole("heading", { name: "Prayer Guide", level: 1 })).toBeVisible();
   await expect(member.getByRole("list", { name: "Files" }).getByText("Prayer Guide", { exact: true })).toBeVisible();
   await member.setViewportSize({ width: 390, height: 844 });
-  await expect(member.locator("[data-cover-bar] [data-testid=phone-detail-back]").locator("visible=true")).toHaveCount(0);
+  await expect(member.locator("[data-shell-header]")).toBeHidden();
+  await expect(member.locator("[data-testid=phone-detail-back]").locator("visible=true")).toHaveCount(1);
   await member.screenshot({ path: `docs/screenshots/ministry-discover/member-product-phone.png` });
   await member.setViewportSize({ width: 1280, height: 900 });
   // The wrong type redirects to the right address under the ministry.
