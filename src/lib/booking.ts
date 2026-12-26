@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 
-/** How long things are kept (a proposal the founder is asked about; change them here only). */
+/** How long things are kept (decided by the founder, 26 December 2026). Run by public.booking_cleanup(days, months) on the one clean-up schedule. */
 export const BOOKING_NOTE_DAYS = 30;
 export const BOOKING_KEEP_MONTHS = 12;
 /** A time is held this long while the visitor confirms the address. */
@@ -61,10 +61,15 @@ export const holdInput = z.strictObject({ kind: id, startsAt: moment, timeZone: 
   /** Required for phone meetings, refused otherwise. */ phone: words(40).nullable(), note: words(1000).nullable(),
   /** One per attempt: a double tap makes one booking. */ requestId: id, proof: z.string().max(300), website: z.literal("").optional() });
 export type HoldInput = z.infer<typeof holdInput>;
-/** `held` waits for the address to be confirmed with the app's sign-in code; `booked` is done. `taken`: somebody else got the time, show the times again. */
-export type HoldResult = { outcome: "held"; hold: string; expiresAt: string } | { outcome: "booked"; booking: VisitorBooking } | { outcome: "taken" };
-export const confirmInput = z.strictObject({ hold: z.string().min(20).max(200) });
-export type ConfirmResult = { outcome: "booked"; booking: VisitorBooking } | { outcome: "taken" };
+/**
+ * `held` waits for the six-digit code sent to the address (no account, nobody is signed in); `booked` is done, for someone already signed in with that
+ * confirmed address. `taken`: somebody else got the time, show the times again. `limit`: "You can't book more meetings with {ministry} right now."
+ * A second hold with the same requestId sends a new code.
+ */
+export type HoldResult = { outcome: "held"; hold: string; expiresAt: string } | { outcome: "booked"; booking: VisitorBooking } | { outcome: "taken" } | { outcome: "limit"; ministry: string };
+export const confirmInput = z.strictObject({ hold: z.string().min(20).max(200), code: z.string().regex(/^\d{6}$/) });
+/** `expired`: the ten minutes are over or the code was tried five times; choose the time again. */
+export type ConfirmResult = { outcome: "booked"; booking: VisitorBooking } | { outcome: "wrong_code" } | { outcome: "expired" } | { outcome: "limit"; ministry: string };
 
 /** The booking as the person who made it sees it. `manage` is the signed address path; `join` leads to the page that names the video site first. */
 export type VisitorBooking = { kind: string; minutes: number; place: BookingPlace; hostName: string; ministry: string; startsAt: string; endsAt: string; timeZone: string;
