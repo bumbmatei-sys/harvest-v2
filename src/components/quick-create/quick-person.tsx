@@ -27,8 +27,7 @@ export function QuickPerson({ tenantId, company, onClose }: { tenantId: string; 
     const parsed = contactInput.safeParse(details);
     if (!parsed.success) { setError(parsed.error.issues[0]?.code === "custom" ? parsed.error.issues[0].message : form("invalidDetails")); return; }
     setBusy(true);
-    const made = { ...parsed.data, ...(kinds.length ? { kinds } : {}), ...(company ? { companyId: company.id, title: title.trim() } : {}) };
-    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/contacts`, { method: "POST", headers: { "Idempotency-Key": once.key(made) }, body: made }, { text: form("couldNotSaveThisContactTryAgain") });
+    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/contacts`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { ...parsed.data, ...(kinds.length ? { kinds } : {}), ...(company ? { companyId: company.id, title: title.trim() } : {}) } }, { text: form("couldNotSaveThisContactTryAgain") });
     setBusy(false);
     if (!result.ok) { setError(once.answered(result) ? errors("maybeSavedSafe") : planLimitFromBody(result) ? "" : result.error); return; }
     once.answered(result);

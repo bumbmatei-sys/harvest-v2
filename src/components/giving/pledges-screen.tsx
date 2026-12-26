@@ -124,8 +124,8 @@ function NewPledge({ tenantId, fundraisers, onDone }: { tenantId: string; fundra
     const amountCents = parseCents(amount);
     if (!amountCents) { setError(t("checkAmount")); return; }
     setBusy(true); setError("");
-    const pledge = { amountCents, contactId: person?.id ?? null, supporterName: person ? null : name.trim() || null, expectedOn: date || null };
-    const result = await send(`/api/workspaces/${tenantId}/fundraising/${fundraising}/pledges`, { method: "POST", headers: { "Idempotency-Key": `pledge.${once.key({ fundraising, ...pledge })}` }, body: pledge });
+    const result = await send(`/api/workspaces/${tenantId}/fundraising/${fundraising}/pledges`, { method: "POST", headers: { "Idempotency-Key": `pledge.${once.key()}` },
+      body: { amountCents, contactId: person?.id ?? null, supporterName: person ? null : name.trim() || null, expectedOn: date || null } });
     setBusy(false);
     if (!result.ok) { setError(once.answered(result) ? errors("maybeSavedSafe") : result.error); return; }
     once.answered(result); router.refresh(); onDone();

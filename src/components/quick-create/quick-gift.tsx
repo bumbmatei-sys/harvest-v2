@@ -44,7 +44,7 @@ export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose
   const [typedFund, setTypedFund] = useState(false), projectsOnTop = campaigns.length > 0 && !typedFund;
   // The service stores the method as free text: the usual four are offered, anything else is typed under Other.
   const [method, setMethod] = useState<Method>("cash"), [otherMethod, setOtherMethod] = useState("");
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), today = useMinistryToday(), [date] = useState(defaults?.giftDate ?? today), once = useOnce();
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), today = useMinistryToday(), [date] = useState(defaults?.giftDate ?? today), once = useOnce(), errors = useTranslations("Errors");
   useEffect(() => {
     let live = true;
     // The campaign picker is optional: a member without campaigns:read, or a failed read, simply names the fund by hand.
@@ -66,15 +66,15 @@ export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose
     if (looksLikeAccountNumber(methodLabel) || looksLikeAccountNumber(value("reference"))) return setError(f("accountNumber"));
     if (!agreed) return setError(t("giftConfirm"));
     setBusy(true); setError(""); setCheck(false);
-    const gift = { amountCents, currency, giftDate: value("giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : value("supporterName"),
-      methodLabel, reference: value("reference"), confirmed: true };
-    const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": once.key(gift) }, body: gift });
+    const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: {
+      amountCents, currency, giftDate: value("giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : value("supporterName"),
+      methodLabel, reference: value("reference"), confirmed: true } });
     setBusy(false);
     if (!result.ok) {
       // No usable answer: the gift may be there. The same key makes saving again safe; a conflict means an earlier try arrived with other details.
       const lost = once.answered(result);
       setCheck(lost || result.status === 409);
-      return setError(lost ? t("giftMaybeRecorded") : result.error);
+      return setError(lost ? t("giftMaybeRecorded") : result.status === 409 && once.unanswered() ? errors("alreadySavedWithOtherDetails") : result.error);
     }
     once.answered(result);
     notify.success(t("giftSaved")); onClose(); onSaved?.(); router.refresh();

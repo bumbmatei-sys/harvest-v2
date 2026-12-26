@@ -102,17 +102,17 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     try { return await save; } finally { setSaving(false); }
   }
   const once = useOnce(), errors = useTranslations("Errors");
-  async function recordGift(value: { amountCents: string; name: string; kind: string; date: string }): Promise<FormResult> {
-    const body = { amountCents: value.amountCents, giftDate: value.date, supporterName: value.name || undefined, methodLabel: t(`methods.${value.kind}`), currency: view.currency, campaignId: projectId, confirmed: true };
-    const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": `money.${once.key(body)}` }, body });
+  async function recordGift(value: { amountCents: string; name: string; kind: string; date: string; key: string }): Promise<FormResult> {
+    const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` },
+      body: { amountCents: value.amountCents, giftDate: value.date, supporterName: value.name || undefined, methodLabel: t(`methods.${value.kind}`), currency: view.currency, campaignId: projectId, confirmed: true } });
     if (once.answered(result)) return errors("maybeSavedSafe");
-    if (!result.ok) return result.error;
+    if (!result.ok) return result.status === 409 && once.unanswered() ? errors("alreadySavedWithOtherDetails") : result.error;
     done(t("recorded.gift", { amount: money(value.amountCents) })); return null;
   }
-  async function recordExpense(value: { amountCents: string; name: string; kind: string; date: string }, edit?: MoneyTransaction): Promise<FormResult> {
+  async function recordExpense(value: { amountCents: string; name: string; kind: string; date: string; key: string }, edit?: MoneyTransaction): Promise<FormResult> {
     const body = { amountCents: value.amountCents, spentOn: value.date, category: value.kind, description: value.name };
     const result = edit ? await request(`${api}/${projectId}/budget/expenses/${edit.id}`, { method: "PATCH", body: { ...body, version: edit.version } })
-      : await request(`${api}/${projectId}/budget/expenses`, { method: "POST", headers: { "Idempotency-Key": `money.${once.key({ projectId, ...body })}` }, body });
+      : await request(`${api}/${projectId}/budget/expenses`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` }, body });
     if (!edit && once.answered(result)) return errors("maybeSavedSafe");
     if (!result.ok) return result.error;
     done(t(edit ? "recorded.expenseUpdated" : "recorded.expense", { amount: money(value.amountCents) })); return null;

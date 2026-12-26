@@ -53,8 +53,8 @@ export function QuickTask({ kind, tenantId, person: preset, what: presetWhat, ho
     const how = String(form.get("how") ?? "call");
     const title = follow ? `${t(`how.${how}` as never)} ${person!.label} · ${what}` : what;
     setBusy(true); setError("");
-    const task = { title: title.slice(0, 200), dueAt: `${String(form.get("date") ?? "")}T${String(form.get("time") ?? "")}`, assigneeUserId: follow ? String(form.get("owner") ?? "") || null : me, contactId: follow ? person!.id : null };
-    const result = await request(`/api/workspaces/${tenantId}/crm/tasks`, { method: "POST", headers: { "Idempotency-Key": once.key(task) }, body: task });
+    const result = await request(`/api/workspaces/${tenantId}/crm/tasks`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: {
+      title: title.slice(0, 200), dueAt: `${String(form.get("date") ?? "")}T${String(form.get("time") ?? "")}`, assigneeUserId: follow ? String(form.get("owner") ?? "") || null : me, contactId: follow ? person!.id : null } });
     setBusy(false);
     if (!result.ok) { setError(once.answered(result) ? errors("maybeSavedSafe") : result.error); return; }
     once.answered(result);

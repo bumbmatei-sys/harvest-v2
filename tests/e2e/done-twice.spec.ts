@@ -65,6 +65,24 @@ test("a gift whose answer was lost is on the list when the window closes", async
   await expect(page.locator("main")).toContainText("$37");
 });
 
+test("a gift corrected after a lost answer is refused, not recorded a second time", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, get } = await ministry(page);
+  await ready(page, `/workspaces/${tenant}/giving/gifts`);
+  await loseAnswer(page, /\/giving\/gifts$/);
+  await page.getByRole("button", { name: "Record gift" }).first().click();
+  const form = page.getByRole("dialog", { name: "Record gift" });
+  await form.locator("#qg-amount").fill("37");
+  await form.getByRole("checkbox").first().check();
+  await form.getByRole("button", { name: "Record gift" }).click();
+  await expect(form).toContainText("No answer came back");
+  await form.locator("#qg-amount").fill("73");
+  await form.getByRole("button", { name: "Record gift" }).click();
+  await expect(form).toContainText("An earlier try was saved with other details. Check the list");
+  const list = await get<{ rows?: unknown[]; gifts?: unknown[]; items?: unknown[] }>("/giving/gifts");
+  expect(list.rows ?? list.gifts ?? list.items).toHaveLength(1);
+});
+
 test("an expense whose answer was lost is on the list when the sheet closes, and pressing again is safe", async ({ page }) => {
   test.setTimeout(300_000);
   const { tenant, post } = await ministry(page);
