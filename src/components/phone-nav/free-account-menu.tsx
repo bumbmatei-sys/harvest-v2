@@ -64,7 +64,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, note
       { id: "communities", kind: "link", label: t("communities"), icon: MessagesSquare, href: "/account/communities" },
     ] },
     { id: "help", label: t("groupSupport"), rows: [
-      { id: "helpCentre", kind: "link", label: t("help"), icon: CircleHelp, href: "/account/help" },
+      { id: "helpCentre", kind: "link", label: t("help"), icon: CircleHelp, href: "/account/help", settings: "help" },
       { id: "resources", kind: "link", label: t("resources"), icon: BookOpen, href: "/resources/start" },
       { id: "rights", kind: "link", label: t("responseRights"), icon: SlidersHorizontal, href: "/connect/rights" },
     ] },

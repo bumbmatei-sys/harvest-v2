@@ -195,14 +195,10 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(courseRow).toHaveCount(0);
   await audit(member, "saved-empty");
 
-  // Help: expandable answers, the support address as an email link, no message form.
+  // Help's old address opens the one Help, in the Settings pop-up (founder's phone test, 26 December 2026).
   await member.goto("/account/help");
-  await nativeScreen(member, "Help");
-  await expect(member.locator("[data-help-question]")).toHaveCount(5);
-  await member.getByRole("button", { name: "Can I join more than one community?" }).click();
-  await expect(member.getByText(/Join as many as you like/)).toBeVisible();
-  await expect(member.locator("form")).toHaveCount(0);
-  await expect(member.getByRole("link", { name: "support@example.test" })).toHaveAttribute("href", "mailto:support@example.test");
+  await expect(member).toHaveURL(/\/account\/profile\?settings=help/);
+  await expect(member.locator("[data-settings-screen=help]").getByRole("button", { name: "Report a problem" })).toBeVisible();
   await audit(member, "help");
   for (const value of ["light", "dark"] as const) { await scheme(member, value); await member.screenshot({ caret: "initial", path: `audit-shots/help-390-${value}.png` }); }
   await scheme(member, "light");
