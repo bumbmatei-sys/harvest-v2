@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { listCampaigns } from "@/server/campaigns";
+import { listCampaignNames } from "@/server/campaigns";
 import { fundraisingEnabled } from "@/server/fundraising";
 import { listMinistryLedger } from "@/server/ministry-ledger";
 import { AccessError, can } from "@/server/permissions";
@@ -21,11 +21,11 @@ export async function FullLedger({ tenantId }: { tenantId: string }) {
   // Speed (Phase 8, 14 Dec): the three reads start together. Each runs its own access-checked transaction with the same permission the page
   // checks (the ledger giving:record, the campaign list campaigns:read), so a reader without it gets nothing from that read, as before.
   const [workspace, ledger, campaignList] = await Promise.all([getWorkspace(db, user, tenantId).catch(denied),
-    listMinistryLedger(db, user, tenantId, {}).catch(denied), listCampaigns(db, user, tenantId).catch(denied)]);
+    listMinistryLedger(db, user, tenantId, {}).catch(denied), listCampaignNames(db, user, tenantId).catch(denied)]);
   if (!workspace || !can(workspace.role, "giving:record")) return <AccessState />;
   const initial = ledger as LedgerPage | null;
   if (!initial) return <AccessState />;
   // Campaign names only for viewers who may read campaigns; otherwise the list shows no campaign label.
-  const campaigns = can(workspace.role, "campaigns:read") ? campaignList?.campaigns ?? [] : [];
-  return <LedgerScreen tenantId={tenantId} initial={initial} campaigns={campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name }))} canCreateProject={can(workspace.role, "campaigns:write")} />;
+  const campaigns = can(workspace.role, "campaigns:read") ? campaignList ?? [] : [];
+  return <LedgerScreen tenantId={tenantId} initial={initial} campaigns={campaigns.map(({ id, name, archivedAt }) => ({ id, name, archived: archivedAt !== null }))} canCreateProject={can(workspace.role, "campaigns:write")} />;
 }

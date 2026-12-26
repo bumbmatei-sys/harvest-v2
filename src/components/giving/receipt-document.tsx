@@ -30,9 +30,10 @@ import { StatusBadge } from "@/components/status-badge";
 import { formatCents } from "@/lib/fundraising";
 import { dayDate } from "@/lib/ministry-ledger";
 import { addressLines, givingDestination, type GivingEntry, type GivingNames, type ReceiptMinistry } from "@/lib/manual-giving";
+import type { YearRefund } from "@/lib/giving-year";
 
 /** One currency's lines of a receipt or statement, with the server's number and total for it. */
-export type ReceiptSection = { number: string; currency: string; totalCents: string; entries: GivingEntry[] };
+export type ReceiptSection = { number: string; currency: string; totalCents: string; entries: GivingEntry[]; giftCount?: number; refunds?: YearRefund[]; refundedLater?: YearRefund[] };
 
 /**
  * A printable gift receipt or yearly statement (the kit's order detail page): the top bar with back, Print and Download PDF, the receipt card (number,
@@ -48,7 +49,7 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
   const destination = (entry: GivingEntry) => givingDestination(entry, names) ?? t("general");
   const lines = sections.flatMap((section) => section.entries);
   const gift = kind === "receipt" ? lines[0] : null;
-  const itemCount = lines.filter((entry) => entry.kind === "gift").length;
+  const itemCount = sections.reduce((total, section) => total + (section.giftCount ?? section.entries.filter((entry) => entry.kind === "gift").length), 0);
   const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { timeZone: "UTC", dateStyle: "medium" });
   const label = (entry: GivingEntry) => entry.kind === "reversal" ? (entry.reason === "refunded" ? t("receipt.refund") : t("receipt.reversal")) : destination(entry);
 
@@ -131,9 +132,17 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
             ))}
             <Separator />
             {sections.map((section) => (
-              <div key={section.currency} className="flex justify-between font-semibold" data-receipt-total={section.currency}>
-                <span>{t("receipt.totalIn", { currency: section.currency })}</span>
-                <span className="tabular-nums">{formatCents(section.totalCents, section.currency, locale)}</span>
+              <div key={section.currency} className="space-y-1">
+                <div className="flex justify-between font-semibold" data-receipt-total={section.currency}>
+                  <span>{t("receipt.totalIn", { currency: section.currency })}</span>
+                  <span className="tabular-nums">{formatCents(section.totalCents, section.currency, locale)}</span>
+                </div>
+                {section.refunds?.map((refund, index) => <p key={index} className="text-muted-foreground text-sm" data-receipt-refunded="">
+                  {t("receipt.refundedLine", { amount: formatCents(refund.amountCents, section.currency, locale), date: day(refund.giftDate) })}
+                </p>)}
+                {section.refundedLater?.map((refund, index) => <p key={index} className="text-muted-foreground text-sm" data-receipt-refunded-later="">
+                  {t("receipt.refundedLaterLine", { amount: formatCents(refund.amountCents, section.currency, locale), date: day(refund.giftDate), refunded: day(refund.refundedOn) })}
+                </p>)}
               </div>
             ))}
           </CardContent>

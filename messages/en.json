@@ -2797,6 +2797,10 @@
       "refunded": "Refunded",
       "corrected": "Corrected",
       "total": "Total {currency}",
+      "refundedTotal": "Refunded {currency}",
+      "refunds": "Refunds",
+      "refundedNote": "Refunded: {currency} {amount} (gift from {date})",
+      "refundedLaterNote": "Refunded later: {currency} {amount} on {refunded} (gift from {date})",
       "columns": {
         "date": "Date",
         "donor": "Donor",
@@ -14773,6 +14777,8 @@
     "boardTab": "Board"
   },
   "CampaignBudget": {
+    "raisedIn": "Raised ({currency})",
+    "spentIn": "Spent ({currency})",
     "managersOnly": "Only owners and admins can change the budget.",
     "currencyUnsupported": "This project's budget currency can't be tracked here yet.",
     "currencyMismatch": "This budget already uses another currency.",
@@ -16069,6 +16075,8 @@
     }
   },
   "Ledger": {
+    "anonymous": "Anonymous",
+      "refundOf": "Refund \u00b7 {name}",
     "recordGift": "Record gift",
     "byProject": "By project",
     "newProject": "New project",
@@ -16089,6 +16097,7 @@
       "expense": "Expense"
     },
     "kinds": {
+      "refund": "Refund",
       "gift": "Gift",
       "reversal": "Gift correction",
       "expense": "Expense"
@@ -17336,6 +17345,7 @@
       }
     },
     "dashboard": {
+      "alsoGiven": "and {amounts}",
       "range": "Time range",
       "ranges": {
         "4w": {
@@ -17842,6 +17852,8 @@
       "backToPerson": "Person",
       "refund": "Refund",
       "reversal": "Reversal",
+      "refundedLine": "Refunded: {amount} (gift from {date})",
+      "refundedLaterLine": "Refunded later: {amount} on {refunded} (gift from {date})",
       "noFooter": "No footer yet",
       "copy": "Copy {value}",
       "copied": "Copied {value}"
@@ -19280,6 +19292,8 @@
     "share": "Share"
   },
   "Money": {
+    "raisedIn": "Raised in {currency}: {amount}",
+    "spentIn": "Spent in {currency}: {amount}",
     "title": {
       "finance": "Finance",
       "budget": "Project budget"

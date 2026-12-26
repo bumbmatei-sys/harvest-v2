@@ -8,6 +8,8 @@ import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsText } from "../lib/fundraising";
 import { can } from "../lib/permissions";
 import { readIdentifiers } from "./crm-identifiers";
+import { givingYear } from "../lib/giving-year";
+import { countedDay } from "./giving-day";
 import { giftAttribution, giftContact, giftDonorSearch, requireGivingContactAccess, supporterName } from "./giving-history";
 import { filteredLedger, matches } from "./ministry-ledger";
 import { AccessError } from "./permissions";
@@ -27,12 +29,14 @@ const asDonorReader = <T>(db: Database, user: string, workspace: string, run: (t
   });
 
 type Gift = { id: string; kind: "gift" | "reversal"; date: string; currency: string; amountCents: string; method: string | null; reference: string | null;
-  project: string | null; fundraiser: string | null; correctionOf: string | null; contactId: string | null; donor: string | null; reversed: boolean; reason: string | null };
+  project: string | null; fundraiser: string | null; correctionOf: string | null; contactId: string | null; donor: string | null; reversed: boolean; reason: string | null;
+  originalDate: string | null; refundedOn: string | null };
 
 /** The gift entries named by `ids` (a subquery over the ledger's income rows), with their donor and readable names, newest first; `recent` orders by when they were recorded, as the phone's Recent view does. */
 function gifts(tx: Transaction, tenant: string, ids: ReturnType<typeof sql>, recent = false) {
   return tx.execute<Gift>(sql`
-    select g.id, g.kind, g.gift_date::text as date, g.currency, g.amount_cents::text as "amountCents",
+    select g.id, g.kind, ${countedDay}::text as date, g.currency, g.amount_cents::text as "amountCents",
+      original.gift_date::text as "originalDate", case when reversal.reason = 'refunded' then reversal.gift_date::text end as "refundedOn",
       coalesce(g.method_label, original.method_label) as method, coalesce(g.reference, original.reference) as reference,
       project.name as project, f.title as fundraiser, g.correction_of as "correctionOf", c.id as "contactId", coalesce(c.name, ${supporterName}) as donor,
       reversal.id is not null as reversed,
@@ -45,7 +49,7 @@ function gifts(tx: Transaction, tenant: string, ids: ReturnType<typeof sql>, rec
     left join public.giving_ledger_entries reversal on reversal.kind = 'reversal' and reversal.tenant_id = g.tenant_id and reversal.correction_of = g.id
     left join public.contacts c on c.tenant_id = g.tenant_id and c.id = ${giftContact} and c.erased_at is null
     where g.tenant_id = ${tenant} and g.id in (${ids})
-    order by ${recent ? sql`g.confirmed_at desc` : sql`g.gift_date desc`}, g.id
+    order by ${recent ? sql`g.confirmed_at desc` : sql`${countedDay} desc`}, g.id
     limit ${CSV_MAX_ROWS + 1}
   `);
 }
@@ -82,30 +86,44 @@ export function exportGifts(db: Database, user: string, workspace: string, raw: 
 }
 
 /**
- * One row per donor for a calendar year, counted as the person's yearly statement counts: every entry by its own date, so a gift refunded in a later
- * year stays in its year and the refund shows in the later one. The number of gifts leaves out those reversed within the same year.
+ * One row per donor for a calendar year, counted as the person's yearly statement counts (lib/giving-year.ts): a total is never negative, a refund of an
+ * earlier year's gift and a later refund of this year's gift are written out in their own columns, and the number of gifts is the real gifts.
  */
 export function exportDonorYear(db: Database, user: string, workspace: string, raw: unknown) {
   return asDonorReader(db, user, workspace, async (tx, tenant) => {
     const { year } = yearInput.parse(raw);
-    const { rows } = await gifts(tx, tenant, sql`select id from public.giving_ledger_entries where tenant_id = ${tenant} and gift_date >= make_date(${year}, 1, 1) and gift_date < make_date(${year + 1}, 1, 1)`);
+    const { rows } = await gifts(tx, tenant, sql`select g.id from public.giving_ledger_entries g where g.tenant_id = ${tenant} and ${countedDay} >= make_date(${year}, 1, 1) and ${countedDay} < make_date(${year + 1}, 1, 1)`);
     if (rows.length > CSV_MAX_ROWS) throw tooMany();
     const addresses = await emails(tx, tenant, user, rows);
-    const undone = new Set(rows.filter((row) => row.kind === "reversal").map((row) => row.correctionOf));
     // A person by their record; a name typed without one by that name; gifts with neither share the Anonymous row.
-    const donors = new Map<string, { name: string; email: string; gifts: number; totals: Map<string, bigint> }>();
+    const donors = new Map<string, { name: string; email: string; rows: Gift[] }>();
     for (const row of rows) {
       const key = row.contactId ?? `name:${row.donor?.trim().toLocaleLowerCase() ?? ""}`;
       let donor = donors.get(key);
-      if (!donor) donors.set(key, donor = { name: donorName(row), email: row.contactId ? addresses.get(row.contactId) ?? "" : "", gifts: 0, totals: new Map() });
-      if (row.kind === "gift" && !undone.has(row.id)) donor.gifts += 1;
-      donor.totals.set(row.currency, (donor.totals.get(row.currency) ?? 0n) + BigInt(row.amountCents));
+      if (!donor) donors.set(key, donor = { name: donorName(row), email: row.contactId ? addresses.get(row.contactId) ?? "" : "", rows: [] });
+      donor.rows.push(row);
     }
+    const counted = [...donors.values()].map((donor) => ({ ...donor,
+      byCurrency: new Map([...Map.groupBy(donor.rows, (row) => row.currency)].map(([currency, list]) => [currency, givingYear(list, year)])) }));
     const currencies = [...new Set(rows.map((row) => row.currency))].sort();
-    const listed = [...donors.values()].filter((donor) => donor.gifts > 0 || [...donor.totals.values()].some((total) => total !== 0n))
+    const refundedIn = currencies.filter((currency) => counted.some((donor) => donor.byCurrency.get(currency)?.refunds.length));
+    const listed = counted.filter((donor) => [...donor.byCurrency.values()].some((sum) => sum.giftCount > 0 || sum.amountCents !== "0" || sum.refunds.length > 0))
       .sort((a, b) => a.name.localeCompare(b.name));
-    const body = CSV_BOM + csvLine([column("donor"), column("email"), column("gifts"), ...currencies.map((currency) => message("Exports.giving.total", { currency }))])
-      + listed.map((donor) => csvLine([donor.name, donor.email, donor.gifts, ...currencies.map((currency) => donor.totals.has(currency) ? centsText(donor.totals.get(currency)!.toString()) : "")])).join("");
+    const day = (date: string) => new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+    const notes = (donor: (typeof listed)[number]) => currencies.flatMap((currency) => {
+      const sum = donor.byCurrency.get(currency);
+      return [...(sum?.refunds ?? []).map((refund) => message("Exports.giving.refundedNote", { currency, amount: centsText(refund.amountCents), date: day(refund.giftDate) })),
+        ...(sum?.refundedLater ?? []).map((refund) => message("Exports.giving.refundedLaterNote", { currency, amount: centsText(refund.amountCents), date: day(refund.giftDate), refunded: day(refund.refundedOn) }))];
+    }).join("; ");
+    const refundCents = (donor: (typeof listed)[number], currency: string) => {
+      const refunds = donor.byCurrency.get(currency)?.refunds ?? [];
+      return refunds.length ? centsText(refunds.reduce((total, refund) => total + BigInt(refund.amountCents), 0n).toString()) : "";
+    };
+    const body = CSV_BOM + csvLine([column("donor"), column("email"), column("gifts"), ...currencies.map((currency) => message("Exports.giving.total", { currency })),
+      ...refundedIn.map((currency) => message("Exports.giving.refundedTotal", { currency })), message("Exports.giving.refunds")])
+      + listed.map((donor) => csvLine([donor.name, donor.email, [...donor.byCurrency.values()].reduce((total, sum) => total + sum.giftCount, 0),
+        ...currencies.map((currency) => donor.byCurrency.has(currency) ? centsText(donor.byCurrency.get(currency)!.amountCents) : ""),
+        ...refundedIn.map((currency) => refundCents(donor, currency)), notes(donor)])).join("");
     await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "giving.donors.export", metadata: { year: String(year), rows: String(listed.length) } });
     return body;
   });

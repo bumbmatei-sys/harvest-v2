@@ -54,6 +54,11 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   expect((await post(page, `${budget}/expenses`, { spentOn: "2026-12-12", amountCents: "125000", category: "travel_transport", description: "Flight deposit" })).status()).toBe(201);
   expect((await post(page, `${budget}/expenses`, { spentOn: "2026-12-16", amountCents: "34000", category: "equipment_production", description: "Sound equipment" })).status()).toBe(201);
 
+  // A link to a project that is not there opens no project at all, never another one.
+  await page.goto(`/workspaces/${tenant}/giving/ledger?project=${randomUUID()}`);
+  await expect(page.locator("main h1, h1").first()).toBeVisible();
+  await expect(page.locator("[data-money-screen]")).toHaveCount(0);
+
   await page.goto(`/workspaces/${tenant}/giving/ledger?project=${project}`);
   await hydrated(page);
   // The project view is named after its project.

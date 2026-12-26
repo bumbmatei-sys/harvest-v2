@@ -12,6 +12,8 @@ export type HomeGiving = {
   currency: string;
   totalCents: string;
   gifts: number;
+  /** "and €120": what was given in other currencies, written by the server; never added to the figures above. */
+  also?: string;
   thisMonthCents: string | null;
   lastMonthCents: string | null;
   weeks: { week: string; cents: number | null }[];
@@ -45,6 +47,7 @@ export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; t
     <ReportTrendCard id="home-giving" title={title} description={t("weeklyGiving")} caption={t("givingCaption")} dayHeader={t("week")} points={points}
       series={[{ key: "given", label: t("given"), color: "var(--primary)" }]} variant="area" format={money} legend={false} noDataLabel={t("notAvailable")}>
       <TrendFigures stats={stats} data-home-giving-stats="" />
+      {giving.also && <p className="text-muted-foreground text-xs" data-home-also="">{giving.also}</p>}
     </ReportTrendCard>
   );
 }

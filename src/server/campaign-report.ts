@@ -11,7 +11,7 @@ import { projectFilesOf } from "./campaign-links";
 import { listCampaignTeam } from "./campaign-team";
 import { getCampaignConnectMetrics } from "./connect-metrics";
 import { campaignFollowUpCounts } from "./follow-up-cases";
-import { campaignIncomeByCurrency } from "./ministry-ledger";
+import { campaignIncomeByCurrency, campaignOtherMoney } from "./ministry-ledger";
 import { AccessError, can, type Permission } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -60,9 +60,12 @@ const may = (db: Database, userId: string, tenant: string, permission: Permissio
 
 async function figuresOf(tx: Transaction, tenant: string, campaign: string, other: Awaited<ReturnType<typeof around>>): Promise<ReportFigures> {
   const work = await workSummaryOf(tx, tenant, campaign), budget = await budgetSummaryOf(tx, tenant, campaign);
+  // Expenses in other currencies than the budget's, on their own lines (none for a reader who may not see expenses).
+  const otherSpent = (await campaignOtherMoney(tx, tenant, campaign, budget?.currency ?? null)).filter((line) => line.spentCents !== "0")
+    .map(({ currency, spentCents }) => ({ currency, spentCents }));
   return {
     tasks: { done: work.tasks.done, total: work.tasks.total }, milestones: { reached: work.milestones.reached, total: work.milestones.total },
-    ...other, budget: budget ? { currency: budget.currency, plannedCents: budget.plannedCents, spentCents: budget.spentCents } : null,
+    ...other, budget: budget ? { currency: budget.currency, plannedCents: budget.plannedCents, spentCents: budget.spentCents } : null, otherSpent,
   };
 }
 

@@ -1,6 +1,7 @@
 import { downloadDisposition } from "../lib/download-filename";
 import type { giftReceipt, yearlyGivingStatement } from "./giving-receipts";
 import type { GivingEntry } from "./giving-history";
+import type { YearRefund } from "../lib/giving-year";
 import { printableTextPdf } from "./pdf";
 
 type GiftReceipt = Awaited<ReturnType<typeof giftReceipt>>;
@@ -17,6 +18,12 @@ function formatCents(amount: string) {
   const absolute = cents < 0n ? -cents : cents;
   return `${cents < 0n ? "-" : ""}${absolute / 100n}.${String(absolute % 100n).padStart(2, "0")}`;
 }
+
+const longDay = (date: string) => new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+const refundLines = (currency: string, refunds: YearRefund[], later: YearRefund[]) => [
+  ...refunds.map((refund) => `Refunded: ${currency} ${formatCents(refund.amountCents)} (gift from ${longDay(refund.giftDate)})`),
+  ...later.map((refund) => `Refunded later: ${currency} ${formatCents(refund.amountCents)} on ${longDay(refund.refundedOn)} (gift from ${longDay(refund.giftDate)})`),
+];
 
 function giftLine(entry: GivingEntry) {
   const status = entry.kind === "reversal" ? (entry.reason === "refunded" ? "Refund" : "Reversal")
@@ -37,7 +44,7 @@ export function givingPdf(document: GiftReceipt | Statement) {
     lines.push(`Giving statement for ${document.year}`, document.donorName, "");
     for (const statement of document.statements) {
       lines.push(`Statement #${statement.number} (${statement.currency})`, ...statement.entries.map(giftLine),
-        `Total  ${statement.currency} ${formatCents(statement.amountCents)}`, "");
+        `Total  ${statement.currency} ${formatCents(statement.amountCents)}`, ...refundLines(statement.currency, statement.refunds, statement.refundedLater), "");
     }
   }
   lines.push("", document.message, document.footer);

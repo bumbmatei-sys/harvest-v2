@@ -38,6 +38,7 @@ function Figures({ report }: { report: ReportView }) {
     ...(["scans", "responses", "registrations", "attendance", "invited", "joined"] as const).flatMap((key) => f[key] ? [[t(key), number(f[key]!)] as [string, string]] : []),
     ...(report.pledged ?? []).map((line) => [report.pledged!.length > 1 ? `${t("pledged")} (${line.currency})` : t("pledged"), money(line.pledgedCents, line.currency)] as [string, string]),
     ...f.budget === null ? [] : [[t("planned"), money(f.budget.plannedCents, f.budget.currency)], [t("spent"), money(f.budget.spentCents, f.budget.currency)]] as [string, string][],
+    ...(f.otherSpent ?? []).map((line) => [`${t("spent")} (${line.currency})`, money(line.spentCents, line.currency)] as [string, string]),
     ...(report.raised ?? []).map((line) => [report.raised!.length > 1 ? `${t("raised")} (${line.currency})` : t("raised"), money(line.raisedCents, line.currency)] as [string, string]),
   ];
   return <><dl className="grid grid-cols-2 gap-2 empty:hidden sm:grid-cols-3 lg:grid-cols-5" data-report-figures="">{rows.map(([label, value]) => <div key={label} className="min-w-0 rounded-lg bg-muted/50 px-3 py-2">

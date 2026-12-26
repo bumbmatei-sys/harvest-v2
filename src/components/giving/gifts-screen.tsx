@@ -46,7 +46,7 @@ type GiftTotals = { thisMonth: { currency: string; cents: string }[]; thisYear: 
  * the search and the round add button, the count, then the rows by day; a row opens the entry full screen.
  */
 export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals, canSeeGivers }: {
-  canSeeGivers: boolean; tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; fundraising: { id: string; title: string }[]; /** Above the list on a computer. */ totals: GiftTotals;
+  canSeeGivers: boolean; tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string; /** Named on its rows, never offered. */ archived?: boolean }[]; fundraising: { id: string; title: string }[]; /** Above the list on a computer. */ totals: GiftTotals;
 }) {
   const t = useTranslations("ManualGiving"), l = useTranslations("Ledger");
   const format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter();
@@ -71,7 +71,12 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
     return [fund, entry.campaignId ? campaignNames.get(entry.campaignId) : null, entry.note].filter(Boolean).join(" · ") || t("general");
   }, [campaignNames, fundraisingTitles, t]);
   const campaignName = useCallback((entry: LedgerEntry) => (entry.campaignId && campaignNames.get(entry.campaignId)) || null, [campaignNames]);
-  const title = useCallback((entry: LedgerEntry) => entry.kind === "gift" && entry.donorName !== undefined ? entry.donorName ?? t("anonymous") : l(`kinds.${entry.kind as "gift"}`), [l, t]);
+  // A refund is named as one, with the giver; "Gift correction" stays for corrections.
+  const title = useCallback((entry: LedgerEntry) => {
+    const giver = entry.donorName === undefined ? null : entry.donorName ?? t("anonymous");
+    if (entry.reason === "refunded") return giver === null ? l("kinds.refund") : l("refundOf", { name: giver });
+    return entry.kind === "gift" && giver !== null ? giver : l(`kinds.${entry.kind as "gift"}`);
+  }, [l, t]);
   const general = (entry: LedgerEntry) => entry.kind === "gift" && entry.fundraisingId === null && states.get(entry.id) === "recorded";
   const receiptHref = (entry: LedgerEntry) => `/workspaces/${tenantId}/giving/gifts/${entry.id}/receipt`;
   const fundraisingHref = (entry: LedgerEntry) => `/workspaces/${tenantId}/giving/fundraising/${entry.fundraisingId}`;
@@ -114,7 +119,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
   const shown = page.entries;
   const count = page.count;
   const stateBadge = (entry: LedgerEntry) => {
-    if (entry.kind !== "gift") return { tone: "neutral" as const, label: l("kinds.reversal") };
+    if (entry.kind !== "gift") return { tone: "neutral" as const, label: l(entry.reason === "refunded" ? "kinds.refund" : "kinds.reversal") };
     return states.get(entry.id) === "reversed" ? { tone: "warning" as const, label: t("states.reversed") } : { tone: "success" as const, label: t("states.recorded") };
   };
   // The same actions as menu items (row menu, phone detail) and as buttons (desktop detail footer).

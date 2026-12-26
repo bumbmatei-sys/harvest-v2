@@ -229,14 +229,15 @@ it("exports the gifts on screen and one row per donor for a year, for owners and
 
   // The year list counts as the statements do: the refund is dated today, so 2024 still holds the gift and the refund shows in this year.
   const year = await rows(await exportDonorYear(db, owner, tenant, { year: "2024" }));
-  expect(year.headers).toEqual(["Donor", "Email", "Gifts", "Total EUR", "Total USD"]);
+  expect(year.headers).toEqual(["Donor", "Email", "Gifts", "Total EUR", "Total USD", "Refunds"]);
   expect(year.rows).toEqual([
-    ["'=Export Donor", "export-donor@example.invalid", "2", "3.00", "12.50"],
-    ["Anonymous", "", "1", "", "7.00"],
-    ["Typed Name", "", "1", "", "9.00"],
+    ["'=Export Donor", "export-donor@example.invalid", "2", "3.00", "12.50", ""],
+    ["Anonymous", "", "1", "", "7.00", ""],
+    ["Typed Name", "", "1", "", "9.00", expect.stringMatching(/^Refunded later: USD 9\.00 on .+ \(gift from May 1, 2024\)$/)],
   ]);
   const now = await rows(await exportDonorYear(db, owner, tenant, { year: String(new Date().getUTCFullYear()) }));
-  expect(now.rows).toContainEqual(expect.arrayContaining(["Typed Name", "0", "-9.00"]));
+  // The refund of the 2024 gift has its own columns this year; the year's total is never negative.
+  expect(now.rows).toContainEqual(expect.arrayContaining(["Typed Name", "0", "0.00", "9.00", "Refunded: USD 9.00 (gift from May 1, 2024)"]));
   for (const actor of [member, viewer, outsider]) {
     await expect(exportGifts(db, actor, tenant, {})).rejects.toMatchObject({ status: 403 });
     await expect(exportDonorYear(db, actor, tenant, { year: "2024" })).rejects.toMatchObject({ status: 403 });
@@ -277,12 +278,14 @@ it("gives a donor's year row the same gifts and totals as their yearly statement
     if (!parsed.ok) throw new Error(parsed.error);
     const row = parsed.rows.find((cells) => cells[0] === "Statement Match")!;
     const { statements } = await yearlyGivingStatement(db, owner, tenant, person.id, calendar);
-    const totals = Object.fromEntries(parsed.headers.slice(3).map((header, index) => [header.replace("Total ", ""), row[3 + index]]).filter(([, value]) => value !== ""));
+    const totals = Object.fromEntries(parsed.headers.map((header, index) => [header, row[index]]).filter(([header, value]) => header.startsWith("Total ") && value !== "")
+      .map(([header, value]) => [header.replace("Total ", ""), value]));
     expect(totals).toEqual(Object.fromEntries(statements.map((statement) => [statement.currency, centsText(statement.amountCents)])));
     const entries = statements.flatMap((statement) => statement.entries);
     const undone = new Set(entries.map((entry) => entry.correctionOf));
     expect(entries.filter((entry) => entry.kind === "gift" && !undone.has(entry.id))).toHaveLength(gifts);
     expect(Number(row[2])).toBe(gifts);
+    expect(statements.reduce((total, statement) => total + statement.giftCount, 0)).toBe(gifts);
   }
 });
 
