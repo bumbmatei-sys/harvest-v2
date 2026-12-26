@@ -3528,6 +3528,8 @@ export const catalogFiles = pgTable("catalog_files", {
   tenantId: uuid("tenant_id").notNull(), itemId: uuid("item_id").notNull(), fileId: uuid("file_id").notNull(),
   kind: text("kind").notNull().default("download"),
   position: integer("position").notNull(),
+  /** The name shown to people; empty means the file's own. The file in Files keeps its name. */
+  title: text("title").notNull().default(""),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.itemId, t.fileId] }), unique().on(t.tenantId, t.itemId, t.position),
   foreignKey({ columns: [t.tenantId, t.itemId, t.kind], foreignColumns: [catalogItems.tenantId, catalogItems.id, catalogItems.kind] }),
