@@ -25,7 +25,9 @@ test("notifications picture", async ({ page }) => {
     await page.locator("[data-notification-settings]").click();
     const settings = page.getByRole("dialog", { name: "Notification settings" });
     await expect(settings.getByRole("switch", { name: /Task assigned to you/ })).toBeVisible({ timeout: 30_000 });
-    await expect(settings.getByRole("switch", { name: /Ownership transfer/ })).toBeDisabled();
+    // What cannot be turned off says "Always on" and has no switch.
+    await expect(settings.getByText("Always on").first()).toBeVisible();
+    await expect(settings.getByRole("switch", { name: /Ownership transfer/ })).toHaveCount(0);
     await page.screenshot({ path: `audit-shots/notification-settings-${name}-${mode}.png` });
   }
 
