@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
+import { createCampaign } from "../../src/server/campaigns";
 import { createCommunity } from "../../src/server/communities";
 import { createCommunityPictureUpload } from "../../src/server/community-pictures";
 import { users } from "../../src/db/schema";
@@ -81,4 +82,17 @@ it("lets a full ministry change a picture for one no larger, and nothing else", 
   expect((await refused(picture(101)))[0]).toBe(409);
   expect((await refused(upload("sl-one", tenant, 1)))[0]).toBe(409);
   vi.unstubAllEnvs();
+});
+
+it("counts the trip team's photos, which are stored in the database", async () => {
+  await limits(1_000_000, 100);
+  await f.admin.query("delete from files");
+  await f.admin.query("delete from community_picture_files");
+  const campaign = (await createCampaign(f.db, "sl-one", tenant, { name: "Fixture trip", type: "mission_trip" }, randomUUID())).id;
+  const photo = (size: number) => f.admin.query("insert into blog_team_photos (tenant_id, campaign_id, user_id, mime, bytes) values ($1,$2,'sl-one','image/png', $3)", [tenant, campaign, Buffer.alloc(size, 1)]);
+  await limits(300, 100);
+  await photo(200);
+  await expect(photo(101)).rejects.toThrow("STORAGE_MINISTRY_LIMIT");
+  expect((await refused(upload("sl-one", tenant, 101)))[0]).toBe(409);
+  await upload("sl-one", tenant, 100);
 });
