@@ -75,6 +75,7 @@
   "campaign_details_update": "project-team-edit.test.ts via updateCampaignDetails",
   "campaign_events_operate": "cw-campaign-events.test.ts",
   "campaign_invitation_accept": "campaign-wizard.test.ts",
+  "campaign_invitation_preview": "campaign-invitation-preview.test.ts",
   "campaign_list_progress": "cw-budget.test.ts",
   "campaign_report_attendance": "ads-crm.test.ts via events",
   "campaign_team": "cw11-campaign-follow-up.test.ts",
