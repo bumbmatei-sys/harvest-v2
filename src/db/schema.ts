@@ -6877,3 +6877,18 @@ export const helpNews = pgTable("help_news", {
 export const signupAllowlist = pgTable("signup_allowlist", {
   email: text("email").primaryKey(), addedBy: text("added_by").notNull(), addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("signup_allowlist_email", sql`${t.email} = lower(btrim(${t.email})) and length(${t.email}) between 3 and 320`)]);
+
+/** The one clean-up schedule (0442): when each task last ran and succeeded. Written only by public.cleanup_record. */
+export const cleanupTaskStatus = pgTable("cleanup_task_status", {
+  task: text("task").primaryKey(),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  failed: boolean("failed").notNull().default(false),
+}, t => [check("cleanup_task_status_name", sql`${t.task} ~ '^[a-z0-9_:]{1,80}$'`)]);
+
+/** Copies of files that were taken back and still have their stored object (0442). No name or content: only which file. */
+export const cleanupFileQueue = pgTable("cleanup_file_queue", {
+  tenantId: uuid("tenant_id").notNull(),
+  fileId: uuid("file_id").primaryKey(),
+  queuedAt: timestamp("queued_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [foreignKey({ columns: [t.tenantId, t.fileId], foreignColumns: [files.tenantId, files.id], name: "cleanup_file_queue_file_fk" }).onDelete("cascade")]);

@@ -463,6 +463,8 @@ const tablesWithoutClassifiedUserColumns = [
   "automation_steps",
   "bio_clicks",
   "bio_gallery_cleanup_runs",
+  "cleanup_file_queue",
+  "cleanup_task_status",
   "bio_page_views",
   "bio_quotas",
   "bio_receipts",

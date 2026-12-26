@@ -51,7 +51,7 @@ try {
       cf: false, host: "127.0.0.1", script: output.text, modules: true, compatibilityDate: "2026-11-19",
       compatibilityFlags: ["nodejs_compat"], log: new Log(0),
       bindings: { HARVEST_ENV: "local", HARVEST_SOCIAL_PUBLISHER: "test", HARVEST_CONNECT_TEST_KEY: key, NODE_ENV: "test",
-        HARVEST_CONNECT_INTAKE: "synthetic", HARVEST_CHAT_PURGE_WORKER_ENABLED: "1", HARVEST_NEWSLETTER_RETENTION_ENABLED: "1",
+        HARVEST_CONNECT_INTAKE: "synthetic",
         ...(directLoopback ? { WORKER_HYPERDRIVE: { connectionString } } : {}) },
       hyperdrives: { ...(connectionString && !directLoopback ? { WORKER_HYPERDRIVE: connectionString } : {}),
         ...(appBinding ? { APP_HYPERDRIVE: appBinding } : {}) },
@@ -74,7 +74,9 @@ try {
   step = "cron, production guards, dedupe, retries and poison";
   await call(worker, "/checks");
   assert.equal((await fixture.admin.query("select count(*)::int as total from public.worker_job_receipts")).rows[0].total, 1);
-  assert.equal((await fixture.admin.query("select count(*)::int as total from public.connect_retention_runs")).rows[0].total, 1);
+  // One run of the clean-up: the Connect sweep records itself once as its own task and once for each of its two retention rules.
+  assert.equal((await fixture.admin.query("select count(*)::int as total from public.connect_retention_runs")).rows[0].total, 3);
+  assert.equal((await fixture.admin.query("select count(*)::int as total from public.cleanup_task_status where failed")).rows[0].total, 0);
 
   step = "local Queue binding and consumer";
   await (await worker.getQueueProducer("JOB_QUEUE")).send({ extra: "poison" });
@@ -83,7 +85,7 @@ try {
   for (let attempt = 0; attempt < 100; attempt++) {
     const dlq = await (await worker.dispatchFetch("http://127.0.0.1/native/dead")).json();
     const { rows: [{ total }] } = await fixture.admin.query("select count(*)::int as total from public.connect_retention_runs");
-    if (Array.isArray(dlq) && dlq.length === 1 && total === 2) {
+    if (Array.isArray(dlq) && dlq.length === 1 && total === 6) {
       assert.deepEqual(dlq, [{ reason: "invalid_dispatch" }]);
       nativeComplete = true;
       break;
@@ -106,7 +108,7 @@ try {
 
   step = "hard-off retention port using local fixtures";
   await call(worker, "/retention");
-  assert.equal((await fixture.admin.query("select count(*)::int as total from public.worker_job_receipts")).rows[0].total, 7);
+  assert.equal((await fixture.admin.query("select count(*)::int as total from public.worker_job_receipts")).rows[0].total, 3);
 
   step = "lease contention, recovery and stale fence";
   await call(hyperdrive, "/lease/start");

@@ -88,12 +88,12 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `RESTORE_JOURNAL_EXPORT_ENABLED=1` (with `WORKER_DATABASE_URL`, `RESTORE_JOURNAL_KEY`, `RESTORE_JOURNAL_S3_*` or `RESTORE_JOURNAL_DIR`) | `npm run restore-journal:export` | the founder's bucket, key and 5-minute schedule |
 | `HARVEST_RIGHTS_RETENTION_ENABLED=1` | rights-register purge | same |
 | `HARVEST_HELP_RETENTION_ENABLED=1` (with `WORKER_DATABASE_URL`) | `npm run retention:help`: fixed Help reports leave 12 months after the last message | a schedule; never in production until the collection gate |
-| `HARVEST_CHAT_PURGE_WORKER_ENABLED=1`, `HARVEST_DOCS_TRASH_PURGE_ENABLED=1`, `HARVEST_EVENT_COVER_CLEANUP_ENABLED=1` | queue jobs | worker schedule |
+| `HARVEST_CHAT_PURGE_WORKER_ENABLED=1`, `HARVEST_EVENT_COVER_CLEANUP_ENABLED=1` | their scripts | worker schedule |
 | `HARVEST_BIO_GALLERY_CLEANUP_ENABLED=1`, `HARVEST_SOCIAL_UPLOAD_CLEANUP_ENABLED=1`, `HARVEST_COMMUNITY_LIVE_HEARTBEAT_PURGE=enabled` | their scripts, never in production | worker schedule |
 | `HARVEST_BLOG_PUBLISH_ENABLED=1`, `HARVEST_EXTERNAL_BLOG_WORKER=test` | development, test or preview | blog activation |
 | `HARVEST_CONTACT_ROTATION_ENABLED=1`, `HARVEST_CRM_IDENTIFIERS_ENABLED=1` | key maintenance scripts, never in production | key runbooks |
 
-The Worker also has its own job schedule in `src/worker/jobs/dispatch.ts`. It is closed by constants (below) and no trigger is configured. Removing expired restore records (`retention:jobs`) and exporting them are not in that schedule.
+The Worker also has its own job schedule in `src/worker/jobs/dispatch.ts`. It is closed by constants (below) and no trigger is configured. Its `cleanup` job includes the retention rules and removing expired restore records; exporting those records is not in it. `npm run cleanup:check` (with `WORKER_DATABASE_URL`) only reads, and prints an alert line for each clean-up that failed or has not run for two days.
 
 ## Hard-off constants
 
@@ -102,7 +102,7 @@ These are `false` in the code. No variable or dashboard setting can turn one on:
 | Constant | Keeps off |
 | --- | --- |
 | `WORKER_CRON_ENABLED`, `WORKER_QUEUE_ENABLED` | the Worker's scheduled and queued jobs |
-| `CONNECT_RETENTION_ENABLED`, `CONNECT_SYNTHETIC_PURGE_ENABLED`, `CHAT_RETENTION_ENABLED`, `COMMUNITY_APPLICATION_PURGE_ENABLED`, `COMMUNITY_NOTIFICATION_PURGE_ENABLED`, `NEWSLETTER_RETENTION_ENABLED`, `DOCS_TRASH_PURGE_ENABLED` | each scheduled clean-up |
+| `CLEANUP_ENABLED` | the one clean-up schedule: every retention limit the app promises ([what it runs](../acceptance/cleanup-schedule.md)) |
 | `SOCIAL_PUBLISH_JOB_ENABLED`, `SOCIAL_INBOX_JOB_ENABLED`, `SOCIAL_ANALYTICS_JOB_ENABLED`, `SOCIAL_ANALYTICS_REFRESH_ENABLED`, `SOCIAL_AUTO_DM_SENDER_ENABLED`, `SOCIAL_HUMAN_REPLY_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK` | social accounts, posting, inbox, replies and automatic messages |
 | `FILE_SCAN_JOB_ENABLED` | the virus check's retries and seven-day limit |
 | `ADS_INTEGRATION_ENABLED`, `ADS_AUDIENCE_UPLOAD_ENABLED`, `ADS_CONVERSIONS_SEND_ENABLED`, `ADS_LEAD_FORM_PUBLISH_ENABLED`, `ADS_RESULTS_SYNC_ENABLED`, `ZERNIO_ADS_LIVE_NETWORK` | ads |
