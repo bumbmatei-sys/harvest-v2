@@ -66,9 +66,9 @@ export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose
     if (looksLikeAccountNumber(methodLabel) || looksLikeAccountNumber(value("reference"))) return setError(f("accountNumber"));
     if (!agreed) return setError(t("giftConfirm"));
     setBusy(true); setError(""); setCheck(false);
-    const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: {
-      amountCents, currency, giftDate: value("giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : value("supporterName"),
-      methodLabel, reference: value("reference"), confirmed: true } });
+    const gift = { amountCents, currency, giftDate: value("giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : value("supporterName"),
+      methodLabel, reference: value("reference"), confirmed: true };
+    const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": once.key(gift) }, body: gift });
     setBusy(false);
     if (!result.ok) {
       // No usable answer: the gift may be there. The same key makes saving again safe; a conflict means an earlier try arrived with other details.

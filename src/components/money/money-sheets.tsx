@@ -1,5 +1,5 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
 import { Button } from "@/components/ui/button";
@@ -51,9 +51,9 @@ export type FormResult = string | null;
 /** Record a gift, or record or edit an expense. The hint beneath follows the typed amount live. */
 export function MoneyForm({ mode, currency, projectName, raisedCents, remainingCents, expense, onSubmit, today }: {
   mode: "gift" | "expense"; currency: string | null; projectName: string; raisedCents: string; remainingCents: string; expense?: MoneyTransaction; today: string;
-  onSubmit: (value: { amountCents: string; name: string; kind: string; date: string; key: string }) => Promise<FormResult>;
+  onSubmit: (value: { amountCents: string; name: string; kind: string; date: string }) => Promise<FormResult>;
 }) {
-  const t = useTranslations("Money"), locale = useLocale(), id = useId(), key = useRef(crypto.randomUUID());
+  const t = useTranslations("Money"), locale = useLocale(), id = useId();
   const gift = mode === "gift";
   const [amount, setAmount] = useState(expense ? centsText(expense.amountCents.replace("-", "")) : ""), [name, setName] = useState(expense?.name ?? "");
   const [kind, setKind] = useState(expense?.detail ?? (gift ? "bank_transfer" : "other")), [date, setDate] = useState(expense?.date ?? today);
@@ -67,7 +67,7 @@ export function MoneyForm({ mode, currency, projectName, raisedCents, remainingC
     const parsed = parseCents(amount);
     if (!parsed || (!gift && !name.trim())) { setError(gift ? t("errors.amount") : t("errors.amountDescription")); return; }
     setBusy(true); setError("");
-    const failed = await onSubmit({ amountCents: parsed, name: name.trim(), kind, date, key: key.current });
+    const failed = await onSubmit({ amountCents: parsed, name: name.trim(), kind, date });
     setBusy(false);
     if (failed) setError(failed);
   }

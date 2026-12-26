@@ -140,6 +140,38 @@ test("a person with only a name, and a note on them, pressed again after a lost 
   await expect(page.locator("main p", { hasText: "Synthetic note about Sunday" })).toHaveCount(1);
 });
 
+// The note box and the Docs list stay on the page, so a lost answer must not hold the next, different save to the first one's key.
+test("after a lost answer a different note, and a document in another folder, save", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, post, get } = await ministry(page);
+  const person = await post("/contacts", { name: "Nils Synthetic" });
+  await ready(page, `/workspaces/${tenant}/crm/people/${person.id}`);
+  await loseAnswer(page, /\/crm\/notes$/);
+  const note = page.getByRole("textbox", { name: "New note" }), add = page.getByRole("button", { name: "Add note" });
+  await note.fill("First synthetic note");
+  await add.click();
+  await expect(page.getByText(saidLost)).toBeVisible();
+  await expect(note).toHaveValue("First synthetic note");
+  await note.fill("Second synthetic note");
+  await add.click();
+  await expect(note).toHaveValue("");
+  for (const words of ["First synthetic note", "Second synthetic note"]) await expect(page.locator("main p", { hasText: words })).toHaveCount(1);
+
+  await post("/docs/folders", { name: "Sunday plans", parentId: null });
+  await ready(page, `/workspaces/${tenant}/docs`);
+  await loseAnswer(page, /\/workspaces\/[0-9a-f-]{36}\/docs$/);
+  const blank = async () => { await page.getByRole("button", { name: "New", exact: true }).click(); await page.getByRole("menuitem", { name: "Blank doc" }).click(); };
+  await blank();
+  await expect(page.getByText(saidLost)).toBeVisible();
+  // Opened from its card, so the list keeps what it knows.
+  await page.getByTestId("doc-folder-card").getByRole("link").first().click();
+  await expect(page).toHaveURL(/folder=/);
+  await blank();
+  await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}/);
+  const id = page.url().split("/docs/")[1]!.split("?")[0];
+  expect((await get<{ folderId: string | null }>(`/docs/${id}`)).folderId).not.toBeNull();
+});
+
 test("a shift and a new document pressed again after a lost answer are one each", async ({ page }) => {
   test.setTimeout(300_000);
   const { tenant, get } = await ministry(page);

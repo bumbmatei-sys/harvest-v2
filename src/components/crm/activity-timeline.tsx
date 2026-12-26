@@ -198,7 +198,7 @@ export function NoteComposer({ tenantId, target, targetId }: { tenantId: string;
   async function submit() {
     if (!body.trim()) return;
     setBusy(true); setError("");
-    const result = await crmRequest(`/api/workspaces/${tenantId}/crm/notes`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { target, targetId, body } });
+    const result = await crmRequest(`/api/workspaces/${tenantId}/crm/notes`, { method: "POST", headers: { "Idempotency-Key": once.key({ target, targetId, body }) }, body: { target, targetId, body } });
     setBusy(false);
     // Without an answer the list is read again at once: the note may be in it.
     if (!result.ok) { const lost = once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error); if (lost) router.refresh(); return; }

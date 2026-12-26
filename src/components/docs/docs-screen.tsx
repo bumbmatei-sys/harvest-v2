@@ -136,7 +136,8 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
   async function createDoc(wiki = false) {
     if (creating.current) return;
     creating.current = true;
-    const r = await request<{ id: string }>(api, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { title: "", folderId, ...(wiki ? { wiki: true } : {}) } });
+    const made = { title: "", folderId, ...(wiki ? { wiki: true } : {}) };
+    const r = await request<{ id: string }>(api, { method: "POST", headers: { "Idempotency-Key": once.key(made) }, body: made });
     if (once.answered(r)) { setError(errors("maybeSavedSafe")); router.refresh(); }
     else if (!r.ok) setError(r.error);
     if (r.ok) { setError(""); router.push(docHref(tenantId, r.data.id)); } else creating.current = false;

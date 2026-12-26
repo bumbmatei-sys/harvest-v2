@@ -41,7 +41,7 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
     const body = shiftBody(ready, timeZone);
     if (!body) { setShown(shiftIssues(ready, timeZone)); return; }
     setBusy(true);
-    const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed } : body, undefined, draft.id ? undefined : once.key());
+    const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed } : body, undefined, draft.id ? undefined : once.key(body));
     setBusy(false);
     if (ok) { once.answered({ ok: true }); close(false); }
   }

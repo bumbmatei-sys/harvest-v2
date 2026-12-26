@@ -498,8 +498,8 @@ export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChan
       if (!person && !supporterName) return t("personOrName");
       const startsOn = text(form, "startsOn");
       if (!startsOn) return f("dateRequired");
-      const result = await request(endpoint, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { contactId: person?.id ?? null, supporterName, amountCents, currency,
-        frequency: form.get("frequency"), startsOn, endsOn: text(form, "endsOn") } });
+      const made = { contactId: person?.id ?? null, supporterName, amountCents, currency, frequency: form.get("frequency"), startsOn, endsOn: text(form, "endsOn") };
+      const result = await request(endpoint, { method: "POST", headers: { "Idempotency-Key": once.key(made) }, body: made });
       if (once.answered(result)) return errors("maybeSavedSafe");
       if (!result.ok) return result.error;
       setPerson(null); onSaved(); return null;
