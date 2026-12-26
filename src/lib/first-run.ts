@@ -26,5 +26,5 @@ export type Step = typeof steps[number];
 /** The dots of the ministry's steps: profile, type, goal, name, plan. */
 export const ministrySteps = ["profile", "type", "goal", "name", "plan"] as const;
 /** The wait before a code can be sent again: the server's own cooldown for sign-in codes, so "Resend" never fails for being early. */
-export const RESEND_SECONDS = 60;
+export { RESEND_SECONDS } from "./resend-seconds";
 export const validEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
