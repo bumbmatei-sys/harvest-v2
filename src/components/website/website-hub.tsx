@@ -32,7 +32,7 @@ export function WebsiteHub({ title, searchLabel, rows, publicPage }: { title: st
   // The ministry profile keeps no edit time, so Recent puts it last, also behind a part with nothing edited yet.
   const shown = view === "recent" ? toolView([...found].sort((a, b) => Number(a.id === "page") - Number(b.id === "page")), view, (row) => row.editedAt) : found;
   const actions = publicPage ? [{ id: "view", label: t("viewPage"), icon: ExternalLink, href: publicPage, external: true }] : [];
-  return <PhoneListHead className="mx-auto w-full min-w-0 max-w-2xl space-y-4" data-website-hub="">
+  return <PhoneListHead className="mx-auto w-full min-w-0 space-y-4 lg:max-w-2xl" data-website-hub="">
     <div {...phoneListFlat} className="flex items-center justify-between gap-3">
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{title}</h1>
       {actions.length > 0 && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")} className="max-lg:hidden" data-website-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
