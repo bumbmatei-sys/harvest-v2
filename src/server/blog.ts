@@ -350,6 +350,18 @@ export async function publicPageForBlog(db: Database, blogHandle: string): Promi
   return await definer<string | null>(db, sql`select public.bio_public_handle_for_blog(${blogHandle}) as v`) ?? null;
 }
 
+/** The ministry behind a published article: its name, and whether Settings shows its logo to everyone. Used where it has no published page. */
+export async function publicBlogMinistry(db: Database, handle: string): Promise<{ name: string; picture: boolean } | null> {
+  if (!blogEnabled() || !handleOk(handle)) return null;
+  return await definer<{ name: string; picture: boolean } | null>(db, sql`select public.blog_public_ministry(${handle}) as v`) ?? null;
+}
+
+/** That logo, for the signed redirect. Null when there is none to show. */
+export async function publicBlogMinistryPicture(db: Database, handle: string): Promise<{ key: string; name: string; mime: string } | null> {
+  if (!blogEnabled() || !handleOk(handle)) return null;
+  return await definer<{ key: string; name: string; mime: string } | null>(db, sql`select public.blog_public_ministry(${handle}, true) as v`) ?? null;
+}
+
 /**
  * Interface for the link-in-bio "blog" block: a ministry's newest published articles (`limit`, 1 to 12), or the chosen ones by address in the given order.
  * Published content only, so the public page and the owner's preview can both call it. An empty list when the ministry has no blog or the module is off.

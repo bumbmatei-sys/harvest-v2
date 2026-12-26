@@ -48,6 +48,7 @@
   "blog_public_image": "blog.test.ts via publicBlogImage",
   "blog_public_index": "blog.test.ts",
   "blog_public_latest": "blog.test.ts via slugs",
+  "blog_public_ministry": "blog-ministry.test.ts via publicBlogMinistry",
   "blog_public_post": "article-page.test.ts via publicBlogPost",
   "blog_public_writers": {
     "none": "Public by design: names of the owners and admins shown on a published blog."
