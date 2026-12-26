@@ -42,7 +42,7 @@ export function ReviewForm({ slug, initial, signInHref, row, sheet }: { slug: st
   }
 
   const trigger = (
-        row ? <button type="button" data-review-row="" className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-card px-4 py-2.5 text-start shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        row ? <button type="button" data-review-row="" className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-card px-3 py-2.5 text-start shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--hv-tile-violet)] text-[var(--hv-tile-fg)]"><PencilIcon className="size-4" /></span>
           <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t(initial ? "edit" : "write")}</span><span className="block text-xs text-muted-foreground">{t("helps")}</span></span>
           <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -53,12 +53,12 @@ export function ReviewForm({ slug, initial, signInHref, row, sheet }: { slug: st
   const form = (
         <form className={sheet ? "grid gap-6 pt-1" : "mt-4 grid gap-6"} data-slot="review-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           {initial?.hidden && <Alert><AlertDescription>{t("hiddenNote")}</AlertDescription></Alert>}
+          <div className="flex gap-2">
+            <StarRating rating={rating} onRatingChangeAction={setRating} />
+          </div>
           <div className="grid gap-2">
             <Label htmlFor="review-body">{t("body")}</Label>
             <Textarea id="review-body" rows={4} maxLength={landingLimits.review} value={body} onChange={(event) => setBody(event.target.value)} />
-          </div>
-          <div className="flex gap-2">
-            <StarRating rating={rating} onRatingChangeAction={setRating} />
           </div>
           {(status === "failed" || status === "notEligible") && <Alert variant="destructive" role="alert"><AlertDescription>{t(status === "failed" ? "failed" : "notEligible")}</AlertDescription></Alert>}
           <Button type="submit" className="min-h-11 w-full" disabled={busy || rating < 1}>{busy && <Spinner decorative size="sm" />}{t("save")}</Button>

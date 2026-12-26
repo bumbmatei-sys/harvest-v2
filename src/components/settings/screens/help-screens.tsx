@@ -3,6 +3,8 @@ import { BookOpen, Bell, Gift, Church, CircleHelp, FileText, Info, Mail, Message
 import { useTranslations } from "next-intl";
 import { HelpFaq } from "@/components/account/help-faq";
 import { SettingsList } from "@/components/settings/settings-list";
+import { useLegalPages } from "@/components/legal/legal-provider";
+import { legalIds } from "@/content/legal/documents";
 import { useSoonRows } from "@/components/settings/soon-rows";
 
 /**
@@ -10,7 +12,7 @@ import { useSoonRows } from "@/components/settings/soon-rows";
  * (rows that open the Settings screens a new person needs). Contact support, Report a problem, Terms and About wait for a decided support address and approved documents.
  */
 export function HelpScreens({ screen, ministry, supportEmail, onOpen }: { screen: string | null; ministry: boolean; supportEmail?: string | null; onOpen: (key: string) => void }) {
-  const t = useTranslations("SettingsScreens.help"), list = useTranslations("SettingsDialog.screens"), root = useTranslations("SettingsDialog"), soon = useSoonRows();
+  const t = useTranslations("SettingsScreens.help"), list = useTranslations("SettingsDialog.screens"), root = useTranslations("SettingsDialog"), soon = useSoonRows(), legal = useTranslations("Legal"), legalOn = useLegalPages();
   if (screen === "faq") return <div className="max-w-xl" data-settings-screen="help/faq"><HelpFaq settings /></div>;
   if (screen === "start") return <div className="max-w-xl" data-settings-screen="help/start">
     <SettingsList groups={[{ id: "explore", label: t("explore"), rows: [
@@ -29,7 +31,9 @@ export function HelpScreens({ screen, ministry, supportEmail, onOpen }: { screen
       ...(supportEmail ? [{ id: "contactSupport", kind: "link" as const, icon: Mail, label: root("soonRows.contactSupport"), value: supportEmail, href: `mailto:${supportEmail}` }] : soon(Mail, ["contactSupport"])),
       ...soon(MessageSquareWarning, ["reportProblem"]),
     ] }, { id: "information", label: t("information"), rows: [
-      { id: "legal", kind: "open", icon: FileText, label: t("legal"), value: root("comingSoon"), onSelect: () => onOpen("help/soon/legal") },
+      // The three texts while the legal pages are on; "Coming soon" until then.
+      ...(legalOn ? legalIds.map((id) => ({ id: `legal-${id}`, kind: "link" as const, icon: FileText, label: legal(`short.${id}`), href: `/legal/${id}` }))
+        : [{ id: "legal", kind: "open" as const, icon: FileText, label: t("legal"), value: root("comingSoon"), onSelect: () => onOpen("help/soon/legal") }]),
       { id: "about", kind: "open", icon: Info, label: t("about"), value: root("comingSoon"), onSelect: () => onOpen("help/soon/about") },
     ] }]} />
   </div>;

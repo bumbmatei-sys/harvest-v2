@@ -50,8 +50,10 @@ it("writes a ministry's projects with their tasks, safe to open, and nothing of 
   const [header, ...lines] = rows(file.body);
   expect(header).toBe("Project,Project status,Start date,End date,Task,Task status,Priority,Due,Assigned to,List");
   expect(lines).toHaveLength(2);
-  expect(lines[0]).toMatch(/^'=Roof,Draft,,,'=Roof task,Open,No priority,,exports-owner,'=Roof · Whole project$/);
-  expect(lines[1]).toBe("Empty one,Draft,,,,,,,,");
+  // Projects come by name, and where "=" sorts depends on the database's collation: the two rows are read in a fixed order here.
+  const [roof, bare] = [...lines].sort();
+  expect(roof).toMatch(/^'=Roof,Draft,,,'=Roof task,Open,No priority,,exports-owner,'=Roof · Whole project$/);
+  expect(bare).toBe("Empty one,Draft,,,,,,,,");
   expect(file.body).not.toContain("Private detail");
   expect(file.body).not.toContain("Theirs");
   expect(await audits("projects.export.created")).toEqual([{ tenant_id: people.tenant, actor_id: people.admin, metadata: { rows: "2" } }]);

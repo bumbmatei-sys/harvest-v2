@@ -16,6 +16,8 @@ export const moduleKeys = ["tasks_boards", "departments_teams", "events_checkin"
 export type ModuleKey = typeof moduleKeys[number];
 /** What people are offered and shown. AI is for after launch (founder, 25 Dec 2026): `ai_copilot` stays a valid stored key so old records open, and is never listed. */
 export const listedModuleKeys = moduleKeys.filter((key) => key !== "ai_copilot");
+/** What the Tools sheet of a project starts with: its own list, or, with none yet, everything people are offered, so saving never adds the unlisted key. */
+export const toolsToEdit = (tools: readonly string[] | null): string[] => [...(tools ?? listedModuleKeys)];
 
 type Template = { departments: readonly DepartmentKey[]; modules: readonly ModuleKey[] };
 // Step 1 loads a template: suggested departments and recommended tools. Everything stays editable. The copilot is never preselected (deferred).

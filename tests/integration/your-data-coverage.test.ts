@@ -8,6 +8,7 @@ afterAll(async () => { await fixture?.close(); });
 // These columns are covered by the subject's export, the Connect subject-rights
 // capability. The catalog also catches SQL-only tables.
 const exported = {
+    blog_album_photos: "added_by",
     blog_posts: "created_by",
     // The project links the account made (0295).
     campaign_links: "created_by",
@@ -18,6 +19,7 @@ const exported = {
     personal_notes: "user_id",
     personal_bible_saved: "user_id",
     personal_pins: "user_id",
+    legal_acceptances: "user_id",
     personal_reading_plans: "user_id",
     personal_saved_plans: "user_id",
     // The unfinished ministry questions of the account (deleted with it) and the "Tell me when it opens" it asked for (detached).

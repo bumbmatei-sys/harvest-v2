@@ -6,7 +6,7 @@ import { useMemo, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useBlogConnect } from "@/components/blog/use-blog-connect";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarX2, Ellipsis, ExternalLink, Link2, MoreHorizontal, Newspaper, Pencil, Plus, Search, Settings2, Trash2, Undo2 } from "lucide-react";
+import { CalendarX2, Ellipsis, ExternalLink, FolderKanban, Images, Link2, MoreHorizontal, Newspaper, Pencil, PenLine, Plus, Search, Settings2, Trash2, Undo2 } from "lucide-react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
@@ -19,6 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ResponsivePanel } from "@/components/responsive-panel";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -70,6 +71,20 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
   async function create() {
     setCreating(true); setError("");
     const result = await request<BlogOwnerPost>(`${api}/posts`, { method: "POST", body: {} });
+    if (!result.ok) { setCreating(false); setError(result.error); return; }
+    router.push(`${root}/${result.data.id}`);
+  }
+  /** "New" asks which kind. "Mission report" starts with the trip: trips first, then the other projects. */
+  const [trips, setTrips] = useState<{ id: string; name: string; type: string }[] | null>(null), [adding, setAdding] = useState<"kind" | "trip" | null>(null);
+  async function report() {
+    setAdding("trip"); setError("");
+    const result = await request<{ campaigns: { id: string; name: string; type: string }[] }>(`/api/workspaces/${tenantId}/campaigns`, { method: "GET" });
+    if (!result.ok) { setAdding(null); setError(result.error); return; }
+    setTrips([...result.data.campaigns].sort((a, b) => Number(b.type === "mission_trip") - Number(a.type === "mission_trip")));
+  }
+  async function start(campaignId: string) {
+    setAdding(null); setCreating(true); setError("");
+    const result = await request<BlogOwnerPost>(`${api}/posts`, { method: "POST", body: { campaignId } });
     if (!result.ok) { setCreating(false); setError(result.error); return; }
     router.push(`${root}/${result.data.id}`);
   }
@@ -146,12 +161,12 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
           {counts.published > 0 && <DropdownMenuItem asChild className="min-h-11"><Link href={blogPath(settings.handle)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("viewBlog")}</Link></DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
       <PhoneMoreSheet pin="website" title={t("title")} actions={[...tool.actions, { id: "settings", label: t("settings"), icon: Settings2, onSelect: () => setSettingsOpen(true) }, { id: "view", label: t("viewBlog"), icon: ExternalLink, href: blogPath(settings.handle), external: true, hidden: counts.published === 0 }]} />
-      {rows.length > 0 && <PhoneRoundButton label={t("newArticle")} data-list-add="" disabled={creating} onClick={() => void create()}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+      {rows.length > 0 && <PhoneRoundButton label={t("new")} data-list-add="" disabled={creating} onClick={() => setAdding("kind")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     </div>
     {rows.length > 0 && <div {...phoneListSlot("chips")}><ChipRow label={t("tabsLabel")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "published", "draft", "scheduled"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
     {rows.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: shownRows.length })}</span></p>}
   </div>;
-  const newButton = <Button ref={newRef} type="button" data-create-intent-target className="min-h-11 lg:min-h-9" disabled={creating} onClick={() => void create()}>{creating ? <Spinner decorative size="sm" /> : <Plus aria-hidden="true" />}{creating ? t("creating") : t("newArticle")}</Button>;
+  const newButton = <Button ref={newRef} type="button" data-create-intent-target className="min-h-11 lg:min-h-9" disabled={creating} onClick={() => setAdding("kind")}>{creating ? <Spinner decorative size="sm" /> : <Plus aria-hidden="true" />}{creating ? t("creating") : t("new")}</Button>;
   return <PhoneListHead className="min-w-0 space-y-6 phone-list:space-y-4">
     {phoneHead}
     <div className="flex flex-wrap items-center justify-between gap-3 phone-list:hidden">
@@ -175,6 +190,16 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 ps-9 lg:min-h-9" /></div> }}
         tabs={{ label: t("tabsLabel"), value: tab, onValueChange: (value) => setTab(value as Tab), items: (["all", "draft", "scheduled", "published"] as const).map((value) => ({ value, label: t(`tabs.${value}`), count: counts[value] })) }}
         empty={<EmptyState icon={Search} title={t("noMatches")} size="compact" />} /></div></>}
+    <ResponsivePanel open={adding !== null} onOpenChange={(open) => { if (!open) setAdding(null); }} title={adding === "trip" ? t("chooseTrip") : t("new")} name="data-blog-new">
+      {adding === "kind" ? <ul className="m-0 list-none divide-y p-0">
+        {([["article", PenLine, t("writeArticle"), () => { setAdding(null); void create(); }], ["report", Images, t("missionReport"), () => void report()]] as const).map(([id, Icon, label, run]) => <li key={id}>
+          <button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-lg text-start font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" {...{ [`data-new-${id}`]: "" }} onClick={run}>
+            <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />{label}</button></li>)}
+      </ul> : trips === null ? <p className="flex justify-center py-6"><Spinner decorative size="sm" /></p> : trips.length === 0
+        ? <div className="space-y-3 pt-2 text-center text-sm text-muted-foreground"><p>{t("noTrips")}</p><Button asChild variant="secondary" className="h-12 w-full rounded-full"><Link href={`/workspaces/${tenantId}/campaigns`}>{t("toProjects")}</Link></Button></div>
+        : <ul className="m-0 list-none divide-y p-0">{trips.map((trip) => <li key={trip.id}><button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-lg text-start font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" data-blog-trip="" onClick={() => void start(trip.id)}>
+          <FolderKanban aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" /><span className="min-w-0 truncate">{trip.name}</span></button></li>)}</ul>}
+    </ResponsivePanel>
     <ConfirmDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} tone={pending?.kind === "delete" ? "destructive" : "neutral"}
       title={t(pending?.kind === "unpublish" ? "unpublishTitle" : "deleteTitle")} description={t(pending?.kind === "unpublish" ? "unpublishBody" : "deleteBody")}
       confirmLabel={t(pending?.kind === "unpublish" ? "unpublishConfirm" : "deleteConfirm")} cancelLabel={t("cancel")} busyLabel={t("saving")}
@@ -182,3 +207,4 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     <BlogSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tenantId={tenantId} settings={settings} onSaved={setSettings} />
   </PhoneListHead>;
 }
+

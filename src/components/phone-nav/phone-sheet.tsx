@@ -16,9 +16,13 @@ export const PhoneSheet = Sheet;
 export const PhoneSheetTrigger = SheetTrigger;
 export const PhoneSheetClose = SheetClose;
 
-export function PhoneSheetContent({ title, closeLabel, className, children, ...props }: Omit<React.ComponentProps<typeof SheetContent>, "title" | "side"> & { title: string; closeLabel: string }) {
+/** `onOpenAutoFocus` for a drawer that opens with nothing to type in: the drawer takes the focus, not its X. */
+export function focusSheet(event: Event) { event.preventDefault(); (event.target as HTMLElement).focus(); }
+
+export function PhoneSheetContent({ title, closeLabel, className, children, staysOpen = false, ...props }: Omit<React.ComponentProps<typeof SheetContent>, "title" | "side"> & { title: string; closeLabel: string; /** A question that must be answered: no close button, and Escape or a tap outside does nothing. */ staysOpen?: boolean }) {
   return <SheetContent side="bottom" showCloseButton={false} showHandle={false} aria-describedby={undefined} data-slot="phone-sheet"
     overlayClassName="bg-[var(--hv-shade)] backdrop-blur-[3px]"
+    {...(staysOpen ? { onEscapeKeyDown: (event: Event) => event.preventDefault(), onInteractOutside: (event: Event) => event.preventDefault() } : {})}
     className={cn("max-h-[88dvh] gap-0 rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-0 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground shadow-none outline-none data-[state=closed]:duration-200 data-[state=open]:duration-200", className, desktopDialog)} {...props}>
     {/* The grip and title stay while long content scrolls under them, so the sheet can always be pulled down or closed. */}
     <div data-sheet-grip="" className="sticky top-0 z-10 shrink-0 bg-[var(--hv-sheet)] pt-2.5">
@@ -26,9 +30,9 @@ export function PhoneSheetContent({ title, closeLabel, className, children, ...p
       <div className="-mt-[5px] mb-[9px] grid grid-cols-[44px_1fr_44px] items-center gap-2">
         <span aria-hidden="true" />
         <SheetTitle className="truncate text-center text-[17px] font-[650] tracking-[-0.4px]">{title}</SheetTitle>
-        <SheetClose data-sheet-dismiss="" aria-label={closeLabel} className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        {staysOpen ? <span aria-hidden="true" /> : <SheetClose data-sheet-dismiss="" aria-label={closeLabel} className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span className="grid size-[34px] place-items-center rounded-full bg-[var(--hv-close)] hover:bg-[var(--hv-icon-hover)]"><X aria-hidden="true" className="size-5 stroke-[1.75]" /></span>
-        </SheetClose>
+        </SheetClose>}
       </div>
     </div>
     {children}

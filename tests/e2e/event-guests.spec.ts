@@ -100,6 +100,19 @@ test("a guest joins online, shows their code, waits for a seat and reads a cance
     await expect(guest.locator("[data-registration-code]")).toContainText("Maria Ochoa");
     await shot(guest, "my-registration");
 
+    // The host's guest list names the public guest, without "Lapsed", and check-in offers to check them in.
+    const list = page.locator("[data-roster-list]");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/workspaces/${tenant}/events/${picnic.id}/roster`);
+    await expect(list).toContainText("Maria Ochoa");
+    await expect(list).toContainText("Going");
+    await expect(page.locator("main")).not.toContainText("Lapsed");
+    await shot(page, "guest-responses");
+    await page.goto(`/workspaces/${tenant}/events/${picnic.id}/roster?view=check-in`);
+    await expect(page.getByRole("button", { name: "Check in Maria Ochoa" })).toBeVisible();
+    await expect(page.locator("[data-checkin-counts]")).toHaveText("0 of 1 checked in");
+    await shot(page, "guest-check-in");
+
     // Cancelled by the host, with a few words.
     const version = (await (await page.request.get(picnic.url)).json() as { version: number }).version;
     expect((await page.request.patch(picnic.url, { headers, data: { action: "cancel", version, message: "Heavy rain is on the way. We hope to see you in July." } })).ok()).toBe(true);

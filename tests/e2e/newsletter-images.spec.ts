@@ -107,7 +107,7 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
 
   // Image block: pick the uploaded cover from the library, then mark it decorative.
   await page.locator('[data-add="picture"]').click();
-  await options(page, "image", "Image");
+  await options(page, "image", "Picture");
   const block = partDrawer(page).locator("[data-image-picker]");
   await block.getByRole("button", { name: "Library" }).click();
   await expect(page.getByTestId("image-library").getByRole("button")).toHaveCount(1);
@@ -118,12 +118,12 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await partDrawer(page).getByLabel("Image link (optional)").fill("https://example.com/visit");
   await page.keyboard.press("Escape");
   await asReader(page, async () => { await expect(preview(page).locator('a[href="https://example.com/visit"] img[alt="Sunday gathering"]')).toBeVisible(); });
-  await options(page, "image", "Image");
+  await options(page, "image", "Picture");
   await block.getByRole("switch", { name: "Decorative image (no description)" }).click();
   await expect(block.getByText("Describe the image, or mark it decorative.")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await asReader(page, async () => { await expect(preview(page).locator('a[href="https://example.com/visit"] img[alt=""]')).toBeVisible(); });
-  await options(page, "image", "Image");
+  await options(page, "image", "Picture");
   await block.getByRole("switch", { name: "Decorative image (no description)" }).click();
   await block.getByLabel("Image description").fill("Sunday gathering");
   await page.keyboard.press("Escape");

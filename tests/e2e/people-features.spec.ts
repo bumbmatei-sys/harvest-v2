@@ -81,13 +81,13 @@ test("a people switch stays usable while it saves, and leaving at once keeps the
   const toggle = page.locator('[data-settings-screen="ministry/general"]').getByRole("switch", { name: "Organizations" });
   let release = () => {}, held = 0;
   const gate = new Promise<void>((done) => { release = done; });
-  await page.route(`**/api/workspaces/${tenant}/people-features`, async (route) => { if (held++ === 0) await gate; await route.continue(); });
+  await page.route(`**/api/workspaces/${tenant}/people-features`, async (route) => { if (route.request().method() === "PATCH" && held++ === 0) await gate; await route.continue(); });
   await page.goto(settings);
   await toggle.click();
   await expect(toggle).toBeEnabled();
   await toggle.click();
   await expect(toggle).toBeChecked();
-  const last = page.waitForResponse((response) => response.url().endsWith("/people-features") && response.request().postDataJSON().organizations === true);
+  const last = page.waitForResponse((response) => response.url().endsWith("/people-features") && response.request().method() === "PATCH" && response.request().postDataJSON().organizations === true);
   release();
   await last;
   await page.reload();
@@ -98,5 +98,32 @@ test("a people switch stays usable while it saves, and leaving at once keeps the
   await toggle.click();
   await off;
   await page.reload();
+  // What was chosen is shown at once and is what gets stored.
   await expect(toggle).not.toBeChecked();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/people-features`)).json() as { organizations: boolean }).organizations).toBe(false);
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+});
+
+test("a switch pressed while the stored value is being read back stays as pressed", async ({ page }) => {
+  test.skip(!unifiedNavOn, "the settings pop-up ships with the unified menu");
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Riverside Chapel", audience: "church" } })).json()).tenantId as string;
+  const toggle = page.locator('[data-settings-screen="ministry/general"]').getByRole("switch", { name: "Organizations" });
+  // A choice that left with an earlier page, and a slow read of what is stored.
+  await page.addInitScript((key) => { if (!window.name) { window.name = "seen"; sessionStorage.setItem(key, JSON.stringify({ organizations: false, pipelines: false })); } }, `harvest:people-features:${tenant}`);
+  await page.route(`**/api/workspaces/${tenant}/people-features`, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const stored = await route.fetch();
+    await new Promise((done) => setTimeout(done, 2000));
+    await route.fulfill({ response: stored });
+  });
+  const read = page.waitForResponse((response) => response.url().endsWith("/people-features") && response.request().method() === "GET", { timeout: 60_000 });
+  await page.goto(`/workspaces/${tenant}/crm/people?settings=ministry/general`);
+  await expect(toggle).not.toBeChecked();
+  await page.waitForTimeout(1700);
+  await toggle.click();
+  await read;
+  await page.waitForTimeout(500);
+  await expect(toggle).toBeChecked();
 });

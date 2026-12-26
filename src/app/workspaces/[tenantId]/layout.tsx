@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { LegalGate } from "@/components/legal/legal-gate";
 import { shellNavFeatures } from "@/server/nav-features";
 import { ministryNavFeatures } from "@/lib/ministry-features";
 import { getDb } from "@/db/client";
@@ -39,5 +40,5 @@ export default async function WorkspaceLayout({ children, params }: { children: 
     messageCommunities(getDb(), session.user.id, tenantId).catch(() => []),
   ]) : [null, null, []];
   const settings = can(workspace.role, "social:connect") ? await shellSettings(getDb(), session.user.id, { socialStaff: true }) : plain;
-  return <MinistryTimeZoneProvider timeZone={timeZoneOrDefault(workspace.timeZone)} clockLocale={await clockLocale(session.user.id).catch(() => "en-US")}><PeopleFeaturesProvider organizations={workspace.peopleOrganizations} pipelines={workspace.peoplePipelines}><AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={[...await shellNavFeatures(), ...ministryNavFeatures(workspace)]} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} messageCommunities={messageTo} ministryLogo={ministryLogoUrl} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}</AppShell></PeopleFeaturesProvider></MinistryTimeZoneProvider>;
+  return <MinistryTimeZoneProvider timeZone={timeZoneOrDefault(workspace.timeZone)} clockLocale={await clockLocale(session.user.id).catch(() => "en-US")}><PeopleFeaturesProvider organizations={workspace.peopleOrganizations} pipelines={workspace.peoplePipelines}><AppShell defaultOpen={defaultOpen} workspaces={workspaces} selected={tenantId} email={session.user.email} name={session.user.name} brandTheme={workspace.brandTheme} features={[...await shellNavFeatures(), ...ministryNavFeatures(workspace)]} modeSwitcher={shellModesEnabled()} unifiedNav={unifiedNavEnabled()} memoryUser={session.user.id} homeFavorites={homeFavorites} messageCommunities={messageTo} ministryLogo={ministryLogoUrl} phoneMenu={phoneMenu} assistant={assistantPanelEnabled(cookieStore.get(assistantPanelCookie)?.value)} settings={settings}><RememberMinistry tenantId={workspace.tenantId} />{children}<LegalGate /></AppShell></PeopleFeaturesProvider></MinistryTimeZoneProvider>;
 }

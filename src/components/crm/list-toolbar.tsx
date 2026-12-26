@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useNarrow } from "@/components/phone-nav/narrow";
 import type { ContactKind } from "@/lib/contact-kinds";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowDownUp, ArrowUp, Check, Search, Star, X } from "lucide-react";
 import { valuelessOperands, type Filter, type ObjectType, type SourceRule } from "@/lib/crm-fields";
 import { Badge } from "@/components/ui/badge";
@@ -29,12 +29,23 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
   const narrow = useNarrow();
-  const [query, setQuery] = useState(state.q), [seen, setSeen] = useState(state.q);
+  const [query, setQuery] = useState(state.q), [seen, setSeen] = useState(state.q), [sent, setSent] = useState(state.q);
   // Phones (below md): the search starts as an icon in the toolbar row and opens as a full-width field on the line below (it never squeezes).
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchShown = searchOpen || query !== "";
-  if (state.q !== seen) { setSeen(state.q); setQuery(state.q); }
+  // An address that answers what was typed a moment ago must not take back what has been typed since.
+  if (state.q !== seen) { setSeen(state.q); if (state.q !== sent) { setQuery(state.q); setSent(state.q); } }
+  // On a phone the list follows the typing, as the other phone lists do; on a computer Enter searches.
+  const search = (value: string, replace?: boolean) => { setSent(value); navigate({ q: value }, { replace }); };
+  useEffect(() => {
+    const value = query.trim();
+    if (!narrow || value === sent) return;
+    const timer = window.setTimeout(() => search(value, true), 300);
+    return () => window.clearTimeout(timer);
+    // `search` is made anew each time; only the typed words start the wait.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, narrow, sent]);
   const [filterOpen, setFilterOpen] = useState(false), [editing, setEditing] = useState<FilterTarget>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   function chipText(filter: Filter, draftNames: Record<string, string> = {}) {
@@ -82,13 +93,13 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
         : <ViewChips views={views} current={currentView} className="mx-0 min-w-0 flex-1 px-0" />}</div>}
       <div {...phoneListFlat} className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
       {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-md:ms-auto md:hidden phone-list:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}
-      <form role="search" {...phoneListSlot("lead")} className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden", "phone-list:order-first phone-list:block phone-list:basis-full")} onSubmit={(event) => { event.preventDefault(); navigate({ q: query.trim() }); }}>
+      <form role="search" {...phoneListSlot("lead")} className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden", "phone-list:order-first phone-list:block phone-list:basis-full")} onSubmit={(event) => { event.preventDefault(); search(query.trim()); }}>
         {/* The label is the 44px tap area on phones; the field itself draws at 32px (36px from lg). */}
         <label className="flex h-11 items-center lg:h-auto">
         <InputGroup className="h-8 border-transparent lg:h-9 bg-muted phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={narrow && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs lg:text-sm phone-list:h-11" />
-          {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
+          {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); search(""); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
         </label>
       </form>
@@ -123,7 +134,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
           onClick={() => navigate(source ? { sources: state.sources.filter((_, item) => item !== chip.index) } : { filters: state.filters.filter((_, item) => item !== chip.index) })}><X aria-hidden="true" /></Button>
       </Badge></li>; })}
       {chips.length > 3 && <li><Button variant="ghost" size="responsive" onClick={() => { setEditing(null); setFilterOpen(true); }}>{t("moreFilters", { count: chips.length - 3 })}</Button></li>}
-      <li><Button variant="ghost" size="responsive" className="text-xs text-muted-foreground" onClick={() => navigate({ filters: [], sources: [], q: "" })}>{t("clearFilters")}</Button></li>
+      <li><Button variant="ghost" size="responsive" className="text-xs text-muted-foreground" onClick={() => { setQuery(""); setSent(""); navigate({ filters: [], sources: [], q: "" }); }}>{t("clearFilters")}</Button></li>
     </ul>}
   </div>;
 }

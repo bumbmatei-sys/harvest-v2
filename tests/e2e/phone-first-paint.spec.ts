@@ -123,12 +123,13 @@ test("courses, products, forms and joined communities come with the first paint"
     expect(Math.abs((ready?.y ?? 9999) - (first?.y ?? 0)), `${path}: the first row moved`).toBeLessThanOrEqual(4);
   }
 
-  // A page inside Audience has no ••• of its own for filters: its Filters button stays, and opens the filters.
+  // A page inside Audience is a list screen like People (#1047): its filters are behind the header's More actions, there with the first paint.
   await page.goto(`${root}/newsletter/audience/subscribed`);
-  const filters = page.locator("main").getByRole("button", { name: "Filters", exact: true }).filter({ visible: true });
-  await expect(filters).toHaveCount(1);
-  await filters.click();
-  await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+  const more = page.locator("main").getByRole("button", { name: "More actions", exact: true });
+  await expect(more).toBeVisible();
+  await more.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sort & filter" }).click();
+  await expect(page.getByRole("dialog").filter({ hasText: "More filters" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // A tablet turned and turned back: what the server is told about the width is the width now.

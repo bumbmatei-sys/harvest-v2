@@ -46,7 +46,7 @@ export function FormAnswersList({ tenantId, formId, title, count, rows, older, n
     return () => clearTimeout(timer);
   });
   const choose = (next: boolean) => router.replace(address({ q: wanted, week: next }), { scroll: false });
-  return <div className={screen} data-phone-fullscreen="" data-builder-screen="" data-form-answers="">
+  return <div className={screen} data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list" data-form-answers="">
     <div className="lg:hidden">
       <BuilderHeader title={title} status={t("count", { count })} backHref={form}
         menu={count > 0 ? <PhoneRoundButton asChild label={t("export")}><a href={file} download data-answers-export=""><Download aria-hidden="true" className="size-5" /></a></PhoneRoundButton> : undefined} />
@@ -86,7 +86,7 @@ export function FormAnswerView({ tenantId, formId, contactId, name, sent, pairs,
   const t = useTranslations("FormAnswers");
   const [following, setFollowing] = useState(false);
   const back = `/workspaces/${tenantId}/crm/forms/${formId}/answers`, shown = name ?? t("removed");
-  return <div className={screen} data-phone-fullscreen="" data-builder-screen="" data-form-answer="">
+  return <div className={screen} data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list" data-form-answer="">
     <div className="lg:hidden"><BuilderHeader title={shown} status={sent} backHref={back} /></div>
     <div className="max-lg:hidden"><Button asChild variant="ghost" className="-ms-3 min-h-11"><Link href={back} prefetch={false}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" />{t("backToAnswers")}</Link></Button></div>
     <header className="max-lg:hidden"><h1 className="text-2xl font-semibold break-words">{shown}</h1>

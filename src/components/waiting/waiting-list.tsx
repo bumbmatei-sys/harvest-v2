@@ -25,7 +25,7 @@ export function WaitingList({ tenantId, rows, kind, tabs }: { tenantId: string; 
   // A team invitation is told by the role it offers; every other row by what was asked.
   const about = (row: { kind: WaitingKind; about: string }) => row.kind === "team" && row.about ? t(`roles.${row.about}` as never) : row.about;
   const shown = wanted ? rows.filter((row) => `${row.name ?? t("unnamed")} ${about(row)}`.toLocaleLowerCase().includes(wanted)) : rows;
-  return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="">
+  return <div className="flex flex-col gap-3 max-lg:pb-8 lg:gap-4" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={<PhoneRoundButton label={t("filter")} onClick={() => setMenu(true)} data-waiting-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <h1 className="text-2xl font-bold tracking-tight max-lg:hidden">{t("title")}</h1>
     <div className="flex flex-wrap items-center gap-2 max-lg:hidden">

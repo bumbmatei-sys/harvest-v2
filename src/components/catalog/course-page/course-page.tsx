@@ -7,9 +7,9 @@ import { AlignLeft, Check, ChevronRight, Play } from "lucide-react";
 import { CalmCover } from "@/components/cards/calm-cover";
 import { CoverImage } from "@/components/cards/cover-image";
 import { LandingReviews } from "@/components/catalog/landing/landing-reviews";
+import UserAvatar from "@/components/user-avatar";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { PublicLanding } from "@/lib/catalog-landing";
 import { publicCoverSrc, publicPath } from "@/lib/catalog";
 import type { OutlineLesson } from "@/server/catalog-landing";
@@ -17,7 +17,6 @@ import type { DiscoverCard } from "@/server/discover/public";
 import { Stars } from "../landing/landing-review-card";
 import { HeroPictures } from "./hero-pictures";
 import { ScrollHeader } from "./scroll-header";
-import { initials, noPhoto } from "./no-photo";
 import { CourseBackButton, CourseShareButton } from "./share-button";
 
 export const card = "bg-card shadow-soft rounded-2xl";
@@ -36,7 +35,7 @@ export function Heading({ id, children }: { id: string; children: React.ReactNod
 }
 
 /** What follows the thing itself on a course's and a product's page: the author, about, included, reviews, questions, the closing words and more from them. */
-export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teacher, quietReviews }: { /** Until someone has reviewed, no Reviews part: only the form, for who may write one. */ quietReviews?: boolean; slug: string; landing: PublicLanding; more: DiscoverCard[]; reviewForm?: React.ReactNode;
+export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teacher, quietReviews, moreClassName }: { /** The product page draws its own "More from" on a computer. */ moreClassName?: string; /** Until someone has reviewed, no Reviews part: only the form, for who may write one. */ quietReviews?: boolean; slug: string; landing: PublicLanding; more: DiscoverCard[]; reviewForm?: React.ReactNode;
   /** The about card shows its photo (not when the cover already swipes to it). */ aboutPhoto: boolean; /** The heading over the chosen author; a course calls them its teacher. */ teacher?: { heading: string; line: string } }) {
   const t = useTranslations("CoursePage"), l = useTranslations("CatalogLanding");
   const author = landing.shownAuthor ?? null, about = landing.about, hasAbout = Boolean(about.heading || about.body || about.photo);
@@ -45,7 +44,7 @@ export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teac
         {author && <section aria-labelledby="course-teacher">
           <Heading id="course-teacher">{heading}</Heading>
           <Link href={author.href} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-course-teacher="">
-            <Avatar aria-hidden="true" className="size-12">{author.photoSrc && <AvatarImage src={author.photoSrc} alt="" />}<AvatarFallback className={noPhoto}>{initials(author.name)}</AvatarFallback></Avatar>
+            <UserAvatar name={author.name} image={author.photoSrc} colored className="size-12 [&_[data-slot=avatar-fallback]]:text-[19px] [&_[data-slot=avatar-fallback]]:font-bold" />
             <span className="min-w-0 flex-1"><span className="block truncate font-medium">{author.name}</span><span className="block truncate text-xs text-muted-foreground">{author.line || line}</span></span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           </Link>
@@ -70,7 +69,7 @@ export function PageSections({ slug, landing, more, reviewForm, aboutPhoto, teac
           </Accordion>
         </section>}
         {landing.cta.quote && <blockquote className={`${card} p-4 text-sm text-pretty italic`}>{landing.cta.quote}</blockquote>}
-        {more.length > 0 && <section aria-labelledby="course-more">
+        {more.length > 0 && <section aria-labelledby="course-more" className={moreClassName}>
           <Heading id="course-more">{t("more", { name: landing.host })}</Heading>
           <ul className={`${card} divide-y px-3`} data-course-more="">
             {more.map((entry) => <li key={entry.id}><Link href={entry.type === "community" ? `/communities/${entry.slug}` : publicPath(entry.type === "course" ? "course" : "download", entry.slug)} prefetch={false} className="flex min-h-16 items-center gap-3 py-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -124,7 +123,8 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
       <div className="min-w-0 space-y-8">
         <header className="space-y-3">
           <div className="hidden items-center gap-3 lg:flex">
-            <Avatar aria-hidden="true" className="size-11"><AvatarFallback className={noPhoto}>{initials(landing.host)}</AvatarFallback></Avatar>
+            {/* Large bold initials: white on the shared colours is readable at that size. */}
+            <UserAvatar name={landing.host} colored className="size-11 [&_[data-slot=avatar-fallback]]:text-[19px] [&_[data-slot=avatar-fallback]]:font-bold" />
             <div><p className="text-sm font-semibold">{ministryHref ? <Link href={ministryHref} prefetch={false} className={ministryLink}>{landing.host}</Link> : landing.host}</p><p className="text-xs text-muted-foreground">{t("course")}</p></div>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-balance break-words lg:text-4xl">{landing.title}</h1>
@@ -149,7 +149,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
             </li>)}
           </ul>
         </section>}
-        <PageSections slug={slug} landing={landing} more={more} reviewForm={reviewForm} aboutPhoto={pictures.length < 2} />
+        <PageSections slug={slug} landing={landing} more={more} reviewForm={reviewForm} aboutPhoto={pictures.length < 2} quietReviews />
       </div>
       <aside className="hidden lg:block">
         <div className={`${card} sticky top-6 -mt-40 overflow-hidden`} data-course-card="">

@@ -38,7 +38,7 @@ type Pending = { rows: Entity[]; on: boolean } | null;
  * level filters the next, every row has an on/off switch (turning one on asks first because it can start spending), totals sit under the rows and a columns picker changes what is shown.
  * Numbers come from stored results; a measure nobody reported reads Unavailable, never zero. Everything runs against the in-memory test provider until a real connection is approved.
  */
-export function AdsManager({ tenantId }: { tenantId: string }) {
+export function AdsManager({ tenantId, startsEmpty = false }: { tenantId: string; /** The ministry had no ad account when the page was asked for. */ startsEmpty?: boolean }) {
   const t = useTranslations("Ads"), explain = useAdsError();
   const [timezone] = useState(() => browserTimeZone()), [today] = useState(() => todayIn(timezone));
   const [range, setRange] = useState(() => presetRange(28, today));
@@ -118,7 +118,7 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
     {!unified && data.account && flat.campaigns.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phone.count", { level: tab, count: rows.length })}</p>}
   </div>;
   // With no ad account there is nothing to pick or create: the phone draws Back, the title and More in one header row, as Waiting does.
-  const noAccount = !data.account && !["loading", "unavailable", "error"].includes(data.status);
+  const noAccount = !data.account && (data.status === "loading" ? startsEmpty : !["unavailable", "error"].includes(data.status));
   const header = <header className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-3 phone-list:hidden", noAccount && "max-lg:hidden")}>
     <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle", { zone: timezone })}</p></div>
     <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
@@ -166,7 +166,7 @@ export function AdsManager({ tenantId }: { tenantId: string }) {
   </div>;
 
   // While the edit panel is open the page behind it is out of reach (the panel itself is drawn outside this element).
-  return <PhoneListHead inert={open !== null} className="flex min-w-0 flex-col gap-6" data-testid="ads-page" aria-busy={busy || undefined} {...(noAccount ? { "data-phone-fullscreen": "", "data-builder-screen": "", "data-phone-list-head": undefined } : {})}>
+  return <PhoneListHead inert={open !== null} className="flex min-w-0 flex-col gap-6" data-testid="ads-page" aria-busy={busy || undefined} {...(noAccount ? { "data-phone-fullscreen": "", "data-builder-screen": "", "data-tablet-screen": "list", "data-phone-list-head": undefined } : {})}>
     {noAccount && <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={unified ? moreSheet : moreDropdown} /></div>}
     {header}{noAccount ? null : phoneHead}
     {notice && <Alert variant="destructive" role="alert"><AlertDescription>{notice}</AlertDescription></Alert>}

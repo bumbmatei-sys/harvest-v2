@@ -48,6 +48,8 @@ describe("mapping", () => {
     expect(suggestMapping("person", ["Full Name", "E-mail Address", "Mobile", "Email", "Job Title", "Church", "Favourite colour"]))
       .toEqual(["name", "email", "phone", null, "title", "company", null]);
     expect(suggestMapping("company", ["Organisation", "Website", "About"])).toEqual(["name", "domain", "description"]);
+    // A church list's "Role" with no organization column is left out rather than blocking the import.
+    expect(suggestMapping("person", ["Name", "Email", "Role"])).toEqual(["name", "email", null]);
   });
   it("requires Name, forbids repeats and unknown targets, and needs Company for a job title", () => {
     const schema = mappingSchema("person", 3);

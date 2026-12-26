@@ -20,7 +20,7 @@ export function CourseSaveButton({ id, saved: initial, signInHref, type = "cours
     queue.current = queue.current.then(async () => {
       if (wanted.current !== value || stored.current === value) return;
       try {
-        const response = await fetch("/api/discover/saves", { method: value ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type, id }) });
+        const response = await fetch("/api/discover/saves", { method: value ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type, id }), keepalive: true });
         if (!response.ok) throw new Error("SAVE");
         stored.current = value;
       } catch { if (wanted.current === value) { wanted.current = stored.current; setSaved(stored.current); setFailed(true); } }
