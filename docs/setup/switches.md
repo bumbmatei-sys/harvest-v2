@@ -58,6 +58,12 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 
 Storage limit (migration 0397, no switch, the same everywhere): 10 GiB of files per ministry and 300 uploads per person per day, held by the database in `storage_limit_values()`. It wins over the 50 GB social upload total during the beta. **Before paid plans open it must follow the plan's file amount** (the Max plan includes 50 GB).
 
+## Keys
+
+| Name | Local | Staging | Production | Effect |
+| --- | --- | --- | --- | --- |
+| `HARVEST_STAFF_CHECK_KEY_V1` (and `HARVEST_STAFF_CHECK_KEY_V2` while rotating) | browser tests make one; else your `.env.local` | Worker secret, not set yet | Worker secret, not set | 32 random bytes in hex. Encrypts the Harvest team's authenticator secrets and hashes recovery codes. Without it nobody can set up or pass the second check by code, so the team area stays closed |
+
 ## Intake, sending, money
 
 Where live work is kept off by a constant, so that no variable can open it, the constant is named: `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `COMMUNITY_EMAIL_LIVE_DELIVERY`, `BOOKING_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK`, `LEGAL_PAGES_PUBLISHED` (all `false`).

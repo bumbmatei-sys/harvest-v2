@@ -1311,7 +1311,8 @@
     "blogTeamFull": "There is no room for more photos from this trip.",
     "blogPhotoBeingChecked": "A photo is still being checked. Try again in a moment.",
     "blogAlbumFull": "The album is full.",
-    "helpLimit": "That is the most for today. Try again tomorrow."
+    "helpLimit": "That is the most for today. Try again tomorrow.",
+    "harvestTeamLastOwner": "You are the last owner of the Harvest team. Name another owner before deleting your account."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -14304,7 +14305,7 @@
       "waiting": "Waiting for approval"
     },
     "staff": {
-      "title": "Discover review",
+      "title": "Listings",
       "role": "Signed in as {role}",
       "roles": {
         "helper": "helper",
@@ -14344,7 +14345,7 @@
       "loadFailed": "Could not load the queue.",
       "retry": "Try again",
       "reauthTitle": "Sign in again",
-      "reauthBody": "Review actions need a sign-in from the last 15 minutes.",
+      "reauthBody": "Confirm it’s you again to continue.",
       "reauthAction": "Sign in again",
       "panelTitle": "Review listing",
       "panelReport": "Review report",
@@ -14386,7 +14387,7 @@
         "suspended": "Suspended.",
         "reinstated": "Reinstated."
       },
-      "stale": "This listing changed. Refresh and review it again.",
+      "stale": "This listing changed. Close this and review it again.",
       "notReviewable": "This listing can no longer be reviewed.",
       "failed": "Could not save. Try again.",
       "standingTitle": "Ministry in Discover",
@@ -19984,7 +19985,7 @@
     "questions": "Questions? {email}"
   },
   "ChurchStaff": {
-    "title": "Church listings",
+    "title": "Churches",
     "skip": "Skip to content",
     "role": "Admin",
     "states": {
@@ -20257,14 +20258,10 @@
     "skip": "Skip to content",
     "role": "Harvest staff",
     "pages": {
-      "discover": "Discover review",
-      "communities": "Community takedowns",
       "giving": "Ways to give",
       "reading-plans": "Reading plans",
-      "churches": "Church listings",
       "directory": "Directory reports",
-      "totals": "First week totals",
-      "help": "Problems and ideas"
+      "totals": "First week totals"
     }
   },
   "ReadingPlanStaff": {
@@ -20319,7 +20316,7 @@
     "stale": "This plan changed. Refresh and look again.",
     "failed": "That didn't work. Try again.",
     "reauthTitle": "Sign in again",
-    "reauthBody": "Staff review needs a sign-in from the last 15 minutes.",
+    "reauthBody": "Confirm it’s you again to continue.",
     "reauthAction": "Sign in again",
     "coverAlt": "Cover of the plan",
     "topicsLine": "Topics: {list}"
@@ -21394,7 +21391,7 @@
   "StaffHelp": {
     "title": "Problems and ideas",
     "skip": "Skip to content",
-    "role": "Harvest staff",
+    "role": "Harvest team",
     "show": "Show",
     "open": "Open, {count}",
     "fixed": "Fixed",
@@ -21436,7 +21433,7 @@
     "ministriesScreen": "{count, plural, one {# ministry} other {# ministries}}, {screen}",
     "detailsLine": "{screen}, app {version}, {device}, {browser}",
     "menu": {
-      "label": "Harvest staff pages",
+      "label": "Harvest team pages",
       "open": "Open the menu",
       "listings": "Listings",
       "churches": "Churches",
@@ -21622,5 +21619,50 @@
     "mine": "Keep mine",
     "theirs": "Use theirs",
     "empty": "empty"
+  },
+  "StaffCheck": {
+    "pageTitle": "Harvest team",
+    "brand": "Harvest",
+    "setupTitle": "Protect your team account",
+    "setupBody": "Add Face ID, a fingerprint or a security key. You need it every time you open the team area.",
+    "setUp": "Set it up",
+    "useApp": "Use an authenticator app",
+    "signOut": "Sign out",
+    "lockTitle": "One more check",
+    "lockBody": "The Harvest team area opens only on a device you trust.",
+    "usePasskey": "Use a passkey",
+    "useCode": "Use a code instead",
+    "useCodeOnly": "Use a code",
+    "useRecovery": "Use a recovery code",
+    "appTitle": "Add it to your authenticator app",
+    "appBody": "Scan the code or open the link with your authenticator app, or type the key into it. Then enter the 6-digit code it shows.",
+    "appLink": "Open authenticator app",
+    "key": "Setup key",
+    "codeTitle": "Enter your code",
+    "codeBody": "The 6-digit code from your authenticator app.",
+    "codeLabel": "6-digit code",
+    "recoveryTitle": "Enter a recovery code",
+    "recoveryBody": "One of the ten codes you saved. It works once.",
+    "recoveryLabel": "Recovery code",
+    "codesTitle": "Save your recovery codes",
+    "codesBody": "Each works once. They are shown only now.",
+    "copy": "Copy codes",
+    "copied": "Copied",
+    "saved": "I saved them",
+    "continue": "Continue",
+    "back": "Back",
+    "signInTitle": "Sign in again",
+    "signInBody": "This step needs a sign-in from the last 15 minutes.",
+    "signInAction": "Sign in again",
+    "wrong": "That didn’t work. Try again.",
+    "locked": "Too many tries. Wait a while, then try again.",
+    "unavailable": "This can’t be done right now.",
+    "noPasskey": "No passkey was added. You can try again or use an authenticator app.",
+    "joinTitle": "Join the Harvest team",
+    "joinBody": "You were invited to the team. Next you protect your team account.",
+    "join": "Join",
+    "joinFailed": "This invitation can’t be used with this account.",
+    "needsLink": "Ask an owner for a new setup link.",
+    "qrLabel": "QR code to scan with your authenticator app"
   }
 }

@@ -44,6 +44,9 @@ export function signInIsFresh(signedInAt: Date | string | null | undefined, now 
   try { assertFreshSignIn(signedInAt, now, DELETE_FRESH_SIGN_IN_MINUTES); return true; } catch { return false; }
 }
 
+const isLastTeamOwner = (error: unknown): boolean => Boolean(error && typeof error === "object" &&
+  ((error as { message?: unknown }).message === "last owner" || isLastTeamOwner((error as { cause?: unknown }).cause)));
+
 /**
  * Delete the signed-in person's account (policy pack §7 and §11). Public posts, replies and channel messages stay as "Former member"; DMs,
  * course progress and notes, memberships, the profile and every session are deleted; the account row stays as a scrubbed tombstone so audit
@@ -61,6 +64,10 @@ export async function deleteMyAccount(db: Database, userId: string, signedInAt: 
     const outcome = (await tx.execute<{ v: Outcome }>(sql`select public.account_delete(${input.data.confirm}) as v`)).rows[0].v;
     if (outcome.outcome === "deleted" && account) await forgetServingKeys(tx, userId, account.email);
     return outcome;
+  }).catch((error: unknown) => {
+    // The database keeps at least one Harvest team owner (drizzle/0423).
+    if (isLastTeamOwner(error)) throw new AccessError(409, message("Errors.harvestTeamLastOwner"), { code: "LAST_TEAM_OWNER" });
+    throw error;
   });
   if (result.outcome === "sole_owner") throw soleOwnerConflict(result.ministries);
   if (result.outcome === "invalid") throw new AccessError(400, message("Errors.deleteAccountConfirm"), { code: "CONFIRMATION_REQUIRED" });

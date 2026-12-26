@@ -1,16 +1,13 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
-import { getDb } from "../../db/client";
 import { message } from "../../i18n/messages";
-import { getAuth } from "../auth-instance";
 import { churchDirectoryListingEnabled } from "../church-directory";
 import { errorResponse, verifyOrigin } from "../http";
 import { AccessError } from "../permissions";
 import { readBoundedJson } from "../request-json";
 import { withUser } from "../tenancy";
-import { assertFreshSignIn, staffRole } from "./staff";
-import { roleAllows } from "../../lib/staff-roles";
+import { requireStaff } from "./require-staff";
 
 // Founder decision (1 Dec): Harvest admins verify church directory listings after checking them. Only an active platform staff
 // admin may read the queue or verify; the database functions re-check the role and write a staff audit row. Staff see public
@@ -77,17 +74,13 @@ export async function staffDecideChurch(db: Database, user: string, tenant: stri
 }
 
 const headers = { "Cache-Control": "private, no-store" };
-/** Staff route wrapper: off with the directory, origin on writes, a session, a sign-in within 15 minutes and the staff admin role; anyone else gets a neutral 404. */
-export async function churchStaffResponse(request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>, now = () => new Date()) {
+/** Staff route wrapper: off with the directory, origin on writes, a session, a passed second check and the staff admin role; anyone else gets a neutral 404. */
+export async function churchStaffResponse(request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>) {
   try {
     if (!churchDirectoryListingEnabled()) throw notFound();
     if (write) verifyOrigin(request);
-    const session = await getAuth().api.getSession({ headers: request.headers });
-    if (!session) throw new AccessError(401, message("Errors.signInToContinue"));
-    const db = getDb();
-    if (!roleAllows(await staffRole(db, session.user.id), "publish")) throw notFound();
-    assertFreshSignIn(session.session.createdAt, now());
-    return Response.json(await run(db, session.user.id), { headers });
+    const gate = await requireStaff(request, "publish", { originChecked: true });
+    return Response.json(await gate.run(() => run(gate.db, gate.user)), { headers });
   } catch (error) {
     const response = errorResponse(error);
     Object.entries(headers).forEach(([k, v]) => response.headers.set(k, v));
