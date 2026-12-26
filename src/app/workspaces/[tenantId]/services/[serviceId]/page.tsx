@@ -6,7 +6,7 @@ import { uuidInput } from "@/lib/contact-input";
 import { serviceTeam } from "@/lib/service-team";
 import { pageSession } from "@/server/page-session";
 import { AccessError } from "@/server/permissions";
-import { getService } from "@/server/services";
+import { getService, serviceEventLink } from "@/server/services";
 import { getVolunteerRoster } from "@/server/volunteer-roster";
 
 export default async function ServicePage({ params }: { params: Promise<{ tenantId: string; serviceId: string }> }) {
@@ -20,5 +20,6 @@ export default async function ServicePage({ params }: { params: Promise<{ tenant
   if (!data) return <AccessState />;
   // By the service, not by its date: once shared, its shifts stay on the shared day while a new date is still a draft.
   const roster = await getVolunteerRoster(getDb(), session.user.id, tenantId, { serviceId });
-  return <ServiceEditor key={data.service.id} tenantId={tenantId} service={data.service} roles={data.roles} team={serviceTeam(roster, serviceId, data.day, session.user.id, data.members)} />;
+  const event = await serviceEventLink(getDb(), session.user.id, tenantId, serviceId);
+  return <ServiceEditor event={event} key={data.service.id} tenantId={tenantId} service={data.service} roles={data.roles} files={data.files} team={serviceTeam(roster, serviceId, data.day, session.user.id, data.members)} />;
 }

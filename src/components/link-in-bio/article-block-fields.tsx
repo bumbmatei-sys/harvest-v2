@@ -6,7 +6,8 @@ import { useTranslations } from "next-intl";
 import { ArticleRowBody } from "@/components/link-in-bio/blocks/article-row";
 import { PickBlockFields, type PickItem } from "@/components/link-in-bio/pick-block-fields";
 import { useRequest } from "@/hooks/use-request";
-import type { BioArticle, BioBlock } from "@/lib/link-in-bio";
+import { shownIn, type BioArticle, type BioBlock } from "@/lib/link-in-bio";
+import { cn } from "@/lib/utils";
 
 type Block = Extract<BioBlock, { type: "articles" }>;
 
@@ -23,8 +24,8 @@ export function ArticleBlockFields({ block, tenantId, articles, blog, canWrite, 
     const result = await request<BioArticle[]>(`/api/workspaces/${tenantId}/link-in-bio/articles?q=${encodeURIComponent(needle)}`, { method: "GET" });
     if (!result.ok) return { error: result.error };
     result.data.forEach(onFound);
-    return result.data.map(item);
-  }, [request, tenantId, onFound, item]);
+    return result.data.filter((post) => shownIn(block.show, post)).map(item);
+  }, [request, tenantId, onFound, item, block.show]);
   async function write() {
     // Before the draft is made: staying must not leave an empty one behind.
     if (!await beforeLeaving(`/workspaces/${tenantId}/blog`)) return undefined;
@@ -33,6 +34,13 @@ export function ArticleBlockFields({ block, tenantId, articles, blog, canWrite, 
     router.push(`/workspaces/${tenantId}/blog/${result.data.id}`);
     return null;
   }
-  return <PickBlockFields block={block} items={articles.map(item)} search={search} onChange={onChange} create={canWrite ? { label: t("articleNew"), run: write } : undefined}
+    // Offered once there is a mission report to show, or when a block already asks for one kind.
+  const show = (block.show || articles.some((post) => post.report)) && <div className="grid gap-2"><p className="text-sm font-medium" id={`ar-show-${block.id}`}>{t("articleShow")}</p>
+    <div role="group" aria-labelledby={`ar-show-${block.id}`} className="grid grid-cols-3 gap-2">
+      {([undefined, "articles", "reports"] as const).map((kind) => <button key={kind ?? "all"} type="button" aria-pressed={block.show === kind} data-article-show={kind ?? "all"}
+        onClick={() => onChange({ show: kind, slugs: block.slugs.filter((slug) => { const post = articles.find((one) => one.slug === slug); return !post || shownIn(kind, post); }) })}
+        className={cn("min-h-11 rounded-full border-2 border-transparent bg-muted px-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", block.show === kind && "border-foreground bg-card")}>{t(`articleShows.${kind ?? "all"}`)}</button>)}
+    </div></div>;
+  return <PickBlockFields block={block} extra={show || null} items={articles.filter((post) => shownIn(block.show, post)).map(item)} search={search} onChange={onChange} create={canWrite ? { label: t("articleNew"), run: write } : undefined}
     words={{ which: t("articleWhich"), latest: t("articleLatest"), pick: t("articlePick"), search: t("articleSearch"), gone: t("articleGone"), add: (count) => t("articleAdd", { count }) }} />;
 }

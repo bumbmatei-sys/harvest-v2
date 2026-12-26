@@ -265,8 +265,8 @@ test("Start a ministry: hidden for an owner, shown for a member who owns no mini
   const invite = await page.request.post(`/api/workspaces/${tenant}/invitations`, { headers, data: { email, role: "member", grants: {} } });
   expect(invite.status()).toBe(201);
   await member.goto((await invite.json()).acceptUrl);
-  await member.getByRole("button", { name: "Accept invitation" }).click();
-  await expect(member.getByRole("heading", { name: "Invitation accepted" })).toBeVisible();
+  await member.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(member.getByRole("heading", { name: "You joined" })).toBeVisible();
   await member.goto(`/workspaces/${tenant}/home`);
   await expect(member.locator("[data-hydrated=true]")).toBeVisible();
   await member.locator("[data-phone-identity]").click();

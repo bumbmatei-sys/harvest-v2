@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { expect as check, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { tapAdd } from "./helpers/unified-nav";
 import { settleForAxe } from "./helpers/settle";
 
 // The Articles block as in the drawings of 24 Dec 2026: latest or chosen in the owner's order, the public page, "See all", and an unpublished article
@@ -30,6 +32,9 @@ async function look(page: Page, name: string, widths: [number, number][] = [[390
 test("a ministry puts articles on its page and a visitor reads them", async ({ page, browser }) => {
   test.setTimeout(600_000);
   await mkdir(shots, { recursive: true });
+  // No script error while writing: a tap on the album block is the editor's own, not a text selection.
+  const broken: string[] = [];
+  page.on("pageerror", (error) => broken.push(error.message));
   await signIn(page);
   const headers = { origin };
   const ok = async <T = { id: string; version: number }>(method: "post" | "put" | "patch", path: string, data: unknown) => {
@@ -137,5 +142,65 @@ test("a ministry puts articles on its page and a visitor reads them", async ({ p
   await ok("post", `${api}/blog/posts/${made[0].id}/state`, { action: "unpublish", version: made[0].version });
   await pub.reload();
   await expect(pub.locator("[data-bio-articles]")).toHaveCount(0);
+
+  // A mission report stands in the same block, with the number of its photos on the picture.
+  const trip = await (await page.request.post(`${api}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: "Water wells trip", type: "mission_trip" } })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/blog`);
+  await expect(page.getByRole("heading", { name: "Blog", exact: true }).or(page.locator("[data-phone-more]")).first()).toBeVisible();
+  await tapAdd(page);
+  await look(page, "new-kinds");
+  await page.locator("[data-new-report]").click();
+  await page.locator("[data-blog-trip]").filter({ hasText: "Water wells trip" }).click();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/blog/[0-9a-f-]{36}$`), { timeout: 180_000 });
+  const report = page.url().split("/").pop()!;
+  // Its photo is added in the editor. A signed upload from the browser must not carry the sign-in helper's forwarded-for header.
+  await page.context().setExtraHTTPHeaders({});
+  await page.locator("[data-album-block]").click();
+  const screen = page.locator("[data-album-screen]");
+  await expect(screen.locator("[data-album-input]")).toBeEnabled();
+  await screen.locator("[data-album-input]").setInputFiles({ name: "well.png", mimeType: "image/png", buffer: Buffer.from((await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 480 }), c = canvas.getContext("2d")!;
+    c.fillStyle = "#3f7d77"; c.fillRect(0, 0, 640, 480);
+    return canvas.toDataURL("image/png");
+  })).split(",")[1], "base64") });
+  await expect(screen.locator("[data-album-tile]")).toHaveCount(1, { timeout: 90_000 });
+  // The tile shows before the save returns; wait for the stored photo.
+  const kept = async () => ((await (await page.request.get(`${api}/blog/posts/${report}/album`)).json()) as { photos: { fileId: string }[] }).photos;
+  await expect.poll(async () => (await kept()).length, { timeout: 90_000 }).toBe(1);
+  const file = { id: (await kept())[0].fileId };
+  const draft = (await (await page.request.get(`${api}/blog/posts/${report}`)).json()) as { post: { version: number; campaignId?: string } };
+  const titled = await ok<{ version: number }>("put", `${api}/blog/posts/${report}`, { version: draft.post.version, title: "Our week in the valley", slug: `valley-${handle}`, coverFileId: file.id,
+    body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "We arrived on Monday." }] }, { type: "blogAlbum" }] } });
+  await ok("post", `${api}/blog/posts/${report}/state`, { action: "publish", version: titled.version, namesChecked: true });
+  expect(trip.id).toBeTruthy();
+
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await openBlock();
+  await fields.locator('[data-article-mode="latest"]').click();
+  await fields.locator('[data-article-show="reports"]').click();
+  await expect(fields.locator("[data-article-latest]")).toHaveCount(1);
+  await expect(fields.locator("[data-photo-mark]")).toContainText("Mission report, 1 photo");
+  // The drawer scrolls under its "Done" button: bring the last control clear of it before the audit.
+  await page.locator("#tab-block001").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await look(page, "editor-show");
+  await expect.poll(async () => (await (await page.request.get(`${api}/link-in-bio`)).json()).draft.blocks[0].show, { timeout: 60_000 }).toBe("reports");
+  await publish();
+  await pub.goto(`/@${handle}`);
+  await expect(block.locator("[data-bio-article]")).toHaveCount(1);
+  await expect(block.locator("[data-bio-article=feature]")).toContainText("Our week in the valley");
+  await expect(block.locator("[data-photo-mark]")).toHaveCount(1);
+  await look(pub, "page-report", [[390, 844], [1440, 900]]);
+
+  // With both kinds public, "See all" offers the chips.
+  await pub.goto(listPath);
+  const kinds = pub.locator("[data-blog-kinds]");
+  await expect(kinds.getByRole("link")).toHaveText(["All", "Articles", "Mission reports"]);
+  await expect(pub.locator("[data-blog-card]")).toHaveCount(3);
+  await look(pub, "all-kinds", [[390, 844], [1440, 900]]);
+  await kinds.getByRole("link", { name: "Mission reports" }).click();
+  await expect(pub.locator("[data-blog-card]")).toHaveCount(1, { timeout: 120_000 });
+  await kinds.getByRole("link", { name: "Articles" }).click();
+  await expect(pub.locator("[data-blog-card]")).toHaveCount(2, { timeout: 120_000 });
   await visitor.close();
+  expect(broken).toEqual([]);
 });

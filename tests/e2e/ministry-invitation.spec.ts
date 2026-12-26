@@ -26,10 +26,10 @@ async function verify(page: Page, name: string) {
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      expect(await smallTouchTargets(page, { scope: "[role=dialog]" })).toEqual([]);
+      expect(await smallTouchTargets(page, { scope: "[data-invitation]" })).toEqual([]);
       if (width === 390) {
         // Full screen on a phone.
-        const box = (await page.getByRole("dialog").boundingBox())!;
+        const box = (await page.locator("[data-invitation]").boundingBox())!;
         expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 390, 844]);
       }
       await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, fullPage: true });
@@ -67,26 +67,28 @@ test("an invitee opens the link, accepts and joins; an expired link says so", as
     const first = await invite();
     expect(new URL(first.acceptUrl).pathname).toBe("/invitations/accept");
     await invitee.page.goto(first.acceptUrl);
-    await expect(invitee.page.getByRole("heading", { name: "Join this ministry?" })).toBeVisible({ timeout: 60_000 });
+    await expect(invitee.page.getByRole("heading", { name: "Grace Community Church invites you to the team" })).toBeVisible({ timeout: 60_000 });
+    await expect(invitee.page.getByText("Your role: Member")).toBeVisible();
+    await expect(invitee.page.locator("[data-invitation-for]")).toContainText("i•••@example.invalid");
     await expect(invitee.page.getByText(`Signed in as ${email}`)).toBeVisible();
     await expect.poll(() => new URL(invitee.page.url()).hash).toBe("");
     expect(posts.filter((url) => url.includes("/api/workspace-invitations/accept"))).toEqual([]);
     await verify(invitee.page, "ready");
 
     const answer = invitee.page.waitForResponse((response) => response.url().endsWith("/api/workspace-invitations/accept"));
-    await invitee.page.getByRole("button", { name: "Accept invitation" }).click();
+    await invitee.page.getByRole("button", { name: "Join", exact: true }).click();
     expect(await (await answer).json()).toEqual({ tenantId: tenant, role: "member", joined: true });
-    await expect(invitee.page.getByRole("heading", { name: "Invitation accepted" })).toBeVisible();
+    await expect(invitee.page.getByRole("heading", { name: "You joined" })).toBeVisible();
     await verify(invitee.page, "accepted");
     await invitee.page.getByRole("link", { name: "Open ministry" }).click();
     await expect(invitee.page).toHaveURL(new RegExp(`/workspaces/${tenant}`));
     const ministries = await (await invitee.page.request.get("/api/workspaces")).json() as { tenantId: string }[];
     expect(ministries.map((w) => w.tenantId)).toContain(tenant);
 
-    // The same link again: already used.
+    // The same link again: one neutral page, with a way on and no second join.
     await invitee.page.goto(first.acceptUrl);
-    await invitee.page.getByRole("button", { name: "Accept invitation" }).click();
-    await expect(invitee.page.getByRole("heading", { name: "Invitation not found" })).toBeVisible();
+    await expect(invitee.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
+    await expect(invitee.page.getByRole("link", { name: "Go to Harvest" })).toBeVisible();
 
     // An expired invitation.
     const second = await invite();
@@ -96,11 +98,59 @@ test("an invitee opens the link, accepts and joins; an expired link says so", as
       await admin.query("update workspace_invitations set created_at = created_at - interval '15 days', expires_at = expires_at - interval '15 days' where id=$1", [second.id]);
     } finally { await admin.end(); }
     await invitee.page.goto(second.acceptUrl);
-    await invitee.page.getByRole("button", { name: "Accept invitation" }).click();
-    await expect(invitee.page.getByRole("heading", { name: "Invitation expired" })).toBeVisible();
-    await expect(invitee.page.getByRole("button")).toHaveCount(0);
+    await expect(invitee.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
+    await expect(invitee.page.getByText("Grace Community Church")).toHaveCount(0);
+    await expect(invitee.page.getByRole("link", { name: "Go to Harvest" })).toBeVisible();
     await verify(invitee.page, "expired");
+
+    // Taken back, and no thank you. Neither screen names the ministry once it is closed.
+    const third = await invite();
+    expect((await page.request.delete(`/api/workspaces/${tenant}/invitations/${third.id}`, { headers })).ok()).toBe(true);
+    await invitee.page.goto(third.acceptUrl);
+    await expect(invitee.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
+    await expect(invitee.page.getByText("Grace Community Church")).toHaveCount(0);
+    const fourth = await invite();
+    // Someone else holding the link sees only the masked address.
+    const other = await person(browser, errors);
+    await signIn(other.page, `other-${randomUUID()}@example.invalid`);
+    await other.page.goto(fourth.acceptUrl);
+    await expect(other.page.getByRole("heading", { name: "This invitation is for another account" })).toBeVisible();
+    await expect(other.page.getByText("Grace Community Church")).toHaveCount(0);
+    await expect(other.page.getByText(email)).toHaveCount(0);
+    await verify(other.page, "other-account");
+    await other.context.close();
+    await invitee.page.goto(fourth.acceptUrl);
+    await invitee.page.getByRole("button", { name: "No, thank you" }).click();
+    await expect(invitee.page.getByRole("heading", { name: "You said no" })).toBeVisible();
+    // The team sees "Said no", not "Revoked", and may invite again.
+    const listed = await (await page.request.get(`/api/workspaces/${tenant}/invitations`)).json() as { id: string; status: string }[];
+    expect(listed.find((entry) => entry.id === fourth.id)?.status).toBe("declined");
+    await invitee.page.goto(fourth.acceptUrl);
+    await expect(invitee.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
     expect(errors).toEqual([]);
+  } finally { await invitee.context.close(); }
+});
+
+test("an invitation that could not be read is kept and can be tried again", async ({ page, browser }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  await signIn(page, `invite-owner-${randomUUID()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Hope Mission", audience: "church" } })).json()).tenantId as string;
+  const email = `invitee-${randomUUID()}@example.invalid`;
+  const { acceptUrl } = await (await page.request.post(`/api/workspaces/${tenant}/invitations`, { headers, data: { email, role: "member", grants: {} } })).json() as { acceptUrl: string };
+  const invitee = await person(browser, errors);
+  try {
+    await signIn(invitee.page, email);
+    let fail = true;
+    await invitee.page.route("**/api/workspace-invitations/preview", (route) => fail ? route.abort() : route.continue());
+    await invitee.page.goto(acceptUrl);
+    await expect(invitee.page.getByRole("heading", { name: "We couldn't open your invitation" })).toBeVisible({ timeout: 60_000 });
+    // A reload keeps it too: the answer never came, so the link is not spent.
+    await invitee.page.reload();
+    await expect(invitee.page.getByRole("button", { name: "Try again" })).toBeVisible();
+    fail = false;
+    await invitee.page.getByRole("button", { name: "Try again" }).click();
+    await expect(invitee.page.getByRole("heading", { name: "Hope Mission invites you to the team" })).toBeVisible();
   } finally { await invitee.context.close(); }
 });
 
@@ -121,13 +171,16 @@ test("a signed-out visitor is signed in and brought back to the invitation", asy
   v.on("request", (request) => sent.push(request.url()));
   try {
     await v.goto(acceptUrl);
+    await expect(v.getByRole("heading", { name: "Sign in to see your invitation" })).toBeVisible({ timeout: 60_000 });
+    await expect(v.getByText("Hope Mission")).toHaveCount(0);
+    await v.getByRole("link", { name: "Sign in", exact: true }).click();
     await expect(v).toHaveURL(/\/sign-in\?next=%2Finvitations%2Faccept$/);
     // The token waits in this tab's session storage; it is never in an address the server receives.
     expect(await v.evaluate(() => sessionStorage.getItem("harvest.ministry-invitation"))).toBe(tokenOf(acceptUrl));
     expect(sent.filter((url) => url.includes(tokenOf(acceptUrl)))).toEqual([]);
 
     await v.getByLabel("Email address", { exact: true }).fill(email);
-    await v.getByRole("button", { name: "Send sign-in code", exact: true }).click();
+    await v.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(v.getByLabel("Six-digit code", { exact: true })).toBeVisible();
     let code = "";
     await expect.poll(async () => {
@@ -139,11 +192,11 @@ test("a signed-out visitor is signed in and brought back to the invitation", asy
     await v.getByLabel("Six-digit code", { exact: true }).fill(code);
 
     await expect(v).toHaveURL(/\/invitations\/accept$/);
-    await expect(v.getByRole("heading", { name: "Join this ministry?" })).toBeVisible({ timeout: 60_000 });
+    await expect(v.getByRole("heading", { name: "Hope Mission invites you to the team" })).toBeVisible({ timeout: 60_000 });
     await expect(v.getByText(`Signed in as ${email}`)).toBeVisible();
     expect(await v.evaluate(() => sessionStorage.getItem("harvest.ministry-invitation"))).toBeNull();
-    await v.getByRole("button", { name: "Accept invitation" }).click();
-    await expect(v.getByRole("heading", { name: "Invitation accepted" })).toBeVisible();
+    await v.getByRole("button", { name: "Join", exact: true }).click();
+    await expect(v.getByRole("heading", { name: "You joined" })).toBeVisible();
     await v.getByRole("link", { name: "Open ministry" }).click();
     await expect(v).toHaveURL(new RegExp(`/workspaces/${tenant}`));
     expect(sent.filter((url) => url.includes(tokenOf(acceptUrl)))).toEqual([]);

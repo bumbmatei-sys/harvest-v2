@@ -1,3 +1,4 @@
+import { listBlockedPeople } from "../../src/server/account-blocked";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -106,6 +107,14 @@ it("allows DM reads only to participants with active access even through a minis
   }
   await fixture.admin.query("update community_memberships set status='active' where community_id=$1 and user_id='bob'", [club]);
   expect((await dmMessages(fixture.db, "bob", slug, opened.conversationId!, new URLSearchParams(), null)).events).toHaveLength(1);
+});
+
+it("lists a person's blocked people to them alone, by the name in that community, and Unblock removes the row", async () => {
+  await dmBlock(fixture.db, "alice", slug, { targetUserId: "bob" }, false);
+  expect(await listBlockedPeople(fixture.db, "alice")).toEqual([{ userId: "bob", name: "bob", community: "Test group", slug }]);
+  for (const id of ["bob", "owner", "admin", "mod", "staff"]) expect(await listBlockedPeople(fixture.db, id), id).toEqual([]);
+  await dmBlock(fixture.db, "alice", slug, { targetUserId: "bob" }, true);
+  expect(await listBlockedPeople(fixture.db, "alice")).toEqual([]);
 });
 
 it("keeps a single refusal outcome and honours opt-out only on new member conversations", async () => {

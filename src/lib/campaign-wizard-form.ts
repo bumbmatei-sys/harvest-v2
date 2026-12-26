@@ -174,3 +174,17 @@ export function setOutreach(outreach: DraftView["outreach"], key: OutreachKey, o
   if (!next.accountInvites) next.communityDiscovery = false;
   return next;
 }
+
+/** Takes a tool out, and with it what only that tool can serve, so the draft never holds a switch whose tool is off. */
+export function toolsOff(form: WizardForm, key: string): WizardForm {
+  const next = { ...form, tools: { modules: form.tools.modules.filter((entry) => entry !== key) } };
+  if (key === "fundraising_donations" && form.budget.fundraisingEnabled) next.budget = { ...form.budget, fundraisingEnabled: false, onlineDonations: false, goal: "" };
+  if (key === "registration_forms" && form.connect.registration) next.connect = setOutreach(next.connect, "registration", false);
+  if (key === "qr_response_forms" && form.connect.qrResponse) next.connect = setOutreach(next.connect, "qrResponse", false);
+  if (key === "discipleship_follow_up" && form.connect.followUp) next.connect = setOutreach(next.connect, "followUp", false);
+  return next;
+}
+/** A switch of "Giving and sign-up" turned on brings its tool with it, so nobody is sent back to Tools. */
+export function withTool(form: WizardForm, key: string): WizardForm {
+  return form.tools.modules.includes(key) ? form : { ...form, tools: { modules: [...form.tools.modules, key] } };
+}

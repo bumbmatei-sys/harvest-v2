@@ -85,7 +85,7 @@ test("A quick-created project: edit its details, activate it, and build its team
     await expect(adding.getByRole("button", { name: `Add ${name}` })).toHaveCount(0);
   }
   await adding.getByRole("button", { name: "Done" }).click();
-  const group = team.locator('[data-team-group="Prayer & Intercession"]');
+  const group = team.locator('[data-team-group="Prayer & intercession"]');
   await expect(group.locator("[data-team-member]")).toHaveCount(2);
   const person = page.locator("[data-team-person]");
   await group.getByRole("button", { name: /Ruth Cole/ }).click();
@@ -97,7 +97,7 @@ test("A quick-created project: edit its details, activate it, and build its team
   await adding.locator("[data-team-invite]").click();
   await adding.getByLabel("Email").fill("sam@example.invalid");
   await adding.getByRole("button", { name: "Invite", exact: true }).click();
-  await expect(team.locator('[data-team-invitation="sam@example.invalid"]')).toContainText("Prayer & Intercession, invited just now");
+  await expect(team.locator('[data-team-invitation="sam@example.invalid"]')).toContainText("Prayer & intercession, invited just now");
   // A second team, from the same drawer, and two tasks for one person.
   await group.locator("[data-team-add-to]").click();
   await adding.getByRole("combobox", { name: /^Team/ }).selectOption("volunteers");

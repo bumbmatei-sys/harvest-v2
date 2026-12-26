@@ -1,6 +1,6 @@
 "use client";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Monitor, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,10 +30,19 @@ export function EmailPreview({ tenantId, doc, preheader, ministryName, firstName
   </div>;
 }
 
-/** A small, non-interactive rendering of a document for pickers (scaled; no static images). */
-export function EmailThumbnail({ doc, ministryName, title }: { doc: EmailDocument; ministryName: string; title: string }) {
-  const html = useMemo(() => renderEmail(doc, { ...sample, ministryName, firstName: "Ana" }).html, [doc, ministryName]);
-  return <div className="relative h-44 w-full overflow-hidden rounded-lg border bg-card" aria-hidden="true">
-    <iframe title={title} sandbox="" srcDoc={html} tabIndex={-1} loading="lazy" className="pointer-events-none absolute left-0 top-0 h-[880px] w-[640px] origin-top-left border-0" style={{ transform: "scale(0.4)" }} />
+/** A small, non-interactive rendering of a document for pickers, scaled to its frame's width (no static images). `width` is the width it is drawn at. */
+export function EmailThumbnail({ doc, ministryName, title, width = 640, className }: { doc: EmailDocument; ministryName: string; title: string; width?: number; className?: string }) {
+  // `preview` points Harvest's own pictures at this app, so they show here.
+  const html = useMemo(() => renderEmail(doc, { ...sample, ministryName, firstName: "Ana", preview: true }).html, [doc, ministryName]);
+  const frame = useRef<HTMLDivElement>(null), [scale, setScale] = useState(0.4);
+  useEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    const observer = new ResizeObserver(() => { if (node.clientWidth) setScale(node.clientWidth / width); });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [width]);
+  return <div ref={frame} className={cn("relative h-44 w-full overflow-hidden rounded-lg border bg-card", className)} aria-hidden="true">
+    <iframe title={title} sandbox="" srcDoc={html} tabIndex={-1} loading="lazy" className="pointer-events-none absolute left-0 top-0 h-[1600px] origin-top-left border-0" style={{ width, transform: `scale(${scale})` }} />
   </div>;
 }

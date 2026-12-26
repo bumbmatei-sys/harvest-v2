@@ -14,6 +14,8 @@ test("no registry page shows a second tab row on the phone", async ({ page }) =>
   const found: string[] = [];
   for (const entry of navEntries) {
     if (entry.screen === "desktop" || !entry.path || entry.path.includes("[")) continue;
+    // Volunteers is drawn (24 Dec 2026) as a full screen with a back header, which replaces the section tabs, and one joined switch of its own.
+    if (entry.path.split("?")[0] === "/volunteers") continue;
     await page.goto(`/workspaces/${tenant}${entry.path}`, { waitUntil: "domcontentloaded" }).catch(() => undefined);
     await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
     const rows = await page.evaluate(() => [...document.querySelectorAll("main [role='tablist'], main nav[aria-label='Pages'], main [data-volunteers-tabs]")].filter((el) => (el as HTMLElement).offsetParent !== null)
@@ -38,7 +40,7 @@ test("a detail page never shows the section tabs together with its own tab row",
   const campaign = await json(`${api}/campaigns`, { name: "Autumn outreach", type: "conference" });
   const slug = `grace-${crypto.randomUUID().slice(0, 6)}`;
   await json(`${api}/communities`, { name: "Grace Circle", slug });
-  const pages: [string, string | undefined][] = [["contact", contact.id && `${root}/crm/people/${contact.id}`], ["company", company.id && `${root}/crm/companies/${company.id}`], ["campaign", campaign.id && `${root}/campaigns/${campaign.id}`], ["community", `/communities/${slug}`]];
+  const pages: [string, string | undefined][] = [["contact", contact.id && `${root}/crm/people/${contact.id}`], ["company", company.id && `${root}/crm/companies/${company.id}`], ["campaign", campaign.id && `${root}/campaigns/${campaign.id}`], ["community", `/communities/${slug}`], ["volunteers", `${root}/volunteers`]];
   const both: string[] = [];
   for (const [name, href] of pages) {
     if (!href) continue;

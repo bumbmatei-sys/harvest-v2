@@ -38,7 +38,6 @@ test("editor steps and member pages: what the design review asked for, on a phon
     await admin.query("insert into entitlements (tenant_id,user_id,resource_type,resource_id,catalog_item_id,source) values ($1,$2,'product',$3,$3,'free_enrolment')", [tenant, owner, product]);
   } finally { await admin.end(); }
 
-  const rail = page.locator("[data-editor-phone-steps] [data-layout=rail]");
   // Products are edited in the phone builder: the files are its rows, the rest opens from its section rows.
   await page.goto(`${root}/products/${product}`);
   const builder = page.locator("[data-builder-screen]");
@@ -52,28 +51,20 @@ test("editor steps and member pages: what the design review asked for, on a phon
   await builder.locator('[data-builder-section="sales"]').click();
   await expect(page.locator("[data-slot=sales-page-editor]")).toBeVisible();
   await picture(page, "download-sales", 390);
-  // A step left wanting something is marked on its circle and said to a screen reader. Only a new, unsaved product still has phone steps.
+  // A new product is the same builder, before anything is saved.
   await page.goto(`${root}/products/new/download`);
-  await expect(rail).toBeVisible();
-  await expect(rail.locator("[data-slot=stepper-attention]")).toHaveCount(0);
-  await expect.poll(() => page.getByRole("textbox", { name: "Title" }).evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
-  // Nothing is asked for while the person is still filling it in; pressing Create draft without a title is what marks the step.
-  await page.locator("[data-slot=sticky-save-bar]").getByRole("button", { name: "Create draft", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Title" })).toHaveAttribute("aria-invalid", "true");
-  await rail.getByRole("button").nth(1).click();
-  await expect(rail.getByRole("button").first()).toContainText("Needs attention");
-  await expect(rail.getByRole("button").first().locator("[data-slot=stepper-attention]")).toBeVisible();
-  await picture(page, "download-attention", 390);
+  await expect(page.locator("[data-builder-publish]")).toBeVisible();
+  await expect(page.locator("[data-builder-screen]")).toContainText("Add file");
+  await picture(page, "download-new", 390);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/account/purchases");
   await expect(page.locator("[data-slot=my-purchases] [data-slot=listing-card]")).toHaveCount(1);
   await picture(page, "purchases", 1440);
   await page.goto(`/products/${slug}`);
-  // The hero's button and the closing one both go to the files.
-  const download = page.locator("[data-slot=catalog-landing]").getByRole("link", { name: "View files", exact: true });
-  await expect(download).toHaveCount(2);
-  for (const link of await download.all()) await expect(link).toHaveAttribute("href", "#catalog-files");
+  // Someone who has it reads it from here: the files and "Read now".
+  await expect(page.locator("[data-product-page=owned]").getByRole("list", { name: "Files" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Read now" }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Get it now" })).toHaveCount(0);
   await picture(page, "download-owned", 1440);
 });

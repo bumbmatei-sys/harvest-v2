@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 /** HARVEST_ names that turn nothing on or off. */
 const settings: Record<string, string> = {
   HARVEST_ANALYZE: "bundle report tooling", HARVEST_PERF_ROUTES: "bundle report tooling", HARVEST_THEME_NAMES: "palette build tooling",
-  HARVEST_APP_VERSION: "build information", HARVEST_WORKER_BUILD: "build information", HARVEST_LIMIT: "a constant in the files screen",
+  HARVEST_APP_VERSION: "build information", HARVEST_WORKER_BUILD: "build information", HARVEST_SKIP_BUILD_TYPE_CHECK: "build information", GITHUB_ACTIONS: "set by GitHub on its own machines", HARVEST_LIMIT: "a constant in the files screen",
   HARVEST_COMMUNITY_FEEDBACK_CERT: "provider certificate", HARVEST_COMMUNITY_FEEDBACK_CERT_URL: "provider address", HARVEST_COMMUNITY_FEEDBACK_TOPIC: "provider topic",
   HARVEST_NEWSLETTER_CALLBACK_KEY: "key", HARVEST_NEWSLETTER_SUPPRESSION_KEYS: "key", HARVEST_NEWSLETTER_TOKEN_KEY: "key", HARVEST_NEWSLETTER_ORIGIN: "address",
   HARVEST_CONNECT_TEST_KEY: "test key", HARVEST_CRM_FORMS_TEST_KEY: "test key", HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY: "test key",

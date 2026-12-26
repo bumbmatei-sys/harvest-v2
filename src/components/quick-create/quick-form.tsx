@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { focusSheet, PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 
 /**
  * The quick-create sheet (navigation reference, `edit()`): the shared phone sheet with a title, the form's fields stacked, one full-width button in the reference's light variant (`.primary`: foreground fill, background ink, from the theme tokens) and the
@@ -25,9 +25,10 @@ export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12
 /* The offsets undo the sheet's own bottom padding (24px and the safe area on a phone, 20px from 1024px), so nothing shows under the docked footer. */
 const quickFooterClass = "sticky z-10 -mx-3 flex flex-col gap-[15px] bg-[var(--hv-sheet)] px-3 pt-2 bottom-[calc(-24px-env(safe-area-inset-bottom))] -mb-[calc(32px+env(safe-area-inset-bottom))] pb-[calc(24px+env(safe-area-inset-bottom))] lg:-mx-4 lg:-bottom-5 lg:-mb-7 lg:px-4 lg:pb-5";
 
-export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled, noValidate = false, marker }: {
+export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled, noValidate = false, marker, focusWindow = false }: {
   /** `data-*` markers for the whole window (title, fields and button). */ marker?: Record<`data-${string}`, string>;
   /** For a form that checks its own fields and says what is wrong. */ noValidate?: boolean;
+  /** The window itself takes the focus when it opens, so no ring is drawn on its X (a form that starts with no field to type in). */ focusWindow?: boolean;
   /** On a phone the drawer is as tall as its form (up to 80% of the screen), also while a picker is open over it. */ fit?: boolean;
   /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
   /** Keeps the button off while the form still lacks something it needs (a Reminder waits for the signed-in person, so it is never saved unassigned). */ submitDisabled?: boolean;
@@ -60,7 +61,7 @@ export function QuickSheet({ fit = false, context, secondary, title, submitLabel
         </div>
       </form>;
   return <PhoneSheet open onOpenChange={change}>
-    <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className={fit ? "max-h-[80dvh] overflow-y-auto" : "max-h-[92dvh]"} data-quick-create={formId} {...marker}>
+    <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className={fit ? "max-h-[80dvh] overflow-y-auto" : "max-h-[92dvh]"} data-quick-create={formId} {...marker} {...(focusWindow ? { onOpenAutoFocus: focusSheet } : {})}>
       {body}
     </PhoneSheetContent>
   </PhoneSheet>;

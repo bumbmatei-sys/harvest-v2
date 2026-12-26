@@ -115,7 +115,9 @@ describe("privacy and sharing", () => {
       const stored = await fixture.admin.query("select public_enabled, public_token_hash from docs where id=$1", [d.id]);
       expect(stored.rows[0].public_enabled).toBe(true);
       expect(stored.rows[0].public_token_hash).not.toContain(token!);
-      expect((await readPublicDoc(db(), token!)).title).toBe("Public candidate");
+      // The shared page names the ministry and when the document last changed, and only to the link's holder.
+      const read = await readPublicDoc(db(), token!);
+      expect(read).toMatchObject({ title: "Public candidate", ministry: expect.stringMatching(/\S/), changedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/) });
       expect(await status(readPublicDoc(db(), "A".repeat(43)))).toBe(404);
       await setPublicLink(db(), owner, tenant, d.id, { enabled: false });
       expect(await status(readPublicDoc(db(), token!))).toBe(404);

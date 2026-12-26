@@ -14,6 +14,7 @@ import { EarlyTap } from "@/components/early-tap";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { BioCover } from "@/components/link-in-bio/bio-header";
+import { CalmCover } from "@/components/cards/calm-cover";
 import { ChurchReportDialog } from "@/components/churches/church-report-dialog";
 import { AskChurch, type AskPurpose } from "@/components/inquiries/ask-church";
 import { useMyRequests } from "@/components/inquiries/my-requests";
@@ -45,6 +46,8 @@ type Row = { key: string; icon?: React.ReactNode; title: React.ReactNode; detail
 const text = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null;
 const web = (value: string | null) => value && /^https:\/\//i.test(value) ? value : null;
 const tall = "min-h-12 w-full";
+/** The main buttons are round on a phone. */
+const round = "max-lg:rounded-full";
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase();
 
 /** One section: a title and one card, its rows parted by thin lines. */
@@ -165,7 +168,9 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
 
   return <div className="space-y-5" data-church-page="">
     <div>
-      <div className="-mx-4 overflow-hidden lg:mx-0 lg:rounded-2xl" data-church-cover={church.cover ? "image" : "none"}><BioCover cover={church.cover} className="h-48 @md:h-48 lg:h-60" /></div>
+      <div className="-mx-4 overflow-hidden lg:mx-0 lg:rounded-2xl" data-church-cover={church.cover ? "image" : "none"}>
+        {church.cover ? <BioCover cover={church.cover} className="h-48 @md:h-48 lg:h-60" /> : <div className="relative h-48 lg:h-60"><CalmCover seed={church.ministryId} className="absolute inset-0" /></div>}
+      </div>
       <div className="-mt-12 flex flex-col items-center gap-1 text-center">
         <Avatar aria-hidden="true" className="relative size-24 ring-4 ring-background">{church.logo && <AvatarImage src={church.logo} alt="" className="object-cover" />}<AvatarFallback><Church className="size-9" /></AvatarFallback></Avatar>
         <h2 className="pt-2 text-2xl font-semibold tracking-tight break-words">{church.name}</h2>
@@ -175,15 +180,15 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
 
     {/* Stacked on a phone; from 1024px Directions and the home church choice sit side by side, equal widths, centred. */}
     <div className={cn("mx-auto w-full max-w-sm space-y-2", destination && "lg:grid lg:max-w-xl lg:items-center lg:gap-2 lg:space-y-0 [&>*]:lg:min-w-0", destination && (church.listed || following || mine ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" : "lg:grid-cols-2"))} data-church-primary="">
-      {destination && <Button type="button" className={tall} onClick={directions}><Navigation aria-hidden="true" />{t("directions")}</Button>}
+      {destination && <Button type="button" data-round="" className={cn(tall, round)} onClick={directions}><Navigation aria-hidden="true" />{t("directions")}</Button>}
       {/* The home church choice; following, a visit and removal are in the ••• menu. */}
       <div className={cn("flex items-center justify-center gap-2", destination && "lg:contents")}>
         {mine
           ? <p className="flex min-h-12 flex-1 items-center justify-center gap-1.5 text-sm text-muted-foreground"><Check aria-hidden="true" className="size-4" />{t("yourHome")}</p>
-          : <EarlyTap><Button type="button" variant="outline" className="min-h-12 flex-1" disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button></EarlyTap>}
+          : <EarlyTap><Button type="button" variant="outline" data-round="" className={cn("min-h-12 flex-1", round)} disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button></EarlyTap>}
         {/* Following is only for churches in the directory. */}
         {(church.listed || following || mine) && <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="size-12 shrink-0" aria-label={t("more")} disabled={busy}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" data-round="" className={cn("size-12 shrink-0", round)} aria-label={t("more")} disabled={busy}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {(church.listed || following) && <DropdownMenuItem className="min-h-11" onSelect={() => void follow()}>{following ? <BellOff aria-hidden="true" /> : <Bell aria-hidden="true" />}{list(following ? "unfollow" : "follow")}</DropdownMenuItem>}
             {mayAsk && <DropdownMenuItem className="min-h-11" onSelect={() => setPurpose("visit")}><CalendarCheck aria-hidden="true" />{requests("askVisit")}</DropdownMenuItem>}
@@ -240,7 +245,6 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
         </Section>}
         {hasContact && <Section title={t("contact")} className="order-6">
           {contact.length > 0 && <Rows rows={contact} />}
-          {mayAsk && <div className={cn("p-3", contact.length > 0 && "border-t")}><EarlyTap><Button type="button" variant="secondary" className="min-h-11 w-full" onClick={() => setPurpose("contact")}>{requests("contact")}</Button></EarlyTap></div>}
           {links.length > 0 && <ul className={cn("flex flex-wrap justify-center gap-2 p-3", contact.length > 0 && "border-t")} data-church-socials="">{links.map((link) => {
             const network = networkOf(link.url);
             return <li key={link.url}><a href={link.url} target="_blank" rel="nofollow noopener noreferrer" referrerPolicy="no-referrer"

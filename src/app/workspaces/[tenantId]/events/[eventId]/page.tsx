@@ -8,6 +8,8 @@ import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { eventNextSteps } from "@/server/event-next-steps";
 import { EventTeam } from "@/components/events/event-team";
+import { EventServices } from "@/components/services/event-services";
+import { servicesForEvent } from "@/server/services";
 import { eventCheckInEnabled } from "@/lib/event-checkin/flag";
 import type { EventItem } from "@/lib/event-view";
 import EditEventPage from "./edit/page";
@@ -33,5 +35,6 @@ export default async function EventPage({ params }: Props) {
     }
   }
   const nextSteps = await eventNextSteps(workspace.role, tenantId, event);
-  return <EventTeam nextSteps={nextSteps} tenantId={tenantId} event={event} going={going} listHref={`/workspaces/${tenantId}/events`} checkIn={eventCheckInEnabled()} />;
+  return <EventTeam nextSteps={nextSteps} tenantId={tenantId} event={event} going={going} listHref={`/workspaces/${tenantId}/events`} checkIn={eventCheckInEnabled()}
+    after={<EventServices tenantId={tenantId} zone={event.timeZone} services={await servicesForEvent(db, session.user.id, tenantId, eventId)} />} />;
 }

@@ -76,11 +76,11 @@ export async function ministryUsage(tx: Scope, tenantId: string): Promise<Minist
 
 // Meters Free includes at zero: a paid-only feature, refused as a feature rather than as a count.
 const paidOnlyMeters = new Set<MeterId>(["socialAccounts", "newsletterSends", "automations"]);
-function refusal(meter: MeterId, limit: number) {
+function refusal(meter: MeterId, limit: number, used: number) {
   if (limit === 0 && paidOnlyMeters.has(meter)) {
     return new AccessError(403, message("Errors.planFeatureUnavailable", { feature: message(`Plans.features.${meter}` as MessageKey) }), { reason: "plan_feature", meter });
   }
-  return new AccessError(403, message("Errors.planLimitReached", { limit, meter: message(`Plans.meters.${meter}` as MessageKey) }), { reason: "plan_limit", meter, limit });
+  return new AccessError(403, message("Errors.planLimitReached", { limit, meter: message(`Plans.meters.${meter}` as MessageKey) }), { reason: "plan_limit", meter, limit, used });
 }
 
 /**
@@ -96,7 +96,7 @@ export async function checkCapacity(tx: Scope, tenantId: string, meter: MeterId,
   const { plan, override } = await ministryPlan(tx, tenantId);
   const limit: Limit = override ? "unlimited" : planLimit(plan, meter);
   const used = await measureMeter(tx, tenantId, meter);
-  if (exceedsLimit(used, delta, limit)) throw refusal(meter, limit as number);
+  if (exceedsLimit(used, delta, limit)) throw refusal(meter, limit as number, used);
   return { meter, used: used + delta, limit, state: meterState(used + delta, limit) };
 }
 

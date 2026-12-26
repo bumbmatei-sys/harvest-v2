@@ -111,7 +111,9 @@ export const bioPr3BlockSchemas = [
   // A countdown to a moment (UTC), with an optional https link once it has started.
   // Articles (founder drawings, 24 Dec): the newest three published articles, or up to three chosen ones in the owner's order, with "See all".
   z.object({ type: z.literal("articles"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), mode: z.enum(["latest", "chosen"]),
-    slugs: z.array(z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/)).max(3), seeAll: z.boolean() }).strict(),
+    slugs: z.array(z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/)).max(3), seeAll: z.boolean(),
+    // "Show": absent means everything; else only articles, or only mission reports.
+    show: z.enum(["articles", "reports"]).optional() }).strict(),
   // Events (founder drawings, 24 Dec): the next three listed events, or up to three chosen ones in the owner's order, with "See all".
   z.object({ type: z.literal("events"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), mode: z.enum(["latest", "chosen"]),
     slugs: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80)).max(3), seeAll: z.boolean() }).strict(),
@@ -142,6 +144,11 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("location"), id: blockId, hidden: z.boolean(), tab, label: plain(bioLimits.label).transform((value) => value.trim()), address: trimmed(bioLimits.address) }).strict(),
   // Live now: a link the owner switches on by hand; visitors see it, with a LIVE badge, only while it is on.
   z.object({ type: z.literal("live"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.label), url: httpsUrl, on: z.boolean() }).strict(),
+  // PDFs (0379): the newest three public PDFs of the ministry, or up to three chosen ones, opened in Harvest's reader.
+  z.object({ type: z.literal("pdfs"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()), mode: z.enum(["latest", "chosen"]),
+    // "added" is the page editor's own yes for each file: only these can be shown. "fileIds" are the chosen three among them.
+    added: z.array(z.uuid()).max(60).refine((list) => new Set(list).size === list.length).default([]),
+    fileIds: z.array(z.uuid()).max(3).refine((list) => new Set(list).size === list.length), seeAll: z.boolean() }).strict(),
   // The ministry's own livestream (0389): the live or next announced one it chose to show; nothing when there is none.
   z.object({ type: z.literal("stream"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
   z.object({ type: z.literal("testimonials"), id: blockId, hidden: z.boolean(), tab, items: z.array(z.object({ id: blockId, quote: trimmed(bioLimits.quote), name: trimmed(bioLimits.personName),
@@ -284,7 +291,9 @@ export function fieldIssues(definition: BioDefinition): Record<string, "url" | "
 
 // ---- What a visitor sees (public page and the live preview) ---------------------------------------------------------------------------------------
 /** A published article as the page shows it: no body and no author. */
-export type BioArticle = { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; minutes: number; /** Named only with the writer's own yes for articles. */ writer?: string };
+export type BioArticle = { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; minutes: number; /** Named only with the writer's own yes for articles. */ writer?: string; /** Photos in its album. */ photos?: number; /** A mission report. */ report?: boolean };
+/** Whether an article belongs in a block that shows one kind, or everything. */
+export const shownIn = (show: "articles" | "reports" | undefined, post: { report?: boolean }) => !show || Boolean(post.report) === (show === "reports");
 
 export type BioViewBlock =
   | { type: "link"; id: string; label: string; url: string; icon: BioIcon | null }
@@ -300,6 +309,7 @@ export type BioViewBlock =
   | { type: "location"; id: string; label: string; address: string }
   | { type: "live"; id: string; title: string; url: string }
   | { type: "stream"; id: string; title: string; stream: BioStream }
+  | { type: "pdfs"; id: string; title: string; seeAll: boolean; files: BioPdf[] }
   | { type: "testimonials"; id: string; items: { id: string; quote: string; name: string; role: string }[] }
   | { type: "gallery"; id: string; title: string; fileIds: string[] }
   | { type: "share"; id: string; title: string }
@@ -361,6 +371,14 @@ export type BioCatalogCard = { id: string; kind: "course" | "download"; slug: st
 
 /** All a visitor is told of a livestream: never its video, comments, viewers or names. `community` is the public address of its community. */
 export type BioStream = { id: string; title: string; startsAt: string; live: boolean; timeZone: string | null; community: string };
+
+/** A public PDF as a page shows it. Newest first in every list. */
+export type BioPdf = { id: string; name: string; size: number; pages?: number | null };
+export function pickedPdfs(block: { mode: "latest" | "chosen"; added: string[]; fileIds: string[]; seeAll: boolean }, all: BioPdf[]) {
+  const files = all.filter((file) => block.added.includes(file.id));
+  const shown = block.mode === "latest" ? files.slice(0, 3) : block.fileIds.flatMap((id) => files.find((file) => file.id === id) ?? []);
+  return { files: shown, seeAll: block.seeAll && files.some((file) => !shown.includes(file)) };
+}
 
 /** What a "latest or choose" courses block shows: the newest three listed items, or the chosen ones still open to a visitor, in the owner's order. */
 export function pickedCatalog(block: { mode?: "latest" | "chosen"; itemIds: string[]; seeAll?: boolean }, cards: BioCatalogCard[]) {

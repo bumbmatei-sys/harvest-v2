@@ -16,6 +16,14 @@ export function usePlanLines() {
       t("unlimited"),
       limits.activeEvents === "unlimited" ? t("contentUnlimited") : t("content", { count: n("activeEvents") }),
       communities(), t("newsletter", { count: n("newsletterSends") }), social(), files,
+      // Sold with the plan, not built yet.
+      ...(features.websiteBuilder ? [t("websiteSoon")] : []), ...(features.customDomain ? [t("domainSoon")] : []),
     ];
   };
+}
+
+/** A line sold with the plan and not built yet: it is shown with a grey clock, not the tick of what works today. */
+export function useSoonLine() {
+  const t = useTranslations("Plans.lines");
+  return (line: string) => line === t("websiteSoon") || line === t("domainSoon");
 }

@@ -2,6 +2,7 @@
 import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
 import { ArticleBlockFields } from "@/components/link-in-bio/article-block-fields";
 import { EventBlockFields } from "@/components/link-in-bio/event-block-fields";
+import { PdfBlockFields } from "@/components/link-in-bio/pdf-block-fields";
 import { CourseBlockFields } from "@/components/link-in-bio/course-block-fields";
 import { pickedEvents } from "@/lib/bio-events";
 import { previewFrame } from "@/components/builder/preview-card";
@@ -59,8 +60,8 @@ import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields
 import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
 import { followSettings, liveSettings, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
-import { shownGiving, bioHandleLocked, bioIcons, bioPhotoAligns, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, pickedCatalog, shownTabs,
-  factBlock, isFactBlock, savableDefinition, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioArticle, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes } from "@/lib/link-in-bio";
+import { shownGiving, bioHandleLocked, bioIcons, bioPhotoAligns, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, pickedCatalog, pickedPdfs, shownTabs,
+  factBlock, isFactBlock, savableDefinition, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioArticle, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes, shownIn } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
 import type { BioChoices, BioOwnerView } from "@/server/link-in-bio";
@@ -96,6 +97,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "video": return validVideo({ provider: block.provider, id: block.videoId }) ? [{ type: "video", id: block.id, title: block.title, video: { provider: block.provider, id: block.videoId } }] : [];
       case "contact": return block.email || block.phone || block.whatsapp ? [{ type: "contact", id: block.id, email: block.email, phone: block.phone, whatsapp: block.whatsapp }] : [];
       case "location": return [{ type: "location", id: block.id, label: block.label, address: block.address || "…" }];
+      case "pdfs": { const picked = pickedPdfs(block, choices.pdfs ?? []); return picked.files.length ? [{ type: "pdfs", id: block.id, title: block.title, ...picked }] : []; }
       case "stream": return choices.stream ? [{ type: "stream", id: block.id, title: block.title, stream: choices.stream }] : [];
       case "live": return block.on ? [{ type: "live", id: block.id, title: block.title || "…", url: block.url }] : [];
       case "testimonials": return [{ type: "testimonials", id: block.id, items: block.items.map((x) => ({ ...x, quote: x.quote || "…", name: x.name || "…" })) }];
@@ -104,8 +106,9 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "text": return [{ type: "text", id: block.id, title: block.title, body: block.body || "…" }];
       case "about": case "services": case "locations": case "contacts": return factBlock(block, facts);
       case "articles": {
-        const posts = block.mode === "chosen" ? block.slugs.flatMap((slug) => choices.articles?.find((post) => post.slug === slug) ?? []) : (choices.articles ?? []).slice(0, 3);
-        return posts.length ? [{ type: "articles", id: block.id, title: block.title, blog: choices.blog ?? "", seeAll: block.seeAll && (choices.articles?.length ?? 0) > posts.length, posts }] : [];
+        const all = (choices.articles ?? []).filter((post) => shownIn(block.show, post));
+        const posts = block.mode === "chosen" ? block.slugs.flatMap((slug) => all.find((post) => post.slug === slug) ?? []) : all.slice(0, 3);
+        return posts.length ? [{ type: "articles", id: block.id, title: block.title, blog: choices.blog ?? "", seeAll: block.seeAll && all.length > posts.length, posts }] : [];
       }
       case "events": {
         const events = pickedEvents(block, choices.events ?? []);
@@ -349,6 +352,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const newBlocks: { type: BioBlock["type"]; disabled?: string; make: (id: string) => BioBlock }[] = [
     { type: "catalog", disabled: choices.courses?.length || choices.canCreateCourses ? undefined : "noCatalog", make: (id) => ({ type: "catalog", id, hidden: false, tab: firstTab, title: t("blocks.catalog"), itemIds: [], mode: "latest", seeAll: true }) },
     { type: "files", disabled: downloads.length ? undefined : "noDownloads", make: (id) => ({ type: "files", id, hidden: false, tab: firstTab, title: "", itemIds: [downloads[0].id] }) },
+    // The files themselves, offered only where uploads are checked for malware.
+    ...(choices.pdfsOn ? [{ type: "pdfs" as const, make: (id: string): BioBlock => ({ type: "pdfs", id, hidden: false, tab: firstTab, title: t("blocks.pdfs"), mode: "latest", added: [], fileIds: [], seeAll: true }) }] : []),
     { type: "form", disabled: forms.length ? undefined : "noForms", make: (id) => ({ type: "form", id, hidden: false, tab: firstTab, title: forms[0].title.slice(0, bioLimits.messageTitle), slug: forms[0].slug }) },
     { type: "video", make: (id) => ({ type: "video", id, hidden: false, tab: firstTab, title: "", provider: "youtube", videoId: "" }) },
     { type: "contacts", make: (id) => ({ type: "contacts", id, hidden: false, tab: firstTab, title: t("blocks.contacts") }) },
@@ -451,6 +456,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       case "articles": return wrap(<ArticleBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} articles={liveChoices.articles ?? []} onFound={addFound} blog={choices.blog ?? ""} canWrite={Boolean(choices.canWriteArticles)}
         onChange={(patch) => patchBlock(block.id, patch)} />);
       case "events": return wrap(<EventBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} events={choices.events ?? []} canCreate={Boolean(choices.canCreateEvents)}
+        onChange={(patch) => patchBlock(block.id, patch)} />);
+      case "pdfs": return wrap(<PdfBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} files={choices.pdfs ?? []}
         onChange={(patch) => patchBlock(block.id, patch)} />);
       case "catalog": return wrap(<CourseBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} courses={choices.courses ?? []} canCreate={Boolean(choices.canCreateCourses)}
         onChange={(patch) => patchBlock(block.id, patch)} />);
@@ -566,7 +573,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
             {tabOptions.map((tab) => <option key={tab.id} value={tab.id}>{tab.name}</option>)}</NativeSelect></Field>}
         {phone && block.type === "giving" && <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base">{t("blocks.giveDone")}</Button></PhoneSheetClose>}
         {/* The articles fields are taller than the drawer: Done stays in view, with room under it. */}
-        {phone && (block.type === "articles" || block.type === "events" || block.type === "catalog") && <div className="sticky bottom-0 z-10 bg-[var(--hv-sheet)] pt-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-[var(--hv-sheet)]">
+        {phone && (block.type === "articles" || block.type === "events" || block.type === "catalog" || block.type === "pdfs") && <div className="sticky bottom-0 z-10 bg-[var(--hv-sheet)] pt-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-[var(--hv-sheet)]">
           <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base" data-article-done="">{t("blocks.giveDone")}</Button></PhoneSheetClose></div>}</div>);
     };
     // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).

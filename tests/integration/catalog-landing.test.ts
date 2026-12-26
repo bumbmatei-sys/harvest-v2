@@ -1,3 +1,4 @@
+import { listFiles } from "../../src/server/files/service";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -6,7 +7,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { nextCourseAfter, nextCourseChoice, setNextCourse } from "../../src/server/next-course";
 import { createCatalogItem, enrolInCatalogItem, setCatalogState, updateCatalogItem } from "../../src/server/free-catalog";
-import { getLanding, landingPhoto, listLandingImages, publicLanding, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
+import { claimSamplePicture, getLanding, landingFiles, landingPhoto, listLandingImages, publicLanding, landingSample, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { withTenant, withUser } from "../../src/server/tenancy";
 
@@ -181,7 +182,7 @@ it("leaves no flag behind, is not executable by the worker role, and keeps the a
   });
 
   const { rows } = await f.admin.query(`select p.proname, has_function_privilege('harvest_worker', p.oid, 'execute') w, p.prosecdef d, p.proconfig c from pg_proc p
-    where p.proname in ('catalog_landing','catalog_review_save','catalog_landing_photo') order by 1`);
+    where p.proname in ('catalog_landing','catalog_review_save','catalog_landing_photo','catalog_landing_sample') order by 1`);
   for (const row of rows) { expect(row.w).toBe(false); expect(row.d).toBe(true); expect(row.c).toEqual(["search_path=pg_catalog, pg_temp"]); }
   const { rows: tables } = await f.admin.query(`select relname, relrowsecurity r, relforcerowsecurity f from pg_class where relname in ('catalog_landings','catalog_reviews') order by 1`);
   expect(tables).toEqual([{ relname: "catalog_landings", r: true, f: true }, { relname: "catalog_reviews", r: true, f: true }]);
@@ -197,7 +198,6 @@ it("removes the person's reviews when they delete their account", async () => {
   await deleteMyAccount(f.db, admin, new Date(), { confirm: "DELETE" }, { async deleteObject() {} }, new Date());
   expect((await f.admin.query("select hidden_by, hidden_at is not null h from catalog_reviews where user_id = $1", [l2])).rows).toEqual([{ hidden_by: null, h: true }]);
 });
-void updateCatalogItem;
 
 it("accepts only private ready regular images and clears the reference on file deletion", async () => {
   const ids = { regular: randomUUID(), social: randomUUID(), pending: randomUUID(), public: randomUUID() };
@@ -247,4 +247,128 @@ it("offers one next course of the same ministry, only when learners may see it, 
   expect((await f.admin.query("select count(*)::int as n from catalog_enrolments where item_id = $1", [next.id])).rows[0].n).toBe(0);
   await setNextCourse(f.db, owner, tenant, courseId, { nextId: null });
   expect(await nextCourseAfter(f.db, "pray-daily")).toBeNull();
+});
+
+it("shows visitors only the \"Look inside\" pictures the server accepted, and deletes them when switched off, replaced or archived", async () => {
+  const pdf = (pages: number) => { const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Count ${pages} /Kids [${Array.from({ length: pages }, (_, i) => `${3 + i} 0 R`).join(" ")}] >>`,
+    ...Array.from({ length: pages }, () => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>")];
+    let out = "%PDF-1.4\n"; const at = objects.map((o, i) => { const offset = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return offset; }); const xref = out.length;
+    return new TextEncoder().encode(`${out}xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`); };
+  const file = async (name: string, mime: string, size = 8, owns = tenant) => {
+    const id = randomUUID();
+    await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status,visibility)
+      values ($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,$4,$5,$6,repeat('a',64),'ready','private')`, [id, owns, owns === tenant ? owner : other, name, mime, size]);
+    return id;
+  };
+  const guide = await file("guide.pdf", "application/pdf"), short = await file("short.pdf", "application/pdf");
+  const claim = async (id: string, item: string) => (await claimSamplePicture(f.db, owner, tenant, item, { fileId: id })).id;
+  const fresh = async (item: string) => [await claim(await file("look-inside-1.jpg", "image/jpeg"), item), await claim(await file("look-inside-2.jpg", "image/jpeg"), item)];
+  let bytes = pdf(6);
+  const open = async () => new Response(bytes as BodyInit).body;
+  const save = (id: string, version: number, ids?: string[]) => saveLanding(f.db, owner, tenant, id, landing(version, ids ? { sampleFileIds: ids } : {}), Date.now(), open);
+  const left = async (ids: string[]) => (await f.admin.query("select id from files where id = any($1)", [ids])).rows.length;
+
+  const product = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "evening-guide", title: "Evening guide", visibility: "listed", fileIds: [guide] });
+  const published = await setCatalogState(f.db, owner, tenant, product.id, { version: product.version, state: "published" });
+  const [one, two] = await fresh(product.id), third = await claim(await file("look-inside-3.jpg", "image/jpeg"), product.id), big = await file("look-inside-1.jpg", "image/jpeg", 700_000);
+  const theirs = await file("look-inside-1.jpg", "image/jpeg", 8, foreign);
+  // Six pages allow two pictures; the file itself, a picture too large and another ministry's are refused.
+  // Only a small, fresh, unused JPEG of the caller's ministry can be marked, and only a marked one can be shown.
+  const plain = await file("look-inside-1.jpg", "image/jpeg"), old = await file("family.jpg", "image/jpeg");
+  await f.admin.query("update files set created_at = now() - interval '2 hours' where id = $1", [old]);
+  for (const bad of [guide, big, theirs, old]) await expect(claim(bad, product.id)).rejects.toMatchObject({ status: 400 });
+  for (const bad of [[one, two, third], [guide], [big], [theirs], [plain]]) await expect(save(product.id, 0, bad)).rejects.toMatchObject({ status: 400 });
+  expect((await listFiles(f.db, owner, tenant)).map((row) => row.id)).not.toContain(one);
+  expect((await listLandingImages(f.db, owner, tenant)).map((row) => row.id)).not.toContain(one);
+  bytes = pdf(2);
+  await expect(save(product.id, 0, [one])).rejects.toMatchObject({ status: 400, details: { reason: "sample" } });
+  bytes = pdf(6);
+  await save(product.id, 0, [two, one]);
+  expect((await landingSample(f.db, "evening-guide")).map((page) => page.name)).toEqual(["look-inside-2.jpg", "look-inside-1.jpg"]);
+  await save(product.id, 1);
+  expect((await getLanding(f.db, owner, tenant, product.id)).landing.sampleFileIds).toEqual([two, one]);
+  await save(product.id, 2, []);
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  expect(await left([one, two])).toBe(0);
+
+  // A picture something else points at all the same stays there, unseen; switching off, replacing and archiving still work.
+  const held = async (id: string) => (await f.admin.query("select status, visibility from files where id = $1", [id])).rows;
+  await f.admin.query("create table held_picture (file_id uuid references files(id))");
+  const off = await fresh(product.id);
+  await save(product.id, 3, off);
+  await f.admin.query("insert into held_picture values ($1)", [off[0]]);
+  await save(product.id, 4, []);
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  expect(await held(off[0])).toEqual([{ status: "sample", visibility: "private" }]);
+  expect(await left([off[1]])).toBe(0);
+
+  // A replaced file switches it off and deletes the pictures; a later save that says nothing about them still works, without reading a file.
+  const again = await fresh(product.id);
+  await save(product.id, 5, again);
+  await f.admin.query("insert into held_picture values ($1)", [again[0]]);
+  await updateCatalogItem(f.db, owner, tenant, product.id, { version: published.version, live: true,
+    draft: { kind: "download", slug: "evening-guide", title: "Evening guide", visibility: "listed", fileIds: [short] } });
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  expect(await left([again[1]])).toBe(0);
+  expect((await getLanding(f.db, owner, tenant, product.id)).landing.sampleFileIds).toEqual([]);
+  await saveLanding(f.db, owner, tenant, product.id, landing(6, { subtitle: "Typed after the swap" }), Date.now(), async () => { throw new Error(); });
+
+  // Clean-up never goes by name: an unmarked old file with that name stays, a marked one on no product goes, only when the switch is used.
+  const own = await file("look-inside-1.jpg", "image/jpeg"), stray = (await fresh(product.id))[0];
+  await f.admin.query("update files set created_at = now() - interval '2 hours' where id = any($1)", [[own, stray]]);
+  await save(product.id, 7);
+  expect(await left([own, stray])).toBe(2);
+  bytes = pdf(6);
+  const last = await fresh(product.id);
+  await save(product.id, 8, last);
+  expect(await left([own, stray])).toBe(1);
+  expect(await left([own])).toBe(1);
+
+  // So does archiving the product.
+  await f.admin.query("insert into held_picture values ($1)", [last[0]]);
+  await setCatalogState(f.db, owner, tenant, product.id, { version: published.version + 1, state: "archived" });
+  expect(await left([last[1]])).toBe(0);
+  expect(await landingSample(f.db, "evening-guide")).toEqual([]);
+  await f.admin.query("drop table held_picture");
+  expect(await landingSample(f.db, "draft-course")).toEqual([]);
+});
+
+it("tells a published product's file types, sizes and names, and nothing that would reach the files", async () => {
+  const fileId = randomUUID();
+  await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'secret-name.pdf','application/pdf',2048,repeat('a',64),'ready')`, [fileId, tenant, owner]);
+  const item = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "facts-guide", title: "Facts guide", visibility: "unlisted", fileIds: [fileId] });
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
+  await setCatalogState(f.db, owner, tenant, item.id, { version: item.version, state: "published" });
+  // The name and page count are what "What is inside" shows; the server has no count for this file.
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([{ mime: "application/pdf", size: 2048, name: "secret-name.pdf", pages: null }]);
+  expect(await landingFiles(f.db, "pray-daily")).toEqual([]);
+  expect(await landingFiles(f.db, "no-such-product")).toEqual([]);
+  // A hidden product (only a community's members reach it) answers nothing to anyone else.
+  await f.admin.query("update catalog_items set visibility = 'hidden' where id = $1", [item.id]);
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
+  await f.admin.query("update catalog_items set visibility = 'unlisted' where id = $1", [item.id]);
+  expect(await landingFiles(f.db, "facts-guide")).toHaveLength(1);
+  // Nor one with a price.
+  await saveLanding(f.db, owner, tenant, item.id, landing(0, { price: { cents: 900, currency: "EUR" } }));
+  expect(await landingFiles(f.db, "facts-guide")).toEqual([]);
+});
+
+it("never lets a ministry's own product team review its product; everyone else who has it may, and earlier reviews stay", async () => {
+  const fileId = randomUUID();
+  await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'guide.pdf','application/pdf',2048,repeat('b',64),'ready')`, [fileId, tenant, owner]);
+  const item = await createCatalogItem(f.db, owner, tenant, { kind: "download", slug: "team-guide", title: "Team guide", visibility: "listed", fileIds: [fileId] });
+  await setCatalogState(f.db, owner, tenant, item.id, { version: item.version, state: "published" });
+  const editor = "lp-editor";
+  await f.db.insert(users).values({ id: editor, name: "Editor Person", email: `${editor}@example.invalid`, emailVerified: true });
+  await putMember(f.db, owner, tenant, `${editor}@example.invalid`, "admin");
+  for (const person of [owner, editor, member]) await enrolInCatalogItem(f.db, person, "team-guide");
+  // A review the admin wrote before joining the team.
+  await f.admin.query("insert into catalog_reviews(tenant_id,item_id,user_id,rating,body) values($1,$2,$3,4,'Kept.')", [tenant, item.id, editor]);
+  for (const person of [owner, editor]) {
+    await expect(saveReview(f.db, person, "team-guide", { rating: 5, body: "Ours" })).rejects.toMatchObject({ status: 403 });
+    expect((await publicLanding(f.db, "team-guide", person))?.viewer).toEqual({ signedIn: true, canReview: false, review: null });
+  }
+  // A member cannot edit products, so reviews like anyone.
+  await saveReview(f.db, member, "team-guide", { rating: 5, body: "Useful." });
+  expect((await publicLanding(f.db, "team-guide"))?.reviews.map((r) => r.body).sort()).toEqual(["Kept.", "Useful."]);
 });

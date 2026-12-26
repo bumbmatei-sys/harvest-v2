@@ -322,7 +322,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   const preview = (surface: "column" | "sheet") => <CommunityLivePreview surface={surface} draft={fields} host={host} options={previewOptions} viewer={viewer} onViewer={setViewer}
     picture={data.pictureFileId ? picture.url ?? null : null} cover={data.coverFileId ? cover.url ?? null : null} highlight={highlight} />;
 
-  return <div className="space-y-3 max-lg:pb-28" data-community-editor="" data-density="comfortable" {...(phone ? { "data-builder-screen": "" } : {})}>
+  return <div className="space-y-3 max-lg:pb-28" data-community-editor="" data-density="comfortable" {...(phone ? { "data-builder-screen": "", "data-tablet-screen": "editor" } : {})}>
     {phone ? <BuilderHeader title={t("typeLabel")} savedNote="" status={stateLine} backHref={listHref} menu={menu} />
       : <header className="flex items-center gap-3">
         <PhoneRoundButton asChild label={app("back")}><Link href={listHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>

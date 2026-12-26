@@ -2,7 +2,7 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarDays, ChevronRight, Church, Ellipsis, ExternalLink, Globe, HandCoins, Link2, Newspaper, QrCode, Search, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronRight, Church, Ellipsis, ExternalLink, Globe, HandCoins, Heart, Link2, Newspaper, QrCode, Search, type LucideIcon } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 export type WebsiteRow = { id: string; title: string; detail: string; href: string; editedAt?: string | null; state?: { label: string; tone: StatusTone } };
 
 /** Each row's own picture in the tool's colour. */
-const rowIcons: Record<string, LucideIcon> = { bio: Link2, page: Church, journal: Newspaper, givingPages: HandCoins, eventPages: CalendarDays, qrPages: QrCode };
+const rowIcons: Record<string, LucideIcon> = { bio: Link2, page: Church, journal: Newspaper, givePage: Heart, givingPages: HandCoins, eventPages: CalendarDays, qrPages: QrCode };
 
 export function WebsiteHub({ title, searchLabel, rows, publicPage }: { title: string; searchLabel: string; rows: readonly WebsiteRow[]; publicPage: string | null }) {
   const t = useTranslations("WebsiteHub");

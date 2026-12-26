@@ -1,12 +1,13 @@
 /** Harvest-owned composition of the shared builder header and autosave, phone drawer, colour tiles, dnd-kit (already used by the builder) and installed shadcn parts (drawings approved 23 Dec 2026, U03-15). No new kit code. */
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, Check, Send, Ellipsis, GripVertical, Minus, Plus, Repeat, Settings2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronRight, Send, Ellipsis, GripVertical, Minus, Plus, Repeat, Settings2, Trash2, X } from "lucide-react";
 import { BuilderHeader, builderFields, builderMainButton } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -25,8 +26,9 @@ import { partKinds, partTimes, type PartKind, type ServicePart } from "@/lib/ser
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { fromZonedInput, toZonedInput } from "@/lib/zoned-input";
-import type { ServiceRecord } from "@/server/services";
+import type { ServiceEventLink, ServiceRecord } from "@/server/services";
 import type { ServiceTeam } from "@/lib/service-team";
+import { PartFile } from "./part-file";
 import { partLook } from "./part-look";
 import { NoTeams, ServiceTeamSection } from "./service-team";
 import { ShareReach } from "./share-reach";
@@ -36,8 +38,8 @@ import { useServiceTime } from "./service-time";
 type Part = ServicePart & { key: string };
 type Draft = { title: string; startsAt: string; arriveMinutes: number | null; parts: Part[] };
 const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
-const blank = (kind: PartKind): ServicePart => ({ kind, title: "", minutes: 5, who: "", roleId: null, songKey: null, note: "", noteShared: false });
-const stored = (draft: Draft) => ({ title: draft.title, startsAt: draft.startsAt, arriveMinutes: draft.arriveMinutes, parts: draft.parts.map(({ kind, title, minutes, who, roleId, songKey, note, noteShared }) => ({ kind, title, minutes, who, roleId, songKey, note, noteShared })) });
+const blank = (kind: PartKind): ServicePart => ({ kind, title: "", minutes: 5, who: "", roleId: null, songKey: null, note: "", noteShared: false, fileId: null });
+const stored = (draft: Draft) => ({ title: draft.title, startsAt: draft.startsAt, arriveMinutes: draft.arriveMinutes, parts: draft.parts.map(({ kind, title, minutes, who, roleId, songKey, note, noteShared, fileId }) => ({ kind, title, minutes, who, roleId, songKey, note, noteShared, fileId })) });
 
 function PartRow({ part, time, onOpen }: { part: Part; time: string; onOpen: () => void }) {
   const t = useTranslations("Services");
@@ -57,7 +59,7 @@ function PartRow({ part, time, onOpen }: { part: Part; time: string; onOpen: () 
 }
 
 /** One service's order: every part's time is worked out from the start and the minutes above it, so moving or changing one moves all after it. */
-export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: string; service: ServiceRecord; roles: { id: string; name: string; archived: boolean }[]; team: ServiceTeam }) {
+export function ServiceEditor({ tenantId, service, roles, team, files = [], event: initialLink }: { /** The linked event, read with the page so its line does not arrive later. */ event: ServiceEventLink; tenantId: string; service: ServiceRecord; roles: { id: string; name: string; archived: boolean }[]; team: ServiceTeam; /** Names of the files on parts. */ files?: { id: string; name: string }[] }) {
   const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), time = useServiceTime(), request = useRequest(), router = useRouter();
   const counter = useRef(0);
   const initial = (): Draft => ({ title: service.title, startsAt: service.startsAt, arriveMinutes: service.arriveMinutes, parts: service.parts.map((part, index) => ({ ...part, key: `p${index}` })) });
@@ -66,7 +68,10 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
   const [conflict, setConflict] = useState(false), [error, setError] = useState("");
   // Sharing: the version the team sees, and what the last share said about who heard.
   const [sharedVersion, setSharedVersion] = useState(service.sharedAt ? service.sharedVersion : null), [current, setCurrent] = useState(service.version), [sharing, setSharing] = useState(false), [told, setTold] = useState("");
-  const [editing, setEditing] = useState<{ part: Part; was: Part; fresh: boolean } | null>(null), [details, setDetails] = useState<Omit<Draft, "parts" | "startsAt"> & { starts: string }>({ title: "", arriveMinutes: null, starts: "" }), [panel, setPanel] = useState<"menu" | "details" | "order" | null>(null);
+  const [editing, setEditing] = useState<{ part: Part; was: Part; fresh: boolean } | null>(null), [details, setDetails] = useState<Omit<Draft, "parts" | "startsAt"> & { starts: string }>({ title: "", arriveMinutes: null, starts: "" }), [panel, setPanel] = useState<"menu" | "details" | "order" | "event" | null>(null);
+  const [fileNames, setFileNames] = useState<Record<string, string>>(() => Object.fromEntries(files.map((file) => [file.id, file.name])));
+  // The linked event and the ones to choose from (none where events are off).
+  const [link, setLink] = useState(initialLink);
   const [orderName, setOrderName] = useState(""), [confirming, setConfirming] = useState(false);
   const [reaching, setReaching] = useState(false), [newTeam, setNewTeam] = useState(false);
   const base = `/workspaces/${tenantId}/services`, endpoint = `/api/workspaces/${tenantId}/services/${service.id}`;
@@ -113,6 +118,13 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     // Once, as the editor opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  async function chooseEvent(eventId: string | null) {
+    setError("");
+    const result = await request(`${endpoint}/event`, { method: "PUT", body: { eventId } });
+    if (!result.ok) { setError(result.error); return; }
+    setLink((old) => ({ ...old, event: old.choices.find((choice) => choice.id === eventId) ?? null }));
+    setPanel(null);
+  }
   const { starts, ends } = partTimes(draft.startsAt, draft.parts);
   // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the row where it was.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
@@ -200,7 +212,7 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     {upToDate ? <><Check aria-hidden="true" />{t("shared")}</> : <><Send aria-hidden="true" />{t(sharedVersion === null ? "share" : "shareChanges")}</>}</Button>;
   const addButton = <button type="button" onClick={add} disabled={draft.parts.length >= 100} data-service-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45 dark:text-[color-mix(in_srgb,var(--hv-blue)_55%,var(--foreground))]"><Plus aria-hidden="true" className="size-5" />{t("addPart")}</button>;
 
-  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-28 lg:max-w-6xl lg:p-6 lg:pb-10" data-phone-fullscreen="" data-builder-screen="" data-service-editor="">
+  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-28 lg:max-w-6xl lg:p-6 lg:pb-10" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="editor" data-service-editor="">
     <div className="contents lg:hidden"><BuilderHeader title={draft.title} status={date} savedNote={savedNote} backHref={base} menu={more} onRetry={autosave.failed ? autosave.retry : undefined} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
       <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{draft.title}</h1><p className="flex gap-1.5 text-sm text-muted-foreground">{date}<span role="status">{savedNote}</span></p></div>
@@ -209,6 +221,10 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     {told && <p role="status" className="rounded-2xl border px-4 py-3 text-sm" data-service-told="">{told}</p>}
     {conflict ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"><span>{t("changedElsewhere")}</span><Button type="button" data-round="" className="min-h-11" onClick={() => window.location.reload()}>{t("reload")}</Button></div>
       : error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {link.event && <Link href={`/workspaces/${tenantId}/events/${link.event.id}`} prefetch={false} data-service-event=""
+      className="flex min-h-11 items-center gap-2 rounded-2xl border bg-card px-4 py-2 text-sm shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{t("eventLine", { title: link.event.title, day: time.day(link.event.startsAt) })}</span>
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></Link>}
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
     <div className="flex min-w-0 flex-col gap-3">
     <p className="flex justify-between px-1 text-sm text-muted-foreground" data-service-span=""><span>{t("startsAt", { time: time.clock(draft.startsAt) })}</span><span>{t("endsAt", { time: time.clock(ends) })}</span></p>
@@ -264,8 +280,12 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
               <NativeSelectOption value="">{t("noTeam")}</NativeSelectOption>{roles.filter((role) => !role.archived || editing.part.roleId === role.id).map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.archived ? t("archivedTeam", { name: role.name }) : role.name}</NativeSelectOption>)}
             </NativeSelect></Label>}
           </div>
-          <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={2} className="min-h-16! resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
-          <Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>
+          <PartFile tenantId={tenantId} fileId={editing.part.fileId} name={editing.part.fileId ? fileNames[editing.part.fileId] ?? null : null}
+            onChange={(fileId, name) => { if (fileId && name) setFileNames((old) => ({ ...old, [fileId]: name })); change({ fileId }); }}
+            // Right under the note it speaks of: the file is shared with the team either way.
+            under={<Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>}>
+            <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={2} className="min-h-16! resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
+          </PartFile>
           {!editing.fresh && <div className="mb-5 grid grid-cols-3 gap-2" data-service-part-actions="">
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => shift(-1)}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position < 0 || position === draft.parts.length - 1} onClick={() => shift(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
@@ -280,11 +300,18 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     </PhoneSheet>
 
     <PhoneSheet open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }}>
-      {panel && <PhoneSheetContent fit title={panel === "details" ? t("details") : panel === "order" ? t("saveAsOrder") : draft.title} closeLabel={common("phoneBack")} className="overflow-y-auto" dirty={detailsDirty || (panel === "order" && orderName !== draft.title)}>
+      {panel && <PhoneSheetContent fit title={panel === "details" ? t("details") : panel === "order" ? t("saveAsOrder") : panel === "event" ? t("linkEvent") : draft.title} closeLabel={common("phoneBack")} className="overflow-y-auto" dirty={detailsDirty || (panel === "order" && orderName !== draft.title)}>
         {panel === "menu" && <div className="flex flex-col">
           <button type="button" className={phoneSheetOption} onClick={openDetails}><Settings2 aria-hidden="true" />{t("details")}</button>
           {draft.parts.length > 0 && <button type="button" className={phoneSheetOption} onClick={() => { setOrderName(draft.title); setPanel("order"); }}><Repeat aria-hidden="true" />{t("saveAsOrder")}</button>}
+          {(link.choices.length > 0 || link.event) && <button type="button" className={phoneSheetOption} onClick={() => setPanel("event")}><CalendarDays aria-hidden="true" />{t("linkEvent")}</button>}
           <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => { setPanel(null); setConfirming(true); }}><Trash2 aria-hidden="true" />{t("delete")}</button>
+        </div>}
+        {panel === "event" && <div className="flex flex-col">
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {link.event && <button type="button" className={phoneSheetOption} onClick={() => void chooseEvent(null)}><X aria-hidden="true" />{t("noEvent")}</button>}
+          {link.choices.map((choice) => <button key={choice.id} type="button" className={phoneSheetOption} aria-pressed={link.event?.id === choice.id} onClick={() => void chooseEvent(choice.id)}>
+            {link.event?.id === choice.id ? <Check aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}<span className="min-w-0 truncate">{t("eventChoice", { title: choice.title, day: time.day(choice.startsAt) })}</span></button>)}
         </div>}
         {panel === "details" && <form className={cn("flex flex-col gap-4 pt-1", builderFields)} onSubmit={(event) => { event.preventDefault(); keepDetails(); }}>
           <Label className="flex flex-col items-stretch gap-2">{t("name")}<Input value={details.title} maxLength={120} onChange={(event) => setDetails({ ...details, title: event.target.value })} /></Label>

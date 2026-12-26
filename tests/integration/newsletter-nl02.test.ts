@@ -242,6 +242,26 @@ it("returns 404 before touching a request body when the production gate is close
   } finally { vi.stubEnv("NODE_ENV", "test"); }
 });
 
+it("the confirm page reads a link without using it, shows the address masked, and can stop everything from a list link", async () => {
+  const email = address(), sub = await join(email);
+  await setNewsletterSubscription(fixture.db, owner, tenant, second, sub.id, { state: "subscribed", version: 0 });
+  const link = await issueNewsletterPreference(fixture.db, owner, tenant, sub.id, { scope: "list", listId: list });
+  const post = async (body: object) => newsletterPublicPost(new Request("http://localhost/api/newsletter/unsubscribe", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), "unsubscribe");
+  const look = async (token: string) => ((await (await post({ view: true, token })).json()) as { view: Record<string, unknown> | null }).view;
+  const view = await look(link);
+  expect(view).toMatchObject({ scope: "list", hint: `n•••@example.test`, ministry: "Newsletter ministry", list: "Primary" });
+  expect(JSON.stringify(view)).not.toContain(email);
+  expect(await look(`${link.slice(0, -2)}xx`)).toBeNull();
+  // Looking again changes nothing and the link still works.
+  expect(await look(link)).not.toBeNull();
+  expect((await state(sub.id)).state).toBe("subscribed");
+  expect((await post({ everything: true, token: link })).status).toBe(202);
+  expect((await state(sub.id)).state).toBe("unsubscribed");
+  expect((await state(sub.id, second)).state).toBe("unsubscribed");
+  expect(await look(link)).toBeNull();
+});
+
 it("the preference link function itself issues nothing for someone who is not of the ministry, even with the address opened", async () => {
   const sub = await join(address());
   const contact = (await fixture.admin.query("select contact_id from newsletter_subscribers where id = $1", [sub.id])).rows[0].contact_id as string;

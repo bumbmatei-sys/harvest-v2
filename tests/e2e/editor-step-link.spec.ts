@@ -10,8 +10,6 @@ import { closePart, openPart } from "./helpers/community-editor";
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
-const stepHeading = (page: Page, name: string) => page.getByRole("heading", { name, level: 2, exact: true });
-const current = (page: Page) => page.locator('[aria-current="step"]:visible');
 const search = (page: Page) => new URL(page.url()).search;
 
 async function community(page: Page) {
@@ -72,7 +70,7 @@ test("community editor: ?step= opens that part's drawer, falls back safely and f
   expect(errors).toEqual([]);
 });
 
-test("campaign wizard: ?step= opens a step of a draft and follows Next", async ({ page }) => {
+test("new project: ?step= opens that part's drawer of a draft, drops an unknown value and follows what is opened", async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -81,16 +79,20 @@ test("campaign wizard: ?step= opens a step of a draft and follows Next", async (
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}/campaigns`;
   const draft = await (await page.request.post(`/api${root}/drafts`, { headers: { origin, "Idempotency-Key": `step-link-${randomUUID()}` }, data: { type: "local_outreach" } })).json();
+  const drawer = (part: string) => page.locator(`[data-project-drawer="${part}"]`);
 
   await page.goto(`${root}/drafts/${draft.id}?step=leaders`);
-  await expect(stepHeading(page, "Teams & Leadership")).toBeFocused();
-  await expect(current(page)).toContainText("Teams & Leadership");
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(stepHeading(page, "Location & Dates")).toBeVisible();
+  await expect(drawer("leaders")).toBeVisible();
+  await drawer("leaders").locator("[data-project-done]").click();
+  await expect(page.locator("[data-project-drawer]")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/drafts/${draft.id}$`));
+  await page.locator('[data-project-row="place"]').click();
   await expect(page).toHaveURL(/\?step=place$/);
+  await page.reload();
+  await expect(drawer("place")).toBeVisible();
 
   await page.goto(`${root}/drafts/${draft.id}?step=unknown`);
-  await expect(page.locator('[data-slot="wizard-heading"]')).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/drafts/${draft.id}$`));
+  await expect(page.locator("[data-project-drawer]")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

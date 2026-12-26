@@ -29,17 +29,12 @@ for (const [width, scheme] of [[390, "light"], [1440, "dark"]] as const) {
     const first = await course("Foundations"), second = await course("Growing deeper");
     await page.goto(`/workspaces/${tenant}/products/${first.id}`);
     const card = page.locator("[data-next-course]").filter({ visible: true });
-    // On a phone the setting is one row of the builder.
-    if (width === 390) await page.getByRole("button", { name: /^Next course/ }).click({ timeout: 90_000 });
+    // The setting is one row of the builder, on a phone and on a computer.
+    await page.getByRole("button", { name: /^Next course/ }).click({ timeout: 90_000 });
     await expect(card).toBeVisible({ timeout: 90_000 });
-    if (width === 390) {
-      await card.getByRole("radio", { name: "Growing deeper" }).click();
-      await expect(card.getByRole("radio", { name: "Growing deeper" })).toBeChecked();
-      await expect(card.getByRole("radio", { name: "Growing deeper" })).toBeEnabled();
-    } else {
-      await card.getByRole("combobox").selectOption({ label: "Growing deeper" });
-      await expect(card.getByRole("combobox")).toBeEnabled();
-    }
+    await card.getByRole("radio", { name: "Growing deeper" }).click();
+    await expect(card.getByRole("radio", { name: "Growing deeper" })).toBeChecked();
+    await expect(card.getByRole("radio", { name: "Growing deeper" })).toBeEnabled();
     await settleForAxe(page);
     await card.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${dir}/u07-next-course-editor-${width}-${scheme}.png` });

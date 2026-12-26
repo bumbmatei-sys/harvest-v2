@@ -25,9 +25,9 @@ import { GrantRows } from "./grant-rows";
  * Invite someone by email with a role and, for a collaborator, the areas they can open. Nothing is added until they accept; invitation email is not
  * sent yet, so the toast says so. When the invitation route returns a one-time accept link on the app's origin, the toast offers Copy link.
  */
-export function InviteDialog({ tenantId, open, owner, onOpenChange, onInvited }: { tenantId: string; open: boolean; owner: boolean; onOpenChange: (open: boolean) => void; onInvited: () => void }) {
+export function InviteDialog({ tenantId, open, owner, onOpenChange, onInvited, start }: { /** Someone asked again: their address and role, filled in. Give the dialog a key per person so it starts from these. */ start?: { email: string; role: AssignableRole; grants?: AccessGrants }; tenantId: string; open: boolean; owner: boolean; onOpenChange: (open: boolean) => void; onInvited: () => void }) {
   const t = useTranslations("MembersSettings"), request = useRequest(), phone = useFormLayout(open, useMediaQuery("(max-width: 1023.98px)"));
-  const [email, setEmail] = useState(""), [role, setRole] = useState<AssignableRole>("member"), [grants, setGrants] = useState<AccessGrants>({});
+  const [email, setEmail] = useState(start?.email ?? ""), [role, setRole] = useState<AssignableRole>(start?.role ?? "member"), [grants, setGrants] = useState<AccessGrants>(start?.grants ?? {});
   const [admins, setAdmins] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [invalid, setInvalid] = useState(false);
   function reset() { setEmail(""); setRole("member"); setGrants({}); setAdmins(false); setError(""); setInvalid(false); }
   async function submit(event: React.FormEvent) {

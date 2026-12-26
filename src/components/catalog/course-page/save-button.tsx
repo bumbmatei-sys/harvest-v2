@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 const look = "shadow-soft min-h-11 w-full rounded-full bg-card";
 
 /** Signed out it goes to sign-in and comes back to `?save=1`, which saves once. */
-export function CourseSaveButton({ id, saved: initial, signInHref }: { id: string; saved: boolean; /** Set for a visitor only. */ signInHref: string | null }) {
+export function CourseSaveButton({ id, saved: initial, signInHref, type = "course" }: { id: string; saved: boolean; /** What Discover lists it as. */ type?: "course" | "product"; /** Set for a visitor only. */ signInHref: string | null }) {
   const t = useTranslations("CoursePage");
   const [saved, setSaved] = useState(initial), [failed, setFailed] = useState(false);
   const asked = useRef(false);
@@ -20,7 +20,7 @@ export function CourseSaveButton({ id, saved: initial, signInHref }: { id: strin
     queue.current = queue.current.then(async () => {
       if (wanted.current !== value || stored.current === value) return;
       try {
-        const response = await fetch("/api/discover/saves", { method: value ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type: "course", id }) });
+        const response = await fetch("/api/discover/saves", { method: value ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type, id }), keepalive: true });
         if (!response.ok) throw new Error("SAVE");
         stored.current = value;
       } catch { if (wanted.current === value) { wanted.current = stored.current; setSaved(stored.current); setFailed(true); } }

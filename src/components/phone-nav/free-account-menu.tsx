@@ -50,7 +50,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, note
   const groups: SettingsListGroup[] = [
     { id: "you", label: t("groupYou"), rows: [
       { id: "profile", kind: "link", label: t("profile"), icon: UserRound, href: "/account/profile" },
-      { id: "appearance", kind: "link", label: t("appearance"), icon: Palette, href: "/account/preferences/appearance" },
+      { id: "appearance", kind: "link", label: t("appearance"), icon: Palette, href: "/account/profile?settings=appearance" },
       { id: "notifications", kind: "link", label: t("notifications"), icon: Bell, href: "/account/notifications" },
       { id: "preferences", kind: "link", label: t("privacy"), icon: ShieldCheck, href: "/account/preferences" },
       ...ministryRows,
