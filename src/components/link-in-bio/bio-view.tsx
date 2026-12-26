@@ -10,6 +10,7 @@ import { HostedSignup } from "@/components/newsletter/hosted-signup";
 import { SwipeTabs } from "@/components/swipe-tabs";
 import { bioIconComponents } from "@/components/link-in-bio/bio-icons";
 import { ColumnFlow } from "@/components/link-in-bio/column-flow";
+import { BioBooking } from "@/components/link-in-bio/blocks/bio-booking";
 import { PageCover, PageHeader } from "@/components/link-in-bio/page-header";
 import { BioMessageForm } from "@/components/link-in-bio/bio-message-form";
 import { WaysToGive } from "@/components/giving/ways-to-give";
@@ -118,6 +119,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       case "locations": return <BioPlaces title={item.title} times={!timesShown} places={item.places} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "contacts": return <BioReach block={item} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "articles": return <BioArticles title={item.title} blog={item.blog} posts={item.posts} seeAll={item.seeAll} preview={preview} onOpen={open(item.id)} />;
+      case "booking": return <BioBooking handle={handle} ministry={view.ministryName} title={item.title} look={item.look} hosts={item.hosts} preview={preview} />;
       case "events": return <BioEvents title={item.title} handle={handle} events={item.events} seeAll={item.seeAll} preview={preview} onOpen={open(item.id)} />;
       case "countdown": return <BioCountdown title={item.title} at={item.at} url={item.url} inert={preview ? inert : undefined} />;
       default: return null;
