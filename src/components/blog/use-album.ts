@@ -110,6 +110,6 @@ export function useAlbum(tenantId: string, postId: string) {
     queue.current = done.catch(() => false);
     return done;
   }, [keep, postId, reload, request, tenantId]);
-  return { album, busy, error, add, move, caption, unsaved, retryCaptions, remove, asking, answer, chooseTeam };
+  return { album, busy, error, add, move, caption, unsaved, retryCaptions, remove, asking, answer, chooseTeam, reload };
 }
 export type AlbumState = ReturnType<typeof useAlbum>;

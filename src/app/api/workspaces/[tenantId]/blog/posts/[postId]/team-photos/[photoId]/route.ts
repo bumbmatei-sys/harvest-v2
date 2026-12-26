@@ -1,6 +1,7 @@
 import { getDb } from "@/db/client";
 import { blogEnabled } from "@/server/blog-mode";
-import { teamPhotoForStaff } from "@/server/blog-team";
+import { removeTeamPhotoAsStaff, teamPhotoForStaff } from "@/server/blog-team";
+import { blogRoute } from "@/server/blog-route";
 import { errorResponse, verifiedSessionUser } from "@/server/http";
 import { pictureResponse } from "@/server/picture-response";
 
@@ -14,3 +15,6 @@ export async function GET(request: Request, context: { params: Promise<{ tenantI
     return pictureResponse(await teamPhotoForStaff(getDb(), user.id, tenantId, postId, photoId));
   } catch (error) { return errorResponse(error); }
 }
+
+/** An owner or admin removes the photo, out of the report too. */
+export const DELETE = blogRoute<{ tenantId: string; postId: string; photoId: string }>(({ db, user, params }) => removeTeamPhotoAsStaff(db, user, params.tenantId, params.postId, params.photoId), true);

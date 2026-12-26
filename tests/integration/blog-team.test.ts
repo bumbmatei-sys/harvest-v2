@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { changeBlogPostState, createBlogPost, publicBlogImage, saveBlogPost } from "../../src/server/blog";
 import { readAlbum, saveAlbum, type ReadStored } from "../../src/server/blog-album";
-import { addTeamPhoto, chooseTeamPhotos, readTeamPhoto, removeTeamPhoto, teamAlbum, teamChoices, teamPhotoForStaff, teamTrips } from "../../src/server/blog-team";
+import { addTeamPhoto, chooseTeamPhotos, readTeamPhoto, removeTeamPhoto, removeTeamPhotoAsStaff, teamAlbum, teamChoices, teamPhotoForStaff, teamTrips } from "../../src/server/blog-team";
 import { createCampaign } from "../../src/server/campaigns";
 import { changeCampaignTeam } from "../../src/server/campaign-team";
 import { withTenant, withUser } from "../../src/server/tenancy";
@@ -92,18 +92,70 @@ it("lets staff choose what appears, keeps it private until the report is publish
   await saveAlbum(f.db, p.owner, p.tenant, post.id, { rev: (await readAlbum(f.db, p.owner, p.tenant, post.id)).rev, photos: [] }, read);
 });
 
-it("ends with the team or the project, keeps to its limits, and goes with the account", async () => {
+/** A published report whose album and cover are one team photo. */
+async function published(user: string, slug: string) {
+  const id = (await add(user)).id;
+  const draft = await createBlogPost(f.db, p.owner, p.tenant, undefined, trip);
+  const post = await saveBlogPost(f.db, p.owner, p.tenant, draft.id, { version: draft.version, title: slug, slug, body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "We went." }] }] } });
+  const album = await chooseTeamPhotos(f.db, p.owner, p.tenant, post.id, { chosen: [id], rev: (await readAlbum(f.db, p.owner, p.tenant, post.id)).rev }, store, read);
+  const file = album.photos[0].fileId;
+  const covered = await saveBlogPost(f.db, p.owner, p.tenant, post.id, { version: post.version, title: slug, slug, coverFileId: file, shareFileId: file });
+  await changeBlogPostState(f.db, p.owner, p.tenant, post.id, { action: "publish", version: covered.version, namesChecked: true });
+  const handle = (await f.admin.query("select handle from blog_settings where tenant_id=$1", [p.tenant])).rows[0].handle as string;
+  expect(await publicBlogImage(f.db, handle, file)).not.toBeNull();
+  const gone = async () => {
+    expect(await publicBlogImage(f.db, handle, file)).toBeNull();
+    expect((await readAlbum(f.db, p.owner, p.tenant, post.id)).photos).toEqual([]);
+    expect((await f.admin.query("select cover_file_id, share_file_id, status from blog_posts where id=$1", [post.id])).rows[0]).toEqual({ cover_file_id: null, share_file_id: null, status: "published" });
+  };
+  return { id, post: post.id, file, gone };
+}
+
+it("takes a removed photo out of a published report, its cover too; owners and admins may remove any, nobody else", async () => {
+  const own = await published(p.member, "own-cover");
+  await removeTeamPhoto(f.db, p.member, p.tenant, trip, own.id);
+  await own.gone();
+  const theirs = await published(p.outsider, "staff-removes");
+  for (const user of [p.member, p.viewer, p.outsider]) expect(await status(removeTeamPhotoAsStaff(f.db, user, p.tenant, theirs.post, theirs.id))).toBe(404);
+  expect((await teamChoices(f.db, p.admin, p.tenant, theirs.post)).every((row) => row.removable)).toBe(true);
+  await removeTeamPhotoAsStaff(f.db, p.admin, p.tenant, theirs.post, theirs.id);
+  await theirs.gone();
+  expect((await f.admin.query("select count(*)::int as n from audit_logs where action='blog.team_photo.remove' and target_id=$1", [theirs.id])).rows[0].n).toBe(1);
+  // Taken back while staff were choosing it: it does not get into the album.
+  const late = (await add(p.member)).id;
+  const draft = await createBlogPost(f.db, p.owner, p.tenant, undefined, trip);
+  const rev = (await readAlbum(f.db, p.owner, p.tenant, draft.id)).rev;
+  await expect(chooseTeamPhotos(f.db, p.owner, p.tenant, draft.id, { chosen: [late], rev }, async () => { await removeTeamPhoto(f.db, p.member, p.tenant, trip, late); }, read)).rejects.toMatchObject({ status: 404 });
+  expect((await readAlbum(f.db, p.owner, p.tenant, draft.id)).photos).toEqual([]);
+});
+
+it("ends adding with the team, the project or a closing ministry, but keeps the person's own to see and remove", async () => {
   const short = await project("Short trip");
   for (let n = 0; n < 40; n++) await add(p.member, short);
   expect(await status(add(p.member, short))).toBe(409);
   await f.admin.query("update volunteers set end_date = current_date - 1, start_date = current_date - 2 where tenant_id=$1 and user_id=$2 and role_id in (select id from volunteer_roles where campaign_id=$3)", [p.tenant, p.member, short]);
-  expect(await status(teamAlbum(f.db, p.member, p.tenant, short))).toBe(404);
+  const left = await teamAlbum(f.db, p.member, p.tenant, short);
+  expect([left.canAdd, left.photos.length]).toEqual([false, 40]);
   expect(await status(add(p.member, short))).toBe(404);
+  expect((await readTeamPhoto(f.db, p.member, p.tenant, short, left.photos[0].id)).mime).toBe("image/png");
+  await removeTeamPhoto(f.db, p.member, p.tenant, short, left.photos[0].id);
+  expect((await teamTrips(f.db, p.member)).find((row) => row.campaignId === short)?.photos).toBe(39);
+  // Deleting a project keeps a published report's photos; archiving ends adding only.
+  const kept = (await add(p.outsider)).id;
   await f.admin.query("update campaigns set archived_at = now() where tenant_id=$1 and id=$2", [p.tenant, trip]);
   expect(await status(add(p.outsider))).toBe(404);
-  expect(await teamTrips(f.db, p.outsider)).toEqual([]);
+  expect((await teamAlbum(f.db, p.outsider, p.tenant, trip)).photos.map((photo) => photo.id)).toContain(kept);
+  await f.admin.query("update campaigns set archived_at = null where tenant_id=$1 and id=$2", [p.tenant, trip]);
+  await f.admin.query("insert into ministry_closings(tenant_id, closed_by) values ($1, $2)", [p.tenant, p.owner]);
+  expect(await status(add(p.outsider))).toBe(404);
+  await f.admin.query("delete from ministry_closings where tenant_id=$1", [p.tenant]);
+});
+
+it("leaves published reports with the account, and is part of Download my data", async () => {
+  const report = await published(p.member, "account-goes");
   const [{ v }] = (await withUser(f.db, p.member, (tx) => tx.execute<{ v: unknown }>(sql`select public.account_export() as v`))).rows;
   expect(JSON.stringify(v)).toContain("tripPhotos");
   expect((await withUser(f.db, p.member, (tx) => tx.execute<{ v: { outcome: string } }>(sql`select public.account_delete('DELETE') as v`))).rows[0].v.outcome).toBe("deleted");
   expect((await f.admin.query("select count(*)::int as n from blog_team_photos where user_id=$1", [p.member])).rows[0].n).toBe(0);
+  await report.gone();
 });

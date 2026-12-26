@@ -5379,7 +5379,7 @@ export const blogTeamPhotos = pgTable("blog_team_photos", {
   index("blog_team_photos_trip_idx").on(t.tenantId, t.campaignId, t.createdAt),
   index("blog_team_photos_user_idx").on(t.userId),
   index("blog_team_photos_file_idx").on(t.tenantId, t.fileId),
-  check("blog_team_photos_shape", sql`${t.mime} in ('image/jpeg', 'image/png', 'image/webp') and octet_length(${t.bytes}) between 1 and 4194304`),
+  check("blog_team_photos_shape", sql`${t.mime} in ('image/jpeg', 'image/png', 'image/webp') and octet_length(${t.bytes}) between 1 and 1572864`),
 ]);
 export const blogExternalDestinations = pgTable("blog_external_destinations", {
   tenantId: uuid("tenant_id").notNull(),

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { blogAlbumPhotos, blogPosts, blogTeamPhotos, files, users } from "../db/schema";
+import { auditLogs, blogAlbumPhotos, blogPosts, blogTeamPhotos, files, users } from "../db/schema";
 import { message } from "../i18n/messages";
 import { albumLimits, type Album } from "../lib/blog-album";
 import { teamLimits, type TeamAlbum, type TeamChoice, type TeamTrip } from "../lib/blog-team";
@@ -70,19 +70,21 @@ export async function removeTeamPhoto(db: Database, user: string, ministry: stri
 async function reportPhotos(db: Database, user: string, workspace: string, postId: string) {
   requireBlogEnabled();
   const id = uuid.parse(postId);
-  return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId) => {
+  return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId, role) => {
+    const removable = role === "owner" || role === "admin";
     const [post] = await tx.select({ campaignId: blogPosts.campaignId }).from(blogPosts).where(and(eq(blogPosts.tenantId, tenantId), eq(blogPosts.id, id)));
     if (!post) throw unavailable();
-    if (!post.campaignId) return { tenantId, rows: [] };
+    if (!post.campaignId) return { tenantId, removable, rows: [] };
     const rows = await tx.select({ id: blogTeamPhotos.id, fileId: blogTeamPhotos.fileId, mime: blogTeamPhotos.mime, by: users.name, inAlbum: blogAlbumPhotos.fileId }).from(blogTeamPhotos)
       .innerJoin(users, eq(users.id, blogTeamPhotos.userId))
       .leftJoin(blogAlbumPhotos, and(eq(blogAlbumPhotos.tenantId, blogTeamPhotos.tenantId), eq(blogAlbumPhotos.fileId, blogTeamPhotos.fileId), eq(blogAlbumPhotos.postId, id), eq(blogAlbumPhotos.chosen, true)))
       .where(and(eq(blogTeamPhotos.tenantId, tenantId), eq(blogTeamPhotos.campaignId, post.campaignId))).orderBy(asc(blogTeamPhotos.createdAt), asc(blogTeamPhotos.id));
-    return { tenantId, rows };
+    return { tenantId, removable, rows };
   }).catch((error: unknown) => { throw error instanceof AccessError && error.status === 403 ? unavailable() : error; });
 }
 export async function teamChoices(db: Database, user: string, workspace: string, postId: string): Promise<TeamChoice[]> {
-  return (await reportPhotos(db, user, workspace, postId)).rows.map((row) => ({ id: row.id, by: row.by.trim().split(/\s+/)[0] ?? "", chosen: row.inAlbum !== null }));
+  const { rows, removable } = await reportPhotos(db, user, workspace, postId);
+  return rows.map((row) => ({ id: row.id, by: row.by.trim().split(/\s+/)[0] ?? "", chosen: row.inAlbum !== null, removable }));
 }
 export async function teamPhotoForStaff(db: Database, user: string, workspace: string, postId: string, photo: string): Promise<{ mime: string; bytes: Buffer }> {
   const id = uuid.parse(photo), { tenantId, rows } = await reportPhotos(db, user, workspace, postId);
@@ -92,6 +94,18 @@ export async function teamPhotoForStaff(db: Database, user: string, workspace: s
     if (!row) throw unavailable();
     return row;
   });
+}
+
+/** An owner or admin takes a team photo away, out of the report too; written in the audit log. */
+export async function removeTeamPhotoAsStaff(db: Database, user: string, workspace: string, postId: string, photo: string): Promise<{ removed: true }> {
+  const id = uuid.parse(photo), { tenantId, rows, removable } = await reportPhotos(db, user, workspace, postId);
+  if (!removable || !rows.some((row) => row.id === id)) throw unavailable();
+  await withTenant(db, user, tenantId, "blog:manage", async (tx) => {
+    const done = (await tx.execute<{ v: boolean }>(sql`select public.blog_team_staff_remove(${tenantId}::uuid, ${id}::uuid) as v`)).rows[0].v;
+    if (!done) throw unavailable();
+    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "blog.team_photo.remove", targetId: id, metadata: { article: postId } });
+  });
+  return { removed: true };
 }
 
 /** Writes bytes to Storage through a signed upload, as the ministry's own file made by the person choosing. */
@@ -123,6 +137,9 @@ export async function chooseTeamPhotos(db: Database, user: string, workspace: st
   const kept = album.photos.filter((photo) => !team.has(photo.fileId) || keep.has(photo.fileId)).map(({ fileId, caption }) => ({ fileId, caption }));
   const photos = [...kept, ...added.filter((photo) => !kept.some((old) => old.fileId === photo.fileId))];
   if (photos.length > albumLimits.photos) throw new AccessError(409, message("Errors.blogAlbumFull"), { reason: "full" });
+  // Asked once more before the album is written: a photo taken back meanwhile is not put in. (The database also refuses a closed copy.)
+  const still = new Set((await reportPhotos(db, user, workspace, postId)).rows.map((row) => row.id));
+  if (wanted.some((row) => !still.has(row!.id))) throw unavailable();
   return saveAlbum(db, user, workspace, postId, { rev: input.rev, photos, ...(input.namesChecked ? { namesChecked: true } : {}) }, read);
 }
 async function copyToFiles(db: Database, user: string, tenantId: string, photo: string, store: StoreFile): Promise<string> {
@@ -135,7 +152,9 @@ async function copyToFiles(db: Database, user: string, tenantId: string, photo: 
   await withTenant(db, user, tenantId, "blog:manage", async (tx) => {
     await checkCapacity(tx, tenantId, "storageBytes", upload.size);
     await tx.insert(files).values({ ...upload, id, tenantId, key: fileKey(tenantId, id), ownerId: user, status: "ready" });
-    await tx.update(blogTeamPhotos).set({ fileId: id }).where(and(eq(blogTeamPhotos.tenantId, tenantId), eq(blogTeamPhotos.id, photo)));
+    // Taken back while the copy was being made: nothing is kept (the insert above is rolled back with this).
+    const taken = await tx.update(blogTeamPhotos).set({ fileId: id }).where(and(eq(blogTeamPhotos.tenantId, tenantId), eq(blogTeamPhotos.id, photo))).returning({ id: blogTeamPhotos.id });
+    if (!taken.length) throw unavailable();
   });
   return id;
 }

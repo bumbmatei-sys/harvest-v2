@@ -19,7 +19,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 const word = "DELETE";
-const removed = ["removedProfile", "removedDms", "removedCourses", "removedMemberships", "removedConnections", "removedSessions"] as const;
+const removed = ["removedProfile", "removedDms", "removedCourses", "removedMemberships", "removedConnections", "removedSessions", "removedTripPhotos"] as const;
 const kept = ["keptPosts", "keptAudit", "keptMinistry"] as const;
 
 /**

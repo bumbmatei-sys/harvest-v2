@@ -7866,7 +7866,7 @@
       "checkConstraints": {
         "blog_team_photos_shape": {
           "name": "blog_team_photos_shape",
-          "value": "\"blog_team_photos\".\"mime\" in ('image/jpeg', 'image/png', 'image/webp') and octet_length(\"blog_team_photos\".\"bytes\") between 1 and 4194304"
+          "value": "\"blog_team_photos\".\"mime\" in ('image/jpeg', 'image/png', 'image/webp') and octet_length(\"blog_team_photos\".\"bytes\") between 1 and 1572864"
         }
       },
       "isRLSEnabled": false

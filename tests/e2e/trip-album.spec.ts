@@ -76,8 +76,15 @@ test("a team member adds trip photos and staff choose what appears", async ({ pa
   const chooser = page.locator("[data-team-panel]");
   await expect(chooser.locator("[data-team-photo]")).toHaveCount(3);
   await expect(chooser.locator("[data-team-photo]").first()).toContainText("Ruth");
+  // An owner or admin may remove any photo, after one question.
+  await chooser.getByRole("button", { name: "More for photo 2 from Ruth" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("It leaves the report too.");
+  await look(page, "remove-question");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await expect(chooser.locator("[data-team-photo]")).toHaveCount(2);
   await chooser.locator("[data-team-photo]").nth(0).click();
-  await chooser.locator("[data-team-photo]").nth(2).click();
+  await chooser.locator("[data-team-photo]").nth(1).click();
   await expect.poll(() => chooser.locator("img").evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
   await look(page, "choose");
   await chooser.getByRole("button", { name: "Show 2 photos" }).click();
