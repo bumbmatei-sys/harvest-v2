@@ -113,7 +113,7 @@ function One({ tenantId, pledge, canRecord, money }: { tenantId: string; pledge:
 
 function NewPledge({ tenantId, fundraisers, onDone }: { tenantId: string; fundraisers: { id: string; title: string }[]; onDone: () => void }) {
   const t = useTranslations("GivingPeople.pledges"), send = useRequest(), router = useRouter();
-  const once = useOnce(), errors = useTranslations("Errors");
+  const once = useOnce(), errors = useTranslations("SaveAnswer");
   // Closing the drawer unmounts the form: what may have been saved is read again then.
   const { closed } = once;
   useEffect(() => () => closed(() => router.refresh()), [closed, router]);

@@ -196,7 +196,7 @@ export function NoteComposer({ tenantId, target, targetId }: { tenantId: string;
   const tl = useTranslations("Timeline");
   const router = useRouter();
   const crmRequest = useCrmRequest();
-  const [body, setBody] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), once = useOnce(), errors = useTranslations("Errors");
+  const [body, setBody] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), once = useOnce(), errors = useTranslations("SaveAnswer");
   async function submit() {
     if (!body.trim()) return;
     setBusy(true); setError("");

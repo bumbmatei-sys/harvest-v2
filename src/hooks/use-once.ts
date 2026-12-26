@@ -2,7 +2,7 @@
 /**
  * One form, saved once (docs/plans/done-twice.md). `key()` is one key per opening, sent with every press until the server says yes: pressing again after a lost
  * answer gets the first record, and a changed retry is refused, so a corrected amount is never a second gift. A box that stays on the page passes what it
- * sends, `key(content)`: the same words keep their key, other words take their own, so the next note or document can always be saved. After a lost answer the screen says it may already be saved (`Errors.maybeSavedSafe`), and `closed` loads the list behind again.
+ * sends, `key(content)`: the same words keep their key, other words take their own, so the next note or document can always be saved. After a lost answer the screen says it may already be saved (`SaveAnswer.maybeSavedSafe`), and `closed` loads the list behind again.
  */
 import { useCallback, useRef } from "react";
 

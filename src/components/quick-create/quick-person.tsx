@@ -20,7 +20,7 @@ import { QuickField, QuickSheet } from "./quick-form";
  */
 export function QuickPerson({ tenantId, company, onClose }: { tenantId: string; company?: { id: string; name: string }; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), form = useTranslations("ComponentsContactForm"), crm = useTranslations("Crm"), request = useRequest(), router = useRouter();
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [kinds, setKinds] = useState<ContactKind[]>([]), once = useOnce(), errors = useTranslations("Errors");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [kinds, setKinds] = useState<ContactKind[]>([]), once = useOnce(), errors = useTranslations("SaveAnswer");
   async function submit(data: FormData) {
     setError("");
     const { title = "", ...details } = Object.fromEntries(data) as Record<string, string>;

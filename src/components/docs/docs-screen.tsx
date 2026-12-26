@@ -132,7 +132,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     if (r.ok) router.push(docHref(tenantId, r.data.id));
   }
   // One at a time, and a press after a lost answer gets the document the first one made.
-  const once = useOnce(), errors = useTranslations("Errors"), creating = useRef(false);
+  const once = useOnce(), errors = useTranslations("SaveAnswer"), creating = useRef(false);
   async function createDoc(wiki = false) {
     if (creating.current) return;
     creating.current = true;

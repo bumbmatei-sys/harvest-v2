@@ -44,7 +44,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const query = useMediaQuery("(max-width: 1023.98px)") ? "" : typed;
   const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null), [copying, setCopying] = useState<RosterSlot | null>(null);
 
-  const errors = useTranslations("Errors");
+  const errors = useTranslations("SaveAnswer");
   const act: RosterAct = async (body, done, onClash, key) => {
     const result = await request<{ warnings?: RosterWarning[]; sent?: boolean; already?: boolean }>(api, { method: "POST", body, ...(key ? { headers: { "Idempotency-Key": key } } : {}) });
     // Without an answer the schedule is read again at once: the shift may be on it.

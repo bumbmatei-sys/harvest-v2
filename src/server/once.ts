@@ -24,7 +24,7 @@ export async function once<T extends { id: string }>(tx: Transaction, scope: { t
     values (${scope.tenantId}, ${scope.userId}, ${key.data}, ${scope.kind}, ${fingerprint}) on conflict do nothing returning key`);
   if (!claimed) {
     const [first] = await tx.select({ fingerprint: repeats.fingerprint, resultId: repeats.resultId }).from(repeats).where(own);
-    if (!first?.resultId || first.fingerprint !== fingerprint) throw new AccessError(409, message("Errors.alreadySavedWithOtherDetails"));
+    if (!first?.resultId || first.fingerprint !== fingerprint) throw new AccessError(409, message("SaveAnswer.alreadySavedWithOtherDetails"));
     // A repeat carries the id only, which is all a form needs.
     return { id: first.resultId } as T;
   }

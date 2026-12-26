@@ -33,7 +33,7 @@ export function QuickTask({ kind, tenantId, person: preset, what: presetWhat, ho
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
   const follow = kind === "followUp", timeZone = useMinistryTimeZone();
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null), [person, setPerson] = useState<PickerItem | null>(preset ?? null), [accountFailed, setAccountFailed] = useState(false), [attempt, setAttempt] = useState(0);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(() => nextHour(timeZone)), once = useOnce(), errors = useTranslations("Errors");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [due] = useState(() => nextHour(timeZone)), once = useOnce(), errors = useTranslations("SaveAnswer");
   useEffect(() => {
     let live = true;
     void request<{ members: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/crm/tasks?assignee=any`, { method: "GET" }).then((result) => { if (live && result.ok) setMembers(result.data.members); });
