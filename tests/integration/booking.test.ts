@@ -1,9 +1,13 @@
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { bookingOffer, bookingSlots, cancelByLink, confirmBooking, holdBooking, manageBooking, manageSlots, moveByLink } from "../../src/server/booking/public";
-import { claimBookingMails, settleBookingMail } from "../../src/server/booking/mail";
+import { claimBookingMails } from "../../src/server/booking/mail";
+import { sendDueBookingMails, writeBookingMail } from "../../src/server/booking/send";
 import { addressHash, signBooking } from "../../src/server/booking/link";
 import { markBookingAddress } from "../../src/server/booking/account";
 import { eraseContact } from "../../src/server/contacts";
@@ -129,7 +133,20 @@ it("writes each mail once and claims none for a cancelled meeting but its cancel
   expect(due.filter((m) => m.to === "visitor").every((m) => m.member === null)).toBe(true);
   expect(due.find((m) => m.to === "member" && m.kind === "team")).toMatchObject({ memberTimeZone: "UTC", member: { openPath: expect.stringMatching(/^\/workspaces\/.+booking=/) } });
   expect(await claimBookingMails(f.db, 50)).toEqual([]);
-  for (const m of due) await settleBookingMail(f.db, m.id, true);
+  process.env.BETTER_AUTH_URL ??= "https://app.example.test";
+  // Written for its reader: the team member's mail opens the booking in Harvest and carries no link of the visitor's.
+  const team = writeBookingMail(due.find((m) => m.to === "member" && m.kind === "team")!);
+  expect(team.text).not.toContain("/booking/");
+  expect(writeBookingMail(due.find((m) => m.to === "visitor" && m.kind !== "cancelled")!).text).toContain("/booking/");
+  // Without a test mailbox nothing is delivered, so each is tried again later; written to it, it is done.
+  await f.admin.query("update booking_mails set claimed_at = null");
+  const box = join(await mkdtemp(join(tmpdir(), "booking-mail-")), "box");
+  process.env.HARVEST_E2E_MAILBOX = box;
+  try {
+    expect(await sendDueBookingMails(f.db, 50)).toEqual({ claimed: due.length, sent: due.length });
+    expect((await readFile(`${box}.booking`, "utf8")).trim().split("\n")).toHaveLength(due.length);
+    expect(await sendDueBookingMails(f.db, 50)).toEqual({ claimed: 0, sent: 0 });
+  } finally { delete process.env.HARVEST_E2E_MAILBOX; }
 });
 
 it("shows a member their own bookings, an owner everybody's, and gives a leaver's bookings to the owner", async () => {
@@ -151,12 +168,13 @@ it("tells the person about a new member, never about one who only left, and keep
   const give = async (who: string | null) => { await f.admin.query("update booking_mails set sent_at = now()"); await f.admin.query("update bookings set host_user_id=$2 where id=$1", [id, who]); };
   await give(owner);
   await give(null);
-  expect((await mails(id)).filter((m) => !m.sent && m.to_whom === "visitor" && m.kind === "moved")).toEqual([]);
+  expect((await mails(id)).filter((m) => !m.sent && m.to_whom === "visitor" && m.kind === "new_member")).toEqual([]);
   await give(visitor);
   await give(other);
   const after = await mails(id);
-  expect(after.filter((m) => m.to_whom === "visitor" && m.kind === "moved").map((m) => [m.link_version, m.sent])).toEqual([[2, true], [3, true], [4, false]]);
+  expect(after.filter((m) => m.to_whom === "visitor" && m.kind === "new_member").map((m) => [m.link_version, m.sent])).toEqual([[2, true], [3, true], [4, false]]);
   expect(after.filter((m) => m.to_whom === "member" && m.kind === "team")).toHaveLength(1);
+  expect(after.filter((m) => m.to_whom === "visitor" && m.kind === "moved")).toEqual([]);
   // A hold that ran out does not make a free time look taken to the team.
   await f.admin.query(`insert into bookings(tenant_id,host_user_id,kind_name,minutes,place,break_minutes,address_hash,name,starts_at,ends_at,visitor_zone,status,request_id,hold_expires_at)
     values($1,$2,'x',30,'phone',0,'h2','n',now()+interval '6 days',now()+interval '6 days 30 minutes','UTC','held',gen_random_uuid(),now()-interval '1 minute')`, [tenant, other]);

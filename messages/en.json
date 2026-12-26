@@ -21572,7 +21572,9 @@
       "subject": "You’re booked with {ministry}",
       "title": "You’re booked, {name}",
       "lead": "{member} is looking forward to meeting you.",
-      "note": "You get a reminder the day before and one hour before."
+      "note": "You get a reminder the day before and one hour before.",
+      "noteDay": "You get a reminder the day before.",
+      "noteHour": "You get a reminder one hour before."
     },
     "soon": {
       "subject": "See you tomorrow at {time}",
@@ -21613,6 +21615,11 @@
       "title": "Confirm your booking",
       "lead": "Type this code to book a meeting with {ministry}.",
       "ignore": "Didn’t ask for this? You can ignore this email. Nothing is booked without the code."
+    },
+    "youCall": "You call {name}",
+    "newMember": {
+      "subject": "You now meet {member}",
+      "lead": "Your meeting on {day} at {time} is now with {member}."
     }
   },
   "SignInAgain": {
