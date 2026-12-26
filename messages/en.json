@@ -744,7 +744,52 @@
     "noValue": "–",
     "location": "File location",
     "views": "Show",
-    "phoneCount": "{count, plural, one {# file} other {# files}}"
+    "phoneCount": "{count, plural, one {# file} other {# files}}",
+    "delete": {
+      "actions": "Actions for {name}",
+      "title": "Delete {name}?",
+      "unused": "It leaves Files now and can't be restored.",
+      "used": "It is used in {places}. It will be gone there too, and can't be restored.",
+      "heldTitle": "{name} can't be deleted",
+      "held": "{count, plural, one {# person has} other {# people have}} it through {places}. Add the new file there and remove this one first.",
+      "confirm": "Delete",
+      "deleting": "Deleting…",
+      "cancel": "Keep it",
+      "close": "Close",
+      "done": "File deleted",
+      "named": {
+        "private_doc": "a private document",
+        "auto_reply": "an automatic reply",
+        "reply": "a reply that is still being sent",
+        "lesson": "the lesson “{name}”",
+        "course": "the course “{name}”",
+        "product": "the product “{name}”",
+        "article": "the article “{name}”",
+        "public_page": "your public page",
+        "link_page": "your link page",
+        "newsletter": "the newsletter “{name}”",
+        "project": "the project “{name}”",
+        "service": "the service “{name}”",
+        "doc": "the doc “{name}”",
+        "post": "a social post"
+      },
+      "unnamed": {
+        "private_doc": "a private document",
+        "auto_reply": "an automatic reply",
+        "reply": "a reply that is still being sent",
+        "lesson": "a lesson",
+        "course": "a course",
+        "product": "a product",
+        "article": "an article",
+        "public_page": "your public page",
+        "link_page": "your link page",
+        "newsletter": "a newsletter template",
+        "project": "a project",
+        "service": "a service",
+        "doc": "a doc",
+        "post": "a social post"
+      }
+    }
   },
   "ComponentsThemeControls": {
     "theme": "Theme",
@@ -1315,7 +1360,8 @@
     "harvestTeamLastOwner": "You are the last owner of the Harvest team. Name another owner before deleting your account.",
     "communityFull": "This community is full right now",
     "maybeSavedSafe": "No answer came back, so this may already be saved. Saving again here is safe: nothing is made twice.",
-    "alreadySavedWithOtherDetails": "An earlier try was saved with other details. Check the list before saving again."
+    "alreadySavedWithOtherDetails": "An earlier try was saved with other details. Check the list before saving again.",
+    "peopleHaveThisFile": "People already have this file."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -9748,6 +9794,7 @@
     "exitFullScreen": "Exit full screen"
   },
   "Docs": {
+    "fileDeleted": "File deleted",
     "driveImport": {
       "button": "Import from drive",
       "title": "Import from your drive",
@@ -20396,6 +20443,7 @@
     "discussionIn": "Discussion in {community}"
   },
   "LinkedRecords": {
+    "fileDeleted": "File deleted",
     "title": "Linked",
     "add": "Add",
     "choose": "What to link",
@@ -20436,6 +20484,7 @@
     "newProject": "New project"
   },
   "ServingInvites": {
+    "fileDeleted": "File deleted",
     "fullTitle": "You’re on the team",
     "fullWere": "Already full",
     "stillOpen": "Still has places",
@@ -20649,6 +20698,7 @@
     "welcome_students": "Welcome the learners"
   },
   "ProjectReport": {
+    "fileDeleted": "File deleted",
     "filesFull": "A report takes up to {count} files",
     "version": "Report {version}",
     "statuses": {
@@ -20697,6 +20747,7 @@
     "pledged": "Pledged"
   },
   "Services": {
+    "fileDeleted": "File deleted",
     "title": "Services",
     "new": "New service",
     "next": "Next",

@@ -997,7 +997,9 @@ export const files = pgTable("files", {
   // 0379: a public PDF's pages, read on the server at upload.
   pageCount: integer("page_count"),
   // "sample": a "Look inside" page picture, set by the server only; it is in no picker or file list and no file address serves it.
-  status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready", "sample"] }).notNull().default("pending"),
+  status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready", "sample", "deleted"] }).notNull().default("pending"),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  erasedAt: timestamp("erased_at", { withTimezone: true }),
   visibility: text("visibility", { enum: ["private", "public"] }).notNull().default("private"),
   socialUpload: boolean("social_upload").notNull().default(false),
   mediaMetadata: jsonb("media_metadata").$type<MediaMetadata>(),
@@ -1013,7 +1015,8 @@ export const files = pgTable("files", {
   check("files_page_count", sql`${t.pageCount} between 1 and 100000`),
   check("files_size", sql`${t.size} BETWEEN 1 AND (case when ${t.socialUpload} then ${sql.raw(String(socialUploadLimits.fileBytes))} else 10485760 end)`),
   check("files_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`),
-  check("files_status", sql`${t.status} IN ('pending', 'uploaded', 'quarantined', 'ready', 'sample')`),
+  check("files_status", sql`${t.status} IN ('pending', 'uploaded', 'quarantined', 'ready', 'sample', 'deleted')`),
+  check("files_deleted_state", sql`(${t.status} = 'deleted') = (${t.deletedAt} is not null) and (${t.erasedAt} is null or ${t.status} = 'deleted')`),
   check("files_visibility", sql`${t.visibility} IN ('private', 'public')`),
   check("files_mime", sql`(${t.socialUpload} and ${t.mime} IN (${sql.raw(socialMediaMimes.map(mime => "'" + mime + "'").join(", "))}))
     or (not ${t.socialUpload} and ${t.mime} IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain'))`),

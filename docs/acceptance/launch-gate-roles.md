@@ -636,6 +636,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/events/[eventId]/series` | GET, POST, PUT, PATCH | GET, POST, PUT, PATCH |
 | `/api/workspaces/[tenantId]/exports/[kind]` | GET | GET |
 | `/api/workspaces/[tenantId]/files` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/files/[fileId]` | GET, DELETE | GET, DELETE |
 | `/api/workspaces/[tenantId]/files/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/files/[fileId]/download` | GET | GET |
 | `/api/workspaces/[tenantId]/files/[fileId]/picture` | GET | GET |

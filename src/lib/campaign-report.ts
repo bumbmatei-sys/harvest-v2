@@ -24,7 +24,7 @@ export type ReportView = {
   /** The evidence files this reader may see. */
   evidence: ReportFile[];
 };
-export type ReportFile = { id: string; name: string };
+export type ReportFile = { id: string; name: string; /** Deleted in Files: its line stays, without the name. */ deleted?: true };
 export type CampaignReportView = { open: ReportView | null; finished: ReportView[]; write: boolean; finish: boolean;
   /** The project's files this person may see, to pick evidence from while a report is a draft. */
   files: ReportFile[] };

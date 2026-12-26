@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/empty-state";
 import { SourceLogo } from "@/components/office/provider-logo";
 import { FolderCards, type FolderCard } from "@/components/files/folder-cards";
+import { DeleteFileDialog } from "@/components/files/delete-file-dialog";
 import { FilesTable, useFilesPhoneView } from "@/components/files/files-table";
 import { SourceFilter } from "@/components/files/source-filter";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -118,6 +119,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
 
   const listingBusy = activeDrives.some((source) => (listings[source.id]?.status ?? "loading") === "loading");
   const [busyId, setBusyId] = useState<string | null>(null), [actionError, setActionError] = useState("");
+  const [deleting, setDeleting] = useState<HarvestFile | null>(null);
 
   async function harvestAction(entry: FileEntry, action: "download" | "confirm") {
     const file = entry.harvest;
@@ -180,7 +182,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
 
   const noneYet = <EmptyState illustration="emptyFiles" className="border-0" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
     action={canUpload ? <EarlyTap><Button type="button" className="min-h-11 lg:hidden" onClick={() => setUploadOpen(true)}><Upload aria-hidden="true" />{t("upload.open")}</Button></EarlyTap> : undefined} />;
-  const tableProps = { marked, busyId, onOpenFolder: openFolder, onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void harvestAction(entry, action), onPreview: (entry: FileEntry) => void preview(entry) };
+  const tableProps = { marked, busyId, onOpenFolder: openFolder, onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void harvestAction(entry, action), onPreview: (entry: FileEntry) => void preview(entry), onDelete: (entry: FileEntry) => setDeleting(entry.harvest ?? null) };
 
   // No breadcrumbs (U03-11): the list is named after where the person is, with one step back up (folder, then the drive's top, then Files).
   const place = search ? t("searchResults") : nav ? nav.path.at(-1)?.name ?? nav.source.name : t("allFiles");
@@ -254,5 +256,6 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
         </Card>
         {!flatPhone && harvestShown && <div className="[[data-unified-phone]_&]:max-lg:hidden"><StorageOverview files={harvestFiles} limit={HARVEST_LIMIT} /></div>}
       </>}
+    {deleting && <DeleteFileDialog tenantId={tenantId} file={deleting} onClose={() => setDeleting(null)} onDeleted={() => { setDeleting(null); notify.success(t("delete.done")); router.refresh(); }} />}
   </PhoneListHead>;
 }
