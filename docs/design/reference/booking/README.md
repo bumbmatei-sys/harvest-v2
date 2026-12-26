@@ -4,6 +4,7 @@ Approved by the founder on 25 December 2026 ("Yes, I approve the booking screens
 
 Open `booking.html?s=<screen>`, with `&theme=dark` for dark.
 - Visitors: `page` (the block), `day`, `who`, `call` (phone meetings also ask for a number), `done`, `vdone` (video), `change`, `none`, `dbook` (computer).
+- No bookings yet: `empty` (phone), `dempty` (computer), approved on 26 December 2026 ("Yes that design is good"). Copy link when a meeting is on, New meeting when there is none.
 - The team: `block`, `list`, `one`, `kinds`, `kind`, `vkind` (video), `times`, `dlist`, `dkind` (computer).
 - Emails: `email-booked`, `email-soon` (day before), `email-video` (one hour before), `email-admin`; `phone` and `desk`, light and dark. The team member gets the same reminders.
 
@@ -11,6 +12,7 @@ Open `booking.html?s=<screen>`, with `&theme=dark` for dark.
 Free meetings with one person of the team. Later: paid meetings, groups, sharing out across a team, a new video link per booking, busy times from connected Google or Outlook calendars.
 
 ## Rules
+- **How long is the member's choice** (founder, 26 December 2026): every meeting has one length, 15, 30, 45 or 60 minutes. A visitor sees the length and can't change it, and a time is only offered when the whole meeting fits into the member's free hours.
 - **Never two bookings for one time.** The database refuses overlapping bookings of one team member, breaks included; two people tapping at once: one gets the time, the other sees the free times again. A double tap makes one booking.
 - **Time zones.** The team member's hours are kept as local times with a named zone; a booking is kept as an exact moment. Visitors see their own zone and its name, the team member sees theirs. Tests for the change to and from summer time, also between two zones.
 - Free times are worked out on the server: hours, days off, breaks, earliest booking, most in one day, and the member's own Harvest events. The public page learns only free times, never why another time is missing.
