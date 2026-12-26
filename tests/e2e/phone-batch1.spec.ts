@@ -204,16 +204,16 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   // ---- Auto-DM: rule search, round add, the Rules, Templates and Working hours pills.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/social/auto-dm`);
-  await expect(main.locator("[data-phone-count]")).toHaveText("0 rules");
+  await expect(main.locator("[data-phone-count]")).toHaveText("0 automatic messages");
   expect(await phoneListOrderProblems(page)).toEqual([]);
   await expect(main.locator("[data-list-add]")).toHaveAttribute("href", `${root}/social/auto-dm/new`);
   await main.getByRole("button", { name: "Templates", exact: true }).click();
   await expect(page).toHaveURL(/tab=templates/);
-  await main.getByRole("button", { name: "Rules", exact: true }).click();
+  await main.getByRole("button", { name: "Messages", exact: true }).click();
   await expect(page).not.toHaveURL(/tab=/);
   // A fresh load for the audit: after the tab's in-place address change the document title can be empty for a moment.
   await page.goto(`${root}/social/auto-dm`);
-  await expect(main.locator("[data-phone-count]")).toHaveText("0 rules");
+  await expect(main.locator("[data-phone-count]")).toHaveText("0 automatic messages");
   await expect(page).toHaveTitle(/\S/);
   await audit(page, "auto-dm", [390, 360]);
 
