@@ -249,6 +249,8 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await page.setViewportSize({ width: 1280, height: 900 });
   // The layout keeps the phone composer while it has unsaved text, so wait for the desktop composer before typing into it.
   await expect(page.getByTestId("composer-close")).toBeVisible();
+  // Both layouts have the X: only the desktop one writes its Cc, Bcc button out, so this waits for the change of layout to have happened.
+  await expect(composer.getByTestId("show-copies")).toHaveText(/\S/);
   await composer.getByLabel("To", { exact: true }).fill("not-an-address");
   await page.locator("#mail-subject").press("Control+s");
   await expect(page.getByTestId("composer-error")).toContainText("not-an-address is not a valid email address");

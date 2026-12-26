@@ -262,7 +262,8 @@ test("A4: the page builder keeps a colleague's saved text", async ({ page }) => 
   await saveDraft.click();
   type View = { version: number; draft: { blocks: unknown[] } & Record<string, unknown> };
   const view = async () => await (await page.request.get(api)).json() as View;
-  await expect.poll(async () => (await view()).version).toBeGreaterThan(0);
+  // Wait for this save itself: the page already has a version before it, so a version alone can be read too early and be stale a moment later.
+  await expect.poll(async () => JSON.stringify((await view()).draft)).toContain("Hill Church page");
   const before = await view();
   const colleague = { type: "text", id: "colleag1", hidden: false, tab: (before.draft.tabs as { id: string }[])[0].id, title: "From a colleague", body: "Words saved elsewhere" };
   const other = await page.request.put(api, { headers, data: { version: before.version, definition: { ...before.draft, blocks: [...before.draft.blocks, colleague] } } });
