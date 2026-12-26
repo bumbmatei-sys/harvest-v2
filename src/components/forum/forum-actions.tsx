@@ -1,5 +1,6 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/post-item.tsx. Harvest changes: the kit card's client parts (the "..." menu, the like and comment actions with the like count, the comment input) wired to the existing forum routes in place of local state; the menu holds copy link, edit, pin, delete, remove and report; save, share, hide and unfollow are dropped; replies stay plain text with the forum's length limit. Notes: docs/ui-sources.md. */
 "use client";
+import { LeaveGuard } from "@/components/leave-guard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -170,9 +171,10 @@ export function ReplyForm({ slug, postId, me }: { slug: string; postId: string; 
   const handleAddComment = () => {
     const commentText = body.trim();
     if (!commentText || busy) return;
-    void run((r) => r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", body: { body: commentText } }), () => { setBody(""); router.refresh(); });
+    void run((r) => r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", body: { body: commentText } }), () => { setBody((current) => current.trim() === commentText ? "" : current); router.refresh(); });
   };
   return <form className="flex w-full flex-col gap-2" onSubmit={(e) => { e.preventDefault(); handleAddComment(); }}>
+    <LeaveGuard dirty={Boolean(body.trim())} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex items-center gap-2">
       <Avatar className="size-7">

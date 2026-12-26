@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): components/settings-dialog.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -91,7 +92,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
     if (first && next !== view) guard(() => onSection(first));
   }
   return <SettingsUnsaved.Provider value={setDirty}><ReferenceChrome.Provider value><Dialog open={open} backCloses={false} onOpenChange={(next) => { if (!next) guard(onClose); }}>
-    <DialogContent data-settings-dialog data-form-plain="" data-settings-view={list ? "list" : detail ? "section" : undefined} showCloseButton={!phone} onCloseAutoFocus={onCloseAutoFocus}
+    <DialogContent dirty={false} data-settings-dialog data-form-plain="" data-settings-view={list ? "list" : detail ? "section" : undefined} showCloseButton={!phone} onCloseAutoFocus={onCloseAutoFocus}
       // Opens like a native screen: focus rests on the screen itself, not on its first row or tab (which would show a focus frame after a mouse click).
       onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
       className={cn("st-root outline-none top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] [&>[data-slot=dialog-close]]:top-[calc(0.25rem+env(safe-area-inset-top))] [&>[data-slot=dialog-close]]:right-[calc(0.25rem+env(safe-area-inset-right))] md:[&>[data-slot=dialog-close]]:top-2.5 md:[&>[data-slot=dialog-close]]:right-2.5 md:[&>[data-slot=dialog-close]]:rounded-full md:[&>[data-slot=dialog-close]]:bg-muted md:[&>[data-slot=dialog-close]]:opacity-100 md:[&>[data-slot=dialog-close]_svg]:size-5 sm:max-w-none md:p-0 md:top-[50%] md:left-[50%] md:h-[min(40rem,calc(100dvh-4rem))] md:w-full md:max-w-4xl md:translate-x-[-50%] md:translate-y-[-50%] md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:rounded-2xl md:border flex", section === "plan" && "md:h-[min(48.75rem,calc(100dvh-4rem))] [&>[data-slot=dialog-close]]:z-20", detail && "pt-0")}>
@@ -137,6 +138,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "help" && !soon && <HelpScreens screen={screen} supportEmail={shell.settings.supportEmail} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
+      <SignInAgainLine />
     </DialogContent>
     <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} role={shell.role} audience={shell.audience} features={shell.features} phoneShell={phone ? shell : null} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}

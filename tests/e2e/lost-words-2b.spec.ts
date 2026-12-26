@@ -42,7 +42,7 @@ test("A7 sales page: closing the drawer over words that could not be saved asks 
   const screen = page.locator("[data-builder-screen]"), drawer = page.locator('[data-builder-panel="sales"]'), subtitle = page.locator("#sales-subtitle");
   await expect(async () => { await screen.locator('[data-builder-section="sales"]').click({ timeout: 2_000 }); await expect(subtitle).toBeVisible({ timeout: 2_000 }); }).toPass({ timeout: 90_000 });
   await subtitle.fill("Words I would hate to lose");
-  await expect(drawer.getByText("synthetic", { exact: true })).toBeVisible();
+  await expect(drawer.getByText(/Something went wrong/).first()).toBeVisible();
   await drawer.locator("[data-sheet-dismiss]").first().click();
   const ask = page.getByRole("alertdialog");
   await expect(ask).toBeVisible();
@@ -82,8 +82,8 @@ test("A9 note on a person: another tab and back keeps it, and a link away asks",
   await expect(note).toHaveValue("Met after the service.");
   await page.getByRole("link", { name: "Home" }).filter({ visible: true }).first().click();
   const ask = page.getByRole("alertdialog");
-  await expect(ask).toContainText("Leave without saving?");
-  await ask.getByRole("button", { name: "Stay" }).click();
+  await expect(ask).toContainText("Discard your changes?");
+  await ask.getByRole("button", { name: "Keep editing" }).click();
   await expect(note).toHaveValue("Met after the service.");
 });
 
@@ -105,4 +105,26 @@ test("A10 lesson note: another lesson tab and back keeps what was typed", async 
   await expect(box).toHaveCount(0);
   await view("Notes").click();
   await expect(box).toHaveValue("Ask before the day starts.");
+});
+
+test("A12 forum post: a tap beside the window, or its X, asks before the words go", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page), slug = `words-${randomUUID().slice(0, 8)}`;
+  const community = (await (await page.request.post(`/api/workspaces/${tenant}/communities`, { headers, data: { name: "Synthetic club", slug } })).json()) as { id: string };
+  const current = await (await page.request.get(`/api/workspaces/${tenant}/communities/${community.id}`)).json() as { version: number };
+  expect((await page.request.post(`/api/workspaces/${tenant}/communities/${community.id}/publish`, { headers, data: { version: current.version, published: true } })).ok()).toBe(true);
+  await page.goto(`/communities/${slug}/forum`);
+  const open = page.getByRole("button", { name: /on your mind/i }).or(page.locator("[data-forum-compose]")).filter({ visible: true }).first(), title = page.locator("#post-title");
+  await expect(async () => { await open.click({ timeout: 2_000 }); await expect(title).toBeVisible({ timeout: 2_000 }); }).toPass({ timeout: 90_000 });
+  await title.fill("Words I would hate to lose");
+  const ask = page.getByRole("alertdialog");
+  await page.mouse.click(5, 450);
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(title).toHaveValue("Words I would hate to lose");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Discard" }).click();
+  await expect(title).toHaveCount(0);
 });

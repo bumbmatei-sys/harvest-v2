@@ -49,7 +49,7 @@ export function ReportDialog({ slug, targetType, targetId, name, compact = false
     {!onClose && <DialogTrigger asChild>{compact
       ? <Button variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={label}><Flag aria-hidden="true" /></Button>
       : <Button variant="outline" className="min-h-11" aria-label={label}><Flag aria-hidden="true" />{t("action")}</Button>}</DialogTrigger>}
-    <DialogContent className="sm:max-w-md">
+    <DialogContent data-discard-guard="" className="sm:max-w-md">
       <DialogHeader><DialogTitle>{t(`title.${targetType}`)}</DialogTitle></DialogHeader>
       {done ? <div className="space-y-3"><p role="status" className="text-sm">{harvest && to === "harvest" ? th("report.sent") : t("thanks")}</p>{afterReport?.(() => setOpen(false))}</div> : <div className="space-y-4">
         {dm && <p className="text-sm text-muted-foreground">{t("dmNotice")}</p>}
