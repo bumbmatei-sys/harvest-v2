@@ -489,7 +489,7 @@ function CurrencyField({ value, onChange }: { value: string; onChange: (value: s
 export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChange, onSaved }: Common & { tenantId: string; onSaved: () => void }) {
   const today = useMinistryToday();
   const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
-  const [currency, setCurrency] = useState("USD"), [person, setPerson] = useState<Person>(null), once = useOnce(), errors = useTranslations("Errors");
+  const [currency, setCurrency] = useState("USD"), [person, setPerson] = useState<Person>(null), once = useOnce(), errors = useTranslations("SaveAnswer");
   return <FormDialog trigger={trigger} open={open} onOpenChange={(value) => { if (!value) once.closed(onSaved); onOpenChange?.(value); }} title={t("recurring.addTitle")} submitLabel={t("recurring.add")} busyLabel={f("saving")}
     onSubmit={async (form) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));

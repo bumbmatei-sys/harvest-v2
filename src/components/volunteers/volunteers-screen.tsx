@@ -26,7 +26,7 @@ import { AvailabilityView } from "./availability";
 import { ShiftDialog } from "./shift-dialog";
 import { RoleDialog } from "./role-dialog";
 
-export type RosterAct = (body: Record<string, unknown>, /** What the success message says instead of "Saved". */ done?: string, /** A form whose save somebody else beat: given what they stored. */ onClash?: (theirs: unknown) => void) => Promise<boolean>;
+export type RosterAct = (body: Record<string, unknown>, /** What the success message says instead of "Saved". */ done?: string, /** A form whose save somebody else beat: given what they stored. */ onClash?: (theirs: unknown) => void, /** A new shift's one-time key (hooks/use-once). */ key?: string) => Promise<boolean>;
 export type RosterContext = { roster: Roster; names: RosterNames; me: string; manage: boolean; people: boolean; projects: boolean; timeZone: string; today: string; tenantId: string; servingUrl: string; act: RosterAct };
 
 /**
@@ -44,8 +44,11 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const query = useMediaQuery("(max-width: 1023.98px)") ? "" : typed;
   const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null), [copying, setCopying] = useState<RosterSlot | null>(null);
 
-  const act: RosterAct = async (body, done, onClash) => {
-    const result = await request<{ warnings?: RosterWarning[]; sent?: boolean; already?: boolean }>(api, { method: "POST", body });
+  const errors = useTranslations("SaveAnswer");
+  const act: RosterAct = async (body, done, onClash, key) => {
+    const result = await request<{ warnings?: RosterWarning[]; sent?: boolean; already?: boolean }>(api, { method: "POST", body, ...(key ? { headers: { "Idempotency-Key": key } } : {}) });
+    // Without an answer the schedule is read again at once: the shift may be on it.
+    if (!result.ok && key && (result.status === 0 || result.status >= 500)) { notify.error(errors("maybeSavedSafe")); router.refresh(); return false; }
     // Somebody saved first: the form that sent this says so and offers both.
     const theirs = result.ok ? null : theirSave<unknown>(result);
     if (theirs && onClash) { onClash(theirs); router.refresh(); return false; }

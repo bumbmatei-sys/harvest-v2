@@ -1,4 +1,5 @@
 import { message } from "../i18n/messages";
+import { once } from "./once";
 import { checkCapacity } from "./plans";
 import { and, asc, count, desc, eq, exists, getTableColumns, gt, ilike, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -227,10 +228,10 @@ async function requireCompany(tx: Transaction, tenantId: string, companyId: stri
   if (!company) throw companyMissing();
 }
 
-export function createContact(db: Database, userId: string, workspace: string, data: ContactInput | NewContactInput) {
+export function createContact(db: Database, userId: string, workspace: string, data: ContactInput | NewContactInput, key?: unknown) {
   const { companyId, title, kinds: chosen, ...rest } = newContactInput.parse(data);
   const input = contactInput.parse(rest);
-  return identityConflict(() => withTenant(db, userId, uuidInput.parse(workspace), "contacts:write", async (tx, tenantId) => {
+  return identityConflict(() => withTenant(db, userId, uuidInput.parse(workspace), "contacts:write", (tx, tenantId) => once(tx, { tenantId, userId, kind: "crm.contact", key, input: { ...input, companyId, title, kinds: chosen } }, async () => {
     if (companyId) await requireCompany(tx, tenantId, companyId);
     await checkCapacity(tx, tenantId, "contacts", 1);
     const [row] = await tx.insert(contacts).values({ tenantId, name: input.name, notes: input.notes, kinds: chosen }).returning();
@@ -242,7 +243,7 @@ export function createContact(db: Database, userId: string, workspace: string, d
       await recordActivity(tx, { tenantId, actorId: userId, action: "contact.company_link", targetId: row.id, metadata: { companyId } });
     }
     return row;
-  }));
+  })));
 }
 /** Full replacement used by the original contact form contract. */
 export function updateContact(db: Database, userId: string, workspace: string, contact: string, data: ContactInput) {

@@ -1,5 +1,8 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chats-view.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+
+import { heldPoll } from "@/lib/session-held";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
 import { DockCreate } from "@/components/communities/phone/dock-create";
 
 import { useEffect, useRef, useState } from "react";
@@ -112,7 +115,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
     resource: base,
     mode: "rail",
     poll: async signal => {
-      const response = await fetch(`${base}/state`, { signal, cache: "no-store", headers: tag.current ? { "If-None-Match": tag.current } : undefined });
+      const response = await heldPoll(`${base}/state`, { signal, cache: "no-store", headers: tag.current ? { "If-None-Match": tag.current } : undefined });
       if (response.ok) {
         const result: { channels: ChatChannel[]; dm?: { unreadConversations: number } } = await response.json();
         if (!signal.aborted) {
@@ -125,6 +128,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
     },
     onStop: setStopped,
   });
+  useSignedInAgain(refreshRail);
 
   const focused = useWindowFocused();
   const ordered = channels.filter(channel => !channel.archived).sort((a, b) => Number(a.mute === "all") - Number(b.mute === "all") || a.position - b.position || a.id.localeCompare(b.id));

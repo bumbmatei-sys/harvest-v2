@@ -105,6 +105,26 @@ test("A10 lesson note: another lesson tab and back keeps what was typed", async 
   await expect(box).toHaveCount(0);
   await view("Notes").click();
   await expect(box).toHaveValue("Ask before the day starts.");
+
+  // Words typed while Save note runs are still there after another tab and back, and save without a clash.
+  let release = () => {}, held = false;
+  await page.route(/\/lessons\/[^/]+\/note$/, async (route) => { held = true; await new Promise<void>((resolve) => { release = resolve; }); await route.continue(); }, { times: 1 });
+  const save = page.getByRole("button", { name: "Save note" }).filter({ visible: true });
+  const answered = page.waitForResponse((response) => response.url().includes("/note") && response.request().method() === "PUT");
+  await save.click();
+  await expect.poll(() => held).toBe(true);
+  await box.fill("Ask before the day starts. And after it.");
+  release();
+  expect((await answered).ok()).toBe(true);
+  // The screen has handled the answer (only then is anything kept or forgotten).
+  await expect(page.getByRole("status").filter({ hasText: /saved/i }).first()).toBeVisible();
+  await view("Overview").click();
+  await expect(box).toHaveCount(0);
+  await view("Notes").click();
+  await expect(box).toHaveValue("Ask before the day starts. And after it.");
+  const again = page.waitForResponse((response) => response.url().includes("/note") && response.request().method() === "PUT");
+  await save.click();
+  expect((await again).ok()).toBe(true);
 });
 
 test("A12 forum post: a tap beside the window, or its X, asks before the words go", async ({ page }) => {

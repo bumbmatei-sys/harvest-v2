@@ -197,6 +197,8 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 /* Chat rooms (channels and private messages): the existing panes take the mockup's look on phones through data attributes. */
 @media (max-width: 1023.98px) {
   [data-cp-room] [role="presentation"][aria-live] { padding: 17px 15px 170px !important; }
+  /* The sign-in line rides above the message field: room for it under the last message. */
+  [data-cp-room]:has([data-cp-composer] [data-sign-in-line]) [role="presentation"][aria-live] { padding-bottom: 250px !important; }
   [data-cp-hide] { display: none !important; }
   [data-cp-meta] { display: flex !important; align-items: center; gap: 4px; color: var(--cp-muted); font-size: 12px; line-height: 1.5; margin: 0 0 5px; }
   [data-cp-mine] [data-cp-meta] { justify-content: flex-end; }

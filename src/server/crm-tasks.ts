@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { once } from "./once";
 import { checkCapacity } from "./plans";
 import { message } from "../i18n/messages";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
@@ -140,14 +141,14 @@ function taskPayload(task: TaskRow, actorId: string, subtasks?: SubtaskCounts) {
   };
 }
 
-export function createTask(db: Database, userId: string, workspace: string, data: TaskInput) {
+export function createTask(db: Database, userId: string, workspace: string, data: TaskInput, key?: unknown) {
   const parsed = taskInput.safeParse(data);
   if (!parsed.success) throw invalidTask();
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
     // A wall-clock due time is in the ministry's own zone; a time that does not exist there is refused.
     const input = taskInputIn(await ministryTimeZone(tx, tenantId)).safeParse(data);
     if (!input.success) throw invalidTask();
-    return createTaskInTenant(tx, userId, tenantId, input.data, access);
+    return once(tx, { tenantId, userId, kind: "crm.task", key, input: parsed.data }, () => createTaskInTenant(tx, userId, tenantId, input.data, access));
   });
 }
 
@@ -595,18 +596,18 @@ export function listRelatedTasks(db: Database, userId: string, workspace: string
 
 // ---------------------------------------------------------------------------
 // Notes.
-export function createNote(db: Database, userId: string, workspace: string, data: NoteInput) {
+export function createNote(db: Database, userId: string, workspace: string, data: NoteInput, key?: unknown) {
   const parsed = noteInput.safeParse(data);
   if (!parsed.success) throw new AccessError(400, message("Errors.checkTheNote"));
   const input = parsed.data;
-  return withTenant(db, userId, uuidInput.parse(workspace), "notes:write", async (tx, tenantId) => {
+  return withTenant(db, userId, uuidInput.parse(workspace), "notes:write", (tx, tenantId) => once(tx, { tenantId, userId, kind: "crm.note", key, input }, async () => {
     const relations = { contactId: input.target === "person" ? input.targetId : null, companyId: input.target === "company" ? input.targetId : null, opportunityId: input.target === "deal" ? input.targetId : null };
     await readTaskRelations(tx, tenantId, relations);
     const [note] = await tx.insert(crmNotes).values({ tenantId, body: input.body, ...relations, createdBy: userId }).returning().catch(guarded);
     await audit(tx, tenantId, userId, "note.create", note.id, relationMetadata(relations));
     await emitCrmEvent(tx, tenantId, "crm.note.created", `crm:note:${note.id}:created`, notePayload(note, userId));
     return { id: note.id, version: note.version };
-  });
+  }));
 }
 type NoteRow = typeof crmNotes.$inferSelect;
 /** Note bodies never leave the database in events: length only. */

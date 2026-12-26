@@ -167,7 +167,17 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await row.click();
   await page.setViewportSize({ width: 390, height: 844 });
   await look(page, "staff-report");
-  await page.getByRole("button", { name: "Back to the list" }).click();
+  // On a phone the header's Back closes the report, and asks first while the answer has words.
+  await expect(page.getByRole("button", { name: "Back to the list" })).toBeHidden();
+  const words = open.getByRole("textbox", { name: "Answer them" }), back = page.getByRole("button", { name: "Back", exact: true });
+  await words.fill("Half an answer");
+  await back.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Stay" }).click();
+  await expect(words).toHaveValue("Half an answer");
+  await back.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+  await expect(open).toBeHidden();
+  await expect(page).toHaveURL(/\/platform\/help$/);
   await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Fixed", exact: true }).click();
   await look(page, "staff-empty");
 
