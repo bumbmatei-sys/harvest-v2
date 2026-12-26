@@ -9,7 +9,7 @@ import { changeCampaignTeam } from "../../src/server/campaign-team";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
-// Photos from a trip's team (0413): only the team adds them, each person sees and removes their own, staff choose, and nothing is public before that.
+// Photos from a trip's team (0393): only the team adds them, each person sees and removes their own, staff choose, and nothing is public before that.
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => f.db }));
 let f: Awaited<ReturnType<typeof testDatabase>>;

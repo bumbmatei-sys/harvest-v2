@@ -17,7 +17,7 @@ ALTER TABLE "blog_team_photos" ADD CONSTRAINT "blog_team_photos_file_fk" FOREIGN
 CREATE INDEX "blog_team_photos_trip_idx" ON "blog_team_photos" USING btree ("tenant_id","campaign_id","created_at");--> statement-breakpoint
 CREATE INDEX "blog_team_photos_user_idx" ON "blog_team_photos" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "blog_team_photos_file_idx" ON "blog_team_photos" USING btree ("tenant_id","file_id");--> statement-breakpoint
--- Photos from the trip's team (0413). A person on a trip's team, member of the ministry or not, adds photos and sees and removes only their own, through the
+-- Photos from the trip's team (0393). A person on a trip's team, member of the ministry or not, adds photos and sees and removes only their own, through the
 -- functions below; staff who keep the website read them to choose. Nothing here is readable without signing in. Access ends with the team or the project.
 ALTER TABLE public.blog_team_photos ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.blog_team_photos FORCE ROW LEVEL SECURITY;--> statement-breakpoint

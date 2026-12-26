@@ -5363,7 +5363,7 @@ export const blogAlbumPhotos = pgTable("blog_album_photos", {
   check("blog_album_photos_position", sql`${t.position} between 0 and 49`),
 ]);
 
-/** Photos from a trip's team (0413), kept apart from the ministry's files until staff choose one. Never read without signing in. */
+/** Photos from a trip's team (0393), kept apart from the ministry's files until staff choose one. Never read without signing in. */
 export const blogTeamPhotos = pgTable("blog_team_photos", {
   tenantId: uuid("tenant_id").notNull(),
   id: uuid("id").notNull().defaultRandom(),

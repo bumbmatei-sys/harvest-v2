@@ -16,7 +16,7 @@ import { checkCapacity } from "./plans";
 import type { StorageAdapter } from "./storage/adapter";
 import { withTenant, withUser } from "./tenancy";
 
-// Photos from the trip team (0413). The team's side goes through functions that check, each time, that the person is on that trip's team; staff read through
+// Photos from the trip team (0393). The team's side goes through functions that check, each time, that the person is on that trip's team; staff read through
 // the website's own rules. Nothing here is readable without signing in.
 const uuid = z.uuid();
 const unavailable = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
