@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { barFill, netFunds, overBy, percentSpent, planInput, raisedAfterGift, remainingAfterExpense, shownCategories, visibleTransactions, voidedTransactions, wholeMoney, type MoneyTransaction } from "../../src/lib/money-screen";
+import { barFill, figuresByCurrency, netFunds, overBy, percentSpent, planInput, raisedAfterGift, remainingAfterExpense, shownCategories, visibleTransactions, voidedTransactions, wholeMoney, type MoneyTransaction } from "../../src/lib/money-screen";
 
 const row = (id: string, kind: MoneyTransaction["kind"], amountCents: string, date: string, voidedAt: string | null = null): MoneyTransaction =>
-  ({ id, kind, amountCents, date, name: id, detail: "", reference: null, payee: null, version: kind === "expense" ? 1 : null, voidedAt });
+  ({ id, kind, currency: "USD", amountCents, date, name: id, detail: "", reference: null, payee: null, version: kind === "expense" ? 1 : null, voidedAt });
+
+describe("figures by currency", () => {
+  const own = { currency: "USD", raisedCents: "0", spentCents: "0", plannedCents: "0", remainingCents: "0" };
+  const euros = { currency: "EUR", raisedCents: "37500", spentCents: "16500" };
+  it("shows the other currency where the project's own has nothing, and every currency on its own where several have", () => {
+    expect(figuresByCurrency(own, [euros])).toEqual([{ currency: "EUR", raisedCents: "37500", spentCents: "16500", plannedCents: "0", remainingCents: "-16500" }]);
+    expect(figuresByCurrency({ ...own, raisedCents: "100" }, [euros]).map((of) => [of.currency, of.raisedCents])).toEqual([["USD", "100"], ["EUR", "37500"]]);
+    // A plan is money of the project's own currency too.
+    expect(figuresByCurrency({ ...own, plannedCents: "5000" }, [euros]).map((of) => of.currency)).toEqual(["USD", "EUR"]);
+    expect(figuresByCurrency(own, [])).toEqual([own]);
+  });
+});
 
 describe("money screen arithmetic", () => {
   it("matches the mockup's figures", () => {

@@ -117,6 +117,13 @@ export async function bioGivingMethods(db: Database, handle: string, env: Record
   return publicGivingMethods(row?.result);
 }
 
+/** Every switched-on way of a published page, with or without a Give block: the give page's list, and whether the public pages offer Give. */
+export async function ministryGivingMethods(db: Database, handle: string, env: Record<string, string | undefined> = process.env): Promise<GivingPublicMethod[]> {
+  if (!waysToGiveEnabled(env)) return [];
+  const { rows: [row] } = await db.execute<{ result: unknown }>(sql`select public.ministry_public_giving(${handle}) as result`);
+  return publicGivingMethods(row?.result);
+}
+
 // ---- Staff takedown (owner side) --------------------------------------------------------------------------------------------------------------------------
 export type GivingStanding = { hidden: boolean; reason: string | null; changedAt: string | null };
 /** Whether Harvest staff hid this ministry's public giving details (owners and admins see it on their screen). */

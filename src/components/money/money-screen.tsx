@@ -3,7 +3,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { formatCents } from "@/lib/fundraising";
 import { printableDay } from "@/lib/calendar-day";
 import { Download, Ellipsis, Plus } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
@@ -14,7 +13,7 @@ import type { BudgetCategory, CampaignBudgetView } from "@/lib/campaign-budget";
 import { dayDate } from "@/lib/ministry-ledger";
 import { wholeMoney } from "@/lib/money-screen";
 import {
-  barFill, isIncome, moneyFilters, netFunds, overBy, percentSpent, shownCategories, visibleTransactions, voidedTransactions,
+  barFill, figuresByCurrency, isIncome, moneyFilters, netFunds, overBy, percentSpent, shownCategories, visibleTransactions, voidedTransactions,
   type MoneyFilter, type MoneyTransaction,
 } from "@/lib/money-screen";
 import { moneyStyles } from "./money-styles";
@@ -67,7 +66,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
   useCreateIntent("expense", () => setSheet(data.view.manage && data.transactions !== null && data.view.currency !== null ? { kind: "expense" } : { kind: "record" }), canExport);
   const { view, transactions } = data, currency = view.currency, manage = view.manage && transactions !== null;
   const project = projects.find((entry) => entry.id === projectId) ?? projects[0];
-  const money = (cents: string) => wholeMoney(cents, currency, locale);
+  const money = (cents: string, of: string | null = currency) => wholeMoney(cents, of, locale);
   const budgetTab = tab === "budget";
 
   const api = `/api/workspaces/${tenantId}/campaigns`;
@@ -86,12 +85,16 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
   const done = (text: string, removed = false) => { if (removed) opener.current = null; setSheet(null); setMessage(text); void load(projectId); window.scrollTo(0, 0); };
 
   const raised = view.raisedCents, spent = view.totals.spentCents, planned = view.totals.plannedCents, remaining = view.totals.remainingCents;
-  const percent = percentSpent(spent, planned);
+  const figures = figuresByCurrency({ currency, raisedCents: raised, spentCents: spent, plannedCents: planned, remainingCents: remaining }, view.otherCurrencies ?? []);
+  const percent = percentSpent(figures[0]!.spentCents, figures[0]!.plannedCents);
   const rows = useMemo(() => visibleTransactions(transactions ?? [], filter), [transactions, filter]);
   const voided = useMemo(() => voidedTransactions(transactions ?? []), [transactions]);
-  const stats: [string, string, string][] = [
-    [t("fundsRaised"), raised === null ? t("symbols.empty") : money(raised), "text-[var(--money-green)]"], [t("expenses"), money(spent), ""],
-    [t("plannedBudget"), money(planned), ""], [t("budgetRemaining"), money(remaining), BigInt(remaining) < 0n ? "text-[var(--money-red)]" : ""],
+  // Each currency on its own line at the same size, on every card.
+  const stats: [string, { currency: string | null; text: string; tone: string }[]][] = [
+    [t("fundsRaised"), figures.map((of) => ({ currency: of.currency, text: of.raisedCents === null ? t("symbols.empty") : money(of.raisedCents, of.currency), tone: "text-[var(--money-green)]" }))],
+    [t("expenses"), figures.map((of) => ({ currency: of.currency, text: money(of.spentCents, of.currency), tone: "" }))],
+    [t("plannedBudget"), figures.map((of) => ({ currency: of.currency, text: money(of.plannedCents, of.currency), tone: "" }))],
+    [t("budgetRemaining"), figures.map((of) => ({ currency: of.currency, text: money(of.remainingCents, of.currency), tone: BigInt(of.remainingCents) < 0n ? "text-[var(--money-red)]" : "" }))],
   ];
   const categories = shownCategories(view.categories);
   const lineOf = new Map(view.lines.map((line) => [line.category, line]));
@@ -140,7 +143,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     <style>{moneyStyles}</style>
     <header className="flex flex-wrap items-center gap-2.5 pb-3 max-lg:hidden">
       <h1 className="min-w-0 flex-1 basis-80 text-page-title font-semibold tracking-tight break-words">{budgetTab ? t("title.budget") : project?.name ?? t("title.finance")}</h1>
-      <button type="button" className={link} onClick={() => setSheet({ kind: "info" })}>{currency ? currency + t("symbols.dot") : ""}{t("howTotalsWork")}</button>
+      <button type="button" className={link} onClick={() => setSheet({ kind: "info" })}>{currency ? figures.map((of) => of.currency).join(t("symbols.dot")) + t("symbols.dot") : ""}{t("howTotalsWork")}</button>
       {recordable && <div className="flex gap-2" data-money-footer="">
         <Button type="button" onClick={() => setSheet({ kind: "gift" })}><Plus aria-hidden="true" className="size-4" />{t("recordGift")}</Button>
         <Button type="button" variant="outline" onClick={() => setSheet({ kind: "expense" })}><Plus aria-hidden="true" className="size-4" />{t("recordExpense")}</Button>
@@ -172,19 +175,17 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
 
         <section className={card} aria-busy={state === "loading"} data-money-summary="">
           <div className="grid grid-cols-2">
-            {stats.map(([label, value, tone], index) => <div key={label} className={cn("min-w-0 px-3.5 py-[13px]", index % 2 === 0 && "border-r border-[var(--money-soft)]", index < 2 && "border-b border-[var(--money-soft)]")}>
+            {stats.map(([label, values], index) => <div key={label} className={cn("min-w-0 px-3.5 py-[13px]", index % 2 === 0 && "border-r border-[var(--money-soft)]", index < 2 && "border-b border-[var(--money-soft)]")}>
               <small className="block text-xs text-[var(--money-muted)]">{label}</small>
-              <b data-money-stat={index} className={cn("text-[clamp(17px,5vw,23px)] font-bold tracking-[-0.04em] [overflow-wrap:anywhere]", tone)}>{value}</b>
+              <b data-money-stat={index} className="block text-[clamp(17px,5vw,23px)] font-bold tracking-[-0.04em] [overflow-wrap:anywhere]">
+                {values.map((value) => <span key={value.currency} className={cn("block", value.tone)}>{value.text}</span>)}
+              </b>
             </div>)}
           </div>
           <div className="border-t border-[var(--money-soft)] p-[15px]">
-            {view.otherCurrencies?.map((other) => <p key={other.currency} className="mb-2 text-xs text-[var(--money-muted)]" data-money-other={other.currency}>
-              {[other.raisedCents !== "0" ? t("raisedIn", { currency: other.currency, amount: formatCents(other.raisedCents, other.currency, locale) }) : "",
-                other.spentCents !== "0" ? t("spentIn", { currency: other.currency, amount: formatCents(other.spentCents, other.currency, locale) }) : ""].filter(Boolean).join(t("symbols.dot"))}
-            </p>)}
             {raised !== null && <div className="flex items-center gap-2.5"><h2 className="flex-1 text-[15px] font-semibold">{t("netFunds")}</h2>
-              <b className={BigInt(netFunds(raised, spent)) < 0n ? "text-[var(--money-red)]" : "text-[var(--money-green)]"}>{money(netFunds(raised, spent))}</b></div>}
-            <Bar spent={spent} planned={planned} />
+              <b className="text-end">{figures.map((of) => { const net = netFunds(of.raisedCents ?? "0", of.spentCents); return <span key={of.currency} className={cn("block", BigInt(net) < 0n ? "text-[var(--money-red)]" : "text-[var(--money-green)]")}>{money(net, of.currency)}</span>; })}</b></div>}
+            <Bar spent={figures[0]!.spentCents} planned={figures[0]!.plannedCents} />
             <small className="block text-xs text-[var(--money-muted)]">{percent === null ? t("noPlan") : t("percentSpent", { percent: format.number(percent, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) })}</small>
           </div>
         </section>
@@ -214,7 +215,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
                 <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-[13px] text-[19px]", gain ? "bg-[var(--money-green-bg)]" : "bg-[var(--money-red-bg)]", tone)}>{gain ? t("symbols.plus") : t("symbols.minus")}</span>
                 <span className="min-w-0 flex-1"><strong className="block truncate font-bold"><span className="sr-only">{t(`kinds.${row.kind}`)}{t("symbols.dot")}</span>{row.name || (row.kind === "expense" ? t(`categories.${row.detail}`) : t("anonymous"))}</strong>
                   <small className="block text-xs text-[var(--money-muted)]">{row.kind === "expense" ? t(`categories.${row.detail}`) : row.detail || t("symbols.empty")}{t("symbols.dot")}{format.dateTime(printableDay(dayDate(row.date)), { timeZone: "UTC", month: "2-digit", day: "2-digit" })}</small></span>
-                <b className={cn("font-bold", tone)}>{gain ? t("symbols.moneyIn") : ""}{money(row.amountCents)}</b>
+                <b className={cn("font-bold", tone)}>{gain ? t("symbols.moneyIn") : ""}{money(row.amountCents, row.currency)}</b>
               </button>; }) : <div className="p-[15px]">{t("noTransactions")}</div>}
           </div>
         </> : <p className="my-3 text-xs text-[var(--money-muted)]">{t("restricted")}</p>}
@@ -229,10 +230,10 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
       {sheet.kind === "gift" && <MoneyForm mode="gift" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} onSubmit={(value) => track(recordGift(value))} />}
       {sheet.kind === "expense" && <MoneyForm mode="expense" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} expense={sheet.edit}
         onSubmit={(value) => track(recordExpense(value, sheet.edit))} />}
-      {sheet.kind === "detail" && <TransactionDetail row={sheet.row} projectName={project?.name ?? ""} currency={currency} other={budgetTab ? t("detail.openFinance") : t("detail.openBudget")}
+      {sheet.kind === "detail" && <TransactionDetail row={sheet.row} projectName={project?.name ?? ""} editable={sheet.row.currency === currency} other={budgetTab ? t("detail.openFinance") : t("detail.openBudget")}
         onEdit={() => setSheet({ kind: "expense", edit: sheet.row })} onVoid={() => setSheet({ kind: "void", row: sheet.row })} onOther={otherView} />}
       {sheet.kind === "void" && <div>
-        <p>{t("void.body", { amount: money(sheet.row.amountCents.replace("-", "")) })}</p>
+        <p>{t("void.body", { amount: money(sheet.row.amountCents.replace("-", ""), sheet.row.currency) })}</p>
         <VoidActions onConfirm={() => track(voidExpense(sheet.row))} onCancel={() => setSheet({ kind: "detail", row: sheet.row })} />
       </div>}
       {sheet.kind === "plan" && <PlanForm currency={currency} planned={new Map(view.lines.map((line) => [line.category, line]))} onSubmit={(values) => track(savePlan(values))} />}
@@ -242,7 +243,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
         <p className="mt-3">{t("info.note")}</p>
         {manage && <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "voided" })}>{t("info.voidedButton")}</Button>}
       </div>}
-      {sheet.kind === "voided" && (voided.length ? voided.map((row) => <Line key={row.id} label={row.name || t(`categories.${row.detail}`)} value={money(row.amountCents)} />) : <p>{t("info.none")}</p>)}
+      {sheet.kind === "voided" && (voided.length ? voided.map((row) => <Line key={row.id} label={row.name || t(`categories.${row.detail}`)} value={money(row.amountCents, row.currency)} />) : <p>{t("info.none")}</p>)}
       {sheet.kind === "record" && !recordable && <div className="space-y-2">
         <p>{t("noProjects")}</p>
         {canCreate && <Button asChild className={cn(sheetButton, "bg-[var(--money-blue)] text-[var(--money-on-blue)] hover:bg-[var(--money-blue)]/90")}><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>}
