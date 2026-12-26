@@ -80,6 +80,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const draft = history.present;
   const fromSend = useRef(false), [addView, setAddView] = useState<AddView>("tiles");
   const [selected, setSelected] = useState<string | null>(null), [panel, setPanel] = useState<Panel>(null), [device, setDevice] = useState<"computer" | "phone">("computer");
+  const wide = useMediaQuery("(min-width: 1280px)"), [rowBack, setRowBack] = useState<{ back: () => void } | null>(null);
   const [save, setSave] = useState<Save>("saved"), [announcement, setAnnouncement] = useState(""), [kitVersion, setKitVersion] = useState(brandKit.version), [kitSaving, setKitSaving] = useState(false);
   const [pendingTemplate, setPendingTemplate] = useState<TemplateId | "blank" | null>(null);
   const version = useRef(campaign.version);
@@ -268,8 +269,11 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     <EditorRow id="mail" icon={Mail} tone="blue" title={noSubject ? r("noSubject") : draft.subject} sub={draft.preheader.trim() || r("noPreview")} onClick={locked ? undefined : () => setPanel("mail")} />
     {!phone && <EditorRow id="when" icon={Clock} tone="violet" title={r("when")} sub={chosenTime ? formatScheduled(chosenTime.at, timeZone, locale) : r("chooseBefore")} onClick={locked ? undefined : () => setPanel("when")} />}
   </div>;
-  const canvas = <EmailCanvas tenantId={tenantId} doc={draft.doc} firstName={t("preview.firstName")} ministryName={ministryName} selected={selected} onSelect={setSelected} onPatch={patchPart} onRemove={removePart}
-    onMove={movePart} onCopy={copyPart} onAdd={() => { if (phone) setPanel("add"); else document.querySelector<HTMLElement>("[data-add-tiles] button")?.focus(); }} onReorder={(from, to) => changeBlocks((list) => moveBlock(list, from, to))} onOpenPart={(id) => setPanel({ part: id })} onPicture={(id) => setPanel(id === COVER ? { picture: COVER } : { part: id })} disabled={locked} grip={!phone} toolsHidden={panel !== null} />;
+  const part = panel && typeof panel === "object" && "part" in panel ? draft.doc.blocks.find((block) => block.id === panel.part) : undefined;
+  // A part's options: in the left panel beside the email where there is room for both, a drawer otherwise.
+  const beside = !phone && wide && Boolean(part) && !locked;
+  const canvas = <EmailCanvas tenantId={tenantId} doc={draft.doc} firstName={t("preview.firstName")} ministryName={ministryName} selected={selected} onSelect={(id) => { setSelected(id); if (beside && id && id !== COVER && id !== part?.id) setPanel({ part: id }); }} onPatch={patchPart} onRemove={removePart}
+    onMove={movePart} onCopy={copyPart} onAdd={() => { if (phone) setPanel("add"); else document.querySelector<HTMLElement>("[data-add-tiles] button")?.focus(); }} onReorder={(from, to) => changeBlocks((list) => moveBlock(list, from, to))} onOpenPart={(id) => setPanel({ part: id })} onPicture={(id) => setPanel(id === COVER ? { picture: COVER } : { part: id })} disabled={locked} grip={!phone} toolsHidden={panel !== null && !beside} />;
   const menu = <DropdownMenu>
     <DropdownMenuTrigger asChild><PhoneRoundButton label={r("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56">
@@ -280,22 +284,37 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
       <DropdownMenuItem className="min-h-11" onSelect={() => setPanel("reader")}><Eye aria-hidden="true" />{r("seeAs", { name: t("preview.firstName") })}</DropdownMenuItem>
     </DropdownMenuContent></DropdownMenu>;
 
-  const part = panel && typeof panel === "object" && "part" in panel ? draft.doc.blocks.find((block) => block.id === panel.part) : undefined;
+  const closing = useRef(closePanel);
+  useEffect(() => { closing.current = closePanel; });
+  useEffect(() => {
+    if (!beside) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !(event.target as HTMLElement).closest?.("[role=dialog],[data-radix-popper-content-wrapper]")) closing.current();
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [beside]);
+  const openRow = useCallback((back: (() => void) | null) => setRowBack(back ? { back } : null), []);
+  const doneButton = part && <button type="button" className="min-h-12 w-full shrink-0 rounded-full bg-[var(--hv-blue)] text-[15px] font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => { if (rowBack) rowBack.back(); else closePanel(); }} data-part-done="">{r("partDone")}</button>;
+  const options = part && <div className={cn("flex flex-col gap-3 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
+    <BlockSettings key={part.id} bare block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} onRowOpen={openRow} />
+    {doneButton}
+  </div>;
   const titles = { audience: r("audience"), mail: r("mail"), when: r("when"), add: r("addBlock"), send: r("send"), design: e("design"), rename: r("rename") } as const;
   const simple = typeof panel === "string" && panel !== "templates" && panel !== "reader" && panel !== "sender" ? panel : null;
 
   return <div data-newsletter-editor data-builder-screen={phone ? "" : undefined} className={cn("min-w-0", phone ? "flex flex-col gap-3 pb-28" : "flex flex-col gap-4")} data-editable={!locked}>
     {phone ? <BuilderHeader title={draft.name || d("name")} savedNote="" status={statusLine} backHref={back} menu={menu} />
-      : <header className="flex items-center gap-3">
+      : <header className="sticky top-0 z-30 -mx-1 flex items-center gap-3 bg-background px-1 py-2">
         <PhoneRoundButton asChild label={e("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
-        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="text-[13px] text-muted-foreground has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
+        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="truncate text-[13px] text-muted-foreground has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
         {!locked && <><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button></>}
-        <div role="group" aria-label={e("previewTitle")} className="flex gap-1">
-          {(["computer", "phone"] as const).map((id) => <Button key={id} type="button" size="icon" variant={device === id ? "secondary" : "ghost"} className="size-11 rounded-full" aria-pressed={device === id} aria-label={r(`device.${id}`)} onClick={() => setDevice(id)}>
+        <div role="group" aria-label={e("previewTitle")} data-density="comfortable" className="inline-grid shrink-0 grid-cols-2 gap-1 rounded-3xl bg-muted p-1">
+          {(["computer", "phone"] as const).map((id) => <Button key={id} type="button" size="icon" variant="ghost" className={cn("size-10 rounded-full", device === id ? "bg-card shadow-soft hover:bg-card" : "text-muted-foreground")} aria-pressed={device === id} aria-label={r(`device.${id}`)} onClick={() => setDevice(id)}>
             {id === "computer" ? <Monitor aria-hidden="true" /> : <Smartphone aria-hidden="true" />}</Button>)}</div>
         {menu}
-        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void sendTest()}><Send aria-hidden="true" />{e("sendTest")}</Button>
+        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void sendTest()}><Send aria-hidden="true" /><span className="max-xl:sr-only">{e("sendTest")}</span></Button>
         {!locked && <Button type="button" className="min-h-11 rounded-full px-6" onClick={() => setPanel("send")} data-next>{r("next")}</Button>}
       </header>}
     {notices}
@@ -307,10 +326,14 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <Button type="button" className={cn(builderMainButton, "flex-1")} onClick={() => setPanel("send")} data-next>{r("next")}</Button>
       </div>}</>
       : <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
-        <div data-editor-panel="" className="flex min-w-0 flex-col gap-3 max-xl:order-last xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto xl:pb-1">{rows}
+        <div data-editor-panel="" className="flex min-w-0 flex-col gap-3 max-xl:order-last xl:sticky xl:top-[4.5rem] xl:max-h-[calc(100dvh-5.5rem)] xl:overflow-y-auto xl:pb-1">
+          {beside && part ? <section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={types(part.type)} data-editor-drawer="part">
+            <div className="mb-3 grid grid-cols-[44px_1fr_44px] items-center gap-2"><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full bg-muted" aria-label={app("phoneBack")} onClick={() => { if (rowBack) rowBack.back(); else closePanel(); }}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
+              <h2 className="truncate text-center text-[17px] font-semibold">{rowBack ? r("rowTitle") : types(part.type)}</h2></div>
+            {options}</section> : <>{rows}
           {!locked && <><section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={r("addToEmail")}><h2 className="mb-3 text-[15px] font-semibold">{r("addToEmail")}</h2><AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} onAdd={addPart} /></section>
             <div className={card}><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} />
-              <EditorRow id="templates" icon={LayoutTemplate} tone="teal" title={e("templates")} onClick={() => setPanel("templates")} /></div></>}
+              <EditorRow id="templates" icon={LayoutTemplate} tone="teal" title={e("templates")} onClick={() => setPanel("templates")} /></div></>}</>}
         </div>
         <div className="min-w-0 rounded-[20px] bg-muted/50 px-4 pt-4 pb-6">
           <div className={cn("mx-auto w-full", device === "phone" ? "max-w-[375px]" : "max-w-[600px]")}>{canvas}</div>
@@ -337,12 +360,9 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         </div></PhoneSheetContent>}
     </PhoneSheet>
 
-    <PhoneSheet open={Boolean(part)} onOpenChange={(open) => { if (!open) closePanel(); }}>
-      {part && <PhoneSheetContent fit title={types(part.type)} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer="part">
-        <div className={cn("flex flex-col gap-3 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
-          <BlockSettings block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} />
-          <button type="button" className="min-h-12 w-full shrink-0 rounded-full bg-[var(--hv-blue)] text-[15px] font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={closePanel} data-part-done="">{r("partDone")}</button>
-        </div></PhoneSheetContent>}
+    <PhoneSheet open={Boolean(part) && !beside} onOpenChange={(open) => { if (!open) closePanel(); }}>
+      {part && <PhoneSheetContent fit title={rowBack ? r("rowTitle") : types(part.type)} closeLabel={app("phoneBack")} back={rowBack ? { label: r("allRows"), onBack: rowBack.back } : undefined} className="overflow-y-auto" data-editor-drawer="part">
+        {options}</PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(panel && typeof panel === "object" && "picture" in panel)} onOpenChange={(open) => { if (!open) setPanel(null); }}>

@@ -14,6 +14,7 @@ import { renderEmail } from "@/lib/email/render";
 import { templateDocument, type TemplateId } from "@/lib/email/templates";
 import { blogPath } from "@/lib/blog";
 import { cn } from "@/lib/utils";
+import { useAppDark } from "@/hooks/use-app-dark";
 
 /** The blocks as the drawing groups them. `key` is what the block is called here; most are a block's own type, a few are one of its layouts. */
 const groups = [
@@ -49,8 +50,12 @@ function sample(key: Key): { id: TemplateId; find: (block: EmailBlock) => boolea
   }
 }
 
+/** A small card shows the whole block: pictures are drawn lower, so the title under them is in view. */
+const previewCss = ".em-pic,.em-pic-tall,.em-big{height:150px!important}.em-play{height:70px!important}.em-verse-box,.em-verse-box-tall{height:210px!important}.em-verse-top,.em-verse-tall{height:130px!important}.em-h1,.em-title{font-size:30px!important;line-height:34px!important}.em-in{padding:16px 18px 18px!important}.em-bleed{margin:0!important}.em-bleed img{border-radius:22px!important}";
+
 /** One block drawn alone, as the renderer draws it, made small. */
 function BlockPreview({ kind }: { kind: Key }) {
+  const dark = useAppDark();
   const html = useMemo(() => {
     const { id, find } = sample(kind), doc = templateDocument(id);
     const found = doc.blocks.find(find)!;
@@ -61,8 +66,8 @@ function BlockPreview({ kind }: { kind: Key }) {
       : found.type === "hero" ? { ...found, buttonLabel: "", text: "", kicker: "" }
       : found.type === "giving" ? { ...found, buttonUrl: "https://example.org" } : found;
     const drawn = renderEmail({ ...doc, blocks: [block] }, { unsubscribe: "https://preview.example.test/unsubscribe", preview: true, ministryName: "" });
-    return `<!doctype html><meta charset="utf-8"><style>${drawn.css}body{margin:0;background:${drawn.canvas};padding:12px}</style><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate">${drawn.parts[1]}</table>`;
-  }, [kind]);
+    return `<!doctype html><meta charset="utf-8"><style>${drawn.css}body{margin:0;background:${drawn.canvas};padding:12px}${previewCss}${dark ? drawn.night : ""}</style><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate">${drawn.parts[1]}</table>`;
+  }, [kind, dark]);
   return <Thumbnail html={html} />;
 }
 
@@ -76,7 +81,7 @@ function Thumbnail({ html }: { html: string }) {
     return () => observer.disconnect();
   }, []);
   return <span ref={frame} aria-hidden="true" className="relative block h-[132px] w-full overflow-hidden rounded-[14px]">
-    <iframe title="" sandbox="" srcDoc={html} tabIndex={-1} loading="lazy" className="pointer-events-none absolute top-0 left-0 h-[600px] w-[390px] origin-top-left border-0" style={{ transform: `scale(${scale})` }} />
+    <iframe title="" sandbox="" srcDoc={html} tabIndex={-1} loading="lazy" className="pointer-events-none absolute top-0 left-0 h-[600px] w-[390px] max-w-none origin-top-left border-0" style={{ transform: `scale(${scale})` }} />
   </span>;
 }
 

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslations } from "next-intl";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { ArrowDown, ArrowUp, Bold, Copy, Ellipsis, GripVertical, ImagePlus, Italic, Link as LinkIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bold, ChevronDown, ChevronUp, Copy, Ellipsis, GripVertical, ImagePlus, Italic, Link as LinkIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -17,14 +17,15 @@ import { publicFilePath } from "@/lib/files";
 import { documentFileIds, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
 import { renderEmail } from "@/lib/email/render";
 import { emailColors } from "@/lib/email/email-theme-registry";
+import { useAppDark } from "@/hooks/use-app-dark";
 import { safeHref } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
 const InlineText = dynamic(() => import("@/components/newsletter/editor/inline-text"), { ssr: false });
 
 export const COVER = "cover";
-/** While editing: the typed words wear a frame that follows their shape, and the chosen card does not show a second edge. */
-const editingCss = "[data-email-canvas] [data-edit]:focus{outline:2px solid var(--hv-blue);outline-offset:3px}[data-email-canvas] [data-chosen] .em-card{box-shadow:none!important}";
+/** While editing: only the chosen part wears a frame (the cursor shows where words are typed), and its card shows no second edge. */
+const editingCss = "[data-email-canvas] [data-edit]:focus,[data-email-canvas] [data-edit]:focus-visible{outline:none;box-shadow:none}[data-email-canvas] [data-chosen] .em-card{box-shadow:none!important}";
 type TagNames = Record<"firstName" | "ministryName", string>;
 /** A name in brackets, as it reads while typing, back to its merge tag. */
 const coded = (value: string, names: TagNames) => (Object.keys(names) as (keyof TagNames)[]).reduce((text, key) => text.split(`[${names[key]}]`).join(`{{${key}}}`), value);
@@ -66,6 +67,27 @@ function Part({ id, gripLabel, hold, chosen, children, className, ...props }: Om
   return <li ref={ref} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} {...(hold ? { onTouchStart: listeners?.onTouchStart as React.TouchEventHandler<HTMLLIElement> } : {})} {...props}>{children(grip, below)}</li>;
 }
 
+/** The chosen part's outline. It follows what is drawn (a card ends before the space under it), 4px outside. */
+function Frame() {
+  const node = useRef<HTMLSpanElement>(null), [gap, setGap] = useState({ top: 0, bottom: 0 });
+  useLayoutEffect(() => {
+    const body = node.current?.parentElement;
+    if (!body) return;
+    const measure = () => {
+      const boxes = [...body.querySelectorAll(":scope > [data-drawn] > table > tbody > tr > td > *")].map((one) => one.getBoundingClientRect()).filter((box) => box.height > 0);
+      const outer = body.getBoundingClientRect();
+      const next = boxes.length ? { top: Math.round(Math.min(...boxes.map((box) => box.top)) - outer.top), bottom: Math.round(outer.bottom - Math.max(...boxes.map((box) => box.bottom))) } : { top: 0, bottom: 0 };
+      setGap((now) => now.top === next.top && now.bottom === next.bottom ? now : next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    body.addEventListener("load", measure, true);
+    return () => { observer.disconnect(); body.removeEventListener("load", measure, true); };
+  });
+  return <span ref={node} aria-hidden="true" data-frame="" className="pointer-events-none absolute -inset-x-1 z-10 rounded-[26px] border-[2.5px] border-[var(--hv-blue)]" style={{ top: gap.top - 4, bottom: gap.bottom - 4 }} />;
+}
+
 /** How much of the bottom of the screen the on-screen keyboard covers. */
 function useKeyboardHeight(active: boolean) {
   const [height, setHeight] = useState(0);
@@ -79,6 +101,9 @@ function useKeyboardHeight(active: boolean) {
   }, [active]);
   return height;
 }
+
+/** The email's own dark colours, as the sent message carries them, for the canvas while the app is in dark. */
+const nightRules = (night: string) => night.replace(/(^|\})(\.em-)/g, "$1[data-email-canvas] $2") + night.replace(/^[\s\S]*?(?=\.em-bg\{)/, "").replace(/\}[\s\S]*$/, "}").replace(".em-bg{", "[data-email-canvas].em-bg{");
 
 /** One block's HTML, as sent. It is not redrawn while the cursor is in it, so typing is never disturbed. */
 function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { html: string; block: EmailBlock; chosen: boolean; labels: (field: string) => string; names: TagNames; onPatch: Patch; onPicture: (id: string) => void }) {
@@ -126,6 +151,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   disabled?: boolean; /** A pop-up is open over the email. */ toolsHidden?: boolean; /** Computer only: the drag handle for the chosen block. */ grip?: boolean;
 }) {
   const docked = !grip, keyboard = useKeyboardHeight(docked);
+  const dark = useAppDark();
   const t = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), rich = useTranslations("NewsletterCampaigns.fields"), rt = useTranslations("RichText");
   const [editor, setEditor] = useState<Editor | null>(null), [linking, setLinking] = useState(false);
   // One bar at a time on a text block: the letters' tools while its words are being written, the block's otherwise.
@@ -154,15 +180,16 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
   const ids = doc.blocks.map((block) => block.id);
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onReorder(ids.indexOf(String(active.id)), ids.indexOf(String(over.id))); };
-  const hint = (words: string, mark: string) => <span className="block px-4 py-2 text-[15px]" style={{ color: emailColors.muted }} {...{ [mark]: "" }}>{words}</span>;
+  const hint = (words: string, mark: string) => <span className="em-muted block px-4 py-2 text-[15px]" style={{ color: emailColors.muted }} {...{ [mark]: "" }}>{words}</span>;
 
-  return <div data-email-canvas="" className="relative rounded-[20px] px-2 py-2 shadow-soft sm:px-4" style={{ fontFamily: read.font, background: read.canvas, color: emailColors.ink }} inert={disabled || undefined}>
+  return <div data-email-canvas="" className="em-bg relative rounded-[20px] px-2 py-2 shadow-soft sm:px-4" style={{ fontFamily: read.font, background: read.canvas, color: emailColors.ink }} inert={disabled || undefined}>
     <style>{read.css}</style>
     <style>{editingCss}</style>
+    {dark && <style>{nightRules(read.night)}</style>}
     {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><button type="button" onClick={() => onPicture(COVER)} data-canvas-picture="" className="block w-full overflow-hidden rounded-[22px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {/* eslint-disable-next-line @next/next/no-img-element -- the email's own cover, shown as the reader gets it */}
       <img src={doc.cover.fileId ? publicFilePath(tenantId, doc.cover.fileId) : doc.cover.imageUrl} alt={doc.cover.alt} className="block h-auto w-full" /></button></div>
-      : !disabled && <button type="button" onClick={() => onPicture(COVER)} data-add-cover="" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" style={{ color: emailColors.muted }}>
+      : !disabled && <button type="button" onClick={() => onPicture(COVER)} data-add-cover="" className="em-muted flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" style={{ color: emailColors.muted }}>
         <ImagePlus aria-hidden="true" className="size-4" />{t("addCover")}</button>}
     <DndContext id="email-parts" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}><SortableContext items={ids} strategy={verticalListSortingStrategy}>
     <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col">
@@ -172,10 +199,11 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative p-1.5", selected === block.id && "z-10")}>
           {(handle) => <>
-            <div className={cn("relative rounded-[24px]", selected === block.id && "ring-2 ring-[var(--hv-blue)]")}>
+            <div className="relative" data-part-body="">
+            {selected === block.id && <Frame />}
             {block.type === "text" && chosen
-              ? <div className="relative px-1.5 py-2 text-[17px] leading-[26px] sm:px-3.5"><InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
-                {!block.doc.content.some((node) => "content" in node && node.content?.length) && <span aria-hidden="true" className="pointer-events-none absolute inset-x-3.5 top-2" style={{ color: emailColors.muted }} data-text-hint="">{t("writeHere")}</span>}</div>
+              ? <div className="em-ink relative px-1.5 py-2 text-[17px] leading-[26px] sm:px-3.5"><InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
+                {!block.doc.content.some((node) => "content" in node && node.content?.length) && <span aria-hidden="true" className="em-muted pointer-events-none absolute inset-x-3.5 top-2" style={{ color: emailColors.muted }} data-text-hint="">{t("writeHere")}</span>}</div>
               : html ? <Drawn html={html} block={block} chosen={chosen} labels={labels} names={names} onPatch={onPatch} onPicture={onPicture} />
                 : hint(block.type === "text" ? t("writeHere") : label, block.type === "text" ? "data-text-hint" : "data-empty-part")}
             {/* A new newsletter's greeting with nothing under it yet: the hint shows where to write. */}
@@ -185,11 +213,11 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
               {/* Under the block; for a tall one it stays in reach above the screen's own buttons. */}
               <div role="toolbar" aria-label={t("toolbar", { label })} data-canvas-toolbar="" style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(88px + env(safe-area-inset-bottom))" } : { bottom: 16 }}
                 className="sticky z-20 mx-auto mt-1 flex w-fit flex-col items-center gap-1">
-                {block.type === "text" && (writing || linking) ? <div className="flex items-center rounded-full bg-popover p-1 text-popover-foreground shadow-lg"><TextTools editor={editor} onLinking={setLinking} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />
+                {block.type === "text" && (writing || linking) ? <div className="flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg"><TextTools editor={editor} onLinking={setLinking} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />
                   <Tool label={t("blockTools")} onClick={() => editor?.commands.blur()}><Ellipsis aria-hidden="true" /></Tool></div>
-                : <div className="flex items-center rounded-full bg-popover p-1 text-popover-foreground shadow-lg">
-                  <Tool label={rich("moveUp", { label })} disabled={index === 0} onClick={() => onMove(block.id, -1)}><ArrowUp aria-hidden="true" /></Tool>
-                  <Tool label={rich("moveDown", { label })} disabled={index === doc.blocks.length - 1} onClick={() => onMove(block.id, 1)}><ArrowDown aria-hidden="true" /></Tool>
+                : <div className="flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg">
+                  <Tool label={rich("moveUp", { label })} disabled={index === 0} onClick={() => onMove(block.id, -1)}><ChevronUp aria-hidden="true" /></Tool>
+                  <Tool label={rich("moveDown", { label })} disabled={index === doc.blocks.length - 1} onClick={() => onMove(block.id, 1)}><ChevronDown aria-hidden="true" /></Tool>
                   {grip && handle}
                   <Tool label={rich("copyPart", { label })} onClick={() => onCopy(block.id)}><Copy aria-hidden="true" /></Tool>
                   <Tool label={t("remove", { label })} onClick={() => onRemove(block.id)}><Trash2 aria-hidden="true" className="text-destructive" /></Tool>

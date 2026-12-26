@@ -10416,6 +10416,14 @@
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
+      "chooseWhere": "Choose",
+      "ourPage": "Our page",
+      "giving": "Giving",
+      "anEvent": "An event",
+      "webAddress": "Web address",
+      "buttonDefault": "Learn more",
+      "needsLink": "Add where the button goes. Without it the email is sent with no button.",
+      "fromEventsSub": "Date, time and place fill in by themselves",
       "changeNamed": "Change: {name}",
       "noEvents": "No coming events.",
       "fromEvents": "Add from my events",
@@ -10885,6 +10893,8 @@
       "search": "Search newsletters"
     },
     "one": {
+      "rowTitle": "Row",
+      "allRows": "All rows",
       "title": "Newsletter",
       "noAudience": "Choose who gets it",
       "people": "{count, plural, one {# person} other {# people}}",
