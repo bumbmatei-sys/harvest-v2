@@ -1,5 +1,7 @@
 # What is left: handover for the next developer (Codex or Claude)
 
+> **Start here (26 December 2026):** the founder's own list from trying the test site, [test-site-feedback.md](test-site-feedback.md), comes before everything else on this page.
+
 Written 26 December 2026, updated after each merge. Check GitHub first: a merged PR wins over a line here.
 The founder reads on a phone: short, plain answers, only merges, screenshots, blockers and decisions.
 
