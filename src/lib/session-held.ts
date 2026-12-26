@@ -70,18 +70,22 @@ export async function signInAgain(): Promise<boolean> {
 
 /**
  * What to do with a request answered 401. "again": send it once more. "stay": hand the answer back and keep the page. "leave": nothing here is anyone's to
- * lose (a visitor) or the session works and the route wants a fresher sign-in, so go to sign-in as before.
+ * lose (a visitor), or the person is signed in and the route still refuses a pressed request: it wants a fresher sign-in. `again` says it was sent again.
  */
-export async function afterRefusal(write: boolean, quiet: boolean): Promise<"again" | "stay" | "leave"> {
+export async function afterRefusal(write: boolean, quiet: boolean, again: boolean): Promise<"again" | "stay" | "leave"> {
   await asking;
   // Already said so: a save that keeps retrying asks nobody anything.
   if (needed && quiet) return "stay";
   const now = await whoIsSignedIn();
-  if (person === null) {
-    // A visitor has nothing to lose. A session that just ended, on a page nobody could name, is kept: nothing is sent for whoever signs in next.
-    if (now.kind !== "unknown" && !write) return "leave";
-    if (now.kind === "in") return "leave";
-  } else if (now.kind === "in" && isSamePerson(now.id)) return "leave";
+  // The same person is signed in: the refusal may be older than their sign-in, so it is sent once more before anything else is concluded.
+  if (now.kind === "in" && (person === null || isSamePerson(now.id))) {
+    if (!again) return "again";
+    // A save that runs by itself never takes the page away.
+    if (quiet) { setNeeded(true); return "stay"; }
+    return "leave";
+  }
+  // A visitor has nothing to lose. A session that just ended, on a page nobody could name, is kept: nothing is sent for whoever signs in next.
+  if (person === null && now.kind !== "unknown" && !write) return "leave";
   if (!write) return "stay";
   setNeeded(true);
   if (quiet) return "stay";
