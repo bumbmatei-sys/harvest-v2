@@ -15,6 +15,7 @@ import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 // U01-01: functions that run with the owner's rights, called straight as the app role by someone who is not of the ministry (or not the person), each beside
 // the rightful caller so a refusal cannot pass because nothing was there. Synthetic rows.
@@ -42,6 +43,7 @@ beforeAll(async () => {
   vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
   vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values([staff, owner, member, other, stranger, listed].map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staff]);
   church = await ministry(owner);

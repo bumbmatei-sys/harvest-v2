@@ -1,15 +1,12 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
-import { getDb } from "../../db/client";
 import { message } from "../../i18n/messages";
-import { getAuth } from "../auth-instance";
 import { errorResponse, verifyOrigin } from "../http";
 import { ministerDirectoryEnabled } from "../minister-profile";
 import { AccessError } from "../permissions";
 import { withUser } from "../tenancy";
-import { assertFreshSignIn, staffRole } from "./staff";
-import { roleAllows } from "../../lib/staff-roles";
+import { requireStaff } from "./require-staff";
 
 // Reports of minister profiles and takedown: active platform staff admins only, re-checked by the database, audited.
 const notFound = () => new AccessError(404, message("Errors.workspaceUnavailable"));
@@ -60,17 +57,13 @@ export async function staffDecideMinister(db: Database, user: string, rawId: str
 }
 
 const headers = { "Cache-Control": "private, no-store" };
-/** Off with the directory, origin on writes, a session, a sign-in within 15 minutes and the staff admin role; anyone else gets a neutral 404. */
-export async function ministerStaffResponse(request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>, now = () => new Date()) {
+/** Off with the directory, origin on writes, a session, a passed second check and the staff admin role; anyone else gets a neutral 404. */
+export async function ministerStaffResponse(request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>) {
   try {
     if (!ministerDirectoryEnabled()) throw notFound();
     if (write) verifyOrigin(request);
-    const session = await getAuth().api.getSession({ headers: request.headers });
-    if (!session) throw new AccessError(401, message("Errors.signInToContinue"));
-    const db = getDb();
-    if (!roleAllows(await staffRole(db, session.user.id), "publish")) throw notFound();
-    assertFreshSignIn(session.session.createdAt, now());
-    return Response.json(await run(db, session.user.id), { headers });
+    const gate = await requireStaff(request, "publish", { originChecked: true });
+    return Response.json(await gate.run(() => run(gate.db, gate.user)), { headers });
   } catch (error) {
     const response = errorResponse(error);
     Object.entries(headers).forEach(([k, v]) => response.headers.set(k, v));

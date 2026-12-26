@@ -120,6 +120,9 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   const staff = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await staff.connect();
   await staff.query("insert into platform_staff(user_id, role, granted_by) values ($1, 'admin', 'test')", [sender]);
+  // Their session counts as having passed the second check; setting it up is harvest-team.spec.ts.
+  await staff.query("select set_config('app.platform_staff', 'on', false)");
+  await staff.query("insert into platform_second_checks(session_id, user_id, method) select id, user_id, 'setup' from sessions where user_id = $1", [sender]);
   await staff.end();
   // More reports, so the list is as in the drawing: an idea, someone who is stuck, something small.
   const more = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
@@ -164,7 +167,17 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await row.click();
   await page.setViewportSize({ width: 390, height: 844 });
   await look(page, "staff-report");
-  await page.getByRole("button", { name: "Back to the list" }).click();
+  // On a phone the header's Back closes the report, and asks first while the answer has words.
+  await expect(page.getByRole("button", { name: "Back to the list" })).toBeHidden();
+  const words = open.getByRole("textbox", { name: "Answer them" }), back = page.getByRole("button", { name: "Back", exact: true });
+  await words.fill("Half an answer");
+  await back.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Stay" }).click();
+  await expect(words).toHaveValue("Half an answer");
+  await back.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+  await expect(open).toBeHidden();
+  await expect(page).toHaveURL(/\/platform\/help$/);
   await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Fixed", exact: true }).click();
   await look(page, "staff-empty");
 
@@ -191,7 +204,7 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/platform/communities");
-  await expect(page.getByRole("navigation", { name: "Harvest staff pages" }).getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page", { timeout: 180_000 });
+  await expect(page.getByRole("navigation", { name: "Harvest team pages" }).getByRole("link", { name: "Reports", exact: true })).toHaveAttribute("aria-current", "page", { timeout: 180_000 });
   await look(page, "staff-other");
 });
 

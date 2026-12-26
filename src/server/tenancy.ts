@@ -6,6 +6,7 @@ import { workspaceMemberAccess, workspaceMembers } from "../db/schema";
 import { effectiveRoleFor, roleToken, type AccessGrants } from "../lib/access-areas";
 import { canAccessFeature, featureAccessFor } from "./feature-access";
 import { AccessError, requirePermission, type Permission } from "./permissions";
+import { staffSession } from "./platform/staff-session";
 
 // Explicit columns: withTenant also runs against databases mid-upgrade, before can_manage_admins exists.
 const member = { tenantId: workspaceMembers.tenantId, userId: workspaceMembers.userId, roleId: workspaceMembers.roleId };
@@ -14,6 +15,9 @@ export async function withUser<T>(db: Database, userId: string, run: (tx: Transa
   if (!userId) throw new AccessError(401, message("Errors.signInToContinue"));
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+    // Staff requests also name their session, which the staff functions check the second check against.
+    const session = staffSession.getStore();
+    if (session) await tx.execute(sql`select set_config('app.session_id', ${session}, true)`);
     return run(tx);
   });
 }

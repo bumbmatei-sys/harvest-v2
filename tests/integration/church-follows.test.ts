@@ -9,6 +9,7 @@ import { readMinistryProfile, saveMinistryProfile } from "../../src/server/minis
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 // R5-6 Churches: following goes through church_follow(), which checks the verified directory; each person sees and changes only their own follows.
 const owner = "follow-owner", ann = "follow-ann", bob = "follow-bob", staffAdmin = "follow-staff";
@@ -16,6 +17,7 @@ let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string;
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values([owner, ann, bob, staffAdmin].map(id => ({ id, name: id, email: `${id}@example.invalid` })));
   tenant = (await createWorkspace(f.db, owner, "Follow fixture", "church")).tenantId;
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'ops@harvest')", [staffAdmin]);

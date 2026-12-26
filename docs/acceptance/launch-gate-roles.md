@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 1024 |
+| Explicit API methods | 1033 |
 | Role matrix | 879 |
-| Not covered by ministry roles | 145 |
+| Not covered by ministry roles | 154 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -337,10 +337,17 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/help/reports/[reportId]` | GET, POST | — |
 | `/api/platform/inquiries/[inquiryId]/resolution` | PUT | — |
 | `/api/platform/inquiries/reports` | GET | — |
+| `/api/platform/join` | POST | — |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | — |
 | `/api/platform/ministers/reports` | GET | — |
 | `/api/platform/reading-plans` | GET | — |
 | `/api/platform/reading-plans/[planId]/decision` | POST | — |
+| `/api/platform/second-check` | GET, POST | — |
+| `/api/platform/team` | GET | — |
+| `/api/platform/team/invitations` | POST | — |
+| `/api/platform/team/invitations/[invitationId]` | DELETE | — |
+| `/api/platform/team/members/[userId]` | PATCH, DELETE | — |
+| `/api/platform/team/members/[userId]/reset` | POST | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
 | `/api/public/blog/[handle]/[slug]/heart` | PUT, DELETE | — |
 | `/api/public/churches` | GET | — |
@@ -903,6 +910,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/help/reports/[reportId]` | GET, POST | Harvest staff only, checked in the route and again in the database. [Integration cases](../../tests/integration/help.test.ts) |
 | `/api/platform/inquiries/[inquiryId]/resolution` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/inquiries/reports` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/join` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/appeals/[id]/decline` | POST | Platform staff and platform-scoped authorization |
@@ -919,6 +927,12 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/giving/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans/[planId]/decision` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/second-check` | GET, POST | Platform staff and platform-scoped authorization |
+| `/api/platform/team` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/team/invitations` | POST | Platform staff and platform-scoped authorization |
+| `/api/platform/team/invitations/[invitationId]` | DELETE | Platform staff and platform-scoped authorization |
+| `/api/platform/team/members/[userId]` | PATCH, DELETE | Platform staff and platform-scoped authorization |
+| `/api/platform/team/members/[userId]/reset` | POST | Platform staff and platform-scoped authorization |
 | `/api/public/blog/[handle]/[slug]/heart` | PUT, DELETE | Any signed-in reader's own heart on a published article; no ministry role applies. [Integration cases](../../tests/integration/blog-hearts.test.ts) |
 | `/api/public/churches` | GET | Public publication or intake contract |
 | `/api/public/churches/[tenantId]` | GET | Public publication or intake contract |

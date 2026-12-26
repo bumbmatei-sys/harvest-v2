@@ -24,7 +24,7 @@ export const scopeNamespaces = {
   "l": ["CatalogPublic","ComponentsCopyButton","CrmForms.field","CrmForms.public","FileViewer","FilesScreen","LinkInBio","MinisterProfile","NewsletterForms.hosted","PhotoViewer","PublicEvent","PublicGive","PublicMinistry","ShareLink","WaysToGive"],
   "legal": [],
   "newsletter": ["NewsletterForms.confirm","NewsletterForms.unsubscribe"],
-  "platform": ["ChurchStaff","CommunityTakedown.report","CommunityTakedown.staff","ComponentsDataTable","DirectoryReports","DiscoverScreens","Ministers","ReadingPlanStaff","ReadingPlans","StaffHelp","WaysToGive.report","WaysToGive.staff"],
+  "platform": ["ChurchStaff","CommunityTakedown.report","CommunityTakedown.staff","ComponentsDataTable","ComponentsStickySaveBar","DirectoryReports","DiscoverScreens","Ministers","ReadingPlanStaff","ReadingPlans","StaffCheck","StaffHelp","WaysToGive.report","WaysToGive.staff"],
   "products": ["Carousel","CatalogLanding","CatalogPhone","CatalogPublic","CommunityNotifications","CoursePage","DiscoverScreens","FileViewer","FreeApp","FreeShell","Invitations","Library","ProductPage","ShareLink"],
   "profile": [],
   "resources": [],
