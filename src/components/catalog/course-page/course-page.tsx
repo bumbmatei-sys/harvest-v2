@@ -114,7 +114,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
     <ScrollHeader title={landing.title} back={t("back")} share={t("share")} shareTitle={t("shareTitle")} link={link} fallback={backHref} />
     <div className="relative max-lg:-mx-4 max-lg:-mt-[calc(0.25rem+env(safe-area-inset-top))]">
       {pictures.length > 1 ? <HeroPictures images={pictures} seed={slug} className="h-72 lg:h-80 lg:rounded-3xl" /> : <Picture cover seed={slug} src={cover} className="h-72 lg:h-80 lg:rounded-3xl" />}
-      <div className="absolute inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 flex justify-between lg:hidden">
+      <div className="absolute inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 flex justify-between lg:hidden" data-cover-bar="">
         <CourseBackButton label={t("back")} fallback={backHref} />
         <CourseShareButton round link={link} title={t("shareTitle")} label={t("share")} />
       </div>

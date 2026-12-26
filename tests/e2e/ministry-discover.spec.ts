@@ -139,6 +139,8 @@ test("ministry Discover for every member, Your listings for owners, items under 
     const start = member.getByRole("button", { name: "Start for free" }).locator("visible=true");
     await expect(start).toHaveCount(1);
     await start.click({ trial: true });
+    // One way back: the ministry app's own bar on a phone.
+    await expect(member.locator("[data-cover-bar] [data-testid=phone-detail-back]").locator("visible=true")).toHaveCount(0);
     await expect(member.getByRole("link", { name: "Get it now" }).locator("visible=true")).toHaveCount(0);
     await audit(member, `member-course-start-${width}`);
   }
@@ -146,6 +148,10 @@ test("ministry Discover for every member, Your listings for owners, items under 
   await member.goto(`${root}/discover/products/${productSlug}`);
   await expect(member.getByRole("heading", { name: "Prayer Guide", level: 1 })).toBeVisible();
   await expect(member.getByRole("list", { name: "Files" }).getByText("Prayer Guide", { exact: true })).toBeVisible();
+  await member.setViewportSize({ width: 390, height: 844 });
+  await expect(member.locator("[data-cover-bar] [data-testid=phone-detail-back]").locator("visible=true")).toHaveCount(0);
+  await member.screenshot({ path: `docs/screenshots/ministry-discover/member-product-phone.png` });
+  await member.setViewportSize({ width: 1280, height: 900 });
   // The wrong type redirects to the right address under the ministry.
   await member.goto(`${root}/discover/products/${courseSlug}`);
   await expect(member).toHaveURL(new RegExp(`${root}/discover/courses/${courseSlug}$`));

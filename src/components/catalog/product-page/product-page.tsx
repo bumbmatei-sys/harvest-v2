@@ -65,7 +65,7 @@ export async function ProductPage({ slug, landing, hasCover, more, link, backHre
     {/* Phones: before getting it, the book stands on the header's grey band; after, the band is the title bar and the book is on the sheet. */}
     <div className={`relative bg-[var(--hv-header)] pt-[calc(0.75rem+env(safe-area-inset-top))] max-lg:-mx-4 max-lg:-mt-[calc(0.25rem+env(safe-area-inset-top))] lg:hidden ${files ? "pb-9" : "pb-12"}`}>
       {/* The shared header buttons' own shade in dark, so they stand off the band. */}
-      <div className="relative z-10 flex items-center gap-3 px-4 dark:[--hv-segment:color-mix(in_srgb,var(--foreground)_9%,var(--hv-header))]">
+      <div className="relative z-10 flex items-center gap-3 px-4 dark:[--hv-segment:color-mix(in_srgb,var(--foreground)_9%,var(--hv-header))]" data-cover-bar="">
         <CourseBackButton label={c("back")} fallback={backHref} />
         <p className="min-w-0 flex-1 truncate text-center font-semibold">{files ? landing.title : null}</p>
         {files ? <OwnedMenu title={landing.title} link={link} shareTitle={t("shareTitle")} /> : <CourseShareButton round link={link} title={t("shareTitle")} label={c("share")} />}

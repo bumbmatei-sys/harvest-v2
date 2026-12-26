@@ -179,7 +179,7 @@ test("public ministry page", async ({ page, browser }) => {
     const fresh = await context.newPage(), email = `newcomer-${randomUUID()}@example.test`;
     await open(fresh);
     await fresh.getByLabel("Email address").fill(email);
-    await fresh.getByRole("button", { name: "Continue", exact: true }).click();
+    await fresh.getByRole("button", { name: "Send sign-in code" }).click();
     let code = "";
     await expect.poll(async () => {
       const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
