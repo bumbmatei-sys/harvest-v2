@@ -21662,6 +21662,9 @@
     "fixedLately": "Fixed lately",
     "when": "{day}, {time}"
   },
+  "StaffEntry": {
+    "team": "Harvest team"
+  },
   "StaffHelp": {
     "title": "Problems and ideas",
     "skip": "Skip to content",
@@ -21712,7 +21715,8 @@
       "listings": "Listings",
       "churches": "Churches",
       "reports": "Reports",
-      "back": "Back"
+      "back": "Back",
+      "app": "Back to the app"
     },
     "back": "Back to the list",
     "more": "More for this message",
