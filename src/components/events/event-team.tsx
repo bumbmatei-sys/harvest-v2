@@ -22,7 +22,7 @@ import type { SeriesInfo } from "@/server/events";
 
 type DateRow = { id: string; startsAt: string; cancelled: boolean; going: number };
 
-export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps = [] }: { tenantId: string; event: EventItem; /** Who is going, for a single event. */ going: number; listHref: string; checkIn: boolean; /** "Next step" actions this member may take. */ nextSteps?: NextStepAction[] }) {
+export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps = [], after }: { /** Drawn last (the linked services). */ after?: React.ReactNode; tenantId: string; event: EventItem; /** Who is going, for a single event. */ going: number; listHref: string; checkIn: boolean; /** "Next step" actions this member may take. */ nextSteps?: NextStepAction[] }) {
   const [stepping, setStepping] = useState<NextStepAction | null>(null);
   const t = useTranslations("EventBuilder"), events = useTranslations("Events"), format = useFormatter(), locale = useLocale(), request = useCrmRequest();
   const endpoint = `/api/workspaces/${tenantId}/events`, base = `${listHref}/${event.id}`, cancelled = event.status === "cancelled", series = event.series ?? null;
@@ -60,7 +60,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps
   ];
   const edit = !cancelled && <Button asChild data-round="" className={cn(builderMainButton, "w-full")}><Link href={`${base}/edit`} data-event-edit=""><Pencil aria-hidden="true" />{t("edit")}</Link></Button>;
 
-  return <div className="flex min-w-0 flex-col gap-3 pb-24 lg:pb-6" data-builder-screen="" data-event-team="">
+  return <div className="flex min-w-0 flex-col gap-3 pb-24 lg:pb-6" data-builder-screen="" data-tablet-screen="editor" data-event-team="">
     <header className="flex items-center justify-between gap-2">{back}
       <div className="flex items-center gap-2">
       <NextStep tenantId={tenantId} actions={nextSteps} className="max-lg:hidden" />
@@ -108,5 +108,6 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps
     </div>
     {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
     {edit && <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] lg:hidden">{edit}</div>}
+    {after}
   </div>;
 }

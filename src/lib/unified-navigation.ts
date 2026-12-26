@@ -62,7 +62,7 @@ export const destinationDefs: readonly DestinationDef[] = [
       { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
   ] },
   { id: "manage", label: "navManage", icon: LayoutGrid, sections: [
-    { id: "finance", label: "navFinance", toolsFrom: "givingImport", pages: ["fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
+    { id: "finance", label: "navFinance", toolsFrom: "givingImport", pages: ["fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "pledges", "donors", "givingImport", "receiptSettings", "waysToGive"] },
     // The Store screens are phone entries; on the desktop they still belong to Products.
     { id: "products", label: "products", toolsFrom: "storeAccess", also: ["/store"], pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "readingPlans", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
     { id: "files", label: "navFiles", pages: ["files", "documents", { id: "browser", screen: "phone" }] },
@@ -163,8 +163,10 @@ export function resolveUnifiedPhoneNavigation(viewer: Omit<UnifiedViewer, "scree
   const bare = pathname.split("?")[0]; // a Volunteers view is told apart by ?tab=, but it is the same screen
   const current = visible.find((entry) => `/workspaces/${tenantId}${entry.path.split("?")[0]}` === bare);
   const create = resolvePhoneCreate({ tenantId, role, visible, tab: tab ? createTab[tab.id as DestinationId] : null });
+  // Lists that are not a menu destination for this ministry (Requests before the church is listed, the browse page) keep the bar too.
+  const list = bare === `/workspaces/${tenantId}/requests` || bare === `/workspaces/${tenantId}/discover`;
   // The dock (bottom bar and + button) shows on a section's own list pages, as before; Inbox's Email and Social keep it even though they take the desktop sidebar over.
   const createExtra = resolvePhoneOnlyCreate({ tenantId, role, visible });
-  return { tabs, tab, section, create, createExtra, pagePills: false, createHere: true, dock: current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null,
+  return { tabs, tab, section, create, createExtra, pagePills: false, createHere: true, dock: list || (current !== undefined && (!current.exitTo || current.id === "inbox" || current.id === "mail") && tab !== null),
     landing: section !== null && pathname === section.href };
 }

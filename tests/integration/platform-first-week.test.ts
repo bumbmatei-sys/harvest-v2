@@ -64,16 +64,15 @@ afterAll(async () => { await f?.close(); });
 
 describe("the first week totals", () => {
   it("shows a group of ten or more and never one under ten", async () => {
-    expect((await month(1)).ministries).toEqual({ created: "few", firstDone: "few", nextDone: "few", hid: "few", steps: Object.fromEntries(reportedStepIds.map((id) => [id, "few"])) });
+    expect((await month(1)).ministries).toEqual({ created: "few", hid: "few", steps: Object.fromEntries(reportedStepIds.map((id) => [id, "few"])) });
     const eleven = (await month(2)).ministries;
-    // Ten of eleven reached the second list: the one who did not would be worked out, so the ten is not shown.
-    expect(eleven).toMatchObject({ created: 11, firstDone: "hidden", hid: "few" });
+    // Ten of eleven have the step: the one who does not would be worked out, so the ten is not shown.
+    expect(eleven).toMatchObject({ created: 11, hid: "few" });
     expect(eleven.steps).toMatchObject({ people: "hidden", page: "hidden" });
-    expect((await month(3)).ministries).toMatchObject({ created: 21, firstDone: 11, nextDone: "few", steps: { people: 11 } });
+    expect((await month(3)).ministries).toMatchObject({ created: 21, steps: { people: 11 } });
   });
-  it("hides a number that would give away a smaller group inside a larger one", async () => {
-    // 25 made, 21 reached the second list, 12 finished it: 21 is shown only if 4 cannot be worked out, so it is not; 12 leaves 13 and stays.
-    expect((await month(4)).ministries).toMatchObject({ created: 25, firstDone: "hidden", nextDone: 12, hid: "few" });
+  it("says nothing about who reached or finished the second list", async () => {
+    for (const back of [1, 2, 3, 4]) expect(Object.keys((await month(back)).ministries).sort()).toEqual(["created", "hid", "steps"]);
   });
   it("shows the people split only when all three parts are ten or more", async () => {
     expect((await month(1)).people).toEqual({ accounts: 27, finished: "hidden", skipped: "few" });

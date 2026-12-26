@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, Ellipsis, Pencil, Pin, PinOff, Plus, SlidersHorizontal, UsersRound } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, Ellipsis, NotebookPen, Pencil, Pin, PinOff, Plus, SlidersHorizontal, UsersRound } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EditProjectSheet, type ProjectDetails } from "@/components/campaigns/edit-project";
 import { useHomePin } from "@/components/home/use-home-pin";
@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
-import { moduleKeys, pageTools } from "@/lib/campaign-wizard";
+import { pageTools, toolsToEdit } from "@/lib/campaign-wizard";
 import { notify } from "@/lib/toast";
 
 type Step = "menu" | "status" | "tools" | "archive";
@@ -31,9 +31,9 @@ type Step = "menu" | "status" | "tools" | "archive";
  * Tools, View team, pin, Archive or Restore and Back to projects. From 1024px it is a menu, and Tools opens as a centred dialog. Changing status only
  * flips the campaign's state; nothing is published or sent, and a project without its place, dates and time zone is refused with the server's message.
  */
-export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, tools, usedTools, canChangeTools, backHref, pinned, next = [], openWork, details, ministryZone }: {
+export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, tools, usedTools, canChangeTools, backHref, pinned, next = [], openWork, details, ministryZone, canReport = false }: {
   tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; canArchive: boolean; archived: boolean; teamEnabled: boolean;
-  tools: string[] | null; /** Tools that already hold something: shown whatever the list says. */ usedTools: string[]; canChangeTools: boolean; backHref: string; pinned: boolean; details: ProjectDetails; ministryZone: string; /** "Next step" entries: a button beside ••• on a computer, first in the drawer on a phone. */ next?: NextStepAction[];
+  tools: string[] | null; /** Tools that already hold something: shown whatever the list says. */ usedTools: string[]; canChangeTools: boolean; backHref: string; pinned: boolean; details: ProjectDetails; ministryZone: string; /** This person may write articles: "Write a mission report" comes first. */ canReport?: boolean; /** "Next step" entries: a button beside ••• on a computer, first in the drawer on a phone. */ next?: NextStepAction[];
   /** What is still open, as far as this person may see it: shown before archiving, which closes none of it. */ openWork?: { tasks: number; followUps: number };
 }) {
   const n = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
@@ -50,7 +50,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
   const [editingDetails, setEditingDetails] = useState<{ note?: string } | null>(null);
   const editDetails = (note?: string) => { setOpen(false); setEditingDetails({ note }); };
   const show = () => { setStep("menu"); setError(""); setOpen(true); };
-  const editTools = () => { setChosen(tools ?? [...moduleKeys]); setError(""); setStep("tools"); setOpen(true); };
+  const editTools = () => { setChosen(toolsToEdit(tools)); setError(""); setStep("tools"); setOpen(true); };
   async function send(path: string, method: "POST" | "PUT", body: unknown, fail: (message: string) => void, refused?: string) {
     setBusy(true); setError("");
     const result = await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/${path}`, { method, body });
@@ -63,6 +63,14 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
     if (next === status) { setOpen(false); return; }
     await send("status", "POST", { status: next }, fail, a("notReady"));
   }
+  /** A draft article linked to this project, opened in the editor. */
+  async function report() {
+    setBusy(true); setError("");
+    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/blog/posts`, { method: "POST", body: { campaignId } });
+    setBusy(false);
+    if (result.ok) { setOpen(false); router.push(`/workspaces/${tenantId}/blog/${result.data.id}`); return; }
+    if (desktop) notify.error(result.error); else setError(result.error);
+  }
   const setArchived = (next: boolean, fail: (message: string) => void = setError) => send("archive", "POST", { archived: next }, fail);
   const problem = error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
   const chevron = <ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions>;
@@ -71,6 +79,9 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
     <PhoneSheetContent fit title={t(step === "menu" ? "options" : step === "status" ? "statusSheet" : step === "tools" ? "tools" : "archive")} closeLabel={t("close")} className="overflow-y-auto" data-project-sheet="">
       {step === "menu" ? <ItemGroup>
         {problem}
+        {canReport && <div role="listitem"><Item size="sm" asChild><button type="button" className="min-h-11 w-full text-start" disabled={busy} data-project-report="" onClick={() => void report()}>
+          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><NotebookPen className="size-5" /></span>
+          <ItemContent><ItemTitle>{t("writeReport")}</ItemTitle><ItemDescription>{t("writeReportHint")}</ItemDescription></ItemContent>{chevron}</button></Item></div>}
         {next.map((action) => !("href" in action) && <div key={action.label} role="listitem"><Item size="sm" asChild><button type="button" className="min-h-11 w-full text-start" data-project-next={action.label} onClick={() => { setOpen(false); setStepping(action); }}>
           <ItemContent><ItemTitle>{n(`actions.${action.label}`)}</ItemTitle></ItemContent><ItemActions><Plus className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>)}
         {canChangeStatus && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => setStep("status")}>
@@ -109,6 +120,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
   if (desktop) return <>
     <ShellHeaderPortal><div className="ms-auto flex items-center gap-2"><NextStep tenantId={tenantId} actions={next} className="h-9 min-h-9" /><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" aria-label={t("options")} data-project-options=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56" data-project-menu="">
+        {canReport && <><DropdownMenuItem disabled={busy} data-project-report="" onSelect={() => void report()}><NotebookPen aria-hidden="true" />{t("writeReport")}</DropdownMenuItem><DropdownMenuSeparator /></>}
         {canChangeStatus && <><DropdownMenuLabel>{t("changeStatus")}</DropdownMenuLabel>
           {(["draft", "active"] as const).map((value) => <DropdownMenuItem key={value} disabled={busy} onSelect={() => void choose(value, fail)}><Check aria-hidden="true" className={value === status ? undefined : "invisible"} />{c(`statuses.${value}`)}</DropdownMenuItem>)}
           <DropdownMenuSeparator /></>}

@@ -79,7 +79,7 @@ export function ServicesHome({ tenantId, ministry, list }: { tenantId: string; m
   </section>;
   const newButton = (className: string) => <Button type="button" data-round="" className={className} onClick={() => open()} data-service-new=""><Plus aria-hidden="true" />{t("new")}</Button>;
 
-  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 pb-28 lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-services="">
+  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 pb-28 lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list" data-services="">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} savedNote={ministry} backHref={`/workspaces/${tenantId}/home`} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>{newButton("h-11 rounded-full px-6 font-semibold")}

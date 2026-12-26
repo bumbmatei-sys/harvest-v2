@@ -75,7 +75,7 @@ const toneClasses: Record<
     ring: "border-success",
   },
   warning: {
-    badge: "bg-warning text-foreground",
+    badge: "bg-warning text-background",
     halo: "bg-warning",
     ring: "border-warning",
   },

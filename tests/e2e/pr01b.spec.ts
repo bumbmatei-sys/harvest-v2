@@ -22,7 +22,7 @@ async function signIn(page: Page, email: string) {
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": `10.${a}.${b}.${c}` });
   await page.goto("/sign-in");
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Send sign-in code" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByLabel("Six-digit code")).toBeVisible();
   let code = "";
   await expect.poll(async () => {

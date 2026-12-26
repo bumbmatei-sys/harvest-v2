@@ -124,3 +124,7 @@ The migrations are `0022_crm_imports` (generated) and `0023_crm_imports_policies
 - **The upload is a JSON body (≤ 5 MB)**, not an R2 object. The raw file is not stored, only its rows.
 - **Exports are built in memory** (≤ 50,000 rows) inside one snapshot, not streamed.
 - **Out of scope:** the CRM-05 soft follow-ups F1 and N1–N8 are untouched, as are CRM-07+ and Connect.
+
+## Exports beside People and Organizations (25 December 2026, U10-03)
+
+Settings > Data and security also offers projects with their tasks, events with their answers and form answers, on every plan (`src/server/ministry-exports.ts`, `GET …/exports/:kind`). The same formula protection (§8), the 50,000-row cap and an audit row apply (`projects.export.created`, `events.export.created`, `forms.export.created` plus each form's `crm.form.responses_export`). Each follows its screen: projects need `campaigns:read` and `tasks:read` (task details and comments are left out), events need `communities:manage` as the guests screen does, and form answers need `crm:forms_manage`. No migration.

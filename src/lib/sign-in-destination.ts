@@ -2,10 +2,14 @@ import { personalHomePath } from "./ministry-landing";
 
 // Discover (and the staff review page, which asks for a fresh sign-in) are also safe return paths: fixed paths with a plain query string.
 export const discoverReturn=/^\/(?:discover|platform\/(?:discover|totals))(?:\?[a-z0-9=&%_.+-]{0,200})?$/i;
+// The Harvest team's invitation link and second check (with the next staff page, and the one-time setup token after a reset). Both pages only show.
+export const staffReturn=/^\/platform\/(?:join\?invite=[A-Za-z0-9_-]{20,100}|check(?:\?(?:next=%2Fplatform(?:%2F[a-z-]+)*(?:&setup=[A-Za-z0-9_-]{20,100})?|setup=[A-Za-z0-9_-]{20,100}))?)$/;
 export const communityReturn=/^(?:\/communities\/[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])(?:\?(?:invite=[a-f0-9]{64}|qr=(?:[a-f0-9]{32}|[0-9A-HJKMNP-TV-Z]{12})))?|\/campaign-invitations\/[A-Za-z0-9_-]{43})$/;
 // A free course or download page (and a course's lessons) may also be a return path: the learner signs in and lands where they started.
 // The account deletion screen asks for a fresh sign-in and returns there; a serving invitation mail opens the Serving page, which only shows.
 export const accountReturn=/^\/account\/(?:delete|serving)$/;
+// Handing a ministry over asks for a fresh sign-in and returns to its ownership screen, which only shows.
+export const ownershipReturn=/^\/workspaces\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/crm\/people\?settings=members\/ownership$/;
 // A ministry invitation returns to its fixed page; the token waits in this tab's session storage, never in the address.
 export const invitationReturn=/^\/invitations\/accept$/;
 // `?save=1` is a course's Save pressed by a visitor: the page saves it once they are back, and nothing else may follow the address.
@@ -19,7 +23,7 @@ export const bibleReturn=/^\/(?:bible(?:\?(?:v=[A-Z0-9]{2,12}&)?ref=[1-3]?[A-Z]{
 
 /** A safe `next` path: an invitation, a community, Discover, a catalogue page, a church profile, account deletion or the Bible. Anything else is ignored. */
 export function isSafeSignInReturn(next: string) {
-  return communityReturn.test(next) || discoverReturn.test(next) || catalogReturn.test(next) || accountReturn.test(next) || invitationReturn.test(next) || bibleReturn.test(next) || churchReturn.test(next);
+  return communityReturn.test(next) || discoverReturn.test(next) || catalogReturn.test(next) || accountReturn.test(next) || invitationReturn.test(next) || bibleReturn.test(next) || churchReturn.test(next) || ownershipReturn.test(next) || staffReturn.test(next);
 }
 
 /**

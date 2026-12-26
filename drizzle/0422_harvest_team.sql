@@ -684,12 +684,8 @@ BEGIN
   RETURN true;
 END $function$;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.platform_first_week_totals()
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$
+CREATE OR REPLACE FUNCTION public.platform_first_week_totals() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); latest timestamp; result jsonb;
 BEGIN
   PERFORM public.platform_staff_require('answer', false);
@@ -704,11 +700,10 @@ BEGIN
     SELECT g.month FROM generate_series(latest - interval '5 months', latest, interval '1 month') g(month)
     WHERE NOT EXISTS (SELECT 1 FROM public.platform_first_week_months s WHERE s.month = g.month::date)),
   made AS (
-    SELECT date_trunc('month', w.created_at AT TIME ZONE 'UTC') AS month, f.hidden_at IS NOT NULL AS hid, coalesce(f.steps_done, '[]'::jsonb) AS done,
-      f.next_steps IS NOT NULL AS first_done, f.next_steps IS NOT NULL AND coalesce(f.steps_done, '[]'::jsonb) @> (f.next_steps -> 'steps') AS next_done
+    SELECT date_trunc('month', w.created_at AT TIME ZONE 'UTC') AS month, f.hidden_at IS NOT NULL AS hid, coalesce(f.steps_done, '[]'::jsonb) AS done
     FROM public.ministry_first_steps f JOIN public.workspaces w ON w.tenant_id = f.tenant_id),
   ministries AS (
-    SELECT m.month, count(x.month) AS n, count(*) FILTER (WHERE x.first_done) AS f, count(*) FILTER (WHERE x.next_done) AS x, count(*) FILTER (WHERE x.hid) AS h
+    SELECT m.month, count(x.month) AS n, count(*) FILTER (WHERE x.hid) AS h
     FROM months m LEFT JOIN made x ON x.month = m.month GROUP BY m.month),
   -- Steps that can only be done inside another one are left out (src/lib/first-steps.ts, containedSteps).
   steps AS (
@@ -727,8 +722,7 @@ BEGIN
     FROM months m)
   INSERT INTO public.platform_first_week_months (month, totals)
   SELECT a.month::date, jsonb_build_object(
-    'ministries', jsonb_build_object('created', public.first_week_cell(a.n, true), 'firstDone', public.first_week_cell(a.f, a.n - a.f >= 10),
-      'nextDone', public.first_week_cell(a.x, a.n - a.x >= 10 AND NOT (a.f >= 10 AND a.n - a.f >= 10 AND a.f - a.x < 10)),
+    'ministries', jsonb_build_object('created', public.first_week_cell(a.n, true),
       'hid', public.first_week_cell(a.h, a.n - a.h >= 10), 'steps', s.cells),
     'people', jsonb_build_object('accounts', public.first_week_cell(b.n, true),
       'finished', public.first_week_cell(b.c, least(b.c, b.k, b.n - b.c - b.k) >= 10),
@@ -736,12 +730,12 @@ BEGIN
     'unfinished', q.cells)
   FROM ministries a JOIN people b ON b.month = a.month JOIN steps s ON s.month = a.month JOIN stopped q ON q.month = a.month
   ON CONFLICT (month) DO NOTHING;
-  SELECT jsonb_build_object('months', jsonb_agg(s.totals || jsonb_build_object('month', to_char(s.month, 'YYYY-MM')) ORDER BY s.month DESC)) INTO result
+  SELECT jsonb_build_object('months', jsonb_agg((s.totals #- '{ministries,firstDone}' #- '{ministries,nextDone}') || jsonb_build_object('month', to_char(s.month, 'YYYY-MM')) ORDER BY s.month DESC)) INTO result
   FROM (SELECT month, totals FROM public.platform_first_week_months ORDER BY month DESC LIMIT 6) s;
   PERFORM set_config('app.first_week_totals', '', true);
   PERFORM public.platform_staff_log(actor, 'totals.first_week', 'report', 'first_week', NULL);
   RETURN result;
-END $function$;
+END $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.platform_giving_open_count()
  RETURNS integer

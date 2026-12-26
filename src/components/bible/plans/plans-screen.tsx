@@ -100,7 +100,7 @@ function Find({ plans, saved, onSave }: { plans: FoundPlan[]; saved: Set<string>
   const shelves = [...books.map((book) => ({ key: book.code, title: book.name, query: { book: book.code }, plans: book.plans })),
     ...topics.map(({ topic, plans: found }) => ({ key: topic, title: t(`topic.${topic}`), query: { topic }, plans: found }))]
     .sort((a, b) => b.plans.length - a.plans.length).slice(0, 6);
-  if (!plans.length) return <EmptyState icon={BookOpen} headingLevel={2} title={t("noneYet")} />;
+  if (!plans.length) return <EmptyState illustration="emptyReading" icon={BookOpen} headingLevel={2} title={t("noneYet")} />;
   return <div className="space-y-6">
     <Featured plans={recent.slice(0, 6)} saved={saved} onSave={onSave} />
     <Shelf title={t("newest")} query={{ set: "new" }}>
@@ -182,7 +182,7 @@ export function PlansScreen({ signedIn, plans, running, saved: savedCards, compl
   const savedList = [...savedCards.filter((plan) => saved.has(plan.id)), ...plans.filter((plan) => saved.has(plan.id) && !savedCards.some((card) => card.id === plan.id))];
 
   const list = (rows: FoundPlan[], empty: string) => rows.length ? <ul className="grid gap-x-6 lg:grid-cols-2">{rows.map((plan) => <li key={plan.id}><PlanRow plan={plan} /></li>)}</ul>
-    : <EmptyState icon={BookOpen} headingLevel={2} title={empty} />;
+    : <EmptyState illustration="emptyReading" icon={BookOpen} headingLevel={2} title={empty} />;
 
   return <div className="mx-auto w-full max-w-2xl space-y-4 lg:max-w-5xl" data-plans-screen="">
     {/* The Bible's own three tabs stay, so Read, Plans and Saved feel like one app. */}
@@ -212,7 +212,7 @@ export function PlansScreen({ signedIn, plans, running, saved: savedCards, compl
                 {plan.finishedAt && t("finishedOn", { date: format.dateTime(new Date(plan.finishedAt), { day: "numeric", month: "short", year: "numeric" }) })}
                 {plan.stars !== null && <span role="img" aria-label={t("stars", { count: plan.stars })} className="flex text-primary">{Array.from({ length: plan.stars }, (_, index) => <Star key={index} aria-hidden="true" className="size-3 fill-current" />)}</span>}
               </span>} />
-            </li>)}</ul> : <EmptyState icon={BookOpen} headingLevel={2} title={t("noCompleted")} />}
+            </li>)}</ul> : <EmptyState illustration="emptyReading" icon={BookOpen} headingLevel={2} title={t("noCompleted")} />}
           </TabsContent>
         </Tabs>
       </>}

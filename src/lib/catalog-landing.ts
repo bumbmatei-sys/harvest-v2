@@ -23,6 +23,8 @@ export const landingInput = z.object({
   aboutHeading: line(landingLimits.aboutHeading).default(""),
   aboutBody: text(landingLimits.aboutBody).default(""),
   aboutPhotoId: z.uuid().nullable().default(null),
+  // "Look inside" pictures, in page order. Left out, the stored ones stay.
+  sampleFileIds: z.array(z.uuid()).max(3).refine((list) => new Set(list).size === list.length).optional(),
   faq: z.array(z.object({ question: line(landingLimits.question).pipe(z.string().min(1)), answer: text(landingLimits.answer).pipe(z.string().min(1)) }).strict())
     .max(landingLimits.faq).default([]),
   ctaQuote: text(landingLimits.ctaQuote).default(""),

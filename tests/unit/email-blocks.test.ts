@@ -1,8 +1,10 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { blockTypes, defaultBrand, emailDocumentSchema, httpsUrl, moveBlock, newBlock, type EmailDocument } from "@/lib/email/blocks";
+import { artIds, blockTypes, partOf, defaultBrand, emailDocumentSchema, httpsUrl, moveBlock, newBlock, type EmailDocument } from "@/lib/email/blocks";
 import { inboxCheck, inboxReady } from "@/lib/email/inbox-check";
-import { onColor, renderEmail } from "@/lib/email/render";
-import { templateDocument, templateIds } from "@/lib/email/templates";
+import { contrast, onColor, renderEmail } from "@/lib/email/render";
+import { rowIconFiles } from "@/lib/email/rows";
+import { blankDocument, templateDocument, templateIds } from "@/lib/email/templates";
 
 const context = { unsubscribe: "https://newsletter.example.test/unsubscribe?t=1", ministryName: "Grace Church", firstName: "Ana", preheader: "Short preview" };
 const brand = { ...defaultBrand, address: "1 Main Street, Springfield" };
@@ -73,7 +75,7 @@ describe("email renderer", () => {
   it("merges fields with fallbacks and applies brand tokens", () => {
     const out = renderEmail(doc([{ id: "b-text", type: "text", doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello {{firstName}} from {{ministryName}}" }] }] } }]), { unsubscribe: context.unsubscribe });
     expect(out.html).toContain("Hello friend from our ministry");
-    const branded = renderEmail({ version: 2, brand: { ...brand, primary: "#112233", font: "verdana", buttonRadius: "pill" }, blocks: [newBlock("hero", { button: "Go", heading: "H" }, "b-hero")] }, context);
+    const branded = renderEmail({ version: 2, brand: { ...brand, primary: "#112233", font: "verdana", buttonRadius: "pill" }, blocks: [{ ...newBlock("hero", { button: "Go", heading: "H" }, "b-hero"), buttonUrl: "https://example.org/go" } as EmailDocument["blocks"][number]] }, context);
     expect(branded.html).toContain("#112233");
     expect(branded.html).toContain("Verdana");
     expect(onColor("#112233")).toBe("#ffffff");
@@ -111,8 +113,8 @@ describe("inbox check", () => {
 });
 
 describe("starter templates", () => {
-  it("ships eight templates that validate, render and pass the inbox check", () => {
-    expect(templateIds).toHaveLength(8);
+  it("ships nine templates that validate, render and pass the inbox check", () => {
+    expect(templateIds).toHaveLength(9);
     for (const id of templateIds) {
       const template = templateDocument(id, brand);
       expect(emailDocumentSchema.safeParse(template).success, id).toBe(true);
@@ -132,4 +134,227 @@ it("leaves a button part nobody filled in out of the email, and asks for a link 
   expect(render([empty]).html).not.toContain('class="em-pad em-hero"');
   expect(inboxCheck({ subject: "S", preheader: "P", doc: doc([empty]) }).find((check) => check.id === "links")?.level).toBe("pass");
   expect(inboxCheck({ subject: "S", preheader: "P", doc: doc([worded]) }).find((check) => check.id === "links")?.level).toBe("fail");
+});
+
+describe("the drawn look", () => {
+  const event = { id: "b-event", type: "event", title: "Community lunch", date: "Sunday, 27 December", time: "12:00", location: "Fellowship hall", buttonLabel: "", buttonUrl: "" } as EmailDocument["blocks"][number];
+
+  it("draws a soft grey canvas with white cards, and turns the old beige default into it", () => {
+    const html = render([event]).html;
+    expect(html).toContain('bgcolor="#f1f3f3"');
+    expect(html).toContain("border-radius:22px");
+    expect(renderEmail({ version: 2, brand: { ...brand, canvas: "#f4f1ea" }, blocks: [event] }, context).html).not.toContain("#f4f1ea");
+    expect(renderEmail({ version: 2, brand: { ...brand, canvas: "#e8eefc" }, blocks: [event] }, context).html).toContain('bgcolor="#e8eefc"');
+  });
+
+  it("puts the day of an event in a red tile, and a calendar mark when the date names no day", () => {
+    const html = render([event]).html;
+    expect(html).toContain('bgcolor="#e11d48"');
+    expect(html).toMatch(/>SUN<\/span><span[^>]*>27</);
+    expect(render([{ ...event, date: "Christmas Eve" } as typeof event]).html).toContain("&#x25A6;");
+  });
+
+  it("keeps a button's words readable in any ministry colour", () => {
+    for (const primary of ["#2f80ed", "#ffd54f", "#7f7f7f", "#1f4d3a", "#ffffff", "#000000"]) {
+      const out = renderEmail({ version: 2, brand: { ...brand, primary }, blocks: [{ id: "b-give", type: "giving", heading: "Give", text: "", buttonLabel: "Give", buttonUrl: "https://example.org/give" }] }, context);
+      const [, fill] = /bgcolor="(#[0-9a-f]{6})" class="em-button"/.exec(out.html)!;
+      const [, words] = /<a href="https:\/\/example\.org\/give"[^>]*[;"]color:(#[0-9a-f]{6})/.exec(out.html)!;
+      expect(contrast(words!, fill!), primary).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("stays well under the size where Gmail cuts a mail", () => {
+    for (const id of templateIds) expect(Buffer.byteLength(renderEmail(templateDocument(id, brand), context).html), id).toBeLessThan(60_000);
+  });
+});
+
+describe("the drawn parts", () => {
+  const parts = [
+    { id: "b-events", type: "events", items: [{ front: "date", day: "Sun 27", title: "Sunday service", detail: "10:00 AM, Main hall", url: "https://example.org/e" }, { front: "date", day: "Thu 31", title: "Prayer" }] },
+    { id: "b-facts", type: "facts", items: [{ front: "icon", icon: "pin", color: "teal", title: "Main hall", detail: "12 Quay Street" }, { front: "icon", icon: "people", color: "violet", title: "Children are welcome" }] },
+    { id: "b-verse", type: "verse", text: "Behold, I make all things new.", reference: "Revelation 21:5", imageUrl: "", alt: "", art: "verse" },
+    { id: "b-articles", type: "articles", items: [{ front: "picture", art: "thumb-growth", title: "The harbor kitchen", detail: "4 min read", url: "https://example.org/a" }] },
+    { id: "b-give", type: "giving", heading: "Winter shelter", text: "", raised: "$6,800", goal: "$10,000", buttonLabel: "Give", buttonUrl: "https://example.org/give" },
+    { id: "b-photos", type: "photos", items: [{ imageUrl: "", alt: "", art: "wheat" }, { imageUrl: "", alt: "", art: "dunes" }, { imageUrl: "", alt: "", art: "hills" }], more: "+18" },
+    { id: "b-prayer", type: "prayer", items: [{ front: "none", title: "Rain in the next two weeks" }, { front: "none", title: "" }] },
+    { id: "b-sign", type: "signoff", name: "Daniel Park", role: "Pastor", imageUrl: "", alt: "" },
+    { id: "b-social", type: "social", links: [{ label: "Instagram", url: "https://instagram.com/x" }, { label: "Watch", url: "https://youtu.be/x" }] },
+  ] as EmailDocument["blocks"];
+
+  it("validates, and says every word again in the plain text", () => {
+    expect(emailDocumentSchema.safeParse(doc(parts)).success).toBe(true);
+    const out = render(parts, { sentOn: new Date("2026-12-26T12:00:00Z") });
+    for (const words of ["Sunday service", "10:00 AM, Main hall", "Children are welcome", "Behold, I make all things new.", "Revelation 21:5", "4 min read", "$6,800 of $10,000 on December 26", "Rain in the next two weeks", "Daniel Park, Pastor", "Instagram: https://instagram.com/x"]) expect(out.text, words).toContain(words);
+  });
+
+  it("uses Harvest's pictures from the unsubscribe page's address until the ministry chooses its own", () => {
+    const html = render(parts).html;
+    for (const name of ["verse.jpg", "thumb-growth.jpg", "wheat.jpg", "icon-pin.png", "icon-people.png", "social-instagram.png", "social-youtube-dark.png"]) expect(html, name).toContain(`https://newsletter.example.test/email/${name}`);
+    expect(render(parts, { assetOrigin: "https://app.example.org" }).html).toContain("https://app.example.org/email/verse.jpg");
+    expect(html).toContain("+18");
+    expect(html).toContain('width="68%"');
+  });
+
+  it("ships every picture and icon it names", () => {
+    const files = readdirSync("public/email");
+    for (const name of artIds) expect(files, name).toContain(`${name}.jpg`);
+    for (const name of Object.values(rowIconFiles)) expect(files).toContain(name);
+    for (const network of ["web", "instagram", "youtube", "facebook"]) expect(files).toEqual(expect.arrayContaining([`social-${network}.png`, `social-${network}-dark.png`]));
+  });
+
+  it("asks for the link of a button that has words", () => {
+    const check = inboxCheck({ subject: "S", preheader: "P", doc: doc([{ id: "b-button", type: "button", label: "See more", url: "" }]) });
+    expect(check.find((item) => item.id === "links")?.level).toBe("fail");
+  });
+});
+
+describe("the nine drawn emails", () => {
+  // Bible text is the King James Version (founder, 25 December 2026).
+  const kjv: Record<string, string> = { "Revelation 21:5": "Behold, I make all things new.", "1 Thessalonians 5:17": "Pray without ceasing.", "Psalm 119:105": "Thy word is a lamp unto my feet, and a light unto my path.",
+    "2 Corinthians 9:7": "God loveth a cheerful giver.", "Isaiah 9:6": "For unto us a child is born, unto us a son is given." };
+
+  it("quote the Bible only from the King James Version", () => {
+    let seen = 0;
+    for (const id of templateIds) for (const block of templateDocument(id).blocks) {
+      const reference = block.type === "verse" ? block.reference : block.type === "quote" ? block.cite : "";
+      if (!/\d+:\d+/.test(reference)) continue;
+      seen++;
+      expect((block as { text: string }).text, `${id} ${reference}`).toBe(kjv[reference]);
+    }
+    expect(seen).toBeGreaterThanOrEqual(5);
+  });
+
+  it("write American dates, times and spelling", () => {
+    const words = templateIds.map((id) => renderEmail(templateDocument(id), context).text).join("\n");
+    expect(words).not.toMatch(/neighbour|harbour kitchen|colour|favour|\b\d{1,2} (January|February|November|December)\b|\d(:\d\d)? ?(am|pm)\b/);
+  });
+
+  it("bring their own colour until the ministry has chosen one", () => {
+    expect(templateDocument("mission-report").brand.primary).toBe("#a8431f");
+    expect(templateDocument("mission-report", { ...defaultBrand, primary: "#123456" }).brand.primary).toBe("#123456");
+  });
+});
+
+describe("rebuilding the nine emails from a blank one", () => {
+  // Every part of every block can be chosen in the editor's settings: what a template holds is set here only through what each block offers.
+  it("gives the same email", () => {
+    for (const id of templateIds) {
+      const template = templateDocument(id, brand);
+      const blocks = template.blocks.map((wanted) => {
+        const part = partOf(wanted.type), made = newBlock(wanted.type, {}, wanted.id) as Record<string, unknown>;
+        const offered = new Set(part.fields.map(([key]) => key));
+        // Written text is typed into the letter itself; links of the social row are edited as a list.
+        if (wanted.type === "text") offered.add("doc");
+        if (wanted.type === "social") offered.add("links");
+        for (const key of Object.keys(made)) if (!(key in wanted) && key !== "items") delete made[key];
+        for (const [key, value] of Object.entries(wanted)) {
+          if (key === "id" || key === "type") continue;
+          if (key === "items") {
+            const rows = new Set(part.rows!.fields.map(([name]) => name));
+            expect((value as unknown[]).length).toBeLessThanOrEqual(part.rows!.max);
+            for (const row of value as Record<string, unknown>[]) for (const name of Object.keys(row)) if (name !== "alt") expect(rows.has(name), `${id} ${wanted.type} row ${name}`).toBe(true);
+          } else if (!(offered.has(key)) && value !== "") expect.fail(`${id}: ${wanted.type}.${key} is not offered`);
+          made[key] = value;
+        }
+        return made as unknown as EmailDocument["blocks"][number];
+      });
+      const rebuilt = { ...blankDocument(brand), brand: template.brand, blocks };
+      expect(emailDocumentSchema.safeParse(rebuilt).success, id).toBe(true);
+      expect(renderEmail(rebuilt, { ...context, sentOn: new Date(0) }).html, id).toBe(renderEmail(template, { ...context, sentOn: new Date(0) }).html);
+    }
+  });
+});
+
+describe("a ministry's own colours", () => {
+  // Near black, near white, yellow, pale, lime, amber and the app's blue.
+  const colours = ["#050505", "#fdfdfd", "#ffd54f", "#ffe9a8", "#c6ff00", "#ffb300", "#176fe6"];
+  const parts = [
+    { id: "b-head", type: "header", title: "Grace Church", showLogo: true, align: "left" },
+    { id: "b-give", type: "giving", heading: "Kitchen", text: "", raised: "$5", goal: "$10", buttonLabel: "Give", buttonUrl: "https://example.org/give" },
+  ] as EmailDocument["blocks"];
+  const out = (primary: string, canvas = "#f1f3f3") => renderEmail({ version: 2, brand: { ...brand, primary, canvas }, blocks: parts }, context).html;
+  const found = (html: string, pattern: RegExp) => { const match = pattern.exec(html); expect(match, String(pattern)).not.toBeNull(); return match!.slice(1) as string[]; };
+
+  it.each(colours)("%s: initials, button and bar can be read and seen in light and dark", (primary) => {
+    const html = out(primary);
+    const [mark, initials] = found(html, /class="em-mark"[^>]*bgcolor="(#[0-9a-f]{6})" style="[^"]*;color:(#[0-9a-f]{6})/);
+    const [fill] = found(html, /bgcolor="(#[0-9a-f]{6})" class="em-button"/);
+    const [words] = found(html, /class="em-onfill" style="[^"]*;color:(#[0-9a-f]{6})/);
+    const [bar] = found(html, /class="em-fill"[^>]*bgcolor="(#[0-9a-f]{6})"/);
+    const [barNight] = found(html, /\.em-fill\{background:(#[0-9a-f]{6})/);
+    const [fillNight] = found(html, /\.em-button\{background:(#[0-9a-f]{6})/);
+    const [wordsNight] = found(html, /\.em-onfill\{color:(#[0-9a-f]{6})/);
+    const [markNight, initialsNight] = found(html, /\.em-mark\{background:(#[0-9a-f]{6})!important;color:(#[0-9a-f]{6})/);
+    for (const [ink, behind] of [[initials, mark], [words, fill], [wordsNight, fillNight], [initialsNight, markNight]]) expect(contrast(ink!, behind!), primary).toBeGreaterThanOrEqual(4.5);
+    // Shapes without words against what is behind them: the card and canvas in light; in dark the card, and the bar's own track.
+    for (const [shape, behind] of [[bar, "#ffffff"], [mark, "#f1f3f3"], [barNight, "#1f2023"], [barNight, "#34363b"], [markNight, "#111214"]]) expect(contrast(shape!, behind!), `${primary} ${shape}`).toBeGreaterThanOrEqual(1.9);
+    // A button carries words, so it only has to be told apart from its card.
+    for (const [shape, behind] of [[fill, "#ffffff"], [fillNight, "#1f2023"]]) expect(contrast(shape!, behind!), `${primary} ${shape}`).toBeGreaterThanOrEqual(1.25);
+  });
+
+  it.each(["#ffe14d", "#1f4d3a", "#a62b2b"])("%s stays the button's colour, by day and by night", (primary) => {
+    const html = out(primary);
+    expect(found(html, /bgcolor="(#[0-9a-f]{6})" class="em-button"/)[0]).toBe(primary);
+    expect(found(html, /\.em-button\{background:(#[0-9a-f]{6})/)[0]).toBe(primary);
+  });
+
+  const older = (block: object, extra: object = {}) => renderEmail({ version: 2, brand, blocks: [block] } as EmailDocument, { ...context, ...extra });
+  const eventOn = (date: string) => older({ id: "b-event", type: "event", title: "", date, time: "", location: "", buttonLabel: "", buttonUrl: "" });
+
+  it.each([["Saturday, January 9", "9"], ["January 9", "9"], ["24th of December", "24"]])("an older event dated %s shows the day and keeps the words", (date, day) => {
+    const { html } = eventOn(date);
+    expect(html).toContain(`>${day}</span>`);
+    expect(html).toContain(date);
+  });
+
+  it.each(["12/24", "Christmas Eve", "Every week at 9:00", "2027"])("an older event dated %s draws no day number and keeps the words", (date) => {
+    const { html } = eventOn(date);
+    expect(html).toContain(date);
+    expect(html).not.toMatch(/font-size:21px">\d+<\/span>/);
+  });
+
+  it("does not print a date twice when the tile shows all of it", () => {
+    expect(eventOn("Sun 27").html.replace(/<[^>]+>/g, " ")).not.toContain("Sun 27");
+  });
+
+  it("keeps an older picture with no words, on the left too", () => {
+    const { html } = older({ id: "b-side", type: "imageText", imageUrl: "https://example.org/a.jpg", alt: "Choir", heading: "", text: "", side: "left" });
+    expect(html).toContain('src="https://example.org/a.jpg"');
+  });
+
+  it("dates the email in the ministry's time zone", () => {
+    const head = { id: "b-head", type: "header", title: "Grace Church", showLogo: true, align: "left" };
+    const evening = { sentOn: new Date("2026-12-26T01:00:00Z") };
+    expect(older(head, { ...evening, timeZone: "America/New_York" }).html).toContain("December 25");
+    expect(older(head, { ...evening, timeZone: "UTC" }).html).toContain("December 26");
+  });
+
+  it("keeps every word on a dark background readable", () => {
+    const doc2 = { version: 2, brand: { ...brand, canvas: "#101418", primary: "#1f4d3a" }, blocks: [
+      { id: "b-head", type: "header", title: "Grace Church", showLogo: true, align: "left" },
+      { id: "b-text", type: "text", doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }] } },
+      { id: "b-title", type: "title", text: "This week" },
+      { id: "b-sign", type: "signoff", name: "Daniel Park", role: "Pastor", imageUrl: "", alt: "" },
+      { id: "b-open", type: "hero", style: "open", imageUrl: "", alt: "", kicker: "Report", heading: "Ten days", text: "We came.", buttonLabel: "", buttonUrl: "" },
+    ] } as EmailDocument;
+    const html = renderEmail(doc2, context).html.split("<body")[1]!;
+    for (const words of ["Grace Church", "Hello", "This week", "Daniel Park", "Pastor", "Report", "Ten days", "We came.", "Unsubscribe", "1 Main Street"]) {
+      const at = html.indexOf(`>${words}`), tag = html.slice(html.lastIndexOf("<", at), at);
+      const colour = /[;"]color:(#[0-9a-f]{6})/.exec(tag)?.[1];
+      expect(colour, words).toBeDefined();
+      expect(contrast(colour!, "#101418"), words).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("wraps a long address, keeps blocked pictures inside the screen and an old right-hand picture on the right", () => {
+    const address = `https://example.org/${"a".repeat(200)}`;
+    const html = render([
+      { id: "b-rows", type: "events", items: [{ front: "date", day: "Sun 3", title: "Service", detail: address }] },
+      { id: "b-hero", type: "hero", imageUrl: "https://example.org/a.jpg", alt: "Our hall", heading: "H", text: "", buttonLabel: "", buttonUrl: "" },
+      { id: "b-it", type: "imageText", imageUrl: "https://example.org/b.jpg", alt: "Choir", heading: "Meet the choir", text: "Sundays", side: "right" },
+    ] as EmailDocument["blocks"]).html;
+    expect(html).toContain(`overflow-wrap:anywhere;margin:0`);
+    expect(html).toContain("aspect-ratio:auto");
+    expect(html.indexOf("Meet the choir")).toBeLessThan(html.indexOf("https://example.org/b.jpg"));
+  });
 });

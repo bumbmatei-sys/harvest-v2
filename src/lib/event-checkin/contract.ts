@@ -14,6 +14,8 @@ export const checkInRecord = z.object({
   userId: z.string().min(1).max(64),
   name: z.string().max(400),
   rsvp: z.enum(rsvpStates),
+  /** False only for a member who lost access to the event since answering. */
+  eligible: z.boolean().optional(),
   checkedIn: z.boolean(),
   checkedInAt: z.string().max(64).nullable(),
   method: z.enum(["tap", "qr"]).nullable(),
@@ -25,6 +27,8 @@ export const checkInList = z.object({
   items: z.array(checkInRecord).max(500),
   counts: z.object({ checkedIn: z.number().int().min(0), going: z.number().int().min(0) }),
   nextCursor: z.string().max(512).nullable(),
+  /** False outside the check-in window: nobody is marked as going then. */
+  open: z.boolean().optional(),
 });
 export type CheckInList = z.infer<typeof checkInList>;
 

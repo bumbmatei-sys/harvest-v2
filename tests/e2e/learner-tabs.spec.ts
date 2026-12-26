@@ -22,18 +22,13 @@ async function check(page: Page, name: string, width: number, scheme: string) {
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${scheme}`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${scheme} scrolls sideways`).toBe(true);
 }
-/** The first lesson's text, Scripture and Outline (the first lesson opens by itself). */
+/** The first lesson's own screen, on a phone and on a computer; its Scripture and Outline are rows of the settings card. */
 async function openLesson(page: Page) {
-  // Phones: a lesson row of the course builder opens the lesson's own screen.
-  if (page.viewportSize()!.width < 1024) { await page.locator("[data-builder-open]").first().click(); return; }
-  const edit = page.locator("[data-lesson]").first().getByRole("button", { name: "Edit lesson" });
-  if (await edit.isVisible()) await edit.click();
+  await page.locator("[data-builder-open]").first().click();
 }
-async function openStep(page: Page, name: string) {
-  if (page.viewportSize()!.width < 1024) {
-    // Phones (M8): the course and download editor's numbered rail.
-    await page.locator("[data-layout=rail]").getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
-  } else await page.getByRole("navigation", { name: "Steps", exact: true }).getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
+async function setting(page: Page, name: "Scripture" | "Outline") {
+  await page.locator("[data-lesson-settings]").getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  return page.getByRole("textbox", { name, exact: true });
 }
 
 test("lesson views, the About tab, Scripture and Outline in the editor, and the free app shell", async ({ page: owner, browser }) => {
@@ -107,10 +102,11 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   const editor = `/workspaces/${tenant}/products/${created.id}`;
   await owner.goto(editor);
   await hydrated(owner);
-  await openStep(owner, "Lessons");
   await openLesson(owner);
-  await expect(owner.getByRole("textbox", { name: "Scripture", exact: true })).toHaveValue("Psalm 23:1-3\nThe Lord is my shepherd; I shall not want.");
-  await expect(owner.getByRole("textbox", { name: "Outline", exact: true })).toHaveValue("Green pastures\nStill waters\nPaths of righteousness");
+  await expect(await setting(owner, "Scripture")).toHaveValue("Psalm 23:1-3\nThe Lord is my shepherd; I shall not want.");
+  await owner.keyboard.press("Escape");
+  await expect(await setting(owner, "Outline")).toHaveValue("Green pastures\nStill waters\nPaths of righteousness");
+  await owner.keyboard.press("Escape");
 
   // Phones (FA-6): the lesson is a full-screen detail view with its own back bar (no top bar pill and no dock); the views stay 44px tall.
   await learner.setViewportSize({ width: 390, height: 844 });
@@ -138,12 +134,8 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
     ["my-notes", learner, "/account/notes", async () => { await expect(learner.viewportSize()!.width < 1024 ? learner.locator("[data-my-notes-phone]") : learner.getByRole("heading", { name: "Notes", exact: true, level: 1 })).toBeVisible(); }],
     ["editor-lesson-fields", owner, editor, async () => {
       await hydrated(owner);
-      const phone = owner.viewportSize()!.width < 1024;
-      if (!phone) await openStep(owner, "Lessons");
       await openLesson(owner);
-      // Phones: Outline is a row under the text that opens its field.
-      if (phone) await owner.locator("[data-lesson-settings]").getByRole("button", { name: /^Outline/ }).click();
-      await expect(owner.getByRole("textbox", { name: "Outline" })).toBeVisible();
+      await expect(await setting(owner, "Outline")).toBeVisible();
     }],
   ];
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [390, 844]] as const) for (const [name, page, path, ready] of screens) {

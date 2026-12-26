@@ -66,7 +66,7 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   // No opt-in yet: each purpose is separate and shows "No opt-in".
   await gotoHydrated(page, `${root}/crm/people/${person}`);
   const permissions = page.getByRole("list", { name: "Contact permissions" });
-  await expect(permissions.getByText("No opt-in", { exact: true })).toHaveCount(3);
+  await expect(permissions.getByText("Nothing recorded", { exact: true })).toHaveCount(3);
 
   // Logging a Zernio message without a messaging opt-in saves nothing and says why (keyboard only).
   await page.getByRole("button", { name: "Log activity" }).focus();
@@ -77,7 +77,7 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   await dialog.getByLabel("Summary").fill("Synthetic: asked about the youth trip");
   await dialog.getByRole("button", { name: "Link activity" }).focus();
   await page.keyboard.press("Enter");
-  await expect(dialog.getByText("Nothing was saved: this person has no Messages opt-in. Record their opt-in first.")).toBeVisible();
+  await expect(dialog.getByText("Nothing was saved: there is no yes from this person for Messages. Record their permission first.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("list", { name: "Timeline" }).getByText("asked about the youth trip")).toHaveCount(0);
 
@@ -89,7 +89,7 @@ test("CRM-07: per-purpose opt-in gates association events on the timeline", asyn
   await consentDialog.getByLabel(/What was said/).fill("Replied YES to the opt-in message");
   await consentDialog.getByRole("button", { name: "Save" }).click();
   await expect(consentDialog).toBeHidden();
-  await expect(permissions.getByText("Opted in", { exact: true })).toHaveCount(1);
+  await expect(permissions.getByText("Said yes", { exact: true })).toHaveCount(1);
   await expect(permissions.getByText(/In a form/)).toBeVisible();
 
   // Now the same activity is linked and appears on the timeline with its purpose.

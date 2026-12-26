@@ -3,6 +3,9 @@ import { z } from "zod";
 import { chargeRateLimit, rateLimitResponse } from "@/server/request-rate-limit";
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
+import { getAuth } from "@/server/auth-instance";
+import { DELETE_FRESH_SIGN_IN_MINUTES } from "@/server/account-deletion";
+import { assertFreshSignIn } from "@/server/platform/staff";
 import { ownershipTransfer, transferInput } from "@/server/ownership-transfer";
 type Context = { params: Promise<{ tenantId: string }> };
 
@@ -29,6 +32,11 @@ export async function POST(request: Request, context: Context) {
     const input = transferInput.parse(await request.json());
     const db = getDb();
     z.uuid().parse(tenantId);
+    // Handing a ministry over, on either side, needs the same recent sign-in as deleting an account. Declining and cancelling change no owner.
+    if (input.action === "offer" || input.action === "accept") {
+      const session = await getAuth().api.getSession({ headers: request.headers });
+      assertFreshSignIn(session?.session.createdAt, new Date(), DELETE_FRESH_SIGN_IN_MINUTES);
+    }
     const key = createHash("sha256").update(actor).digest("hex");
     const charge = await chargeRateLimit(db, "ownership-transfer:", key, transferWriteLimit, transferWriteWindowMs, Date.now(), ++charges % 50 === 0);
     if (charge.limited) return rateLimitResponse(charge.retryAfter);

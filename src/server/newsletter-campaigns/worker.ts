@@ -1,3 +1,4 @@
+import { maskEmail } from "../../lib/newsletter-preference";
 import { newsletterUnsubscribeLink, newsletterFileLink } from "../../lib/site-address";
 import { randomBytes } from "node:crypto";
 import type { Pool } from "pg";
@@ -14,6 +15,7 @@ import { LIVE_NEWSLETTER_ENABLED } from "./ses-adapter";
 
 type DeliveryHealth = { pending: number; unknown: number; failed: number; operatorReview: number;
   unresolvedByMinistry: { ministryId: string; unknown: number; operatorReview: number; oldestUnknownAgeSeconds: number }[] };
+export type SendMoment = { at: string | null; timeZone: string };
 type Claimed = { tenant: string; key: string; lease: string };
 type CampaignScope = { tenantId: string; id: string };
 const claimQuery = "select public.newsletter_delivery_claim($1,$2) as claimed";
@@ -71,6 +73,7 @@ export async function runNewsletterWorker(pool: Pool, env: NodeJS.ProcessEnv, pr
         await client.query("begin");
         await client.query("select set_config('app.nl_suppression_keys',$1,true) is not null", [suppressionKeys]);
         await installWorkerOpened(client, address);
+      await client.query("select set_config('app.newsletter_hint',$1,true) is not null", [maskEmail(address?.normalized ?? "")]);
         const { rows } = await client.query<{ payload: Authorized | null }>(
           "select public.newsletter_delivery_authorize($1,$2,$3,$4) as payload", [...ids, nonce]);
         payload = rows[0].payload;
@@ -87,18 +90,22 @@ export async function runNewsletterWorker(pool: Pool, env: NodeJS.ProcessEnv, pr
       const context = { preheader: payload.preheader, firstName: payload.firstName, ministryName: payload.ministryName, unsubscribe: unsubscribe.href, images };
       let message;
       try {
+        // One moment for the whole campaign, so every recipient reads the same day.
+        const { rows: [{ moment }] } = await pool.query<{ moment: SendMoment }>(
+          "select public.newsletter_send_moment($1,$2) as moment", [job.tenant, payload.campaignId]);
+        const dated = { ...context, sentOn: moment.at ? new Date(moment.at) : undefined, timeZone: moment.timeZone };
         // Click counting: a first pass collects the content links (never the unsubscribe link), the frozen revision's list is stored, then each
         // link is rewritten to a signed redirect that carries only references. Off, or with nothing stored, the message keeps its links as written.
         let track: ((url: string) => string) | undefined;
         if (payload.clickTracking) {
           const collector = linkCollector();
-          renderNewsletter(payload.content, { ...context, track: collector.track });
+          renderNewsletter(payload.content, { ...dated, track: collector.track });
           const { rows: [{ links }] } = await pool.query<{ links: string[] | null }>(
             "select public.newsletter_click_links_store($1,$2,$3,$4::text[]) as links", [...ids, collector.seen]);
           if (links) track = clickRewriter(links, link => clickUrl(origin, key, { tenant: job.tenant, campaign: payload!.campaignId,
             revision: payload!.revision, delivery: job.key, link }));
         }
-        message = renderNewsletter(payload.content, { ...context, track, clicksCounted: Boolean(track) });
+        message = renderNewsletter(payload.content, { ...dated, track, clicksCounted: Boolean(track) });
       } catch {
         await pool.query("select public.newsletter_delivery_fail($1,$2,$3,false)", ids);
         continue;

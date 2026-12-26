@@ -63,8 +63,8 @@ test("Newsletter on phones: flat rows, search, chips, Create and Sort behind •
   await expect(list).toBeVisible();
   await expect(rows).toHaveCount(2);
 
-  const chips = main.getByRole("navigation", { name: "Show campaigns" });
-  await expect(main.locator("[data-phone-count]")).toHaveText("2 campaigns");
+  const chips = main.getByRole("navigation", { name: "Show newsletters" });
+  await expect(main.locator("[data-phone-count]")).toHaveText("2 newsletters");
 
   await audit(page, "newsletter");
   await expectToolScreen(page, "Newsletter");
@@ -91,7 +91,7 @@ test("Newsletter on phones: flat rows, search, chips, Create and Sort behind •
   await page.keyboard.press("Escape");
 
   // Search filter.
-  const search = main.getByRole("searchbox", { name: "Search newsletter…" });
+  const search = main.getByRole("searchbox", { name: "Search newsletters" });
   await search.fill("Weekly");
   await expect(rows).toHaveCount(1);
   await search.fill("");
@@ -100,7 +100,7 @@ test("Newsletter on phones: flat rows, search, chips, Create and Sort behind •
   // ••• sheet holds Create and Sort actions.
   await main.locator("[data-phone-more]").click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByRole("button", { name: "New campaign" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "New newsletter" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Name" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Status" })).toBeVisible();
   await page.keyboard.press("Escape");

@@ -1,8 +1,9 @@
 import { message } from "../../i18n/messages";
+import { pdfPageCount } from "../pdf-page-count";
 import { checkCapacity } from "../plans";
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
 import { files } from "../../db/schema";
@@ -38,7 +39,7 @@ export function listFiles(db: Database, userId: string, workspaceHint: string, {
     if ((role === "collaborator" || role === "guest" || role === "campaign_guest")
       && !can(access, "office:files") && !(catalog && can(access, "catalog:manage"))) throw new AccessError(404, message("Errors.fileNotFound"));
     const scope = name !== undefined ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready"), ilike(files.name, likePattern(name)))
-      : catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : eq(files.tenantId, tenantId);
+      : catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : and(eq(files.tenantId, tenantId), ne(files.status, "sample"));
     const rows = await tx.select().from(files).where(scope).orderBy(desc(files.createdAt)).limit(name !== undefined ? limit : 100);
     return rows.map((file) => ({ ...present(file), canConfirm: file.ownerId === userId }));
   });
@@ -83,6 +84,13 @@ export async function confirmUpload(db: Database, storage: StorageAdapter, userI
       ));
     });
   }
+  // A public PDF's page line ("PDF · 24 pages") is read here on the server, before the row is locked. A count past the column's limit is unknown.
+  let pageCount: number | null = null;
+  if (pending.visibility === "public" && pending.mime === "application/pdf") {
+    const body = await (await import("../storage")).openPrivateFile(pending.key).catch(() => null);
+    const pages = body ? pdfPageCount(new Uint8Array(await new Response(body).arrayBuffer())) : 0;
+    pageCount = pages >= 1 && pages <= 100_000 ? pages : null;
+  }
   return withTenant(db, userId, workspaceHint, "workspace:read", async (tx, tenantId, role) => {
     requireWriter(role);
     const [file] = await tx.select().from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, fileId))).for("update");
@@ -91,7 +99,7 @@ export async function confirmUpload(db: Database, storage: StorageAdapter, userI
     if (file.status !== "uploaded") return present(file);
     const verdict = await scanner.scan({ key: file.key, size: file.size, mime: file.mime, checksum: file.checksum });
     const status = verdict === "clean" || (verdict === "skipped" && file.visibility === "private" && !requirePrivateScan) ? "ready" : "quarantined";
-    const [processed] = await tx.update(files).set({ status, updatedAt: new Date() }).where(eq(files.id, fileId)).returning();
+    const [processed] = await tx.update(files).set({ status, pageCount, updatedAt: new Date() }).where(eq(files.id, fileId)).returning();
     return present(processed);
   });
 }
