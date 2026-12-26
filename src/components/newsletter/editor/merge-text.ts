@@ -5,11 +5,13 @@ export type Tag = "firstName" | "ministryName";
 const opening: Record<Tag, string> = { firstName: "\u2061", ministryName: "\u2062" }, closing = "\u2064";
 export const marked = (tag: Tag, name: string) => `${opening[tag]}${name}${closing}`;
 const found = /([\u2061\u2062])([^\u2064]*)\u2064/g;
+/** A space with no width: a place for the cursor, never stored. */
+const nowhere = "\u200b";
 
 function pill(tag: Tag, name: string) {
   const span = document.createElement("span");
   span.textContent = name; span.contentEditable = "false"; span.dataset.tag = tag;
-  span.style.cssText = "display:inline-block;padding:0 0.35em;border-radius:99px;background:color-mix(in srgb,currentColor 12%,transparent)";
+  span.style.cssText = "display:inline;padding:0 0.35em;border-radius:99px;background:color-mix(in srgb,currentColor 12%,transparent)";
   return span;
 }
 
@@ -24,14 +26,17 @@ export function drawPills(root: Element) {
       parts.push(value.slice(at, match.index), pill(match[1] === opening.firstName ? "firstName" : "ministryName", match[2]!));
       at = match.index + match[0].length;
     }
-    node.replaceWith(...parts, value.slice(at));
+    const rest = value.slice(at);
+    node.replaceWith(...parts, rest);
+    // A cursor put after a pill with nothing behind it lands inside the pill, where nothing can be typed: give it somewhere to stand.
+    for (const part of parts) if (part instanceof HTMLElement && !part.nextSibling?.textContent) part.after(nowhere);
   }
 }
 
 /** What an edited text says, as it is stored. */
 export function readText(element: Element) {
   const read = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue!.replace(/[\u2061-\u2064]/g, "").replace(/\u00a0/g, " ");
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue!.replace(/[\u200b\u2061-\u2064]/g, "").replace(/\u00a0/g, " ");
     const one = node as HTMLElement;
     if (one.dataset.tag) return `{{${one.dataset.tag}}}`;
     return one.tagName === "BR" ? "\n" : [...one.childNodes].map(read).join("");
