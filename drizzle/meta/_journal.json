@@ -2465,6 +2465,13 @@
       "when": 1798223724691,
       "tag": "0383_product_facts",
       "breakpoints": true
+    },
+    {
+      "idx": 900,
+      "version": "7",
+      "when": 1798255644576,
+      "tag": "0900_import_kind_order",
+      "breakpoints": true
     }
   ]
 }
