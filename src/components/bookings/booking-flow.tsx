@@ -69,13 +69,12 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
     if (!start || !offer) return null;
     const chosen = JSON.stringify([start, name.trim(), email.trim(), phone.trim(), note.trim()]);
     if (chosen !== attempt.current) { attempt.current = chosen; requestId.current = ""; }
-    // A new attempt sends the hold of the old one, so the server lets that time go and nobody blocks themselves.
-    const previous = requestId.current ? undefined : hold || undefined;
     requestId.current ||= crypto.randomUUID();
+    // Every attempt names the hold this page already has, a retry too, so nobody is told their own time is taken.
     // One code a minute for one address: a second try inside that minute is told to wait, not that something broke.
     try {
       const response = await fetch(`${base}/hold`, { cache: "no-store", ...post({ kind: kindId, startsAt: start, timeZone: zone, name: name.trim(), email: email.trim(),
-      phone: kind?.place === "phone" ? phone.trim() : null, note: note.trim() || null, requestId: requestId.current, previous, proof: offer.proof, website: trap as "" }) });
+      phone: kind?.place === "phone" ? phone.trim() : null, note: note.trim() || null, requestId: requestId.current, previous: hold || undefined, proof: offer.proof, website: trap as "" }) });
       return response.ok ? await response.json() as HoldResult : response.status === 429 ? "wait" as const : null;
     } catch { return null; }
   };

@@ -125,6 +125,14 @@ test("a visitor books, moves and cancels a meeting", async ({ page: owner, brows
   await flow.locator("[data-booking-next]").click();
   await flow.locator("[data-booking-submit]").click();
   await expect(visitor.locator("[data-sign-in-step=code]")).toBeVisible({ timeout: 90_000 });
+  // A corrected address at the same time, and the request is lost on the way: trying again is not told the time is taken.
+  await visitor.locator("[data-sign-in-step=code]").getByRole("button", { name: "Back" }).first().click();
+  await flow.getByLabel("Email").fill(`lost-${stamp}@example.org`);
+  await visitor.route("**/booking/hold", (route) => route.abort(), { times: 1 });
+  await flow.locator("[data-booking-submit]").click();
+  await expect(flow.getByRole("alert")).toContainText("Something went wrong");
+  await flow.locator("[data-booking-submit]").click();
+  await expect(visitor.locator("[data-sign-in-step=code]")).toBeVisible({ timeout: 90_000 });
   // Back again, another time and a corrected address: the booking is for those.
   await visitor.locator("[data-sign-in-step=code]").getByRole("button", { name: "Back" }).first().click();
   await flow.getByRole("button", { name: "Back" }).first().click();
