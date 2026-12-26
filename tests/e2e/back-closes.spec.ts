@@ -81,6 +81,8 @@ test("a list comes back as it was left, and the old Appearance address opens Set
   // "All people" returns to the filtered list, not the bare one.
   await page.goto(`${root}/crm/people?q=synthetic`);
   await expect(page.getByRole("link", { name: "Synthetic helper" }).first()).toBeVisible();
+  // The list keeps its filter once it is ready; leaving before that keeps nothing.
+  await attached(page.getByRole("searchbox").filter({ visible: true }).first());
   await page.goto(`${root}/crm/people/${person}`);
   await expect(page.getByRole("link", { name: "All people" })).toHaveAttribute("href", `${root}/crm/people?q=synthetic`);
 

@@ -47,7 +47,9 @@ async function immersive(page: Page, width: number, mode: string) {
   await shot(page, `immersive-top-${width}-${mode}`);
   const above = (await chapter.boundingBox())!.y, tabTop = (await tabs.boundingBox())!.y;
   await page.mouse.move(width / 2, 400);
-  await page.mouse.wheel(0, 700);
+  // Mobile WebKit has no mouse wheel: there the page is scrolled from inside, which raises the same scroll events.
+  const scroll = (by: number) => page.context().browser()?.browserType().name() === "webkit" ? page.evaluate((dy) => window.scrollBy(0, dy), by) : page.mouse.wheel(0, by);
+  await scroll(700);
   await expect(html).toHaveAttribute("data-chrome-hidden", "");
   await expect(page.locator("[data-reader-top]")).toHaveAttribute("inert", "");
   await expect(toolbar).not.toBeInViewport();
@@ -59,7 +61,7 @@ async function immersive(page: Page, width: number, mode: string) {
   expect(box.y + box.height).toBeGreaterThan(tabTop);
   await check(page, "reader immersive", width, mode);
   await shot(page, `immersive-down-${width}-${mode}`);
-  await page.mouse.wheel(0, -200);
+  await scroll(-200);
   await expect(html).not.toHaveAttribute("data-chrome-hidden");
   await expect(tabs).toBeInViewport();
   await expect.poll(async () => Math.round((await chapter.boundingBox())!.y)).toBe(Math.round(above));
