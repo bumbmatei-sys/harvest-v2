@@ -6,6 +6,8 @@ export type LedgerEntry = {
   id: string;
   /** A gift's giver (null: anonymous), only for a reader of donors. */
   donorName?: string | null;
+  /** Why a gift was taken back ("refunded" or a correction); null on other rows. */
+  reason?: string | null;
   type: LedgerType;
   kind: "gift" | "reversal" | "expense";
   date: string;

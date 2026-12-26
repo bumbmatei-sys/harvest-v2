@@ -54,7 +54,7 @@ export type OverviewCommunity = { id: string; name: string; picture: string | nu
  * null, so the line starts where the data does; nothing missing is ever drawn as zero.
  */
 export type OverviewTrend = { week: string; value: number | null }[];
-export type OverviewGiving = { currency: string; totalCents: string; gifts: number; trend: OverviewTrend };
+export type OverviewGiving = { currency: string; totalCents: string; gifts: number; trend: OverviewTrend; /** Given in other currencies, each on its own. */ others?: { currency: string; totalCents: string }[] };
 export type OverviewFocus = { id: string; kind: "task" | "campaignTask" | "event"; title: string; at: string | null; allDay: boolean; overdue: boolean; href: string; /** The task's project or campaign name, when it has one. */ context?: string; /** The phone Calendar only: when it was added or last edited. */ updatedAt?: string };
 export type OverviewNotification = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string | null; taskTitle: string; actorName: string | null; /** A task made by an automatic step: no person assigned it. */ automatic?: boolean; createdAt: string; unread: boolean };
 /** Absent keys are blocks this member may not see; an empty list or zero is shown as such (or hidden by the page when empty). */
@@ -125,7 +125,7 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
           count(*) filter (where l.kind='gift' and not exists (select 1 from public.giving_ledger_entries r
             where r.tenant_id=l.tenant_id and r.kind='reversal' and r.correction_of=l.id))::int as gifts
         from public.giving_ledger_entries l where l.tenant_id=${tenant}::uuid
-        group by 1 order by 3 desc, 1 limit 1`);
+        group by 1 order by 3 desc, 1`);
       if (rows[0]) {
         // Net given each week in the shown currency, on the day each entry counts (giving-day.ts). The ledger is read once (givingLedgerOnce):
         // joined to itself directly, the row check ran for every pair of rows (0.25 s for 30 gifts, growing with the square).
@@ -133,7 +133,8 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
           with ${givingLedgerOnce(tenant)}
           select date_trunc('week', counted_on)::date::text as week, sum(amount_cents)::text as n
           from ledger where currency=${rows[0].currency} and counted_on >= ${weeks[0]}::date group by 1`));
-        home.giving = { currency: rows[0].currency, totalCents: rows[0].total, gifts: rows[0].gifts, trend };
+        home.giving = { currency: rows[0].currency, totalCents: rows[0].total, gifts: rows[0].gifts, trend,
+          others: rows.slice(1).filter((row) => row.total !== "0").map((row) => ({ currency: row.currency, totalCents: row.total })) };
       } else home.giving = null;
     }
     const focus: OverviewFocus[] = [];

@@ -11,7 +11,7 @@ import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber, centsText } from "../lib/fundraising";
 import { ledgerAggregates, type LedgerAggregates } from "../lib/ministry-ledger";
 import { audit, changedFields } from "./audit";
-import { countedDay } from "./giving-day";
+import { countedDay, mayCountIn } from "./giving-day";
 import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -71,6 +71,7 @@ type LedgerRow = {
   note: string | null;
   version: number | null;
   voidedAt: string | null;
+  reason: string | null;
 };
 type LedgerPage = {
   entries: LedgerRow[];
@@ -165,13 +166,13 @@ export function filteredLedger(tenantId: string, filters: Filters) {
     select * from (
       select g.id, 'income' as entry_type, g.kind, ${countedDay} as entry_date, 'gift' as category,
         coalesce(g.campaign_id, f.campaign_id) as "campaignId", g.fundraising_id as "fundraisingId", g.correction_of as "correctionOf",
-        g.currency, g.amount_cents, g.fund_name as note, null::int as version, null::timestamptz as "voidedAt", g.confirmed_at as recorded_at, g.method_label as method
+        g.currency, g.amount_cents, g.fund_name as note, null::int as version, null::timestamptz as "voidedAt", g.confirmed_at as recorded_at, g.method_label as method, g.reason
       from public.giving_ledger_entries g
       left join public.fundraising_campaigns f on f.tenant_id = g.tenant_id and f.id = g.fundraising_id
-      where g.tenant_id = ${tenantId}
+      where g.tenant_id = ${tenantId} and ${mayCountIn(filters.from, filters.to)}
       union all
       select id, 'expense', 'expense', spent_on, category, campaign_id, null, null,
-        currency, amount_cents, note, version, voided_at, created_at, null::text
+        currency, amount_cents, note, version, voided_at, created_at, null::text, null::text
       from public.ministry_expenses where tenant_id = ${tenantId}
     ) ledger
     ${predicates.length ? sql`where ${sql.join(predicates, sql` and `)}` : sql.empty()}
@@ -215,7 +216,7 @@ export async function campaignOtherMoney(tx: Transaction, tenantId: string, camp
 }
 
 const rowColumns = sql`id, entry_type as type, kind, entry_date::text as date, category, "campaignId", "fundraisingId",
-  "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt", to_jsonb(recorded_at) as "createdAt", method`;
+  "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt", to_jsonb(recorded_at) as "createdAt", method, reason`;
 const ledgerOrder = sql`entry_date desc, entry_type, id`;
 
 /** What a budget category is called; anything typed by hand is its own name. */
@@ -239,6 +240,9 @@ function chartMonths(filters: Filters, today: string) {
   return sql`select to_char(month, 'YYYY-MM') as month from generate_series(
     date_trunc('month', greatest(${start}, ${end} - interval '119 months')), date_trunc('month', ${end}), interval '1 month') month`;
 }
+
+/** The rows that show who gave: a gift and its refund. */
+const named = (entry: LedgerRow) => entry.kind === "gift" || (entry.kind === "reversal" && entry.reason === "refunded");
 
 export function listMinistryLedger(db: Database, userId: string, workspace: string, raw: unknown) {
   return withTenant(db, userId, uuidInput.parse(workspace), "giving:record", async (tx, tenantId, _role, access) => {
@@ -315,8 +319,8 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
     `);
     const { monthly, categories, currentMonth } = ledgerAggregates.parse(page);
     // Who gave, on each gift row, only for a reader of donors: without it a row says nothing about its giver (not even "anonymous").
-    const gifts = can(access, "giving:read_donors") ? await giftDonorNames(tx, tenantId, page.entries.filter((entry) => entry.kind === "gift").map((entry) => entry.id), can(access, "contacts:read")) : null;
-    const entries = gifts ? page.entries.map((entry) => entry.kind === "gift" ? { ...entry, donorName: gifts.get(entry.id) ?? null } : entry) : page.entries;
+    const gifts = can(access, "giving:read_donors") ? await giftDonorNames(tx, tenantId, page.entries.filter(named).map((entry) => entry.id), can(access, "contacts:read")) : null;
+    const entries = gifts ? page.entries.map((entry) => named(entry) ? { ...entry, donorName: gifts.get(entry.id) ?? null } : entry) : page.entries;
     return { entries, count: page.count, totals: page.totals, campaignBudgets: page.campaignBudgets,
       monthly, categories, currentMonth, limit, offset };
   });

@@ -51,7 +51,7 @@ const tabs: readonly Tab[] = ["all", "income", "expense"];
  * PhoneListHead orders the search with More and add, the type pills with the filter button, the filter chips and the count, then the totals and the
  * rows by day.
  */
-export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = false }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; /** campaigns:write: "New project" is offered while there is none. */ canCreateProject?: boolean }) {
+export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = false }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string; /** Named on its rows, never offered. */ archived?: boolean }[]; /** campaigns:write: "New project" is offered while there is none. */ canCreateProject?: boolean }) {
   const t = useTranslations("Ledger"), format = useFormatter(), locale = useLocale(), request = useRequest();
   const api = `/api/workspaces/${tenantId}/giving/ledger`;
   const [filters, setFilters] = useState<LedgerFilters>({});
@@ -65,7 +65,12 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
   const campaignName = useCallback((entry: LedgerEntry) => (entry.campaignId && campaignNames.get(entry.campaignId)) || null, [campaignNames]);
   const categoryName = useCategoryName();
-  const title = useCallback((entry: LedgerEntry) => entry.kind === "expense" ? categoryName(entry.category) : t(`kinds.${entry.kind}`), [t, categoryName]);
+  const offered = useMemo(() => campaigns.filter((campaign) => !campaign.archived), [campaigns]);
+  const title = useCallback((entry: LedgerEntry) => {
+    if (entry.kind === "expense") return categoryName(entry.category);
+    if (entry.reason === "refunded") return entry.donorName === undefined ? t("kinds.refund") : t("refundOf", { name: entry.donorName ?? t("anonymous") });
+    return t(`kinds.${entry.kind}`);
+  }, [t, categoryName]);
   const caption = useCallback((entry: LedgerEntry) => [campaignName(entry), entry.note].filter(Boolean).join(" · ") || t(`types.${entry.type}`), [campaignName, t]);
   // Categories offered by the filter: those seen in the loaded rows, plus the one filtered on.
   const categories = useMemo(() => [...new Set([...page.entries.map((entry) => entry.category), ...(filters.category ? [filters.category] : [])])].sort(), [page.entries, filters.category]);
@@ -175,8 +180,8 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
           {addButton}
           <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="size-11 lg:size-9" aria-label={t("moreActions")} data-ledger-more=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              {campaigns.length > 0 && <DropdownMenuItem asChild><Link href={`/workspaces/${tenantId}/giving/ledger?view=projects`} data-ledger-projects=""><FolderKanban aria-hidden="true" />{t("byProject")}</Link></DropdownMenuItem>}
-              {campaigns.length === 0 && canCreateProject && <DropdownMenuItem asChild><Link href={`/workspaces/${tenantId}/campaigns/new`}><FolderKanban aria-hidden="true" />{t("newProject")}</Link></DropdownMenuItem>}
+              {offered.length > 0 && <DropdownMenuItem asChild><Link href={`/workspaces/${tenantId}/giving/ledger?view=projects`} data-ledger-projects=""><FolderKanban aria-hidden="true" />{t("byProject")}</Link></DropdownMenuItem>}
+              {offered.length === 0 && canCreateProject && <DropdownMenuItem asChild><Link href={`/workspaces/${tenantId}/campaigns/new`}><FolderKanban aria-hidden="true" />{t("newProject")}</Link></DropdownMenuItem>}
               <DropdownMenuItem asChild><a href={exportHref} download data-ledger-export=""><Download aria-hidden="true" />{t("export")}</a></DropdownMenuItem>
             </DropdownMenuContent></DropdownMenu></div>
         <PhoneMoreSheet title={t("title")} label={t("moreActions")} className="[[data-unified-phone]_&]:lg:hidden" actions={[
@@ -184,7 +189,7 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
           { id: "gift", label: t("recordGift"), icon: Heart, href: `/workspaces/${tenantId}/giving/gifts?create=gift` },
           { id: "filters", label: t("filters"), icon: SlidersHorizontal, checked: Boolean(filters.from || filters.to || filters.category || filters.campaignId) || undefined, onSelect: () => document.querySelector<HTMLElement>("main [data-ledger-filters]")?.click() },
           { id: "export", label: t("export"), icon: Download, href: exportHref },
-          { id: "projects", label: t("byProject"), icon: FolderKanban, href: `/workspaces/${tenantId}/giving/ledger?view=projects`, hidden: campaigns.length === 0 },
+          { id: "projects", label: t("byProject"), icon: FolderKanban, href: `/workspaces/${tenantId}/giving/ledger?view=projects`, hidden: offered.length === 0 },
           ...(currencies.length > 1 && chartCurrency ? currencies.map((code) => ({ id: `currency-${code}`, label: code, icon: Coins, checked: chartCurrency === code, onSelect: () => setCurrency(code) })) : []),
         ]} />
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
@@ -233,7 +238,7 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
       onEdit={(entry) => { setOpen(null); setEditing(entry); }} onVoid={(entry) => { setOpen(null); setVoiding(entry); }} />
     {/* One short form at every width, the same as from +. */}
     {creating && <QuickExpense tenantId={tenantId} onClose={() => setCreating(false)} onSaved={reload} />}
-    {editing && editing.version !== null && <ExpenseDialog key={editing.id} endpoint={`${api}/expenses`} campaigns={campaigns} open onOpenChange={(value) => { if (!value) setEditing(null); }}
+    {editing && editing.version !== null && <ExpenseDialog key={editing.id} endpoint={`${api}/expenses`} campaigns={campaigns.filter((campaign) => !campaign.archived || campaign.id === editing.campaignId)} open onOpenChange={(value) => { if (!value) setEditing(null); }}
       entry={{ ...editing, version: editing.version }} onSaved={reload} />}
     <ConfirmDialog open={voiding !== null} onOpenChange={(value) => { if (!value) setVoiding(null); }} title={t("voidTitle")} description={t("voidDescription")}
       confirmLabel={t("void")} cancelLabel={t("cancel")} busyLabel={t("voiding")} failedLabel={t("voidFailed")}

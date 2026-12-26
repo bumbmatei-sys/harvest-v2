@@ -137,10 +137,10 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
                   <span>{t("receipt.totalIn", { currency: section.currency })}</span>
                   <span className="tabular-nums">{formatCents(section.totalCents, section.currency, locale)}</span>
                 </div>
-                {section.refunds?.map((refund) => <p key={`${refund.giftDate}-${refund.refundedOn}-${refund.amountCents}`} className="text-muted-foreground text-sm" data-receipt-refunded="">
+                {section.refunds?.map((refund, index) => <p key={index} className="text-muted-foreground text-sm" data-receipt-refunded="">
                   {t("receipt.refundedLine", { amount: formatCents(refund.amountCents, section.currency, locale), date: day(refund.giftDate) })}
                 </p>)}
-                {section.refundedLater?.map((refund) => <p key={`${refund.giftDate}-${refund.refundedOn}-${refund.amountCents}`} className="text-muted-foreground text-sm" data-receipt-refunded-later="">
+                {section.refundedLater?.map((refund, index) => <p key={index} className="text-muted-foreground text-sm" data-receipt-refunded-later="">
                   {t("receipt.refundedLaterLine", { amount: formatCents(refund.amountCents, section.currency, locale), date: day(refund.giftDate), refunded: day(refund.refundedOn) })}
                 </p>)}
               </div>

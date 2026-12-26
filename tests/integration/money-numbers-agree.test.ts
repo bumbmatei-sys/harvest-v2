@@ -174,3 +174,17 @@ it("names every project a gift can point to, however old it is", async () => {
   expect(names.campaigns[ids.a]).toBe("Project A");
   expect(names.campaignList).toHaveLength(27);
 });
+
+it("keeps a giver whose only move this year is a refund, and says so the same everywhere", async () => {
+  const { db } = f, o = p.owner, t = p.tenant;
+  const fay = (await createContact(db, o, t, { name: "Fay" })).id;
+  const gift = await recordGeneralGift(db, o, t, { amountCents: "700", currency: "USD", confirmed: true, giftDate: "2025-03-01", contactId: fay }, k());
+  await correctGeneralGift(db, o, t, gift.id, { reason: "refunded", confirmed: true }, k());
+  expect((await listGivers(db, o, t)).givers.filter((row) => row.name === "Fay")).toMatchObject([{ cents: "-700", gifts: 0, lastOn: "2025-03-01", firstOn: "2025-03-01" }]);
+  const refund = (await listMinistryLedger(db, o, t, { type: "income" })).entries.find((row) => row.kind === "reversal" && row.correctionOf === gift.id);
+  expect(refund).toMatchObject({ reason: "refunded", donorName: "Fay" });
+});
+
+it("gives Home the other currencies on their own", async () => {
+  expect((await ministryHomeOverview(f.db, p.owner, p.tenant, now)).giving).toMatchObject({ currency: "USD", others: [{ currency: "EUR", totalCents: "4000" }] });
+});

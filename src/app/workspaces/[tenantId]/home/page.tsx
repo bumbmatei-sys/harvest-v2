@@ -96,7 +96,10 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   // Founder rule (4 Dec 2026): a section the member may read always shows, empty or not; with no data its card says so ("No gifts yet").
   if (home.contacts !== undefined) figures.push({ id: "contacts", label: t("contacts"), value: format.number(home.contacts, "integer"), note: t("contactsNote"), icon: UsersRound,
     trend: line(home.contactsTrend, "var(--accent-sage)"), empty: home.contacts === 0 ? t("noContacts") : undefined });
-  if (home.giving) figures.push({ id: "giving", label: t("giving"), icon: HandCoins, note: t("givingNote", { count: home.giving.gifts }), trend: line(home.giving.trend, "var(--accent-blue)"),
+  // Given in other currencies, on a quiet line of their own ("and €120"): currencies are never added up.
+  const otherGiving = home.giving?.others?.length ? (await getTranslations("MinistryHome.dashboard"))("alsoGiven", { amounts: format.list(await Promise.all(home.giving.others.map(async (other) =>
+    formatMinor(Number(other.totalCents), other.currency, await getLocale(), { maximumFractionDigits: 0 })))) }) : undefined;
+  if (home.giving) figures.push({ id: "giving", also: otherGiving, label: t("giving"), icon: HandCoins, note: t("givingNote", { count: home.giving.gifts }), trend: line(home.giving.trend, "var(--accent-blue)"),
     value: formatMinor(Number(home.giving.totalCents), home.giving.currency, await getLocale(), { maximumFractionDigits: 0 }) });
   else if (home.giving === null) figures.push({ id: "giving", label: t("giving"), icon: HandCoins, value: "", note: "", empty: t("noGifts") });
   const clocks = await clockLocale(session.user.id), clock = (at: Date, timeZone: string) => formatClock(at, clocks, timeZone);
@@ -121,7 +124,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   const weekly = (trend: OverviewTrend | undefined) => (trend ?? []).reduce((sum, point) => sum + (point.value ?? 0), 0);
   if (home.contacts !== undefined) kpis.push({ id: "contacts", label: t("contacts"), icon: UsersRound, value: format.number(home.contacts, "integer"),
     note: d("addedWeeks", { count: weekly(home.contactsTrend) }) });
-  if (home.giving) kpis.push({ id: "giving", label: t("giving"), icon: HandCoins, note: t("givingNote", { count: home.giving.gifts }),
+  if (home.giving) kpis.push({ id: "giving", also: otherGiving, label: t("giving"), icon: HandCoins, note: t("givingNote", { count: home.giving.gifts }),
     value: format.number(Number(home.giving.totalCents) / 100, { style: "currency", currency: home.giving.currency, maximumFractionDigits: 0 }) });
   const taskOverdue = (task: NonNullable<WorkspaceHome["tasks"]>[number]) => task.due !== null && (task.source === "crm" ? task.due < nowIso : task.due < today);
   const taskDay = (task: NonNullable<WorkspaceHome["tasks"]>[number]) => task.due === null ? null : task.source === "crm" ? dayKey(task.due, home.timeZone) : task.due;
@@ -149,7 +152,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     values: { posts: point.value, members: dash?.community?.newMembers[index]?.value ?? null } }));
   const month = (date: string) => dash?.giving?.find((entry) => entry.currency === home.giving?.currency)?.raised.find((row) => row.date === date)?.value ?? null;
   const months = dash?.giving?.[0]?.raised.map((row) => row.date) ?? [];
-  const giving: HomeGiving | null = home.giving ? { currency: home.giving.currency, totalCents: home.giving.totalCents, gifts: home.giving.gifts,
+  const giving: HomeGiving | null = home.giving ? { currency: home.giving.currency, totalCents: home.giving.totalCents, gifts: home.giving.gifts, also: otherGiving,
     lastMonthCents: months[0] ? month(months[0]) : null, thisMonthCents: months[1] ? month(months[1]) : null,
     weeks: home.giving.trend.map((point) => ({ week: point.week, cents: point.value })) } : null;
   const desktop = kpis.length > 0 || dash?.tasks !== undefined || dash?.upcomingEvents !== undefined || dash?.community !== undefined;

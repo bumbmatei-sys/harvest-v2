@@ -15849,6 +15849,8 @@
     }
   },
   "Ledger": {
+    "anonymous": "Anonymous",
+      "refundOf": "Refund \u00b7 {name}",
     "recordGift": "Record gift",
     "byProject": "By project",
     "newProject": "New project",
@@ -15869,6 +15871,7 @@
       "expense": "Expense"
     },
     "kinds": {
+      "refund": "Refund",
       "gift": "Gift",
       "reversal": "Gift correction",
       "expense": "Expense"
@@ -17064,6 +17067,7 @@
       }
     },
     "dashboard": {
+      "alsoGiven": "and {amounts}",
       "range": "Time range",
       "ranges": {
         "4w": {
