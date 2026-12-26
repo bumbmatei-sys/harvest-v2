@@ -81,9 +81,9 @@ test("ministry Discover for every member, Your listings for owners, items under 
   const product = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "download", slug: productSlug, title: "Prayer Guide", summary: "A printable guide.", visibility: "listed", fileIds: [file] });
   await send("put", `/api/workspaces/${tenant}/catalog/${product.id}/state`, { version: product.version, state: "published" });
   // A second course the member has not started: the page offers it with one button.
-  const second = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "course", slug: `rest-${stamp}`, title: "Learning to Rest", summary: "Two weeks on the Sabbath.", visibility: "listed",
+  const unstarted = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "course", slug: `rest-${stamp}`, title: "Learning to Rest", summary: "Two weeks on the Sabbath.", visibility: "listed",
     lessons: [{ title: "One", body: lesson, published: true }] });
-  await send("put", `/api/workspaces/${tenant}/catalog/${second.id}/state`, { version: second.version, state: "published" });
+  await send("put", `/api/workspaces/${tenant}/catalog/${unstarted.id}/state`, { version: unstarted.version, state: "published" });
   await list("course", course.id);
   await list("product", product.id);
   await list("community", community.id);
