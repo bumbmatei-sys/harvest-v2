@@ -95,6 +95,7 @@ test("an expense whose answer was lost is on the list when the sheet closes, and
   await sheet.getByRole("button", { name: "Record expense" }).click();
   await expect(sheet).toContainText(saidLost);
   await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
   await expect(page.locator("[data-money-list]:visible button", { hasText: "Synthetic chairs" })).toHaveCount(1);
 });
 
