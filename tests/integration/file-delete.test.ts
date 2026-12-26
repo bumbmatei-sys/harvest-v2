@@ -142,3 +142,12 @@ it("names an automatic reply that sends the file, and never a private document's
   expect((await fileUses(db, "fd-owner", tenant, id)).uses).toEqual([{ kind: "doc", name: "Secret plans" }]);
   vi.unstubAllEnvs();
 });
+
+it("names the document a page cover is in, without its title for someone else's private document", async () => {
+  const { db } = f, id = await upload("fd-member", "cover.txt");
+  await ready(id);
+  const doc = await createDoc(db, "fd-owner", tenant, { title: "Retreat notes" });
+  await f.admin.query("update doc_pages set style = jsonb_build_object('coverFileId', $2::text) where doc_id = $1", [doc.id, id]);
+  expect((await fileUses(db, "fd-owner", tenant, id)).uses).toEqual([{ kind: "doc", name: "Retreat notes" }]);
+  expect((await fileUses(db, "fd-member", tenant, id)).uses).toEqual([{ kind: "private_doc", name: "" }]);
+});

@@ -16,7 +16,7 @@ CREATE TRIGGER files_stay_deleted BEFORE UPDATE OF status ON public.files FOR EA
 DO $$ DECLARE held text; BEGIN
   FOREACH held IN ARRAY ARRAY['files','catalog_items','catalog_files','catalog_lessons','catalog_lesson_attachments','catalog_landings','entitlements','blog_posts','blog_album_photos',
     'ministry_profiles','ministry_profile_fields','bio_pages','newsletter_campaigns','newsletter_campaign_revisions','newsletter_template_revisions','campaigns','campaign_links',
-    'services','service_parts','service_shared_parts','docs','doc_attachments','social_drafts','social_posts','social_auto_dm_rules','social_inbox_replies'] LOOP
+    'services','service_parts','service_shared_parts','docs','doc_attachments','doc_pages','social_drafts','social_posts','social_auto_dm_rules','social_inbox_replies'] LOOP
     EXECUTE format('CREATE POLICY file_uses_read ON public.%I FOR SELECT TO %I USING (current_setting(''app.file_uses'', true) = ''on'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', held, current_user);
   END LOOP;
   EXECUTE format('CREATE POLICY file_uses_album ON public.blog_album_photos FOR DELETE TO %I USING (current_setting(''app.file_uses'', true) = ''on'' AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user);
@@ -65,7 +65,8 @@ BEGIN
   UNION ALL SELECT CASE WHEN d.visibility = 'private' AND d.owner_id IS DISTINCT FROM current_setting('app.user_id', true) THEN 'private_doc' ELSE 'doc' END,
       CASE WHEN d.visibility = 'private' AND d.owner_id IS DISTINCT FROM current_setting('app.user_id', true) THEN '' ELSE d.title END, 0
     FROM public.docs d WHERE d.tenant_id = ministry
-    AND EXISTS (SELECT FROM public.doc_attachments a WHERE a.tenant_id = ministry AND a.doc_id = d.id AND a.file_id = p_file)
+    AND (EXISTS (SELECT FROM public.doc_attachments a WHERE a.tenant_id = ministry AND a.doc_id = d.id AND a.file_id = p_file)
+      OR EXISTS (SELECT FROM public.doc_pages g WHERE g.tenant_id = ministry AND g.doc_id = d.id AND g.style ->> 'coverFileId' = needle))
   UNION ALL SELECT 'post', '', 0 WHERE EXISTS (SELECT FROM public.social_drafts s WHERE s.tenant_id = ministry AND strpos(s.document::text, needle) > 0)
     OR EXISTS (SELECT FROM public.social_posts s WHERE s.tenant_id = ministry AND s.published_at IS NULL AND strpos(coalesce(s.delivery::text, '') || s.media::text, needle) > 0)
   UNION ALL SELECT 'auto_reply', '', 0 WHERE EXISTS (SELECT FROM public.social_auto_dm_rules r WHERE r.tenant_id = ministry AND strpos(r.rule::text, needle) > 0)
