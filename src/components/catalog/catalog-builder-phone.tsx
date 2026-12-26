@@ -1,5 +1,6 @@
 /** Harvest-owned: a course or a digital product on a phone, in the shared page builder (builder-phone.tsx): cover, title, short text, lessons or files as rows, the rest in drawers. No kit code; notes in docs/ui-sources.md. */
 "use client";
+import { ShownName } from "./shown-name";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowRight, Ellipsis, ExternalLink, Eye, ImagePlus, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ChevronRight, UserRound, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
@@ -62,7 +63,7 @@ export type CatalogBuilderProps = {
   /** A running autosave is waited for, none starts while a cover saves, and the cover sends the newest version. */
   settle: () => Promise<void>; onCoverBusy: (busy: boolean) => void; version: () => number;
   onSave: () => void; onPublish: () => void; onUnpublish: () => void; onArchive: () => void;
-  /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; discover: ReactNode; preview: ReactNode; library?: ReactNode;
+  /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; /** The sales page holds words that could not be saved: closing its drawer asks. */ salesUnsaved?: boolean; discover: ReactNode; preview: ReactNode; library?: ReactNode;
   /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
   /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
@@ -164,7 +165,7 @@ export function useCatalogSections(props: CatalogBuilderProps, narrow = false): 
     ...(course && !props.readerOnly ? [{ id: "structure", title: b("structure"), meta: b("lessonCount", { count: form.lessons.length }), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
     // Shown once, as the row under the title.
     { id: "author", title: b("author"), icon: UserRound, tone: "violet", body: props.author, unlisted: true },
-    ...(props.sales ? [{ id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia" as PhoneTone, body: props.sales }] : []),
+    ...(props.sales ? [{ id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia" as PhoneTone, body: props.sales, dirty: props.salesUnsaved }] : []),
     { id: "access", title: course ? b("whoCanJoin") : t("steps.access"), meta: props.accessLabel, icon: Users, tone: "green", body: props.access },
     ...(published ? [{ id: "discover", title: b("discover"), icon: Globe, tone: "teal" as PhoneTone, body: props.discover }] : []),
     ...(props.nextCourse ? [{ id: "next", title: b("nextCourse"), icon: ArrowRight, tone: "teal" as PhoneTone, body: props.nextCourse }] : []),
@@ -209,7 +210,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
   const { input, upload, pick, uploadError } = useCatalogUpload(props, covers.refresh);
   const { lessonWord, rows: lessonRows, structureOf, addOne, moveBy, toggle, remove } = useCatalogLessons(props);
   const rows = course ? lessonRows : form.fileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file)).map((file) => ({
-    id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime),
+    id: file.id, label: form.fileTitles[file.id]?.trim() || file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime),
   }));
   const problems = props.problems;
 
@@ -245,6 +246,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         onOpen: course ? props.onOpenLesson : undefined,
         fields: (id) => course ? <Open id={id} onOpen={props.onOpenLesson} /> : <>
           <p className="text-sm break-all">{byId.get(id)?.name}</p>
+          {editable && <ShownName id={id} form={form} set={set} label={b("shownName")} own={byId.get(id)?.name ?? ""} />}
           {editable && <Button type="button" variant="outline" className="min-h-11" onClick={() => pick(id)}><Upload aria-hidden="true" />{b("replace")}</Button>}
         </>,
         onMove: (id, by) => { if (course) { moveBy(id, by); return; } const at = chosen.current.indexOf(id); set("fileIds", move(chosen.current, at, at + by)); },

@@ -13,6 +13,7 @@ import { staffVerifyChurch } from "@/server/platform/church-directory";
 import { withUser } from "@/server/tenancy";
 import { createWorkspace } from "@/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 vi.mock("server-only", () => ({}));
 
@@ -22,6 +23,7 @@ let fixture: Awaited<ReturnType<typeof testDatabase>>;
 
 beforeAll(async () => {
   fixture = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(fixture.admin);
   const { db, admin } = fixture;
   const staff = "counts-staff";
   await db.insert(users).values([a, b, staff].map(id => ({ id, name: id, email: `${id}@example.invalid` })));

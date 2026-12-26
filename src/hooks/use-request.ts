@@ -36,6 +36,8 @@ export function useRequest() {
     const quiet = savingByItself();
     for (let again = false; ; again = true) {
       const result = await request<T>(path, init, fallback);
+      // Removed from the ministry while the page was open: draw it again, and it says so.
+      if (!result.ok && result.status === 403 && result.details?.code === "NOT_A_MEMBER") router.refresh();
       if (result.ok || result.status !== 401) return result;
       const next = await afterRefusal(init.method !== "GET", quiet, again);
       if (next === "again" && !init.signal?.aborted) continue;

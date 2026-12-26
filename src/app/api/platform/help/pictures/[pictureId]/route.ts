@@ -11,13 +11,14 @@ type Context = { params: Promise<{ pictureId: string }> };
 /** Each opening is written to the staff audit. */
 export async function GET(request: Request, context: Context) {
   try {
-    const { db, user } = await requireStaff(request, "answer");
-    return picture(await staffPicture(db, user, (await context.params).pictureId));
+    const gate = await requireStaff(request, "answer");
+    const id = (await context.params).pictureId;
+    return picture(await gate.run(() => staffPicture(gate.db, gate.user, id)));
   } catch (error) { return errorResponse(error); }
 }
 export async function DELETE(request: Request, context: Context) {
   try {
-    const { db, user } = await requireStaff(request, "answer");
-    return Response.json(await staffRemove(db, user, "picture", (await context.params).pictureId), { headers: noStore });
+    const gate = await requireStaff(request, "answer");
+    return Response.json(await gate.run(async () => staffRemove(gate.db, gate.user, "picture", (await context.params).pictureId)), { headers: noStore });
   } catch (error) { return errorResponse(error); }
 }

@@ -91,3 +91,22 @@ export async function afterRefusal(write: boolean, quiet: boolean, again: boolea
   if (quiet) return "stay";
   return await signInAgain() ? "again" : "stay";
 }
+
+/** `fetch` for the screens that send their own requests: the page's person goes with it, and a 401 is dealt with as everywhere else. */
+export async function heldFetch(url: string, init: RequestInit = {}, quiet = savingByItself(), write = (init.method ?? "GET") !== "GET"): Promise<{ response: Response; leave: boolean }> {
+  for (let again = false; ; again = true) {
+    const response = await fetch(url, { ...init, headers: { ...pageHeaders(), ...init.headers as Record<string, string> | undefined } });
+    if (response.status !== 401) return { response, leave: false };
+    const next = await afterRefusal(write, quiet, again);
+    if (next === "again" && !init.signal?.aborted) continue;
+    return { response, leave: next === "leave" };
+  }
+}
+
+/** A read behind a screen with writing on it. A refusal keeps the screen and shows the line; nothing opens. */
+export const heldRead = async (url: string, init: RequestInit = {}) => (await heldFetch(url, init, true, true)).response;
+/** The same for a refresh that repeats: a kept refusal reads as "not now", so the refreshing carries on. */
+export async function heldPoll(url: string, init: RequestInit = {}): Promise<Response> {
+  const { response, leave } = await heldFetch(url, init, true, true);
+  return response.status === 401 && !leave ? new Response(null, { status: 503 }) : response;
+}

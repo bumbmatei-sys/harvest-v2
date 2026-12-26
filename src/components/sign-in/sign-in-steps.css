@@ -3,7 +3,7 @@
 /* The landscape takes what the step leaves over, never more than as drawn and never less than a strip. */
 .si-art { --si-art: clamp(5.5rem, calc(var(--si-height) - 26rem), 22rem); container-type: size; position: relative; height: var(--si-art); flex: none; overflow: hidden; }
 .si-land { position: absolute; inset: 0; }
-.dark .si-land { filter: brightness(.62) saturate(.9); }
+.dark .si .si-land { filter: brightness(.62) saturate(.9); }
 .si-tile { position: absolute; left: 50%; top: calc(50% - 1rem); translate: -50% -50%; --si-tile: clamp(2.75rem, calc(var(--si-art) - 5rem), 104px); width: var(--si-tile); height: var(--si-tile); border-radius: 29%; display: grid; place-items: center; background: var(--si-plate); box-shadow: var(--shadow-soft); }
 .si-tile img { width: 60%; height: 60%; }
 .si-mark, .si-verse { display: none; }

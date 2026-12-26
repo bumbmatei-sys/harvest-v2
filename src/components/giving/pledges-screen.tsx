@@ -1,6 +1,6 @@
 /** Harvest-owned: the ministry's pledges (missing screens `pledges`). No kit code; the shared screen frame, chips, cards, progress, drawers and fields. Amounts of different currencies are never added together. */
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
 import { useRequest } from "@/hooks/use-request";
+import { useOnce } from "@/hooks/use-once";
 import { parseCents, shortCents } from "@/lib/fundraising";
 import { cn } from "@/lib/utils";
 import { line, MoneyScreen, rowClass } from "./giving-people-parts";
@@ -112,7 +113,10 @@ function One({ tenantId, pledge, canRecord, money }: { tenantId: string; pledge:
 
 function NewPledge({ tenantId, fundraisers, onDone }: { tenantId: string; fundraisers: { id: string; title: string }[]; onDone: () => void }) {
   const t = useTranslations("GivingPeople.pledges"), send = useRequest(), router = useRouter();
-  const [key] = useState(() => `pledge.${crypto.randomUUID()}`);
+  const once = useOnce(), errors = useTranslations("SaveAnswer");
+  // Closing the drawer unmounts the form: what may have been saved is read again then.
+  const { closed } = once;
+  useEffect(() => () => closed(() => router.refresh()), [closed, router]);
   const [fundraising, setFundraising] = useState(fundraisers[0]!.id), [person, setPerson] = useState<{ id: string; label: string } | null>(null), [name, setName] = useState("");
   const [amount, setAmount] = useState(""), [date, setDate] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function save(event: React.FormEvent) {
@@ -120,11 +124,11 @@ function NewPledge({ tenantId, fundraisers, onDone }: { tenantId: string; fundra
     const amountCents = parseCents(amount);
     if (!amountCents) { setError(t("checkAmount")); return; }
     setBusy(true); setError("");
-    const result = await send(`/api/workspaces/${tenantId}/fundraising/${fundraising}/pledges`, { method: "POST", headers: { "Idempotency-Key": key },
+    const result = await send(`/api/workspaces/${tenantId}/fundraising/${fundraising}/pledges`, { method: "POST", headers: { "Idempotency-Key": `pledge.${once.key()}` },
       body: { amountCents, contactId: person?.id ?? null, supporterName: person ? null : name.trim() || null, expectedOn: date || null } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
-    router.refresh(); onDone();
+    if (!result.ok) { setError(once.answered(result) ? errors("maybeSavedSafe") : result.error); return; }
+    once.answered(result); router.refresh(); onDone();
   }
   return <form className={cn("flex flex-col gap-4", builderFields)} onSubmit={(event) => void save(event)}>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

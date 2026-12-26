@@ -103,7 +103,7 @@ export function ReferChurchDialog({ tenantId, open, onOpenChange, onSent }: {
 
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogContent className={cn("sm:max-w-md max-lg:overflow-y-auto", phoneFormDialog)} data-phone-form="" data-refer-church-dialog="" data-step={step}>
+      <DialogContent data-discard-guard="" className={cn("sm:max-w-md max-lg:overflow-y-auto", phoneFormDialog)} data-phone-form="" data-refer-church-dialog="" data-step={step}>
         <DialogHeader>
           <DialogTitle>{titles[step]}</DialogTitle>
           <DialogDescription className={cn(step !== "church" && step !== "done" && "sr-only")}>

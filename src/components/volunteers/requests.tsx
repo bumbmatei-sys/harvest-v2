@@ -47,7 +47,7 @@ export function RequestsView({ context }: { context: RosterContext }) {
       cells: {
         person: <div data-request-row={name ?? request.id}><PersonRow name={name} you={request.userId === context.me} /></div>,
         shift: slot ? <div className="flex min-w-0 flex-col"><span className="truncate font-medium">{slot.title}</span>
-          <span className="truncate text-xs text-muted-foreground tabular-nums">{t("requests.when", { day: format.dateTime(printableDay(dayDate(slot.serviceDate)), { weekday: "short", day: "numeric", month: "short" }), time: format.dateTime(new Date(slot.startsAt), { hour: "numeric", minute: "2-digit", timeZone }) })}</span></div>
+          <span className="truncate text-xs text-muted-foreground tabular-nums">{t("requests.when", { day: format.dateTime(printableDay(dayDate(slot.serviceDate)), { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }), time: format.dateTime(new Date(slot.startsAt), { hour: "numeric", minute: "2-digit", timeZone }) })}</span></div>
           : <span className="text-muted-foreground">{t("noRole")}</span>,
         kind: <div className="flex flex-col gap-0.5"><span className="whitespace-nowrap">{t(`requests.kinds.${request.kind}`)}</span>
           {request.kind === "swap" && <span className="whitespace-nowrap text-xs text-muted-foreground">{request.replacementAcceptedAt ? t("requests.accepted", { name: replacement }) : t("requests.awaiting", { name: replacement })}</span>}</div>,

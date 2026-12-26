@@ -137,7 +137,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
   const title = t("editTask");
   const peekSheet = rowCover && task && sheet ?     <PhoneSheet open={peek} onOpenChange={(value) => { setPeek(value); if (value) setError(""); }}>
       <PhoneSheetTrigger asChild><button type="button" data-task-row-open aria-label={t("openTaskNamed", { task: task.title })} className="absolute inset-0 hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring phone-list:block" /></PhoneSheetTrigger>
-      <PhoneSheetContent title={t("task")} closeLabel={t("close")} data-task-sheet="" className="overflow-y-auto">
+      <PhoneSheetContent data-discard-guard="" title={t("task")} closeLabel={t("close")} data-task-sheet="" className="overflow-y-auto">
         <p className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{task.title}</p>
         {sheet.line && <p data-task-sheet-line="" className="mt-2 text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{sheet.line}</p>}
         {task.body && <p className="mt-3 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{task.body}</p>}

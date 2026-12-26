@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CalendarDays, Clock, Newspaper } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type BlogCardData = { href: string; title: string; excerpt: string; date: string; dateTime: string; minutes?: string; coverUrl: string | null };
+export type BlogCardData = { href: string; title: string; excerpt: string; /** The day as text, or a node that writes it on the reader's clock. */ date: React.ReactNode; dateTime: string; minutes?: string; coverUrl: string | null };
 
 /** One article card: picture (or a quiet placeholder), title, excerpt, date and reading time. The whole card is one link with a 44px+ target. */
 export function BlogArticleCard({ card, headingLevel = 2, className }: { card: BlogCardData; headingLevel?: 2 | 3; className?: string }) {

@@ -1,12 +1,11 @@
 import "server-only";
 import { getDb, type Database } from "../db/client";
 import { message } from "../i18n/messages";
-import { getAuth } from "./auth-instance";
 import { bibleScreensEnabled } from "./bible-mode";
 import { errorResponse, verifiedUser, verifyOrigin } from "./http";
 import { readBoundedJson } from "./request-json";
 import { AccessError } from "./permissions";
-import { assertFreshSignIn, staffRole } from "./platform/staff";
+import { requireStaff } from "./platform/require-staff";
 
 const headers = { "Cache-Control": "private, no-store" };
 const off = () => new Response(null, { status: 404 });
@@ -30,18 +29,14 @@ export function readingPlanRoute<P>(run: Run<P>, { write = false, status = 200 }
     } catch (error) { return failure(error); }
   };
 }
-/** Harvest staff review: the staff role and a recent sign-in, as for Discover; anyone else gets the neutral not found. */
+/** Harvest staff review: the staff role and the second check, as for Discover; anyone else gets the neutral not found. */
 export function readingPlanStaffRoute<P>(run: Run<P>, { write = false } = {}) {
   return async (request: Request, context: { params: Promise<P> }) => {
     if (!bibleScreensEnabled()) return off();
     try {
       if (write) verifyOrigin(request);
-      const session = await getAuth().api.getSession({ headers: request.headers });
-      if (!session) throw new AccessError(401, message("Errors.signInToContinue"));
-      const db = getDb();
-      if (!(await staffRole(db, session.user.id))) throw new AccessError(404, message("Errors.workspaceUnavailable"));
-      assertFreshSignIn(session.session.createdAt, new Date());
-      return Response.json(await run({ db, user: session.user.id, params: await context.params, body: write ? await body(request) : undefined, request }), { headers });
+      const gate = await requireStaff(request, "answer", { originChecked: true }), params = await context.params, sent = write ? await body(request) : undefined;
+      return Response.json(await gate.run(() => run({ db: gate.db, user: gate.user, params, body: sent, request })), { headers });
     } catch (error) { return failure(error); }
   };
 }

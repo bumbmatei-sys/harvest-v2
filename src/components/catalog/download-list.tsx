@@ -9,14 +9,14 @@ import { MemberFileViewer } from "@/components/files/member-file-viewer";
 import { SaveOffline, useSavedCopy } from "@/components/files/saved-copy";
 import { plainName } from "@/lib/my-resources";
 
-type File = { id: string; name: string };
+type File = { id: string; name: string; title?: string };
 const ref = (slug: string, file: File) => ({ source: "product" as const, slug, fileId: file.id, lessonId: null, name: file.name, mime: null });
 
 function Row({ slug, file, onOpen }: { slug: string; file: File; onOpen: () => void }) {
   const t = useTranslations("CatalogPublic"), state = useSavedCopy(ref(slug, file));
   return <li className="flex items-center gap-2 p-3" data-member-file={file.id}>
     <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-    <span className="min-w-0 flex-1 truncate font-medium">{plainName(file.name)}</span>
+    <span className="min-w-0 flex-1 truncate font-medium">{file.title || plainName(file.name)}</span>
     <SaveOffline state={state} name={file.name} variant="row" />
     <Button type="button" variant="outline" className="min-h-11 rounded-full" aria-label={t("openNamed", { name: file.name })} onClick={onOpen}><Eye aria-hidden="true" />{t("open")}</Button>
   </li>;

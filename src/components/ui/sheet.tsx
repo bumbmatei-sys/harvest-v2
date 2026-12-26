@@ -4,14 +4,11 @@ import { useTranslations } from "next-intl";
 
 import * as React from "react"
 import { useBackLayer } from "@/hooks/use-back-layer"
-import { ConfirmDialog } from "@/components/confirm-dialog"
+import { DiscardGuard, useDiscardGuard } from "@/components/ui/discard-guard"
 import { useSheetSwipe } from "@/components/ui/sheet-swipe"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
-
-/** What a sheet's content tells its root: whether it may be left without asking about unsaved work. */
-const SheetGuard = React.createContext<React.RefObject<(() => boolean) | null> | null>(null)
 
 /** Back (browser or Android) closes it before it leaves the page; `backCloses={false}` for a surface that keeps its own history entry. */
 function Sheet({
@@ -23,7 +20,7 @@ function Sheet({
 }: React.ComponentProps<typeof SheetPrimitive.Root> & { backCloses?: boolean }) {
   const guard = React.useRef<(() => boolean) | null>(null)
   const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses, mayClose: () => guard.current?.() ?? true })
-  return <SheetGuard.Provider value={guard}><SheetPrimitive.Root data-slot="sheet" {...props} {...layer} /></SheetGuard.Provider>
+  return <DiscardGuard.Provider value={guard}><SheetPrimitive.Root data-slot="sheet" {...props} {...layer} /></DiscardGuard.Provider>
 }
 
 function SheetTrigger({
@@ -96,40 +93,27 @@ function SheetContent({
   overlayClassName?: string
   /** Bottom sheets only: as tall as its content (a short menu of a few rows). Otherwise a bottom sheet opens at 80% of the screen. */
   fit?: boolean
-  /** Bottom sheets only: something is being saved, so the sheet cannot be dismissed. */
+  /** Bottom sheets and side panels: something is being saved, so it cannot be dismissed. */
   busy?: boolean
-  /** Bottom sheets only: whether closing would lose work. Left out, the sheet works it out from what was typed into its forms. */
+  /** Bottom sheets and side panels: whether closing would lose work. Left out, it is worked out from what was typed into its forms. */
   dirty?: boolean
 }) {
   const t = useTranslations("ComponentsUiSheet");
   const bottom = side === "bottom"
-  const [asking, setAsking] = React.useState(false)
-  const closer = React.useRef<HTMLButtonElement>(null)
-  const node = React.useRef<HTMLDivElement | null>(null), back = React.useRef<HTMLElement | null>(null), sized = React.useRef<ResizeObserver | null>(null)
+  const sized = React.useRef<ResizeObserver | null>(null)
   const keepHeight = bottom && !fit
-  const { ref: swipeRef, changed, swipe } = useSheetSwipe(bottom, () => {
-    if (mayLeave()) swipe.current?.slideOut(() => closer.current?.click())
-    else swipe.current?.back()
-  })
-  /** Every way of dismissing a bottom sheet asks this first: the X, the backdrop, Escape and the swipe. */
-  function mayLeave() {
-    if (!bottom) return true
-    if (busy) return false
-    if (!(dirty ?? changed())) return true
-    // "Keep editing" returns to where the person was in the sheet.
-    const sheet = node.current, active = document.activeElement
-    back.current = sheet && active instanceof HTMLElement && sheet.contains(active) ? active : sheet
-    setAsking(true)
-    return false
-  }
-  const guard = React.useContext(SheetGuard)
+  const awayRef = React.useRef<() => void>(() => {})
+  const { ref: swipeRef, changed, swipe } = useSheetSwipe(bottom, () => awayRef.current())
+  // The left sheet is the menu and the top one a notice: neither holds a form.
+  const { mayLeave, escape, click, question, closerRef, keepNode } = useDiscardGuard({ on: bottom || side === "right", busy, dirty, changed })
   React.useEffect(() => {
-    if (!guard) return
-    guard.current = mayLeave
-    return () => { guard.current = null }
+    awayRef.current = () => {
+      if (mayLeave()) swipe.current?.slideOut(() => closerRef.current?.click())
+      else swipe.current?.back()
+    }
   })
   const content = React.useCallback((element: HTMLDivElement | null) => {
-    node.current = element
+    keepNode(element)
     swipeRef(element)
     sized.current?.disconnect()
     // Once open it only grows (never past the room a keyboard leaves, see --sheet-room): an error, a longer text or a shorter list never makes it jump down under the person's finger.
@@ -144,7 +128,7 @@ function SheetContent({
     }
     if (typeof ref === "function") ref(element)
     else if (ref) ref.current = element
-  }, [swipeRef, ref, keepHeight])
+  }, [swipeRef, ref, keepHeight, keepNode])
   return (
     <SheetPortal>
       <SheetOverlay className={overlayClassName} />
@@ -164,21 +148,9 @@ function SheetContent({
         )}
         {...props}
         ref={content}
-        onEscapeKeyDown={(event) => {
-          // The sheet hears Escape even while the question is open over it: there it means "keep editing".
-          if (asking) { event.preventDefault(); setAsking(false); return }
-          // The same for a question that something inside asked ("Remove the cover?"): Escape answers it with its own Cancel and the sheet stays.
-          const own = node.current
-          const over = own && [...document.querySelectorAll<HTMLElement>('[role="alertdialog"][data-state="open"]')].find((dialog) => !dialog.contains(own) && !!(own.compareDocumentPosition(dialog) & Node.DOCUMENT_POSITION_FOLLOWING))
-          if (over) { event.preventDefault(); over.querySelector<HTMLElement>('[data-slot="alert-dialog-cancel"]')?.click(); return }
-          onEscapeKeyDown?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault()
-        }}
+        onEscapeKeyDown={(event) => escape(event, onEscapeKeyDown)}
         onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
-        onClickCapture={(event) => {
-          onClickCapture?.(event)
-          // React bubbles clicks out of portals too: only ones inside this sheet count.
-          if (event.currentTarget.contains(event.target as Node) && (event.target as Element).closest("[data-sheet-dismiss]") && !mayLeave()) { event.preventDefault(); event.stopPropagation() }
-        }}
+        onClickCapture={(event) => { onClickCapture?.(event); click(event) }}
       >
         {side === "bottom" && showHandle && (
           <div data-slot="sheet-handle" aria-hidden="true" className="mx-auto -mb-2 mt-2 h-1.5 w-12 shrink-0 rounded-full bg-border" />
@@ -194,11 +166,10 @@ function SheetContent({
             <span className="sr-only">{t("close")}</span>
           </SheetPrimitive.Close>
         )}
-        {bottom && (
+        {(bottom || side === "right") && (
           <>
-            <SheetPrimitive.Close ref={closer} data-sheet-closer="" tabIndex={-1} aria-hidden="true" className="hidden" />
-            <ConfirmDialog open={asking} onOpenChange={setAsking} title={t("discardTitle")} description={t("discardBody")} confirmLabel={t("discard")} cancelLabel={t("keepEditing")}
-              returnFocusRef={back} onConfirm={() => { back.current = null; closer.current?.click() }} />
+            <SheetPrimitive.Close ref={closerRef} data-sheet-closer="" tabIndex={-1} aria-hidden="true" className="hidden" />
+            {question}
           </>
         )}
       </SheetPrimitive.Content>

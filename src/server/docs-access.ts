@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Transaction } from "../db/client";
-import { auditLogs, docPageShares, docShares, docs, users } from "../db/schema";
+import { auditLogs, docPageShares, docShares, docs, users, workspaceMembers } from "../db/schema";
 import { docRights, type DocRights } from "../lib/docs";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
@@ -17,6 +17,16 @@ export const audit = (tx: Transaction, tenantId: string, actorId: string, action
   tx.insert(auditLogs).values({ tenantId, actorId, action, targetId, metadata: Object.fromEntries(Object.entries(metadata).map(([k, v]) => [k, String(v)])) });
 
 /**
+ * The role that counts for a private doc (database: docs_role, 0446): a collaborator managing Office is an admin elsewhere, and a member here, so private
+ * docs stay with their writer, the people they are shared with, owners and admins.
+ */
+export async function privateDocRole(tx: Transaction, tenantId: string, user: string, role: string) {
+  if (role !== "admin") return role;
+  const [member] = await tx.select({ stored: workspaceMembers.roleId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, user)));
+  return member?.stored === "collaborator" ? "member" : role;
+}
+
+/**
  * Loads a doc and what the caller may do with it (`docRights`: the same rule as the database policies). A doc the caller may not read is not returned by the database,
  * so it answers "not available". The row lock is taken only by someone who may change the doc (a row the update policy hides cannot be locked).
  */
@@ -24,7 +34,7 @@ export async function loadDoc(tx: Transaction, tenantId: string, docId: string, 
   const [row] = await tx.select().from(docs).where(and(eq(docs.tenantId, tenantId), eq(docs.id, docId), trashed ? isNotNull(docs.deletedAt) : isNull(docs.deletedAt)));
   if (!row) throw gone();
   const [share] = await tx.select({ role: docShares.role }).from(docShares).where(and(eq(docShares.docId, row.id), eq(docShares.userId, user)));
-  let rights: DocRights = docRights(role, row.ownerId, user, { visibility: row.visibility, ministryAccess: row.ministryAccess, share: share?.role ?? null });
+  let rights: DocRights = docRights(row.visibility === "private" ? await privateDocRole(tx, tenantId, user, role) : role, row.ownerId, user, { visibility: row.visibility, ministryAccess: row.ministryAccess, share: share?.role ?? null });
   let pageRoles: Record<string, "view" | "comment" | "edit"> | null = null;
   if (!rights.read) {
     // A person with a page share (and nothing else) sees only the shared page. Everything that does not name a page still answers "not available".

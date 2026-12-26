@@ -38,6 +38,7 @@ function Figures({ report }: { report: ReportView }) {
     ...(["scans", "responses", "registrations", "attendance", "invited", "joined"] as const).flatMap((key) => f[key] ? [[t(key), number(f[key]!)] as [string, string]] : []),
     ...(report.pledged ?? []).map((line) => [report.pledged!.length > 1 ? `${t("pledged")} (${line.currency})` : t("pledged"), money(line.pledgedCents, line.currency)] as [string, string]),
     ...f.budget === null ? [] : [[t("planned"), money(f.budget.plannedCents, f.budget.currency)], [t("spent"), money(f.budget.spentCents, f.budget.currency)]] as [string, string][],
+    ...(f.otherSpent ?? []).map((line) => [`${t("spent")} (${line.currency})`, money(line.spentCents, line.currency)] as [string, string]),
     ...(report.raised ?? []).map((line) => [report.raised!.length > 1 ? `${t("raised")} (${line.currency})` : t("raised"), money(line.raisedCents, line.currency)] as [string, string]),
   ];
   return <><dl className="grid grid-cols-2 gap-2 empty:hidden sm:grid-cols-3 lg:grid-cols-5" data-report-figures="">{rows.map(([label, value]) => <div key={label} className="min-w-0 rounded-lg bg-muted/50 px-3 py-2">
@@ -53,8 +54,9 @@ function Evidence({ tenantId, files }: { tenantId: string; files: ReportFile[] }
   const t = useTranslations("ProjectReport");
   if (!files.length) return null;
   return <div className="space-y-2" data-report-evidence=""><h3 className="text-sm font-medium">{t("evidence")}</h3><ul className={box}>{files.map((file) => <li key={file.id}>
-    <a href={`/api/workspaces/${tenantId}/files/${file.id}/download`} className="flex min-h-12 items-center gap-3 text-sm underline-offset-4 hover:underline">
-      <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 truncate">{file.name}</span></a></li>)}</ul></div>;
+    {file.deleted ? <span className="flex min-h-12 items-center gap-3 text-sm text-muted-foreground" data-file-deleted=""><FileText aria-hidden="true" className="size-4 shrink-0" />{t("fileDeleted")}</span>
+      : <a href={`/api/workspaces/${tenantId}/files/${file.id}/download`} className="flex min-h-12 items-center gap-3 text-sm underline-offset-4 hover:underline">
+      <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 truncate">{file.name}</span></a>}</li>)}</ul></div>;
 }
 
 /** While a report is a draft: each file of the project as a row with a round check. With none yet, one row adds a file and picks it. */
@@ -70,10 +72,10 @@ function EvidencePick({ tenantId, campaignId, files, chosen, disabled, onChange,
     setAdding(false);
   }
   return <div className="space-y-2" data-report-evidence-pick=""><h3 id="report-files" className="text-sm font-medium">{t("evidence")}</h3>
-    {files.length > 0 ? <ul className={box} aria-labelledby="report-files">{files.map((file) => { const on = chosen.includes(file.id); return <li key={file.id}>
+    {files.length > 0 ? <ul className={box} aria-labelledby="report-files">{files.filter((file) => !file.deleted || chosen.includes(file.id)).map((file) => { const on = chosen.includes(file.id); return <li key={file.id}>
       <button type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => { if (on) onChange(chosen.filter((id) => id !== file.id)); else if (chosen.length >= reportFileLimit) notify.error(t("filesFull", { count: reportFileLimit })); else onChange([...chosen, file.id]); }}
         className="flex min-h-12 w-full items-center gap-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{file.name}</span>
+        <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{file.deleted ? t("fileDeleted") : file.name}</span>
         <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>{on && <Check className="size-3.5" />}</span></button></li>; })}</ul>
       : <div className={box}><button type="button" disabled={disabled || adding} onClick={() => input.current?.click()} className="flex min-h-12 w-full items-center gap-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <Plus aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />{t(adding ? "addingFile" : "addFile")}</button></div>}

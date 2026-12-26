@@ -1,4 +1,6 @@
 import { communityPostLink } from "@/lib/site-address";
+import { Button } from "@/components/ui/button";
+import { commentPage, pages } from "@/lib/community-lists";
 import Link from "next/link";
 import type { DateTimeFormatOptions } from "next-intl";
 import { takesPlace } from "@/lib/reader-zone";
@@ -31,10 +33,11 @@ import { EditHistory } from "@/components/communities/edit-history";
 // A missing or removed post is not found; a non-member never gets here (the member layout redirects).
 const missingPost = (error: unknown): never => { if (error instanceof AccessError && error.status === 404) notFound(); throw error; };
 
-export default async function PostPage({ params }: { params: Promise<{ slug: string; postId: string }> }) {
+export default async function PostPage({ params, searchParams }: { params: Promise<{ slug: string; postId: string }>; searchParams?: Promise<{ comments?: string }> }) {
   if (!communitiesEnabled()) notFound();
   const session = await pageSession("personal"), { slug, postId } = await params, me = session.user.id;
-  const { context, post, attachments, comments } = await getPost(getDb(), me, slug, postId).catch(missingPost);
+  const shown = pages((await searchParams)?.comments, commentPage);
+  const { context, post, attachments, comments, earlier, total } = await getPost(getDb(), me, slug, postId, shown * commentPage).catch(missingPost);
   const t = await getTranslations("CommunityForum"), format = await getFormatter(), files = `/api/communities/${context.slug}/files`;
   // Muted until a moment: on the reader's clock, the zone named until their browser has told us it.
   const zone = await readerZone();
@@ -62,6 +65,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       commentsOff: post.commentsOff, likesOff: post.likesOff, details: { photos: details.photos.map((p) => ({ id: p.id, name: p.name })), location: details.location, feeling: details.feeling,
         mentions: details.mentions.map((m) => ({ id: m.userId, name: m.name })),
         linkedItems: details.linkedItems.flatMap((item) => item.available ? [{ ...item, available: true as const }] : []) } } } : undefined} />;
+  // A long thread shows its newest comments; the earlier ones are one tap away.
+  const earlierLink = earlier && <Button asChild variant="outline" className="min-h-11 w-full" data-earlier-comments=""><Link href={`/communities/${context.slug}/posts/${post.id}?comments=${shown + 1}`} prefetch={false} scroll={false}>{t("earlierComments")}</Link></Button>;
   // Phones (founder mockup): Discussion header, the post card, "Comments · N", comment cards and the bottom comment bar. Video, photos, location, linked items and edit history stay in the post card.
   const phone = <div className="cp cp-main lg:hidden" data-post-phone="">
     <div className="cp-roomhead"><Link href={`/communities/${context.slug}/forum`} prefetch={false} className="cp-btn cp-icon" aria-label={t("backToForum")}><Ic name="back" /></Link><h2 className="cp-h2">{tp("discussion")}</h2></div>
@@ -83,9 +88,10 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <LinkedItemCards items={details.linkedItems} />
         {post.editedAt && <p className="cp-small" style={{ display: "flex", gap: 8, alignItems: "center" }}>{t("edited")}{context.canModerate && <EditHistory slug={context.slug} targetType="post" targetId={post.id} name={post.title} compact />}</p>}
       </div>
-      <PostFooter slug={context.slug} postId={post.id} title={post.title} likes={post.likes} liked={post.liked} likesOff={post.likesOff} likeDisabled={post.held || Boolean(muted) || context.archived} comments={comments.length} canReply={canReply} />
+      <PostFooter slug={context.slug} postId={post.id} title={post.title} likes={post.likes} liked={post.liked} likesOff={post.likesOff} likeDisabled={post.held || Boolean(muted) || context.archived} comments={total} canReply={canReply} />
     </article>
-    <Section title={tpp("commentsTitle", { count: comments.length })} />
+    <Section title={tpp("commentsTitle", { count: total })} />
+    {earlierLink}
     {comments.map((c) => { const name = forumAuthorName(t, c.authorId, c.authorName); return <div key={c.id} className="cp-card cp-pad cp-comment">
       <div className="cp-row"><Ava id={c.authorId ?? "former"} name={c.authorId ? name : ""} /><div className="cp-grow"><h3 className="cp-h3">{name}</h3><small className="cp-small">{format.relativeTime(c.createdAt, now)}</small></div></div>
       <p className="cp-p">{c.body}</p>
@@ -104,7 +110,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
     <Link href={`/communities/${context.slug}/forum`} prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-sm text-foreground/80 hover:text-foreground max-lg:hidden">
       <ArrowLeft className="size-4" aria-hidden="true" />{t("backToForum")}</Link>
     <PostThread slug={context.slug} category={category} footer={footer}
-      post={{ ...post, excerpt: "", comments: comments.length, hasVideo: Boolean(post.video) }}
+      post={{ ...post, excerpt: "", comments: total, hasVideo: Boolean(post.video) }}
       detail={{ body, likeDisabled: post.held || Boolean(muted) || context.archived, replyTarget: canReply ? "reply-body" : undefined }}
       meta={post.editedAt && <>
         <span className="text-muted-foreground text-xs">{t("edited")}</span>
@@ -117,7 +123,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
             mentions: details.mentions.map((m) => ({ id: m.userId, name: m.name })),
             // A reference that is no longer available is dropped on save; the server would refuse it.
             linkedItems: details.linkedItems.flatMap((item) => item.available ? [{ ...item, available: true as const }] : []) } } } : undefined} />}>
-      <PostComments count={comments.length}>
+      <PostComments count={total}>
+        {earlierLink}
         {comments.map((c) => { const name = forumAuthorName(t, c.authorId, c.authorName); return <PostComment key={c.id} authorId={c.authorId} authorName={c.authorName} body={c.body} createdAt={c.createdAt}
           like={<LikeButton className="text-muted-foreground h-auto min-h-11 px-2 text-sm lg:min-h-8" slug={context.slug} targetType="comment" targetId={c.id} likes={c.likes} liked={c.liked} disabled={post.likesOff || c.held || Boolean(muted)} label={name} />}
           badges={(c.held || c.harvestHidden) && <>{c.held && <Badge variant="outline">{t("awaitingReview")}</Badge>}{c.harvestHidden && <HiddenByHarvest />}</>}

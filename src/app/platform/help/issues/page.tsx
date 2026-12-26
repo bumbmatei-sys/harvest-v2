@@ -10,6 +10,6 @@ export function generateMetadata(): Promise<Metadata> { return staffMetadata(hel
 
 // Harvest staff only; everyone else gets the neutral 404. Only staff who may publish can add or change anything.
 export default async function StaffIssuesPage() {
-  const { publish } = await staffHelpPage();
+  const { publish } = await staffHelpPage("/platform/help/issues");
   return <StaffPublished kind="issue" publish={publish} />;
 }

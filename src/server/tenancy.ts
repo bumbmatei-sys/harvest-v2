@@ -6,6 +6,7 @@ import { workspaceMemberAccess, workspaceMembers } from "../db/schema";
 import { effectiveRoleFor, roleToken, type AccessGrants } from "../lib/access-areas";
 import { canAccessFeature, featureAccessFor } from "./feature-access";
 import { AccessError, requirePermission, type Permission } from "./permissions";
+import { staffSession } from "./platform/staff-session";
 
 // Explicit columns: withTenant also runs against databases mid-upgrade, before can_manage_admins exists.
 const member = { tenantId: workspaceMembers.tenantId, userId: workspaceMembers.userId, roleId: workspaceMembers.roleId };
@@ -14,6 +15,9 @@ export async function withUser<T>(db: Database, userId: string, run: (tx: Transa
   if (!userId) throw new AccessError(401, message("Errors.signInToContinue"));
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+    // Staff requests also name their session, which the staff functions check the second check against.
+    const session = staffSession.getStore();
+    if (session) await tx.execute(sql`select set_config('app.session_id', ${session}, true)`);
     return run(tx);
   });
 }
@@ -60,7 +64,7 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
     const [locked] = await tx.select({ ...member, closing: context?.closable ? sql<boolean>`public.ministry_closing(${tenant}::uuid)` : sql<boolean>`false` }).from(workspaceMembers).where(and(
       eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, tenant),
     )).for("share");
-    if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
+    if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), { code: "NOT_A_MEMBER", ...e2eReason("no_membership") });
     if (locked.closing && !options.allowClosing) throw new AccessError(409, message("Errors.ministryClosing"), { code: "MINISTRY_CLOSING" });
     // A collaborator's grants are read inside the locked transaction. `access` is the role token (carries the grants); `role` is the role effective for this
     // capability, so callbacks that compare roles see what the database checks see (admin for manage, viewer for view).

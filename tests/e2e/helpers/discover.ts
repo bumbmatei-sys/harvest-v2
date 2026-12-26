@@ -13,7 +13,13 @@ export async function discoverAdmin() {
     /** The review queue is global, so a spec that counts rows starts from an empty one (other specs in the same run approve listings of their own). */
     async reset() { await q("delete from discover_reports"); await q("delete from discover_controls"); await q("delete from discover_ministry_standing"); },
     /** Grant a Harvest staff role to a signed-in test user (the ops script does this in a real deployment). */
-    async grantStaff(email: string, role: "reviewer" | "admin") { await q("select public.platform_staff_grant($1, $2, $3)", [await userId(email), role, "e2e ops"]); },
+    async grantStaff(email: string, role: "helper" | "admin" | "owner") {
+      const user = await userId(email);
+      await q("select public.platform_staff_grant($1, $2, $3)", [user, role, "e2e ops"]);
+      // The signed-in sessions count as having passed the second check; setting it up is harvest-team.spec.ts.
+      await q("select set_config('app.platform_staff', 'on', false)");
+      await q("insert into platform_second_checks(session_id, user_id, method) select id, user_id, 'setup' from sessions where user_id = $1 on conflict (session_id) do update set checked_at = now()", [user]);
+    },
     /** A reviewer decision made directly in the database (approve, reject, suspend, reinstate). */
     async decide(type: string, id: string, decision: "approve" | "reject" | "suspend" | "reinstate", reason: string | null = null) {
       const [control] = await q<{ tenant_id: string; version: number }>("select tenant_id, version from discover_controls where resource_type = $1 and resource_id = $2", [type, id]);
@@ -21,8 +27,8 @@ export async function discoverAdmin() {
       const [reviewer] = await q<{ id: string }>("select id from users order by created_at limit 1");
       return (await q<{ r: string }>("select public.discover_platform_decide($1::uuid, $2, $3::uuid, $4, $5, $6, $7) as r", [control.tenant_id, type, id, decision, reason, reviewer.id, control.version]))[0].r;
     },
-    /** Make a person's sessions look older than the 15 minute staff sign-in window. */
-    async ageSessions(email: string, minutes: number) { await q("update sessions set created_at = now() - make_interval(mins => $2) where user_id = $1", [await userId(email), minutes]); },
+    /** Make a person's second check look older: 15 minutes ends it for reports and changes, 12 hours for lists. */
+    async ageSessions(email: string, minutes: number) { await q("select set_config('app.platform_staff', 'on', false)"); await q("update platform_second_checks set checked_at = now() - make_interval(mins => $2) where user_id = $1", [await userId(email), minutes]); },
   };
 }
 

@@ -147,7 +147,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     ...(imported || recorded ? [{ key: "recorded", label: s("recorded"), value: format.number((imported?.duplicates ?? 0) + recorded) }] : []),
     ...(imported ? [{ key: "out", label: s("goingOut"), value: format.number(imported.dropped) }] : []),
   ];
-  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { day: "numeric", month: "short" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { timeZone: "UTC", day: "numeric", month: "short" });
   const mapped = columns.filter(Boolean).length;
   const columnsSummary = mapping ? s("columnsSummary", { matched: mapped, date: dateExample[formats.dateFormat] }) : t("import.mapProblem");
   const main = (className: string) => upload && !imported
