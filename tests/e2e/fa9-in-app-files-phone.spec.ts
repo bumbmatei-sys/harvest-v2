@@ -114,6 +114,7 @@ async function noDownloads(page: Page) {
 }
 
 test("course files open only inside Harvest: PDF, image, video, audio, text and other types", async ({ page: owner, browser }) => {
+  test.skip(browser.browserType().name() === "webkit", "The sample video is recorded with MediaRecorder, which Linux WebKit does not have.");
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];

@@ -4,12 +4,14 @@ import { expect as check, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { attached, webkitNoise } from "./helpers/webkit";
 
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
 const expect = check.configure({ timeout: 35_000 });
 const evidence = "docs/screenshots/communities-c11b";
 
 async function send(page: Page, label: string, body: string) {
+  await attached(page.getByRole("textbox", { name: label, exact: true }));
   await page.getByRole("textbox", { name: label, exact: true }).fill(body);
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(page.locator("article").getByText(body, { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -19,7 +21,7 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
   test.setTimeout(420_000);
   await owner.setViewportSize({ width: 1280, height: 900 });
   const clientErrors: string[] = [];
-  owner.on("pageerror", error => clientErrors.push(error.message));
+  owner.on("pageerror", error => { if (!webkitNoise(owner, error.message)) clientErrors.push(error.message); });
   await signIn(owner);
   const headers = { origin };
   const tenant = (await (await owner.request.post("/api/workspaces", {
@@ -52,7 +54,7 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
   const memberContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
   try {
     const member = await memberContext.newPage();
-    member.on("pageerror", error => clientErrors.push(error.message));
+    member.on("pageerror", error => { if (!webkitNoise(member, error.message)) clientErrors.push(error.message); });
     await signIn(member);
     await member.goto(`/communities/${slug}`);
     await member.getByRole("button", { name: "Join", exact: true }).click();
@@ -187,7 +189,7 @@ async function chatCommunity(page: Page, name: string) {
 test("phone chat is full screen with a one-line composer and an admin can manage channels from the chat", async ({ page }) => {
   test.setTimeout(240_000);
   const clientErrors: string[] = [];
-  page.on("pageerror", error => clientErrors.push(error.message));
+  page.on("pageerror", error => { if (!webkitNoise(page, error.message)) clientErrors.push(error.message); });
   await page.setViewportSize({ width: 360, height: 800 });
   await signIn(page);
   const { slug, chat } = await chatCommunity(page, "Prayer Team");

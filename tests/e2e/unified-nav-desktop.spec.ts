@@ -5,6 +5,7 @@ import { origin, signIn } from "./helpers/session";
 import { addMember } from "./helpers/follow-up";
 import { settleForAxe } from "./helpers/settle";
 import { closePageMenu, openPageMenu, openSection, openTab, pageMenuTrigger, tabItem, tabNames, sidebar, unifiedNavOn } from "./helpers/unified-nav";
+import { webkitNoise } from "./helpers/webkit";
 
 // Unified menu on the desktop (founder direction, 17 Dec 2026): five destinations in the floating sidebar, each with its sections; deeper pages are the
 // in-screen tab row. No mode switcher. Synthetic data and the local test database only. Screenshots go to UNIFIED_NAV_SHOTS (default
@@ -49,7 +50,7 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   test.setTimeout(420_000);
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;

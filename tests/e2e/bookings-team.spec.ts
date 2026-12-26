@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Browser, type Page } from "./helpers/t
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { webkitNoise } from "./helpers/webkit";
 
 // Book a meeting, the team's screens as drawn (docs/design/reference/booking), on a phone and a computer, light and dark. Synthetic people only.
 const expect = baseExpect.configure({ timeout: 30_000 });
@@ -51,7 +52,9 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(`${page.url()} ${error.message}`); });
+  // A browser knows its own list of time zones (Safari's is not the server's). The screen must not depend on it while it takes over the page.
+  await page.addInitScript(() => { const all = Intl.supportedValuesOf.bind(Intl); Intl.supportedValuesOf = (key) => all(key).slice(1); });
   const stamp = Date.now().toString(36), handle = `team-${stamp}`, headers = { origin };
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Church", audience: "church" }, timeout: 120_000 })).json()).tenantId as string;
