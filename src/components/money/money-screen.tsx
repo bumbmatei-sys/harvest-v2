@@ -107,7 +107,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` },
       body: { amountCents: value.amountCents, giftDate: value.date, supporterName: value.name || undefined, methodLabel: t(`methods.${value.kind}`), currency: view.currency, campaignId: projectId, confirmed: true } });
     if (once.answered(result)) return errors("maybeSavedSafe");
-    if (!result.ok) return result.error;
+    if (!result.ok) return result.status === 409 && once.unanswered() ? errors("alreadySavedWithOtherDetails") : result.error;
     done(t("recorded.gift", { amount: money(value.amountCents) })); return null;
   }
   async function recordExpense(value: { amountCents: string; name: string; kind: string; date: string; key: string }, edit?: MoneyTransaction): Promise<FormResult> {

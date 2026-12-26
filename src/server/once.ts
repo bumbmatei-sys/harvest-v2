@@ -1,4 +1,3 @@
-import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Transaction } from "../db/client";
@@ -12,8 +11,8 @@ import { AccessError } from "./permissions";
  * result. Call it inside the ministry's transaction, around the insert: the key and what it made are stored together, or neither is. A second press while
  * the first is still saving waits for it. The same key with other details is refused.
  */
-export async function once(tx: Transaction, scope: { tenantId: string; userId: string; kind: string; key: unknown; input: Record<string, unknown> },
-  make: () => Promise<{ id: string }>): Promise<{ id: string }> {
+export async function once<T extends { id: string }>(tx: Transaction, scope: { tenantId: string; userId: string; kind: string; key: unknown; input: Record<string, unknown> },
+  make: () => Promise<T>): Promise<T> {
   if (scope.key === null || scope.key === undefined) return make();
   const key = z.uuid().safeParse(scope.key);
   if (!key.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
@@ -26,9 +25,10 @@ export async function once(tx: Transaction, scope: { tenantId: string; userId: s
   if (!claimed) {
     const [first] = await tx.select({ fingerprint: repeats.fingerprint, resultId: repeats.resultId }).from(repeats).where(own);
     if (!first?.resultId || first.fingerprint !== fingerprint) throw new AccessError(409, message("Errors.alreadySavedWithOtherDetails"));
-    return { id: first.resultId };
+    // A repeat carries the id only, which is all a form needs.
+    return { id: first.resultId } as T;
   }
   const made = await make();
   await tx.update(repeats).set({ resultId: made.id }).where(own);
-  return { id: made.id };
+  return made;
 }

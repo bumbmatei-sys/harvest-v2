@@ -1,16 +1,22 @@
 "use client";
 /**
- * One form, saved once (docs/plans/done-twice.md). `id` goes with every press until the server says yes, so pressing again after a lost answer gets the
- * first record. After a lost answer the screen says it may already be saved (`Errors.maybeSavedSafe`), and `closed` loads the list behind again.
+ * One form, saved once (docs/plans/done-twice.md). `key()` is one key per opening, sent with every press until the server says yes: pressing again after a lost
+ * answer gets the first record, and a changed retry is refused, so a corrected amount is never a second gift. A box that stays on the page passes what it
+ * sends, `key(content)`: the same words keep their key, other words take their own, so the next note or document can always be saved. After a lost answer the screen says it may already be saved (`Errors.maybeSavedSafe`), and `closed` loads the list behind again.
  */
 import { useCallback, useRef } from "react";
 
 export function useOnce() {
-  const id = useRef(""), lost = useRef(false);
-  const key = useCallback(() => (id.current ||= crypto.randomUUID()), []);
+  const sent = useRef(new Map<string, string>()), lost = useRef(false);
+  const key = useCallback((content?: unknown) => {
+    const written = content === undefined ? "" : JSON.stringify(content);
+    let id = sent.current.get(written);
+    if (!id) sent.current.set(written, id = crypto.randomUUID());
+    return id;
+  }, []);
   /** Told how a save ended; true when no usable answer came back. */
   const answered = useCallback((result: { ok: boolean; status?: number }) => {
-    if (result.ok) { id.current = ""; lost.current = false; return false; }
+    if (result.ok) { sent.current.clear(); lost.current = false; return false; }
     const gone = result.status === 0 || (result.status ?? 0) >= 500;
     lost.current ||= gone;
     return gone;
@@ -18,8 +24,10 @@ export function useOnce() {
   /** The form is closed: what may have been saved is read again. */
   const closed = useCallback((reload: () => void) => {
     if (!lost.current) return;
-    lost.current = false; id.current = "";
+    lost.current = false; sent.current.clear();
     reload();
   }, []);
-  return { key, answered, closed };
+  /** An earlier press went unanswered: a refusal now may be about what that one saved. */
+  const unanswered = useCallback(() => lost.current, []);
+  return { key, answered, closed, unanswered };
 }

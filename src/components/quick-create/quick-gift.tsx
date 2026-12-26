@@ -44,7 +44,7 @@ export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose
   const [typedFund, setTypedFund] = useState(false), projectsOnTop = campaigns.length > 0 && !typedFund;
   // The service stores the method as free text: the usual four are offered, anything else is typed under Other.
   const [method, setMethod] = useState<Method>("cash"), [otherMethod, setOtherMethod] = useState("");
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), today = useMinistryToday(), [date] = useState(defaults?.giftDate ?? today), once = useOnce();
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), today = useMinistryToday(), [date] = useState(defaults?.giftDate ?? today), once = useOnce(), errors = useTranslations("Errors");
   useEffect(() => {
     let live = true;
     // The campaign picker is optional: a member without campaigns:read, or a failed read, simply names the fund by hand.
@@ -74,7 +74,7 @@ export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose
       // No usable answer: the gift may be there. The same key makes saving again safe; a conflict means an earlier try arrived with other details.
       const lost = once.answered(result);
       setCheck(lost || result.status === 409);
-      return setError(lost ? t("giftMaybeRecorded") : result.error);
+      return setError(lost ? t("giftMaybeRecorded") : result.status === 409 && once.unanswered() ? errors("alreadySavedWithOtherDetails") : result.error);
     }
     once.answered(result);
     notify.success(t("giftSaved")); onClose(); onSaved?.(); router.refresh();

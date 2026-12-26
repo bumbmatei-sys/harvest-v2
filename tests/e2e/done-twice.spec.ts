@@ -65,6 +65,23 @@ test("a gift whose answer was lost is on the list when the window closes", async
   await expect(page.locator("main")).toContainText("$37");
 });
 
+test("a gift corrected after a lost answer is refused, not recorded a second time", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, get } = await ministry(page);
+  await ready(page, `/workspaces/${tenant}/giving/gifts`);
+  await loseAnswer(page, /\/giving\/gifts$/);
+  await page.getByRole("button", { name: "Record gift" }).first().click();
+  const form = page.getByRole("dialog", { name: "Record gift" });
+  await form.locator("#qg-amount").fill("37");
+  await form.getByRole("checkbox").first().check();
+  await form.getByRole("button", { name: "Record gift" }).click();
+  await expect(form).toContainText("No answer came back");
+  await form.locator("#qg-amount").fill("73");
+  await form.getByRole("button", { name: "Record gift" }).click();
+  await expect(form).toContainText("An earlier try was saved with other details. Check the list");
+  expect((await get<{ count: number }>("/giving/gifts")).count).toBe(1);
+});
+
 test("an expense whose answer was lost is on the list when the sheet closes, and pressing again is safe", async ({ page }) => {
   test.setTimeout(300_000);
   const { tenant, post } = await ministry(page);
@@ -96,4 +113,106 @@ test("a pledge whose answer was lost is on the list when the drawer closes, and 
   await drawer.getByRole("button", { name: "Add", exact: true }).click();
   await expect(drawer).toHaveCount(0);
   await expect(page.locator('[data-pledge="Paul Synthetic"]')).toHaveCount(1);
+});
+
+test("a reminder pressed again after a lost answer is one task", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { tenant, get } = await ministry(page);
+  await ready(page, `/workspaces/${tenant}/home`);
+  await loseAnswer(page, /\/crm\/tasks$/);
+  await page.locator("[data-phone-create]").click();
+  await page.locator('[data-create-kind="reminder"]').click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Remind me to").fill("Order the welcome packs");
+  await form.getByRole("button", { name: "Save reminder" }).click();
+  await expect(form).toContainText(saidLost);
+  await form.getByRole("button", { name: "Save reminder" }).click();
+  await expect(form).toBeHidden();
+  expect((await get<{ tasks: { title: string }[] }>("/crm/tasks")).tasks.filter((task) => task.title === "Order the welcome packs")).toHaveLength(1);
+});
+
+test("a person with only a name, and a note on them, pressed again after a lost answer are one each", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, get } = await ministry(page);
+  await ready(page, `/workspaces/${tenant}/crm/people`);
+  await loseAnswer(page, /\/contacts$/);
+  await page.getByRole("button", { name: "Add person" }).first().click();
+  const form = page.getByRole("dialog", { name: "New person" });
+  await form.getByLabel("Full name").fill("Nora Synthetic");
+  await form.getByRole("button", { name: "Save person" }).click();
+  await expect(form).toContainText(saidLost);
+  await form.getByRole("button", { name: "Save person" }).click();
+  await expect(page).toHaveURL(/\/crm\/people\/[0-9a-f-]{36}$/);
+  expect((await get<{ rows: { name: string }[] }>("/contacts")).rows.filter((one) => one.name === "Nora Synthetic")).toHaveLength(1);
+  await page.waitForLoadState("networkidle");
+  await loseAnswer(page, /\/crm\/notes$/);
+  const note = page.getByRole("textbox", { name: "New note" });
+  await note.fill("Synthetic note about Sunday");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.getByText(saidLost)).toBeVisible();
+  // The list behind was read again: the note is already in it, and pressing again adds no second one.
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(note).toHaveValue("");
+  await expect(page.locator("main p", { hasText: "Synthetic note about Sunday" })).toHaveCount(1);
+});
+
+// The note box and the Docs list stay on the page, so a lost answer must not hold the next, different save to the first one's key.
+test("after a lost answer a different note, and a document in another folder, save", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, post, get } = await ministry(page);
+  const person = await post("/contacts", { name: "Nils Synthetic" });
+  await ready(page, `/workspaces/${tenant}/crm/people/${person.id}`);
+  await loseAnswer(page, /\/crm\/notes$/);
+  const note = page.getByRole("textbox", { name: "New note" }), add = page.getByRole("button", { name: "Add note" });
+  await note.fill("First synthetic note");
+  await add.click();
+  await expect(page.getByText(saidLost)).toBeVisible();
+  await expect(note).toHaveValue("First synthetic note");
+  await note.fill("Second synthetic note");
+  await add.click();
+  await expect(note).toHaveValue("");
+  for (const words of ["First synthetic note", "Second synthetic note"]) await expect(page.locator("main p", { hasText: words })).toHaveCount(1);
+
+  await post("/docs/folders", { name: "Sunday plans", parentId: null });
+  await ready(page, `/workspaces/${tenant}/docs`);
+  await loseAnswer(page, /\/workspaces\/[0-9a-f-]{36}\/docs$/);
+  const blank = async () => { await page.getByRole("button", { name: "New", exact: true }).click(); await page.getByRole("menuitem", { name: "Blank doc" }).click(); };
+  await blank();
+  await expect(page.getByText(saidLost)).toBeVisible();
+  // Opened from its card, so the list keeps what it knows.
+  await page.getByTestId("doc-folder-card").getByRole("link").first().click();
+  await expect(page).toHaveURL(/folder=/);
+  await blank();
+  await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}/);
+  const id = page.url().split("/docs/")[1]!.split("?")[0];
+  expect((await get<{ folderId: string | null }>(`/docs/${id}`)).folderId).not.toBeNull();
+});
+
+test("a shift and a new document pressed again after a lost answer are one each", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, get } = await ministry(page);
+  await page.request.post(`/api/workspaces/${tenant}/volunteers`, { headers: { origin }, data: { action: "role", name: "Welcome team", description: "", department: null, people: [] } });
+  await ready(page, `/workspaces/${tenant}/volunteers?tab=rota`);
+  await loseAnswer(page, /\/volunteers$/);
+  await page.locator("[data-volunteers-add]").click();
+  const form = page.getByRole("dialog", { name: "New shift" });
+  await form.getByLabel("Title").fill("Sunday welcome");
+  await form.getByLabel("Start time").fill("09:00");
+  await form.getByLabel("End time").fill("11:00");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(saidLost)).toBeVisible();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toBeHidden();
+  await expect(page.locator('[data-shift-row="Sunday welcome"]')).toHaveCount(1);
+
+  await ready(page, `/workspaces/${tenant}/docs`);
+  await loseAnswer(page, /\/workspaces\/[0-9a-f-]{36}\/docs$/);
+  const blank = async () => { await page.getByRole("button", { name: "New", exact: true }).click(); await page.getByRole("menuitem", { name: "Blank doc" }).click(); };
+  await blank();
+  await expect(page.getByText(saidLost)).toBeVisible();
+  await blank();
+  await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}/);
+  const list = await get<{ docs?: unknown[]; items?: unknown[] }>("/docs");
+  expect(list.docs ?? list.items).toHaveLength(1);
 });
