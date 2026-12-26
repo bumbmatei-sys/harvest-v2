@@ -90,6 +90,8 @@ export async function testDatabase(options: { migrationOwner?: boolean; beforeDu
   // Applying the same migrations twice must be a no-op.
   await migrate(drizzle(admin), { migrationsFolder: "drizzle" });
   if (migrationOwner) await admin.query("RESET ROLE");
+  // Setup is over and no role is held any more: let the idle connection close again, so a test can copy this database as a template.
+  admin.options.idleTimeoutMillis = 10_000;
   const appPassword = randomBytes(24).toString("hex");
   // harvest_app and harvest_worker are cluster-wide roles, so every testDatabase() re-passwords them. On a shared server
   // (CI sets TEST_DATABASE_URL) an earlier fixture's pools then fail with 28P01 on their next new connection, and two

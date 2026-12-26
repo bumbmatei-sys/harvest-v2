@@ -145,7 +145,7 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   // Import with real progress, then results.
   await page.getByRole("button", { name: "Import 2 people" }).filter({ visible: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-import-screen="completed"]')).toBeVisible();
+  await expect(page.locator('#main-content [data-import-screen="completed"]')).toBeVisible();
   await expect(counts).toContainText("2Added");
   await expect(counts).toContainText("2Not imported");
   await both(page, "import-results");
@@ -239,7 +239,7 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000 }]) {
     await page.setViewportSize(viewport);
     await gotoHydrated(page, `${root}/crm/imports/${imports[0].id}`);
-    await expect(page.locator('[data-import-screen="rolled_back"]')).toBeVisible();
+    await expect(page.locator('#main-content [data-import-screen="rolled_back"]')).toBeVisible();
     if (viewport.width >= 1024) await expectFullWidthShell(page);
     if (viewport.width === 390) await capture(page, "import-390-light");
     for (const list of ["people", "companies", "tasks"]) { await gotoHydrated(page, `${root}/crm/${list}`); await expectFullWidthShell(page); }

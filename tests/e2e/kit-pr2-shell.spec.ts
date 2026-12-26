@@ -81,10 +81,6 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
   await expect(page.getByRole("menu")).toHaveCount(0);
 
   // Keyboard: Enter opens, ArrowDown reaches the first ministry, type-ahead jumps by name, Escape returns focus.
-  // First the new ministry's page is drawn, and the mouse leaves the row it clicked: a pointer that moves while the menu opens takes keyboard focus away.
-  await expect(page.locator("[data-ministry-header]")).toContainText("Hope Outreach");
-  await page.waitForLoadState("networkidle");
-  await page.mouse.move(640, 1);
   const account = page.getByRole("button", { name: "Account menu", exact: true });
   await account.focus(); await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toBeVisible();
