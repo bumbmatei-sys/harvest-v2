@@ -84,6 +84,18 @@ test("the public article: cover, writer only after their yes, the linked fundrai
     const now = await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json() as { version: number };
     const published = await send(page, "post", `/api/workspaces/${tenant}/link-in-bio/publication`, { action: "publish", version: now.version });
     expect(published.status(), await published.text()).toBe(200);
+    // Reading an article is not a visit of the ministry's page: its count stays. A visit of the page itself does count, so the count is live.
+    const visits = async () => Number((await admin.query("select coalesce(sum(views), 0) as n from bio_page_views where tenant_id = $1", [tenant])).rows[0].n);
+    const reader = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin, userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36", extraHTTPHeaders: { "x-forwarded-for": "198.51.100.61" } });
+    const visitor = await reader.newPage();
+    const before = await visits();
+    await visitor.goto(address);
+    await expect(visitor.locator("a[data-ministry-host]")).toBeVisible({ timeout: 90_000 });
+    await visitor.waitForTimeout(3_000);
+    expect(await visits()).toBe(before);
+    await visitor.goto(`/@${bioHandle}`);
+    await expect.poll(visits, { timeout: 30_000 }).toBe(before + 1);
+    await reader.close();
     await page.goto(address);
     const host = view.locator("a[data-ministry-host]");
     await expect(host).toContainText("Grace Community Church");
