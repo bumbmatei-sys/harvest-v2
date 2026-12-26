@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PhoneSheet as SharedSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import "./community-phone.css";
 import { cn } from "@/lib/utils";
+import { UserRound } from "lucide-react";
 import { memberInitials } from "@/lib/community-members";
 import { communityPhone } from "@/lib/theme-registry";
 
@@ -49,7 +50,7 @@ export function Ic({ name, className }: { name: IconName; className?: string }) 
 const hash = (value: string) => [...value].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
 export function Ava({ id, name, online, className }: { id: string; name: string; online?: boolean; className?: string }) {
   const [light, dark] = [communityPhone.avatars[hash(id) % 8], communityPhone.avatarsNight[hash(id) % 8]];
-  return <span aria-hidden="true" className={cn("cp-ava", online && "cp-online", className)} style={{ "--a-bg": light[0], "--a-fg": light[1], "--a-dbg": dark[0], "--a-dfg": dark[1] } as React.CSSProperties}>{memberInitials(name)}</span>;
+  return <span aria-hidden="true" className={cn("cp-ava", online && "cp-online", className)} style={{ "--a-bg": light[0], "--a-fg": light[1], "--a-dbg": dark[0], "--a-dfg": dark[1] } as React.CSSProperties}>{name.trim() ? memberInitials(name) : <UserRound aria-hidden="true" className="size-1/2" />}</span>;
 }
 
 export function Section({ title, right }: { title: string; right?: React.ReactNode }) {
