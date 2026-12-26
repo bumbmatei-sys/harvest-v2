@@ -111,6 +111,9 @@ it("serializes simultaneous upload starts and frees a slot", async () => {
 
 it("warns at 80 percent, enforces the soft total and scopes usage to each ministry", async () => {
   const { fileBytes, ministryBytes, warningFraction } = socialUploadLimits;
+  // The storage limit (0397) is smaller than this soft total; it is raised here so that the social total is what is reached.
+  await f.admin.query(`create or replace function public.storage_limit_values(out ministry_bytes bigint, out person_files_per_day integer)
+    language sql immutable set search_path = pg_catalog, pg_temp as 'select ${ministryBytes * 2}::bigint, 100000'`);
   const existing = [];
   for (let i = 0; i < Math.ceil(ministryBytes * warningFraction / fileBytes); i++) existing.push(await seedFile({ status: "ready", size: fileBytes, tenant: people.other }));
   const usage = () => getSocialUploadUsage(f.db, people.outsider, people.other, deps);

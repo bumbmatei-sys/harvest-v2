@@ -210,6 +210,8 @@ const unguarded: Record<string, string> = {
   campaign_draft_assignments: "goes with the ministry membership", campaign_draft_invitations: "goes with the ministry membership", campaign_followup_team: "goes with the ministry membership",
   campaigns: "the ministry's record; the owner is a member", catalog_items: "the ministry's record; the author shows only with their own workspace_authors row, which deletion removes",
   church_referral_audit: "history kept, emptied by church_referral_account_erase",
+  // No guard: a staff answer locks the report and then writes the notice, deletion locks the account and then removes the report, so a guard would deadlock them.
+  help_notices: "goes with its report (on delete cascade), which deletion removes after waiting for the report's lock",
   church_referral_invites: "emptied by church_referral_account_erase", church_referral_liaisons: "goes with the ministry membership", church_referral_notices: "goes with the ministry membership",
   church_referral_secrets: "emptied by church_referral_account_erase", church_referrals: "history kept, emptied by church_referral_account_erase",
   community_challenge_members: "goes with the community membership", community_live_heartbeats: "goes with the community membership", community_member_invite_links: "goes with the community membership",

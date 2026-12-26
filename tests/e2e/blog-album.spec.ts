@@ -111,6 +111,13 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   await side.getByRole("button", { name: "Remove photo" }).click();
   await expect.poll(async () => (await stored()).length).toBe(8);
 
+  // A full ministry: the album says what the server said, not that the file is of the wrong kind or size.
+  await page.route(`**/api/workspaces/${tenant}/files`, async (route) => route.request().method() === "POST"
+    ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "This ministry's storage is full.", details: { reason: "storage_full" } }) }) : route.continue());
+  await page.locator("[data-album-side] [data-album-input]").setInputFiles(files.slice(0, 1));
+  await expect(side.getByRole("alert")).toHaveText("This ministry's storage is full.");
+  await page.unroute(`**/api/workspaces/${tenant}/files`);
+
   // The handle lies over the middle of a small photo: a click on it chooses the photo too.
   await side.getByRole("button", { name: "Move photo 3" }).click();
   await expect(side.getByRole("button", { name: "Photo 3", exact: true })).toHaveAttribute("aria-pressed", "true");

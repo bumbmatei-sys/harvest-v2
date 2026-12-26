@@ -56,6 +56,8 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | --- | --- | --- | --- | --- |
 | `FILES_REQUIRE_SCAN_PRIVATE` | unset (tests set `false`) | unset (*founder to confirm*): private files whose scan was skipped are released | always required, whatever the variable says | when anything but `false`, a private file needs a clean scan before release. No malware scanner is wired |
 
+Storage limit (migration 0397, no switch, the same everywhere): 10 GiB of files per ministry and 300 uploads per person per day, held by the database in `storage_limit_values()`. It wins over the 50 GB social upload total during the beta. **Before paid plans open it must follow the plan's file amount** (the Max plan includes 50 GB).
+
 ## Intake, sending, money
 
 Where live work is kept off by a constant, so that no variable can open it, the constant is named: `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `COMMUNITY_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK`, `LEGAL_PAGES_PUBLISHED` (all `false`).
