@@ -169,7 +169,9 @@ export async function createWorkspace(db: Database, userId: string, name: string
 }
 /** The person's ministries for the switcher. Shared within one page render like getWorkspace. */
 export const listWorkspaces = cache(async function listWorkspaces(db: Database, userId: string) {
-  const memberships = await withUser(db, userId, (tx) => tx.select().from(workspaceMembers).where(eq(workspaceMembers.userId, userId)));
+  // Oldest membership first, always: without an order the database hands the rows back as they happen to lie, so the list could change between pages.
+  const memberships = await withUser(db, userId, (tx) => tx.select().from(workspaceMembers).where(eq(workspaceMembers.userId, userId))
+    .orderBy(workspaceMembers.createdAt, workspaceMembers.tenantId));
   // A closing ministry is left out: none of its screens opens.
   const listed = await Promise.all(memberships.map((m) => withTenant(db, userId, m.tenantId, "workspace:read", async (tx, tenantId) => {
     const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId));
