@@ -19,6 +19,7 @@ import { Chevron, Tile, bookingCard, rowBody, rowLine } from "@/components/booki
 import { VideoLogo } from "@/components/bookings/video-logo";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useOwnZone } from "@/hooks/use-own-zone";
 import { notify } from "@/lib/toast";
 import { chosenZone, monthStart, videoProviderOf, zoneDay } from "@/lib/booking-ui";
@@ -45,7 +46,7 @@ function Choice<T extends string | number>({ label, value, options, onChange, na
 }
 
 export function KindEditor({ tenantId, kind, overview }: { tenantId: string; kind: BookingKind | null; overview: BookingOverview }) {
-  const t = useTranslations("Booking.kind"), request = useRequest(), router = useRouter(), back = `/workspaces/${tenantId}/bookings`;
+  const t = useTranslations("Booking.kind"), u = useTranslations("ComponentsUiSheet"), request = useRequest(), router = useRouter(), back = `/workspaces/${tenantId}/bookings`;
   const api = `/api/workspaces/${tenantId}/booking`, me = overview.me, wide = useMediaQuery("(min-width: 1024px)");
   const [picking, setPicking] = useState<"breakMinutes" | "noticeHours" | "maxPerDay" | null>(null);
   const [form, setForm] = useState<KindInput>(kind ? inputOf(kind) : blank), [provider, setProvider] = useState<VideoProvider>(me.videoProvider ?? "zoom"), [link, setLink] = useState(me.videoLink ?? "");
@@ -76,6 +77,11 @@ export function KindEditor({ tenantId, kind, overview }: { tenantId: string; kin
     notify.success(t("deleted")); router.push(`${back}?tab=meetings`); router.refresh();
   };
 
+  // Leaving with something typed or changed asks first: Back, links and closing the tab.
+  const dirty = !busy && (JSON.stringify(form) !== JSON.stringify(kind ? inputOf(kind) : blank) || link !== (me.videoLink ?? ""));
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty);
+  const goBack = () => { if (dirty) setDestination(new URL(`${back}?tab=meetings`, location.href).href); else router.push(`${back}?tab=meetings`); };
+
   // What people see: the member's own hours and days off, without what is already taken.
   const zone = useOwnZone(me.timeZone);
   const [turned, setMonth] = useState<string | null>(null), [day, setDay] = useState<string | null>(null), [pick, setPick] = useState<string | null>(null);
@@ -98,7 +104,7 @@ export function KindEditor({ tenantId, kind, overview }: { tenantId: string; kin
   const main = "h-[52px] w-full rounded-full text-base font-semibold";
 
   return <div className="min-w-0 max-lg:-mx-4 max-lg:-mt-4" data-booking-editor="" data-density="comfortable" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="editor">
-    <div className="phone-header-curve phone-header-pin lg:hidden"><PhoneDetailHeader strong title={title} backLabel={t("backTitle")} onBack={() => router.push(`${back}?tab=meetings`)} /></div>
+    <div className="phone-header-curve phone-header-pin lg:hidden"><PhoneDetailHeader strong title={title} backLabel={t("backTitle")} onBack={goBack} /></div>
     <div className="space-y-5 max-lg:px-4 max-lg:pt-4 max-lg:pb-8">
       <div className="flex items-center justify-between gap-3 max-lg:sr-only">
         <div className="min-w-0"><Link href={back} prefetch={false} className="text-sm text-muted-foreground underline-offset-4 hover:underline">{t("backTitle")}</Link><h1 className="truncate text-page-title font-semibold tracking-tight">{title}</h1></div>
@@ -153,6 +159,7 @@ export function KindEditor({ tenantId, kind, overview }: { tenantId: string; kin
       {picked && <div role="radiogroup" aria-label={picked.label} className="px-4 pb-4">{picked.options.map((n) => <button key={n} type="button" role="radio" aria-checked={form[picked.key] === n} onClick={() => { set(picked.key, n as never); setPicking(null); }}
         className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 text-start outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">{picked.text(n)}{form[picked.key] === n && <Check aria-hidden="true" className="size-[19px] text-primary" />}</button>)}</div>}
     </PhoneDrawer>
+    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={u("discardTitle")} description={u("discardBody")} cancelLabel={u("keepEditing")} confirmLabel={u("discard")} onConfirm={leave} />
     <ConfirmDialog tone="destructive" open={asking} onOpenChange={setAsking} title={t("deleteQuestion")} description={t("deleteBody")} cancelLabel={t("cancel")} confirmLabel={t("delete")} onConfirm={remove} />
   </div>;
 }
