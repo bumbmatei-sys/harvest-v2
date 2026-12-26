@@ -21,9 +21,12 @@ export function bioVisitorKey(request: Pick<Request, "headers">, env: Record<str
   return null;
 }
 
-/** A browser document navigation, excluding prefetches and crawlers. */
+/**
+ * A browser document navigation, excluding prefetches and crawlers. The built app's service worker (public/sw.js) refetches every navigation, and the
+ * browser then sends the destination as "empty": that is still a visit. Only a relayed navigation has that pair; the page's own fetches are not navigations.
+ */
 export function bioViewVisitor(headers: Headers, env?: Record<string, string | undefined>) {
-  if (headers.get("sec-fetch-mode") !== "navigate" || headers.get("sec-fetch-dest") !== "document") return null;
+  if (headers.get("sec-fetch-mode") !== "navigate" || !["document", "empty"].includes(headers.get("sec-fetch-dest") ?? "")) return null;
   if (/prefetch|prerender/i.test([headers.get("purpose"), headers.get("sec-purpose")].join(" "))) return null;
   if (/bot|crawler|spider|slurp|preview|headless/i.test(headers.get("user-agent") ?? "")) return null;
   return bioVisitorKey({ headers }, env);
