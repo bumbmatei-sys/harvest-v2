@@ -2668,6 +2668,20 @@
       "when": 1798286696497,
       "tag": "0412_files_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 413,
+      "version": "7",
+      "when": 1798286787259,
+      "tag": "0413_events_list_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 414,
+      "version": "7",
+      "when": 1798286803940,
+      "tag": "0414_report_counts",
+      "breakpoints": true
     }
   ]
 }
