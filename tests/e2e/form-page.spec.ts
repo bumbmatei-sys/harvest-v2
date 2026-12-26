@@ -31,6 +31,8 @@ test("a published form is a page a visitor can send, twice; then thank you; anyt
   const form = visitor.locator("[data-hosted-form]");
   await expect(form).toContainText("Synthetic Door Church");
   await expect(form.getByRole("heading", { name: "Visitor card" })).toBeVisible();
+  // The browser tab says whose form this is.
+  await expect(visitor).toHaveTitle("Visitor card · Synthetic Door Church");
   await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   // The whole address follows the device.
   await expect(visitor.locator("html")).toHaveClass(/dark/);
