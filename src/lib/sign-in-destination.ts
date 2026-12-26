@@ -16,11 +16,16 @@ export const catalogReturn=/^\/(?:courses\/[a-z0-9][a-z0-9-]{1,58}[a-z0-9](?:\/l
 // A church profile link someone was sent: the page only shows; choosing or following stays the person's own press.
 export const churchReturn=/^\/account\/churches\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+// A ministry's public page and one of its events: the person signs in to follow or to answer and lands back there. `?answer=` is the button tapped in an
+// email; the page only makes it ready. Handle and slug as the app makes them, and nothing after them.
+export const ministryReturn=/^\/@[a-z0-9][a-z0-9-]{1,28}[a-z0-9](?:\/ministry|\/events\/(?=[a-z0-9-]{1,80}(?:\?|$))[a-z0-9]+(?:-[a-z0-9]+)*(?:\?answer=(?:going|not-going))?)?$/;
+
 // The Bible: the reader (optionally at one passage), saved verses, the plans and one plan. Exact shapes only.
 export const bibleReturn=/^\/(?:bible(?:\?(?:v=[A-Z0-9]{2,12}&)?ref=[1-3]?[A-Z]{2,3}\.\d{1,3}(?:&verse=\d{1,3})?)?|bible\/plans(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:start|overview))?)?|account\/bible\/saved)$/;
 
 /** A safe `next` path: an invitation, a community, Discover, a catalogue page, a church profile, account deletion or the Bible. Anything else is ignored. */
 export function isSafeSignInReturn(next: string) {
+  if (ministryReturn.test(next)) return true;
   return communityReturn.test(next) || discoverReturn.test(next) || catalogReturn.test(next) || accountReturn.test(next) || invitationReturn.test(next) || bibleReturn.test(next) || churchReturn.test(next) || ownershipReturn.test(next);
 }
 
