@@ -21086,5 +21086,12 @@
     "signIn": "Sign in",
     "notNow": "Not now",
     "reloadWarning": "Reloading shows the other version. Copy what you typed first."
+  },
+  "SaveClash": {
+    "line": "Someone else saved this first.",
+    "device": "Changed on another device.",
+    "mine": "Keep mine",
+    "theirs": "Use theirs",
+    "empty": "empty"
   }
 }

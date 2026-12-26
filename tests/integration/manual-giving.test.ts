@@ -14,7 +14,7 @@ import { createRightsRequest, updateRightsRequest } from "../../src/server/crm-r
 import { listNotifications, markNotificationsRead, unreadNotificationCount } from "../../src/server/crm-tasks";
 import { correctGeneralGift, createFundraising, recordGeneralGift, recordGift, recordPledge } from "../../src/server/fundraising";
 import { donorGivingHistory } from "../../src/server/giving-history";
-import { giftReceipt, saveReceiptFooter, yearlyGivingStatement } from "../../src/server/giving-receipts";
+import { giftReceipt, readReceiptFooter, saveReceiptFooter, yearlyGivingStatement } from "../../src/server/giving-receipts";
 import { changeGivingRecurrenceEnd, createGivingRecurrence, listGivingRecurrences } from "../../src/server/giving-recurrences";
 import { listMinistryLedger } from "../../src/server/ministry-ledger";
 import { saveMinistryProfile } from "../../src/server/ministry-profile";
@@ -284,4 +284,14 @@ it("gives a donor's year row the same gifts and totals as their yearly statement
     expect(entries.filter((entry) => entry.kind === "gift" && !undone.has(entry.id))).toHaveLength(gifts);
     expect(Number(row[2])).toBe(gifts);
   }
+});
+
+it("does not write the receipt footer over one somebody else saved", async () => {
+  const { db } = fixture, { owner, tenant } = people;
+  const save = (footer: string, was: string) => saveReceiptFooter(db, owner, tenant, { footer, was });
+  const { footer: before } = await readReceiptFooter(db, owner, tenant);
+  await save("Theirs", before);
+  await expect(save("Mine", before)).rejects.toMatchObject({ status: 409, details: { reason: "changed", theirs: JSON.stringify({ footer: "Theirs" }) } });
+  expect(await readReceiptFooter(db, owner, tenant)).toEqual({ footer: "Theirs" });
+  expect(await save("Mine", "Theirs")).toEqual({ footer: "Mine" });
 });

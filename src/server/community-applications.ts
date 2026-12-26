@@ -6,6 +6,7 @@ import { auditLogs, communities, communityApplications, communityMemberships, en
 import { message } from "../i18n/messages";
 import { notifyApplicant } from "./community-notifications";
 import { changedOnConflict, lockPerson } from "./communities";
+import { mergeSave } from "./changed-meanwhile";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -13,11 +14,13 @@ import { withTenant } from "./tenancy";
 // communities:manage); applicants act through the definers in migration 0037 and never see reviewer notes.
 const listInput = z.object({ status: z.enum(["open", "all"]).default("open") }).strict();
 const note = z.string().trim().min(1).max(1000);
+/** The private note the reviewer started from: another reviewer's newer note is not written over. */
+const wasNote = z.string().max(1000).nullable().optional();
 const decision = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("approve"), note: note.optional() }).strict(),
-  z.object({ action: z.literal("decline"), note: note.optional() }).strict(),
-  z.object({ action: z.literal("request_info"), message: z.string().trim().min(1).max(500), note: note.optional() }).strict(),
-  z.object({ action: z.literal("note"), note: note.nullable() }).strict(),
+  z.object({ action: z.literal("approve"), note: note.optional(), wasNote }).strict(),
+  z.object({ action: z.literal("decline"), note: note.optional(), wasNote }).strict(),
+  z.object({ action: z.literal("request_info"), message: z.string().trim().min(1).max(500), note: note.optional(), wasNote }).strict(),
+  z.object({ action: z.literal("note"), note: note.nullable(), wasNote }).strict(),
 ]);
 const open = ["pending", "info_requested"] as const;
 
@@ -52,6 +55,7 @@ export async function decideApplication(db: Database, userId: string, workspace:
     const [application] = await tx.select().from(communityApplications).where(found).for("update");
     if (!application) throw new AccessError(404, message("Errors.applicationNotFound"));
     const now = new Date(), key = eq(communityApplications.id, appId);
+    if (input.wasNote !== undefined && input.note !== undefined) mergeSave({ note: input.wasNote }, { note: input.note }, { note: application.reviewerNote });
     if (input.action === "note") {
       await tx.update(communityApplications).set({ reviewerNote: input.note, updatedAt: now }).where(key);
       return { status: application.status };

@@ -18,6 +18,7 @@ import { freeCatalogEnabled } from "./free-catalog-mode";
 import { discardSample, dropObjects } from "./catalog-sample";
 import { refreshDiscoverListing } from "./discover/refresh";
 import { AccessError } from "./permissions";
+import { mergeSave } from "./changed-meanwhile";
 import { withTenant, withUser } from "./tenancy";
 import { FILE_MIME_TYPES } from "../lib/files";
 import { appLink } from "../lib/site-address";
@@ -534,8 +535,16 @@ export async function setLessonComplete(db: Database, user: string, slug: string
 }
 /** Saves the learner's private note on one lesson; an empty note deletes it. Plain text, at most 4000 characters. */
 export async function saveLessonNote(db: Database, user: string, slug: string, lesson: string, raw: unknown) {
-  const { body } = z.object({ body: noteBody }).strict().parse(raw);
-  return learner(db, user, slug, lesson, "note", body) as Promise<{ saved: true }>;
+  const { body, was } = z.object({ body: noteBody, was: noteBody.optional() }).strict().parse(raw);
+  if (was === undefined) return learner(db, user, slug, lesson, "note", body) as Promise<{ saved: true }>;
+  // Read and write under one lock: the same learner on two devices.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`lesson-note:${user}:${lesson}`}, 0))`);
+    const inner = tx as unknown as Database;
+    const stored = (await listMyNotes(inner, user)).find((note) => note.lessonId === lesson)?.body ?? "";
+    const merged = mergeSave<{ body: string }>({ body: was.trim() }, { body: body.trim() }, { body: stored.trim() });
+    return learner(inner, user, slug, lesson, "note", merged.body === body.trim() ? body : stored) as Promise<{ saved: true }>;
+  });
 }
 export type MyNote = { lessonId: string; body: string; updatedAt: string; course: { slug: string; title: string } | null; lesson: string | null };
 /** The signed-in person's notes across courses, newest first. */
