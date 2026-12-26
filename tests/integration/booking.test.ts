@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
-import { bookingOffer, bookingSlots, cancelByLink, confirmBooking, holdBooking, manageBooking, manageSlots, moveByLink } from "../../src/server/booking/public";
+import { bookingClosed, bookingOffer, bookingSlots, cancelByLink, confirmBooking, holdBooking, manageBooking, manageSlots, moveByLink } from "../../src/server/booking/public";
 import { claimBookingMails } from "../../src/server/booking/mail";
 import { sendDueBookingMails, writeBookingMail } from "../../src/server/booking/send";
 import { addressHash, signBooking } from "../../src/server/booking/link";
@@ -253,4 +253,15 @@ it("downloads what a person booked, and the clean-up erases notes and then booki
   await f.admin.query("update bookings set starts_at = now() - interval '40 days', ends_at = now() - interval '40 days' + interval '30 minutes', note = 'x' where id = (select id from bookings limit 1)");
   await f.admin.query("select public.booking_cleanup(30, 12)");
   expect((await f.admin.query("select count(*)::int n from bookings where note is not null and ends_at < now() - interval '30 days'")).rows[0].n).toBe(0);
+});
+
+it("closes with the ministry's other public forms on the Free plan, and lets a page opened before send for two hours", async () => {
+  await f.admin.query("insert into ministry_intake_grace(tenant_id,free_limit,started_at,ends_at,ended_at) values($1,0,now() - interval '31 days',now() - interval '1 day',now() - interval '1 hour')", [tenant]);
+  expect(await bookingClosed(f.db, handle)).toBe(false);
+  vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", "enforced");
+  try {
+    expect(await bookingClosed(f.db, handle)).toBe(true);
+    expect(await bookingClosed(f.db, handle, signBooking(Buffer.from(key, "hex"), "proof", handle, Date.now() - 2 * 3_600_000))).toBe(false);
+    expect(await bookingClosed(f.db, handle, proof())).toBe(true);
+  } finally { await f.admin.query("delete from ministry_intake_grace"); vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", ""); }
 });
