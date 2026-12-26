@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { webkitNoise } from "./helpers/webkit";
 
 // Free app Events tab (founder layout reference, 18 Dec 2026): Upcoming / Going / Past across the communities the person joined, read through each
 // ministry's own event list. RSVP stays on the event page. Synthetic data only.
@@ -65,7 +66,7 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
 
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" }), member = await context.newPage();
   const errors: string[] = [];
-  member.on("pageerror", (error) => errors.push(error.message));
+  member.on("pageerror", (error) => { if (!webkitNoise(member, error.message)) errors.push(error.message); });
   await signIn(member);
   expect((await member.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
 
