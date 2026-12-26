@@ -44,3 +44,13 @@ it("keeps no content, shows nobody else's row, and clears rows after a day", asy
   await add(people.owner, gift, randomUUID());
   expect((await fixture.admin.query("select count(*)::int as n from request_repeats")).rows[0].n).toBe(1);
 });
+
+it("lets a person with no ministry in scope keep their own key, and never read another's", async () => {
+  const key = randomUUID(), claim = sql`insert into request_repeats (tenant_id, user_id, key, kind, fingerprint) values (${people.tenant}, ${people.member}, ${key}, 'community.post', ${"a".repeat(64)})`;
+  await withUser(fixture.db, people.member, async (tx) => { await tx.execute(claim); });
+  const seen = (user: string) => withUser(fixture.db, user, async (tx) => (await tx.execute(sql`select count(*)::int as n from request_repeats where key = ${key}`)).rows[0]);
+  expect(await seen(people.member)).toMatchObject({ n: 1 });
+  expect(await seen(people.owner)).toMatchObject({ n: 0 });
+  // Nobody writes a row in another person's name.
+  await expect(withUser(fixture.db, people.owner, async (tx) => { await tx.execute(claim); })).rejects.toThrow();
+});

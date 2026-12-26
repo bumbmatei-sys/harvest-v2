@@ -13,8 +13,8 @@ CREATE TABLE "request_repeats" (
 ALTER TABLE "request_repeats" ADD CONSTRAINT "request_repeats_tenant_id_workspaces_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."workspaces"("tenant_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "request_repeats" ADD CONSTRAINT "request_repeats_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "request_repeats_age_idx" ON "request_repeats" USING btree ("created_at");--> statement-breakpoint
--- One-time keys of forms already saved (number provisional). A person reads, adds and completes only their own rows in the ministry they are in, so no one
--- can read what another's key made. Nothing of what was typed is kept. Rows older than a day are cleared by whoever saves next.
+-- One-time keys of forms already saved (number provisional). A person reads, adds and completes only their own rows, so no one can read what another's key
+-- made. Where a ministry is in scope the row must be that ministry's; a community member has none in scope, and need not be given one for this. Nothing of what was typed is kept. Rows older than a day are cleared by whoever saves next.
 ALTER TABLE public.request_repeats ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.request_repeats FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 REVOKE ALL ON public.request_repeats FROM PUBLIC, harvest_app;--> statement-breakpoint
@@ -22,8 +22,8 @@ GRANT SELECT ON public.request_repeats TO harvest_app;--> statement-breakpoint
 GRANT INSERT (tenant_id, user_id, key, kind, fingerprint) ON public.request_repeats TO harvest_app;--> statement-breakpoint
 GRANT UPDATE (result_id) ON public.request_repeats TO harvest_app;--> statement-breakpoint
 CREATE POLICY request_repeats_own ON public.request_repeats TO harvest_app
-  USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND user_id = nullif(current_setting('app.user_id', true), ''))
-  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND user_id = nullif(current_setting('app.user_id', true), ''));--> statement-breakpoint
+  USING (user_id = nullif(current_setting('app.user_id', true), '') AND tenant_id = coalesce(nullif(current_setting('app.tenant_id', true), '')::uuid, tenant_id))
+  WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '') AND tenant_id = coalesce(nullif(current_setting('app.tenant_id', true), '')::uuid, tenant_id));--> statement-breakpoint
 CREATE FUNCTION public.request_repeats_clear() RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   DELETE FROM public.request_repeats WHERE created_at < pg_catalog.now() - interval '1 day'
