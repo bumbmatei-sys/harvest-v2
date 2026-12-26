@@ -1,5 +1,5 @@
 import "server-only";
-// The owner's notices about the Free plan's public ways in (0419): at the start of the extra 30 days, seven days before their end and at the end.
+// The owner's notices about the Free plan's public ways in (0404): at the start of the extra 30 days, seven days before their end and at the end.
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { ministryIntakeNotices } from "../db/schema";

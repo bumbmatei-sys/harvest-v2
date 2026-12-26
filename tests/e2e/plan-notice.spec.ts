@@ -4,7 +4,7 @@ import { Client } from "pg";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
-// Free plan (0419): the owner's notice says the day as people read it, and following it opens the plan.
+// Free plan (0404): the owner's notice says the day as people read it, and following it opens the plan.
 test("the Free plan notice opens the plan", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });

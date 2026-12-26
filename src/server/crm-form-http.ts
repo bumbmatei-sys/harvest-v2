@@ -48,7 +48,7 @@ async function handleCrmForm(request: Request, context: CrmFormContext, submit: 
     if ("limited" in form) {
       return Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "60" } });
     }
-    // Free plan (0419): said before anyone types, and to an answer sent afterwards, which is not kept.
+    // Free plan (0404): said before anyone types, and to an answer sent afterwards, which is not kept.
     // A page shown while it was open carries a signed mark and may still send for two hours.
     const mark = request.headers.get(openedHeader), opened = openedAt(key, "form", slug, mark);
     if (await intakeClosed(db, "form", slug, opened)) return Response.json({ error: "closed" }, { status: 404 });

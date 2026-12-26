@@ -6,7 +6,7 @@ import { enterCommunity } from "../../src/server/community-joining";
 import { ministryFeed, readMinistryFeed } from "../../src/server/notification-feed";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 
-// The Free plan's two other answers (0419): a person's own join of a full community, and the owner's notices in the app. Synthetic people only.
+// The Free plan's two other answers (0404): a person's own join of a full community, and the owner's notices in the app. Synthetic people only.
 // Exercises public.ministry_community_full through the join, and public.ministry_intake_tick through the owner's own notice read.
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string;

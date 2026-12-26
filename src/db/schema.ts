@@ -6879,7 +6879,7 @@ export const helpNews = pgTable("help_news", {
 export const signupAllowlist = pgTable("signup_allowlist", {
   email: text("email").primaryKey(), addedBy: text("added_by").notNull(), addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("signup_allowlist_email", sql`${t.email} = lower(btrim(${t.email})) and length(${t.email}) between 3 and 320`)]);
-/** The Free plan's public ways in (0419): one period per ministry, written only by the database, and its notices to the owners. */
+/** The Free plan's public ways in (0404): one period per ministry, written only by the database, and its notices to the owners. */
 export const ministryIntakeNotices = pgTable("ministry_intake_notices", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),

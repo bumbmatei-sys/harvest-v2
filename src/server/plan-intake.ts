@@ -1,4 +1,4 @@
-// The Free plan's public ways in (founder, 25 Dec 2026; docs/decisions/free-plan-public-intake.md, migration 0419). Both functions do nothing unless plan
+// The Free plan's public ways in (founder, 25 Dec 2026; docs/decisions/free-plan-public-intake.md, migration 0404). Both functions do nothing unless plan
 // enforcement is on (off in production). The counting, the 30 days, the 100 extra people and the owner's notices are the database's.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";

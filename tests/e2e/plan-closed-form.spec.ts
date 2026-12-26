@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Free plan (0419): a closed way in says so before anyone types. The server's answer is stubbed here; the server's own refusal is an integration test.
+// Free plan (0404): a closed way in says so before anyone types. The server's answer is stubbed here; the server's own refusal is an integration test.
 for (const [name, path, width] of [["form", "/f/closed-form", 390], ["sign-up page", "/subscribe/closed-form", 1440]] as const) {
   test(`a closed ${name} says so and asks for nothing`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
