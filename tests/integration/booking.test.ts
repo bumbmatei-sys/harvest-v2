@@ -9,7 +9,7 @@ import { markBookingAddress } from "../../src/server/booking/account";
 import { eraseContact } from "../../src/server/contacts";
 import { exportMeetings } from "../../src/server/ministry-exports";
 import { mergeContacts } from "../../src/server/crm-merge";
-import { bookingOverview, createKind, getBooking, listBookings, saveMySettings } from "../../src/server/booking/team";
+import { bookingOverview, changeHost, createKind, getBooking, listBookings, saveMySettings } from "../../src/server/booking/team";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 
 // Book a meeting, against the database: restricted migration owner, synthetic people only. The functions the app may call, through the services below:
@@ -235,4 +235,45 @@ it("downloads what a person booked, and the clean-up erases notes and then booki
   await f.admin.query("update bookings set starts_at = now() - interval '40 days', ends_at = now() - interval '40 days' + interval '30 minutes', note = 'x' where id = (select id from bookings limit 1)");
   await f.admin.query("select public.booking_cleanup(30, 12)");
   expect((await f.admin.query("select count(*)::int n from bookings where note is not null and ends_at < now() - interval '30 days'")).rows[0].n).toBe(0);
+});
+
+it("lets no guest offer or see meetings, and treats somebody lowered to guest like someone who left", async () => {
+  const helper = "book-helper";
+  await f.db.insert(users).values({ id: helper, name: "Helper Kim", email: mail(helper), emailVerified: true });
+  await putMember(f.db, owner, tenant, mail(helper), "viewer");
+  const role = (to: string) => f.admin.query("update workspace_members set role_id=$3 where tenant_id=$1 and user_id=$2", [tenant, helper, to]);
+  const settings = { offered: true, timeZone: "UTC", hours: everyDay, hideBusy: true, videoProvider: null, videoLink: null, waitingRoomSeen: false };
+  const names = async () => (await bookingOffer(f.db, handle)).hosts.map((h) => h.name);
+  await f.admin.query("delete from bookings");
+  await saveMySettings(f.db, helper, tenant, settings);
+  const mine = (await createKind(f.db, helper, tenant, { name: "A short talk", minutes: 30, place: "in_person", address: "", directions: "", breakMinutes: 0, noticeHours: 0, maxPerDay: 4,
+    emailBooked: true, emailDayBefore: true, emailHourBefore: true, active: true })).id;
+  expect(await names()).toContain("Helper Kim");
+  const at = (await bookingSlots(f.db, handle, { kind: mine, from: day, days: 1, timeZone: "UTC" })).slots;
+  const take = async (startsAt: string, email: string) => {
+    await f.admin.query("delete from otp_cooldowns");
+    await f.admin.query("delete from rate_limits where key like 'booking:%'");
+    return holdBooking(f.db, handle, { kind: mine, startsAt, timeZone: "UTC", name: "Maya", email, phone: null, note: null, requestId: crypto.randomUUID(), proof: proof() }, "test-visitor", null, send);
+  };
+  const booked = await take(at[0], "booked@example.invalid"), held = await take(at[1], "held@example.invalid");
+  if (booked.outcome !== "held" || held.outcome !== "held") throw new Error("no hold");
+  await confirmBooking(f.db, handle, { hold: booked.hold, code: codes.get("booked@example.invalid")! });
+  await role("guest");
+  expect(await names()).not.toContain("Helper Kim");
+  // The meeting waits for an owner; the time only held never becomes one, and nothing new is taken.
+  expect((await f.admin.query("select host_user_id, status from bookings")).rows).toEqual([{ host_user_id: null, status: "booked" }]);
+  expect(await confirmBooking(f.db, handle, { hold: held.hold, code: codes.get("held@example.invalid")! })).toEqual({ outcome: "expired" });
+  expect((await f.admin.query("select count(*)::int n from booking_members where user_id=$1", [helper])).rows[0].n).toBe(0);
+  for (const guest of ["guest", "campaign_guest"]) {
+    await role(guest);
+    await expect(bookingOverview(f.db, helper, tenant)).rejects.toMatchObject({ status: 403 });
+    await expect(saveMySettings(f.db, helper, tenant, settings)).rejects.toMatchObject({ status: 403 });
+    const [waiting] = (await listBookings(f.db, owner, tenant, "coming")).items;
+    await expect(changeHost(f.db, owner, tenant, waiting.id, helper)).rejects.toMatchObject({ status: 404 });
+  }
+  // A guest's leftover settings and meeting (written any other way) are still never offered or held.
+  await f.admin.query("insert into booking_members(tenant_id,user_id,offered,time_zone,hours,hide_busy) values($1,$2,true,'UTC',$3,true)", [tenant, helper, JSON.stringify(everyDay)]);
+  const stray = (await f.admin.query("insert into booking_kinds(tenant_id,host_user_id,name,minutes,place,address,directions,break_minutes,notice_hours,max_per_day,active) values($1,$2,'Stray',30,'in_person','','',0,0,4,true) returning id", [tenant, helper])).rows[0].id as string;
+  expect(await names()).not.toContain("Helper Kim");
+  expect((await f.db.execute<{ r: { outcome: string } }>(sql`select public.booking_hold(${stray}::uuid, ${at[2]}::timestamptz, 'UTC', 'n', 'h', 'e', null, null, gen_random_uuid(), 10, 'UTC', null) as r`)).rows[0].r).toEqual({ outcome: "not_available" });
 });
