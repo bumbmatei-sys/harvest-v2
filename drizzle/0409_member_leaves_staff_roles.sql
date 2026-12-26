@@ -39,7 +39,7 @@ BEGIN
   FOREACH item IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
     definition := pg_catalog.pg_get_functiondef(item::regprocedure);
     IF length(definition) - length(replace(definition, anchor, '')) <> length(anchor) THEN RAISE EXCEPTION 'hand-over: unexpected body of %', item; END IF;
-    EXECUTE pg_catalog.replace(definition, anchor, anchor || quote_literal('app.community_hand_over') || ',');
+    EXECUTE pg_catalog.replace(definition, anchor, anchor || quote_literal('app.community_hand_over') || ',' || quote_literal('app.staff_leaving_tenant') || ',' || quote_literal('app.staff_leaving_user') || ',');
   END LOOP;
 END $$;
 --> statement-breakpoint
