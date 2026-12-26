@@ -7,7 +7,8 @@ import { withoutHiddenData } from "@/lib/public-picture";
 export type CoverProblem = "type" | "size" | "rejected" | "interrupted" | "failed" | "scan" | "stale";
 export type CoverPhase = "preparing" | "uploading" | "verifying";
 export type CoverFileState = "ready" | "scanning";
-export type CoverUploadResult = { ok: true; state: CoverFileState; fileId: string } | { ok: false; problem: CoverProblem; fileId?: string };
+export type CoverUploadResult = { ok: true; state: CoverFileState; fileId: string }
+  | { ok: false; problem: CoverProblem; fileId?: string; /** The server's own sentence for a reached limit; said instead of the problem's. */ message?: string };
 
 export const coverAccept = coverMimes.join(",");
 export const coverMaxMb = MAX_FILE_SIZE / (1024 * 1024);
@@ -54,6 +55,11 @@ export async function uploadEventCover(endpoint: string, chosen: File, hooks: { 
     bytes = await file.arrayBuffer(); checksum = await sha256Hex(bytes);
     created = await postJson(`${endpoint}/cover/uploads`, { kind: "cover", name: file.name, mime: file.type, size: file.size, checksum });
   } catch { return { ok: false, problem: "interrupted" }; }
+  // A reached limit (storage full, today's uploads) is not a change made elsewhere: the server's sentence says what happened.
+  if (created.status === 409 || created.status === 429) {
+    const refusal = await json<{ error?: string; details?: { reason?: string } }>(created);
+    if (refusal?.error && (created.status === 429 || refusal.details?.reason === "storage_full")) return { ok: false, problem: "failed", message: refusal.error };
+  }
   if (!created.ok) return { ok: false, problem: created.status === 400 ? "rejected" : created.status === 409 ? "stale" : "failed" };
   const grant = await json<{ file: Summary; upload: Grant }>(created);
   if (!grant) return { ok: false, problem: "failed" };

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { withUser } from "../../src/server/tenancy";
+import { deleteMyAccount } from "../../src/server/account-deletion";
 import { addPicture, myPicture, myReport, sendReport } from "../../src/server/help";
 import { staffPublish, staffReport } from "../../src/server/help-staff";
 import { seedPeople, noNetwork } from "./social-layer-fixture";
@@ -69,6 +70,10 @@ it("counts ten reports a day, three pictures a report, and one 'me too' a person
   const [{ v: issue }] = await as<{ v: string }>(admin, sql`select help_staff_publish('issue', null, 'Pictures load slowly', 'We are looking.', 'working', true, null) as v`);
   await as(admin, sql`select help_staff_publish('news', null, 'Draft', '', null, false, null)`);
   expect(await as(p.member, sql`select * from help_news`)).toEqual([]);
+  // The staff list shows drafts too, to staff only.
+  const [{ v: listed }] = await as<{ v: { news: { title: string; published: boolean }[] } }>(staff, sql`select help_staff_published() as v`);
+  expect(listed.news).toEqual([expect.objectContaining({ title: "Draft", published: false })]);
+  expect(await failed(as(p.member, sql`select help_staff_published()`))).toContain("not staff");
   await as(p.member, sql`insert into help_issue_votes(issue_id, user_id) values (${issue}, ${p.member})`);
   expect(await failed(as(p.member, sql`insert into help_issue_votes(issue_id, user_id) values (${issue}, ${p.member})`))).toContain("duplicate key");
   const [{ v: known }] = await as<{ v: { count: number; mine: boolean }[] }>(p.owner, sql`select help_known_issues() as v`);
@@ -105,4 +110,13 @@ it("answers the app plainly: own reports only, a picture that is not a plain Web
   expect(await status(sendReport(f.db, admin, { ...input, clientKey: crypto.randomUUID(), details: { screen: "/workspaces/7b0c1f7e-1111-4222-8333-944455556666", version: "1", device: "Phone", browser: "Safari", time: new Date().toISOString() } }))).toBe(400);
   expect(await status(staffReport(f.db, p.member, id))).toBe(404);
   expect(await status(staffPublish(f.db, staff, { kind: "news", title: "Not mine to publish", published: true }))).toBe(404);
+});
+
+it("leaves no notice behind when the account is deleted", async () => {
+  const { id } = await sendReport(f.db, p.viewer, { clientKey: crypto.randomUUID(), kind: "idea", topic: "events", text: "A printable list" });
+  await withUser(f.db, staff, (tx) => tx.execute(sql`select help_staff_answer(${id}::uuid, 'Thank you', null)`));
+  const notices = async () => (await f.admin.query("select count(*)::int as n from help_notices where user_id = $1", [p.viewer])).rows[0].n;
+  expect(await notices()).toBeGreaterThan(0);
+  await deleteMyAccount(f.db, p.viewer, new Date(), { confirm: "DELETE" }, null);
+  expect(await notices()).toBe(0);
 });
