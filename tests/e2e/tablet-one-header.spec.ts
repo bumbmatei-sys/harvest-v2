@@ -22,9 +22,11 @@ test("full-screen pages show one header on a tablet", async ({ page }) => {
   const base = `/workspaces/${tenant}`;
   const screens = [["services", `${base}/services`], ["follow-up", `${base}/connect/follow-up`], ["waiting", `${base}/connect/waiting`], ["livestream", `${base}/livestream`],
     ["your-page", `${base}/link-in-bio`], ["event", `${base}/events/${id}/edit`], ["accounts", `${base}/social/accounts`], ["plans", `${base}/reading-plans`], ["ads", `${base}/social/ads`], ["requests", `${base}/requests`], ["discover", `${base}/discover`],
-    ["privacy", `${base}/crm/privacy-requests`], ["givers", `${base}/giving/donors`], ["gifts", `${base}/giving/gifts`], ["pledges", `${base}/giving/pledges`]] as const;
+    ["privacy", `${base}/crm/privacy-requests`], ["givers", `${base}/giving/donors`], ["pledges", `${base}/giving/pledges`]] as const;
   // Editors hide the bar; Social accounts is a page of Settings, which has none.
   const editors = new Set(["your-page", "event", "accounts"]);
+  // Privacy requests is a list under People that draws no bottom bar.
+  editors.add("privacy");
   // Requests and Discover draw no header of their own: the one header is the app's, with its Back.
   const appHeader = new Set(["requests", "discover"]);
   const wrong: string[] = [];

@@ -34,7 +34,7 @@ async function signInHere(page: Page, email: string) {
 }
 
 const ministries = async (page: Page) => (await (await page.request.get("/api/workspaces")).json() as { tenantId: string }[]).map((w) => w.tenantId);
-const accept = (page: Page) => page.getByRole("button", { name: "Accept invitation" }).click();
+const accept = (page: Page) => page.getByRole("button", { name: "Join", exact: true }).click();
 const heading = (page: Page, name: string) => expect(page.getByRole("heading", { name })).toBeVisible({ timeout: 60_000 });
 
 test("a team invitation: new person, return later, existing person, already accepted, expired and wrong account", async ({ page, browser }) => {
@@ -54,30 +54,30 @@ test("a team invitation: new person, return later, existing person, already acce
     // Wrong account: someone else holding the link is refused and joins nothing.
     await signIn(other.page, otherEmail);
     await other.page.goto(first.acceptUrl);
-    await accept(other.page);
-    await heading(other.page, "Invitation not found");
+    await heading(other.page, "This invitation is for another account");
+    await expect(other.page.getByRole("button", { name: "Join", exact: true })).toHaveCount(0);
     expect(await ministries(other.page)).toEqual([]);
 
     // New person, signed out: through sign-in and back to the invitation, with nothing accepted by opening it.
     await fresh.page.goto(first.acceptUrl);
+    await fresh.page.getByRole("link", { name: "Sign in", exact: true }).click();
     await expect(fresh.page).toHaveURL(/\/sign-in\?next=%2Finvitations%2Faccept$/);
     await signInHere(fresh.page, newEmail);
     await expect(fresh.page).toHaveURL(/\/invitations\/accept$/);
-    await heading(fresh.page, "Join this ministry?");
+    await heading(fresh.page, "Hope Mission invites you to the team");
     expect(await ministries(fresh.page)).toEqual([]);
 
     // Return later: they leave without answering; the same link still works.
     await fresh.page.goto("about:blank");
     await fresh.page.goto(first.acceptUrl);
     await accept(fresh.page);
-    await heading(fresh.page, "Invitation accepted");
+    await heading(fresh.page, "You joined");
     await fresh.page.getByRole("link", { name: "Open ministry" }).click();
     await expect(fresh.page).toHaveURL(new RegExp(`/workspaces/${tenant}`));
 
     // Already accepted: nothing happens twice.
     await fresh.page.goto(first.acceptUrl);
-    await accept(fresh.page);
-    await heading(fresh.page, "Invitation not found");
+    await heading(fresh.page, "This invitation can't be used");
     expect(await ministries(fresh.page)).toEqual([tenant]);
 
     // Existing person, expired link first, then a good one.
@@ -89,14 +89,13 @@ test("a team invitation: new person, return later, existing person, already acce
     } finally { await admin.end(); }
     await other.page.goto("about:blank");
     await other.page.goto(second.acceptUrl);
-    await accept(other.page);
-    await heading(other.page, "Invitation expired");
+    await heading(other.page, "This invitation can't be used");
     expect(await ministries(other.page)).toEqual([]);
     const third = await invite(otherEmail);
     await other.page.goto("about:blank");
     await other.page.goto(third.acceptUrl);
     await accept(other.page);
-    await heading(other.page, "Invitation accepted");
+    await heading(other.page, "You joined");
     expect(await ministries(other.page)).toEqual([tenant]);
     expect(errors).toEqual([]);
   } finally { await fresh.context.close(); await other.context.close(); }

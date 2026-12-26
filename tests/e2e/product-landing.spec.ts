@@ -229,8 +229,9 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   const saver = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": "10.9.8.7" } }), save = await saver.newPage(), email = `saver-${slug}@example.test`;
   await save.goto(`/courses/${slug}`);
   await save.locator("[data-course-card]").getByRole("link", { name: "Save" }).click();
-  await expect(save.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
   await save.getByLabel("Email address").fill(email);
+  // Continue stays off until the page is ready and an address is typed.
+  await expect(save.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
   await save.getByRole("button", { name: "Continue", exact: true }).click();
   let code = "";
   await expect.poll(async () => {
