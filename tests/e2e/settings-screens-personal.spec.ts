@@ -22,7 +22,7 @@ async function mailedCode(to: string) {
   let code = "";
   await expect.poll(async () => {
     const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
-    code = lines.map((line) => JSON.parse(line)).reverse().find((mail) => mail.to === to && /confirmation code/i.test(mail.text))?.text.match(/\b\d{6}\b/)?.[0] ?? "";
+    code = lines.map((line) => JSON.parse(line)).reverse().find((mail) => mail.to === to && mail.subject === "Confirm your new Harvest email address")?.text.match(/\b\d{6}\b/)?.[0] ?? "";
     return code.length;
   }).toBe(6);
   return code;
