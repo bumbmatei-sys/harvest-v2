@@ -2,7 +2,7 @@
 import { EarlyTap } from "@/components/early-tap";
 import { useBackLayer } from "@/hooks/use-back-layer";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
 import { ArrowDownIcon, ArrowUpIcon, BibleIcon, GridIcon } from "@/lib/phone-icons";
@@ -28,7 +28,7 @@ export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone"
   const Icon = app.icon;
   // An app has one icon wherever it is drawn; a row's own mark (no app id) stays the plain tile.
   if (appIconId(app.id)) return <AppIconArt id={app.id!} tone={app.tone} className={cn("size-8", className)} />;
-  return <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-[9px] text-[var(--hv-tile-fg)] shadow-[inset_0_1px_1px_var(--hv-tile-glint)]", toneBg[app.tone], className)}><Icon className="size-[18px] stroke-[1.75] text-[var(--hv-tile-fg)]" /></span>;
+  return <span aria-hidden="true" data-app-tile="" style={{ "--tile": `var(--hv-tile-${app.tone})` } as CSSProperties} className={cn("grid size-8 shrink-0 place-items-center text-[var(--hv-tile-fg)]", toneBg[app.tone], className)}><Icon className="size-[20px] stroke-[2.25] text-[var(--hv-tile-fg)]" /></span>;
 }
 
 /** DRAWING ONLY: the Browser and Booking tiles another branch adds, so the pictures show them. Removed before any merge. */

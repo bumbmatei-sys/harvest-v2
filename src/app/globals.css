@@ -687,3 +687,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 /* DRAWING ONLY (app icons, two versions): A is shown; html[data-icon-draft="b"] shows B. */
 [data-app-icon] [data-icon-version="b"], html[data-icon-draft="b"] [data-app-icon] [data-icon-version="a"] { display: none; }
 html[data-icon-draft="b"] [data-app-icon] [data-icon-version="b"] { display: inline; }
+/* The tiles that are not app icons: the same continuous-corner shape (it wins over each place's own radius) and soft gradient. */
+[data-app-tile] {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cpath d='M30 0C46.8 0 52.6 1.2 55.7 4.3 58.8 7.4 60 13.2 60 30s-1.2 22.6-4.3 25.7C52.6 58.8 46.8 60 30 60S7.4 58.8 4.3 55.7C1.2 52.6 0 46.8 0 30S1.2 7.4 4.3 4.3C7.4 1.2 13.2 0 30 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  background-image: linear-gradient(rgb(0 0 0 / 4%), rgb(0 0 0 / 26%));
+}
+html[data-icon-draft="b"] [data-app-tile] { background-image: linear-gradient(#ffffff, #eceef3); }
+html[data-icon-draft="b"] [data-app-tile] svg { color: color-mix(in srgb, var(--tile) 82%, black); }

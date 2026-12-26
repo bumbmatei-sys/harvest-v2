@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { PhoneCreateButton } from "./create-button";
 import { AppTile } from "./app-dock";
+import { appIconId } from "./app-icon";
 import { createKindApp, phoneAppPresentation, phoneCreateOrder, phoneCreateRows } from "@/lib/phone-apps";
 import { Badge } from "@/components/ui/badge";
 import { PhoneSheet, PhoneSheetContent } from "./phone-sheet";
@@ -115,7 +116,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
           {rows.map(({ group, item, name }) => { const kind = item.id, own = phoneCreateRows[kind]; return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
             onSelect={() => { close(false); if (item.quick) setQuick(item.quick); else if (!navigationBlocked(item.href)) router.push(item.href); }} className={cn("min-h-14 gap-3 rounded-[12px] py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]", personal ? "px-0" : "px-1")}>
             <Link href={item.href} onClick={(event) => { close(false); if (item.quick) { event.preventDefault(); setQuick(item.quick); } }} data-create-kind={kind} data-create-group={group.id} aria-label={name}>
-              <AppTile app={{ id: createKindApp[kind] ?? "communities", icon: own?.icon ?? item.icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className={personal ? "size-8 rounded-[9px]" : "size-[37px] rounded-[11px]"} />
+              <AppTile app={{ id: appIconId(kind) ? kind : createKindApp[kind] ?? "communities", icon: own?.icon ?? item.icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className={personal ? "size-8 rounded-[9px]" : "size-[37px] rounded-[11px]"} />
               <span className="min-w-0 flex-1"><span className={cn("block truncate font-medium [overflow-wrap:anywhere]", personal ? "text-sm" : "text-[15px]")}>{name}</span>
                 {!personal && <span className="block truncate text-xs text-[var(--hv-count)]">{t.has(`createDescriptions.${kind}` as never) ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span>}</span>
               {personal && <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0 rtl:rotate-180" />}

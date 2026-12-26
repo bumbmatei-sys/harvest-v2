@@ -69,7 +69,7 @@ export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boo
 export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false, tools: false };
 /** The personal tools behind the `tools` gate. */
 const personalTools = ["notes", "prayer", "calendar", "serving"];
-const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...phoneAppPresentation(id), href, active, pinnable });
+const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ label: id, ...phoneAppPresentation(id), href, active, pinnable });
 /**
  * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings). Serving has no tile: it lives in the home church (founder, 22 Dec 2026); while its screen is open the dock still shows it, selected.
  * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
