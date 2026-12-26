@@ -51,6 +51,12 @@ test("landing editor: private draft, shared preview, keyboard ordering, publishi
   const preview = page.getByRole("region", { name: "Preview your page", exact: true });
   await expect(preview.getByRole("heading", { name: "We’re glad you’re here", exact: true })).toBeVisible();
   const previewChoices = preview.getByRole("checkbox"); await expect(previewChoices).toHaveCount(3); for (const choice of await previewChoices.all()) await expect(choice).not.toBeChecked();
+  // The editor's preview shows what a visitor gets: nothing that is not switched on.
+  await expect(preview).not.toContainText(/available later|off until launch/i);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await preview.getByRole("heading", { name: "We’re glad you’re here", exact: true }).boundingBox())!.height).toBeGreaterThan(20);
+  await expect(preview.getByText("Explore at your own pace.")).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await previewChoices.first().check(); await expect(preview.getByRole("button", { name: "Send my choices", exact: true })).toBeDisabled();
   // Unsaved navigation guard protects app links, browser Back and reload.
   await page.getByRole("main").getByRole("link", { name: "Back", exact: true }).filter({ visible: true }).click();

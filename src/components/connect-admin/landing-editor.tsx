@@ -76,9 +76,10 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
   return <div className="min-w-0 space-y-4 max-lg:pb-24" data-tablet-screen="editor">
     <ScreenBar title={t("title")} note={dirty ? t("unsaved") : undefined} backHref={backHref}
       action={<div className="flex shrink-0 items-center gap-2">{saveButton("min-h-11 rounded-full")}{data.permissions.publish && publishButton("min-h-11 rounded-full")}</div>} />
-    <p data-phone-keep="" className="text-center text-sm text-muted-foreground lg:text-start">{t(dirty ? "unsavedDraft" : !data.published ? "privateDraft" : data.published.revision === data.revision ? "publishedCurrent" : "unpublishedChanges")}</p>
+    <p data-phone-keep="" className="text-center text-sm text-muted-foreground max-lg:pt-2 lg:text-start">{t(dirty ? "unsavedDraft" : !data.published ? "privateDraft" : data.published.revision === data.revision ? "publishedCurrent" : "unpublishedChanges")}</p>
     {/* One main button on a phone: Save while there is something to save, then Publish. */}
-    <ScreenDock>{dirty || conflict || !data.permissions.publish || unpublishable ? saveButton(builderMainButton) : publishButton(builderMainButton)}</ScreenDock>
+    {/* The wrapper keeps the list spacing off the fixed dock, which would lift it off the foot of the screen. */}
+    <div className="contents"><ScreenDock>{dirty || conflict || !data.permissions.publish || unpublishable ? saveButton(builderMainButton) : publishButton(builderMainButton)}</ScreenDock></div>
     {!data.permissions.edit && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {!data.permissions.publish && data.permissions.edit && <p data-phone-keep className="text-sm text-muted-foreground">{t("ownerOnly")}</p>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}{conflict && <Button variant="outline" className="mt-3 min-h-11 self-start" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
@@ -127,8 +128,9 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
       </form>
       <section className="min-w-0 space-y-4 xl:sticky xl:top-4 xl:self-start" aria-label={t("preview")}>
         <h2 className="text-lg font-semibold">{t("preview")}</h2>
-        <div className={cn(previewFrame, "min-w-0 p-4 sm:p-6")}>
-          <LandingContent landing={campaignLanding("en", data.title, definition, communityPicker && recommended?.live ? { slug: recommended.slug, name: recommended.name, tagline: recommended.tagline } : undefined)} responseHref={manifest ? "#response-form" : undefined} invitationAvailable={Boolean(manifest?.purposes.includes("account_communications"))} preview />
+        {/* The preview is the visitor's page: the app's own rules for its headings do not reach in. */}
+        <div data-page-preview="" className={cn(previewFrame, "min-w-0 p-4 sm:p-6")}>
+          <LandingContent landing={campaignLanding("en", data.title, definition, communityPicker && recommended?.live ? { slug: recommended.slug, name: recommended.name, tagline: recommended.tagline } : undefined)} responseHref={manifest ? "#response-form" : undefined} invitationAvailable={Boolean(manifest?.purposes.includes("account_communications"))} preview guestOnly />
           {manifest && <ResponseForm manifest={manifest} endpoint="" preview />}
         </div>
       </section>
