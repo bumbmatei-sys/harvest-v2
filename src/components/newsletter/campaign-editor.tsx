@@ -47,7 +47,7 @@ type Save = "saved" | "saving" | "error" | "conflict";
 type Panel = null | "audience" | "mail" | "when" | "add" | "design" | "templates" | "send" | "reader" | "rename" | "sender" | { part: string } | { picture: string };
 const AUTOSAVE_MS = 1200;
 /** A new part starts empty, with grey hints on the screen: sample words would be sent. Only a row of links needs names to show at all. */
-const copyKeys = ["linkOne", "linkTwo"] as const;
+const copyKeys = ["linkOne", "linkTwo", "before", "after", "courseBadge", "courseButton", "ebookBadge", "ebookButton", "communityBadge", "communityButton", "readingsHeading", "readingsButton", "comingButton", "saveDateButton", "placeButton", "declineButton", "liveBadge", "liveButton", "serveHeading", "serveButton", "questionButton"] as const;
 
 /** The newsletter editor, one screen (approved drawing, docs/design/reference/newsletter/): the email edited in place, its audience and subject as rows,
  *  "Add" for new parts and "Next" for sending. Phone: the shared builder's header and drawers; computer: the settings on the left, the email on the right. */
@@ -297,7 +297,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const openRow = useCallback((back: (() => void) | null) => setRowBack(back ? { back } : null), []);
   const doneButton = part && <button type="button" className="min-h-12 w-full shrink-0 rounded-full bg-[var(--hv-blue)] text-[15px] font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => { if (rowBack) rowBack.back(); else closePanel(); }} data-part-done="">{r("partDone")}</button>;
   const options = part && <div className={cn("flex flex-col gap-3 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
-    <BlockSettings key={part.id} bare ministryName={ministryName} block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} onRowOpen={openRow} />
+    <BlockSettings key={part.id} bare origin={origin} ministryName={ministryName} block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} onRowOpen={openRow} />
     {doneButton}
   </div>;
   const titles = { audience: r("audience"), mail: r("mail"), when: r("when"), add: r("addBlock"), send: r("send"), design: e("design"), rename: r("rename") } as const;
