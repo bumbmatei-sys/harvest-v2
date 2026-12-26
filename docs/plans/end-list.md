@@ -233,8 +233,50 @@ Also: names in full15.sh (not in the repo) and build memory before main.
 - "…" menus that turn into a drawer ("First steps", "More actions" in Resources) do not dim the page behind
 - "Write, or press '/' for commands" in Notes on a phone: say "Write"
 
+## Walk part 3: Publish, Manage and Settings on the phone
+
+ng and finance
+- Finance lists every gift as "Gift, Income"; show the giver's name as Gifts does. src/components/giving (ledger list)
+- Receipts: old look (box, small square blue "Save", label twice). Import statement: title "Giving", browser file field, small square button.
+- Recurring gifts: in ••• "Not recorded yet / Settled / Ended" have no icons; "Record gift" buttons square.
+- Project budget: page titled only "Finance"; project name cut without dots.
+- Fundraiser page: two empty grey pictures above each other; long page of old form fields; ••• "Open" and "Archive" without icons.
+- Pledge drawer: "Open fundraiser" stands above the main button; main button first.
+- Pledges and Givers rows sit in cards, Gifts and Fundraising are plain rows: one of the two.
+Store, courses, files, docs
+- Course, "List in Discover": for a second or more it says "Publish it as Listed" with the switch blocked although the course is published; then it corrects itself. Show nothing until loaded. src/components/discover/list-in-discover.tsx:58
+- Course page: "Loading authors" with the initials "LA" while loading. Leave empty.
+- Files: every file has a folder icon in the list (right in the grid view); "text/plain" and "5.3 KiB" are computer words: "Text", "5 KB". The file page has a bare arrow, no header band.
+- Store "Your access" and Analytics inside Store look like the older design; Analytics "Shown from 5 people" stands alone, unclear.
+- Doc settings: "Apply a template", "Mark doc as wiki" fine, but "Share / Export" with a slash: "Share or export".
+Social
+- Social accounts: first card touches the header, no space above. "Add test account" is a window in the middle, not a drawer (only with test accounts).
+- Reports, social: account chips fill five lines before anything is shown; put them in one row that scrolls. Date range is a floating box with browser date fields: drawer.
+- Publish: "All schedu..." cut.
+- Automatic message: rows of choices with blue frames; rule is one soft card with check marks. Red frame on empty fields before anything was typed. "New rule / Auto-DM / automatic message" are three words for one thing.
+Newsletter, website
+- Audience: old look (square boxes, lists with ••• beside them, "Save as group" grey), title "People". src/components/newsletter (audience)
+- Sender: old look, small square buttons.
+- New sign-up form: a long list name runs out of the screen. Let it break.
+- Reading plans: ••• opens an empty drawer; remove it. New plan: old fields, square buttons, "Save the plan to add a cover".
+- Livestream: gap between "No livestreams yet" and its button is larger than elsewhere; picture is the one for lists (#1051's join already has the right one).
+- Website > Pages says "Journal", the menu says "Blog": one word.
+- Your page: "Loading" in Ministry details for a moment; "What visitors will see" and "Add a profile photo" fine.
+Settings
+- Email address, Community profiles: old fields and square buttons.
+- Purchases and receipts opens a screen with one row of the same name: open the target directly.
+- Members, Referrals: letters in different circles (brown gradient, grey square); use the one standard. In light the letter on brown is hard to see.
+- Church network, Referrals, Automatic steps: "Loading" as plain text or grey boxes on grey that are nearly invisible in light.
+- Main buttons in Settings are square-ish ("Invite member"), elsewhere round.
+- Module setup > Events, Courses, Store, Files: every row "Coming soon" behind "4 options". Your rule keeps the rows; but say "Coming soon" already on the outer row, so nobody goes in for nothing.
+- "Flag inactive CRM records": "Flag inactive people".
+
 ## Decided by the orchestrator, 26 December 2026
 - Volunteers stays under People in the side menu.
 - Churches: on a phone distance opens as a drawer like every other filter; one shared form for "Use my location".
 - The writer's name stays off the small article rows; it is on the article itself.
 - Confirm questions stay a centred window on every screen, with round full-width buttons on a phone.
+- Lists of gifts, pledges, givers and fundraisers: rows in cards, like the approved giving screens; one shared row.
+- One word each: "Blog" (never "Journal"), "Automatic message" (never "rule" or "Auto-DM" as a title), "Automatic messages" for the list.
+- Old-looking screens found in part 3 (receipts, import a statement, fundraiser page, store access, audience, sender, reading plan, email address, community profiles): same shared fields, drawers and round buttons as the approved screens; no new design.
+- "Coming soon" belongs on the outer Settings row when everything behind it is not there yet.
