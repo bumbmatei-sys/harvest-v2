@@ -9,7 +9,7 @@ import { automationSteps, crmNotifications } from "../../src/db/schema";
 import { taskQuery } from "../../src/lib/crm-tasks";
 
 vi.mock("server-only", () => ({}));
-const words: AutomaticWords = { followUpTask: "Follow up with a new person", thanksTask: "Send a thank-you", reportTitle: (name) => `Report: ${name}`, reportHeadings: ["What happened", "Next steps"] };
+const words: AutomaticWords = { followUpTask: "Follow up with a new person", thanksTask: "Send a thank-you", thanksTaskBody: "Who gave is in Settings.", reportTitle: (name) => `Report: ${name}`, reportHeadings: ["What happened", "Next steps"] };
 let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
 const db = () => ctx.f.db;
 const run = (user = "d-owner") => runAutomaticSteps(db(), user, ctx.tenantA, words);
@@ -126,11 +126,11 @@ describe("automatic steps (U07)", () => {
 
   let gifts = 0;
   /** A confirmed gift as the ledger holds it, with its giver unless anonymous. */
-  async function gift(contactId: string | null, more: { date?: string; correctionOf?: string; reversal?: boolean; reason?: "refunded" | "wrong_amount"; campaignId?: string } = {}) {
+  async function gift(contactId: string | null, more: { date?: string; correctionOf?: string; reversal?: boolean; reason?: "refunded" | "wrong_amount"; campaignId?: string; imported?: boolean } = {}) {
     const key = `u08-${++gifts}`;
-    const { rows: [row] } = await ctx.f.admin.query(`insert into giving_ledger_entries (tenant_id, amount_cents, currency, kind, correction_of, reason, gift_date, campaign_id, confirmed_by, idempotency_key, fingerprint)
-      values ($1, $2, 'USD', $3, $4, $5, $6, $7, 'd-owner', $8, $8) returning id`,
-      [ctx.tenantA, more.reversal ? -500 : 500, more.reversal ? "reversal" : "gift", more.correctionOf ?? null, more.reversal ? more.reason ?? "refunded" : null, more.date ?? day(0), more.campaignId ?? null, key]);
+    const { rows: [row] } = await ctx.f.admin.query(`insert into giving_ledger_entries (tenant_id, amount_cents, currency, kind, correction_of, reason, gift_date, campaign_id, confirmed_by, idempotency_key, fingerprint, statement_fingerprint)
+      values ($1, $2, 'USD', $3, $4, $5, $6, $7, 'd-owner', $8, $8, $9) returning id`,
+      [ctx.tenantA, more.reversal ? -500 : 500, more.reversal ? "reversal" : "gift", more.correctionOf ?? null, more.reversal ? more.reason ?? "refunded" : null, more.date ?? day(0), more.campaignId ?? null, key, more.imported ? "ab".repeat(32) : null]);
     if (contactId) await ctx.f.admin.query("insert into giving_contact_links (tenant_id, entry_id, contact_id, created_by) values ($1, $2, $3, 'd-owner')", [ctx.tenantA, row.id, contactId]);
     return row.id as string;
   }
@@ -140,7 +140,7 @@ describe("automatic steps (U07)", () => {
     const giver = (await ctx.seedCase()).contactId;
     await gift(giver);
     await setAutomaticStep(db(), "d-admin", ctx.tenantA, { step: "thanks_task", enabled: true });
-    // The first gift was already there when the step was switched on; the rest are anonymous, old, refunded, the refund and a correction.
+    // The first gift was already there when the step was switched on; the rest are anonymous, old, refunded, the refund, a correction and a statement import.
     await gift(null);
     await gift(giver, { date: day(-30) });
     const refunded = await gift(giver);
@@ -149,6 +149,7 @@ describe("automatic steps (U07)", () => {
     const wrong = await gift(giver);
     await gift(giver, { reversal: true, correctionOf: wrong, reason: "wrong_amount" });
     await gift(giver, { correctionOf: wrong });
+    await gift(giver, { imported: true });
     await run();
     expect(await thanks()).toEqual([]);
 
@@ -157,9 +158,23 @@ describe("automatic steps (U07)", () => {
     expect(await thanks()).toEqual([]);
     await Promise.all([run(), run("d-admin")]);
     await run();
-    // No amount or fund on the task: not everyone who sees tasks may see gifts.
-    expect(await thanks()).toEqual([{ title: "Send a thank-you", body: "", contact_id: giver, assignee_user_id: "d-owner" }]);
-    expect((await state()).runs.find((made) => made.step === "thanks_task")?.record?.href).toContain("/crm/tasks");
+    expect(await thanks()).toEqual([{ title: "Send a thank-you", body: "Who gave is in Settings.", contact_id: null, assignee_user_id: "d-owner" }]);
+    // Who gave is in the history, for those who may read gifts.
+    const name = (await ctx.f.admin.query("select name from contacts where id=$1", [giver])).rows[0].name as string;
+    const made = (await state()).runs.find((run) => run.step === "thanks_task")!;
+    expect(made.about).toBe(name);
+    expect(made.record?.href).toContain("/crm/tasks");
+    // Members and viewers see the task and nothing about who gave.
+    await ctx.f.admin.query("insert into users (id, name, email) values ('d-viewer', 'Viewer', 'd-viewer@example.invalid') on conflict do nothing");
+    await ctx.f.admin.query("insert into workspace_members (tenant_id, user_id, role_id) values ($1, 'd-viewer', 'viewer') on conflict (tenant_id, user_id) do update set role_id='viewer'", [ctx.tenantA]);
+    const taskId = (await ctx.f.admin.query("select record_id from automation_runs where tenant_id=$1 and step='thanks_task'", [ctx.tenantA])).rows[0].record_id as string;
+    for (const person of ["d-member", "d-viewer"]) {
+      const seen = (await listTasks(db(), person, ctx.tenantA, taskQuery.parse({ assignee: "any" }))).tasks.find((task) => task.id === taskId)!;
+      expect(seen).toMatchObject({ contactId: null, contactName: null });
+      expect(JSON.stringify(seen)).not.toContain(giver);
+      expect(JSON.stringify(seen)).not.toContain(name);
+      expect(await status(getAutomaticSteps(db(), person, ctx.tenantA))).toBe(403);
+    }
   });
 
   it("asks the project's owner for a gift to their project, when they may see gifts", async () => {

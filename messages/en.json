@@ -21121,6 +21121,7 @@
     "made": {
       "followUpTask": "Follow up with a new person",
       "thanksTask": "Send a thank-you",
+      "thanksTaskBody": "Who gave is shown to owners and admins in Settings, under Automatic steps.",
       "reportTitle": "Report: {project}",
       "reportHeadings": {
         "happened": "What happened",

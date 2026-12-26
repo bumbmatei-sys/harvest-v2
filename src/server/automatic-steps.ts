@@ -20,7 +20,7 @@ import { withTenant } from "./tenancy";
 const stepInput = z.object({ step: z.enum(automaticSteps), enabled: z.boolean() }).strict();
 const PER_RUN = 20;
 /** The words a step writes into what it makes, in the language of whoever's screen ran it. */
-export type AutomaticWords = { followUpTask: string; thanksTask: string; reportTitle: (project: string) => string; reportHeadings: string[] };
+export type AutomaticWords = { followUpTask: string; thanksTask: string; thanksTaskBody: string; reportTitle: (project: string) => string; reportHeadings: string[] };
 /** Each part of the report under its own heading, with a line to write on. */
 const outline = (headings: string[]): DocContent => ({ type: "doc", content: headings.flatMap((text) => [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] }, { type: "paragraph" }]) });
 /** The ministry has no room for more of what a step makes: trying the rest would only fail the same way. */
@@ -53,6 +53,14 @@ export function getAutomaticSteps(db: Database, user: string, tenant: string): P
     if (projects.length && can(access, "campaigns:read")) {
       const names = new Map((await tx.select({ id: campaigns.id, name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), inArray(campaigns.id, projects)))).map((row) => [row.id, row.name]));
       for (const run of runs) { const name = names.get(run.sourceId); if (name && run.recordId) about.set(run.recordId, name); }
+    }
+    // A thank-you task names nobody: who gave is read from the gift itself, here, where only owners and admins look.
+    const thanked = runs.filter((run) => run.step === "thanks_task" && run.recordId);
+    if (thanked.length && can(access, "contacts:read")) {
+      const givers = new Map((await tx.select({ entryId: givingContactLinks.entryId, name: contacts.name }).from(givingContactLinks)
+        .innerJoin(contacts, and(eq(contacts.tenantId, givingContactLinks.tenantId), eq(contacts.id, givingContactLinks.contactId), isNull(contacts.erasedAt)))
+        .where(and(eq(givingContactLinks.tenantId, tenantId), inArray(givingContactLinks.entryId, thanked.map((run) => run.sourceId))))).map((row) => [row.entryId, row.name]));
+      for (const run of thanked) { const name = givers.get(run.sourceId); if (name) about.set(run.recordId!, name); }
     }
     return {
       steps: automaticSteps.map((step) => ({ step, enabled: on.some((row) => row.step === step && row.enabled) })),
@@ -104,17 +112,17 @@ async function once(tx: Transaction, tenantId: string, step: AutomaticStep, sour
 }
 
 /**
- * A confirmed gift to thank for: a first entry, never a correction or a refunded one, given from a named person, and given on or after the day the step
- * was switched on (an older gift written down later is history, not something new to thank for).
+ * A confirmed gift to thank for: a first entry written down here (not a correction, a refunded one or a line of an imported bank statement), given by a
+ * named person, on or after the day the step was switched on (an older gift written down later is history, not something new to thank for).
  */
 async function giftsToThank(tx: Transaction, tenantId: string, since: Date, only?: string) {
   const zone = await ministryTimeZone(tx, tenantId);
-  return tx.select({ id: givingLedgerEntries.id, contactId: givingContactLinks.contactId, campaignId: sql<string | null>`coalesce(${givingLedgerEntries.campaignId}, ${fundraisingCampaigns.campaignId})` })
+  return tx.select({ id: givingLedgerEntries.id, campaignId: sql<string | null>`coalesce(${givingLedgerEntries.campaignId}, ${fundraisingCampaigns.campaignId})` })
     .from(givingLedgerEntries)
     .innerJoin(givingContactLinks, and(eq(givingContactLinks.tenantId, givingLedgerEntries.tenantId), eq(givingContactLinks.entryId, givingLedgerEntries.id)))
     .innerJoin(contacts, and(eq(contacts.tenantId, givingContactLinks.tenantId), eq(contacts.id, givingContactLinks.contactId), isNull(contacts.erasedAt)))
     .leftJoin(fundraisingCampaigns, and(eq(fundraisingCampaigns.tenantId, givingLedgerEntries.tenantId), eq(fundraisingCampaigns.id, givingLedgerEntries.fundraisingId)))
-    .where(and(eq(givingLedgerEntries.tenantId, tenantId), eq(givingLedgerEntries.kind, "gift"), isNull(givingLedgerEntries.correctionOf),
+    .where(and(eq(givingLedgerEntries.tenantId, tenantId), eq(givingLedgerEntries.kind, "gift"), isNull(givingLedgerEntries.correctionOf), isNull(givingLedgerEntries.statementFingerprint),
       gte(givingLedgerEntries.confirmedAt, since), gte(givingLedgerEntries.giftDate, zonedIsoDate(since, zone)),
       sql`not exists (select 1 from ${givingLedgerEntries} as undone where undone.tenant_id = ${givingLedgerEntries.tenantId} and undone.correction_of = ${givingLedgerEntries.id})`,
       only ? eq(givingLedgerEntries.id, only) : sql`${givingLedgerEntries.id} not in ${ran(tenantId, "thanks_task")}`))
@@ -159,11 +167,11 @@ async function runOne(db: Database, user: string, tenant: string, step: Automati
     }
     if (step === "thanks_task") {
       const [gift] = await giftsToThank(tx, tenantId, since, sourceId);
-      if (!gift?.contactId) return false;
+      if (!gift) return false;
       const assigneeUserId = await personInCharge(tx, tenantId, gift.campaignId);
-      // The task names the person only: no amount or fund, which not everyone who sees tasks may see.
+      // Nothing about the gift or the giver on the task: everyone who sees tasks would read it, and not all of them may read gifts.
       return once(tx, tenantId, step, sourceId, async () => (await createTaskInTenant(tx, user, tenantId,
-        taskInput.parse({ title: words.thanksTask, contactId: gift.contactId, assigneeUserId }), access, { automatic: true })).id);
+        taskInput.parse({ title: words.thanksTask, body: words.thanksTaskBody, assigneeUserId }), access, { automatic: true })).id);
     }
     const [project] = await tx.select({ name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, sourceId), isNull(campaigns.archivedAt)));
     if (!project) return false;
