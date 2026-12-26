@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { FakeMailProvider } from "../mail/fake-provider";
 import type { MailAttachment } from "../mail/port";
 import { FakeStore } from "./fake-store";
@@ -285,7 +285,8 @@ export class FakeOfficeProvider implements OfficeProvider {
     const source = content.messageRef ? mailbox.findMessage(testCredential, account.ref, content.messageRef) : undefined;
     const forward = content.mode === "forward", own = composed(content);
     const files: MailAttachment[] = (content.attachments ?? []).map((item) => {
-      if ("data" in item) return { ref: randomUUID(), name: item.name, mimeType: item.mimeType, size: Math.floor(item.data.length * 3 / 4) - (item.data.endsWith("==") ? 2 : item.data.endsWith("=") ? 1 : 0) };
+      // The same file gets the same reference, so a repeated delivery is recognised as the same message.
+      if ("data" in item) return { ref: createHash("sha256").update(`${item.name}:${item.data}`).digest("hex").slice(0, 32), name: item.name, mimeType: item.mimeType, size: Math.floor(item.data.length * 3 / 4) - (item.data.endsWith("==") ? 2 : item.data.endsWith("=") ? 1 : 0) };
       const kept = source?.attachments?.find((file) => file.ref === item.sourceRef);
       if (!kept) throw new OfficeProviderError("INVALID_REQUEST");
       return kept;

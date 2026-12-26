@@ -1,6 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-display.tsx (reply composer under the thread); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useOnce } from "@/hooks/use-once";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { useBackLayer } from "@/hooks/use-back-layer";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -139,6 +140,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
     } catch (failure) { setStatus(failure instanceof OfficeApiError && failure.conflict ? "conflict" : "failed"); return false; }
   }
 
+  const once = useOnce(), errors = useTranslations("Errors");
   async function send() {
     const lists = takeRecipients();
     if (!lists) return;
@@ -151,13 +153,16 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
       const review = await api.reviewMail(connectionId, outgoing);
       if (review.state === "reconnect_needed") return onReconnect();
       if (review.state !== "available") return setStatus("sendFailed");
-      const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken);
+      const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken, once.key());
       if (result.state === "reconnect_needed") return onReconnect();
       if (result.state !== "available") return setStatus("sendFailed");
       // The saved draft has become the message; taking the message back makes a draft again.
       if (ref) { await api.deleteDraft(connectionId, ref).catch(() => undefined); onDeleted(ref); }
       setDirty(false); onSent(result.data);
-    } catch { setStatus("sendFailed"); }
+    } catch (failure) {
+      setStatus("sendFailed");
+      if (once.answered({ ok: false, status: failure instanceof OfficeApiError ? failure.status : 0 })) setError(errors("maybeSavedSafe"));
+    }
   }
 
   async function attach(list: FileList | null) {

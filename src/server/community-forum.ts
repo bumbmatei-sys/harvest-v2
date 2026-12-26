@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { onceAsMember } from "./once";
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -192,22 +193,29 @@ const refusal = (outcome: string) => outcome === "forbidden" ? new AccessError(4
   : outcome === "duplicate" ? new AccessError(409, message("Errors.reportDuplicate"))
   : outcome === "invalid" ? new AccessError(400, message("Errors.forumInputInvalid")) : notFound();
 export async function forumDefiner(db: Database, userId: string, statement: ReturnType<typeof sql>, ok: string[] = ["ok"], refusals: Partial<Record<string, () => AccessError>> = {}) {
-  const result = await withUser(db, userId, async (tx) => (await tx.execute<{ v: Outcome }>(statement)).rows[0].v);
+  return withUser(db, userId, (tx) => forumDefinerIn(tx, statement, ok, refusals));
+}
+async function forumDefinerIn(tx: Transaction, statement: ReturnType<typeof sql>, ok: string[] = ["ok"], refusals: Partial<Record<string, () => AccessError>> = {}) {
+  const result = (await tx.execute<{ v: Outcome }>(statement)).rows[0].v;
   if (!ok.includes(result.outcome)) throw (refusals[result.outcome] ?? (() => refusal(result.outcome)))();
   return result;
 }
 
 /** Create a post, or edit the caller's own post (postId). Rich text and video links are validated here first. */
-export async function savePost(db: Database, userId: string, slug: string, raw: unknown, postId?: string) {
+export async function savePost(db: Database, userId: string, slug: string, raw: unknown, postId?: string, key?: unknown) {
   const input = postInput.parse(raw), parsed = communitySlug.parse(slug), id = postId ? z.uuid().parse(postId) : null;
   const body = sanitizeRichText(input.body);
   if (!body) throw new AccessError(400, message("Errors.forumBodyInvalid"));
   const video = input.videoUrl ? input.videoUrl.trim() : null;
   if (video && !videoEmbed(video)) throw new AccessError(400, message("Errors.forumVideoInvalid"));
   const attachments = `{${input.attachmentIds.join(",")}}`;
-  return forumDefiner(db, userId, sql`select public.community_post_save_details(${parsed}, ${id}::uuid, ${input.categoryId}::uuid, ${input.title}, ${JSON.stringify(body)}::jsonb,
+  const save = sql`select public.community_post_save_details(${parsed}, ${id}::uuid, ${input.categoryId}::uuid, ${input.title}, ${JSON.stringify(body)}::jsonb,
     ${plainText(body).slice(0, 20000)}, ${video}, ${input.coverFileId ?? null}::uuid, ${attachments}::uuid[], ${input.commentsOff}, ${input.likesOff},
-    ${input.postDetails ? JSON.stringify(input.postDetails) : null}::jsonb) as v`, ["ok", "held"]);
+    ${input.postDetails ? JSON.stringify(input.postDetails) : null}::jsonb) as v`;
+  // A new post pressed again after a lost answer is the first one (done-twice).
+  const member = id || !key ? null : await forumContext(db, userId, parsed);
+  if (!member) return forumDefiner(db, userId, save, ["ok", "held"]);
+  return onceAsMember(db, { tenantId: member.tenantId, userId, kind: "community.post", key, input: { slug: parsed, ...input } }, async (tx) => forumDefinerIn(tx, save, ["ok", "held"]) as Promise<Outcome & { id: string }>);
 }
 
 const pickerInput = z.object({ kind: z.enum(forumItemKinds), q: z.string().trim().max(100).default(""),
@@ -234,10 +242,13 @@ export function deletePost(db: Database, userId: string, slug: string, postId: s
   return orOwnPausedDelete(db, userId, slug, "post", postId, () => forumDefiner(db, userId, sql`select public.community_post_delete(${communitySlug.parse(slug)}, ${z.uuid().parse(postId)}::uuid) as v`));
 }
 
-export function saveComment(db: Database, userId: string, slug: string, postId: string, raw: unknown, commentId?: string) {
-  const { body } = commentInput.parse(raw);
-  return forumDefiner(db, userId, sql`select public.community_comment_save(${communitySlug.parse(slug)}, ${z.uuid().parse(postId)}::uuid,
-    ${commentId ? z.uuid().parse(commentId) : null}::uuid, ${body}) as v`, ["ok", "held"]);
+export async function saveComment(db: Database, userId: string, slug: string, postId: string, raw: unknown, commentId?: string, key?: unknown) {
+  const { body } = commentInput.parse(raw), parsed = communitySlug.parse(slug), post = z.uuid().parse(postId);
+  const save = sql`select public.community_comment_save(${parsed}, ${post}::uuid,
+    ${commentId ? z.uuid().parse(commentId) : null}::uuid, ${body}) as v`;
+  const member = commentId || !key ? null : await forumContext(db, userId, parsed);
+  if (!member) return forumDefiner(db, userId, save, ["ok", "held"]);
+  return onceAsMember(db, { tenantId: member.tenantId, userId, kind: "community.reply", key, input: { slug: parsed, post, body } }, async (tx) => forumDefinerIn(tx, save, ["ok", "held"]) as Promise<Outcome & { id: string }>);
 }
 
 export function deleteComment(db: Database, userId: string, slug: string, commentId: string) {
