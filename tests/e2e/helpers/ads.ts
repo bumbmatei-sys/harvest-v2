@@ -11,8 +11,13 @@ export const shots = "docs/screenshots/ads";
 export const releaseAfterEach = releaseSocialConnectionsAfterEach;
 const sizes = [["phone", 360, 800], ["tablet", 768, 1024], ["desktop", 1280, 900]] as const;
 
+/** Ads are hidden until after launch: the test server alone shows them to a browser that asks, so their screens stay covered. */
+export async function showAds(page: Page) {
+  await page.context().addCookies([{ name: "harvest-e2e-ads", value: "1", url: origin }]);
+}
 export async function adsWorkspace(page: Page, release: (tenant: string) => void) {
   await signIn(page);
+  await showAds(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   release(tenant);
   const link = await page.request.post(`/api/workspaces/${tenant}/social/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-facebook" } });

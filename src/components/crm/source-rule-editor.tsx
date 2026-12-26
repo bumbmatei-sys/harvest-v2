@@ -3,6 +3,7 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { adsVisible } from "@/lib/navigation";
 import { sourceKinds, sourceMatches, sourceRoutes, sourceRule, type SourceKind, type SourceRule } from "@/lib/crm-fields";
 import type { SourceOptions } from "@/server/crm-sources";
 import { Button } from "@/components/ui/button";
@@ -89,7 +90,7 @@ export function SourceRuleEditor({ initial, resume, onChange, options, error: lo
         {sourceMatches.map((match) => <NativeSelectOption key={match} value={match}>{label(match)}</NativeSelectOption>)}
       </NativeSelect></Field>}
     <fieldset className="space-y-1.5"><legend className="mb-1.5 text-xs font-medium">{t("sourceFilters.kinds")}</legend>
-      <div className="grid grid-cols-2 gap-1">{sourceKinds.map((kind) => <Label key={kind} className="flex min-h-11 items-center gap-2 rounded-md px-2 py-1 text-sm font-normal hover:bg-muted lg:min-h-9">
+      <div className="grid grid-cols-2 gap-1">{sourceKinds.filter((kind) => kind !== "ad_lead" || adsVisible || rule.kinds.includes(kind)).map((kind) => <Label key={kind} className="flex min-h-11 items-center gap-2 rounded-md px-2 py-1 text-sm font-normal hover:bg-muted lg:min-h-9">
         <Checkbox checked={rule.kinds.includes(kind)} onCheckedChange={(checked) => toggleKind(kind, checked === true)} />{t(`sourceHistory.${kind}`)}</Label>)}</div>
     </fieldset>
     {connectOnly && (loadError ? <div className="space-y-2"><p role="alert" className="text-xs text-destructive">{t("sourceFilters.loadFailed")}</p><Button type="button" variant="outline" size="responsive" onClick={onRetry}>{t("sourceFilters.retry")}</Button></div>
