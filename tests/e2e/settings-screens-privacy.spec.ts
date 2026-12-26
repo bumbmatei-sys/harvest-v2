@@ -76,6 +76,16 @@ test("with a community, profile visibility and who can message open the communit
   await database("update communities set dm_policy = 'members', chat_enabled = true where id = $1", community.id);
   await page.reload();
   await expect(content(page).getByRole("link", { name: "Who can message you" })).toHaveAttribute("href", new RegExp(`^/communities/${slug}/members/[^?]+\\?tab=settings$`));
+  // The choice itself is there after the tap.
+  await content(page).getByRole("link", { name: "Who can message you" }).click();
+  await expect(page.getByRole("switch", { name: "Accept messages from members" })).toBeVisible();
+  await open(page, tenant, "privacy");
+  // Connected applications leaves for the Mail screen; the phone's or browser's Back returns to this screen.
+  await content(page).getByRole("link", { name: "Connected applications" }).click();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/mail`));
+  await page.goBack();
+  await expect(page).toHaveURL(/settings=privacy$/);
+  await expect(content(page).getByRole("heading", { name: "Your information" })).toBeVisible();
   await content(page).getByRole("button", { name: "Personal profile visibility" }).click();
   await expect(page).toHaveURL(/settings=profile(%2F|\/)communities/);
   await expect(content(page).getByRole("group", { name: "Who can see your profile" })).toBeVisible();
