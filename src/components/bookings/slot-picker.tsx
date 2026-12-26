@@ -10,9 +10,10 @@ import { bookingCard } from "@/components/bookings/row";
 import { dayDate, dayKeyOf, dayPrint, monthStart, zoneCity, zoneDay } from "@/lib/booking-ui";
 import { cn } from "@/lib/utils";
 
-export function SlotPicker({ slots, zone, month, onMonth, day, onDay, value, onPick, loading = false, className, columns }: {
+export function SlotPicker({ slots, zone, month, onMonth, day, onDay, value, onPick, loading = false, failed = false, onRetry, className, columns }: {
   /** Free starts, ISO. */ slots: readonly string[]; zone: string; /** The first day of the month shown. */ month: string; onMonth: (first: string) => void;
   day: string | null; onDay: (day: string) => void; value: string | null; onPick: (start: string) => void; loading?: boolean; className?: string;
+  /** The times could not be fetched: said, never shown as "no free times". */ failed?: boolean; onRetry?: () => void;
   /** The computer window: what is booked on the left, the button under the month, the times in their own column. */ columns?: { info: ReactNode; footer: ReactNode };
 }) {
   const t = useTranslations("Booking.picker"), format = useFormatter();
@@ -30,6 +31,7 @@ export function SlotPicker({ slots, zone, month, onMonth, day, onDay, value, onP
     classNames={{ root: "w-full", today: "", nav: "absolute inset-x-0 top-0 flex w-full items-center justify-end gap-1", month_caption: "flex h-(--cell-size) w-full items-center justify-start px-2", caption_label: "text-[17px] font-semibold tracking-tight select-none" }} />;
   const heading = <h2 className="font-semibold" aria-live="polite">{shown ? format.dateTime(dayPrint(shown), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }) : ""}</h2>;
   const list = loading ? <div className={cn("grid gap-2", columns ? "grid-cols-1" : "grid-cols-3")} aria-busy="true">{[0, 1, 2, 3, 4, 5].map((n) => <Skeleton key={n} className="h-11 rounded-full" />)}</div>
+    : failed ? <div role="alert" className="flex flex-col items-start gap-2 px-1 text-sm text-muted-foreground" data-slot-failed="">{t("failed")}<Button type="button" variant="outline" className="h-11 rounded-full px-5" onClick={onRetry}>{t("retry")}</Button></div>
     : times.length === 0 ? <p className="px-1 text-sm text-muted-foreground" data-slot-none="">{t("none")}</p>
       : <ul className={cn("grid gap-2", columns ? "grid-cols-1" : "grid-cols-3")} data-slot-times="">{times.map((slot) => <li key={slot}>
         <Button type="button" data-accent-action="" variant={slot === value ? "default" : "ghost"} aria-pressed={slot === value}

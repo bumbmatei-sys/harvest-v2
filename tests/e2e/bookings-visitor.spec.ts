@@ -77,6 +77,21 @@ test("a visitor books, moves and cancels a meeting", async ({ page: owner, brows
   await expect(block).toContainText("Talk and pray");
   await expect(block).toContainText("Meet with Daniel Park");
   await check(visitor, "block");
+  // No answer is said and can be tried again: never "not available", never "no free times".
+  const lost = visitor.locator("[data-booking-flow]");
+  const down = { offer: true, slots: true };
+  await visitor.route("**/booking", (route) => (down.offer ? route.abort() : route.continue()));
+  await visitor.route("**/booking/slots?**", (route) => (down.slots ? route.abort() : route.continue()));
+  await expect(async () => { await block.locator("[data-bio-kind]").first().click(); await expect(lost).toBeVisible({ timeout: 3_000 }); }).toPass({ timeout: 90_000 });
+  await expect(lost.locator("[data-booking-lost]")).toContainText("Couldn't load the times.");
+  down.offer = false;
+  await lost.getByRole("button", { name: "Try again" }).click();
+  await expect(lost.locator("[data-slot-failed]")).toContainText("Couldn't load the times.", { timeout: 90_000 });
+  down.slots = false;
+  await lost.getByRole("button", { name: "Try again" }).click();
+  await expect(lost.locator("[data-slot-times] button").first()).toBeVisible({ timeout: 90_000 });
+  await visitor.keyboard.press("Escape");
+  await expect(lost).toHaveCount(0);
   // A phone meeting needs a number with digits in it.
   const phone = visitor.locator("[data-booking-flow]");
   await expect(async () => { await block.locator("[data-bio-kind]").nth(1).click(); await expect(phone).toBeVisible({ timeout: 3_000 }); }).toPass({ timeout: 90_000 });
