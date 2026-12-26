@@ -1,6 +1,7 @@
 import type { SeriesFrequency } from "./event-series";
 import { addressLine } from "./directions";
 import { z } from "zod";
+import type { PublicHost } from "./booking";
 import type { GivingPublicMethod } from "./ways-to-give";
 import { keptLines } from "./service-times";
 import { validVideo, videoProviders, type LessonVideo } from "./lesson-video";
@@ -115,6 +116,8 @@ export const bioPr3BlockSchemas = [
     // "Show": absent means everything; else only articles, or only mission reports.
     show: z.enum(["articles", "reports"]).optional() }).strict(),
   // Events (founder drawings, 24 Dec): the next three listed events, or up to three chosen ones in the owner's order, with "See all".
+  // Book a meeting: the meetings of members who said yes. No ids chosen means all of them.
+  z.object({ type: z.literal("booking"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle, 0), kinds: z.array(z.uuid()).max(20), look: z.enum(["list", "button"]).optional() }).strict(),
   z.object({ type: z.literal("events"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), mode: z.enum(["latest", "chosen"]),
     slugs: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80)).max(3), seeAll: z.boolean() }).strict(),
   z.object({ type: z.literal("countdown"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.label), at: z.iso.datetime({ offset: true }), url: z.union([z.literal(""), httpsUrl]) }).strict(),
@@ -318,6 +321,7 @@ export type BioViewBlock =
   /** `blog` is the address of the ministry's article pages; `seeAll` is true only where there is more to see than the block shows. */
   | { type: "articles"; id: string; title: string; blog: string; seeAll: boolean; posts: BioArticle[] }
   | { type: "events"; id: string; title: string; seeAll: boolean; events: BioEventCard[] }
+  | { type: "booking"; id: string; title: string; look: "list" | "button"; hosts: PublicHost[] }
   | { type: "about"; id: string; title: string; text: string; denomination: string }
   | { type: "services"; id: string; title: string; groups: { place: string; times: string[]; services: BioPlace["services"] }[] }
   | { type: "locations"; id: string; title: string; places: BioPlace[] }

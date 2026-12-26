@@ -5,6 +5,8 @@ import { EventBlockFields } from "@/components/link-in-bio/event-block-fields";
 import { PdfBlockFields } from "@/components/link-in-bio/pdf-block-fields";
 import { CourseBlockFields } from "@/components/link-in-bio/course-block-fields";
 import { pickedEvents } from "@/lib/bio-events";
+import { shownHosts } from "@/lib/booking-ui";
+import { BookingBlockFields } from "@/components/link-in-bio/booking-block-fields";
 import { previewFrame } from "@/components/builder/preview-card";
 import { GiveBlockFields } from "@/components/link-in-bio/give-block-fields";
 import type { GivingPublicMethod } from "@/lib/ways-to-give";
@@ -109,6 +111,10 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
         const all = (choices.articles ?? []).filter((post) => shownIn(block.show, post));
         const posts = block.mode === "chosen" ? block.slugs.flatMap((slug) => all.find((post) => post.slug === slug) ?? []) : all.slice(0, 3);
         return posts.length ? [{ type: "articles", id: block.id, title: block.title, blog: choices.blog ?? "", seeAll: block.seeAll && all.length > posts.length, posts }] : [];
+      }
+      case "booking": {
+        const hosts = shownHosts(choices.booking ?? [], block.kinds);
+        return hosts.length ? [{ type: "booking", id: block.id, title: block.title, look: block.look ?? "list", hosts }] : [];
       }
       case "events": {
         const events = pickedEvents(block, choices.events ?? []);
@@ -370,6 +376,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     { type: "share", make: (id) => ({ type: "share", id, hidden: false, tab: firstTab, title: t("blocks.share") }) },
     { type: "articles", make: (id) => ({ type: "articles", id, hidden: false, tab: firstTab, title: t("blocks.articles"), mode: "latest", slugs: [], seeAll: true }) },
     { type: "events", make: (id) => ({ type: "events", id, hidden: false, tab: firstTab, title: t("blocks.events"), mode: "latest", slugs: [], seeAll: true }) },
+    ...(choices.booking ? [{ type: "booking" as const, disabled: choices.booking.length ? undefined : "bookingNone" as const, make: (id: string): BioBlock => ({ type: "booking", id, hidden: false, tab: firstTab, title: "", kinds: [] }) }] : []),
     { type: "countdown", make: (id) => ({ type: "countdown", id, hidden: false, tab: firstTab, title: "", at: new Date(opened + 7 * 86_400_000).toISOString().slice(0, 16) + ":00.000Z", url: "" }) },
   ];
 
@@ -455,6 +462,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         onChange={(patch) => patchBlock(block.id, patch)} onAdded={(method) => setAddedGiving((list) => [...list, method])} />);
       case "articles": return wrap(<ArticleBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} articles={liveChoices.articles ?? []} onFound={addFound} blog={choices.blog ?? ""} canWrite={Boolean(choices.canWriteArticles)}
         onChange={(patch) => patchBlock(block.id, patch)} />);
+      case "booking": return wrap(<BookingBlockFields block={block} tenantId={tenantId} hosts={choices.booking ?? []} onChange={(change) => patchBlock(block.id, change)} beforeLeaving={(href) => beforeLeaving(href, block.id)} />);
       case "events": return wrap(<EventBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} events={choices.events ?? []} canCreate={Boolean(choices.canCreateEvents)}
         onChange={(patch) => patchBlock(block.id, patch)} />);
       case "pdfs": return wrap(<PdfBlockFields block={block} beforeLeaving={(href) => beforeLeaving(href, block.id)} tenantId={tenantId} files={choices.pdfs ?? []}
