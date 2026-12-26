@@ -24,8 +24,9 @@ import { cn } from "@/lib/utils";
 const InlineText = dynamic(() => import("@/components/newsletter/editor/inline-text"), { ssr: false });
 
 export const COVER = "cover";
-/** While editing: only the chosen part wears a frame (the cursor shows where words are typed), and its card shows no second edge. */
-const editingCss = "[data-email-canvas] [data-edit]:focus,[data-email-canvas] [data-edit]:focus-visible{outline:none;box-shadow:none}[data-email-canvas] [data-chosen] .em-card{box-shadow:none!important}";
+/** While editing: the email's tables as a mail program draws them (the app's own table style would square off every round corner), only the chosen part
+ *  wears a frame, and its card shows no second edge. */
+const editingCss = "[data-email-canvas] table{border-collapse:separate;border-spacing:0}[data-email-canvas] [data-edit]:focus,[data-email-canvas] [data-edit]:focus-visible{outline:none;box-shadow:none}[data-email-canvas] [data-chosen] .em-card{box-shadow:none!important}";
 type TagNames = Record<"firstName" | "ministryName", string>;
 /** A name in brackets, as it reads while typing, back to its merge tag. */
 const coded = (value: string, names: TagNames) => (Object.keys(names) as (keyof TagNames)[]).reduce((text, key) => text.split(`[${names[key]}]`).join(`{{${key}}}`), value);

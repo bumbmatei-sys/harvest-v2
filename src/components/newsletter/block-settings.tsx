@@ -40,6 +40,9 @@ function RowFront({ item }: { item: ListRow }) {
 /** What the options call a field, where the drawing's word differs from the one beside the text in the email. */
 const optionNames: Record<string, string> = { heading: "blockTitle", buttonLabel: "buttonText", buttonUrl: "goesTo", linkUrl: "goesTo", url: "goesTo" };
 
+/** What a row with nothing chosen is drawn with. */
+const drawnAs: Record<string, string | undefined> = { icon: "check", color: "teal" };
+
 /** The picture card's layouts, each drawn small, and the values the block keeps for them. */
 const layouts = [["left", { style: "card", align: "left" }], ["centered", { style: "card", align: "center" }], ["wide", { style: "open" }], ["over", { style: "over", align: "left" }], ["none", { style: "plain" }]] as const;
 function layoutOf(block: { style?: string; align?: string }) {
@@ -120,9 +123,9 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     if (kind === "picture") return <ImagePicker key={key} tenantId={tenantId} id={id} row label={t("picture")} urlKey="imageUrl" url={value} fileId={row.fileId as string | undefined} alt={String(row.alt ?? "")}
       decorative={row.decorative === true} onChange={(patch, k) => setRow(index, patch, k ? `${block.id}-${index}-${k}` : undefined)} suggestions={suggestions} requireAlt={block.type === "photos"} />;
     if (typeof kind === "object" && (key === "front" || key === "icon" || key === "color")) return <div key={key} className="space-y-2"><span id={id} className="text-sm font-semibold">{t(key)}</span>
-      <ToggleGroup type="single" aria-labelledby={id} value={String(row[key] ?? "")} onValueChange={(v) => { if (v) setRow(index, { [key]: v }); }} spacing={key === "front" ? 0 : 1}
+      <ToggleGroup type="single" aria-labelledby={id} value={String(row[key] ?? drawnAs[key] ?? "")} onValueChange={(v) => { if (v) setRow(index, { [key]: v }); }} spacing={key === "front" ? 0 : 1}
         className={key === "front" ? "grid w-full grid-cols-4 rounded-3xl bg-muted p-1" : key === "icon" ? "grid w-full grid-cols-6 gap-2" : "grid w-full grid-cols-7 gap-0"}>
-        {kind.select.map((option) => { const on = row[key] === option;
+        {kind.select.map((option) => { const on = (row[key] ?? drawnAs[key]) === option;
           return <ToggleGroupItem key={option} value={option} aria-label={t(`options.${option}`)} data-form-plain=""
             className={cn("before:hidden w-full min-w-0", key === "front" ? "min-h-11 rounded-full! text-muted-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-soft" : key === "icon" ? "h-[52px]! rounded-2xl! bg-muted data-[state=on]:ring-[2.5px] data-[state=on]:ring-[var(--hv-blue)] data-[state=on]:ring-offset-2 data-[state=on]:ring-offset-background" : "h-11! rounded-full! bg-transparent p-0 data-[state=on]:bg-transparent")}
             style={key === "icon" && on ? { background: rowColours[(row.color as RowColor | undefined) ?? "teal"], color: emailColors.white } : undefined}>

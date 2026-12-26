@@ -53,9 +53,9 @@ export function RowList<Row>({ tenantId, items, max, empty, events, onItems, fro
   };
   const back = (label: string, onClick: () => void) => <Button type="button" variant="ghost" className="min-h-11 self-start px-1" onClick={onClick}><ChevronLeft aria-hidden="true" className="rtl:rotate-180" />{label}</Button>;
   if (open !== null && items[open] !== undefined) return <div className="flex flex-col gap-3" data-part-row-open="">
-    <div className="flex items-center justify-between">{onOpenRow ? <span /> : back(t("allRows"), () => setOpen(null))}
-      <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("removeRow", { number: open + 1 })} onClick={() => { setKeys(keys.filter((_, i) => i !== open)); onItems(items.filter((_, i) => i !== open)); setOpen(null); }}><Trash2 aria-hidden="true" className="text-destructive" /></Button></div>
+    {!onOpenRow && back(t("allRows"), () => setOpen(null))}
     {editor(items[open]!, open)}
+    <Button type="button" variant="ghost" className="min-h-11 self-start px-1 text-destructive hover:text-destructive" aria-label={t("removeRow", { number: open + 1 })} onClick={() => { setKeys(keys.filter((_, i) => i !== open)); onItems(items.filter((_, i) => i !== open)); setOpen(null); }}><Trash2 aria-hidden="true" />{t("removeThisRow")}</Button>
   </div>;
   if (picking) return <Coming tenantId={tenantId} back={back(t("allRows"), () => setPicking(false))} onPick={(row) => { onItems([...items, row]); setPicking(false); }} />;
   return <div className="space-y-3">

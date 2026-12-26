@@ -116,6 +116,7 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await part(page, "hero").click({ position: { x: 2, y: 2 } });
   await part(page, "hero").getByRole("textbox", { name: "Heading" }).fill("Hello from <b>Grace</b>");
   await options(page, "hero", "Picture card");
+  await page.getByRole("switch", { name: "Button" }).click();
   await page.getByLabel("Goes to").fill("http://insecure.test");
   await expect(page.getByText("Use a secure https link.")).toBeVisible();
   await expect(page.locator('[data-save-status="invalid"]')).toBeAttached();
