@@ -1,5 +1,7 @@
 "use client";
 
+import { heldFetch } from "@/lib/session-held";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { LeaveGuard } from "@/components/leave-guard";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -57,8 +59,8 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
   async function send(method: "PUT" | "DELETE", body?: unknown) {
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/account/minister-profile", { method, headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
-      if (response.status === 401) { router.replace("/sign-in?personal=1"); return false; }
+      const { response, leave } = await heldFetch("/api/account/minister-profile", { method, headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      if (leave) { router.replace("/sign-in?personal=1"); return false; }
       if (!response.ok) { setError(t("saveFailed")); return false; }
       return true;
     } catch { setError(t("saveFailed")); return false; }
@@ -154,7 +156,7 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
         title={t("removeTitle")} description={t("removeDescription")} confirmLabel={t("remove")} cancelLabel={t("cancel")} onConfirm={remove} />}
       {/* Preview and Save stay in reach; what happened on saving is said here, over no field. */}
       <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" data-minister-actions="">
-        {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>
         <p role="status" className="text-center text-sm text-muted-foreground empty:hidden">{done ? t("saved") : ""}</p>
         {!confirmed && <label htmlFor="minister-adult" className="flex min-h-11 items-center gap-3 text-sm"><Checkbox id="minister-adult" checked={draft.adult} onCheckedChange={(adult) => set({ adult: adult === true })} />{t("adult")}</label>}
         <div className="grid grid-cols-2 gap-3">

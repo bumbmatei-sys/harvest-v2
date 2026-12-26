@@ -87,3 +87,15 @@ export async function afterRefusal(write: boolean, quiet: boolean): Promise<"aga
   if (quiet) return "stay";
   return await signInAgain() ? "again" : "stay";
 }
+
+/** `fetch` for the screens that send their own requests: the page's person goes with it, and a 401 is dealt with as everywhere else. */
+export async function heldFetch(url: string, init: RequestInit = {}): Promise<{ response: Response; leave: boolean }> {
+  const quiet = savingByItself();
+  for (;;) {
+    const response = await fetch(url, { ...init, headers: { ...pageHeaders(), ...init.headers as Record<string, string> | undefined } });
+    if (response.status !== 401) return { response, leave: false };
+    const next = await afterRefusal((init.method ?? "GET") !== "GET", quiet);
+    if (next === "again" && !init.signal?.aborted) continue;
+    return { response, leave: next === "leave" };
+  }
+}

@@ -21088,6 +21088,7 @@
     "reloadWarning": "Reloading shows the other version. Copy what you typed first."
   },
   "SaveClash": {
+    "field": "{label}:",
     "line": "Someone else saved this first.",
     "device": "Changed on another device.",
     "mine": "Keep mine",

@@ -1,4 +1,6 @@
 "use client";
+import { heldFetch } from "@/lib/session-held";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { useRef, useState } from "react";
 import { SaveClash } from "@/components/save-clash";
 import { theirSave } from "@/lib/their-save";
@@ -41,9 +43,9 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
     const body = sent(), order = ++made.current, pending = leaving ? flight.current : null;
     flight.current = body;
     try {
-      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending ? { pending } : {}) }), keepalive: true });
+      const { response, leave } = await heldFetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending ? { pending } : {}) }), keepalive: true });
       if (order < answered.current) return true;
-      if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
+      if (leave) { router.replace("/sign-in?personal=1"); return true; }
       if (!response.ok) {
         const answer = await response.json().catch(() => ({})) as { details?: Record<string, unknown> };
         const stored = theirSave<Initial>({ status: response.status, details: answer.details });
@@ -83,8 +85,8 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   async function send(url: string, method: string, body: unknown, next?: string) {
     setBusy(true); setError("");
     try {
-      const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (response.status === 401) { router.replace("/sign-in?personal=1"); return; }
+      const { response, leave } = await heldFetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (leave) { router.replace("/sign-in?personal=1"); return; }
       if (!response.ok) { setError(t("saveFailed")); return; }
       if (next) { router.replace(next); return; }
       router.refresh();
@@ -117,7 +119,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
         </label>)}
       </RadioGroup>
     </FormSection>}
-    {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+    <SignInAgainLine>{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>
     {mode === "profile" ? !theirs && <SavedStatus state={auto.state} className="st-saved flex items-center gap-1.5 whitespace-nowrap" /> : <div className="flex flex-wrap gap-3">
       <Button className="min-h-11" disabled={!hydrated || busy || !name.trim()}>{t(busy ? "saving" : "saveContinue")}</Button>
       <Button type="button" variant="outline" className="min-h-11" disabled={!hydrated || busy} onClick={() => void send("/api/account/onboarding", "POST", { action: "skip" }, welcome)}>{t("skip")}</Button>

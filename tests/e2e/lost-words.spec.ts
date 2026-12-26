@@ -315,3 +315,21 @@ test("B: what is typed while the receipt footer saves is kept", async ({ page })
   await expect(page.locator("[data-receipt-footer-form]").getByRole("button", { name: /save/i })).toBeEnabled();
   await expect(footer).toHaveValue("Thank you for standing with us");
 });
+
+test("A13: a screen that sends its own requests keeps the words and offers Sign in", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { email } = await ministry(page);
+  await page.goto("/account/profile", { timeout: 180_000 });
+  const name = page.locator("#account-name");
+  await expect(name).toBeEnabled({ timeout: 180_000 });
+  await page.context().clearCookies();
+  await name.fill("Written on a screen of its own");
+  await name.blur();
+  await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+  await expect(page).toHaveURL(/\/account\/profile$/);
+  await expect(name).toHaveValue("Written on a screen of its own");
+  await line(page).getByRole("button", { name: "Sign in" }).click();
+  await signInThere(page, email);
+  await expect(window_(page)).toBeHidden();
+  await expect.poll(async () => { const response = await page.request.get("/api/account/profile"); return response.ok() ? JSON.stringify(await response.json()) : ""; }).toContain("Written on a screen of its own");
+});

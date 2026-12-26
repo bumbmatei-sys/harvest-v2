@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): components/settings-dialog.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -137,6 +138,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "help" && !soon && <HelpScreens screen={screen} supportEmail={shell.settings.supportEmail} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
+      <SignInAgainLine />
     </DialogContent>
     <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} role={shell.role} audience={shell.audience} features={shell.features} phoneShell={phone ? shell : null} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}

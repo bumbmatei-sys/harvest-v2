@@ -1,4 +1,5 @@
 "use client";
+import { heldFetch } from "@/lib/session-held";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
@@ -51,8 +52,8 @@ export function useAccountProfile() {
     if (!body.name) body.name = base.current!.name;
     const order = ++made.current, pending = leaving ? flight.current : null;
     flight.current = body;
-    const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending ? { pending } : {}) }), keepalive: true });
-    if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
+    const { response, leave } = await heldFetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending ? { pending } : {}) }), keepalive: true });
+    if (leave) { router.replace("/sign-in?personal=1"); return true; }
     if (order < answered.current) return true;
     if (!response.ok) {
       const answer = await response.json().catch(() => ({})) as { details?: Record<string, unknown> };

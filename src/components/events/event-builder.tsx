@@ -1,5 +1,6 @@
 /** One event on one screen (founder's drawing, docs/design/reference/events): cover, title and text in place, rows that open drawers, and the visitor's view beside them from 1024px. Built from the shared builder parts (phone sheet, round buttons, choices, autosave) and the installed shadcn parts. */
 "use client";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -361,8 +362,8 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         </div>
         {copiedJoinLink && !data && fields.joinUrl === copiedJoinLink && <Alert role="status" data-event-copied-link=""><AlertDescription className="break-all">{events("copiedJoinLink", { link: copiedJoinLink })}</AlertDescription></Alert>}
         {cancelled && <Alert role="status"><AlertDescription>{events("readOnlyCancelled")}</AlertDescription></Alert>}
-        {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale ? <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{events("reload")}</Button>
-          : autosave.failed && <Button type="button" variant="outline" className="min-h-11" onClick={autosave.retry}>{t("retry")}</Button>}</AlertDescription></Alert>}
+        <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale ? <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{events("reload")}</Button>
+          : autosave.failed && <Button type="button" variant="outline" className="min-h-11" onClick={autosave.retry}>{t("retry")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
         {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
         <ul className={eventCard}>
           <Row id="when" icon={Clock} tone="rose" title={day} detail={hours && (readerZone && readerZone !== zone ? `${hours} · ${zone}` : hours)} onClick={() => setPanel("when")} />
