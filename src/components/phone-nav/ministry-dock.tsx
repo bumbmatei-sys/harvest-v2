@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { PenLine } from "lucide-react";
 import { dockAction, subscribeDockAction } from "./dock-action";
 import { publishPins } from "@/components/phone-nav/pin-store";
@@ -13,6 +13,8 @@ import { writeLastTool } from "@/lib/phone-memory";
 import { GlassRim } from "@/components/ui/glass-rim";
 import { PhoneCreateMenu } from "./create-menu";
 import { PhoneAppDock, dockPlusClass } from "./app-dock";
+import { useDockFavorites } from "./use-favorites";
+import { useInboxDot } from "./use-inbox-dot";
 
 /**
  * The ministry's phone dock: Home, Inbox, People and the app grid. The pages in each group come from the compact navigation model (`resolveCompactPhone`, the one page
@@ -25,27 +27,17 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
   /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[];
 }) {
   const t = useTranslations("ComponentsAppShell");
-  // The Inbox dot: asked after hydration (and again on each page change), so a slow chat read never delays the page; a refused or failed read shows no dot.
-  const [inboxUnread, setInboxUnread] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch(`/api/workspaces/${tenantId}/home/unread`, { cache: "no-store", signal: controller.signal }).then((response) => (response.ok ? response.json() : null))
-      .then((body: { unread: boolean } | null) => setInboxUnread(body?.unread === true)).catch(() => undefined);
-    return () => controller.abort();
-  }, [tenantId, pathname]);
   const action = useSyncExternalStore(subscribeDockAction, dockAction, () => null);
   const model = useMemo(() => resolveCompactPhone({ mode: "ministry", nav }), [nav]);
-  const fixed = useMemo(() => appsFromGroups(model.fixed, ministryAppIds).map((app) => (app.id === "inbox" && inboxUnread ? { ...app, unread: true } : app)), [model.fixed, inboxUnread]);
+  const destinations = useMemo(() => appsFromGroups(model.fixed, ministryAppIds), [model.fixed]);
+  const inboxUnread = useInboxDot(user, tenantId, pathname, destinations.some((app) => app.id === "inbox" && app.active));
+  const fixed = useMemo(() => destinations.map((app) => (app.id === "inbox" && inboxUnread ? { ...app, unread: true } : app)), [destinations, inboxUnread]);
   const apps = useMemo(() => appsFromGroups(model.tools, ministryAppIds), [model.tools]);
-  const [saved, setSaved] = useState<readonly string[] | null>(favorites);
+  const { saved, change } = useDockFavorites(favorites, (ids) => fetch(`/api/workspaces/${tenantId}/home-layout/favorites`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids as MinistryAppId[] }) }));
   const openable = useMemo(() => [...fixed, ...apps].map((app) => app.id), [fixed, apps]);
   const pinned = useMemo(() => ((saved ?? defaultFavorites(audience)) as readonly string[]).filter((id) => openable.includes(id)), [saved, audience, openable]);
   const tool = apps.find((app) => app.active) ?? fixed.find((app) => app.id === "people" && app.active) ?? null;
   useEffect(() => { if (tool) writeLastTool(user, "ministry", tool.id); }, [user, tool]);
-  const change = (ids: string[]) => {
-    setSaved(ids);
-    void fetch(`/api/workspaces/${tenantId}/home-layout/favorites`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids as MinistryAppId[] }) }).catch(() => undefined);
-  };
   // The tools' ••• sheets offer the same pin as the app grid's Edit mode.
   useEffect(() => {
     publishPins({ pinned, openable, toggle: (id) => change(pinned.includes(id) ? pinned.filter((value) => value !== id) : [...pinned, id]) });

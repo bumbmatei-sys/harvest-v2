@@ -144,3 +144,46 @@ test("personal dock: Home, Discover, Connect, the grid of tools", async ({ page 
   const prefs = await (await page.request.get("/api/account/home-prefs")).json();
   expect(prefs.favorites.includes("notes")).toBe(was !== "true");
 });
+
+test("a pin that can't be saved goes back, with a notice", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  expect((await page.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+  await page.route(/\/(home-layout\/favorites|account\/home-prefs)$/, (route) => route.request().method() === "PUT" ? route.fulfill({ status: 500, json: {} }) : route.continue());
+  for (const path of [`/workspaces/${tenant}/home`, "/account/welcome"]) {
+    await page.goto(path);
+    await dock(page).getByRole("button", { name: "Open applications" }).click();
+    await page.locator("[data-app-edit]").click();
+    const pin = page.locator("[data-app-grid] button[aria-pressed=false]").first(), label = (await pin.getAttribute("aria-label"))!.split(",")[0]!;
+    const same = page.locator("[data-app-grid]").getByRole("button", { name: new RegExp(`^${label}, `) });
+    await same.click();
+    await expect(page.getByText("Could not save. Try again.")).toBeVisible();
+    await expect(same).toHaveAttribute("aria-pressed", "false");
+  }
+});
+
+test("the Inbox dot is asked at opening, after the inbox and on return, not on every page", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  let asked = 0;
+  await page.route("**/api/workspaces/*/home/unread", (route) => { asked++; return route.fulfill({ json: { unread: true } }); });
+  await page.goto(`/workspaces/${tenant}/home`);
+  const dot = dock(page).locator("[data-phone-tab='inbox'] [data-unread-dot]");
+  await expect(dot).toBeVisible();
+  expect(asked).toBe(1);
+  // Moving between pages within the minute asks nothing; the dot stays.
+  for (const [name, url] of [["People", /\/crm/], ["Home", /\/home$/], ["Inbox", /\/mail$/]] as const) {
+    await dock(page).getByRole("link", { name }).click();
+    await expect(page).toHaveURL(url);
+    await expect(dot).toBeVisible();
+  }
+  expect(asked).toBe(1);
+  await dock(page).getByRole("link", { name: "Home" }).click();
+  await expect.poll(() => asked).toBe(2);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => asked).toBe(3);
+});
