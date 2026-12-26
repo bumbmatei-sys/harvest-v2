@@ -6859,3 +6859,7 @@ export const helpNews = pgTable("help_news", {
   publishedAt: timestamp("published_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("help_news_shape", sql`length(${t.title}) between 1 and 200 and length(${t.body}) <= 2000 and (${t.picture} is null or ${t.picture} ~ '^[A-Za-z]{1,40}$')`)]);
+/** Who may make an account while sign-up is by invitation (scripts/signup-list.ts). No grant for the app or worker: signup_allowed() answers yes or no. */
+export const signupAllowlist = pgTable("signup_allowlist", {
+  email: text("email").primaryKey(), addedBy: text("added_by").notNull(), addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("signup_allowlist_email", sql`${t.email} = lower(btrim(${t.email})) and length(${t.email}) between 3 and 320`)]);

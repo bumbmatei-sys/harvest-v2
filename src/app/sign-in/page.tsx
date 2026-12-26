@@ -8,9 +8,14 @@ import { forgetBibleDataAfterSignIn } from "@/lib/bible/device-store";
 import { SignInSteps } from "@/components/sign-in/sign-in-steps";
 import { RESEND_SECONDS } from "@/lib/first-run";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { signInDestination } from "@/lib/sign-in-destination";
+import { isSafeSignInReturn, signInDestination } from "@/lib/sign-in-destination";
 import { createVerifyGuard } from "@/lib/verify-guard";
 import { LegalSignUpLine } from "@/components/legal/legal-sign-up-line";
+/** The page this sign-in returns to, sent along so a ministry's own open link counts where sign-up is by invitation. */
+function cameFrom(): Record<string, string> {
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next && isSafeSignInReturn(next) ? { "x-harvest-link": next } : {};
+}
 /** No answer, or a failure on the server's side: worth doing the same again. */
 const serverFailed = (error: { status?: number }) => !error.status || error.status >= 500;
 export default function SignIn() {
@@ -42,7 +47,7 @@ export default function SignIn() {
     guard.supersede();
     setBusy(true); setError(""); setCodeInvalid(false); setRetry(null);
     try {
-      const result = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
+      const result = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in", fetchOptions: { headers: cameFrom() } });
       if (result.error) { setError(requestError(result.error, { text: t("couldNotSendYourCode") })); if (serverFailed(result.error)) setRetry("send"); }
       else { setSent(true); setOtp(""); setResendAt(Date.now() + RESEND_SECONDS * 1000); }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); setRetry("send"); }
@@ -55,7 +60,7 @@ export default function SignIn() {
     setBusy(true); setError(""); setCodeInvalid(false); setRetry(null);
     let signedIn = false;
     try {
-      const result = await authClient.signIn.emailOtp({ email, otp: code });
+      const result = await authClient.signIn.emailOtp({ email, otp: code, fetchOptions: { headers: cameFrom() } });
       if (!guard.isCurrent(ticket)) return;
       // A failure of the server says nothing about the code.
       if (result.error && serverFailed(result.error)) { setError(t("couldNotConnectPleaseTryAgain")); setRetry("check"); }

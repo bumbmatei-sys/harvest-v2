@@ -76,7 +76,7 @@ export function errorResponse(error: unknown) {
   if (hasSqlState(error, ["P0404"])) return Response.json({ error: message("Errors.communityNotFound") }, { status: 404 });
   // P0423: an archived community takes no new writing and no new members (0344).
   if (hasSqlState(error, ["P0423"])) return Response.json({ error: message("Errors.communityArchived") }, { status: 409 });
-  // P0507, P0508: the storage limits every upload path meets in the database (0391).
+  // P0507, P0508: the storage limits every upload path meets in the database (0397).
   if (hasSqlState(error, ["P0507"])) return Response.json({ error: message("Errors.ministryStorageIsFull") }, { status: 409 });
   if (hasSqlState(error, ["P0508"])) return Response.json({ error: message("Errors.todaysUploadLimitIsReached") }, { status: 429, headers: { "Retry-After": "3600" } });
   // P0429: a database write limit (0129 community_write_rate_guard). The same answer whatever the limit or the record.

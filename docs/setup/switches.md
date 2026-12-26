@@ -28,6 +28,7 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_TOTALS_REPORT` | unset | off unless `enabled` | off | off (`disabled`; `CF08_PRODUCTION_TOTALS_REPORT`) | the first week totals page under `/platform` for Harvest staff (counts only) | **turn on only after the privacy review** |
 | `HARVEST_DOCS_PUBLIC` | unset | off unless `synthetic` | on | off | public read-only Docs links | Docs activation |
 | `HARVEST_EVENT_CHECKINS` | unset | off unless `1` | on | off | event check-in | Events activation |
+| `HARVEST_SIGNUP_BY_INVITATION` | unset | off unless `enabled` | off (on for the beta, by hand) | off (on for the beta, by hand) | a new address gets a sign-in code and an account only if it is on Harvest's list (`scripts/signup-list.ts`) or an invitation waits for it; existing accounts are unaffected | the founder |
 | `HARVEST_LEGAL_PAGES` | unset | off unless `enabled` | off | off (`LEGAL_PAGES_PUBLISHED = false`) | draft terms, privacy and community guidelines, their links, and the question to agree | finished texts and founder approval |
 | `HARVEST_NEWSLETTER_AUTOMATIONS` | unset | off unless `1` | on (screens only) | off | automation screens | newsletter activation |
 | `HARVEST_COMMUNITY_LIVE_COMMENTS` | unset | off unless `enabled` | on | off | live comments | Live activation |

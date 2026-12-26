@@ -465,6 +465,8 @@
   },
   "serving_respond": "inquiries.test.ts via respondToServing",
   "set_followup_campaign_team_member": "cw11-campaign-follow-up.test.ts via setCampaignFollowUpTeamMember",
+  "signup_allowed": "signup-by-invitation.test.ts",
+  "signup_listed": "signup-by-invitation.test.ts via createWorkspace",
   "social_approval_fingerprint": "article-page.test.ts via fingerprint",
   "social_calendar_feed_drop": "social-calendar-feed.test.ts",
   "social_calendar_feed_owner": "social-calendar-feed.test.ts",
