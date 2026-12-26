@@ -21,9 +21,12 @@ export function bioVisitorKey(request: Pick<Request, "headers">, env: Record<str
   return null;
 }
 
-/** A browser document navigation, excluding prefetches and crawlers. */
+/**
+ * A browser document navigation, excluding prefetches and crawlers. Harvest's offline worker (public/sw.js) re-sends navigations with its own fetch,
+ * which keeps the mode "navigate" but turns the destination into "empty"; a page script's fetch can never use that mode.
+ */
 export function bioViewVisitor(headers: Headers, env?: Record<string, string | undefined>) {
-  if (headers.get("sec-fetch-mode") !== "navigate" || headers.get("sec-fetch-dest") !== "document") return null;
+  if (headers.get("sec-fetch-mode") !== "navigate" || !["document", "empty"].includes(headers.get("sec-fetch-dest") ?? "")) return null;
   if (/prefetch|prerender/i.test([headers.get("purpose"), headers.get("sec-purpose")].join(" "))) return null;
   if (/bot|crawler|spider|slurp|preview|headless/i.test(headers.get("user-agent") ?? "")) return null;
   return bioVisitorKey({ headers }, env);

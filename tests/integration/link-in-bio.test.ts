@@ -191,11 +191,15 @@ describe("page views", () => {
     const env = { BETTER_AUTH_SECRET: "synthetic-bio-visitor-key" };
     const visitor = bioViewVisitor(nav, env)!;
     expect(visitor).toMatch(/^[a-f0-9]{64}$/);
-    for (const [header, value] of [["sec-purpose", "prefetch"], ["user-agent", "Synthetic crawler"], ["sec-fetch-dest", "empty"]]) {
+    for (const [header, value] of [["sec-purpose", "prefetch"], ["user-agent", "Synthetic crawler"], ["sec-fetch-dest", "iframe"], ["sec-fetch-mode", "cors"]]) {
       const excluded = new Headers(nav);
       excluded.set(header, value);
       expect(bioViewVisitor(excluded, env)).toBeNull();
     }
+    // The offline worker's forwarded visit still counts.
+    const forwarded = new Headers(nav);
+    forwarded.set("sec-fetch-dest", "empty");
+    expect(bioViewVisitor(forwarded, env)).toBe(visitor);
     await expect(recordBioView(db(), "missing-page", visitor)).resolves.toBe("not_found");
     await expect(recordBioView(db(), "grace-church", visitor)).resolves.toBe("ok");
     const day = new Date().toISOString().slice(0, 10);
