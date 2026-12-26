@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Empty, Ic, PhoneSheet } from "./ui";
-import { PhoneSheet as SharedSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { PersonalRowList } from "@/components/personal/personal-row-list";
 import { CalendarDays } from "lucide-react";
@@ -21,13 +20,6 @@ export type PhoneEvent = { id: string; title: string; description: string; month
   /** The list line: "Sunday · 11:00". */ when: string; /** The word for a cancelled event, shown as a red chip in the person's own list. */ cancelled?: string;
   rsvp: EventState | null; rsvpVersion: number; full: boolean; canClaimSeat: boolean; open: boolean;
   /** The free app lists events of several communities: each row then names its own ministry and community (otherwise the screen's). */ tenantId?: string; slug?: string; /** The event's page when it is not under a community (a public registration). */ href?: string; /** Answered through the public page, not the community RSVP. */ publicRsvp?: { handle: string; slug: string } };
-
-/** The community screens keep their mockup sheet; the person's own Events tab uses the shared phone sheet (centred title, round X), like its other drawers. */
-function EventSheet({ shared, open, onClose, title, closeLabel, children }: { shared: boolean; open: boolean; onClose: () => void; title: string; closeLabel: string; children: React.ReactNode }) {
-  const change = (next: boolean) => { if (!next) onClose(); };
-  if (!shared) return <PhoneSheet open={open} onOpenChange={change} title={title} closeLabel={closeLabel}>{children}</PhoneSheet>;
-  return <SharedSheet open={open} onOpenChange={change}><PhoneSheetContent title={title} closeLabel={closeLabel}><div className="cp">{children}</div></PhoneSheetContent></SharedSheet>;
-}
 
 function Info({ icon, children }: { icon: "clock" | "map" | "people" | "calendar"; children: React.ReactNode }) { return <div className="cp-info"><Ic name={icon} />{children}</div>; }
 
@@ -80,7 +72,7 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
   const count = (event: PhoneEvent) => own(event).going;
 
   return <>
-    {!bare && <div className="cp-between"><div><h1 className="cp-h1">{t("title")}</h1><p className="cp-sub">{t("subtitle")}</p></div>{menu}</div>}
+    {!bare && <div className="cp-between"><h1 className="cp-h1">{t("title")}</h1>{menu}</div>}
     {!bare && <div className="cp-scroll" role="group" aria-label={t("filter")}>{(["upcoming", "going"] as const).map((key) =>
       <button key={key} type="button" className={cn("cp-btn cp-chip", filter === key && "cp-active")} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === "going" ? t("goingChip", { count: going.length }) : t("upcoming")}</button>)}</div>}
     {bare ? <PersonalRowList rows={shown.map((event) => ({ id: event.id, title: event.title, subtitle: event.when, badge: event.cancelled ? <StatusBadge tone="danger" label={event.cancelled} /> : undefined, keywords: event.location ?? "", onOpen: () => setOpen(event.id) }))}
@@ -101,7 +93,7 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
     </div>)}
     </>}
     {!bare && shown.length === 0 && (filter === "going" ? <Empty icon="calendar" title={t("noRsvps")} desc={t("noRsvpsBody")} /> : <Empty icon="calendar" title={t("none")} desc={t("noneBody")} />)}
-    <EventSheet shared={bare} open={current !== null} onClose={() => setOpen(null)} title={t("details")} closeLabel={t("close")}>
+    <PhoneSheet open={current !== null} onOpenChange={(next) => { if (!next) setOpen(null); }} title={t("details")} closeLabel={t("close")}>
       {current && <>
         <div className="cp-row"><span className="cp-date" aria-hidden="true"><span>{current.month}</span>{current.day}</span><h2 className="cp-h2">{current.title}</h2></div>
         <Info icon="calendar">{current.date}</Info><Info icon="clock">{current.time}</Info>
@@ -111,6 +103,6 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
         {action(current, "cp-full", bare)}
         {(current.href || current.slug || slug) && <Link href={current.href ?? `/communities/${encodeURIComponent(current.slug || slug || "")}/events/${current.id}`} prefetch={false} className={bare ? cn(sheetSecondary, "mt-2.5 flex items-center justify-center border no-underline") : "cp-btn cp-secondary cp-full"}>{t("fullPage")}</Link>}
       </>}
-    </EventSheet>
+    </PhoneSheet>
   </>;
 }

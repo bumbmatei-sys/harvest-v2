@@ -14,7 +14,7 @@ export default async function ProductsPage({ params }: Props) {
   if (!freeCatalogEnabled()) notFound();
   const session = await pageSession("personal"), ctx = await forumContext(getDb(), session.user.id, slug);
   return <>
-    {ctx && <div className="lg:hidden"><ProductsScreen name={ctx.name} /></div>}
+    {ctx && <div className="lg:hidden"><ProductsScreen /></div>}
     <div className="max-lg:hidden"><CommunityShelfPage slug={slug} kind="download" /></div>
   </>;
 }

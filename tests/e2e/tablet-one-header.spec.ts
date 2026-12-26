@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { adsVisible } from "../../src/lib/navigation";
 
 // Between 768 and 1023 a full-screen page draws one header. A list keeps the bottom bar, an editor hides it, and no button is under the bar.
 const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
@@ -21,7 +22,7 @@ test("full-screen pages show one header on a tablet", async ({ page }) => {
   await page.request.put(url, { headers, data: { version: 0, title: "Summer picnic", description: "Everyone is welcome.", timeZone: "UTC", capacity: null, reminderMinutes: 1440, joinUrl: null, location: "Riverside Park", startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 3_600_000).toISOString() } });
   const base = `/workspaces/${tenant}`;
   const screens = [["services", `${base}/services`], ["follow-up", `${base}/connect/follow-up`], ["waiting", `${base}/connect/waiting`], ["livestream", `${base}/livestream`],
-    ["your-page", `${base}/link-in-bio`], ["event", `${base}/events/${id}/edit`], ["accounts", `${base}/social/accounts`], ["plans", `${base}/reading-plans`], ["ads", `${base}/social/ads`], ["requests", `${base}/requests`], ["discover", `${base}/discover`],
+    ["your-page", `${base}/link-in-bio`], ["event", `${base}/events/${id}/edit`], ["accounts", `${base}/social/accounts`], ["plans", `${base}/reading-plans`], ...(adsVisible ? [["ads", `${base}/social/ads`] as const] : []), ["requests", `${base}/requests`], ["discover", `${base}/discover`],
     ["privacy", `${base}/crm/privacy-requests`], ["givers", `${base}/giving/donors`], ["pledges", `${base}/giving/pledges`]] as const;
   // Editors hide the bar; Social accounts is a page of Settings, which has none.
   const editors = new Set(["your-page", "event", "accounts"]);

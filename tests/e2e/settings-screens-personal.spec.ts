@@ -22,7 +22,7 @@ async function mailedCode(to: string) {
   let code = "";
   await expect.poll(async () => {
     const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
-    code = lines.map((line) => JSON.parse(line)).reverse().find((mail) => mail.to === to && /confirmation code/i.test(mail.text))?.text.match(/\b\d{6}\b/)?.[0] ?? "";
+    code = lines.map((line) => JSON.parse(line)).reverse().find((mail) => mail.to === to && mail.subject === "Confirm your new Harvest email address")?.text.match(/\b\d{6}\b/)?.[0] ?? "";
     return code.length;
   }).toBe(6);
   return code;
@@ -48,7 +48,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(content(page).getByRole("link", { name: "Purchases and receipts" })).toHaveAttribute("href", "/account/purchases");
     }],
     ["account/email", "account-email", async (page: Page) => { await expect(content(page).getByLabel("New email address")).toBeVisible(); }],
-    ["account/language", "account-language", async (page: Page) => { await expect(content(page).getByLabel("App language")).toBeVisible(); }],
+    ["account/language", "account-language", async (page: Page) => { await expect(content(page).getByLabel("App language")).toBeVisible(); await expect(content(page).getByText("Harvest itself is in English for now.")).toBeVisible(); }],
     ["appearance", "appearance", async (page: Page) => {
       await expect(content(page).getByRole("radiogroup", { name: "Themes" })).toBeVisible();
       await expect(content(page).getByText("Ministry theme")).toHaveCount(0);

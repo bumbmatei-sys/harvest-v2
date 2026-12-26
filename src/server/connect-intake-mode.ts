@@ -8,3 +8,6 @@ export function syntheticIntakeEnabled(env: Record<string, string | undefined> =
       && /^[a-f0-9]{64}$/.test(env.HARVEST_CONNECT_TEST_KEY ?? "");
   } catch { return false; }
 }
+
+/** The key that signs when a response form was shown open (only reached while synthetic intake is on). */
+export const connectOpeningKey = (env: Record<string, string | undefined> = process.env) => Buffer.from(env.HARVEST_CONNECT_TEST_KEY ?? "", "hex");

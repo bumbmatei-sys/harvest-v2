@@ -3,6 +3,7 @@
 import { expect as base, test } from "./helpers/test";
 import { adsSynced } from "./helpers/ads";
 import { origin, signIn } from "./helpers/session";
+import { showAds } from "./helpers/ads";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 
 const expect = base.configure({ timeout: 30_000 });
@@ -12,6 +13,7 @@ const releaseAfter = releaseSocialConnectionsAfterEach();
 test("Auto-DM and ads lead to a new post and back with nothing lost, the schedule picker makes a schedule, and accounts connect over the screen", async ({ page }) => {
   test.setTimeout(600_000);
   await signIn(page);
+  await showAds(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   releaseAfter(tenant);
   const root = `/workspaces/${tenant}/social`;

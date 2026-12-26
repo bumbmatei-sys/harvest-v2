@@ -114,7 +114,7 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
 
     const own = member.locator("article").filter({ hasText: "badword" });
     await owner.goto(`/communities/${slug}/moderation`);
-    await owner.getByRole("tab", { name: /Held/ }).click();
+    await owner.getByRole("tab", { name: /To approve/ }).click();
     await owner.getByRole("tab", { name: /^Chat/ }).click();
     const approved = owner.waitForResponse(response => response.url().endsWith("/moderate") &&
       response.request().method() === "POST", { timeout: 60_000 });

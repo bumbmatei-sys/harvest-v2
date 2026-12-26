@@ -69,7 +69,12 @@ export async function MinistryCommunityPage({ params, searchParams }: MinistryCo
   if (!communitiesEnabled()) notFound();
   const session = await pageSession(), { tenantId, slug, path = [] } = await params;
   if (!await memberOf(session.user.id, tenantId)) notFound();
-  const base = communityEmbedBase(tenantId, origin, slug), query = await searchParams;
+  const base = communityEmbedBase(tenantId, origin, slug), joined = communityEmbedBase(tenantId, "joined", slug), query = await searchParams;
+  // Once joined, a community lives under Communities only: an address under Discover moves there, so one menu entry is marked.
+  if (origin === "discover" && await forumContext(getDb(), session.user.id, slug)) {
+    const flat = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => (value === undefined ? [] : [value].flat().map((item) => [key, item])))).toString();
+    redirect(`${path.length ? [joined, ...path.map(encodeURIComponent)].join("/") : joined}${flat ? `?${flat}` : ""}`);
+  }
   if (path.length) {
     const found = resolveScreen(path);
     if (!found) notFound();
@@ -88,7 +93,7 @@ export async function MinistryCommunityPage({ params, searchParams }: MinistryCo
   return <CommunityEmbedScope slug={community.slug} base={base}>
     <CommunityPageView className="mx-auto max-w-xl" data={{ slug: community.slug, joining: community.allowApply ? "apply" : community.allowOpen ? "open" : "invite", name: community.name, tagline: community.tagline, description: community.description, rulesList: community.rulesList, hostName: community.hostName, picture }}
       join={canJoin ? <JoinDialog slug={community.slug} name={community.name} rules={community.rulesList} rulesVersion={community.rulesVersion}
-        questions={community.joinQuestions} questionsVersion={community.questionsVersion} apply={community.allowApply} signedIn signInHref={base} memberHref={`${base}/forum`} />
+        questions={community.joinQuestions} questionsVersion={community.questionsVersion} apply={community.allowApply} signedIn signInHref={base} memberHref={`${joined}/forum`} />
         : <p className="text-sm text-muted-foreground">{t("closed")}</p>} />
     <div className="mt-6 flex justify-end border-t pt-2"><CommunityHarvestReport slug={community.slug} /></div>
   </CommunityEmbedScope>;

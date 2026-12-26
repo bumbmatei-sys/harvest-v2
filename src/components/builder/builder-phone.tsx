@@ -106,11 +106,12 @@ export type BuilderPhoneProps = {
   /** Something of the editor's own open over the builder (its preview): the device's Back closes it. */ overlay?: { open: boolean; close: () => void };
   title: string; status?: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; onRetry?: () => void; backHref: string;
   /** The ••• button with its menu. */ menu: ReactNode; onPreview: () => void;
-  /** What sits above the rows (the thing as it will look); `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode;
+  /** What sits above the rows (the thing as it will look); `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode; /** Said inside an open drawer too: the page under it is covered. */ drawerNotice?: ReactNode;
   rows: { title: string; items: BuilderRow[]; /** The fields of one row, for its drawer. */ fields: (id: string) => ReactNode; /** Set when a row opens the editor's own full screen instead of the drawer. */ onOpen?: (id: string) => void; /** A row whose drawer opens by itself (coming back to it). */ reopen?: string | null; onClosed: (id: string) => void;
     onMove: (id: string, by: number) => void; /** Absent: the rows cannot be hidden. */ onToggle?: (id: string) => void; /** Removes the row and returns what puts it back. */ onRemove: (id: string) => () => void };
   add: { label: string; searchLabel: string; options: BuilderAddOption[]; /** Faint rows for what is usually here and is not yet. */ suggested: BuilderAddOption[]; /** Nothing more fits, said in this line. */ full?: string; /** Add is the last row inside the rows card ("Add lesson") instead of a button under it. */ inline?: boolean; /** A second button beside Add ("Add section"). */ secondary?: { label: string; onClick: () => void } };
   sections: BuilderSection[];
+  /** Someone who only reads: no rows of their own to show, nothing to add and nothing to publish. */ readOnly?: boolean;
   publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Set once it is live: shown instead of the checks and the button. */ done?: { title: string; body: ReactNode }; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
 };
 
@@ -123,7 +124,7 @@ function Overlay({ open, close }: { open: boolean; close: () => void }) {
   return null;
 }
 
-function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, rows, add, sections, publish }: BuilderPhoneProps) {
+function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, drawerNotice, rows, add, sections, publish, readOnly = false }: BuilderPhoneProps) {
   const t = useTranslations("Builder"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false);
   const [section, setSection] = useState<string | null>(null), [query, setQuery] = useState(""), [choosing, setChoosing] = useState<string | null>(null);
@@ -197,7 +198,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
     {alerts}
     <div className="contents" onClickCapture={remember}>{header(setSection)}</div>
 
-    <section aria-labelledby="builder-rows" className="flex flex-col gap-2">
+    {!readOnly && <section aria-labelledby="builder-rows" className="flex flex-col gap-2">
       <h2 id="builder-rows" className="px-1 text-xs font-medium text-muted-foreground">{rows.title}</h2>
       {(items.length > 0 || add.inline) && <div className={card}>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
@@ -217,7 +218,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
       {!add.inline && <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" data-round=""><Plus aria-hidden="true" />{add.label}</Button>}
       {add.secondary && <Button type="button" variant="ghost" className="min-h-11 rounded-full text-muted-foreground" onClick={add.secondary.onClick} data-builder-add-secondary="" data-round=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
       {add.full && <p className="px-1 text-xs text-muted-foreground">{add.full}</p>}
-    </section>
+    </section>}
 
     <ul className={card}>{sections.filter((item) => !item.unlisted).map((item) => <li key={item.id} className="border-b border-[var(--hv-row-line)] last:border-b-0">
       <button type="button" onClick={() => { remember(); setSection(item.id); }} data-builder-section={item.id} className="flex min-h-14 w-full items-center gap-3 px-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
@@ -229,13 +230,13 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
     </li>)}</ul>
 
     {/* No bar behind it: the page fades out under the button. */}
-    <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+    {!readOnly && <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
       <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={publish.disabled} onClick={() => { remember(); publish.onOpenChange(true); }} data-builder-publish="" data-round="">{publish.label}</Button>
-    </div>
+    </div>}
 
     <PhoneSheet open={Boolean(current)} onOpenChange={(open) => { if (!open) close(); }}>
       {current && <PhoneSheetContent fit title={current.label} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-drawer="">
-        <div className={cn("flex shrink-0 flex-col gap-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]", builderFields)}>{rows.fields(current.id)}</div></PhoneSheetContent>}
+        <div className={cn("flex shrink-0 flex-col gap-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]", builderFields)}>{drawerNotice}{rows.fields(current.id)}</div></PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(chosen)} onOpenChange={(open) => { if (!open) setMenuFor(null); }}>
@@ -277,7 +278,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
 
     <PhoneSheet open={Boolean(panel)} onOpenChange={(open) => { if (!open) setSection(null); }}>
       {panel && <PhoneSheetContent fit title={panel.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-panel={panel.id} onCloseAutoFocus={refocus}>
-        <div className={cn("flex flex-col gap-4", builderFields)}>{panel.body}</div></PhoneSheetContent>}
+        <div className={cn("flex flex-col gap-4", builderFields)}>{drawerNotice}{panel.body}</div></PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={publish.open} onOpenChange={publish.onOpenChange}>

@@ -105,6 +105,21 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await page.getByRole("dialog", { name: "Warn Rebecca" }).getByRole("button", { name: "Send warning" }).click();
     await expect(members.getByRole("row").filter({ hasText: "Rebecca" }).getByRole("cell", { name: "1", exact: true })).toBeVisible();
     await shoot(page, "members", async () => { await page.getByRole("tab", { name: "Members" }).click(); });
+    // A warning that does not go through keeps the host's words (phone drawer).
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("tab", { name: "Members" }).click();
+    await page.getByRole("button", { name: "Actions for Rebecca" }).click();
+    const drawer = page.locator("[data-member-sheet]");
+    await drawer.getByRole("button", { name: /Send a warning/ }).click();
+    await drawer.getByLabel("Reason").fill("Words worth keeping.");
+    await page.route("**/moderation/warnings", (route) => route.abort());
+    await drawer.getByRole("button", { name: "Send warning" }).click();
+    await expect(drawer.getByRole("alert")).toBeVisible();
+    await expect(drawer.getByLabel("Reason")).toHaveValue("Words worth keeping.");
+    await page.unroute("**/moderation/warnings");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await warned.page.goto(`/communities/${slug}/forum`);
     const alert = warned.page.getByRole("alert").filter({ hasText: "Please keep replies kind." });
     await expect(alert.getByText("Warning from the hosts").filter({ visible: true })).toBeVisible();
@@ -116,9 +131,9 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await page.goto(`/communities/${slug}/moderation`);
     await page.getByRole("tab", { name: "Members" }).click();
     await members.getByRole("button", { name: "Actions for Nathan" }).click();
-    await page.getByRole("menuitem", { name: "Ban" }).click();
-    await page.getByRole("alertdialog", { name: "Ban Nathan?" }).getByRole("button", { name: "Ban", exact: true }).click();
-    await expect(members.getByRole("row").filter({ hasText: "Nathan" }).getByText("Banned").filter({ visible: true })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Remove from community" }).click();
+    await page.getByRole("alertdialog", { name: "Remove Nathan from the community?" }).getByRole("button", { name: "Remove from community", exact: true }).click();
+    await expect(members.getByRole("row").filter({ hasText: "Nathan" }).getByText("Removed", { exact: true }).filter({ visible: true })).toBeVisible();
     const n = banned.page;
     await n.goto("/account/communities");
     await expect(n.getByRole("heading", { name: "Removed" })).toBeVisible();
@@ -158,15 +173,15 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     // Unban, ban again: a new ban allows a new appeal, and approval brings the member back.
     await page.getByRole("tab", { name: "Members" }).click();
     await members.getByRole("button", { name: "Actions for Nathan" }).click();
-    await page.getByRole("menuitem", { name: "Unban" }).click();
+    await page.getByRole("menuitem", { name: "Allow back" }).click();
     await expect(members.getByRole("row").filter({ hasText: "Nathan" })).toHaveCount(0);
     await join(n, slug);
     await page.goto(`/communities/${slug}/moderation`);
     await page.getByRole("tab", { name: "Members" }).click();
     await members.getByRole("button", { name: "Actions for Nathan" }).click();
-    await page.getByRole("menuitem", { name: "Ban" }).click();
-    await page.getByRole("alertdialog", { name: "Ban Nathan?" }).getByRole("button", { name: "Ban", exact: true }).click();
-    await expect(members.getByRole("row").filter({ hasText: "Nathan" }).getByText("Banned").filter({ visible: true })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Remove from community" }).click();
+    await page.getByRole("alertdialog", { name: "Remove Nathan from the community?" }).getByRole("button", { name: "Remove from community", exact: true }).click();
+    await expect(members.getByRole("row").filter({ hasText: "Nathan" }).getByText("Removed", { exact: true }).filter({ visible: true })).toBeVisible();
     await n.goto("/account/communities");
     await n.getByRole("button", { name: "Appeal your removal from Youth Group" }).click();
     await n.getByRole("dialog", { name: "Appeal to Youth Group" }).getByLabel("Your message").fill("Second chance, please.");
@@ -181,7 +196,7 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await second.getByLabel("Reply").fill("Welcome back.");
     await Promise.all([
       waitForCommunityResponse(page, "POST", `/api/communities/${slug}/moderation/appeals`),
-      second.getByRole("button", { name: "Approve and unban" }).click(),
+      second.getByRole("button", { name: "Approve and allow back" }).click(),
     ]);
     await n.goto("/account/communities");
     await expect(n.getByText("Appeal approved", { exact: true }).filter({ visible: true })).toBeVisible();
@@ -193,7 +208,7 @@ test("warnings, appeals and edit history", async ({ page, browser }) => {
     await page.goto(`/communities/${slug}/moderation`);
     await page.getByRole("tab", { name: "History" }).click();
     const log = page.getByRole("table", { name: "History" });
-    for (const action of ["Warned", "Declined appeal", "Approved appeal", "Banned", "Unbanned"]) await expect(log.getByText(action, { exact: true }).first()).toBeVisible();
+    for (const action of ["Warned", "Declined appeal", "Approved appeal", "Removed from community", "Allowed back"]) await expect(log.getByText(action, { exact: true }).first()).toBeVisible();
     await shoot(page, "history", async () => { await page.getByRole("tab", { name: "History" }).click(); });
   } finally { await author.context.close(); await warned.context.close(); await banned.context.close(); }
   expect(errors).toEqual([]);

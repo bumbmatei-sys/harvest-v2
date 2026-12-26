@@ -3473,6 +3473,8 @@ export const catalogLessons = pgTable("catalog_lessons", {
   videoProvider: text("video_provider", { enum: ["youtube", "vk"] }), videoId: text("video_id"),
   // 0212: optional Scripture (a reference and passage, plain text) and outline (ordered short points) shown on the learner's Overview and Outline tabs.
   scripture: text("scripture"), outline: text("outline").array(),
+  // 0403: the author added it as a video lesson, so the builder calls it one before a link is pasted. Learners see a video only where there is a link.
+  videoLesson: boolean("video_lesson").notNull().default(false),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.itemId, t.id] }), unique().on(t.tenantId, t.itemId, t.position),
   check("catalog_lesson_scripture", sql`${t.scripture} is null or length(trim(${t.scripture})) between 1 and 2000`),
@@ -6877,3 +6879,13 @@ export const helpNews = pgTable("help_news", {
 export const signupAllowlist = pgTable("signup_allowlist", {
   email: text("email").primaryKey(), addedBy: text("added_by").notNull(), addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("signup_allowlist_email", sql`${t.email} = lower(btrim(${t.email})) and length(${t.email}) between 3 and 320`)]);
+/** The Free plan's public ways in (0404): one period per ministry, written only by the database, and its notices to the owners. */
+export const ministryIntakeNotices = pgTable("ministry_intake_notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  recipientUserId: text("recipient_user_id").notNull(),
+  kind: text("kind").$type<"started" | "ending" | "ended">().notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
