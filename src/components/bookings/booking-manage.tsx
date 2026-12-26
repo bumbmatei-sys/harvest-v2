@@ -18,13 +18,13 @@ export function BookingManage({ token, view, moved = false }: { token: string; v
   const t = useTranslations("Booking.visitor"), router = useRouter(), base = `/api/public/booking/${token}`;
   // The browser's zone is unknown while the server draws the page.
   const zone = useOwnZone(view?.timeZone), [moving, setMoving] = useState(false), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);
-  const [month, setMonth] = useState(() => monthStart(zoneDay(view ? Date.parse(view.startsAt) : 0, view?.timeZone ?? "UTC"))), [slots, setSlots] = useState<string[] | null>(null), [round, setRound] = useState(0);
+  const [month, setMonth] = useState(() => monthStart(zoneDay(view ? Date.parse(view.startsAt) : 0, view?.timeZone ?? "UTC"))), [slots, setSlots] = useState<string[] | null>(null), [round, setRound] = useState(0), [slotsLost, setSlotsLost] = useState(false);
   const [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [note, setNote] = useState<"taken" | "problem" | "moved" | null>(moved ? "moved" : null);
   useEffect(() => {
     if (!moving) return;
     let current = true;
     void fetch(`${base}/slots?${new URLSearchParams({ from: month, days: "31", timeZone: zone })}`, { cache: "no-store" }).then((response) => response.ok ? response.json() as Promise<PublicSlots> : null)
-      .catch(() => null).then((found) => { if (current) setSlots(found?.slots ?? []); });
+      .catch(() => null).then((found) => { if (current) { setSlots(found?.slots ?? null); setSlotsLost(!found); } });
     return () => { current = false; };
   }, [moving, base, month, zone, round]);
   if (!view) return <h1 className="pt-24 text-center text-xl font-semibold" data-booking-unavailable="">{t("notAvailable")}</h1>;
@@ -54,7 +54,7 @@ export function BookingManage({ token, view, moved = false }: { token: string; v
     {note && <p role="status" className="rounded-2xl bg-muted p-3 text-sm">{t(note === "moved" ? "moved" : note)}</p>}
     <VisitorWhen booking={view} zone={zone} link={view.state === "booked"} />
     {view.state === "booked" && (moving ? <div className="space-y-4 text-start">
-      <SlotPicker slots={slots ?? []} loading={slots === null} zone={zone} month={month} onMonth={(next) => { setSlots(null); setMonth(next); setDay(null); setStart(null); }} day={day} onDay={(next) => { setDay(next); setStart(null); }} value={start} onPick={setStart} />
+      <SlotPicker slots={slots ?? []} loading={slots === null && !slotsLost} failed={slotsLost} onRetry={() => { setSlotsLost(false); setSlots(null); setRound((value) => value + 1); }} zone={zone} month={month} onMonth={(next) => { setSlots(null); setSlotsLost(false); setMonth(next); setDay(null); setStart(null); }} day={day} onDay={(next) => { setDay(next); setStart(null); }} value={start} onPick={setStart} />
       <Button type="button" className="h-[52px] w-full rounded-full text-base font-semibold" disabled={!start || busy} onClick={() => void move()} data-booking-move-save="">{t("saveTime")}</Button>
     </div> : <div className="space-y-2">
       <Button type="button" className="h-[52px] w-full rounded-full text-base font-semibold" onClick={() => { setNote(null); setMoving(true); }} data-booking-another="">{t("another")}</Button>

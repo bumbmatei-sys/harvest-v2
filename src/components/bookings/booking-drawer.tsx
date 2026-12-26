@@ -22,7 +22,7 @@ export function BookingDrawer({ tenantId, id, onClose, onChanged, mail }: { mail
   const t = useTranslations("Booking.detail"), b = useTranslations("Booking"), request = useRequest(), format = useFormatter(), base = `/api/workspaces/${tenantId}/booking/bookings`;
   const [detail, setDetail] = useState<TeamBookingDetail | null>(null), [moving, setMoving] = useState(false), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);
   const zone = useOwnZone();
-  const [month, setMonth] = useState(""), [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [slots, setSlots] = useState<string[] | null>(null);
+  const [month, setMonth] = useState(""), [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [slots, setSlots] = useState<string[] | null>(null), [slotsLost, setSlotsLost] = useState(false), [asked, setAsked] = useState(0);
   const close = () => { setDetail(null); setMoving(false); setStart(null); setDay(null); setSlots(null); onClose(); };
   useEffect(() => {
     if (!id) return;
@@ -40,11 +40,11 @@ export function BookingDrawer({ tenantId, id, onClose, onChanged, mail }: { mail
     if (!moving || !id || !month) return;
     let current = true;
     void request<PublicSlots>(`${base}/${id}/slots?${new URLSearchParams({ from: month, days: "31", timeZone: zone })}`, { method: "GET" }).then((result) => {
-      if (current) setSlots(result.ok ? result.data.slots : []);
+      if (current) { setSlots(result.ok ? result.data.slots : null); setSlotsLost(!result.ok); }
     });
     return () => { current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moving, id, month, busy]);
+  }, [moving, id, month, busy, asked]);
   const move = async () => {
     if (!start || !id) return;
     setBusy(true);
@@ -67,7 +67,7 @@ export function BookingDrawer({ tenantId, id, onClose, onChanged, mail }: { mail
     <PhoneDrawer open={id !== null} onOpenChange={(open) => { if (!open) close(); }} title={moving ? t("moveTitle") : <span className="sr-only">{detail?.name ?? t("title")}</span>} data-booking-drawer="">
       {!detail ? <div className="space-y-3 px-4 pb-4" aria-busy="true"><Skeleton className="h-16" /><Skeleton className="h-32" /></div>
         : moving ? <div className="space-y-4 px-4 pb-4">
-          <SlotPicker slots={slots ?? []} loading={slots === null} zone={zone} month={month} onMonth={(next) => { setSlots(null); setMonth(next); setDay(null); setStart(null); }}
+          <SlotPicker slots={slots ?? []} loading={slots === null && !slotsLost} failed={slotsLost} onRetry={() => { setSlotsLost(false); setSlots(null); setAsked((value) => value + 1); }} zone={zone} month={month} onMonth={(next) => { setSlots(null); setSlotsLost(false); setMonth(next); setDay(null); setStart(null); }}
             day={day} onDay={(next) => { setDay(next); setStart(null); }} value={start} onPick={setStart} />
           <Button type="button" className="h-[52px] w-full rounded-full text-base" disabled={!start || busy} onClick={() => void move()} data-booking-move-save="">{t("save")}</Button>
           <p className="text-center text-sm text-muted-foreground" data-booking-told="">{told}</p>

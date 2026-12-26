@@ -138,7 +138,13 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   const drawer = page.locator("[data-booking-drawer]");
   await expect(drawer).toContainText("Talk and pray, in person");
   await check(page, "one");
+  // No answer to the times is said and can be tried again.
+  let down = true;
+  await page.route("**/booking/bookings/*/slots?**", (route) => (down ? route.abort() : route.continue()));
   await drawer.locator("[data-booking-move]").click();
+  await expect(drawer.locator("[data-slot-failed]")).toContainText("Couldn't load the times.", { timeout: 90_000 });
+  down = false;
+  await drawer.getByRole("button", { name: "Try again" }).click();
   await expect(drawer.locator("[data-slot-times] button").first()).toBeVisible({ timeout: 90_000 });
   await check(page, "move");
   // Narrow phones: all seven days are inside the calendar's card.
