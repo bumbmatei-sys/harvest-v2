@@ -63,7 +63,7 @@ export function FormField({ block, value, onChange, error, disabled = false, idP
   if (block.type === "consent") return <div className="space-y-2 rounded-md border bg-card p-4" data-block-type="consent">
     <div className="flex items-start gap-3">
       <Checkbox id={id} checked={value === "yes"} disabled={disabled} aria-invalid={error ? true : undefined} aria-describedby={`${id}-text${error ? ` ${errorId}` : ""}`} onCheckedChange={(on) => onChange(on === true ? "yes" : "")} className="mt-1 size-5" />
-      <div className="space-y-1"><Label htmlFor={id} className="min-h-6 text-sm font-medium">{block.label}{mark}</Label>{noticeText && <p id={`${id}-text`} className="whitespace-pre-line text-sm text-muted-foreground">{block.text}</p>}
+      <div className="space-y-1"><Label htmlFor={id} className="min-h-6 text-sm font-medium"><span>{block.label}{mark}</span></Label>{noticeText && <p id={`${id}-text`} className="whitespace-pre-line text-sm text-muted-foreground">{block.text}</p>}
         {fixedNotice && <p id={noticeText ? undefined : `${id}-text`} className="text-sm text-muted-foreground" data-fixed-notice>{fixedNotice}</p>}</div>
     </div>{message}</div>;
   const labelId = `${id}-label`;
