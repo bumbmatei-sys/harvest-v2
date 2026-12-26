@@ -3345,7 +3345,7 @@
   },
   "Intake": {
     "unavailable": "This response form is unavailable. Free resources are still available.",
-    "checkDetails": "Check your choices and use synthetic contact details only.",
+    "checkDetails": "Check your choices and contact details.",
     "changed": "This form or request changed. Reload the page before trying again.",
     "limited": "Please wait a minute before trying again.",
     "testNotice": "Test form only. Do not enter real personal information. Use an email at example.test. Nothing will be sent.",
@@ -3356,23 +3356,23 @@
     "name": "Preferred name (optional)",
     "email": "Email",
     "phone": "Phone",
-    "submit": "Save test request",
+    "submit": "Send my choices",
     "saving": "Saving…",
     "notice": "Notice shown with this form",
     "retention": "Pending test data expires after {days} days. This is a test setting, not an approved retention policy.",
     "website": "Leave this field empty",
-    "pendingTitle": "Test request saved",
+    "pendingTitle": "Your choices are saved",
     "pendingBody": "Your choices are recorded as pending requests. No message was sent, no newsletter subscription was activated and no counselor was assigned.",
     "recovery": "Private recovery code",
-    "recoveryHelp": "Save this code to withdraw a choice or erase this test request. It cannot sign you in or create an account. Keep it private.",
+    "recoveryHelp": "Save this code to withdraw a choice or erase your answers. It cannot sign you in or create an account. Keep it private.",
     "withdrawFollowUp": "Withdraw pastoral follow-up",
     "withdrawNewsletter": "Withdraw newsletter request",
-    "erase": "Erase test request",
-    "rightsAck": "Request acknowledged. If this code identifies a pending test request, the selected action has been applied.",
-    "rightsTitle": "Manage a test response",
+    "erase": "Erase my answers",
+    "rightsAck": "Done. If this code matches something you sent, your choice has been applied.",
+    "rightsTitle": "Your answers",
     "rightsBody": "Use the private recovery code from your receipt. Do not enter an email address or response identifier.",
     "resources": "Continue to free resources",
-    "rightsLink": "Manage or erase a test request",
+    "rightsLink": "Change or erase your answers",
     "openForm": "Open optional response form",
     "settingsTitle": "Response form settings",
     "settingsBody": "Create a test form from approved fields. Each published revision is immutable. Use a new draft QR link for a revised form; existing response evidence is preserved.",
@@ -6676,7 +6676,7 @@
     "hardOff": {
       "badge": "Sending off",
       "title": "Sending is switched off",
-      "body": "Automatic messages are saved, reviewed and tested here. Test mode uses a disposable recipient, and nothing is sent to anyone."
+      "body": "You can write, check and try out automatic messages here. Nothing is sent to anyone."
     },
     "tabs": {
       "label": "Auto-DM sections",
@@ -6936,21 +6936,21 @@
       "followup": "Follow-up after {minutes} minutes"
     },
     "test": {
-      "title": "Test mode",
-      "fake": "Fake recipient",
+      "title": "Try it out",
+      "fake": "Nothing is sent",
       "sample": "Sample comment or message",
       "sampleOptional": "Sample text (optional)",
       "check": "Check match",
-      "send": "Send a test",
+      "send": "Try it",
       "notReady": "Complete the steps to test.",
-      "handoffNoSend": "A hand-off has no test delivery.",
+      "handoffNoSend": "A hand-off has nothing to try.",
       "result": {
         "matched": "Matches",
         "excluded": "Does not match",
         "stop": "Stopped by a stop word",
         "unavailable": "Needs text to decide"
       },
-      "delivered": "Sent to a disposable test recipient (reference {id}). Nothing left Harvest.",
+      "delivered": "It works. Nothing was sent to anyone.",
       "open": "Try it"
     },
     "activity": {
