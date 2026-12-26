@@ -26,7 +26,8 @@ async function loseAnswer(page: Page, path: RegExp) {
   await page.route(path, async (route) => {
     if (lost || route.request().method() !== "POST") return route.continue();
     lost = true;
-    await route.fetch();
+    // The server took it: this test is about a saved record, not a refused one.
+    expect((await route.fetch()).ok()).toBe(true);
     await route.abort();
   });
 }
@@ -45,8 +46,7 @@ test("a recurring gift pressed again after a lost answer is one schedule", async
   await expect(form).toContainText(saidLost);
   await form.getByRole("button", { name: "Add recurring gift" }).click();
   await expect(form).toBeHidden();
-  const schedules = await get<{ items?: unknown[]; recurrences?: unknown[] } | unknown[]>("/giving/recurrences");
-  expect(Array.isArray(schedules) ? schedules : schedules.items ?? schedules.recurrences).toHaveLength(1);
+  expect((await get<{ schedules: unknown[] }>("/giving/recurrences")).schedules).toHaveLength(1);
 });
 
 test("a gift whose answer was lost is on the list when the window closes", async ({ page }) => {
@@ -61,6 +61,7 @@ test("a gift whose answer was lost is on the list when the window closes", async
   await form.getByRole("button", { name: "Record gift" }).click();
   await expect(form).toContainText("No answer came back");
   await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
   await expect(page.locator("main")).toContainText("$37");
 });
 

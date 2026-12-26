@@ -33,6 +33,7 @@ it("answers a repeat of one form with what the first press made, and nothing els
   expect((await listGivingRecurrences(fixture.db, people.owner, people.tenant))).toBeTruthy();
 });
 
+// `once` clears old rows through request_repeats_clear.
 it("keeps no content, shows nobody else's row, and clears rows after a day", async () => {
   const key = randomUUID();
   await add(people.owner, gift, key);

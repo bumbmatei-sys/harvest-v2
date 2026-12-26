@@ -30,6 +30,7 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.request_repeats_clear() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.request_repeats_clear() TO harvest_app;--> statement-breakpoint
+SELECT public.account_guard_table('public.request_repeats', 'user_id');--> statement-breakpoint
 DO $$ DECLARE definition text; patched text;
 BEGIN
   -- The clearing function runs as the owner, who must see the rows past row security.
