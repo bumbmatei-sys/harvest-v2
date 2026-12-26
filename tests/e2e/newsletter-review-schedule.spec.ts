@@ -104,6 +104,15 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await page.locator('[data-editor-row="audience"]').click();
   await page.getByRole("checkbox", { name: "Weekly list" }).check();
   await expect(page.locator("[data-recipient-count]")).toContainText("1 of 1 people will receive it.");
+  // Past the 5,000 a newsletter can take, the screen says why (the answer the server gives, played back here).
+  await page.route("**/newsletter/recipient-estimate", (route) => route.fulfill({ status: 409, json: { error: "This record changed. Reload and try again.", details: { code: "SELECTION_LIMIT" } } }));
+  await page.getByRole("checkbox", { name: "Weekly list" }).uncheck();
+  await page.getByRole("checkbox", { name: "Weekly list" }).check();
+  await expect(page.locator("[data-recipient-count]")).toContainText("More than 5,000 people: choose a smaller list or group.");
+  await page.unroute("**/newsletter/recipient-estimate");
+  await page.getByRole("checkbox", { name: "Weekly list" }).uncheck();
+  await page.getByRole("checkbox", { name: "Weekly list" }).check();
+  await expect(page.locator("[data-recipient-count]")).toContainText("1 of 1 people will receive it.");
   await page.keyboard.press("Escape");
   await page.locator('[data-editor-row="mail"]').click();
   await page.locator("#nl-senderId").selectOption({ label: "hello@review.example.test" });

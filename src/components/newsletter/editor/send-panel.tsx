@@ -30,7 +30,7 @@ type Review = { token: string; version: number; expiresAt: string; estimate: { s
 type Item = { id: string; level: "pass" | "warn" | "fail"; fix?: { place?: Place; href?: string } };
 
 /** Fixed server conflict codes the screen explains; anything else shows the catalogue message from the server. */
-const knownCodes = ["IDENTITY_REQUIRED", "IDENTITY_UNVERIFIED", "SELECTION_REQUIRED", "SELECTION_CHANGED", "SCHEDULE_IN_PAST", "SCHEDULE_TOO_FAR",
+const knownCodes = ["SELECTION_LIMIT", "IDENTITY_REQUIRED", "IDENTITY_UNVERIFIED", "SELECTION_REQUIRED", "SELECTION_CHANGED", "SCHEDULE_IN_PAST", "SCHEDULE_TOO_FAR",
   "MAILING_ADDRESS_REQUIRED", "STALE_VERSION", "REVIEW_REQUIRED", "NOT_RESCHEDULABLE"] as const;
 
 /** A row of the drawing: a coloured tile, a name, a line under it, and where it goes. */
@@ -53,7 +53,7 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
 }) {
   const t = useTranslations("NewsletterCampaigns.review"), c = useTranslations("NewsletterCampaigns.checks"), s = useTranslations("NewsletterCampaigns.status");
   const locale = useLocale(), request = useCrmRequest(), router = useRouter();
-  const { estimate, failed } = useRecipientEstimate(tenantId, listIds, segmentIds);
+  const { estimate, failed, tooMany } = useRecipientEstimate(tenantId, listIds, segmentIds);
   const [review, setReview] = useState<Review | null>(null), [working, setWorking] = useState(false), [error, setError] = useState("");
   const [testing, setTesting] = useState(false), [cancelOpen, setCancelOpen] = useState(false);
   const [changing, setChanging] = useState(false), [newAt, setNewAt] = useState(() => dispatch.scheduledAt ? scheduleInputValue(dispatch.scheduledAt, dispatch.timezone ?? timeZone) : "");
@@ -157,7 +157,7 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
   const whenText = scheduled && dispatch.scheduledAt ? formatScheduled(dispatch.scheduledAt, zone, locale) : schedule ? formatScheduled(schedule.at, timeZone, locale) : t("noTime");
   // Audience and time have their own rows above, which say what is wrong there.
   const rowOnly = ["audience", "recipients", "time"], missing = items.filter((item) => item.level === "fail" && !rowOnly.includes(item.id));
-  const audienceMissing = !listIds.length ? t("nobody") : failed ? t("countFailed") : estimate && estimate.eligible === 0 ? t("nobodyCan") : "";
+  const audienceMissing = !listIds.length ? t("nobody") : failed ? t(tooMany ? "tooMany" : "countFailed") : estimate && estimate.eligible === 0 ? t("nobodyCan") : "";
   const timeMissing = items.some((item) => item.id === "time" && item.level === "fail") ? (schedule ? t("items.time.fail", { count: 0 }) : t("noTime")) : "";
   const errorLine = error && <Alert variant="destructive" role="alert" data-review-error><AlertDescription>{error}</AlertDescription></Alert>;
   const test_ = testResult ? (testResult.ok ? t("testSent", { time: new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) }) : t("testFailed")) : undefined;

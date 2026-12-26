@@ -17,7 +17,7 @@ export type When = { mode: "now" | "later"; at: string };
 /** Live recipient estimate for a selection (debounced). `null` while counting or with no list; "error" when the count failed. */
 export function useRecipientEstimate(tenantId: string, listIds: string[], segmentIds: string[]) {
   const request = useCrmRequest();
-  const [estimate, setEstimate] = useState<Estimate | null>(null), [state, setState] = useState<"idle" | "error">("idle");
+  const [estimate, setEstimate] = useState<Estimate | null>(null), [state, setState] = useState<"idle" | "error" | "limit">("idle");
   const selection = JSON.stringify([listIds, segmentIds]);
   useEffect(() => {
     if (listIds.length === 0) return;
@@ -25,12 +25,14 @@ export function useRecipientEstimate(tenantId: string, listIds: string[], segmen
     const timer = setTimeout(async () => {
       const result = await request<Estimate>(`/api/workspaces/${tenantId}/newsletter/recipient-estimate`, { method: "POST", body: { listIds, segmentIds } });
       if (!live) return;
-      if (result.ok) { setEstimate(result.data); setState("idle"); } else setState("error");
+      if (result.ok) { setEstimate(result.data); setState("idle"); }
+      // More people than one newsletter can take is not a counting fault: the screen says so.
+      else { setEstimate(null); setState(result.details?.code === "SELECTION_LIMIT" ? "limit" : "error"); }
     }, 350);
     return () => { live = false; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection, tenantId, request]);
-  return { estimate: listIds.length ? estimate : null, failed: state === "error" };
+  return { estimate: listIds.length ? estimate : null, failed: state !== "idle", tooMany: state === "limit" };
 }
 
 /** Who gets it: lists and saved groups, with the live count of the people who may be emailed. */
@@ -38,7 +40,7 @@ export function AudienceFields({ tenantId, lists, groups, listIds, segmentIds, o
   tenantId: string; lists: ListOption[]; groups: ListOption[]; listIds: string[]; segmentIds: string[]; onSelection: (listIds: string[], segmentIds: string[]) => void;
 }) {
   const t = useTranslations("NewsletterCampaigns.send");
-  const { estimate, failed } = useRecipientEstimate(tenantId, listIds, segmentIds);
+  const { estimate, failed, tooMany } = useRecipientEstimate(tenantId, listIds, segmentIds);
   const toggleList = (id: string, on: boolean) => {
     const next = on ? [...listIds, id] : listIds.filter((x) => x !== id);
     const audiences = new Set(lists.filter((l) => next.includes(l.id)).map((l) => l.audienceId));
@@ -54,7 +56,7 @@ export function AudienceFields({ tenantId, lists, groups, listIds, segmentIds, o
       {groups.map((g) => { const allowed = lists.some((l) => listIds.includes(l.id) && l.audienceId === g.audienceId);
         return <Label key={g.id} className="flex min-h-11 items-center gap-3 font-normal"><Checkbox disabled={!allowed} checked={segmentIds.includes(g.id)} onCheckedChange={(v) => toggleGroup(g.id, v === true)} />{g.name}</Label>; })}</fieldset>}
     <div role="status" aria-live="polite" className="rounded-lg border bg-muted/30 p-3 text-sm" data-recipient-count>
-      {listIds.length === 0 ? t("chooseList") : failed ? t("countFailed") : !estimate ? t("counting")
+      {listIds.length === 0 ? t("chooseList") : failed ? t(tooMany ? "tooMany" : "countFailed") : !estimate ? t("counting")
         : <><p className="font-medium">{t("count", { eligible: estimate.eligible, selected: estimate.selected })}</p>{skipped > 0 && <p className="text-muted-foreground">{t("skipped", { count: skipped })}</p>}</>}
       <p className="mt-1 text-muted-foreground">{t("autoSkip")}</p></div>
   </div>;

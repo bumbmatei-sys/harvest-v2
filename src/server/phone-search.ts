@@ -13,19 +13,24 @@ import { searchCampaignsByName } from "@/server/campaigns";
 import { searchDealsByName } from "@/server/crm-deals";
 import { listCrmForms } from "@/server/crm-forms";
 import { searchEvents } from "@/server/events";
+import { searchCommunitiesByName } from "@/server/communities";
+import { communitiesEnabled } from "@/server/communities-mode";
+import { searchBlogPostsByTitle } from "@/server/blog";
+import { searchSocialDraftsByText } from "@/server/social/drafts";
+import type { SocialDeps } from "@/server/social/registry";
 import { taskQuery } from "@/lib/crm-tasks";
 
 export const PHONE_SEARCH_CAP = 5;
-export type PhoneSearchKind = "person" | "organization" | "task" | "project" | "event" | "deal" | "form" | "doc" | "file";
+export type PhoneSearchKind = "person" | "organization" | "task" | "project" | "event" | "deal" | "form" | "community" | "article" | "post" | "doc" | "file";
 export type PhoneSearchHit = { id: string; kind: PhoneSearchKind; title: string; href: string };
-export const phoneSearchKinds: readonly PhoneSearchKind[] = ["person", "organization", "task", "project", "event", "deal", "form", "doc", "file"];
+export const phoneSearchKinds: readonly PhoneSearchKind[] = ["person", "organization", "task", "project", "event", "deal", "form", "community", "article", "post", "doc", "file"];
 
 /**
  * The phone's global search over records: a read-only fan-out over the existing list and search functions. Each source runs its own permission check inside its own
  * function; a source this person may not read (403/404) simply contributes nothing, and nothing here widens what any module already returns. Other modules
- * (giving, communities ...) are not searched: the phone sheet lists their apps from the navigation model instead.
+ * (giving ...) are not searched: the phone sheet lists their apps from the navigation model instead.
  */
-export async function searchWorkspaceRecords(db: Database, user: string, tenantId: string, raw: string): Promise<PhoneSearchHit[]> {
+export async function searchWorkspaceRecords(db: Database, user: string, tenantId: string, raw: string, social?: SocialDeps): Promise<PhoneSearchHit[]> {
   const q = raw.trim().slice(0, 100);
   if (q.length < 2) return [];
   // Membership first: a caller who is not in this ministry is refused here; a member who may read none of the sources gets an empty list.
@@ -38,7 +43,7 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
       throw error;
     }
   };
-  const [people, companies, tasks, projects, events, deals, forms, documents, stored] = await Promise.all([
+  const [people, companies, tasks, projects, events, deals, forms, communities, articles, posts, documents, stored] = await Promise.all([
     guarded(() => searchContactsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
     ministry?.organizations ? guarded(() => searchCompaniesByName(db, user, tenantId, q, PHONE_SEARCH_CAP)) : null,
     guarded(() => listTasks(db, user, tenantId, taskQuery.parse({ q, status: "all", assignee: "any" }), { limit: PHONE_SEARCH_CAP })),
@@ -46,6 +51,9 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
     guarded(() => searchEvents(db, user, tenantId, q)),
     ministry?.pipelines ? guarded(() => searchDealsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)) : null,
     guarded(() => listCrmForms(db, user, tenantId)),
+    communitiesEnabled() ? guarded(() => searchCommunitiesByName(db, user, tenantId, q, PHONE_SEARCH_CAP)) : null,
+    guarded(() => searchBlogPostsByTitle(db, user, tenantId, q, PHONE_SEARCH_CAP)),
+    guarded(() => searchSocialDraftsByText(db, user, tenantId, q, PHONE_SEARCH_CAP, social)),
     guarded(() => listDocs(db, user, tenantId, { q })),
     guarded(() => listFiles(db, user, tenantId, { name: q, limit: PHONE_SEARCH_CAP })),
   ]);
@@ -59,6 +67,10 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
     ...(deals?.rows ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "deal", title: row.name, href: `${base}/crm/deals/${row.id}` })),
     ...(forms ?? []).filter((row) => row.title.toLocaleLowerCase().includes(q.toLocaleLowerCase())).slice(0, PHONE_SEARCH_CAP)
       .map((row): PhoneSearchHit => ({ id: row.id, kind: "form", title: row.title, href: `${base}/crm/forms/${row.id}` })),
+    ...(communities ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "community", title: row.name, href: `${base}/communities/${row.id}` })),
+    ...(articles ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "article", title: row.title, href: `${base}/blog/${row.id}` })),
+    // A post has no title: its first line stands for it.
+    ...(posts ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "post", title: row.content.split("\n")[0].slice(0, 80), href: `${base}/social/compose?draft=${row.id}` })),
     ...(documents?.docs ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "doc", title: row.title, href: `${base}/docs/${row.id}` })),
     ...(stored ?? []).map((file): PhoneSearchHit => ({ id: file.id, kind: "file", title: file.name, href: `${base}/files` })),
   ];

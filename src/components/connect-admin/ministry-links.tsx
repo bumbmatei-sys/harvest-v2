@@ -110,7 +110,7 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
     </div>
     <div className="phone-list:hidden">
       <DataTable label={t("linksLabel")} columns={columns} rows={tableRows} empty={!phoneList && empty} pagination={more}
-        toolbar={{ search: searchBox(false), filters: <ChipRow label={t("statusLabel")} labelHidden className="mx-0 px-0" chips={chips} />, actions: create }} />
+        toolbar={{ search: searchBox(false), filters: <ChipRow label={t("statusLabel")} labelHidden className="mx-0 px-0" chips={chips} /> }} />
     </div>
   </div>;
 }

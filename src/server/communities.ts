@@ -87,6 +87,12 @@ export function listCommunities(db: Database, userId: string, workspace: string)
     tx.select(communityColumns).from(communities).where(eq(communities.tenantId, tenantId)).orderBy(communities.createdAt));
 }
 
+/** The ministry's communities whose name matches, for the global search. Same right as the list. */
+export async function searchCommunitiesByName(db: Database, userId: string, workspace: string, q: string, limit: number) {
+  const wanted = q.toLocaleLowerCase();
+  return (await listCommunities(db, userId, workspace)).filter((row) => row.name.toLocaleLowerCase().includes(wanted)).slice(0, limit);
+}
+
 /**
  * Active members per community of a ministry, for the owner's "Who can open this" screen: the counts of the given communities only, read in the manage path (owners and admins).
  * A count of 1 to 4 is withheld (null, the small-group rule) so it cannot point at one person; zero and 5 or more are shown. Never who they are.

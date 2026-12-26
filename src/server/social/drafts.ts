@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { removedAccounts } from "./removed-accounts";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, ne, sql } from "drizzle-orm";
+import { likePattern } from "../crm-filters";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
 import { files, socialDrafts, socialPosts } from "../../db/schema";
@@ -107,6 +108,12 @@ export async function readDraftFiles(db: Database, storage: () => Pick<StorageAd
   const signer = storage(), pictures = ["image/jpeg", "image/png", "image/webp"];
   return { files: await Promise.all(rows.map(async ({ key, metadata, ...file }) => ({ ...file, ...metadata,
     url: await signer.presignDownload(key, file.name, { expiresIn: 300, ...(pictures.includes(file.mime) ? { inlineImage: file.mime as ImageMime } : {}) }) }))) };
+}
+/** Posts whose words match, for the global search: the same right as opening one. Cancelled drafts are left out. */
+export function searchSocialDraftsByText(db: Database, user: string, workspace: string, q: string, limit: number, deps = defaultSocialDeps()) {
+  return withPublish(db, user, workspace, deps, async (tx, tenant) => tx.select({ id: socialDrafts.id, content: sql<string>`${socialDrafts.document}->>'content'` }).from(socialDrafts)
+    .where(and(eq(socialDrafts.tenantId, tenant), ne(socialDrafts.status, "cancelled"), ilike(sql`${socialDrafts.document}->>'content'`, likePattern(q))))
+    .orderBy(desc(socialDrafts.updatedAt)).limit(limit));
 }
 export function saveDraft(db: Database, user: string, workspace: string, raw: unknown, deps = defaultSocialDeps()) {
   return withPublish(db, user, workspace, deps, async (tx, tenant) => {

@@ -63,7 +63,8 @@ export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { ten
   const more = cursor ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>
     {loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined;
   const phoneList = usePhoneList();
-  const empty = rows.length === 0 && chip === "all" ? <EmptyState icon={ClipboardList} title={t("emptyResponses")} size="compact" /> : <EmptyState icon={Search} title={t("noResponseMatches")} size="compact" />;
+  const empty = rows.length === 0 && chip === "all" // Answers arrive through a QR code or link, so the empty screen leads there.
+    ? <EmptyState icon={ClipboardList} title={t("emptyResponses")} size="compact" action={<Button asChild className="min-h-11" data-button=""><Link href={`/workspaces/${tenantId}/connect/links`}>{t("linksTitle")}</Link></Button>} /> : <EmptyState icon={Search} title={t("noResponseMatches")} size="compact" />;
   const avatar = (size: string) => <Avatar className={size}><AvatarFallback><UserRound aria-hidden="true" className="size-1/2" /></AvatarFallback></Avatar>;
 
   const columns: DataTableColumn[] = [

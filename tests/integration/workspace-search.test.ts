@@ -9,6 +9,10 @@ import { createCrmForm } from "../../src/server/crm-forms";
 import { saveEvent, searchEvents, transitionEvent } from "../../src/server/events";
 import { createCommunity } from "../../src/server/communities";
 import { searchWorkspaceRecords } from "../../src/server/phone-search";
+import { createBlogPost, saveBlogPost } from "../../src/server/blog";
+import { saveDraft } from "../../src/server/social/drafts";
+import { depsFor } from "./social-layer-fixture";
+import { FakeProvider } from "../../src/server/social/fake-provider";
 
 // Global search: projects, events, deals and forms join people and docs, each only for someone who may open it.
 vi.mock("server-only", () => ({}));
@@ -108,4 +112,20 @@ it("opens an event only in a community that admits the person, not in one whose 
   const hrefs = (await searchWorkspaceRecords(f.db, "ws-viewer", tenant, "Retreat for")).filter((hit) => hit.kind === "event").map((hit) => hit.href).sort();
   expect(hrefs).toEqual([`/communities/beta/events/${both}`, `/communities/beta/events/${other}`].sort());
   expect(hrefs.join()).not.toContain(only);
+});
+
+it("finds a community, an article and a post by name, each only for someone who may open it", async () => {
+  await createCommunity(f.db, "ws-owner", tenant, { name: "Harvest circle", slug: "harvest-circle" });
+  const article = await createBlogPost(f.db, "ws-owner", tenant);
+  await saveBlogPost(f.db, "ws-owner", tenant, article.id, { version: article.version, title: "Harvest report", slug: "harvest-report" });
+  const social = depsFor(new FakeProvider({ validSecret: "synthetic", accounts: [] }));
+  const draft = await saveDraft(f.db, "ws-owner", tenant, { type: "post", content: "Harvest supper on Friday\nBring a friend", connectionIds: [] }, social);
+  const hits = async (user: string, where = tenant) => (await searchWorkspaceRecords(f.db, user, where, "Harvest", social)).filter((hit) => ["community", "article", "post"].includes(hit.kind));
+  const own = await hits("ws-owner");
+  expect(own.map((hit) => hit.kind)).toEqual(expect.arrayContaining(["community", "article", "post"]));
+  expect(own.find((hit) => hit.kind === "post")).toMatchObject({ title: "Harvest supper on Friday", href: `/workspaces/${tenant}/social/compose?draft=${draft.draft.id}` });
+  expect(own.find((hit) => hit.kind === "article")?.href).toBe(`/workspaces/${tenant}/blog/${article.id}`);
+  // A viewer reads communities but writes neither articles nor posts; another ministry finds nothing.
+  expect((await hits("ws-viewer")).map((hit) => hit.kind).filter((kind) => kind !== "community")).toEqual([]);
+  expect(await hits("ws-outsider", other)).toEqual([]);
 });

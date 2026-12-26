@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, blogAlbumPhotos, blogPosts, blogSettings, campaigns, users, workspaces, linkedDrafts } from "../db/schema";
@@ -14,6 +14,7 @@ import { givePageEnabled } from "./give-page-mode";
 import { linkInBioEnabled } from "./link-in-bio-mode";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { likePattern } from "./crm-filters";
 
 export function requireBlogEnabled() { if (!blogEnabled()) throw new AccessError(404, message("Errors.thisViewIsNotAvailable")); }
 const uuid = z.uuid();
@@ -81,6 +82,12 @@ const ownerPost = (r: typeof blogPosts.$inferSelect): BlogOwnerPost => ({ id: r.
   publishAt: iso(r.publishAt), publishedAt: iso(r.publishedAt), updatedAt: iso(r.updatedAt)! });
 
 /** The ministry's blog settings and every article (newest change first), created empty the first time an owner or admin opens it. */
+export async function searchBlogPostsByTitle(db: Database, user: string, workspace: string, q: string, limit: number) {
+  if (!blogEnabled()) return [];
+  return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId) => tx.select({ id: blogPosts.id, title: blogPosts.title }).from(blogPosts)
+    .where(and(eq(blogPosts.tenantId, tenantId), ilike(blogPosts.title, likePattern(q)))).orderBy(desc(blogPosts.updatedAt)).limit(limit));
+}
+
 export async function getBlog(db: Database, user: string, workspace: string): Promise<{ settings: BlogOwnerSettings; posts: BlogListRow[] }> {
   requireBlogEnabled();
   return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId) => {

@@ -26,15 +26,18 @@ export default async function ConnectLinksListPage({ params, searchParams }: { p
   const data = await listMinistryConnectLinks(getDb(), session.user.id, tenantId, chip === "all" ? {} : { status: chip })
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!data) return <AccessState />;
-  const create = data.permissions.manage
-    ? <CreateLinkDialog endpoint={{ tenantId }} campaigns={data.campaigns} formVersions={data.formVersions} canNewForm={data.permissions.publish} phoneTrigger /> : undefined;
+  const newLink = (phoneTrigger: boolean) => data.permissions.manage
+    ? <CreateLinkDialog endpoint={{ tenantId }} campaigns={data.campaigns} formVersions={data.formVersions} canNewForm={data.permissions.publish} phoneTrigger={phoneTrigger} /> : undefined;
+  // With no link yet, the empty screen's own button is the one way to make the first; after that it sits in the header (the round plus on a phone).
+  const none = data.total === 0 && chip === "all", create = newLink(true);
   return <PhoneListHead className="min-w-0 space-y-6">
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3">
       <div {...phoneListFlat} className="min-w-0">
         <h1 className="text-page-title font-semibold tracking-tight">{t("linksTitle")}</h1></div>
-      {create && <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2"><PhoneMoreSheet title={t("linksTitle")} />{create}</div>}
+      {/* With no link yet, the empty screen's own button is the one way to make the first. */}
+      {create && !none && <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2"><PhoneMoreSheet title={t("linksTitle")} />{create}</div>}
     </div>
-    <MinistryLinks key={chip} tenantId={tenantId} origin={appOrigin()} chip={chip} total={data.total} nextCursor={data.nextCursor} canOpen={data.permissions.manage}
+    <MinistryLinks key={chip} tenantId={tenantId} origin={appOrigin()} chip={chip} total={data.total} nextCursor={data.nextCursor} canOpen={data.permissions.manage} create={none ? newLink(false) : undefined}
       initial={data.items.map((item) => ({ id: item.id, campaignId: item.campaignId, campaignName: item.campaignName, label: item.label, publicTitle: item.publicTitle,
         status: item.status, shortCode: item.shortCode, expiresAt: item.expiresAt?.toISOString() ?? null, createdAt: item.createdAt.toISOString(),
         formName: item.formName, formVersion: item.formVersion }))} />

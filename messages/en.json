@@ -323,7 +323,10 @@
       "project": "Project",
       "event": "Event",
       "deal": "Deal",
-      "form": "Form"
+      "form": "Form",
+      "community": "Community",
+      "article": "Article",
+      "post": "Post"
     },
     "phoneMenu": "Main menu",
     "phoneSections": "Sections",
@@ -10634,6 +10637,7 @@
       "skipped": "{count} skipped.",
       "autoSkip": "Unsubscribed and bounced people are skipped automatically.",
       "countFailed": "Could not count recipients.",
+      "tooMany": "More than 5,000 people: choose a smaller list or group.",
       "counting": "Counting",
       "when": "When",
       "now": "Now",
@@ -10765,6 +10769,7 @@
       "noAudience": "No list chosen",
       "counting": "Counting",
       "countFailed": "Could not count recipients.",
+      "tooMany": "More than 5,000 people: choose a smaller list or group.",
       "count": "{eligible} of {selected} people will receive it.",
       "checklist": "Before you schedule",
       "blocking": "{count, plural, one {# problem blocks scheduling.} other {# problems block scheduling.}}",
@@ -10851,6 +10856,7 @@
       "errors": {
         "IDENTITY_REQUIRED": "Choose a from and reply-to address.",
         "IDENTITY_UNVERIFIED": "A chosen address is not verified. Check Sender.",
+        "SELECTION_LIMIT": "More than 5,000 people: choose a smaller list or group.",
         "SELECTION_REQUIRED": "Choose at least one list.",
         "SELECTION_CHANGED": "A list or saved group changed. Choose the audience again.",
         "SCHEDULE_IN_PAST": "Pick a time in the future.",
