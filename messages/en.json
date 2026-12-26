@@ -21118,7 +21118,7 @@
       "video": "Video"
     },
     "kindLine": {
-      "in_person": "{minutes} minutes, in person",
+      "in_person": "{minutes} minutes, at the church",
       "phone": "{minutes} minutes",
       "video": "{minutes} minutes, by video"
     },
@@ -21182,10 +21182,11 @@
       "backTitle": "Bookings",
       "inPerson": "In person",
       "phone": "Phone",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "pickRule": "Choose"
     },
     "times": {
-      "offered": "Show me on the public page",
+      "offered": "Take bookings",
       "notFree": "Not free",
       "days": {
         "0": "Monday",
@@ -21214,11 +21215,18 @@
       "hideBusy": "Hide times when I am busy",
       "zone": "Time zone",
       "saved": "Saved.",
-      "badHours": "End after the start."
+      "badHours": "End after the start.",
+      "busyLine": "Events in Harvest",
+      "zoneTime": "{city} time",
+      "chooseZone": "Time zone"
     },
     "picker": {
       "zone": "{city} time",
       "none": "No free times on this day."
-    }
+    },
+    "emptyHint": "Share your link so people can pick a time.",
+    "filter": "Which bookings",
+    "back": "Back",
+    "atPlace": "at the church"
   }
 }
