@@ -79,8 +79,7 @@ test("a gift corrected after a lost answer is refused, not recorded a second tim
   await form.locator("#qg-amount").fill("73");
   await form.getByRole("button", { name: "Record gift" }).click();
   await expect(form).toContainText("An earlier try was saved with other details. Check the list");
-  const list = await get<{ rows?: unknown[]; gifts?: unknown[]; items?: unknown[] }>("/giving/gifts");
-  expect(list.rows ?? list.gifts ?? list.items).toHaveLength(1);
+  expect((await get<{ count: number }>("/giving/gifts")).count).toBe(1);
 });
 
 test("an expense whose answer was lost is on the list when the sheet closes, and pressing again is safe", async ({ page }) => {
