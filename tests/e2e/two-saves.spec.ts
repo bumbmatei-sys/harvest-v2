@@ -32,6 +32,8 @@ test("my profile on two devices: an older screen keeps the other's words, and as
   await city.blur();
   await expect(clash).toContainText("Changed on another device.");
   await expect(city).toHaveValue("Brasov");
+  await expect(clash.locator("[data-save-clash-theirs]")).toHaveText("City (optional): Sibiu");
+  await expect(old.getByText("Changes not saved", { exact: false })).toHaveCount(0);
   expect((await profile()).cityRegion).toBe("Sibiu");
   await settleForAxe(old);
   expect((await new AxeBuilder({ page: old }).include("[data-save-clash]").analyze()).violations).toEqual([]);
@@ -60,8 +62,59 @@ test("a project report: a file added while somebody else saved never brings thei
   }).toPass({ timeout: 90_000 });
   await expect(clash).toContainText("Someone else saved this first.", { timeout: 60_000 });
   await expect(words).toHaveValue("My words");
+  await expect(clash.locator("[data-save-clash-theirs]")).toContainText("Their words");
   await expect(report.getByRole("button", { name: "Send to review" })).toBeDisabled();
   await clash.getByRole("button", { name: "Use theirs" }).click();
   await expect(words).toHaveValue("Their words");
   await expect(report.getByRole("button", { name: "Send to review" })).toBeEnabled();
+});
+
+test("my profile: the last words typed are stored when the page is left while a save is on its way", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page, `two-${randomUUID()}@example.invalid`);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Synthetic Ana", cityRegion: null, locale: null } })).ok()).toBe(true);
+  await page.goto("/account/profile");
+  const city = page.locator("#account-city");
+  await expect(city).toBeEnabled();
+  let release = () => {}, puts = 0;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/account/profile", async (route) => { if (route.request().method() === "PUT" && ++puts === 1) await held; await route.continue(); });
+  await city.fill("Cluj");
+  await expect.poll(() => puts).toBe(1);
+  await city.fill("Cluj-Napoca, all of it");
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  const stored = async () => ((await (await page.request.get("/api/account/profile")).json()) as { cityRegion: string | null }).cityRegion;
+  await expect.poll(stored).toBe("Cluj-Napoca, all of it");
+  release();
+  // The older save answers late: it is refused, nothing is written over and no question appears.
+  await expect.poll(() => puts).toBe(2);
+  await expect(city).toHaveValue("Cluj-Napoca, all of it");
+  await expect(page.locator("[data-save-clash]")).toHaveCount(0);
+  expect(await stored()).toBe("Cluj-Napoca, all of it");
+});
+
+test("a team form: keeping mine keeps the other leader's words in the fields I did not touch", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const headers = { origin };
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Synthetic Team Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/volunteers`;
+  const made = await (await page.request.post(api, { headers, data: { action: "role", name: "Synthetic team" } })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/volunteers?tab=teams`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.locator('[data-team-row="Synthetic team"]').click();
+  await page.locator("[data-team-sheet]").getByRole("button", { name: "Actions for Synthetic team" }).click();
+  await page.getByRole("menuitem", { name: /Edit/ }).click();
+  const form = page.locator("[data-role-dialog]"), name = form.locator("#role-name"), clash = form.locator("[data-save-clash]");
+  await expect(name).toHaveValue("Synthetic team");
+  expect((await page.request.post(api, { headers, data: { action: "role", id: made.id, name: "Their team", description: "Their long words" } })).ok()).toBe(true);
+  await name.fill("My team");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(clash).toContainText("Name: Their team");
+  await expect(clash).not.toContainText("Their long words");
+  const [mine, other] = await Promise.all([clash.getByRole("button", { name: "Keep mine" }).boundingBox(), clash.getByRole("button", { name: "Use theirs" }).boundingBox()]);
+  expect(mine!.width).toBeCloseTo(other!.width, 0);
+  expect(mine!.y).toBe(other!.y);
+  await clash.getByRole("button", { name: "Keep mine" }).click();
+  await expect.poll(async () => ((await (await page.request.get(`${api}?from=2026-01-01&to=2026-12-31`)).json()) as { roles: { name: string; description: string }[] }).roles.map((role) => [role.name, role.description])).toEqual([["My team", "Their long words"]]);
 });

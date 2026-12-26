@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { SaveClash } from "@/components/save-clash";
 import { theirSave } from "@/lib/their-save";
-import { threeWay } from "@/lib/three-way";
+import { settle, threeWay } from "@/lib/three-way";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { useRouter } from "next/navigation";
@@ -29,23 +29,30 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   // The profile saves by itself (founder decision: no Save buttons in Settings); onboarding keeps its Save and continue.
   // What the server last confirmed, and what the fields hold now: a save names the first, so another device's newer values are not written over.
   const base = useRef<Initial>(initial), typed = useRef({ name: initial.name, locale: initial.locale ?? "auto", city: initial.cityRegion ?? "" });
-  const [theirs, setTheirs] = useState<Initial | null>(null);
+  const [theirs, setTheirs] = useState<Initial | null>(null), [both, setBoth] = useState<(keyof Initial)[]>([]);
   const sent = (): Initial => ({ name: typed.current.name.trim() || base.current.name, locale: typed.current.locale === "auto" ? null : typed.current.locale, cityRegion: typed.current.city.trim() || null });
   function show(next: Initial) {
     typed.current = { name: next.name, locale: next.locale ?? "auto", city: next.cityRegion ?? "" };
     setName(next.name); setLocale(next.locale ?? "auto"); setCity(next.cityRegion ?? "");
   }
-  const auto = useSettingsAutosave<true>(async () => {
-    const body = sent();
+  // The save on its way, and the order of answers: one that comes after a newer save's success says nothing any more.
+  const flight = useRef<Initial | null>(null), made = useRef(0), answered = useRef(0);
+  const auto = useSettingsAutosave<true>(async (_, leaving) => {
+    const body = sent(), order = ++made.current, pending = leaving ? flight.current : null;
+    flight.current = body;
     try {
-      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current }), keepalive: true });
+      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending ? { pending } : {}) }), keepalive: true });
+      if (order < answered.current) return true;
       if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
       if (!response.ok) {
         const answer = await response.json().catch(() => ({})) as { details?: Record<string, unknown> };
         const stored = theirSave<Initial>({ status: response.status, details: answer.details });
-        setTheirs(stored && { name: stored.name, locale: stored.locale, cityRegion: stored.cityRegion });
+        const values = stored && { name: stored.name, locale: stored.locale, cityRegion: stored.cityRegion };
+        setTheirs(values);
+        setBoth(values ? threeWay<Initial>(base.current, sent(), values).clashes : []);
         return false;
       }
+      answered.current = order;
       const saved = await response.json() as Initial, now = sent();
       base.current = { name: saved.name, locale: saved.locale, cityRegion: saved.cityRegion };
       setTheirs(null);
@@ -63,8 +70,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   }
   function choose(keep: "mine" | "theirs") {
     if (!theirs) return;
-    const { value, clashes } = threeWay<Initial>(base.current, sent(), theirs);
-    if (keep === "theirs") Object.assign(value, Object.fromEntries(clashes.map((key) => [key, theirs[key]])));
+    const value = settle<Initial>(base.current, sent(), theirs, keep);
     base.current = theirs;
     setTheirs(null);
     show(value);
@@ -89,7 +95,10 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
     event.preventDefault();
     if (mode === "onboarding") void send("/api/account/onboarding", "POST", { action: "save", ...values() }, welcome);
   }
+  const labels = { name: t("name"), locale: t("language"), cityRegion: t("city") };
+  const theirText = (key: keyof Initial) => key === "locale" ? (theirs!.locale ? languages(`languages.${theirs!.locale as PreferredLanguage}`) : t("automatic")) : theirs![key] ?? "";
   return <form onSubmit={submit} className="space-y-5">
+    {theirs && <SaveClash device theirs={both.map((key) => ({ label: labels[key], value: theirText(key) }))} onMine={() => choose("mine")} onTheirs={() => choose("theirs")} />}
     <Field><FieldLabel htmlFor="account-name">{t("name")}</FieldLabel>
       <Input id="account-name" className="min-h-11" value={name} onChange={(e) => { setName(e.target.value); change({ name: e.target.value }); }} onBlur={auto.flush} maxLength={100} autoComplete="name" required disabled={!hydrated || busy} /></Field>
     <Field><FieldLabel htmlFor="account-locale">{t("language")}</FieldLabel>
@@ -109,8 +118,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
       </RadioGroup>
     </FormSection>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-    {theirs && <SaveClash device onMine={() => choose("mine")} onTheirs={() => choose("theirs")} />}
-    {mode === "profile" ? <SavedStatus state={auto.state} className="st-saved flex items-center gap-1.5 whitespace-nowrap" /> : <div className="flex flex-wrap gap-3">
+    {mode === "profile" ? !theirs && <SavedStatus state={auto.state} className="st-saved flex items-center gap-1.5 whitespace-nowrap" /> : <div className="flex flex-wrap gap-3">
       <Button className="min-h-11" disabled={!hydrated || busy || !name.trim()}>{t(busy ? "saving" : "saveContinue")}</Button>
       <Button type="button" variant="outline" className="min-h-11" disabled={!hydrated || busy} onClick={() => void send("/api/account/onboarding", "POST", { action: "skip" }, welcome)}>{t("skip")}</Button>
     </div>}

@@ -65,7 +65,7 @@ export function CommunityApplications({ endpoint, initial }: { endpoint: string;
               <dt className="text-sm font-medium">{label(id)}</dt><dd className="text-sm whitespace-pre-line break-words">{Array.isArray(value) ? value.join(", ") : value}</dd></div>)}</dl>
             {current.answers && Object.keys(current.answers).length === 0 && <p className="text-sm text-muted-foreground">{t("noAnswers")}</p>}
             {current.infoRequest && <p className="text-sm"><span className="font-medium">{t("askedFor")} </span>{current.infoRequest}</p>}
-            {clash && <SaveClash disabled={busy} onMine={() => { setWasNote(clash.note); void decide(clash.body, clash.note); }} onTheirs={() => { setNote(clash.note ?? ""); setWasNote(clash.note); setClash(null); void refresh(); }} />}
+            {clash && <SaveClash theirs={[{ label: t("note"), value: clash.note ?? "" }]} disabled={busy} onMine={() => { setWasNote(clash.note); void decide(clash.body, clash.note); }} onTheirs={() => { setNote(clash.note ?? ""); setWasNote(clash.note); setClash(null); void refresh(); }} />}
             <div className="space-y-2"><Label htmlFor="application-note">{t("note")}</Label>
               <Textarea id="application-note" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
               {note.trim() !== (wasNote ?? "") && !["pending", "info_requested"].includes(current.status) &&

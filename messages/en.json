@@ -21075,6 +21075,7 @@
     "line": "Someone else saved this first.",
     "device": "Changed on another device.",
     "mine": "Keep mine",
-    "theirs": "Use theirs"
+    "theirs": "Use theirs",
+    "empty": "empty"
   }
 }

@@ -36,7 +36,7 @@ export function ReceiptFooterForm({ tenantId, footer: initial }: { tenantId: str
   }
   return <form onSubmit={(event) => void save(event)} className="space-y-4" data-receipt-footer-form="">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {theirs !== null && <SaveClash disabled={busy} onMine={() => { setWas(theirs); void save(undefined, theirs); }} onTheirs={() => { setFooter(theirs); setWas(theirs); setTheirs(null); }} />}
+    {theirs !== null && <SaveClash theirs={[{ label: t("settings.footer"), value: theirs }]} disabled={busy} onMine={() => { setWas(theirs); void save(undefined, theirs); }} onTheirs={() => { setFooter(theirs); setWas(theirs); setTheirs(null); }} />}
     <Field>
       <FieldLabel htmlFor="receipt-footer">{t("settings.footer")}</FieldLabel>
       <Textarea id="receipt-footer" value={footer} maxLength={MAX} rows={5} onChange={(event) => setFooter(event.target.value)} placeholder={t("settings.footerPlaceholder")} />

@@ -20,7 +20,9 @@ export function LanguageRegionScreen() {
   if (state.status === "loading") return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-11 w-full" /><Skeleton className="h-11 w-full" /></div>;
   if (state.status === "error") return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert>;
   const { profile } = state;
+  const theirText = (key: string) => key === "locale" ? (clash!.values.locale ? languages(`languages.${clash!.values.locale as (typeof preferredLanguages)[number]}`) : t("automatic")) : clash!.values.timeZone ?? t("deviceTimeZone");
   return <div className="max-w-xl" data-settings-screen="account/language">
+    {clash && <SaveClash device theirs={clash.both.map((key) => ({ label: key === "locale" ? t("appLanguage") : t("timeZone"), value: theirText(key) }))} onMine={() => clash.choose("mine")} onTheirs={() => clash.choose("theirs")} />}
     <FieldCard title={t("language")}>
       <CardField label={t("appLanguage")}>{(id) => <NativeSelect id={id} value={profile.locale ?? "auto"} onChange={(event) => change({ locale: event.target.value === "auto" ? null : event.target.value }, true)}>
         <NativeSelectOption value="auto">{t("automatic")}</NativeSelectOption>
@@ -34,7 +36,6 @@ export function LanguageRegionScreen() {
       </NativeSelect>}</CardField>
     </FieldCard>
     <SettingsList groups={[{ id: "formats", rows: [...soon(CalendarDays, ["dateFormat"]), ...soon(Clock, ["timeFormat"]), ...soon(CalendarDays, ["weekStart"])] }]} />
-    {clash && <SaveClash device onMine={() => clash("mine")} onTheirs={() => clash("theirs")} />}
-    <SavedStatus state={saving} />
+    {!clash && <SavedStatus state={saving} />}
   </div>;
 }

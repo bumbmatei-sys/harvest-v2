@@ -104,7 +104,9 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
     const before = view.open?.summary ?? "", now = result.data.open?.summary ?? "";
     if (now !== before) { if (summary === before) setSummary(now); else if (summary !== now) setTheirs(now); }
     setView(result.data);
-    if (chosen.length >= reportFileLimit) notify.error(t("filesFull", { count: reportFileLimit })); else setPicked([...chosen, id]);
+    // Not ticked or unticked here: what is stored now, so a file somebody else picked meanwhile stays picked.
+    const ticked = picked ?? result.data.open?.evidence.map((file) => file.id) ?? [];
+    if (ticked.length >= reportFileLimit) notify.error(t("filesFull", { count: reportFileLimit })); else setPicked([...ticked, id]);
   }
 
   async function act(action: "start" | "revise" | "save" | "submit" | "reopen" | "finish") {
@@ -130,7 +132,7 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
       <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold">{t("version", { version: open.version })}</h2><div className="flex items-center gap-1"><Badge variant="outline">{t(`statuses.${open.status}`)}</Badge>
         {more(open.status === "draft" ? t("save") : t("sendBack"), () => { if (theirs === null) void act(open.status === "draft" ? "save" : "reopen"); })}</div></div>
       <Figures report={open} />
-      {open.status === "draft" && theirs !== null && <SaveClash disabled={busy} onMine={() => setTheirs(null)} onTheirs={() => { setSummary(theirs); setTheirs(null); }} />}
+      {open.status === "draft" && theirs !== null && <SaveClash theirs={[{ label: t("summary"), value: theirs }]} disabled={busy} onMine={() => setTheirs(null)} onTheirs={() => { setSummary(theirs); setTheirs(null); }} />}
       {open.status === "draft"
         ? <Field><FieldLabel htmlFor="report-summary">{t("summary")}</FieldLabel><Textarea id="report-summary" rows={6} maxLength={5000} readOnly={busy && pending !== "save"} value={summary} onChange={(event) => setSummary(event.target.value)} /></Field>
         : <p className="text-sm whitespace-pre-wrap break-words">{open.summary}</p>}

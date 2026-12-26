@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SaveClash } from "@/components/save-clash";
+import { settle, threeWay } from "@/lib/three-way";
 import { theirSave } from "@/lib/their-save";
 import { useTranslations } from "next-intl";
 import { ExternalLink } from "lucide-react";
@@ -42,8 +43,8 @@ export function EventReplay({ slug, eventId, title, initial, canEdit }: { slug: 
     const result = await request<{ replay: Replay | null }>(endpoint, { method: "PUT", body: { replay: next, was: from } });
     setBusy(false);
     if (!result.ok) {
-      const stored = theirSave<{ replay: Replay | null }>(result);
-      if (stored) { setTheirs({ replay: stored.replay, next }); setOpen(true); return false; }
+      const answer = theirSave<{ replay: Replay | null } | Replay>(result);
+      if (answer) { setTheirs({ replay: "replay" in answer ? answer.replay : answer, next }); setOpen(true); return false; }
       setError({ form: result.error }); notify.error(result.error, { id: "community-replay" }); return false;
     }
     setReplay(result.data.replay); notify.success(t(next ? "replaySaved" : "replayRemoved"), { id: "community-replay" }); router.refresh();
@@ -68,8 +69,10 @@ export function EventReplay({ slug, eventId, title, initial, canEdit }: { slug: 
         <DialogContent className={phoneFormDialog} data-phone-form="">
           <form onSubmit={(event) => void submit(event)} className="space-y-5" noValidate>
             <DialogHeader><DialogTitle>{t(replay ? "editReplay" : "addReplay")}</DialogTitle></DialogHeader>
-            {theirs && <SaveClash disabled={busy} onMine={() => { setWas(theirs.replay); void save(theirs.next, theirs.replay).then((saved) => { if (saved) setOpen(false); }); }}
-              onTheirs={() => { setReplay(theirs.replay); setUrl(theirs.replay?.url ?? ""); setRecap(theirs.replay?.recap ?? ""); setWas(theirs.replay); setTheirs(null); router.refresh(); }} />}
+            {theirs && <SaveClash disabled={busy}
+              theirs={theirs.replay ? (was && theirs.next ? threeWay<Replay>(was, theirs.next, theirs.replay).clashes : ["url", "recap"] as const).map((key) => ({ label: t(key === "url" ? "replayLink" : "recapField"), value: theirs.replay![key] })) : [{ label: t("replayLink"), value: "" }]}
+              onMine={() => { const next = theirs.next && theirs.replay && was ? settle<Replay>(was, theirs.next, theirs.replay, "mine") : theirs.next; setUrl(next?.url ?? ""); setRecap(next?.recap ?? ""); setWas(theirs.replay); void save(next, theirs.replay).then((saved) => { if (saved) setOpen(false); }); }}
+              onTheirs={() => { const next = theirs.next && theirs.replay && was ? settle<Replay>(was, theirs.next, theirs.replay, "theirs") : theirs.replay; setReplay(theirs.replay); setUrl(next?.url ?? ""); setRecap(next?.recap ?? ""); setWas(theirs.replay); setTheirs(null); router.refresh(); }} />}
             {error.form && <p role="alert" className="text-sm text-destructive">{error.form}</p>}
             <Field data-invalid={error.url ? true : undefined}><FieldLabel htmlFor="replay-url">{t("replayLink")}</FieldLabel>
               <Input id="replay-url" type="url" inputMode="url" value={url} maxLength={2048} aria-invalid={error.url ? true : undefined} onChange={(event) => { setUrl(event.target.value); setError((current) => ({ ...current, url: undefined })); }} />

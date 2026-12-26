@@ -10,6 +10,7 @@ import { departmentKeys } from "../lib/campaign-wizard";
 import { audit, changedFields } from "./audit";
 import { pgCode } from "./contacts";
 import { mergeSave } from "./changed-meanwhile";
+import { shiftShape } from "../lib/volunteer-roster-ui";
 import { AccessError, can, type Permission } from "./permissions";
 import { teamTimes } from "./services";
 import { withTenant } from "./tenancy";
@@ -275,9 +276,9 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       const key = and(eq(volunteerSlots.tenantId, scope), eq(volunteerSlots.id, slotId), sql`${volunteerSlots.serviceId} is not null`);
       const [before] = await tx.select({ id: volunteerSlots.id, needed: volunteerSlots.needed }).from(volunteerSlots).where(key);
       if (!before) throw notFound();
-      mergeSave(input.was, { needed }, { needed: before.needed });
-      if (needed < ((await apply(tx, scope, "counts")).counts?.[slotId] ?? 0)) throw conflict("full");
-      await tx.update(volunteerSlots).set({ needed }).where(key);
+      const places = mergeSave(input.was, { needed }, { needed: before.needed }).needed;
+      if (places < ((await apply(tx, scope, "counts")).counts?.[slotId] ?? 0)) throw conflict("full");
+      await tx.update(volunteerSlots).set({ needed: places }).where(key);
       await record(slotId, ["needed"]);
       return { id: slotId };
     }
@@ -309,18 +310,15 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       if (!before || before.roleId !== roleId) throw notFound();
       if (before.cancelledAt) throw conflict("conflict");
       if (input.was && !before.serviceId) {
-        const minute = (at: string | Date) => new Date(at).toISOString().slice(0, 16);
-        const shape = (row: { roleId: string; title: string; startsAt: string | Date; endsAt: string | Date; needed: number; open: boolean }) =>
-          ({ roleId: row.roleId, title: row.title, startsAt: minute(row.startsAt), endsAt: minute(row.endsAt), needed: row.needed, open: row.open });
-        const { startsAt: from, endsAt: to, ...rest } = input.was;
-        const merged = mergeSave<ReturnType<typeof shape>>({ ...rest, ...(from ? { startsAt: minute(from) } : {}), ...(to ? { endsAt: minute(to) } : {}) }, shape(data), shape(before));
-        Object.assign(data, merged, { startsAt: new Date(`${merged.startsAt}Z`), endsAt: new Date(`${merged.endsAt}Z`) });
+        const merged = mergeSave(shiftShape(input.was), shiftShape(data), shiftShape(before)) as Required<ReturnType<typeof shiftShape>>;
+        const [from, to] = merged.when.split("/");
+        Object.assign(data, { roleId: merged.roleId, title: merged.title, needed: merged.needed, open: merged.open, startsAt: new Date(`${from}Z`), endsAt: new Date(`${to}Z`) });
         data.serviceDate = dayIn(await zoneOf(tx, scope), data.startsAt);
       }
       // A service's shift keeps the service's name, day and time, whatever an older Volunteers page still shows: only the places change here.
       if (before.serviceId) Object.assign(data, { eventId: before.eventId, title: before.title, open: before.open, startsAt: before.startsAt, endsAt: before.endsAt, serviceDate: before.serviceDate });
       const filled = (await apply(tx, scope, "counts")).counts?.[id] ?? 0;
-      if (needed < filled) throw conflict("full");
+      if (data.needed < filled) throw conflict("full");
       const [saved] = await tx.update(volunteerSlots).set(data)
         .where(and(eq(volunteerSlots.tenantId, scope), eq(volunteerSlots.id, id))).returning();
       if (filled && (before.title !== data.title || before.startsAt.getTime() !== data.startsAt.getTime() || before.endsAt.getTime() !== data.endsAt.getTime() || before.eventId !== data.eventId)) {

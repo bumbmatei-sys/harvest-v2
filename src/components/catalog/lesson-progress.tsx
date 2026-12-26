@@ -66,7 +66,7 @@ export function LessonNote({ slug, lesson, initial }: { slug: string; lesson: st
     <CardHeader><CardTitle><h3 className="text-base font-semibold">{t("notesTitle")}</h3></CardTitle></CardHeader>
     <CardContent className="space-y-3">
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-      {theirs !== null && <SaveClash device disabled={busy} onMine={() => { setSaved(theirs); void save(theirs); }} onTheirs={() => { setBody(theirs); setSaved(theirs); setTheirs(null); }} />}
+      {theirs !== null && <SaveClash theirs={[{ label: t("noteLabel"), value: theirs }]} device disabled={busy} onMine={() => { setSaved(theirs); void save(theirs); }} onTheirs={() => { setBody(theirs); setSaved(theirs); setTheirs(null); }} />}
       <Field data-invalid={invalid ? true : undefined}>
         <FieldLabel htmlFor={`${id}-note`}>{t("noteLabel")}</FieldLabel>
         <Textarea id={`${id}-note`} rows={5} value={body} maxLength={noteLimit} aria-invalid={invalid ? true : undefined} aria-describedby={`${id}-private`}

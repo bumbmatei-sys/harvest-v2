@@ -100,3 +100,16 @@ it("keeps what another device saved in a field this one did not change, and asks
   await expect(save({ bio: "Written on the computer" })).rejects.toMatchObject({ status: 409, details: { reason: "changed" } });
   expect(await getAccountProfile(f.db, "p-d")).toMatchObject({ name: "New name", bio: "Written on the phone" });
 });
+
+it("takes the save made while leaving, whether or not the one still on its way landed first", async () => {
+  const was = { name: "p-c", locale: null, cityRegion: null, bio: null };
+  const first = { ...was, bio: "Hello wor" }, last = { ...was, bio: "Hello world, all of it" };
+  // The first one landed.
+  await updateAccountProfile(f.db, "p-c", { ...first, was });
+  await updateAccountProfile(f.db, "p-c", { ...last, was, pending: first });
+  expect((await getAccountProfile(f.db, "p-c")).bio).toBe("Hello world, all of it");
+  // It has not landed: the start still holds.
+  await updateAccountProfile(f.db, "p-c", { ...last, bio: null, was: last });
+  await updateAccountProfile(f.db, "p-c", { ...last, was, pending: first });
+  expect((await getAccountProfile(f.db, "p-c")).bio).toBe("Hello world, all of it");
+});

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { theirSave } from "@/lib/their-save";
-import { threeWay } from "@/lib/three-way";
+import { settle, threeWay } from "@/lib/three-way";
 import type { AccountProfile } from "@/server/account-profile";
 
 type Editable = Pick<AccountProfile, "name" | "locale" | "cityRegion" | "country" | "bio" | "timeZone">;
@@ -22,7 +22,9 @@ export function useAccountProfile() {
   const latest = useRef<AccountProfile | null>(null);
   // What the server last confirmed: the start of the next save.
   const base = useRef<Editable | null>(null);
-  const [theirs, setTheirs] = useState<Editable | null>(null);
+  const [theirs, setTheirs] = useState<{ values: Editable; both: (keyof Editable)[] } | null>(null);
+  // The save on its way, and the order of answers: one that comes after a newer save's success says nothing any more.
+  const flight = useRef<Editable | null>(null), made = useRef(0), answered = useRef(0);
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
@@ -44,16 +46,21 @@ export function useAccountProfile() {
     setState({ status: "ready", profile: next });
   }, []);
   // The body is read when it is sent, not when it was typed: an answer in between may have brought another device's values.
-  const auto = useSettingsAutosave<true>(async () => {
+  const auto = useSettingsAutosave<true>(async (_, leaving) => {
     const body = editable(latest.current!);
     if (!body.name) body.name = base.current!.name;
-    const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current }), keepalive: true });
+    const order = ++made.current, pending = leaving ? flight.current : null;
+    flight.current = body;
+    const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending ? { pending } : {}) }), keepalive: true });
     if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
+    if (order < answered.current) return true;
     if (!response.ok) {
       const answer = await response.json().catch(() => ({})) as { details?: Record<string, unknown> };
-      setTheirs(theirSave<Editable>({ status: response.status, details: answer.details }));
+      const values = theirSave<Editable>({ status: response.status, details: answer.details });
+      setTheirs(values && { values, both: threeWay<Editable>(base.current!, editable(latest.current!), values).clashes });
       return false;
     }
+    answered.current = order;
     const saved = editable(await response.json() as AccountProfile), now = editable(latest.current!);
     base.current = saved;
     setTheirs(null);
@@ -72,13 +79,12 @@ export function useAccountProfile() {
   /** Both changed the same field. Theirs stays everywhere this screen changed nothing; the choice is only about the fields both changed. */
   const choose = useCallback((keep: "mine" | "theirs") => {
     if (!theirs || !latest.current || !base.current) return;
-    const { value, clashes } = threeWay<Editable>(base.current, editable(latest.current), theirs);
-    if (keep === "theirs") Object.assign(value, Object.fromEntries(clashes.map((key) => [key, theirs[key]])));
-    base.current = theirs;
+    const value = settle<Editable>(base.current, editable(latest.current), theirs.values, keep);
+    base.current = theirs.values;
     setTheirs(null);
     show(value);
     auto.schedule(true);
     auto.flush();
   }, [auto, show, theirs]);
-  return { state, change, flush: auto.flush, saving: auto.state, clash: theirs ? choose : null, retry: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
+  return { state, change, flush: auto.flush, saving: auto.state, clash: theirs ? { choose, ...theirs } : null, retry: () => { setState({ status: "loading" }); setAttempt((value) => value + 1); } };
 }

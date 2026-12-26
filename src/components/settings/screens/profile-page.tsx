@@ -51,7 +51,9 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
     } catch { setProblem(t("photoFailed")); }
     finally { setBusy(false); }
   }
+  const labels = { name: t("name"), bio: t("bio"), cityRegion: t("city"), country: t("country") } as Record<string, string>;
   return <div className="max-w-xl" data-settings-screen="profile">
+    {clash && <SaveClash device theirs={clash.both.map((key) => ({ label: labels[key] ?? key, value: clash.values[key] ?? "" }))} onMine={() => clash.choose("mine")} onTheirs={() => clash.choose("theirs")} />}
     <div className="st-upload">
       <UserAvatar name={profile.name} image={image} className="size-[82px] text-[26px] ring-1 ring-[var(--st-line)] [&_[data-slot=avatar-fallback]]:bg-[var(--st-tile)]" />
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
@@ -67,8 +69,7 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
       <CardField label={t("city")}>{(id) => <Input id={id} value={profile.cityRegion ?? ""} maxLength={200} autoComplete="address-level2" onChange={(event) => change({ cityRegion: event.target.value })} onBlur={flush} />}</CardField>
       <CardField label={t("country")}>{(id) => <Input id={id} value={profile.country ?? ""} maxLength={100} autoComplete="country-name" onChange={(event) => change({ country: event.target.value })} onBlur={flush} />}</CardField>
     </FieldCard>
-    {clash && <SaveClash device onMine={() => clash("mine")} onTheirs={() => clash("theirs")} />}
-    <SavedStatus state={saving} />
+    {!clash && <SavedStatus state={saving} />}
     <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [
       ...(communities !== null && communities > 0 ? [{ id: "communities", kind: "open" as const, icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] : []),
       ...soon(HandHeart, ["servingProfile"]),

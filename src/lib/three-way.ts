@@ -12,3 +12,10 @@ export function threeWay<T extends object>(was: Partial<T>, mine: T, stored: Par
   }
   return { value, clashes };
 }
+
+/** The answer to the question: what only one side changed is kept from both, and the choice is only about what both changed. */
+export function settle<T extends object>(was: Partial<T>, mine: T, theirs: T, keep: "mine" | "theirs"): T {
+  const { value, clashes } = threeWay(was, mine, theirs);
+  if (keep === "theirs") for (const key of clashes) value[key] = theirs[key];
+  return value;
+}

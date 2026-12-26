@@ -46,7 +46,10 @@ export function communityReplay(db: Database, user: string, slug: string, eventI
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`replay:${slug}:${eventId}`}, 0))`);
     const inner = tx as unknown as Database;
     const stored = (await operate<{ replay: Replay | null }>(inner, user, slug, "read_replay", eventId)).replay;
-    const merged = mergeSave<{ replay: Replay | null }>({ replay: input.was }, { replay: input.replay }, { replay: stored && { url: stored.url, recap: stored.recap } });
-    return operate<{ replay: Replay | null }>(inner, user, slug, "save_replay", eventId, merged.replay);
+    const now = stored && { url: stored.url, recap: stored.recap };
+    // The link and the recap are two fields; adding and removing are the whole replay.
+    const merged = input.was && input.replay && now ? mergeSave<Replay>(input.was, input.replay, now)
+      : mergeSave<{ replay: Replay | null }>({ replay: input.was }, { replay: input.replay }, { replay: now }).replay;
+    return operate<{ replay: Replay | null }>(inner, user, slug, "save_replay", eventId, merged);
   });
 }
