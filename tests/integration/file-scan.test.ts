@@ -85,11 +85,26 @@ it("asks again after one minute, five, thirty, two hours and then daily, and giv
   await runFileScans(worker(), undefined, remove);
   expect(await status(held.key)).toBe("quarantined");
   expect((await scan(held.key)).state).toBe("expired");
-  // A clean answer this late releases nothing.
-  expect(await applyAnswer(appQuery(f.db), signed(held.key, held.checksum, "clean"), remove)).toBe("ignored");
-  expect(await status(held.key)).toBe("quarantined");
+  // Blocked, but the object is kept 30 days and asked about daily: a scanner that was down costs nobody a file.
+  expect(removed).not.toContain(held.key);
+  await due(held.key);
+  await runFileScans(worker(), undefined, remove);
+  expect(Math.abs(Number((await scan(held.key)).wait) - 86_400)).toBeLessThan(5);
   const notices = (await f.db.transaction(async (tx) => { await tx.execute((await import("drizzle-orm")).sql`select set_config('app.user_id','scan-member',true)`); return tx.execute((await import("drizzle-orm")).sql`select state from public.file_scan_notices() where state='expired'`); })).rows;
   expect(notices).toHaveLength(1);
+  expect(await applyAnswer(appQuery(f.db), signed(held.key, held.checksum, "clean"), remove)).toBe("clean");
+  expect(await status(held.key)).toBe("ready");
+});
+
+it("removes a never answered object after 30 days, and releases nothing after that", async () => {
+  const held = await upload("harvest-scan:silent forever");
+  await f.admin.query("update file_scans set created_at = now() - interval '8 days' where object_key=$1", [held.key]);
+  await runFileScans(worker(), undefined, remove);
+  await f.admin.query("update file_scans set decided_at = now() - interval '30 days' where object_key=$1", [held.key]);
+  expect(await applyAnswer(appQuery(f.db), signed(held.key, held.checksum, "clean"), remove)).toBe("ignored");
+  await runFileScans(worker(), undefined, remove);
+  expect(removed).toContain(held.key);
+  expect(await status(held.key)).toBe("quarantined");
 });
 
 it("is safe to answer twice, ignores an answer for another object, and blocks on infected after clean", async () => {
@@ -175,7 +190,10 @@ it.each(tables.map((table) => [table[0], table] as const))("releases, blocks and
   await overdue(late.key);
   await runFileScans(worker(), silent, remove);
   expect(await late.state()).toBe("quarantined");
-  expect(await scan(late.key)).toMatchObject({ state: "expired", deleted: true });
+  expect(await scan(late.key)).toMatchObject({ state: "expired", deleted: false });
+  // Each table's guards also let a late clean answer release it.
+  expect(await applyAnswer(worker(), signed(late.key, late.checksum, "clean"), remove)).toBe("clean");
+  expect(await late.state()).toBe("ready");
 });
 
 it("ends the check of a retired file without changing it, and still removes a blocked object", async () => {

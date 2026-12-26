@@ -76,15 +76,15 @@ BEGIN
   RETURN found;
 END $$;--> statement-breakpoint
 -- Release or block the one object a scan row names. 'ready' only from 'uploaded'; a block reaches a released file too.
-CREATE FUNCTION public.file_scan_move(p_table text, p_id uuid, p_key text, p_checksum text, p_ready boolean) RETURNS void
+CREATE FUNCTION public.file_scan_move(p_table text, p_id uuid, p_key text, p_checksum text, p_ready boolean, p_from text DEFAULT 'uploaded') RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   -- A retired file is served nowhere and some guards refuse any change to it: the check still ends, and an infected object still goes.
   EXECUTE format('UPDATE public.%I AS held SET status = %L WHERE id = $1 AND key = $2 AND checksum = $3 AND status = ANY($4)
     AND (to_jsonb(held) ->> ''retired_at'') IS NULL AND (to_jsonb(held) ->> ''social_retired_at'') IS NULL', p_table, CASE WHEN p_ready THEN 'ready' ELSE 'quarantined' END)
-    USING p_id, p_key, p_checksum, CASE WHEN p_ready THEN ARRAY['uploaded'] ELSE ARRAY['uploaded', 'ready', 'sample'] END;
+    USING p_id, p_key, p_checksum, CASE WHEN p_ready THEN ARRAY[p_from] ELSE ARRAY['uploaded', 'ready', 'sample'] END;
 END $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION public.file_scan_move(text, uuid, text, text, boolean) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.file_scan_move(text, uuid, text, text, boolean, text) FROM PUBLIC;--> statement-breakpoint
 -- The scanner's answer, already verified by the server. Safe to repeat; an answer for another object matches nothing; infected beats everything.
 CREATE FUNCTION public.file_scan_answer(p_key text, p_checksum text, p_verdict text, p_receipt text) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -99,8 +99,9 @@ BEGIN
   ELSIF p_receipt = ANY (scan.receipts) THEN outcome := 'repeat';
   ELSE
     UPDATE public.file_scans SET receipts = (array_append(receipts, p_receipt))[greatest(1, cardinality(receipts) - 8):] WHERE id = scan.id;
-    IF p_verdict = 'clean' AND scan.state = 'waiting' THEN
-      PERFORM public.file_scan_move(scan.table_name, scan.file_id, p_key, p_checksum, true);
+    -- Never answered in time: a clean answer still releases it while its object is kept (30 days), so a scanner that was down costs nobody a file.
+    IF p_verdict = 'clean' AND (scan.state = 'waiting' OR (scan.state = 'expired' AND scan.object_deleted_at IS NULL AND scan.decided_at > now() - interval '30 days')) THEN
+      PERFORM public.file_scan_move(scan.table_name, scan.file_id, p_key, p_checksum, true, CASE WHEN scan.state = 'expired' THEN 'quarantined' ELSE 'uploaded' END);
       UPDATE public.file_scans SET state = 'clean', decided_at = now() WHERE id = scan.id;
       outcome := 'clean';
     ELSIF p_verdict = 'infected' AND scan.state <> 'infected' THEN
@@ -121,7 +122,7 @@ DECLARE previous text := coalesce(current_setting('app.file_scan', true), '');
 BEGIN
   PERFORM set_config('app.file_scan', 'on', true);
   RETURN QUERY WITH due AS (
-      SELECT s.id FROM public.file_scans s WHERE s.state = 'waiting' AND s.next_try <= now() ORDER BY s.next_try LIMIT least(greatest(p_limit, 0), 100) FOR UPDATE SKIP LOCKED
+      SELECT s.id FROM public.file_scans s WHERE (s.state = 'waiting' OR (s.state = 'expired' AND s.object_deleted_at IS NULL AND s.decided_at > now() - interval '30 days')) AND s.next_try <= now() ORDER BY s.next_try LIMIT least(greatest(p_limit, 0), 100) FOR UPDATE SKIP LOCKED
     ) UPDATE public.file_scans s SET attempts = s.attempts + 1,
         next_try = now() + (ARRAY[interval '1 minute', interval '5 minutes', interval '30 minutes', interval '2 hours', interval '1 day'])[least(s.attempts + 1, 5)]
       FROM due WHERE s.id = due.id RETURNING s.object_key, s.checksum, s.mime, s.size;
@@ -148,13 +149,13 @@ BEGIN
   PERFORM set_config('app.file_scan', previous, true);
   RETURN done;
 END $$;--> statement-breakpoint
--- Blocked objects still in storage (infected, or never answered), and the note that one is gone. Only a blocked object can be named.
+-- Objects to remove from storage: infected at once, never answered 30 days after it was blocked. No other object can be named.
 CREATE FUNCTION public.file_scan_to_delete(p_key text, p_limit integer) RETURNS SETOF text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE previous text := coalesce(current_setting('app.file_scan', true), '');
 BEGIN
   PERFORM set_config('app.file_scan', 'on', true);
-  RETURN QUERY SELECT s.object_key FROM public.file_scans s WHERE s.state IN ('infected', 'expired') AND s.object_deleted_at IS NULL AND (p_key IS NULL OR s.object_key = p_key)
+  RETURN QUERY SELECT s.object_key FROM public.file_scans s WHERE (s.state = 'infected' OR (s.state = 'expired' AND s.decided_at <= now() - interval '30 days')) AND s.object_deleted_at IS NULL AND (p_key IS NULL OR s.object_key = p_key)
     ORDER BY s.decided_at LIMIT least(greatest(p_limit, 0), 100);
   PERFORM set_config('app.file_scan', previous, true);
 END $$;--> statement-breakpoint
@@ -163,7 +164,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE previous text := coalesce(current_setting('app.file_scan', true), '');
 BEGIN
   PERFORM set_config('app.file_scan', 'on', true);
-  UPDATE public.file_scans SET object_deleted_at = now() WHERE object_key = p_key AND state IN ('infected', 'expired') AND object_deleted_at IS NULL;
+  UPDATE public.file_scans SET object_deleted_at = now() WHERE object_key = p_key AND (state = 'infected' OR (state = 'expired' AND decided_at <= now() - interval '30 days')) AND object_deleted_at IS NULL;
   PERFORM set_config('app.file_scan', previous, true);
 END $$;--> statement-breakpoint
 -- The uploader's own blocked files in one ministry, for the bell; the mark as read is theirs alone.
@@ -221,6 +222,6 @@ BEGIN
     def := pg_get_functiondef(fn::regprocedure);
     IF length(def) - length(replace(def, anchor, '')) <> length(anchor) THEN RAISE EXCEPTION 'file scans: unexpected body of %', fn; END IF;
     EXECUTE replace(def, anchor, 'NEW.status IS DISTINCT FROM OLD.status AND NOT (coalesce(current_setting(''app.file_scan'', true), '''') = ''on'' AND current_user <> ''harvest_app''
-      AND ((OLD.status = ''uploaded'' AND NEW.status = ''ready'') OR (OLD.status IN (''uploaded'', ''ready'') AND NEW.status = ''quarantined''))) AND NOT (');
+      AND ((OLD.status IN (''uploaded'', ''quarantined'') AND NEW.status = ''ready'') OR (OLD.status IN (''uploaded'', ''ready'') AND NEW.status = ''quarantined''))) AND NOT (');
   END LOOP;
 END $$;
