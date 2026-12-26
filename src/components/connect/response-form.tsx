@@ -50,7 +50,7 @@ export function ResponseForm({ manifest, endpoint, preview=false, opened }: { ma
   setBusy(false);if(!result.ok){setError(result.status===429?t("limited"):result.status===400?t("rightsInvalid"):result.status===404?t("unavailable"):result.error);return;}setAck(true);
  }
  return <section id="response-form" className="mt-10 space-y-4" aria-labelledby={`${id}-title`}>
-  <Alert><AlertDescription>{t("testNotice")}</AlertDescription></Alert>
+  {!preview&&<Alert><AlertDescription>{t("testNotice")}</AlertDescription></Alert>}
   <Card><CardHeader><CardTitle><h2 id={`${id}-title`}>{t(receipt?"pendingTitle":"formTitle")}</h2></CardTitle></CardHeader>
    <CardContent className="space-y-5">
     {error&&<Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

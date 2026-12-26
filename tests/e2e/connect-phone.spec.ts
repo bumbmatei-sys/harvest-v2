@@ -40,8 +40,8 @@ async function intake(page: Page, shortCode: string) {
     await visitor.goto(`/s/${shortCode}`);
     await visitor.getByRole("checkbox", { name: "I would like pastoral follow-up", exact: true }).check();
     await visitor.getByLabel("Email", { exact: true }).fill(`connect-phone-${randomUUID().slice(0, 6)}@example.invalid`);
-    await visitor.getByRole("button", { name: "Save test request", exact: true }).click();
-    await expect(visitor.getByRole("heading", { name: "Test request saved", exact: true })).toBeVisible();
+    await visitor.getByRole("button", { name: "Send my choices", exact: true }).click();
+    await expect(visitor.getByRole("heading", { name: "Your choices are saved", exact: true })).toBeVisible();
   } finally { await context.close(); }
 }
 

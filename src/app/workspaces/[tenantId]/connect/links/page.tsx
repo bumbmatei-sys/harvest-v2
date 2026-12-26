@@ -35,6 +35,7 @@ export default async function ConnectLinksListPage({ params, searchParams }: { p
       {create && <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2"><PhoneMoreSheet title={t("linksTitle")} />{create}</div>}
     </div>
     <MinistryLinks key={chip} tenantId={tenantId} origin={appOrigin()} chip={chip} total={data.total} nextCursor={data.nextCursor} canOpen={data.permissions.manage}
+      create={create && <div className="contents lg:hidden"><CreateLinkDialog endpoint={{ tenantId }} campaigns={data.campaigns} formVersions={data.formVersions} canNewForm={data.permissions.publish} /></div>}
       initial={data.items.map((item) => ({ id: item.id, campaignId: item.campaignId, campaignName: item.campaignName, label: item.label, publicTitle: item.publicTitle,
         status: item.status, shortCode: item.shortCode, expiresAt: item.expiresAt?.toISOString() ?? null, createdAt: item.createdAt.toISOString(),
         formName: item.formName, formVersion: item.formVersion }))} />

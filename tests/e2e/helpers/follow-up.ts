@@ -42,8 +42,8 @@ export async function seedFollowUp(owner: Page, browser: Browser, people: string
         await visitor.goto(`/s/${link.shortCode}`);
         await visitor.getByRole("checkbox", { name: "I would like pastoral follow-up", exact: true }).check();
         await visitor.getByLabel("Email", { exact: true }).fill(`follow-${index}-${randomUUID().slice(0, 6)}@example.test`);
-        await visitor.getByRole("button", { name: "Save test request", exact: true }).click();
-        await expect(visitor.getByRole("heading", { name: "Test request saved", exact: true })).toBeVisible();
+        await visitor.getByRole("button", { name: "Send my choices", exact: true }).click();
+        await expect(visitor.getByRole("heading", { name: "Your choices are saved", exact: true })).toBeVisible();
       } finally { await context.close(); }
       const contact = await api(owner, "post", `${apiRoot}/contacts`, { name: person, email: `crm-${index}-${randomUUID().slice(0, 6)}@example.test` });
       expect(contact.status).toBe(201);

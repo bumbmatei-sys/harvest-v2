@@ -29,7 +29,7 @@ for(const scheme of ["light","dark"] as const)test(`HC-06B automatic claim, orga
   await visitor.goto(`/s/${link.shortCode}`);await visitor.getByRole("checkbox",{name:"Send me an invitation to a personal Harvest account",exact:true}).check();await visitor.getByRole("checkbox",{name:"I would like to sign up for the newsletter",exact:true}).check();
   await visitor.getByLabel("Email",{exact:true}).fill(email);await visitor.getByLabel("Preferred name (optional)",{exact:true}).fill("Jordan Visitor");
   await expect(visitor.getByText(/name and verified email are automatically added/)).toBeVisible();
-  await visitor.getByRole("button",{name:"Save test request",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Test request saved",exact:true})).toBeVisible();
+  await visitor.getByRole("button",{name:"Send my choices",exact:true}).click();await expect(visitor.getByRole("heading",{name:"Your choices are saved",exact:true})).toBeVisible();
   const config=JSON.parse(await readFile(`${process.env.HARVEST_E2E_MAILBOX}.connect-worker`,"utf8"));
   await promisify(execFile)(process.execPath,["node_modules/tsx/dist/cli.mjs","scripts/drain-connect-invitations.ts"],{env:{...process.env,...config,NODE_ENV:"test",HARVEST_CONNECT_INTAKE:"synthetic",HARVEST_CONNECT_TEST_MAILBOX:process.env.HARVEST_E2E_MAILBOX,BETTER_AUTH_URL:origin},timeout:20000});
   const mail=(await readFile(process.env.HARVEST_E2E_MAILBOX!,"utf8")).trim().split("\n").map(s=>JSON.parse(s)).find(m=>m.to===email&&m.idempotencyKey);
