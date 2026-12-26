@@ -58,7 +58,7 @@ it.each(["fresh", "populated 0088"])("installs the wizard tables as the restrict
     ]);
     expect((await admin.query(`select proname from pg_proc
       where prosecdef and pronamespace='public'::regnamespace and prosrc ilike '%campaign_draft%' order by proname`)).rows)
-        // signup_allowed (0391) is reviewed: it reads whether one address has an open project-team invitation and returns yes or no.
+        // signup_allowed (0398) is reviewed: it reads whether one address has an open project-team invitation and returns yes or no.
       .toEqual([{ proname: "campaign_invitation_accept" }, { proname: "campaign_list_progress" }, { proname: "campaign_team_sync" }, { proname: "signup_allowed" }]);
     for (const table of ["campaign_drafts", "campaign_draft_assignments"]) {
       const { rows } = await admin.query("select privilege_type from information_schema.role_table_grants where grantee='harvest_app' and table_name=$1 order by privilege_type", [table]);

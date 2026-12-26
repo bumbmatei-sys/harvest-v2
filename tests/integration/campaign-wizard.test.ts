@@ -60,9 +60,9 @@ describe("campaign wizard database shape", () => {
     expect((await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaign_files' and privilege_type='UPDATE' order by 1")).rows.map((r) => r.column_name)).toEqual(["retired_at", "status"]);
     expect((await fixture.admin.query("select proname, proconfig, has_function_privilege('harvest_app', oid, 'EXECUTE') as app, has_function_privilege('public', oid, 'EXECUTE') as pub from pg_proc where prosecdef and proname <> 'campaign_list_progress' and (prosrc ilike '%campaign_draft%' or prosrc ilike '%campaign_files%') order by proname")).rows)
       .toEqual([{ proname: "campaign_invitation_accept", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false }, { proname: "campaign_team_sync", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false },
-        // 0391: reviewed; reads whether one address has an open project-team invitation, returns yes or no.
+        // 0398: reviewed; reads whether one address has an open project-team invitation, returns yes or no.
         { proname: "signup_allowed", proconfig: ["search_path=pg_catalog, pg_temp"], app: true, pub: false },
-        // 0391: the storage limit trigger; it only reads whether a cover being changed has one at least as large. Not callable by the app.
+        // 0397: the storage limit trigger; it only reads whether a cover being changed has one at least as large. Not callable by the app.
         { proname: "storage_guard", proconfig: ["search_path=pg_catalog, pg_temp"], app: false, pub: false }]);
     const summary = await fixture.admin.query(`select roles, cmd, qual from pg_policies where tablename='campaign_drafts'
       and policyname='budget_summary' and roles = array[(select tableowner from pg_tables where tablename='campaign_drafts')]::name[]`);

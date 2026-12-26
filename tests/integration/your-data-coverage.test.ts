@@ -175,7 +175,7 @@ const reviewedNotExported = {
     doc_templates: "created_by updated_by",
     docs: "owner_id",
     files: "owner_id",
-    // Addresses that may sign up while sign-up is by invitation (0391): a staff list with the name of who added each, no account key.
+    // Addresses that may sign up while sign-up is by invitation (0398): a staff list with the name of who added each, no account key.
     signup_allowlist: "added_by",
   // Shared ministry records and operational actor references. Exporting the source row could disclose another person’s data.
     campaign_boards: "created_by",
