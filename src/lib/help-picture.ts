@@ -1,7 +1,10 @@
 import { helpLimits } from "./help";
 import { stripWebpMetadata } from "./webp";
 
-/** A picture for a Help report, made on the device: at most 1600 px on a side, encoded as a plain WebP (no place, no camera notes). Null when it cannot be made. */
+/**
+ * A picture for a Help report, made on the device: at most 1600 px on a side, drawn anew so no place or camera note comes with it. A plain WebP where the
+ * browser can write one; where it cannot (it hands back another type, as an iPhone's can), a JPEG. Null when it cannot be made small enough.
+ */
 export async function encodeHelpPicture(file: Blob): Promise<Blob | null> {
   const image = await createImageBitmap(file).catch(() => null);
   if (!image) return null;
@@ -14,10 +17,16 @@ export async function encodeHelpPicture(file: Blob): Promise<Blob | null> {
       context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--background").trim() || "Canvas";
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/webp", quality));
-      if (!blob || blob.type !== "image/webp") return null;
-      const plain = stripWebpMetadata(new Uint8Array(await blob.arrayBuffer()));
-      if (plain && plain.length <= helpLimits.pictureBytes) return new Blob([plain as BlobPart], { type: "image/webp" });
+      const write = (type: string) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
+      const webp = await write("image/webp");
+      if (webp?.type === "image/webp") {
+        const plain = stripWebpMetadata(new Uint8Array(await webp.arrayBuffer()));
+        if (plain && plain.length <= helpLimits.pictureBytes) return new Blob([plain as BlobPart], { type: "image/webp" });
+        continue;
+      }
+      const jpeg = await write("image/jpeg");
+      if (!jpeg || jpeg.type !== "image/jpeg") return null;
+      if (jpeg.size <= helpLimits.pictureBytes) return jpeg;
     }
     return null;
   } finally { image.close(); }
