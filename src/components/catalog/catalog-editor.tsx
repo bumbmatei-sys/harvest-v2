@@ -1,4 +1,5 @@
 "use client";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import Link from "next/link";
 import { NextCourseCard, NextCourseList, useNextCourse } from "@/components/catalog/next-course-card";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -79,6 +80,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   /** Active members per community for the access screen; a count of 1 to 4 arrives as null (withheld). */ memberCounts?: Record<string, number | null>;
 }) {
   const t = useTranslations("Catalog.editor"), shared = useTranslations("Catalog"), request = useRequest(), router = useRouter(), hosted = useEditorHosted();
+  const [salesLost, setSalesLost] = useState(false);
   const [item, setItem] = useState(initial), [files, setFiles] = useState(initialFiles), [landing, setLanding] = useState(sales?.landing ?? null);
   const [form, setForm] = useState<CatalogForm>(() => (initial ? formFromItem(initial) : blankForm()));
   const [saved, setSaved] = useState<CatalogForm>(() => (initial ? formFromItem(initial) : blankForm()));
@@ -172,7 +174,17 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const label = (id: EditorStepId) => (id === "content" ? t(kind === "course" ? "steps.lessons" : "steps.files") : t(`steps.${id}`));
   const title = form.title.trim() || t(kind === "course" ? "newCourse" : "newDownload");
 
-  function fail(result: { status: number; error: string }) { setConflict(result.status === 409); setError(result.error); }
+  function fail(result: { status: number; error: string }) {
+    setConflict(result.status === 409); setError(result.error);
+    if (result.status === 409 && item) void sayArchived(item.id);
+  }
+  /** A refused save may be because somebody archived it meanwhile: then the editor says that, not "changed". */
+  async function sayArchived(id: string) {
+    const fresh = await request<CatalogItem>(`/api/workspaces/${tenantId}/catalog/${id}`, { method: "GET" });
+    if (!fresh.ok || fresh.data.state !== "archived") return;
+    setItem((current) => current && { ...current, state: fresh.data.state });
+    setError(""); setConflict(false);
+  }
   /** Saves the draft: creates it (and opens its editor) or replaces it with the expected version. Returns the current item, or null on a failure. */
   async function save(asDraft?: CatalogItem, then: Record<string, string> = {}, publish = false): Promise<CatalogItem | null> {
     setAttempted(true);
@@ -340,8 +352,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const alerts = <>
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {state === "archived" && <Alert><AlertDescription>{t("archived")}</AlertDescription></Alert>}
-    {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
-      {conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
+    <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
+      {conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
     {/* On the phone builder the header already says it, so nothing pushes the page down. */}
     {notice && !builder && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
   </>;
@@ -359,14 +371,14 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           onToggle={(community, on) => void toggleShelf(community, on)}
           onApply={(choice) => { if (choice === "draft") void run("draft"); else if (state === "published" && item) void republish(choice); else set("visibility", visibilityOf[choice]); }} />
   </>;
-  const salesPanel = item && sales && landing ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={landing} onSaved={setLanding} auto={builder} reviews={sales.reviews} images={sales.images} disabled={!editable}
+  const salesPanel = item && sales && landing ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={landing} onSaved={setLanding} onUnsaved={setSalesLost} auto={builder} reviews={sales.reviews} images={sales.images} disabled={!editable}
     pdfIds={kind === "download" ? saved.fileIds.filter((id) => files.find((file) => file.id === id)?.mime === "application/pdf") : []} />
     : <Alert><AlertDescription>{t("sales.needsItem")}</AlertDescription></Alert>;
 
   const lessonAt = openLesson === null ? -1 : form.lessons.findIndex((lesson) => lesson.key === openLesson);
   const setStructure = (next: CourseStructure) => { setNotice(""); setForm((current) => ({ ...current, ...next })); };
   const patchLesson = (key: string, change: Partial<LessonForm>) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, ...change } : lesson)) })); };
-  const saveNote = autosave.saving || busy ? t("saving") : dirty ? shared("builder.notSaved") : shared("builder.saved");
+  const saveNote = autosave.saving || busy ? t("saving") : dirty || salesLost ? shared("builder.notSaved") : shared("builder.saved");
   // A published item has no draft beside it: its changes are saved by the button.
   const saveChanges = state === "published" && dirty && editable ? () => void run("save") : null;
   const removedLesson = removing ? form.lessons.find((row) => row.key === removing.key) : null;
@@ -437,7 +449,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       onUnpublish: () => void run("draft"),
       onArchive: () => setArchiving(true),
       access: accessPanel,
-      sales: salesPanel,
+      sales: salesPanel, salesUnsaved: salesLost,
       discover: item && <ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item.id} canEdit={editable} />,
       by: previewBy, onCreate: (first?: "video" | "text") => void create(first), history, salesWritten: (landing?.version ?? 0) > 0,
   };

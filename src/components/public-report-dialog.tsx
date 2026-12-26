@@ -29,7 +29,7 @@ export function PublicReportDialog({ url, labels: t, reasons, noteMax, idPrefix,
   }
   return <Dialog open={open} onOpenChange={change}>
     <Button type="button" variant="ghost" size="responsive" className="text-muted-foreground" onClick={() => change(true)} {...marker}><Flag aria-hidden="true" />{t.button}</Button>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+    <DialogContent data-discard-guard="" className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader><DialogTitle>{t.title}</DialogTitle></DialogHeader>
       {sent ? <p role="status" className="text-sm">{t.sent}</p> : <div className="space-y-4">
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

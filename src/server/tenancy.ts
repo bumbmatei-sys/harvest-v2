@@ -60,7 +60,7 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
     const [locked] = await tx.select({ ...member, closing: context?.closable ? sql<boolean>`public.ministry_closing(${tenant}::uuid)` : sql<boolean>`false` }).from(workspaceMembers).where(and(
       eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, tenant),
     )).for("share");
-    if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
+    if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), { code: "NOT_A_MEMBER", ...e2eReason("no_membership") });
     if (locked.closing && !options.allowClosing) throw new AccessError(409, message("Errors.ministryClosing"), { code: "MINISTRY_CLOSING" });
     // A collaborator's grants are read inside the locked transaction. `access` is the role token (carries the grants); `role` is the role effective for this
     // capability, so callbacks that compare roles see what the database checks see (admin for manage, viewer for view).

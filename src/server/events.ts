@@ -247,6 +247,10 @@ export async function shareWithSeries(db: Database, user: string, tenantId: stri
 export async function rsvpEvent(db: Database, user: string, tenantId: string, id: string, raw: unknown) {
   const input = z.object({ state: rsvpState, expectedVersion: version }).strict().parse(raw);
   const result = await operate<EventRecord>(db, user, tenantId, id, "rsvp", input);
+  // A cancelled event takes no answers: said as that, not as something that does not exist.
+  if (result.outcome === "not_found" && (await getEvent(db, user, tenantId, id).catch(() => null))?.status === "cancelled") {
+    throw new AccessError(409, message("Errors.eventCancelled"));
+  }
   return result.outcome === "full" ? { outcome: "full" as const } : { outcome: "ok" as const, event: resultData(result) };
 }
 export async function eventJoinLink(db: Database, user: string, tenantId: string, id: string, preview = false) {

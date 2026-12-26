@@ -378,7 +378,8 @@ export async function updatePage(db: Database, user: string, workspace: string, 
     await touch(tx, tenantId, row.id);
     if (input.protected !== undefined && input.protected !== page.protected) await audit(tx, tenantId, user, input.protected ? "docs.page.protect" : "docs.page.unprotect", page.id, { docId: row.id });
     else if (input.title !== undefined && input.title !== page.title) await audit(tx, tenantId, user, "docs.page.rename", page.id, { docId: row.id });
-    return { version: saved.version, updatedAt: saved.updatedAt.toISOString() };
+    // Somebody may have archived it since the editor opened: the editor says so instead of "Saved".
+    return { version: saved.version, updatedAt: saved.updatedAt.toISOString(), archived: row.archivedAt !== null };
   });
 }
 

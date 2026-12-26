@@ -1083,6 +1083,7 @@
     "signInToContinue": "Sign in to continue.",
     "accountNotFound": "Account not found.",
     "communityNotFound": "Community not found.",
+    "eventCancelled": "This event was cancelled.",
     "catalogItemNotFound": "Item not found.",
     "bibleReferenceNotFound": "Bible reference not found.",
     "bibleRangeReversed": "Choose an end verse at or after the start verse.",
@@ -21070,5 +21071,33 @@
     "position": "{position} of {count}",
     "previous": "Previous photo",
     "next": "Next photo"
+  },
+  "SignInAgain": {
+    "title": "Sign in again to save",
+    "stays": "What you wrote stays on this page.",
+    "sendCode": "Send code",
+    "sentTo": "Enter the code sent to {email}.",
+    "code": "Code",
+    "notKnown": "Copy what you wrote, then reload the page to sign in.",
+    "couldNotSend": "Could not send the code. Try again.",
+    "wrongCode": "That code did not work. Try again.",
+    "waitMinute": "Wait a minute before asking for a new code.",
+    "otherAccount": "Sign in with the same account as before.",
+    "line": "Not saved. Sign in to continue.",
+    "signIn": "Sign in",
+    "notNow": "Not now",
+    "reloadWarning": "Reloading shows the other version. Copy what you typed first."
+  },
+  "SaveClash": {
+    "field": "{label}:",
+    "line": "Someone else saved this first.",
+    "device": "Changed on another device.",
+    "mine": "Keep mine",
+    "theirs": "Use theirs",
+    "empty": "empty"
+  },
+  "NoLongerHere": {
+    "title": "You are no longer in {name}.",
+    "home": "Go to your Home"
   }
 }
