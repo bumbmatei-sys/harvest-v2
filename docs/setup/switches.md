@@ -64,6 +64,8 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `HARVEST_CHURCH_REFERRALS` | as above, `synthetic` | off | off | church referrals | referral gate |
 | `HARVEST_CRM_FORMS` | `synthetic`, as above | off (refused) | off (`CRM_FORMS_PRODUCTION_ENABLED = false`) | hosted forms | HC gates |
 | `HARVEST_LINK_IN_BIO_MESSAGES` | `synthetic`, as above | off (refused) | off (`BIO_MESSAGES_PRODUCTION_ENABLED = false`) | "Message me" | HC gates |
+| `HARVEST_BOOKING` | `synthetic`, as above, with `HARVEST_BOOKING_TEST_KEY` | off (refused) | off (`BOOKING_PRODUCTION_ENABLED = false`) | visitors booking a meeting | HC gates |
+| `HARVEST_BOOKING_MAIL` | `synthetic`, as above | off | off | booking mails; off, the page says nothing was emailed | HC gates |
 | `HARVEST_COMMUNITY_EMAIL` | `test` with a mailbox file, loopback | off | off (`COMMUNITY_EMAIL_LIVE_DELIVERY = false`) | community email job | provider choice |
 | `HARVEST_NEWSLETTER_PROVIDER` | `synthetic` (default) | – | – | only the fake provider exists | provider choice |
 | `HARVEST_NEWSLETTER_WORKER_ENABLED`, `HARVEST_NEWSLETTER_AUTOMATIONS_WORKER_ENABLED`, `HARVEST_NEWSLETTER_CALLBACK_ENABLED`, `HARVEST_NEWSLETTER_DOMAIN_RECHECK_ENABLED`, `HARVEST_NEWSLETTER_RETENTION_ENABLED` | `1` in development or test | off (refused) | off (refused) | newsletter background jobs | newsletter activation |
@@ -102,7 +104,7 @@ These are `false` in the code. No variable or dashboard setting can turn one on:
 | `ADS_INTEGRATION_ENABLED`, `ADS_AUDIENCE_UPLOAD_ENABLED`, `ADS_CONVERSIONS_SEND_ENABLED`, `ADS_LEAD_FORM_PUBLISH_ENABLED`, `ADS_RESULTS_SYNC_ENABLED`, `ZERNIO_ADS_LIVE_NETWORK` | ads |
 | `INTEGRATION_ENABLED`, `OFFICE_INTEGRATION_ENABLED`, `OFFICE_MAIL_SEND_ENABLED`, `OFFICE_CALENDAR_WRITE_ENABLED`, `OFFICE_FILE_EXPORT_ENABLED`, `OFFICE_LIVE_NETWORK` | connected mail, calendar and files |
 | `COMMUNITY_EMAIL_LIVE_DELIVERY`, `COMMUNITY_EMAIL_FEEDBACK_ENABLED`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `CRM_NOTIFICATION_EMAIL_ENABLED`, `CRM_NOTIFICATION_PUSH_ENABLED` | sending to real people |
-| `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED` | collecting from real people |
+| `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `BOOKING_PRODUCTION_ENABLED` | collecting from real people |
 | `SERVING_INVITATION_LIVE_DELIVERY` | mailing serving invitations; the leader shares the link |
 | `CONNECT_LIVE_ENABLED` | real ministry payments |
 | `MANAGED_KEY_SERVICE_ENABLED` | a managed key service |

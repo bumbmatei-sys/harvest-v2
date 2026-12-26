@@ -16922,7 +16922,10 @@
       "live_reminder": "Starting soon",
       "event_cancelled": "Cancelled",
       "event_seat_free": "A seat is free",
-      "task_made": "Made automatically"
+      "task_made": "Made automatically",
+      "booking_team": "Booked a meeting with you",
+      "booking_moved": "Moved the meeting",
+      "booking_cancelled": "Meeting cancelled"
     },
     "kindSettings": {
       "alwaysOn": "Always on",
