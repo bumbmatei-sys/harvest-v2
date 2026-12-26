@@ -38,6 +38,8 @@ export type FormSettings = {
 export type NewsletterConfig = { listIds: string[]; wordingVersion: string; consentText: string; fixedNotice: string };
 export type FormDefinition = {
   kind: typeof FORM_KIND; revision: number; updatedAt: string; title: string; description: string; cover: (typeof coverIds)[number]; logoUrl: string;
+  /** The ministry's own pictures from Files; each wins over the drawn cover or the logo address. */
+  coverFileId?: string; logoFileId?: string;
   destination: FormDestination | null; endTitle: string; endBody: string; blocks: FormBlock[]; settings: FormSettings; newsletter?: NewsletterConfig;
   /** Ad lead form preset (a form published to a network's instant form, never hosted). */
   ads?: AdsFormConfig;
@@ -52,7 +54,7 @@ const blockSchema = z.object({
 export const formDefinitionSchema = z.object({
   kind: z.literal(FORM_KIND), revision: z.number().int().min(1), updatedAt: z.string(),
   title: z.string().trim().min(1).max(formLimits.title), description: z.string().max(formLimits.description),
-  cover: z.enum(coverIds), logoUrl: httpsUrl,
+  cover: z.enum(coverIds), logoUrl: httpsUrl, coverFileId: z.uuid().optional(), logoFileId: z.uuid().optional(),
   destination: z.object({ type: z.enum(["people", "organizations", "pipeline"]), pipelineId: z.uuid().optional() }).strict().nullable(),
   endTitle: z.string().trim().min(1).max(formLimits.title), endBody: z.string().max(formLimits.description),
   blocks: z.array(blockSchema).max(formLimits.blocks),

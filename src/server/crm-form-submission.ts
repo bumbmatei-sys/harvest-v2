@@ -41,7 +41,10 @@ export function crmFormManifest(form: PublishedForm, slug: string, key: Buffer, 
   const { title, description, cover, logoUrl, endTitle, endBody, blocks, settings } = form.definition;
   const { buttonLabel, startLabel, showResubmit, spamCheck, layout, theme, background, buttonColor, hiddenCampaign, hiddenSource, redirectUrl } = settings;
   return {
-    title, description, cover, logoUrl, endTitle, endBody, ministryName: form.ministryName,
+    title, description, cover, endTitle, endBody, ministryName: form.ministryName,
+    // Its own pictures are served under the form's address; the file ids stay on the server.
+    logoUrl: form.definition.logoFileId ? `/api/f/${slug}?picture=logo` : logoUrl, ownLogo: Boolean(form.definition.logoFileId),
+    ...(form.definition.coverFileId ? { coverUrl: `/api/f/${slug}?picture=cover` } : {}),
     // The question that holds the visitor's name, and whether the ministry wrote its own words for the end.
     nameField: blocks.find(block => block.mapTo === "name")?.id ?? null,
     ownEnd: { title: endTitle !== message("CrmForms.defaults.endTitle"), body: endBody !== message("CrmForms.defaults.endBody") }, notice: { ...form.notice, purpose: "form_response_processing" },

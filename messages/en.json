@@ -8693,6 +8693,12 @@
     "keptUntil": "Kept until {date}"
   },
   "CrmForms": {
+    "pictures": {
+      "cover": "cover",
+      "logo": "logo",
+      "logoLabel": "Logo",
+      "failed": "The picture could not be added. Try again."
+    },
     "phone": {
       "more": "More actions",
       "show": "Show",

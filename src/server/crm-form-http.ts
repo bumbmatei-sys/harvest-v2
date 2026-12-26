@@ -1,6 +1,9 @@
 import { getDb } from "../db/client";
 import { message } from "../i18n/messages";
 import { crmFormMinistry } from "./crm-form-ministry";
+import { crmFormPicture } from "./crm-form-picture";
+import { throttlePublicRead } from "./public-read-limit";
+import { getFileStorage } from "./storage";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
 import { crmFormManifest, resolveCrmForm, submitCrmForm, type CrmFormCharge } from "./crm-form-submission";
 import { crmFormVisitorKey } from "./crm-form-visitor";
@@ -36,6 +39,16 @@ async function handleCrmForm(request: Request, context: CrmFormContext, submit: 
       try { checkOrigin(request); } catch (error) { originError = error; }
     }
     const db = getDb();
+    // The form's own logo or cover (`?picture=`): a short redirect to a signed address, served only while the form is.
+    const picture = submit ? null : new URL(request.url).searchParams.get("picture");
+    if (picture !== null) {
+      if (picture !== "logo" && picture !== "cover") return unavailable();
+      const limited = await throttlePublicRead(request, "ministry-picture");
+      if (limited) return limited;
+      const file = await crmFormPicture(db, slug, picture);
+      if (!file) return unavailable();
+      return new Response(null, { status: 302, headers: { Location: await getFileStorage(null).presignDownload(file.key, file.name, { inlineImage: file.mime }) } });
+    }
     // Every missing, retired or disabled form returns exactly the same response,
     // including POSTs that arrive with invalid origins or bodies.
     const visitor = crmFormVisitorKey(request, key);

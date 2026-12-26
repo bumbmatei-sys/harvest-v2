@@ -1,12 +1,13 @@
-import { sql } from "drizzle-orm";
-import type { Database } from "../db/client";
-import { auditLogs, forms, formVersions } from "../db/schema";
+import { and, eq, sql } from "drizzle-orm";
+import type { Database, Transaction } from "../db/client";
+import { auditLogs, files, forms, formVersions } from "../db/schema";
+import { parseRoleToken } from "../lib/access-areas";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
 import { buildForm, FORM_KIND, formDefinitionSchema, isTemplateId, type FormDefinition, type FormDestination, type FormText } from "../lib/crm-forms";
 import { z } from "zod";
 import { stampNewsletterForm } from "../lib/newsletter-signup";
-import { AccessError } from "./permissions";
+import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 
 // CRM builder drafts use the crm-form-v1 definition. Published versions are kept immutable.
@@ -143,13 +144,30 @@ export function getCrmForm(db: Database, userId: string, workspace: string, form
 }
 
 /** Saves the draft. `revision` is the revision the editor last saw; a different one means another editor saved first (409). */
+/**
+ * A picture added to a form is published to everyone, so a new one must be a ready image the person may open: their own upload, or any with the Files
+ * right. Pictures the form already holds stay.
+ */
+async function checkPictures(tx: Transaction, tenantId: string, userId: string, access: string, next: FormDefinition, prior: FormDefinition) {
+  const added = [next.logoFileId, next.coverFileId].filter((id): id is string => !!id && id !== prior.logoFileId && id !== prior.coverFileId);
+  if (!added.length) return;
+  const { role } = parseRoleToken(access), filesRight = (role !== "collaborator" && role !== "guest" && role !== "campaign_guest") || can(access, "office:files");
+  for (const id of added) {
+    const [file] = await tx.select({ ownerId: files.ownerId, mime: files.mime, status: files.status, social: files.socialUpload }).from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, id)));
+    if (!file || file.social || file.status !== "ready" || !["image/jpeg", "image/png", "image/webp"].includes(file.mime) || (file.ownerId !== userId && !filesRight)) {
+      throw new AccessError(400, message("Errors.fileNotFound"));
+    }
+  }
+}
+
 export async function saveCrmForm(db: Database, userId: string, workspace: string, formId: string, raw: unknown) {
   const input = saveInput.parse(raw);
-  return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId) => {
+  return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId, _role, access) => {
     const id = uuidInput.parse(formId);
     await lockCrmForm(tx, tenantId, id);
     const draft = await loadCrmForm(tx, tenantId, id);
     if (draft.form.definition.revision !== input.revision) throw stale();
+    await checkPictures(tx, tenantId, userId, access, input.definition, draft.form.definition);
     await checkDestination(tx, tenantId, input.definition.destination);
     await checkOwner(tx, tenantId, input.definition.settings.ownerId);
     // A form never turns into a sign-up form or back: the two are saved and published through different screens.

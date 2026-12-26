@@ -27,6 +27,8 @@ import { PillRow } from "@/components/phone-nav/page-pills";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BuildCanvas } from "@/components/crm/forms/build-canvas";
 import { LinkedRecords } from "@/components/campaigns/linked-records";
+import { FormPictures } from "@/components/crm/forms/form-pictures";
+import { useFileUrl } from "@/components/blog/use-file-url";
 import { FormSettingsPanel, type Destination, type Member } from "@/components/crm/forms/form-settings";
 import { commit, formIssues, formLimits, redo, startHistory, undo, type FormDefinition, type FormDestination, type FormSettings } from "@/lib/crm-forms";
 import { signupPath } from "@/lib/newsletter-signup";
@@ -74,6 +76,8 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   const [page, setPage] = useState<"start" | "end">("start"), [selected, setSelected] = useState<string | null>(null);
   const [save, setSave] = useState<Save>("saved"), [live, setLive] = useState("");
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(strip(initial))), rev = useRef(revision);
+  // The form's own pictures, as the previews show them.
+  const ownLogo = useFileUrl(tenantId, form.logoFileId).url, ownCover = useFileUrl(tenantId, form.coverFileId).url;
   const dirty = useMemo(() => JSON.stringify(strip(form)) !== savedJson, [form, savedJson]);
   // Edits wait a moment before they are sent; until they have been saved the form shows Saving and leaving asks first.
   const shown: Save = save === "saved" && dirty ? "saving" : save;
@@ -241,15 +245,16 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
 
     <TabsContent value="settings" className="min-w-0"><div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div inert className="min-w-0 max-lg:hidden" aria-hidden="true">{newsletter ? <PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" />
-        : <div className="mx-auto max-w-sm"><VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={form.logoUrl} idPrefix="settings-preview" preview embedded /></div>}</div>
+        : <div className="mx-auto max-w-sm"><VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={ownLogo ?? form.logoUrl} coverUrl={ownCover} idPrefix="settings-preview" preview embedded /></div>}</div>
       <div className="min-w-0 space-y-3">
         <FormSettingsPanel form={form} destinations={destinations} members={members} invite={invite} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { tenantId, lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
+        <FormPictures tenantId={tenantId} form={form} onChange={change} />
         <LinkedRecords tenantId={tenantId} record={{ kind: "form", id: formId }} />
       </div>
     </div></TabsContent>
 
     <TabsContent value="preview"><div className={cn("mx-auto w-full", newsletter ? "max-w-3xl" : "max-w-sm")} data-preview-tab>{newsletter ? <PublicForm form={form} ministryName={ministryName} idPrefix="preview" />
-      : <VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={form.logoUrl} idPrefix="preview" preview embedded />}</div></TabsContent>
+      : <VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={ownLogo ?? form.logoUrl} coverUrl={ownCover} idPrefix="preview" preview embedded />}</div></TabsContent>
     {newsletter && <>
       <TabsContent value="share"><NewsletterSharePanel tenantId={tenantId} formId={formId} title={form.title} address={address} published={published && available} pending={pending} /></TabsContent>
       <TabsContent value="signups"><NewsletterSignupsPanel tenantId={tenantId} formId={formId} initial={newsletter.counts} /></TabsContent></>}

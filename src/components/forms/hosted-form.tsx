@@ -18,7 +18,7 @@ import { FORM_ART } from "@/lib/theme-registry";
 import { cn } from "@/lib/utils";
 
 type Manifest = {
-  title: string; description: string; cover: FormDefinition["cover"]; logoUrl: string; endTitle: string; endBody: string; ministryName: string | null;
+  title: string; description: string; cover: FormDefinition["cover"]; coverUrl?: string; logoUrl: string; /** The form has its own uploaded logo, which wins over the ministry's. */ ownLogo?: boolean; endTitle: string; endBody: string; ministryName: string | null;
   nameField: string | null; ownEnd: { title: boolean; body: boolean };
   ministry: { handle: string; kind: string | null; city: string | null; logo: boolean } | null;
   blocks: Pick<FormDefinition["blocks"][number], "id" | "type" | "label" | "required" | "options" | "text">[]; settings: Omit<FormDefinition["settings"], "ownerId" | "labels" | "landing">;
@@ -32,7 +32,7 @@ function Logo({ src, name, className }: { src: string; name: string; className: 
   return src ? <img src={src} alt="" className={cn("rounded-full object-cover", className)} />
     : <span aria-hidden="true" className={cn("grid place-items-center rounded-full font-semibold", className)} style={{ background: FORM_ART.logo, color: FORM_ART.tick }}>{initialsOf(name)}</span>;
 }
-const logoOf = (manifest: Manifest) => ({ src: manifest.ministry?.logo ? `/@${encodeURIComponent(manifest.ministry.handle)}/photo` : manifest.logoUrl, name: manifest.ministryName ?? manifest.title });
+const logoOf = (manifest: Manifest) => ({ src: !manifest.ownLogo && manifest.ministry?.logo ? `/@${encodeURIComponent(manifest.ministry.handle)}/photo` : manifest.logoUrl, name: manifest.ministryName ?? manifest.title });
 
 /** The end text a new form is given. A visitor of such a form reads "<Ministry> has your answers." instead. */
 export function useDefaultEnd() { return useTranslations("CrmForms.defaults")("endBody"); }
@@ -42,15 +42,15 @@ export function useDefaultEnd() { return useTranslations("CrmForms.defaults")("e
  * both this, so what the ministry sees is what a visitor gets. The page follows the device and draws its own background, so the form's theme and
  * background choices are not applied.
  */
-export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, embedded, onSubmit }: {
-  form: FormDefinition; ministryName: string | null; logoUrl: string; idPrefix: string; preview: boolean; embedded?: boolean; onSubmit?: (answers: FormAnswers) => void | Promise<void>;
+export function VisitorForm({ form, ministryName, logoUrl, coverUrl, idPrefix, preview, embedded, onSubmit }: {
+  form: FormDefinition; ministryName: string | null; logoUrl: string; coverUrl?: string | null; idPrefix: string; preview: boolean; embedded?: boolean; onSubmit?: (answers: FormAnswers) => void | Promise<void>;
 }) {
   const t = useTranslations("HostedForm");
   // The preview's end says what a visitor reads where the ministry wrote nothing of its own.
   const end = useDefaultEnd(), ownBody = form.endBody !== end;
   const shown: FormDefinition = { ...form, endBody: preview && !ownBody ? (ministryName ? t("hasAnswers", { ministry: ministryName }) : t("weHaveAnswers")) : form.endBody,
     settings: { ...form.settings, theme: "light", background: "plain" } };
-  return <VisitorFrame screen="form" cover={form.cover} embedded={embedded} over={<Logo src={logoUrl} name={ministryName ?? form.title} className={cn("size-20 text-lg ring-4 ring-background", !embedded && "sm:ring-card")} />}>
+  return <VisitorFrame screen="form" cover={form.cover} coverUrl={coverUrl} embedded={embedded} over={<Logo src={logoUrl} name={ministryName ?? form.title} className={cn("size-20 text-lg ring-4 ring-background", !embedded && "sm:ring-card")} />}>
     <div className="flex flex-col gap-5" data-hosted-form="">
       <header className="flex flex-col items-center gap-2 text-center">
         {/* The editor shows this inside the app, whose phone rule hides page titles: these are the form's own. */}
@@ -153,5 +153,5 @@ export function HostedForm({ slug }: { slug: string }) {
 
   if (sent) return <Thanks manifest={manifest} definition={definition} answers={sent} onAgain={() => setSent(null)} />;
 
-  return <VisitorForm form={definition} ministryName={manifest.ministryName} logoUrl={logoOf(manifest).src} idPrefix="form" preview={false} onSubmit={submit} />;
+  return <VisitorForm form={definition} ministryName={manifest.ministryName} logoUrl={logoOf(manifest).src} coverUrl={manifest.coverUrl} idPrefix="form" preview={false} onSubmit={submit} />;
 }
