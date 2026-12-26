@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 991 |
-| Role matrix | 871 |
-| Not covered by ministry roles | 120 |
+| Explicit API methods | 1011 |
+| Role matrix | 884 |
+| Not covered by ministry roles | 127 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -329,6 +329,12 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/reading-plans` | GET | — |
 | `/api/platform/reading-plans/[planId]/decision` | POST | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
+| `/api/public/booking/[token]` | GET | — |
+| `/api/public/booking/[token]/calendar` | GET | — |
+| `/api/public/booking/[token]/cancel` | POST | — |
+| `/api/public/booking/[token]/join` | GET, POST | — |
+| `/api/public/booking/[token]/move` | POST | — |
+| `/api/public/booking/[token]/slots` | GET | — |
 | `/api/public/churches` | GET | — |
 | `/api/public/churches/[tenantId]` | GET | — |
 | `/api/public/churches/map` | POST | — |
@@ -375,6 +381,18 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/destinations` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/slug` | GET | GET |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/state` | POST | POST |
+| `/api/workspaces/[tenantId]/booking` | GET | GET |
+| `/api/workspaces/[tenantId]/booking/bookings` | GET | GET |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]` | GET | GET |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]/cancel` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]/host` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]/move` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/bookings/[id]/slots` | GET | GET |
+| `/api/workspaces/[tenantId]/booking/days-off` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/days-off/[id]` | DELETE | DELETE |
+| `/api/workspaces/[tenantId]/booking/kinds` | POST | POST |
+| `/api/workspaces/[tenantId]/booking/kinds/[id]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/workspaces/[tenantId]/booking/me` | PUT | PUT |
 | `/api/workspaces/[tenantId]/campaigns` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/archive` | POST | POST |
@@ -816,6 +834,12 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/account/ministry-address` | GET | The signed-in person asks whether a public address is free for a ministry they are about to create; a yes or no, never who has it; rate limited; no ministry role applies. |
 | `/api/account/photo` | PUT, DELETE | The signed-in person's own photo only. [Integration cases](../../tests/integration/account-photo.test.ts) |
 | `/api/account/photo/[userId]` | GET | Served to the person and to people who share a ministry or community. [Integration cases](../../tests/integration/account-photo.test.ts) |
+| `/api/public/booking/[token]` | GET | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/calendar` | GET | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/cancel` | POST | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/join` | GET, POST | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/move` | POST | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
+| `/api/public/booking/[token]/slots` | GET | The signed link of one booking (no account); a wrong, old or finished link is "not available". [Integration cases](../../tests/integration/booking.test.ts) |
 | `/api/auth/[...all]` | GET, POST | Better Auth endpoint, session and origin policy |
 | `/api/bible/books` | GET | Public, published Bible text only |
 | `/api/bible/chapter` | GET | Public, published Bible text only |

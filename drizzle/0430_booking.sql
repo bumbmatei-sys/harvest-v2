@@ -113,9 +113,20 @@ ALTER TABLE "contact_first_sources" ADD CONSTRAINT "contact_first_sources_kind" 
 ALTER TABLE "contact_source_events" ADD CONSTRAINT "contact_sources_contract" CHECK (("contact_source_events"."kind" <> 'ad_lead' and ((("contact_source_events"."kind" = 'manual' and "contact_source_events"."outcome" = 'created' and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null) or ("contact_source_events"."kind" = 'csv_import' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is not null and "contact_source_events"."row_number" is not null and "contact_source_events"."row_number" > 0 and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null) or ("contact_source_events"."kind" = 'connect' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is not null and "contact_source_events"."entry_route" is not null and "contact_source_events"."entry_route" in ('qr','short'))) and "contact_source_events"."crm_form_response_id" is null or ("contact_source_events"."kind" = 'form' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null and "contact_source_events"."crm_form_response_id" is not null))) or ("contact_source_events"."kind" = 'ad_lead' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null and "contact_source_events"."crm_form_response_id" is null) or ("contact_source_events"."kind" = 'booking' and "contact_source_events"."outcome" in ('created','updated') and "contact_source_events"."import_id" is null and "contact_source_events"."row_number" is null and "contact_source_events"."reverted_at" is null and "contact_source_events"."response_id" is null and "contact_source_events"."entry_route" is null and "contact_source_events"."crm_form_response_id" is null));--> statement-breakpoint
 -- One person is never in two meetings at once, breaks included, across every ministry they serve. A held time counts; a cancelled one does not.
 ALTER TABLE public.bookings ADD CONSTRAINT bookings_no_overlap EXCLUDE USING gist (host_user_id WITH =, tstzrange(starts_at, busy_until) WITH &&) WHERE (status <> 'cancelled');--> statement-breakpoint
-CREATE FUNCTION public.booking_busy_until() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+CREATE FUNCTION public.booking_busy_until() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE previous text := coalesce(current_setting('app.booking_definer', true), '');
 BEGIN
   NEW.busy_until := NEW.ends_at + make_interval(mins => NEW.break_minutes);
+  -- Somebody else's meeting now: the link the person holds is replaced with the mail that says so.
+  IF TG_OP = 'UPDATE' AND NEW.host_user_id IS NOT NULL AND NEW.host_user_id IS DISTINCT FROM OLD.host_user_id AND NEW.link_version = OLD.link_version THEN
+    NEW.link_version := OLD.link_version + 1;
+  END IF;
+  -- A hold that ran out takes no time from anyone, whoever is writing.
+  IF NEW.host_user_id IS NOT NULL AND NEW.status <> 'cancelled' THEN
+    PERFORM set_config('app.booking_definer', 'on', true);
+    DELETE FROM public.bookings WHERE host_user_id = NEW.host_user_id AND status = 'held' AND hold_expires_at <= clock_timestamp() AND id <> NEW.id;
+    PERFORM set_config('app.booking_definer', previous, true);
+  END IF;
   RETURN NEW;
 END $$;--> statement-breakpoint
 CREATE TRIGGER booking_busy_until BEFORE INSERT OR UPDATE ON public.bookings FOR EACH ROW EXECUTE FUNCTION public.booking_busy_until();--> statement-breakpoint
@@ -164,17 +175,20 @@ DECLARE k public.booking_kinds%ROWTYPE; event text; previous text := coalesce(cu
 BEGIN
   IF NEW.status = 'booked' AND (TG_OP = 'INSERT' OR OLD.status = 'held') THEN event := 'booked';
   ELSIF TG_OP = 'UPDATE' AND OLD.status = 'booked' AND NEW.status = 'cancelled' THEN event := 'cancelled';
-  ELSIF TG_OP = 'UPDATE' AND NEW.status = 'booked' AND (NEW.starts_at IS DISTINCT FROM OLD.starts_at OR NEW.host_user_id IS DISTINCT FROM OLD.host_user_id) THEN event := 'moved';
+  -- A member who left decides nothing: the person hears when an owner keeps, moves or cancels it.
+  ELSIF TG_OP = 'UPDATE' AND NEW.status = 'booked' AND NEW.host_user_id IS NOT NULL AND (NEW.starts_at IS DISTINCT FROM OLD.starts_at OR NEW.host_user_id IS DISTINCT FROM OLD.host_user_id) THEN event := 'moved';
   ELSE RETURN NULL; END IF;
   PERFORM set_config('app.booking_definer', 'on', true);
   SELECT * INTO k FROM public.booking_kinds WHERE id = NEW.kind_id;
   DELETE FROM public.booking_mails WHERE booking_id = NEW.id AND to_whom = 'visitor' AND sent_at IS NULL;
+  -- Another member's notices are not the new member's.
+  IF TG_OP = 'UPDATE' AND NEW.host_user_id IS DISTINCT FROM OLD.host_user_id THEN DELETE FROM public.booking_mails WHERE booking_id = NEW.id AND to_whom = 'member'; END IF;
   DELETE FROM public.booking_mails WHERE booking_id = NEW.id AND to_whom = 'member' AND sent_at IS NULL AND kind IN ('day_before','hour_before');
   INSERT INTO public.booking_mails (tenant_id, booking_id, kind, to_whom, link_version, send_after)
     SELECT NEW.tenant_id, NEW.id, x.kind, x.to_whom, NEW.link_version, x.send_after
     FROM (VALUES
       (event, 'visitor', clock_timestamp(), event <> 'booked' OR coalesce(k.email_booked, true)),
-      (CASE WHEN event = 'booked' THEN 'team' ELSE event END, 'member', clock_timestamp(), NEW.host_user_id IS NOT NULL),
+      (CASE WHEN event = 'booked' OR (TG_OP = 'UPDATE' AND NEW.host_user_id IS DISTINCT FROM OLD.host_user_id) THEN 'team' ELSE event END, 'member', clock_timestamp(), NEW.host_user_id IS NOT NULL),
       ('day_before', 'visitor', NEW.starts_at - interval '24 hours', event <> 'cancelled' AND coalesce(k.email_day_before, true)),
       ('day_before', 'member', NEW.starts_at - interval '24 hours', event <> 'cancelled' AND coalesce(k.email_day_before, true) AND NEW.host_user_id IS NOT NULL),
       ('hour_before', 'visitor', NEW.starts_at - interval '1 hour', event <> 'cancelled' AND coalesce(k.email_hour_before, true)),
@@ -416,6 +430,7 @@ BEGIN
     SELECT q.id FROM public.booking_mails q JOIN public.bookings b ON b.id = q.booking_id
     WHERE q.sent_at IS NULL AND q.send_after <= clock_timestamp() AND (q.claimed_at IS NULL OR q.claimed_at < clock_timestamp() - interval '15 minutes')
       AND (b.status = 'booked' OR q.kind = 'cancelled') AND b.ends_at > clock_timestamp()
+      AND (q.to_whom = 'member' OR b.email_sealed IS NOT NULL) AND (q.kind = 'cancelled' OR b.host_user_id IS NOT NULL)
       AND NOT EXISTS (SELECT FROM public.ministry_closings c WHERE c.tenant_id = q.tenant_id)
     ORDER BY q.send_after LIMIT least(greatest(p_limit, 0), 100) FOR UPDATE OF q SKIP LOCKED
   ), claimed AS (
@@ -435,15 +450,14 @@ BEGIN
   UPDATE public.booking_mails SET sent_at = CASE WHEN p_sent THEN clock_timestamp() END, claimed_at = NULL WHERE id = p_id AND sent_at IS NULL;
   PERFORM set_config('app.booking_definer', '', true);
 END $$;--> statement-breakpoint
--- Old things go: the note and the phone number after p_days, the booking after p_months, held times that ran out at once.
+-- Old things go: the note after p_days, the booking with the name, address and number after p_months, held times that ran out at once.
 CREATE FUNCTION public.booking_cleanup(p_days integer, p_months integer) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   PERFORM public.community_definer_reset();
   PERFORM set_config('app.booking_definer', 'on', true);
   DELETE FROM public.bookings WHERE (status = 'held' AND hold_expires_at <= clock_timestamp()) OR ends_at < clock_timestamp() - make_interval(months => p_months);
-  UPDATE public.bookings SET note = NULL, phone_sealed = NULL, email_sealed = NULL, code_hash = NULL WHERE ends_at < clock_timestamp() - make_interval(days => p_days)
-    AND (note IS NOT NULL OR phone_sealed IS NOT NULL OR email_sealed IS NOT NULL);
+  UPDATE public.bookings SET note = NULL, code_hash = NULL WHERE ends_at < clock_timestamp() - make_interval(days => p_days) AND (note IS NOT NULL OR code_hash IS NOT NULL);
   PERFORM set_config('app.booking_definer', '', true);
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.booking_busy_until(), public.booking_queue(), public.booking_member_left(), public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text), public.booking_attempted(uuid,text), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean), public.booking_cleanup(integer,integer) FROM PUBLIC, harvest_app;
@@ -458,7 +472,7 @@ DO $$ DECLARE definition text; patched text;
 BEGIN
   definition := pg_catalog.pg_get_functiondef('public.account_delete(text)'::regprocedure);
   patched := pg_catalog.replace(definition, 'DELETE FROM public.personal_pins WHERE user_id = actor;', $s$PERFORM set_config('app.booking_definer', 'on', true);
-  DELETE FROM public.bookings WHERE user_id = actor;
+  DELETE FROM public.bookings WHERE user_id = actor OR address_hash = nullif(current_setting('app.booking_account', true), '');
   UPDATE public.bookings SET host_user_id = NULL WHERE host_user_id = actor;
   DELETE FROM public.booking_members WHERE user_id = actor;
   DELETE FROM public.booking_days_off WHERE user_id = actor;
@@ -471,7 +485,7 @@ END $$;--> statement-breakpoint
 DO $$
 DECLARE signature text; definition text;
   anchor constant text := quote_literal('app.retention_jobs') || ',';
-  addition constant text := quote_literal('app.booking_definer') || ',';
+  addition constant text := quote_literal('app.booking_definer') || ',' || quote_literal('app.booking_address') || ',';
 BEGIN
   FOREACH signature IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
     definition := pg_get_functiondef(signature::regprocedure);
@@ -487,12 +501,42 @@ BEGIN
   FOR t IN SELECT * FROM (VALUES ('booking_members','user_id'), ('booking_days_off','user_id'), ('booking_kinds','host_user_id'), ('bookings','user_id')) v(name, col) LOOP
     EXECUTE format($p$CREATE POLICY export_personal_entry ON public.%I FOR SELECT TO %I USING (current_setting('app.account_export', true) = 'on' AND %I = nullif(current_setting('app.user_id', true), ''))$p$, t.name, current_user, t.col);
   END LOOP;
+  EXECUTE format($p$CREATE POLICY export_personal_address ON public.bookings FOR SELECT TO %I USING (current_setting('app.account_export', true) = 'on' AND address_hash = nullif(current_setting('app.booking_address', true), ''))$p$, current_user);
   definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
-  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'meetingsBooked', coalesce(jsonb_agg(jsonb_build_object('meeting', b.kind_name, 'startsAt', b.starts_at, 'endsAt', b.ends_at, 'status', b.status, 'name', b.name, 'note', b.note) ORDER BY b.starts_at), '[]') FROM public.bookings b WHERE b.user_id = actor
+  -- The fingerprint the server named is opened to the row policy only while this function reads.
+  definition := pg_catalog.replace(definition, $a$set_config('app.account_export', 'on', true)$a$, $s$set_config('app.account_export', 'on', true), set_config('app.booking_address', coalesce(current_setting('app.booking_account', true), ''), true)$s$);
+  IF definition NOT LIKE '%app.booking_address%' THEN RAISE EXCEPTION 'missing booking export flag anchor'; END IF;
+  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'meetingsBooked', coalesce(jsonb_agg(jsonb_build_object('meeting', b.kind_name, 'startsAt', b.starts_at, 'endsAt', b.ends_at, 'status', b.status, 'name', b.name, 'note', b.note) ORDER BY b.starts_at), '[]') FROM public.bookings b WHERE b.user_id = actor OR b.address_hash = nullif(current_setting('app.booking_address', true), '')
     UNION ALL SELECT 'meetingSettings', coalesce(jsonb_agg(to_jsonb(m) - 'user_id'), '[]') FROM public.booking_members m WHERE m.user_id = actor
     UNION ALL SELECT 'meetingKinds', coalesce(jsonb_agg(to_jsonb(k) - 'host_user_id'), '[]') FROM public.booking_kinds k WHERE k.host_user_id = actor
     UNION ALL SELECT 'meetingDaysOff', coalesce(jsonb_agg(to_jsonb(d) - 'user_id'), '[]') FROM public.booking_days_off d WHERE d.user_id = actor
     UNION ALL SELECT 'personalPins',$s$);
   IF definition = patched THEN RAISE EXCEPTION 'missing booking export anchor'; END IF;
+  EXECUTE patched;
+END $$;--> statement-breakpoint
+-- Erasing a person in People: their meetings lose name, address, number and note, and a coming one is cancelled (the member sees that it was).
+CREATE FUNCTION public.booking_contact_erased() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE previous text := coalesce(current_setting('app.booking_definer', true), '');
+BEGIN
+  PERFORM set_config('app.booking_definer', 'on', true);
+  UPDATE public.bookings SET name = '', email_sealed = NULL, phone_sealed = NULL, note = NULL, address_hash = '', code_hash = NULL,
+    status = CASE WHEN ends_at > clock_timestamp() THEN 'cancelled' ELSE status END WHERE tenant_id = OLD.tenant_id AND contact_id = OLD.id;
+  PERFORM set_config('app.booking_definer', previous, true);
+  RETURN NEW;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.booking_contact_erased() FROM PUBLIC, harvest_app;--> statement-breakpoint
+CREATE TRIGGER booking_contact_erased BEFORE UPDATE OF erased_at ON public.contacts
+  FOR EACH ROW WHEN (OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL) EXECUTE FUNCTION public.booking_contact_erased();--> statement-breakpoint
+-- A merge moves the meetings to the kept person, before the other one is erased.
+DO $$ DECLARE definition text; patched text;
+  anchor constant text := 'UPDATE public.crm_form_responses SET contact_id = p_target WHERE tenant_id = p_tenant AND contact_id = p_source;';
+BEGIN
+  definition := pg_catalog.pg_get_functiondef('public.merge_contacts_scoped(uuid,uuid,uuid)'::regprocedure);
+  patched := pg_catalog.replace(definition, anchor, anchor || $s$
+  PERFORM set_config('app.booking_definer', 'on', true);
+  UPDATE public.bookings SET contact_id = p_target WHERE tenant_id = p_tenant AND contact_id = p_source;
+  PERFORM set_config('app.booking_definer', '', true);$s$);
+  IF definition = patched THEN RAISE EXCEPTION 'missing booking merge anchor'; END IF;
   EXECUTE patched;
 END $$;

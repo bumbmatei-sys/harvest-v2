@@ -2291,3 +2291,7 @@ No new kit item. `builder/screen-bar.tsx` is the drawn head and foot of a full s
 ## Book a meeting, the team's screens (26 Dec 2026, U04)
 
 Built after the founder's drawings (docs/design/reference/booking: list, one, kinds, kind, vkind, times, dlist, dkind). No new kit item: the stock shadcn Calendar, Switch, Input, NativeSelect, Button, Field and Skeleton; the shared segmented tabs, PillRow (scroll-shadow11), PhoneDrawer (drawer1), PhoneDetailHeader (button-group15), AppTile, ConfirmDialog and EmptyState. Harvest-owned composition in src/components/bookings.
+
+## Video app marks (26 Dec 2026)
+
+Zoom and Google Meet on the meeting editor (`src/components/bookings/video-logo.tsx`): the two `path` strings and brand colours copied from Simple Icons, npm `simple-icons@16.38.1` (`npm pack` into a scratch directory; CC0-1.0), not installed. Each mark is its owner's trademark, used only to name the app. The multicolour Google Meet logo needs Google's own brand kit and is not used.

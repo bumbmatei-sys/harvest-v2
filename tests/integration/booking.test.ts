@@ -4,11 +4,17 @@ import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { bookingOffer, bookingSlots, cancelByLink, confirmBooking, holdBooking, manageBooking, manageSlots, moveByLink } from "../../src/server/booking/public";
 import { claimBookingMails, settleBookingMail } from "../../src/server/booking/mail";
-import { signBooking } from "../../src/server/booking/link";
+import { addressHash, signBooking } from "../../src/server/booking/link";
+import { markBookingAddress } from "../../src/server/booking/account";
+import { eraseContact } from "../../src/server/contacts";
+import { exportMeetings } from "../../src/server/ministry-exports";
+import { mergeContacts } from "../../src/server/crm-merge";
 import { bookingOverview, createKind, getBooking, listBookings, saveMySettings } from "../../src/server/booking/team";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 
-// Book a meeting, against the database: restricted migration owner, synthetic people only.
+// Book a meeting, against the database: restricted migration owner, synthetic people only. The functions the app may call, through the services below:
+// booking_public (offer, slots), booking_attempted and booking_hold and booking_code_set (hold), booking_held and booking_confirm (confirm), booking_read and
+// booking_change (the signed link), booking_mail_claim and booking_mail_settle (mails).
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, kind: string, day: string;
 const owner = "book-owner", member = "book-member", visitor = "book-visitor", other = "book-other", key = "ab".repeat(32), handle = "grace-book";
@@ -56,11 +62,14 @@ it("gives one time to one person and books it with the emailed code, without any
   const winner = a.outcome === "held" ? { held: a, email: "guest-one@example.invalid" } : { held: b as typeof a, email: "guest-two@example.invalid" };
   if (winner.held.outcome !== "held") throw new Error("no hold");
   // Neither the address nor the code is kept readable.
+  expect((await exportMeetings(f.db, owner, tenant)).rows).toBe(0);
   expect(JSON.stringify((await f.admin.query("select * from bookings")).rows)).not.toMatch(new RegExp(`${winner.email}|${codes.get(winner.email)}`));
   const accounts = await count("users"), code = codes.get(winner.email)!, wrong = code === "000000" ? "000001" : "000000";
   const confirm = (typed: string) => confirmBooking(f.db, handle, { hold: (winner.held as { hold: string }).hold, code: typed });
   expect(await confirm(wrong)).toEqual({ outcome: "wrong_code" });
   expect(await confirm(code)).toMatchObject({ outcome: "booked", booking: { hostName: "Daniel Park", email: winner.email, join: null } });
+  expect((await exportMeetings(f.db, owner, tenant)).body).toContain(winner.email);
+  await expect(exportMeetings(f.db, member, tenant)).rejects.toMatchObject({ status: 403 });
   // A second press is the same booking.
   expect(await confirm(code)).toMatchObject({ outcome: "booked" });
   expect([await count("users"), await count("sessions"), await count("bookings"), await count("contacts")]).toEqual([accounts, 0, 1, 1]);
@@ -131,12 +140,45 @@ it("shows a member their own bookings, an owner everybody's, and gives a leaver'
   expect((await bookingOverview(f.db, owner, tenant)).kinds).toEqual([]);
 });
 
+it("tells the person about a new member, never about one who only left, and keeps lapsed holds out of the way", async () => {
+  const mails = async (id: string) => (await f.admin.query("select kind, to_whom, link_version, sent_at is not null sent from booking_mails where booking_id=$1 order by link_version, kind, to_whom", [id])).rows;
+  await f.admin.query("delete from bookings");
+  const id = (await f.admin.query(`insert into bookings(tenant_id,host_user_id,kind_name,minutes,place,break_minutes,address_hash,name,email_sealed,starts_at,ends_at,visitor_zone,status,request_id)
+    values($1,null,'x',30,'phone',0,'h','n','sealed',now()+interval '5 days',now()+interval '5 days 30 minutes','UTC','booked',gen_random_uuid()) returning id`, [tenant])).rows[0].id as string;
+  const give = async (who: string | null) => { await f.admin.query("update booking_mails set sent_at = now()"); await f.admin.query("update bookings set host_user_id=$2 where id=$1", [id, who]); };
+  await give(owner);
+  await give(null);
+  expect((await mails(id)).filter((m) => !m.sent && m.to_whom === "visitor" && m.kind === "moved")).toEqual([]);
+  await give(visitor);
+  await give(other);
+  const after = await mails(id);
+  expect(after.filter((m) => m.to_whom === "visitor" && m.kind === "moved").map((m) => [m.link_version, m.sent])).toEqual([[2, true], [3, true], [4, false]]);
+  expect(after.filter((m) => m.to_whom === "member" && m.kind === "team")).toHaveLength(1);
+  // A hold that ran out does not make a free time look taken to the team.
+  await f.admin.query(`insert into bookings(tenant_id,host_user_id,kind_name,minutes,place,break_minutes,address_hash,name,starts_at,ends_at,visitor_zone,status,request_id,hold_expires_at)
+    values($1,$2,'x',30,'phone',0,'h2','n',now()+interval '6 days',now()+interval '6 days 30 minutes','UTC','held',gen_random_uuid(),now()-interval '1 minute')`, [tenant, other]);
+  await f.admin.query("update bookings set starts_at = now()+interval '6 days', ends_at = now()+interval '6 days 30 minutes' where id=$1", [id]);
+});
+
+it("moves a person's meetings with a merge and empties them when the person is erased", async () => {
+  const person = async () => (await f.admin.query("insert into contacts(tenant_id,name) values($1,'Synthetic') returning id", [tenant])).rows[0].id as string;
+  const kept = await person(), merged = await person();
+  await f.admin.query("update bookings set contact_id=$1, note='x'", [merged]);
+  await mergeContacts(f.db, owner, tenant, kept, { sourceId: merged, targetVersion: 1, sourceVersion: 1 });
+  expect((await f.admin.query("select distinct contact_id from bookings")).rows).toEqual([{ contact_id: kept }]);
+  await eraseContact(f.db, owner, tenant, kept);
+  expect((await f.admin.query("select name, email_sealed, note, status from bookings")).rows).toEqual([{ name: "", email_sealed: null, note: null, status: "cancelled" }]);
+});
+
 it("downloads what a person booked, and the clean-up erases notes and then bookings", async () => {
+  // A meeting booked without an account under this account's address is theirs too.
+  await f.admin.query("update bookings set user_id = null, address_hash = $1", [addressHash(Buffer.from(key, "hex"), mail(visitor))]);
   const data = await f.db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${visitor}, true)`);
+    await markBookingAddress(tx, visitor);
     return (await tx.execute<{ d: unknown }>(sql`select public.account_export() as d`)).rows[0].d;
   });
-  expect(JSON.stringify(data)).toContain("meetingsBooked");
+  expect((data as { meetingsBooked?: unknown[]; data?: { meetingsBooked?: unknown[] } }).data?.meetingsBooked ?? (data as { meetingsBooked?: unknown[] }).meetingsBooked).toHaveLength(1);
   await f.admin.query("update bookings set starts_at = now() - interval '40 days', ends_at = now() - interval '40 days' + interval '30 minutes', note = 'x' where id = (select id from bookings limit 1)");
   await f.admin.query("select public.booking_cleanup(30, 12)");
   expect((await f.admin.query("select count(*)::int n from bookings where note is not null and ends_at < now() - interval '30 days'")).rows[0].n).toBe(0);

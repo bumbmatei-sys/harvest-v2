@@ -222,7 +222,7 @@ const icsTime = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, ""
 /** The calendar file. It carries the meeting, never the video link or the note. */
 export async function bookingCalendar(db: Database, token: string): Promise<string> {
   const { booking } = await linked(db, token);
-  if (booking.status !== "booked") throw unavailable();
+  if (over(booking) || booking.status !== "booked") throw unavailable();
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Harvest//Booking//EN", "BEGIN:VEVENT", `UID:${booking.id}@booking`, `DTSTAMP:${icsTime(new Date().toISOString())}`,
     `DTSTART:${icsTime(booking.startsAt)}`, `DTEND:${icsTime(booking.endsAt)}`, `SUMMARY:${icsText(`${booking.kind}, ${booking.hostName}`)}`,
     ...(booking.place === "in_person" && booking.address ? [`LOCATION:${icsText(booking.address)}`] : []), `DESCRIPTION:${icsText(booking.ministry)}`,

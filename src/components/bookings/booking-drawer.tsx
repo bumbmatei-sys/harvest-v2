@@ -9,18 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { AppTile } from "@/components/phone-nav/app-dock";
 import { SlotPicker } from "@/components/bookings/slot-picker";
-import { Card, Initials, Row } from "@/components/bookings/row";
+import { Card, Chevron, Initials, Row, Tile, rowBody, rowLine } from "@/components/bookings/row";
 import { useRequest } from "@/hooks/use-request";
+import { useOwnZone } from "@/hooks/use-own-zone";
 import { notify } from "@/lib/toast";
-import { dayPrint, monthStart, ownZone, zoneDay } from "@/lib/booking-ui";
+import { dayPrint, monthStart, zoneDay } from "@/lib/booking-ui";
+import { cn } from "@/lib/utils";
 import type { PublicSlots, TeamBookingDetail } from "@/lib/booking";
 
 export function BookingDrawer({ tenantId, id, onClose, onChanged }: { tenantId: string; id: string | null; onClose: () => void; onChanged: () => void }) {
-  const t = useTranslations("Booking.detail"), request = useRequest(), format = useFormatter(), base = `/api/workspaces/${tenantId}/booking/bookings`;
+  const t = useTranslations("Booking.detail"), b = useTranslations("Booking"), request = useRequest(), format = useFormatter(), base = `/api/workspaces/${tenantId}/booking/bookings`;
   const [detail, setDetail] = useState<TeamBookingDetail | null>(null), [moving, setMoving] = useState(false), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);
-  const zone = ownZone();
+  const zone = useOwnZone();
   const [month, setMonth] = useState(""), [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [slots, setSlots] = useState<string[] | null>(null);
   const close = () => { setDetail(null); setMoving(false); setStart(null); setDay(null); setSlots(null); onClose(); };
   useEffect(() => {
@@ -60,26 +61,27 @@ export function BookingDrawer({ tenantId, id, onClose, onChanged }: { tenantId: 
   };
   const when = detail && new Date(detail.startsAt);
   return <>
-    <PhoneDrawer open={id !== null} onOpenChange={(open) => { if (!open) close(); }} title={moving ? t("moveTitle") : detail?.name ?? t("title")} data-booking-drawer="">
+    <PhoneDrawer open={id !== null} onOpenChange={(open) => { if (!open) close(); }} title={moving ? t("moveTitle") : <span className="sr-only">{detail?.name ?? t("title")}</span>} data-booking-drawer="">
       {!detail ? <div className="space-y-3 px-4 pb-4" aria-busy="true"><Skeleton className="h-16" /><Skeleton className="h-32" /></div>
         : moving ? <div className="space-y-4 px-4 pb-4">
           <SlotPicker slots={slots ?? []} loading={slots === null} zone={zone} month={month} onMonth={(next) => { setSlots(null); setMonth(next); setDay(null); setStart(null); }}
             day={day} onDay={(next) => { setDay(next); setStart(null); }} value={start} onPick={setStart} />
-          <Button type="button" className="h-12 w-full rounded-full" disabled={!start || busy} onClick={() => void move()} data-booking-move-save="">{t("save")}</Button>
+          <Button type="button" className="h-[52px] w-full rounded-full text-base" disabled={!start || busy} onClick={() => void move()} data-booking-move-save="">{t("save")}</Button>
         </div> : <div className="space-y-4 px-4 pb-4">
-          <div className="flex flex-col items-center gap-2 text-center"><Initials name={detail.name} className="size-16 text-lg" /><p className="text-muted-foreground">{detail.kind}</p></div>
+          <div className="flex flex-col items-center text-center"><Initials name={detail.name} className="mb-2.5 size-[72px] text-2xl" /><p aria-hidden="true" className="text-[21px] font-semibold tracking-tight">{detail.name}</p>
+            <p className="text-muted-foreground">{detail.place === "in_person" ? b("rowLine", { time: detail.kind, kind: b("atPlace") }) : detail.kind}</p></div>
           {detail.needsHost && <p role="alert" className="rounded-2xl bg-muted p-3 text-sm">{t("needsHost")}</p>}
           {detail.note && <div className="rounded-2xl bg-muted p-4" data-booking-note=""><p className="text-sm text-muted-foreground">{t("about")}</p><p className="whitespace-pre-line break-words">{detail.note}</p></div>}
-          <Card>
-            <Row lead={<AppTile app={{ icon: CalendarDays, tone: "blue" }} />} title={format.dateTime(dayPrint(zoneDay(detail.startsAt, zone)), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
+          <Card className="border shadow-none!">
+            <Row lead={<Tile icon={CalendarDays} tone="blue" />} title={format.dateTime(dayPrint(zoneDay(detail.startsAt, zone)), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
               line={`${format.dateTime(when!, { hour: "numeric", minute: "2-digit", timeZone: zone })} – ${format.dateTime(new Date(detail.endsAt), { hour: "numeric", minute: "2-digit", timeZone: zone })}`} />
-            {detail.contactId && <li className="border-b border-[var(--hv-row-line)] last:border-b-0"><Link href={`/workspaces/${tenantId}/crm/people/${detail.contactId}`} prefetch={false} className="flex min-h-16 items-center gap-3 px-3.5 font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"><AppTile app={{ icon: UserRound, tone: "green" }} />{t("openPerson")}</Link></li>}
-            {detail.email && <li className="border-b border-[var(--hv-row-line)] last:border-b-0"><a href={`mailto:${detail.email}`} className="flex min-h-16 items-center gap-3 px-3.5 font-semibold break-all outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"><AppTile app={{ icon: Mail, tone: "gold" }} />{detail.email}</a></li>}
-            {detail.phone && <li className="border-b border-[var(--hv-row-line)] last:border-b-0"><a href={`tel:${detail.phone}`} className="flex min-h-16 items-center gap-3 px-3.5 font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"><AppTile app={{ icon: Phone, tone: "green" }} />{detail.phone}</a></li>}
+            {detail.contactId && <li className={rowLine}><Link href={`/workspaces/${tenantId}/crm/people/${detail.contactId}`} prefetch={false} className={cn(rowBody, "font-semibold")}><Tile icon={UserRound} tone="green" /><span className="flex-1">{t("openPerson")}</span><Chevron /></Link></li>}
+            {detail.email && <li className={rowLine}><a href={`mailto:${detail.email}`} className={cn(rowBody, "font-semibold")}><Tile icon={Mail} tone="orange" /><span className="min-w-0 flex-1 break-all">{detail.email}</span><Chevron /></a></li>}
+            {detail.phone && <li className={rowLine}><a href={`tel:${detail.phone}`} className={cn(rowBody, "font-semibold")}><Tile icon={Phone} tone="green" /><span className="flex-1">{detail.phone}</span><Chevron /></a></li>}
           </Card>
           {detail.canChange && <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="secondary" className="h-12 rounded-full" onClick={() => setMoving(true)} data-booking-move="">{t("move")}</Button>
-            <Button type="button" variant="secondary" className="h-12 rounded-full text-destructive" onClick={() => setAsking(true)} data-booking-cancel="">{t("cancel")}</Button>
+            <Button type="button" variant="secondary" className="h-[52px] rounded-full text-base" onClick={() => setMoving(true)} data-booking-move="">{t("move")}</Button>
+            <Button type="button" variant="secondary" className="h-[52px] rounded-full text-base text-destructive" onClick={() => setAsking(true)} data-booking-cancel="">{t("cancel")}</Button>
           </div>}
         </div>}
     </PhoneDrawer>

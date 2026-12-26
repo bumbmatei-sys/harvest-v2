@@ -16,7 +16,7 @@ export const ownZone = () => { try { return new Intl.DateTimeFormat().resolvedOp
 export const monthStart = (key: string) => `${key.slice(0, 8)}01`;
 export const addMonths = (key: string, by: number) => { const [y, m] = key.split("-").map(Number), d = new Date(Date.UTC(y, m - 1 + by, 1)); return d.toISOString().slice(0, 10); };
 /** A member who never chose a zone is kept as UTC: their first save takes the zone of the device they are on. */
-export const chosenZone = (stored: string) => (stored === "UTC" ? ownZone() : stored);
+export const chosenZone = (stored: string, own: string = ownZone()) => (stored && stored !== "UTC" ? stored : own);
 /** The members and meetings a booking block shows: the chosen ones (none chosen: all), and nobody without one. */
 export const shownHosts = <H extends { kinds: { id: string }[] }>(hosts: readonly H[], chosen: readonly string[]): H[] =>
   hosts.map((host) => ({ ...host, kinds: host.kinds.filter((kind) => !chosen.length || chosen.includes(kind.id)) })).filter((host) => host.kinds.length > 0);
