@@ -14359,7 +14359,7 @@
         "suspended": "Suspended.",
         "reinstated": "Reinstated."
       },
-      "stale": "This listing changed. Refresh and review it again.",
+      "stale": "This listing changed. Close this and review it again.",
       "notReviewable": "This listing can no longer be reviewed.",
       "failed": "Could not save. Try again.",
       "standingTitle": "Ministry in Discover",
@@ -21364,7 +21364,7 @@
   "StaffHelp": {
     "title": "Problems and ideas",
     "skip": "Skip to content",
-    "role": "Harvest staff",
+    "role": "Harvest team",
     "show": "Show",
     "open": "Open, {count}",
     "fixed": "Fixed",
@@ -21406,7 +21406,7 @@
     "ministriesScreen": "{count, plural, one {# ministry} other {# ministries}}, {screen}",
     "detailsLine": "{screen}, app {version}, {device}, {browser}",
     "menu": {
-      "label": "Harvest staff pages",
+      "label": "Harvest team pages",
       "open": "Open the menu",
       "listings": "Listings",
       "churches": "Churches",

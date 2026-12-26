@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { roleAllows, type StaffRole } from "@/lib/staff-roles";
+import { staffTable, useRenew } from "@/components/platform/staff-list";
 
 type Status = "open" | "reviewed" | "dismissed";
 type Load = "loading" | "ready" | "error" | "reauth";
@@ -26,13 +27,15 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
   const t = useTranslations("CommunityTakedown.staff"), tr = useTranslations("CommunityTakedown.report"), format = useFormatter();
   const [status, setStatus] = useState<Status>("open"), [reports, setReports] = useState<StaffCommunityReport[]>([]), [openCount, setOpenCount] = useState(initialOpen), [load, setLoad] = useState<Load>("loading"), [banner, setBanner] = useState("");
   const [hiding, setHiding] = useState<StaffCommunityReport | null>(null), [restoring, setRestoring] = useState<StaffCommunityReport | null>(null);
-  const refresh = useCallback(async (which: Status) => {
-    setLoad("loading");
+  const refresh = useCallback(async (which: Status, quiet = false) => {
+    if (!quiet) setLoad("loading");
     const result = await request<{ reports: StaffCommunityReport[]; openCount: number }>(`/api/platform/communities/reports?status=${which}`, { method: "GET" });
-    if (!result.ok) { setLoad(result.status === 401 ? "reauth" : "error"); return; }
+    // A quiet renewal never takes away what is on the screen.
+    if (!result.ok) { if (!quiet) setLoad(result.status === 401 ? "reauth" : "error"); return; }
     setReports(result.data.reports); setOpenCount(result.data.openCount); setLoad("ready");
   }, []);
   useEffect(() => { const timer = setTimeout(() => void refresh(status), 0); return () => clearTimeout(timer); }, [refresh, status]);
+  useRenew(() => void refresh(status, true));
   async function act(path: string, body: unknown, done: string) {
     const result = await request(path, { method: "POST", body });
     if (!result.ok) return result.status === 401 ? t("reauth") : result.error;
@@ -75,9 +78,8 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
   return <div className="min-w-0 space-y-4">
     {banner && <p role="status" className="rounded-md border bg-card px-3 py-2 text-sm">{banner}</p>}
     {load === "reauth" ? <Alert role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("reauth")}<Button type="button" size="responsive" onClick={() => signInAgain()}>{t("signInAgain")}</Button></AlertDescription></Alert>
-      : <DataTable label={t("tableLabel")} columns={columns} rows={rows} state={load === "loading" ? "loading" : load === "error" ? "error" : "ready"}
+      : <DataTable className={staffTable} label={t("tableLabel")} columns={columns} rows={rows} state={load === "loading" ? "loading" : load === "error" ? "error" : "ready"}
         tabs={{ label: t("tabsLabel"), value: status, onValueChange: (value) => { setStatus(value as Status); setBanner(""); }, items: statuses.map((value) => ({ value, label: t(`tabs.${value}`), ...(value === "open" ? { count: openCount } : {}) })) }}
-        toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh(status)}>{t("refresh")}</Button> }}
         error={<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")}</AlertDescription></Alert>}
         empty={<EmptyState illustration={status === "open" ? "helpAllWell" : "emptyList"} size="compact" title={t(`empty.${status}`)} />} />}
     {hiding && <StaffHideDialog id="community-hide-reason" title={t(`hideTitle.${hiding.targetType}`, { name: name(hiding) })} reasonLabel={t("hideReason")} cancelLabel={t("cancel")}

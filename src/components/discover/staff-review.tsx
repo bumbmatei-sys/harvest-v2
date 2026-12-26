@@ -18,6 +18,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { roleAllows, type StaffRole } from "@/lib/staff-roles";
+import { staffTable, useRenew } from "@/components/platform/staff-list";
 
 type Role = StaffRole;
 type QueueState = "pending" | "approved" | "rejected" | "suspended";
@@ -47,8 +48,9 @@ async function loadLists(): Promise<{ load: Load; lists?: Lists }> {
 export function StaffReview({ role }: { role: Role }) {
   const t = useTranslations("DiscoverScreens"), format = useFormatter();
   const [tab, setTab] = useState<Tab>("pending"), [lists, setLists] = useState<Lists | null>(null), [load, setLoad] = useState<Load>("loading"), [selected, setSelected] = useState<Selected>(null), [banner, setBanner] = useState("");
-  const refresh = useCallback(async () => { setLoad("loading"); const next = await loadLists(); if (next.lists) setLists(next.lists); setLoad(next.load); }, []);
+  const refresh = useCallback(async (quiet = false) => { if (!quiet) setLoad("loading"); const next = await loadLists(); if (next.lists) setLists(next.lists); if (!quiet || next.lists) setLoad(next.load); }, []);
   useEffect(() => { const timer = setTimeout(() => void refresh(), 0); return () => clearTimeout(timer); }, [refresh]);
+  useRenew(() => void refresh(true));
   const known = useMemo(() => new Map((lists ? [...lists.pending, ...lists.approved, ...lists.rejected, ...lists.suspended] : []).map((item) => [`${item.type}:${item.id}`, item])), [lists]);
   const date = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium", timeZone: "UTC" });
   const count = (n: number | undefined) => (n === undefined ? undefined : n >= pageSize ? `${pageSize}+` : n);
@@ -87,9 +89,8 @@ export function StaffReview({ role }: { role: Role }) {
   const rows = tab === "reports" ? reportRows(lists?.reports ?? []) : queueRows(lists?.[tab] ?? []);
   return <div className="min-w-0 space-y-4">
     {banner && <p role="status" className="rounded-md border bg-card px-3 py-2 text-sm">{banner}</p>}
-    <DataTable label={tab === "reports" ? t("staff.reportsLabel") : t("staff.tableLabel")} columns={tab === "reports" ? reportColumns : queueColumns} rows={rows} state={tableState}
+    <DataTable className={staffTable} label={tab === "reports" ? t("staff.reportsLabel") : t("staff.tableLabel")} columns={tab === "reports" ? reportColumns : queueColumns} rows={rows} state={tableState}
       tabs={{ label: t("staff.tabsLabel"), value: tab, onValueChange: (value) => { setTab(value as Tab); setBanner(""); }, items: (["pending", "approved", "rejected", "suspended", "reports"] as const).map((value) => ({ value, label: t(`staff.tabs.${value}`), count: count(lists?.[value].length) })) }}
-      toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh()}>{t("staff.refresh")}</Button> }}
       error={<Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("staff.loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={() => void refresh()}>{t("staff.retry")}</Button></AlertDescription></Alert>}
       empty={<EmptyState illustration={tab === "reports" || tab === "pending" ? "helpAllWell" : "emptyList"} size="compact" title={t(`staff.empty.${tab}`)} />} />
     {rows.length >= pageSize && <p className="text-sm text-muted-foreground">{t("staff.limitNote", { count: pageSize })}</p>}

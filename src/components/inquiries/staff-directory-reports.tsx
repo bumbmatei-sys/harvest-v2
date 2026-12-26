@@ -41,11 +41,11 @@ export function StaffDirectoryReports() {
     if (!response?.ok) notify.error(t("failed"));
     await load();
   }
-  if (state === "stale") return <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-3">{t("signInAgain")}<Button asChild className="min-h-11"><a href="/platform/check?next=%2Fplatform%2Fdirectory">{t("signIn")}</a></Button></AlertDescription></Alert>;
+  if (state === "stale") return <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-3">{t("signInAgain")}<Button asChild className="min-h-11 rounded-full"><a href="/platform/check?next=%2Fplatform%2Fdirectory">{t("signIn")}</a></Button></AlertDescription></Alert>;
   if (state === "failed") return <Alert variant="destructive" role="alert"><AlertDescription>{t("failed")}</AlertDescription></Alert>;
   if (state === "loading") return <p aria-busy="true" className="text-sm text-muted-foreground">{t("loading")}</p>;
   if (!ministers.length && !invitations.length) return <EmptyState illustration="helpAllWell" title={t("empty")} />;
-  const card = (key: string, title: string, reason: string, at: string, lines: (string | null)[], actions: React.ReactNode) => <li key={key}><Card className="gap-2 px-4 py-4" data-report="">
+  const card = (key: string, title: string, reason: string, at: string, lines: (string | null)[], actions: React.ReactNode) => <li key={key}><Card className="gap-2 rounded-[20px] border-0 px-4 py-4 shadow-soft" data-report="">
     <div className="flex flex-wrap items-center gap-2"><h3 className="min-w-0 basis-full truncate font-medium sm:basis-0 sm:grow">{title}</h3><Badge variant="secondary">{reason}</Badge><span className="text-xs text-muted-foreground">{day(at)}</span></div>
     {lines.filter(Boolean).map((line, index) => <p key={index} className="text-sm whitespace-pre-line break-words">{line}</p>)}
     <div className="flex flex-wrap justify-end gap-3">{actions}</div>
@@ -54,12 +54,12 @@ export function StaffDirectoryReports() {
   return <div className="max-w-3xl space-y-6">
     {ministers.length > 0 && <section className="space-y-3"><h2 className="text-sm font-medium text-muted-foreground">{t("profiles")}</h2><ul className="space-y-3">
       {ministers.map((item) => card(item.id, item.displayName, why(item.reason), item.createdAt, [item.note, item.about, item.experience, item.skills.join(", "), item.denominationOther],
-        <><Button type="button" variant="outline" className="min-h-11" onClick={() => void act(`/api/platform/ministers/${item.ministerId}/suspension`, { suspended: false })}>{t("keep")}</Button>
-          <Button type="button" variant="destructive" className="min-h-11" onClick={() => void act(`/api/platform/ministers/${item.ministerId}/suspension`, { suspended: true })}>{t("takeDown")}</Button></>))}
+        <><Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void act(`/api/platform/ministers/${item.ministerId}/suspension`, { suspended: false })}>{t("keep")}</Button>
+          <Button type="button" variant="destructive" className="min-h-11 rounded-full" onClick={() => void act(`/api/platform/ministers/${item.ministerId}/suspension`, { suspended: true })}>{t("takeDown")}</Button></>))}
     </ul></section>}
     {invitations.length > 0 && <section className="space-y-3"><h2 className="text-sm font-medium text-muted-foreground">{t("invitations")}</h2><ul className="space-y-3">
       {invitations.map((item) => card(item.id, item.name, why(item.reason), item.reportedAt, [item.message],
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => void act(`/api/platform/inquiries/${item.id}/resolution`)}>{t("decided")}</Button>))}
-    </ul>{next && <Button type="button" variant="outline" className="min-h-11" onClick={() => void more()}>{t("more")}</Button>}</section>}
+        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void act(`/api/platform/inquiries/${item.id}/resolution`)}>{t("decided")}</Button>))}
+    </ul>{next && <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void more()}>{t("more")}</Button>}</section>}
   </div>;
 }

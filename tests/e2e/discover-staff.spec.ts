@@ -79,7 +79,6 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   const r = reviewer.page;
   await r.goto("/platform/discover");
   await expect(r.getByRole("heading", { name: "Listings", level: 1 })).toBeVisible();
-  await expect(r.getByText("Signed in as admin")).toBeVisible();
   await expect(r.getByRole("tab", { name: /Pending/ })).toContainText("3");
   await expect(r.getByRole("table", { name: "Listings to review" }).getByRole("row", { name: /Spammy Course/ })).toContainText("In review");
   await hydrated(r);
@@ -93,7 +92,6 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   // A Helper looks and changes nothing.
   await admin.grantStaff(reviewer.email, "helper");
   await r.reload();
-  await expect(r.getByText("Signed in as helper")).toBeVisible();
   await hydrated(r);
   await r.getByRole("button", { name: "Review Foundations of Prayer" }).click();
   await expect(panel.getByText("Foundations of Prayer summary.")).toBeVisible();
@@ -130,14 +128,16 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   const mine = await (await page.request.get(`/api/workspaces/${tenant}/discover/listings`)).json() as { items: { id: string; version: number }[] };
   await send("patch", `/api/workspaces/${tenant}/discover/listings/course/${suspendMe}`, { version: mine.items.find((entry) => entry.id === suspendMe)!.version, language: "es" });
   await r.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
-  await expect(r.getByRole("dialog").getByRole("alert")).toContainText("This listing changed. Refresh and review it again.");
+  await expect(r.getByRole("dialog").getByRole("alert")).toContainText("This listing changed. Close this and review it again.");
   await r.keyboard.press("Escape");
-  await r.getByRole("button", { name: "Refresh" }).click();
+  await r.reload();
+  await hydrated(r);
   // Reports: the member flags the approved course; the reviewer resolves it.
   const member = await person(browser);
   expect((await member.page.request.post("/api/discover/reports", { headers: { origin }, data: { type: "course", id: approveMe, reason: "misleading", note: "Not what it says." } })).status()).toBe(201);
   await member.context.close();
-  await r.getByRole("button", { name: "Refresh" }).click();
+  await r.reload();
+  await hydrated(r);
   await expect(r.getByRole("tab", { name: /Reports/ })).toContainText("1");
   await r.getByRole("tab", { name: /Reports/ }).click();
   await expect(r.getByRole("table", { name: "Open reports" }).getByRole("row", { name: /Foundations of Prayer/ })).toContainText("Misleading");
@@ -168,7 +168,6 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   await admin.grantStaff(boss.email, "admin");
   const a = boss.page;
   await a.goto("/platform/discover");
-  await expect(a.getByText("Signed in as admin")).toBeVisible();
   await a.getByRole("tab", { name: /Approved/ }).click();
   await hydrated(a);
   await a.getByRole("button", { name: "Review Foundations of Prayer" }).click();

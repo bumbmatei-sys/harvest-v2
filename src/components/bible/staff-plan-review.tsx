@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { staffTable, useRenew } from "@/components/platform/staff-list";
 
 type Published = { id: string; title: string; ministry: string };
 type Tab = "pending" | "published";
@@ -34,8 +35,9 @@ export function StaffPlanReview({ decides }: { decides: boolean }) {
   const t = useTranslations("ReadingPlanStaff"), format = useFormatter();
   const [tab, setTab] = useState<Tab>("pending"), [page, setPage] = useState(1), [lists, setLists] = useState<{ pending: QueuedReadingPlan[]; published: Published[]; next: number | null } | null>(null);
   const [load, setLoad] = useState<Load>("loading"), [selected, setSelected] = useState<Selected>(null), [banner, setBanner] = useState("");
-  const refresh = useCallback(async () => { setLoad("loading"); const next = await loadLists(page); if (next.lists) setLists(next.lists); setLoad(next.load); }, [page]);
+  const refresh = useCallback(async (quiet = false) => { if (!quiet) setLoad("loading"); const next = await loadLists(page); if (next.lists) setLists(next.lists); if (!quiet || next.lists) setLoad(next.load); }, [page]);
   useEffect(() => { const timer = setTimeout(() => void refresh(), 0); return () => clearTimeout(timer); }, [refresh]);
+  useRenew(() => void refresh(true));
   const signInAgain = () => window.location.replace("/platform/check?next=%2Fplatform%2Freading-plans");
   async function done(message: string) { setSelected(null); setBanner(message); await refresh(); }
 
@@ -52,9 +54,8 @@ export function StaffPlanReview({ decides }: { decides: boolean }) {
     ...(tab === "pending" ? [{ id: "days", header: t("columns.days") }, { id: "submitted", header: t("columns.submitted") }] : []), { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end" as const }];
   return <div className="min-w-0 space-y-4">
     {banner && <p role="status" className="rounded-md border bg-card px-3 py-2 text-sm">{banner}</p>}
-    <DataTable label={t("tableLabel")} columns={columns} rows={rows} state={load === "loading" ? "loading" : load === "error" && !lists ? "error" : "ready"}
+    <DataTable className={staffTable} label={t("tableLabel")} columns={columns} rows={rows} state={load === "loading" ? "loading" : load === "error" && !lists ? "error" : "ready"}
       tabs={{ label: t("tabsLabel"), value: tab, onValueChange: (value) => { setTab(value as Tab); setBanner(""); }, items: (["pending", "published"] as const).map((value) => ({ value, label: t(`tabs.${value}`) })) }}
-      toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh()}>{t("refresh")}</Button> }}
       error={<Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={() => void refresh()}>{t("retry")}</Button></AlertDescription></Alert>}
       empty={<EmptyState illustration={tab === "pending" ? "helpAllWell" : "emptyList"} size="compact" title={t(`empty.${tab}`)} />} />
     {tab === "published" && (page > 1 || lists?.next) ? <div className="flex gap-2">

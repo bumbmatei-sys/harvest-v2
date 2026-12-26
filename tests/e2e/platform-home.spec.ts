@@ -17,9 +17,9 @@ test("the staff home: 404 for a visitor and a member of the public; the menu giv
   try {
     await admin.grantStaff(email, "helper");
     await page.goto("/platform");
-    await expect(page).toHaveURL(/\/platform\/discover$/);
-    const menu = page.getByRole("navigation", { name: "Harvest staff pages" });
-    await expect(menu.getByRole("link", { name: "Listings" })).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL(/\/platform\/help$/);
+    const menu = page.getByRole("navigation", { name: "Harvest team pages" });
+    await expect(menu.getByRole("link", { name: "Problems and ideas" })).toHaveAttribute("aria-current", "page");
     for (const name of ["Churches", "Directory reports"]) await expect(menu.getByRole("link", { name })).toHaveCount(0);
     await admin.grantStaff(email, "admin");
     await page.reload();
@@ -29,7 +29,7 @@ test("the staff home: 404 for a visitor and a member of the public; the menu giv
     expect(links.length).toBeGreaterThan(3);
     for (const href of links) {
       expect((await page.goto(href))!.status(), href).toBe(200);
-      await expect(page.getByRole("navigation", { name: "Harvest staff pages" }), href).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Harvest team pages" }), href).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 }), href).toHaveCount(1);
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, href).toEqual([]);

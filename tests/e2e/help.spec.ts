@@ -194,7 +194,7 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/platform/communities");
-  await expect(page.getByRole("navigation", { name: "Harvest staff pages" }).getByRole("link", { name: "Reports", exact: true })).toHaveAttribute("aria-current", "page", { timeout: 180_000 });
+  await expect(page.getByRole("navigation", { name: "Harvest team pages" }).getByRole("link", { name: "Reports", exact: true })).toHaveAttribute("aria-current", "page", { timeout: 180_000 });
   await look(page, "staff-other");
 });
 

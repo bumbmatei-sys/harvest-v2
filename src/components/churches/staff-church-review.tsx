@@ -43,7 +43,7 @@ export function StaffChurchReview() {
     <div className="space-y-4">
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         {items?.length === 0 && <EmptyState illustration={state === "pending" || state === "reported" ? "helpAllWell" : "emptyList"} size="compact" title={t("empty")} />}
-        <ul className="grid gap-4 lg:grid-cols-[repeat(auto-fit,minmax(28rem,1fr))]">{items?.map((item) => <li key={item.ministryId}><Card className="h-full py-4" data-staff-church={item.ministryId}><CardContent className="space-y-3 px-4">
+        <ul className="grid gap-4 lg:grid-cols-[repeat(auto-fit,minmax(28rem,1fr))]">{items?.map((item) => <li key={item.ministryId}><Card className="h-full rounded-[20px] border-0 py-4 shadow-soft" data-staff-church={item.ministryId}><CardContent className="space-y-3 px-4">
           <div className="flex flex-wrap items-center gap-2"><h2 className="min-w-0 flex-1 text-base font-semibold break-words">{item.name}</h2>
             {item.changed && <Badge data-staff-church-changed="">{t("changed")}</Badge>}
         {item.expired && <Badge variant="outline">{t("expired")}</Badge>}
@@ -62,10 +62,10 @@ export function StaffChurchReview() {
           {item.reports.length > 0 && <ul className="space-y-1 border-t pt-3 text-sm">{item.reports.map((report, index) => <li key={index} className="break-words">
             <span className="font-medium">{kinds(report.kind as "closed")}</span>{report.detail && <span className="block">{report.detail}</span>}</li>)}</ul>}
           <div className="flex flex-wrap gap-2">
-            {(!item.verifiedAt || item.expired || item.changed) && <Button type="button" size="responsive" disabled={busy} onClick={() => void act(item, "verification", "PUT", { verified: true })}>{t(item.changed ? "approve" : "verify")}</Button>}
-            {((!item.verifiedAt && !item.suspended && !item.reason) || item.changed) && <Button type="button" size="responsive" variant="outline" disabled={busy} onClick={() => setDeciding({ item, action: "reject" })}>{t("reject")}</Button>}
-            {!item.suspended && <Button type="button" size="responsive" variant="outline" disabled={busy} onClick={() => setDeciding({ item, action: "suspend" })}>{t("suspend")}</Button>}
-            {item.reports.length > 0 && <Button type="button" size="responsive" variant="ghost" disabled={busy} onClick={() => void act(item, "decision", "POST", { action: "dismiss" })}>{t("dismiss")}</Button>}
+            {(!item.verifiedAt || item.expired || item.changed) && <Button type="button" size="responsive" className="rounded-full" disabled={busy} onClick={() => void act(item, "verification", "PUT", { verified: true })}>{t(item.changed ? "approve" : "verify")}</Button>}
+            {((!item.verifiedAt && !item.suspended && !item.reason) || item.changed) && <Button type="button" size="responsive" className="rounded-full" variant="outline" disabled={busy} onClick={() => setDeciding({ item, action: "reject" })}>{t("reject")}</Button>}
+            {!item.suspended && <Button type="button" size="responsive" className="rounded-full" variant="outline" disabled={busy} onClick={() => setDeciding({ item, action: "suspend" })}>{t("suspend")}</Button>}
+            {item.reports.length > 0 && <Button type="button" size="responsive" className="rounded-full" variant="ghost" disabled={busy} onClick={() => void act(item, "decision", "POST", { action: "dismiss" })}>{t("dismiss")}</Button>}
           </div>
         </CardContent></Card></li>)}</ul>
     </div>
