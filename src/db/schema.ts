@@ -205,6 +205,25 @@ export const crmRightsRequests = pgTable("crm_rights_requests", {
   index("crm_rights_retention_due").on(t.closedAt, t.tenantId, t.id).where(sql`${t.closedAt} is not null`),
   index("crm_rights_requests_contact").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`)]);
 
+// 0427: the words of a correction a person sent from Settings, while the request is open. The register above holds codes and dates only; these go
+// when the request is closed or the account is deleted. Written only by rights_correction_send; owners and admins read.
+export const crmCorrectionNotes = pgTable("crm_correction_notes", {
+  tenantId: uuid("tenant_id").notNull(),
+  requestId: uuid("request_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  personName: text("person_name").notNull(),
+  personEmail: text("person_email").notNull(),
+  wrong: text("wrong").notNull(),
+  shouldBe: text("should_be").notNull(),
+  clientKey: uuid("client_key").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.requestId] }),
+  uniqueIndex("crm_correction_notes_once").on(t.userId, t.clientKey),
+  foreignKey({ columns: [t.tenantId, t.requestId], foreignColumns: [crmRightsRequests.tenantId, crmRightsRequests.id], name: "crm_correction_notes_request_fk" }).onDelete("cascade"),
+  check("crm_correction_notes_words", sql`length(${t.wrong}) between 1 and 1000 and length(${t.shouldBe}) between 1 and 1000`),
+]);
+
 export const crmRightsRetentionRuns = pgTable("crm_rights_retention_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
   finishedAt: timestamp("finished_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
