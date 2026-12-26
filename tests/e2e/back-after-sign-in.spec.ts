@@ -7,19 +7,17 @@ import { origin, signIn } from "./helpers/session";
 const expect = base.configure({ timeout: 90_000 });
 
 async function throughTheForm(page: Page, email: string) {
-  await page.locator("#sign-in-email").fill(email);
-  // One code a minute for an address, so the step may only move on once the earlier one has aged.
+  const mails = async () => (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean)
+    .map((line) => JSON.parse(line)).filter((mail) => mail.to === email);
+  const before = (await mails()).length, start = page.url();
+  // One code a minute for an address. Until then the code step opens for the code already mailed, which is used up, so wait for a new one.
   await expect(async () => {
+    if (await page.locator("#code").isVisible()) await page.goto(start);
+    await page.locator("#sign-in-email").fill(email);
     await page.locator("#sign-in-email").press("Enter");
-    await expect(page.locator("#code")).toBeVisible({ timeout: 3_000 });
+    await expect.poll(async () => (await mails()).length, { timeout: 3_000 }).toBeGreaterThan(before);
   }).toPass({ timeout: 90_000, intervals: [10_000] });
-  let code = "";
-  await expect.poll(async () => {
-    const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
-    code = lines.map((line) => JSON.parse(line)).filter((mail) => mail.to === email).at(-1)?.text.match(/\b\d{6}\b/)?.[0] ?? "";
-    return code.length;
-  }).toBe(6);
-  await page.locator("#code").fill(code);
+  await page.locator("#code").fill((await mails()).at(-1)!.text.match(/\b\d{6}\b/)![0]);
 }
 
 test("after an expired session, a deep link still arrives", async ({ page }) => {
