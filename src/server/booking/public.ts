@@ -13,7 +13,7 @@ import { AccessError } from "../permissions";
 import { otpPolicy } from "../auth-otp-hash";
 import { chargeRateLimit } from "../request-rate-limit";
 import { withUser } from "../tenancy";
-import { syntheticBookingCodes, type BookingCodeSender } from "./code-mail";
+import { deliverBookingCode, type BookingCodeFacts } from "../booking-email";
 import { addressHash, codeHash, managePath, newCode, readBooking, signBooking } from "./link";
 import { seal, unseal } from "./crypto";
 import { bookingKey, bookingMailOn } from "./mode";
@@ -124,8 +124,10 @@ async function reserveCodeMail(db: Database, email: string) {
   if (!rowCount) throw new AccessError(429, message("Errors.pleaseWaitBeforeRequestingAnotherCode60Seconds"));
 }
 
+export type BookingCodeSender = (mail: BookingCodeFacts & { to: string }) => Promise<void>;
+
 /** `visitor` is the request's keyed address for the limits; `user` the signed-in account, if any. */
-export async function holdBooking(db: Database, handle: string, raw: unknown, visitor: string, user: string | null, send: BookingCodeSender = syntheticBookingCodes): Promise<HoldResult> {
+export async function holdBooking(db: Database, handle: string, raw: unknown, visitor: string, user: string | null, send: BookingCodeSender = deliverBookingCode): Promise<HoldResult> {
   const key = visitorKey(), input = holdInput.parse(raw);
   const proof = readBooking(key, "proof", input.proof);
   // Sooner than a second after the page was opened is not a person; a page an hour old asks again.

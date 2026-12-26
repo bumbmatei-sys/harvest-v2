@@ -206,6 +206,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE previous text := coalesce(current_setting('app.booking_definer', true), '');
 BEGIN
   PERFORM set_config('app.booking_definer', 'on', true);
+  -- A time only held is let go: it never becomes a meeting with someone who may not offer one.
+  DELETE FROM public.bookings WHERE tenant_id = OLD.tenant_id AND host_user_id = OLD.user_id AND status = 'held';
   UPDATE public.bookings SET host_user_id = NULL WHERE tenant_id = OLD.tenant_id AND host_user_id = OLD.user_id AND starts_at > clock_timestamp();
   DELETE FROM public.booking_members WHERE tenant_id = OLD.tenant_id AND user_id = OLD.user_id;
   DELETE FROM public.booking_days_off WHERE tenant_id = OLD.tenant_id AND user_id = OLD.user_id;
@@ -214,6 +216,9 @@ BEGIN
   RETURN NULL;
 END $$;--> statement-breakpoint
 CREATE TRIGGER booking_member_left AFTER DELETE ON public.workspace_members FOR EACH ROW EXECUTE FUNCTION public.booking_member_left();--> statement-breakpoint
+-- A guest offers no meetings and sees none: somebody lowered to guest is treated like someone who left.
+CREATE TRIGGER booking_member_guest AFTER UPDATE OF role_id ON public.workspace_members FOR EACH ROW
+  WHEN (NEW.role_id IN ('guest', 'campaign_guest') AND OLD.role_id NOT IN ('guest', 'campaign_guest')) EXECUTE FUNCTION public.booking_member_left();--> statement-breakpoint
 -- What a public page needs to work out free times: only members who said yes, with an open meeting. The server turns this into free times; nothing of it
 -- leaves the server as it is. Null for an unknown page and a closing ministry.
 CREATE FUNCTION public.booking_public(p_handle text) RETURNS jsonb
@@ -243,7 +248,7 @@ BEGIN
               WHERE m.hide_busy AND s.tenant_id = target AND coalesce(a.user_id, v.user_id, v.account_id) = m.user_id AND s.cancelled_at IS NULL AND s.ends_at > clock_timestamp()
           ) z), '[]'::jsonb)) AS member
       FROM public.booking_members m JOIN public.users u ON u.id = m.user_id
-      WHERE m.tenant_id = target AND m.offered AND EXISTS (SELECT FROM public.workspace_members w WHERE w.tenant_id = target AND w.user_id = m.user_id)
+      WHERE m.tenant_id = target AND m.offered AND EXISTS (SELECT FROM public.workspace_members w WHERE w.tenant_id = target AND w.user_id = m.user_id AND w.role_id NOT IN ('guest', 'campaign_guest'))
         AND EXISTS (SELECT FROM public.booking_kinds k WHERE k.tenant_id = target AND k.host_user_id = m.user_id AND k.active AND (k.place <> 'video' OR m.video_link IS NOT NULL))
     ) x;
   END IF;
@@ -259,7 +264,7 @@ BEGIN
   PERFORM set_config('app.booking_definer', 'on', true);
   SELECT * INTO k FROM public.booking_kinds WHERE id = p_kind AND active;
   IF k.id IS NULL OR NOT EXISTS (SELECT FROM public.booking_members m JOIN public.workspace_members w ON w.tenant_id = m.tenant_id AND w.user_id = m.user_id
-      WHERE m.tenant_id = k.tenant_id AND m.user_id = k.host_user_id AND m.offered) OR EXISTS (SELECT FROM public.ministry_closings c WHERE c.tenant_id = k.tenant_id) THEN
+      WHERE m.tenant_id = k.tenant_id AND m.user_id = k.host_user_id AND m.offered AND w.role_id NOT IN ('guest', 'campaign_guest')) OR EXISTS (SELECT FROM public.ministry_closings c WHERE c.tenant_id = k.tenant_id) THEN
     answer := jsonb_build_object('outcome', 'not_available');
   ELSE
     PERFORM pg_advisory_xact_lock(hashtext('booking_host'), hashtext(k.host_user_id));

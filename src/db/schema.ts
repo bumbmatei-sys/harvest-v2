@@ -6995,7 +6995,7 @@ export const bookingMails = pgTable("booking_mails", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
-  kind: text("kind").$type<"booked" | "day_before" | "hour_before" | "moved" | "new_member" | "cancelled" | "team">().notNull(),
+  kind: text("kind").$type<"booked" | "day_before" | "hour_before" | "moved" | "cancelled" | "team">().notNull(),
   toWhom: text("to_whom").$type<"visitor" | "member">().notNull(),
   linkVersion: integer("link_version").notNull(),
   sendAfter: timestamp("send_after", { withTimezone: true }).notNull(),

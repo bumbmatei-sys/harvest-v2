@@ -21604,6 +21604,7 @@
     "byPhone": "{member} calls you",
     "videoPlace": "Video call",
     "at": "At {place}",
+    "inPerson": "In person",
     "moved": {
       "subject": "Your meeting was moved",
       "title": "Your meeting was moved",

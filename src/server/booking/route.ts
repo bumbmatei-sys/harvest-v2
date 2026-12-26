@@ -3,6 +3,7 @@ import { errorResponse, verifiedSessionUser, verifyOrigin, verifyVisitorOrigin }
 import { optionalSession } from "../page-session";
 import { readBoundedJson } from "../request-json";
 import { workerSettings } from "../worker-settings";
+import { sendBookingMails } from "./send";
 import { publicVisitorKey } from "../public-read-limit";
 import { chargeRateLimit, rateLimitResponse } from "../request-rate-limit";
 
@@ -16,6 +17,8 @@ async function read(request: Request) {
   return readBoundedJson(request, 8 * 1024, () => new TooLarge());
 }
 const answer = (result: unknown) => result instanceof Response ? result : Response.json(result, { headers });
+/** What a change just made due (booked, moved, cancelled) leaves at once; a failure never fails the change. */
+const sendDue = (db: Args<unknown>["db"]) => sendBookingMails(db).then(() => undefined, () => console.error("booking_mail_round_failed"));
 
 /** A visitor's request: limited per address, same origin for anything that changes, never cached. */
 export function visitorRoute<P>(run: (args: Args<P> & { visitor: string; user: () => Promise<string | null> }) => Promise<unknown>, options: { write: boolean }) {
@@ -27,8 +30,10 @@ export function visitorRoute<P>(run: (args: Args<P> & { visitor: string; user: (
       const limit = await chargeRateLimit(db, "booking:", `${options.write ? "write" : "read"}:${visitor}`, options.write ? 20 : 120, 60_000, Date.now(), false);
       if (limit.limited) return rateLimitResponse(limit.retryAfter);
       const json = options.write && request.headers.get("content-type")?.startsWith("application/json");
-      return answer(await run({ db, params: await context.params, body: json ? await read(request) : undefined, request, query: query(request), visitor,
-        user: async () => (await optionalSession().catch(() => null))?.user.id ?? null }));
+      const result = await run({ db, params: await context.params, body: json ? await read(request) : undefined, request, query: query(request), visitor,
+        user: async () => (await optionalSession().catch(() => null))?.user.id ?? null });
+      if (options.write) await sendDue(db);
+      return answer(result);
     } catch (error) {
       if (error instanceof TooLarge) return Response.json({ error: "body_too_large" }, { status: 413, headers });
       return errorResponse(error);
@@ -43,7 +48,9 @@ export function teamRoute<P>(run: (args: Args<P> & { user: string }) => Promise<
       if (options.write) verifyOrigin(request);
       const user = (await verifiedSessionUser(request)).id;
       const body = options.write && request.headers.get("content-type")?.startsWith("application/json") ? await read(request) : undefined;
-      return answer(await run({ db: getDb(), user, params: await context.params, body, request, query: query(request) }));
+      const db = getDb(), result = await run({ db, user, params: await context.params, body, request, query: query(request) });
+      if (options.write) await sendDue(db);
+      return answer(result);
     } catch (error) {
       if (error instanceof TooLarge) return Response.json({ error: "body_too_large" }, { status: 413, headers });
       return errorResponse(error);

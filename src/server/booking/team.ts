@@ -6,6 +6,7 @@ import { daysOffInput, kindInput, memberInput, moveInput, slotsInput, type Booki
 import type { Database, Transaction } from "../../db/client";
 import { auditLogs, bioPages, bookingDaysOff, bookingKinds, bookingMembers, bookings, users, workspaceMembers, workspaces } from "../../db/schema";
 import { message } from "../../i18n/messages";
+import { parseRoleToken } from "../../lib/access-areas";
 import { AccessError } from "../permissions";
 import { withTenant } from "../tenancy";
 import { unseal } from "./crypto";
@@ -18,9 +19,14 @@ const recordId = (value: string) => { if (!z.uuid().safeParse(value).success) th
 const noHours = () => [0, 1, 2, 3, 4, 5, 6].map(() => []);
 
 type Scope = { tx: Transaction; tenant: string; all: boolean };
+const isGuest = (role: string) => ["guest", "campaign_guest"].includes(parseRoleToken(role).role);
 function team<T>(db: Database, userId: string, tenantId: string, run: (scope: Scope) => Promise<T>) {
   if (!bookingScreensOpen()) throw missing();
-  return withTenant(db, userId, tenantId, "workspace:read", (tx, tenant, role) => run({ tx, tenant, all: role === "owner" || role === "admin" }));
+  return withTenant(db, userId, tenantId, "workspace:read", (tx, tenant, role) => {
+    // A guest may read the ministry's name, which is all "workspace:read" means for them: meetings, and the people who book them, are not theirs.
+    if (isGuest(role)) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+    return run({ tx, tenant, all: role === "owner" || role === "admin" });
+  });
 }
 const audit = (tx: Transaction, tenant: string, actor: string, action: string, target: string) => tx.insert(auditLogs).values({ tenantId: tenant, actorId: actor, action, targetId: target, metadata: {} });
 /** The exclusion constraint's refusal: somebody has that time. */
@@ -174,8 +180,8 @@ export async function cancelBooking(db: Database, userId: string, tenantId: stri
 export async function changeHost(db: Database, userId: string, tenantId: string, id: string, newHost: string): Promise<TeamBookingDetail | { outcome: "taken" }> {
   await team(db, userId, tenantId, async ({ tx, tenant, all }) => {
     if (!all) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
-    const [member] = await tx.select({ id: workspaceMembers.userId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenant), eq(workspaceMembers.userId, newHost)));
-    if (!member) throw missing();
+    const [member] = await tx.select({ role: workspaceMembers.roleId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenant), eq(workspaceMembers.userId, newHost)));
+    if (!member || isGuest(member.role)) throw missing();
   });
   return changeBooking(db, userId, tenantId, id, "booking.host", () => ({ hostUserId: newHost }));
 }

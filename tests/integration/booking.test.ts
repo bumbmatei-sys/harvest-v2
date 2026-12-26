@@ -4,12 +4,13 @@ import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { bookingOffer, bookingSlots, cancelByLink, confirmBooking, holdBooking, manageBooking, manageSlots, moveByLink } from "../../src/server/booking/public";
 import { claimBookingMails, settleBookingMail } from "../../src/server/booking/mail";
+import { sendBookingMails } from "../../src/server/booking/send";
 import { addressHash, signBooking } from "../../src/server/booking/link";
 import { markBookingAddress } from "../../src/server/booking/account";
 import { eraseContact } from "../../src/server/contacts";
 import { exportMeetings } from "../../src/server/ministry-exports";
 import { mergeContacts } from "../../src/server/crm-merge";
-import { bookingOverview, createKind, getBooking, listBookings, saveMySettings } from "../../src/server/booking/team";
+import { bookingOverview, changeHost, createKind, getBooking, listBookings, saveMySettings } from "../../src/server/booking/team";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 
 // Book a meeting, against the database: restricted migration owner, synthetic people only. The functions the app may call, through the services below:
@@ -33,7 +34,7 @@ const hold = async (startsAt: string, email: string, user: string | null = null,
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
   vi.stubEnv("DATABASE_URL", f.appURL);
-  vi.stubEnv("HARVEST_BOOKING", "synthetic"); vi.stubEnv("HARVEST_BOOKING_TEST_KEY", key); vi.stubEnv("HARVEST_BOOKING_MAIL", "synthetic");
+  vi.stubEnv("HARVEST_BOOKING", "synthetic"); vi.stubEnv("HARVEST_BOOKING_TEST_KEY", key); vi.stubEnv("HARVEST_BOOKING_MAIL", "synthetic"); vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
   await f.db.insert(users).values([owner, member, visitor, other].map((id) => ({ id, name: id === member ? "Daniel Park" : id, email: mail(id), emailVerified: true })));
   tenant = (await createWorkspace(f.db, owner, "Grace Church", "church")).tenantId;
   await putMember(f.db, owner, tenant, mail(member), "viewer");
@@ -235,4 +236,84 @@ it("downloads what a person booked, and the clean-up erases notes and then booki
   await f.admin.query("update bookings set starts_at = now() - interval '40 days', ends_at = now() - interval '40 days' + interval '30 minutes', note = 'x' where id = (select id from bookings limit 1)");
   await f.admin.query("select public.booking_cleanup(30, 12)");
   expect((await f.admin.query("select count(*)::int n from bookings where note is not null and ends_at < now() - interval '30 days'")).rows[0].n).toBe(0);
+});
+
+it("sends every due mail once through the drawn mails, tries a failed one again, and says nothing about a cancelled meeting but that it is", async () => {
+  await f.admin.query("delete from bookings");
+  const got: { to: string; subject: string; text: string; key: string }[] = [];
+  const deliver = async (to: string, m: { subject: string; text: string }, o: { idempotencyKey: string }) => { got.push({ to, subject: m.subject, text: m.text, key: o.idempotencyKey }); return { sent: false }; };
+  const round = async () => { const from = got.length, done = await sendBookingMails(f.db, 50, deliver); return { done, mails: got.slice(from) }; };
+  const dueNow = () => f.admin.query("update booking_mails set send_after = now() where sent_at is null");
+  const free = await slots(), done = await hold(free[0], mail(visitor), visitor);
+  if (done.outcome !== "booked") throw new Error(done.outcome);
+  // The provider is down: nothing is lost, and the next round sends each exactly once.
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await sendBookingMails(f.db, 50, async () => { throw new Error(`refused for ${mail(visitor)}`); })).toEqual({ sent: 0, failed: 2 });
+  expect(JSON.stringify(logged.mock.calls)).not.toContain(mail(visitor));
+  logged.mockRestore();
+  const booked = await round();
+  expect(booked.mails.map((m) => m.subject).toSorted()).toEqual(["Maya Reed booked a time", "You’re booked with Grace Church"]);
+  expect(booked.mails.find((m) => m.to === mail(visitor))!.text).toContain("In person");
+  expect((await round()).done).toEqual({ sent: 0, failed: 0 });
+  // The day before and the hour before, to the visitor and to the member.
+  await dueNow();
+  const reminders = (await round()).mails;
+  expect(reminders.map((m) => [m.to === mail(visitor), m.subject.replace(/ at .*/, "")]).toSorted()).toEqual(
+    [[false, "See you tomorrow"], [false, "Your meeting starts soon"], [true, "See you tomorrow"], [true, "Your meeting starts soon"]]);
+  expect(reminders.filter((m) => m.to !== mail(visitor)).every((m) => !m.text.includes("/booking/"))).toBe(true);
+  const moved = await moveByLink(f.db, done.booking.manage.slice("/booking/".length), { startsAt: free[2] });
+  if (!("booking" in moved)) throw new Error("not moved");
+  expect((await round()).mails.filter((m) => m.to === mail(visitor)).map((m) => m.subject)).toEqual(["Your meeting was moved"]);
+  await cancelByLink(f.db, moved.booking.manage.slice("/booking/".length));
+  await dueNow();
+  const after = (await round()).mails;
+  expect(after.length).toBeGreaterThan(0);
+  expect(new Set(after.map((m) => m.subject))).toEqual(new Set(["Your meeting is cancelled"]));
+  expect(new Set(got.map((m) => m.key)).size).toBe(got.length);
+  // Switched off, nothing is claimed or sent.
+  await hold((await slots())[0], mail(visitor), visitor);
+  vi.stubEnv("HARVEST_BOOKING_MAIL", "");
+  expect(await sendBookingMails(f.db, 50, deliver)).toEqual({ sent: 0, failed: 0 });
+  vi.stubEnv("HARVEST_BOOKING_MAIL", "synthetic"); vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
+});
+
+it("lets no guest offer or see meetings, and treats somebody lowered to guest like someone who left", async () => {
+  const helper = "book-helper";
+  await f.db.insert(users).values({ id: helper, name: "Helper Kim", email: mail(helper), emailVerified: true });
+  await putMember(f.db, owner, tenant, mail(helper), "viewer");
+  const role = (to: string) => f.admin.query("update workspace_members set role_id=$3 where tenant_id=$1 and user_id=$2", [tenant, helper, to]);
+  const settings = { offered: true, timeZone: "UTC", hours: everyDay, hideBusy: true, videoProvider: null, videoLink: null, waitingRoomSeen: false };
+  const names = async () => (await bookingOffer(f.db, handle)).hosts.map((h) => h.name);
+  await f.admin.query("delete from bookings");
+  await saveMySettings(f.db, helper, tenant, settings);
+  const mine = (await createKind(f.db, helper, tenant, { name: "A short talk", minutes: 30, place: "in_person", address: "", directions: "", breakMinutes: 0, noticeHours: 0, maxPerDay: 4,
+    emailBooked: true, emailDayBefore: true, emailHourBefore: true, active: true })).id;
+  expect(await names()).toContain("Helper Kim");
+  const at = (await bookingSlots(f.db, handle, { kind: mine, from: day, days: 1, timeZone: "UTC" })).slots;
+  const take = async (startsAt: string, email: string) => {
+    await f.admin.query("delete from otp_cooldowns");
+    await f.admin.query("delete from rate_limits where key like 'booking:%'");
+    return holdBooking(f.db, handle, { kind: mine, startsAt, timeZone: "UTC", name: "Maya", email, phone: null, note: null, requestId: crypto.randomUUID(), proof: proof() }, "test-visitor", null, send);
+  };
+  const booked = await take(at[0], "booked@example.invalid"), held = await take(at[1], "held@example.invalid");
+  if (booked.outcome !== "held" || held.outcome !== "held") throw new Error("no hold");
+  await confirmBooking(f.db, handle, { hold: booked.hold, code: codes.get("booked@example.invalid")! });
+  await role("guest");
+  expect(await names()).not.toContain("Helper Kim");
+  // The meeting waits for an owner; the time only held never becomes one, and nothing new is taken.
+  expect((await f.admin.query("select host_user_id, status from bookings")).rows).toEqual([{ host_user_id: null, status: "booked" }]);
+  expect(await confirmBooking(f.db, handle, { hold: held.hold, code: codes.get("held@example.invalid")! })).toEqual({ outcome: "expired" });
+  expect((await f.admin.query("select count(*)::int n from booking_members where user_id=$1", [helper])).rows[0].n).toBe(0);
+  for (const guest of ["guest", "campaign_guest"]) {
+    await role(guest);
+    await expect(bookingOverview(f.db, helper, tenant)).rejects.toMatchObject({ status: 403 });
+    await expect(saveMySettings(f.db, helper, tenant, settings)).rejects.toMatchObject({ status: 403 });
+    const [waiting] = (await listBookings(f.db, owner, tenant, "coming")).items;
+    await expect(changeHost(f.db, owner, tenant, waiting.id, helper)).rejects.toMatchObject({ status: 404 });
+  }
+  // A guest's leftover settings and meeting (written any other way) are still never offered or held.
+  await f.admin.query("insert into booking_members(tenant_id,user_id,offered,time_zone,hours,hide_busy) values($1,$2,true,'UTC',$3,true)", [tenant, helper, JSON.stringify(everyDay)]);
+  const stray = (await f.admin.query("insert into booking_kinds(tenant_id,host_user_id,name,minutes,place,address,directions,break_minutes,notice_hours,max_per_day,active) values($1,$2,'Stray',30,'in_person','','',0,0,4,true) returning id", [tenant, helper])).rows[0].id as string;
+  expect(await names()).not.toContain("Helper Kim");
+  expect((await f.db.execute<{ r: { outcome: string } }>(sql`select public.booking_hold(${stray}::uuid, ${at[2]}::timestamptz, 'UTC', 'n', 'h', 'e', null, null, gen_random_uuid(), 10, 'UTC', null) as r`)).rows[0].r).toEqual({ outcome: "not_available" });
 });
