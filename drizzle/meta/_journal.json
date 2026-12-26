@@ -2759,6 +2759,13 @@
       "when": 1798295384640,
       "tag": "0425_campaign_invitation_preview",
       "breakpoints": true
+    },
+    {
+      "idx": 426,
+      "version": "7",
+      "when": 1798319570081,
+      "tag": "0426_thanks_step",
+      "breakpoints": true
     }
   ]
 }

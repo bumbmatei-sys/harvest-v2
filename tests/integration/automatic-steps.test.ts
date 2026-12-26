@@ -3,13 +3,13 @@ import { hc13Fixture } from "./hc13-fixture";
 import { getAutomaticSteps, runAutomaticSteps, setAutomaticStep, stopAutomaticSteps, type AutomaticWords } from "../../src/server/automatic-steps";
 import { listNotifications, listTasks } from "../../src/server/crm-tasks";
 import { assignFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
-import { ministryFeed } from "../../src/server/notification-feed";
+import { ministryFeed, readMinistryFeed } from "../../src/server/notification-feed";
 import { withTenant } from "../../src/server/tenancy";
 import { automationSteps, crmNotifications } from "../../src/db/schema";
 import { taskQuery } from "../../src/lib/crm-tasks";
 
 vi.mock("server-only", () => ({}));
-const words: AutomaticWords = { followUpTask: "Follow up with a new person", reportTitle: (name) => `Report: ${name}`, reportHeadings: ["What happened", "Next steps"] };
+const words: AutomaticWords = { followUpTask: "Follow up with a new person", thanksTask: "Send a thank-you", reportTitle: (name) => `Report: ${name}`, reportHeadings: ["What happened", "Next steps"] };
 let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
 const db = () => ctx.f.db;
 const run = (user = "d-owner") => runAutomaticSteps(db(), user, ctx.tenantA, words);
@@ -23,7 +23,7 @@ afterAll(async () => { vi.unstubAllEnvs(); await ctx?.f.close(); });
 
 describe("automatic steps (U07)", () => {
   it("is off until an owner or admin turns it on, and nobody else may see or switch it", async () => {
-    expect((await state()).steps).toEqual([{ step: "followup_task", enabled: false }, { step: "project_report", enabled: false }]);
+    expect((await state()).steps).toEqual([{ step: "followup_task", enabled: false }, { step: "thanks_task", enabled: false }, { step: "project_report", enabled: false }]);
     await ctx.seedCase();
     await run();
     expect(await count("crm_tasks")).toBe(0);
@@ -113,7 +113,7 @@ describe("automatic steps (U07)", () => {
   });
 
   it("stops everything at once, and a step turned on again starts from then", async () => {
-    expect((await stopAutomaticSteps(db(), "d-admin", ctx.tenantA)).steps.map((step) => step.enabled)).toEqual([false, false]);
+    expect((await stopAutomaticSteps(db(), "d-admin", ctx.tenantA)).steps.map((step) => step.enabled)).toEqual([false, false, false]);
     const before = await count("crm_tasks");
     await ctx.seedCase();
     await run();
@@ -122,5 +122,83 @@ describe("automatic steps (U07)", () => {
     await run();
     expect(await count("crm_tasks")).toBe(before);
     expect(await count("audit_logs", "action like 'automation.%'")).toBeGreaterThanOrEqual(4);
+  });
+
+  let gifts = 0;
+  /** A confirmed gift as the ledger holds it, with its giver unless anonymous. */
+  async function gift(contactId: string | null, more: { date?: string; correctionOf?: string; reversal?: boolean; reason?: "refunded" | "wrong_amount"; campaignId?: string } = {}) {
+    const key = `u08-${++gifts}`;
+    const { rows: [row] } = await ctx.f.admin.query(`insert into giving_ledger_entries (tenant_id, amount_cents, currency, kind, correction_of, reason, gift_date, campaign_id, confirmed_by, idempotency_key, fingerprint)
+      values ($1, $2, 'USD', $3, $4, $5, $6, $7, 'd-owner', $8, $8) returning id`,
+      [ctx.tenantA, more.reversal ? -500 : 500, more.reversal ? "reversal" : "gift", more.correctionOf ?? null, more.reversal ? more.reason ?? "refunded" : null, more.date ?? day(0), more.campaignId ?? null, key]);
+    if (contactId) await ctx.f.admin.query("insert into giving_contact_links (tenant_id, entry_id, contact_id, created_by) values ($1, $2, $3, 'd-owner')", [ctx.tenantA, row.id, contactId]);
+    return row.id as string;
+  }
+  const thanks = async () => (await ctx.f.admin.query("select t.title, t.body, t.contact_id, t.assignee_user_id from crm_tasks t join automation_runs r on r.tenant_id=t.tenant_id and r.record_id=t.id where t.tenant_id=$1 and r.step='thanks_task' order by r.ran_at", [ctx.tenantA])).rows;
+
+  it("gives each confirmed gift from a named person one thank-you task, and nothing for the rest", async () => {
+    const giver = (await ctx.seedCase()).contactId;
+    await gift(giver);
+    await setAutomaticStep(db(), "d-admin", ctx.tenantA, { step: "thanks_task", enabled: true });
+    // The first gift was already there when the step was switched on; the rest are anonymous, old, refunded, the refund and a correction.
+    await gift(null);
+    await gift(giver, { date: day(-30) });
+    const refunded = await gift(giver);
+    await gift(giver, { reversal: true, correctionOf: refunded });
+    // A gift written down wrongly is taken back and entered again: neither entry is thanked for.
+    const wrong = await gift(giver);
+    await gift(giver, { reversal: true, correctionOf: wrong, reason: "wrong_amount" });
+    await gift(giver, { correctionOf: wrong });
+    await run();
+    expect(await thanks()).toEqual([]);
+
+    await gift(giver);
+    await run("d-member");
+    expect(await thanks()).toEqual([]);
+    await Promise.all([run(), run("d-admin")]);
+    await run();
+    // No amount or fund on the task: not everyone who sees tasks may see gifts.
+    expect(await thanks()).toEqual([{ title: "Send a thank-you", body: "", contact_id: giver, assignee_user_id: "d-owner" }]);
+    expect((await state()).runs.find((made) => made.step === "thanks_task")?.record?.href).toContain("/crm/tasks");
+  });
+
+  it("asks the project's owner for a gift to their project, when they may see gifts", async () => {
+    const giver = (await ctx.seedCase()).contactId;
+    const project = (await ctx.f.admin.query("select id from campaigns where tenant_id=$1 limit 1", [ctx.tenantA])).rows[0].id as string;
+    await ctx.f.admin.query("update campaigns set owner_user_id='d-admin' where id=$1", [project]);
+    await gift(giver, { campaignId: project });
+    await run();
+    expect((await thanks()).at(-1)).toMatchObject({ assignee_user_id: "d-admin" });
+    await ctx.f.admin.query("update campaigns set owner_user_id='d-member' where id=$1", [project]);
+    await gift(giver, { campaignId: project });
+    await run();
+    expect((await thanks()).at(-1)).toMatchObject({ assignee_user_id: "d-owner" });
+  });
+
+  it("tells the owner once when a step fails, and again only after it has worked", async () => {
+    const giver = (await ctx.seedCase()).contactId;
+    const notices = async (user = "d-owner") => (await ministryFeed(db(), user, ctx.tenantA)).items.filter((item) => item.source === "automation");
+    const fail = () => ctx.f.admin.query(`create function public.u08_refuse() returns trigger language plpgsql as $$ begin if new.title = 'Send a thank-you' then raise exception 'synthetic'; end if; return new; end $$;
+      create trigger u08_refuse before insert on public.crm_tasks for each row execute function public.u08_refuse()`);
+    const work = () => ctx.f.admin.query("drop trigger u08_refuse on public.crm_tasks; drop function public.u08_refuse()");
+    await gift(giver);
+    await fail();
+    try {
+      await run();
+      await run();
+    } finally { await work(); }
+    expect(await notices()).toMatchObject([{ id: "thanks_task", kind: "step_failed_thanks_task", unread: true }]);
+    expect(await notices("d-admin")).toEqual([]);
+    await readMinistryFeed(db(), "d-owner", ctx.tenantA, { source: "automation", id: "thanks_task" });
+    expect(await notices()).toMatchObject([{ unread: false }]);
+    // The gift is still owed: the next run makes its task, and the notice goes.
+    await run();
+    expect(await notices()).toEqual([]);
+    await gift(giver);
+    await fail();
+    try { await run(); } finally { await work(); }
+    expect(await notices()).toMatchObject([{ unread: true }]);
+    await setAutomaticStep(db(), "d-owner", ctx.tenantA, { step: "thanks_task", enabled: false });
+    expect(await notices()).toEqual([]);
   });
 });

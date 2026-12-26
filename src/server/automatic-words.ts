@@ -5,6 +5,7 @@ import { runAutomaticSteps, type AutomaticWords } from "./automatic-steps";
 
 export const automaticWords: AutomaticWords = {
   followUpTask: message("AutomaticSteps.made.followUpTask"),
+  thanksTask: message("AutomaticSteps.made.thanksTask"),
   reportTitle: (project) => message("AutomaticSteps.made.reportTitle", { project }),
   reportHeadings: (["happened", "people", "money", "next"] as const).map((part) => message(`AutomaticSteps.made.reportHeadings.${part}`)),
 };

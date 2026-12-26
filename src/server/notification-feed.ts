@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database } from "../db/client";
 import { crmNotifications, users, volunteerRoles, volunteerSlots, volunteerRequests, volunteers, workspaceMembers } from "../db/schema";
 import { feedReadInput, newestFirst, type FeedItem } from "../lib/notification-feed";
+import { automaticStepNotices, readAutomaticStepNotices } from "./automatic-steps";
 import { eventFeed, readEventNotices } from "./event-notices";
 import { listNotifications as listTaskNotices, markNotificationsRead as markTaskNotices } from "./crm-tasks";
 import { bookingNotices, readBookingNotices } from "./booking/notices";
@@ -77,6 +78,7 @@ export async function ministryFeed(db: Database, user: string, workspace: string
       source: "referral", id: item.id, kind: item.kind, subject: null, actorName: null, createdAt: new Date(item.createdAt).toISOString(), unread: !item.readAt, href: `${root}/connect/referrals/${item.referralId}` }))),
     orNone(() => bookingNotices(db, user, tenant, root)),
     orNone(() => intakeNotices(db, user, tenant, root)),
+    orNone(() => automaticStepNotices(db, user, tenant, root)),
     // Changes to events the person is registered for in this ministry.
     (await eventFeed(db, user)).filter((item) => item.tenantId === tenant).map((item): FeedItem => ({ source: item.source, id: item.id, kind: item.kind, subject: item.subject, actorName: null, createdAt: item.createdAt, unread: item.unread, href: item.href })),
   ]);
@@ -104,6 +106,7 @@ export async function readMinistryFeed(db: Database, user: string, workspace: st
   if (booked.length) await readBookingNotices(db, user, tenant, booked);
   const plan = uuids(of("plan"));
   if (plan.length) await readIntakeNotices(db, user, tenant, plan);
+  if (of("automation").length) await readAutomaticStepNotices(db, user, tenant, of("automation"));
   const eventIds = uuids([...of("event"), ...of("file")]);
   if (eventIds.length) await readEventNotices(db, user, eventIds);
   for (const id of uuids(of("social"))) await markApprovalNoticeRead(db, user, tenant, id, socialRouteDeps());

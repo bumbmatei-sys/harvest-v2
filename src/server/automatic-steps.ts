@@ -1,8 +1,9 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull, gte, lt, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, gte, lt, isNotNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, automationRuns, automationSteps, campaignLinks, campaigns, contacts, crmTasks, docs, followUpCases } from "../db/schema";
+import { auditLogs, automationRuns, automationSteps, campaignLinks, campaigns, contacts, crmTasks, docs, followUpCases, fundraisingCampaigns, givingContactLinks, givingLedgerEntries, workspaceMembers } from "../db/schema";
+import type { FeedItem } from "../lib/notification-feed";
 import { automaticSteps, type AutomaticState, type AutomaticStep } from "../lib/automatic-steps";
 import { taskInput } from "../lib/crm-tasks";
 import type { DocContent } from "../lib/docs";
@@ -19,7 +20,7 @@ import { withTenant } from "./tenancy";
 const stepInput = z.object({ step: z.enum(automaticSteps), enabled: z.boolean() }).strict();
 const PER_RUN = 20;
 /** The words a step writes into what it makes, in the language of whoever's screen ran it. */
-export type AutomaticWords = { followUpTask: string; reportTitle: (project: string) => string; reportHeadings: string[] };
+export type AutomaticWords = { followUpTask: string; thanksTask: string; reportTitle: (project: string) => string; reportHeadings: string[] };
 /** Each part of the report under its own heading, with a line to write on. */
 const outline = (headings: string[]): DocContent => ({ type: "doc", content: headings.flatMap((text) => [{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] }, { type: "paragraph" }]) });
 /** The ministry has no room for more of what a step makes: trying the rest would only fail the same way. */
@@ -57,7 +58,7 @@ export function getAutomaticSteps(db: Database, user: string, tenant: string): P
       steps: automaticSteps.map((step) => ({ step, enabled: on.some((row) => row.step === step && row.enabled) })),
       runs: runs.map((run) => {
         const step = run.step as AutomaticStep;
-        const href = step === "followup_task" ? `/workspaces/${tenantId}/crm/tasks?assignee=any` : `/workspaces/${tenantId}/docs/${run.recordId}`;
+        const href = step !== "project_report" ? `/workspaces/${tenantId}/crm/tasks?assignee=any` : `/workspaces/${tenantId}/docs/${run.recordId}`;
         const there = !!run.recordId && present.has(run.recordId);
         return { id: run.id, step, ranAt: run.ranAt.toISOString(), about: run.recordId ? about.get(run.recordId) ?? null : null, record: there ? { href } : null };
       }),
@@ -72,7 +73,7 @@ export async function setAutomaticStep(db: Database, user: string, tenant: strin
     const enabledAt = input.enabled ? new Date() : null;
     await tx.insert(automationSteps).values({ tenantId, step: input.step, enabled: input.enabled, enabledAt })
       .onConflictDoUpdate({ target: [automationSteps.tenantId, automationSteps.step],
-        set: { enabled: input.enabled, enabledAt: input.enabled ? sql`case when ${automationSteps.enabled} then ${automationSteps.enabledAt} else ${enabledAt!.toISOString()}::timestamptz end` : null } });
+        set: { enabled: input.enabled, ...(input.enabled ? {} : { failedAt: null, failureReadAt: null }), enabledAt: input.enabled ? sql`case when ${automationSteps.enabled} then ${automationSteps.enabledAt} else ${enabledAt!.toISOString()}::timestamptz end` : null } });
     await tx.insert(auditLogs).values({ tenantId, actorId: user, action: input.enabled ? "automation.step.on" : "automation.step.off", targetId: tenantId, metadata: { step: input.step } });
   });
   return getAutomaticSteps(db, user, tenant);
@@ -80,7 +81,7 @@ export async function setAutomaticStep(db: Database, user: string, tenant: strin
 
 export async function stopAutomaticSteps(db: Database, user: string, tenant: string) {
   await owners(db, user, tenant, async (tx, tenantId) => {
-    await tx.update(automationSteps).set({ enabled: false, enabledAt: null }).where(eq(automationSteps.tenantId, tenantId));
+    await tx.update(automationSteps).set({ enabled: false, enabledAt: null, failedAt: null, failureReadAt: null }).where(eq(automationSteps.tenantId, tenantId));
     await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "automation.stop_all", targetId: tenantId, metadata: {} });
   });
   return getAutomaticSteps(db, user, tenant);
@@ -96,9 +97,36 @@ const ran = (tenantId: string, step: AutomaticStep) => sql`(select ${automationR
 /** Claims the source and makes its record in one transaction: a failure leaves no claim, a second run finds it taken. */
 async function once(tx: Transaction, tenantId: string, step: AutomaticStep, sourceId: string, make: () => Promise<string>) {
   const [claim] = await tx.insert(automationRuns).values({ tenantId, step, sourceId }).onConflictDoNothing().returning({ id: automationRuns.id });
-  if (!claim) return;
+  if (!claim) return false;
   const recordId = await make();
   await tx.update(automationRuns).set({ recordId }).where(and(eq(automationRuns.tenantId, tenantId), eq(automationRuns.id, claim.id)));
+  return true;
+}
+
+/**
+ * A confirmed gift to thank for: a first entry, never a correction or a refunded one, given from a named person, and given on or after the day the step
+ * was switched on (an older gift written down later is history, not something new to thank for).
+ */
+async function giftsToThank(tx: Transaction, tenantId: string, since: Date, only?: string) {
+  const zone = await ministryTimeZone(tx, tenantId);
+  return tx.select({ id: givingLedgerEntries.id, contactId: givingContactLinks.contactId, campaignId: sql<string | null>`coalesce(${givingLedgerEntries.campaignId}, ${fundraisingCampaigns.campaignId})` })
+    .from(givingLedgerEntries)
+    .innerJoin(givingContactLinks, and(eq(givingContactLinks.tenantId, givingLedgerEntries.tenantId), eq(givingContactLinks.entryId, givingLedgerEntries.id)))
+    .innerJoin(contacts, and(eq(contacts.tenantId, givingContactLinks.tenantId), eq(contacts.id, givingContactLinks.contactId), isNull(contacts.erasedAt)))
+    .leftJoin(fundraisingCampaigns, and(eq(fundraisingCampaigns.tenantId, givingLedgerEntries.tenantId), eq(fundraisingCampaigns.id, givingLedgerEntries.fundraisingId)))
+    .where(and(eq(givingLedgerEntries.tenantId, tenantId), eq(givingLedgerEntries.kind, "gift"), isNull(givingLedgerEntries.correctionOf),
+      gte(givingLedgerEntries.confirmedAt, since), gte(givingLedgerEntries.giftDate, zonedIsoDate(since, zone)),
+      sql`not exists (select 1 from ${givingLedgerEntries} as undone where undone.tenant_id = ${givingLedgerEntries.tenantId} and undone.correction_of = ${givingLedgerEntries.id})`,
+      only ? eq(givingLedgerEntries.id, only) : sql`${givingLedgerEntries.id} not in ${ran(tenantId, "thanks_task")}`))
+    .orderBy(givingLedgerEntries.confirmedAt, givingLedgerEntries.id).limit(PER_RUN);
+}
+
+/** The person in charge of thanking: the project's owner when the gift was for a project and they may see gifts, else the ministry's owner. */
+async function personInCharge(tx: Transaction, tenantId: string, campaignId: string | null) {
+  const seesGifts = await tx.select({ userId: workspaceMembers.userId, roleId: workspaceMembers.roleId }).from(workspaceMembers)
+    .where(and(eq(workspaceMembers.tenantId, tenantId), inArray(workspaceMembers.roleId, ["owner", "admin"])));
+  const [project] = campaignId ? await tx.select({ owner: campaigns.ownerUserId }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId))) : [];
+  return seesGifts.find((member) => member.userId === project?.owner)?.userId ?? seesGifts.find((member) => member.roleId === "owner")?.userId;
 }
 
 async function waiting(tx: Transaction, tenantId: string, step: AutomaticStep): Promise<string[]> {
@@ -109,6 +137,7 @@ async function waiting(tx: Transaction, tenantId: string, step: AutomaticStep): 
       .where(and(eq(followUpCases.tenantId, tenantId), gte(followUpCases.createdAt, since), notInArray(followUpCases.state, ["closed", "withdrawn"]), sql`${followUpCases.id} not in ${ran(tenantId, step)}`))
       .orderBy(followUpCases.createdAt).limit(PER_RUN)).map((row) => row.id);
   }
+  if (step === "thanks_task") return (await giftsToThank(tx, tenantId, since)).map((row) => row.id);
   // Finished: the last day has passed on the ministry's calendar, on or after the day the step was switched on.
   const zone = await ministryTimeZone(tx, tenantId);
   return (await tx.select({ id: campaigns.id }).from(campaigns)
@@ -116,20 +145,29 @@ async function waiting(tx: Transaction, tenantId: string, step: AutomaticStep): 
     .orderBy(campaigns.endDate, campaigns.id).limit(PER_RUN)).map((row) => row.id);
 }
 
+/** True when this call made a record. */
 async function runOne(db: Database, user: string, tenant: string, step: AutomaticStep, sourceId: string, words: AutomaticWords) {
-  await owners(db, user, tenant, async (tx, tenantId, access) => {
-    if (!await switchedOn(tx, tenantId, step)) return;
+  return owners(db, user, tenant, async (tx, tenantId, access) => {
+    const since = await switchedOn(tx, tenantId, step);
+    if (!since) return false;
     if (step === "followup_task") {
       // The application role may read only these columns of a case.
       const [found] = await tx.select({ contactId: followUpCases.contactId, assigneeId: followUpCases.assigneeId }).from(followUpCases).where(and(eq(followUpCases.tenantId, tenantId), eq(followUpCases.id, sourceId), notInArray(followUpCases.state, ["closed", "withdrawn"])));
-      if (!found) return;
-      await once(tx, tenantId, step, sourceId, async () => (await createTaskInTenant(tx, user, tenantId,
+      if (!found) return false;
+      return once(tx, tenantId, step, sourceId, async () => (await createTaskInTenant(tx, user, tenantId,
         taskInput.parse({ title: words.followUpTask, contactId: found.contactId, assigneeUserId: found.assigneeId ?? undefined }), access, { automatic: true })).id);
-      return;
+    }
+    if (step === "thanks_task") {
+      const [gift] = await giftsToThank(tx, tenantId, since, sourceId);
+      if (!gift?.contactId) return false;
+      const assigneeUserId = await personInCharge(tx, tenantId, gift.campaignId);
+      // The task names the person only: no amount or fund, which not everyone who sees tasks may see.
+      return once(tx, tenantId, step, sourceId, async () => (await createTaskInTenant(tx, user, tenantId,
+        taskInput.parse({ title: words.thanksTask, contactId: gift.contactId, assigneeUserId }), access, { automatic: true })).id);
     }
     const [project] = await tx.select({ name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, sourceId), isNull(campaigns.archivedAt)));
-    if (!project) return;
-    await once(tx, tenantId, step, sourceId, async () => {
+    if (!project) return false;
+    return once(tx, tenantId, step, sourceId, async () => {
       const doc = await createDocInTenant(tx, user, tenantId, { title: words.reportTitle(project.name).slice(0, 200), content: outline(words.reportHeadings) });
       await tx.insert(campaignLinks).values({ tenantId, campaignId: sourceId, docId: doc.id, createdBy: user });
       return doc.id;
@@ -147,9 +185,37 @@ export async function runAutomaticSteps(db: Database, user: string, tenant: stri
     for (const step of automaticSteps) if (step !== "project_report" || docsEnabled()) for (const sourceId of await waiting(tx, tenantId, step)) list.push({ step, sourceId });
     return list;
   }).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; });
-  const stopped = new Set<AutomaticStep>();
-  for (const { step, sourceId } of due) if (!stopped.has(step)) await runOne(db, user, tenant, step, sourceId, words).catch((error: unknown) => {
+  const stopped = new Set<AutomaticStep>(), failed = new Set<AutomaticStep>(), worked = new Set<AutomaticStep>();
+  for (const { step, sourceId } of due) if (!stopped.has(step)) await runOne(db, user, tenant, step, sourceId, words).then((made) => { if (made) worked.add(step); }, (error: unknown) => {
+    failed.add(step);
     if (full(error)) stopped.add(step);
     console.error("automatic_step_failed", { step, message: error instanceof Error ? error.name : "unknown" });
+  });
+  for (const step of new Set([...failed, ...worked])) await noteOutcome(db, user, tenant, step, failed.has(step))
+    .catch((error: unknown) => console.error("automatic_step_note_failed", { step, message: error instanceof Error ? error.name : "unknown" }));
+}
+
+/** The first failure marks the step (and so shows the owner one notice); it stays as it is until the step works again. */
+function noteOutcome(db: Database, user: string, tenant: string, step: AutomaticStep, failed: boolean) {
+  return owners(db, user, tenant, async (tx, tenantId) => {
+    await tx.update(automationSteps).set({ failedAt: failed ? new Date() : null, failureReadAt: null })
+      .where(and(eq(automationSteps.tenantId, tenantId), eq(automationSteps.step, step), failed ? isNull(automationSteps.failedAt) : isNotNull(automationSteps.failedAt)));
+  });
+}
+
+/** The owner's notice for each step that is failing. Nobody else gets one. */
+export function automaticStepNotices(db: Database, user: string, workspace: string, root: string): Promise<FeedItem[]> {
+  return owners(db, user, workspace, async (tx, tenantId, access) => {
+    if (access !== "owner") return [];
+    const rows = await tx.select().from(automationSteps).where(and(eq(automationSteps.tenantId, tenantId), isNotNull(automationSteps.failedAt)));
+    return rows.map((row) => ({ source: "automation" as const, id: row.step, kind: `step_failed_${row.step}`, subject: null, actorName: null,
+      createdAt: row.failedAt!.toISOString(), unread: !row.failureReadAt, href: `${root}/home?settings=ministry/automatic` }));
+  });
+}
+
+export function readAutomaticStepNotices(db: Database, user: string, workspace: string, steps: string[]) {
+  return owners(db, user, workspace, async (tx, tenantId, access) => {
+    if (access !== "owner") return;
+    await tx.update(automationSteps).set({ failureReadAt: new Date() }).where(and(eq(automationSteps.tenantId, tenantId), inArray(automationSteps.step, steps), isNotNull(automationSteps.failedAt)));
   });
 }
