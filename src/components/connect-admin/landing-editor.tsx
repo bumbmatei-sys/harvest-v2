@@ -130,7 +130,7 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
         <h2 className="text-lg font-semibold">{t("preview")}</h2>
         {/* The preview is the visitor's page: the app's own rules for its headings do not reach in. */}
         <div data-page-preview="" className={cn(previewFrame, "min-w-0 p-4 sm:p-6")}>
-          <LandingContent landing={campaignLanding("en", data.title, definition, communityPicker && recommended?.live ? { slug: recommended.slug, name: recommended.name, tagline: recommended.tagline } : undefined)} responseHref={manifest ? "#response-form" : undefined} invitationAvailable={Boolean(manifest?.purposes.includes("account_communications"))} preview guestOnly />
+          <LandingContent landing={campaignLanding("en", data.title, definition, communityPicker && recommended?.live ? { slug: recommended.slug, name: recommended.name, tagline: recommended.tagline } : undefined)} responseHref={manifest ? "#response-form" : undefined} invitationAvailable={Boolean(manifest?.purposes.includes("account_communications"))} preview />
           {manifest && <ResponseForm manifest={manifest} endpoint="" preview />}
         </div>
       </section>
